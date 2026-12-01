@@ -116,15 +116,27 @@ public:
   [[nodiscard]] double getZ() const { return this->z; }
   [[nodiscard]] double getUnwrappedX(const Box& box) const
   {
-    return this->x + (this->nx * box.getLx());
+    double val = this->x + (this->nx * box.getLx());
+    if (box.isSheared() && box.getShearDirection() == 0) {
+      val += box.getShearMagnitude() * (this->ny * box.getLy());
+    }
+    return val;
   }
   [[nodiscard]] double getUnwrappedY(const Box& box) const
   {
-    return this->y + (this->ny * box.getLy());
+    double val = this->y + (this->ny * box.getLy());
+    if (box.isSheared() && box.getShearDirection() == 1) {
+      val += box.getShearMagnitude() * (this->nz * box.getLz());
+    }
+    return val;
   }
   [[nodiscard]] double getUnwrappedZ(const Box& box) const
   {
-    return this->z + (this->nz * box.getLz());
+    double val = this->z + (this->nz * box.getLz());
+    if (box.isSheared() && box.getShearDirection() == 2) {
+      val += box.getShearMagnitude() * (this->nx * box.getLx());
+    }
+    return val;
   }
   [[nodiscard]] int getNX() const { return this->nx; }
   [[nodiscard]] int getNY() const { return this->ny; }

@@ -1,38 +1,59 @@
 #pragma once
 
 #include <Eigen/Dense>
+#include <cctype>
+#include <cerrno>
+#include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <iomanip>
-#include <iostream>
 #include <limits>
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
-namespace std {
-inline static std::string
-to_string(std::string input)
+namespace pylimer_tools::utils {
+
+inline std::string
+to_string(const std::string& input)
 {
   return input;
 }
 
-inline static std::string
-to_string(Eigen::Vector3d input)
+inline std::string
+to_string(const std::string_view input)
+{
+  return std::string(input);
+}
+
+inline std::string
+to_string(const char* const input)
+{
+  return input != nullptr ? std::string(input) : std::string();
+}
+
+inline std::string
+to_string(const Eigen::Vector3d& input)
 {
   return std::to_string(input[0]) + ", " + std::to_string(input[1]) + ", " +
          std::to_string(input[2]);
 }
 
-template<typename T>
-static std::string
-to_string(std::pair<T, T> pair)
+template<typename T1, typename T2>
+inline std::string
+to_string(const std::pair<T1, T2>& pair)
 {
-  return "(" + std::to_string(pair.first) + ", " + std::to_string(pair.second) +
-         ")";
+  using pylimer_tools::utils::to_string;
+  using std::to_string;
+  return "(" + to_string(pair.first) + ", " + to_string(pair.second) + ")";
 }
 
 template<typename Duration>
@@ -59,9 +80,6 @@ duration_to_string(Duration duration)
 
   return oss.str();
 }
-} // namespace std
-
-namespace pylimer_tools::utils {
 
 inline static bool
 isUpper(const std::string& str)
@@ -108,14 +126,15 @@ template<class T, class A>
 T
 join(const A& begin, const A& end, const T& t)
 {
+  using pylimer_tools::utils::to_string;
+  using std::to_string;
   T result;
   for (A it = begin; it != end; it++) {
     if (!result.empty()) {
       result.append(t);
     }
-    result.append(std::to_string(*it));
+    result.append(to_string(*it));
   }
-  // std::cout << result << std::endl;
   return result;
 }
 
@@ -208,6 +227,12 @@ trimLineOmitCommentView(std::string_view line)
   return line;
 }
 
+static inline std::string_view
+trimLineOmitCommentAndWhitespaceView(const std::string_view line)
+{
+  return trimWhitespaceView(trimLineOmitCommentView(line));
+}
+
 static inline std::string
 trimLineOmitComment(std::string_view line)
 {
@@ -264,6 +289,250 @@ split(std::vector<std::string>& res,
   return static_cast<int>(res_idx);
 }
 
+inline bool
+isWhitespace(const char c)
+{
+  return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' ||
+         c == '\v';
+}
+
+inline void
+skipWhitespace(const char*& p)
+{
+  while (isWhitespace(*p)) {
+    ++p;
+  }
+}
+
+inline void
+skipWhitespace(const char*& p, const char* const end)
+{
+  while (p < end && isWhitespace(*p)) {
+    ++p;
+  }
+}
+
+inline bool
+isNumericTokenBoundary(const char c)
+{
+  return c == '\0' || isWhitespace(c) || c == '#';
+}
+
+inline bool
+hasRemainingTokens(const char* cursor)
+{
+  skipWhitespace(cursor);
+  return *cursor != '\0' && *cursor != '#';
+}
+
+inline bool
+hasRemainingTokens(const std::string_view sv)
+{
+  const char* cursor = sv.data();
+  const char* const end = cursor + sv.size();
+  skipWhitespace(cursor, end);
+  return cursor < end && *cursor != '#';
+}
+
+inline bool
+isDecimalUnderflow(const char* scan, const char* const tokEnd)
+{
+  if (scan < tokEnd && (*scan == '-' || *scan == '+')) {
+    ++scan;
+  }
+  const char* expPtr = scan;
+  while (expPtr < tokEnd && *expPtr != 'e' && *expPtr != 'E') {
+    ++expPtr;
+  }
+  const char* dotPtr = scan;
+  while (dotPtr < expPtr && *dotPtr != '.') {
+    ++dotPtr;
+  }
+  const char* firstNonZero = nullptr;
+  for (const char* c = scan; c < expPtr; ++c) {
+    if (*c >= '1' && *c <= '9') {
+      firstNonZero = c;
+      break;
+    }
+  }
+  if (firstNonZero == nullptr) {
+    return true;
+  }
+  const long long sigMag = (firstNonZero < dotPtr)
+                             ? static_cast<long long>(dotPtr - firstNonZero - 1)
+                             : -static_cast<long long>(firstNonZero - dotPtr);
+  long long expVal = 0;
+  if (expPtr + 1 < tokEnd) {
+    const char* eScan = expPtr + 1;
+    bool negExp = false;
+    if (*eScan == '+' || *eScan == '-') {
+      negExp = (*eScan == '-');
+      ++eScan;
+    }
+    constexpr long long clampExp = 100000000LL;
+    while (eScan < tokEnd && *eScan >= '0' && *eScan <= '9') {
+      if (expVal < clampExp) {
+        expVal = (expVal * 10) + (*eScan - '0');
+      }
+      ++eScan;
+    }
+    if (negExp) {
+      expVal = -expVal;
+    }
+  }
+  return (sigMag + expVal) < 0;
+}
+
+enum class FloatParsePolicy
+{
+  FINITE_ONLY,
+  ALLOW_NAN
+};
+
+template<typename T>
+concept HasStdFromChars =
+  requires(const char* a, const char* b, T& v) { std::from_chars(a, b, v); };
+
+template<typename T>
+inline bool
+parseNumericToken(
+  const char*& p,
+  const char* const end,
+  T& out,
+  const FloatParsePolicy floatPolicy = FloatParsePolicy::FINITE_ONLY)
+{
+  static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
+                "parseNumericToken requires a numeric arithmetic type");
+
+  const char* scan = p;
+  skipWhitespace(scan, end);
+  if (scan >= end) {
+    return false;
+  }
+
+  // std::from_chars rejects a leading '+', whereas LAMMPS inputs and strtod/
+  // strtoll accept it. Strip a single leading '+' only when followed by a valid
+  // non-sign, non-whitespace character.
+  if (*scan == '+' && scan + 1 < end && scan[1] != '-' && scan[1] != '+' &&
+      !isWhitespace(scan[1])) {
+    ++scan;
+  }
+
+  if constexpr (std::is_floating_point_v<T>) {
+    const bool isNegative = (*scan == '-');
+    const auto isAcceptableFloat = [floatPolicy](const T v) -> bool {
+      return std::isfinite(v) ||
+             (floatPolicy == FloatParsePolicy::ALLOW_NAN && std::isnan(v));
+    };
+    if constexpr (HasStdFromChars<T>) {
+      T val{};
+      const std::from_chars_result res = std::from_chars(scan, end, val);
+      if (res.ptr != end && !isNumericTokenBoundary(*res.ptr)) {
+        return false;
+      }
+      if (res.ec == std::errc{}) {
+        if (!isAcceptableFloat(val)) {
+          return false;
+        }
+        out = val;
+        p = res.ptr;
+        return true;
+      }
+      if (res.ec == std::errc::result_out_of_range && res.ptr > scan &&
+          isDecimalUnderflow(scan, res.ptr)) {
+        out = isNegative ? -static_cast<T>(0) : static_cast<T>(0);
+        p = res.ptr;
+        return true;
+      }
+      return false;
+    } else {
+      const char* tokEnd = scan;
+      while (tokEnd < end && !isNumericTokenBoundary(*tokEnd)) {
+        ++tokEnd;
+      }
+      if (tokEnd == scan) {
+        return false;
+      }
+      const char* unsignedStart = (*scan == '-') ? (scan + 1) : scan;
+      if (tokEnd - unsignedStart >= 2 && unsignedStart[0] == '0' &&
+          (unsignedStart[1] == 'x' || unsignedStart[1] == 'X')) {
+        return false;
+      }
+      const size_t tokLen = static_cast<size_t>(tokEnd - scan);
+      char stackBuf[128];
+      std::string heapBuf;
+      const char* cStr = nullptr;
+      if (tokLen < sizeof(stackBuf)) {
+        std::memcpy(stackBuf, scan, tokLen);
+        stackBuf[tokLen] = '\0';
+        cStr = stackBuf;
+      } else {
+        heapBuf.assign(scan, tokLen);
+        cStr = heapBuf.c_str();
+      }
+      char* endptr = nullptr;
+      errno = 0;
+      T val{};
+      if constexpr (std::is_same_v<T, float>) {
+        val = std::strtof(cStr, &endptr);
+      } else if constexpr (std::is_same_v<T, long double>) {
+        val = std::strtold(cStr, &endptr);
+      } else {
+        val = static_cast<T>(std::strtod(cStr, &endptr));
+      }
+      if (endptr != cStr + tokLen || !isAcceptableFloat(val)) {
+        return false;
+      }
+      if (errno == ERANGE && std::abs(val) > static_cast<T>(1)) {
+        return false;
+      }
+      out = val;
+      p = tokEnd;
+      return true;
+    }
+  } else {
+    T val{};
+    const std::from_chars_result res = std::from_chars(scan, end, val, 10);
+    if (res.ec != std::errc{} ||
+        (res.ptr != end && !isNumericTokenBoundary(*res.ptr))) {
+      return false;
+    }
+    out = val;
+    p = res.ptr;
+    return true;
+  }
+}
+
+template<typename T>
+inline bool
+parseNumericToken(const char*& p, T& out)
+{
+  const char* scan = p;
+  skipWhitespace(scan);
+  const char* tokEnd = scan;
+  while (!isNumericTokenBoundary(*tokEnd)) {
+    ++tokEnd;
+  }
+  if (!parseNumericToken(scan, tokEnd, out)) {
+    return false;
+  }
+  p = scan;
+  return true;
+}
+
+template<typename T>
+inline bool
+parseNumericToken(std::string_view& sv, T& out)
+{
+  const char* p = sv.data();
+  const char* const end = p + sv.size();
+  if (!parseNumericToken(p, end, out)) {
+    return false;
+  }
+  sv.remove_prefix(static_cast<size_t>(p - sv.data()));
+  return true;
+}
+
 class CsvTokenizer
 {
 
@@ -273,7 +542,7 @@ public:
     : source(subject)
   {
     if (maxNrToRead > 0) {
-      this->results.reserve(maxNrToRead);
+      this->tokenSpans.reserve(maxNrToRead);
     }
     constexpr std::string_view separators = " ,;\t\r\n";
     const std::string_view text(this->source);
@@ -281,133 +550,72 @@ public:
     while (start != std::string_view::npos) {
       const size_t end = text.find_first_of(separators, start);
       if (end == std::string_view::npos) {
-        this->results.emplace_back(text.substr(start));
+        this->tokenSpans.emplace_back(start, text.size() - start);
         break;
       }
-      this->results.emplace_back(text.substr(start, end - start));
-      if (maxNrToRead > 0 && this->results.size() >= maxNrToRead) {
+      this->tokenSpans.emplace_back(start, end - start);
+      if (maxNrToRead > 0 && this->tokenSpans.size() >= maxNrToRead) {
         break;
       }
       start = text.find_first_not_of(separators, end + 1);
     }
   }
 
-  [[nodiscard]] size_t getLength() const { return this->results.size(); }
+  [[nodiscard]] size_t getLength() const { return this->tokenSpans.size(); }
 
   template<typename OUT>
-  inline OUT get(const size_t index) const
+  inline OUT get([[maybe_unused]] const size_t index) const
   {
-    return dynamic_cast<OUT>(this->results[index]);
-  };
+    []<bool flag = false>() {
+      static_assert(flag, "Unsupported type for CsvTokenizer::get<OUT>");
+    }();
+  }
 
 private:
+  [[nodiscard]] std::string_view getTokenView(const size_t index) const
+  {
+    if (this->tokenSpans.size() <= index) {
+      throw std::runtime_error("Index " + std::to_string(index) +
+                               " out of bounds when parsing string '" +
+                               this->source + "'");
+    }
+    const std::pair<size_t, size_t>& span = this->tokenSpans[index];
+    return std::string_view(this->source).substr(span.first, span.second);
+  }
+
   std::string source;
-  std::vector<std::string> results;
+  std::vector<std::pair<size_t, size_t>> tokenSpans;
 };
 
 template<>
 inline std::string
 CsvTokenizer::get<std::string>(const size_t index) const
 {
-  if (this->results.size() <= index) {
-    throw std::runtime_error("Index " + std::to_string(index) +
-                             " out of bounds when parsing string '" +
-                             this->source + "'");
-  }
-  return this->results[index];
-};
+  return std::string(this->getTokenView(index));
+}
 
-#define MAKE_GET(TYPE, METHOD)                                                 \
+#define MAKE_CSV_NUMERIC_GET(TYPE)                                             \
   template<>                                                                   \
   inline TYPE CsvTokenizer::get<TYPE>(const size_t index) const                \
   {                                                                            \
-    if (this->results.size() <= index) {                                       \
-      throw std::runtime_error("Index " + std::to_string(index) +              \
-                               " out of bounds when parsing string '" +        \
-                               this->source + "'");                            \
+    const std::string_view rawToken = this->getTokenView(index);               \
+    std::string_view cursor = rawToken;                                        \
+    TYPE val{};                                                                \
+    if (!parseNumericToken(cursor, val) || hasRemainingTokens(cursor)) {       \
+      throw std::runtime_error("Failed to convert token '" +                   \
+                               std::string(rawToken) + "' to " #TYPE);         \
     }                                                                          \
-    try {                                                                      \
-      return static_cast<TYPE>(METHOD(this->results[index]));                  \
-    } catch (const std::invalid_argument&) {                                   \
-      throw std::runtime_error("Failed to convert string '" +                  \
-                               this->results[index] + "' to " #TYPE);          \
-    } catch (const std::out_of_range&) {                                       \
-      throw std::runtime_error("Value '" + this->results[index] +              \
-                               "' out of range for " #TYPE);                   \
-    }                                                                          \
+    return val;                                                                \
   }
 
-MAKE_GET(double, std::stod)
-MAKE_GET(long double, std::stold)
-MAKE_GET(float, std::stof)
-MAKE_GET(int, std::stoi)
-MAKE_GET(long int, std::stol)
-MAKE_GET(unsigned int, std::stoul)
-MAKE_GET(unsigned long int, std::stoull)
-
-inline void
-skipWhitespace(const char*& p)
-{
-  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == '\f' ||
-         *p == '\v') {
-    ++p;
-  }
-}
-
-inline bool
-isNumericTokenBoundary(const char c)
-{
-  return c == '\0' || c == ' ' || c == '\t' || c == '\r' || c == '\n' ||
-         c == '\f' || c == '\v' || c == '#';
-}
-
-template<typename T>
-inline bool
-parseNumericToken(const char*& p, T& out)
-{
-  char* endptr = nullptr;
-  if constexpr (std::is_same_v<T, float>) {
-    const float val = std::strtof(p, &endptr);
-    if (endptr == p || !isNumericTokenBoundary(*endptr)) {
-      return false;
-    }
-    out = val;
-  } else if constexpr (std::is_same_v<T, long double>) {
-    const long double val = std::strtold(p, &endptr);
-    if (endptr == p || !isNumericTokenBoundary(*endptr)) {
-      return false;
-    }
-    out = val;
-  } else if constexpr (std::is_floating_point_v<T>) {
-    const double val = std::strtod(p, &endptr);
-    if (endptr == p || !isNumericTokenBoundary(*endptr)) {
-      return false;
-    }
-    out = static_cast<T>(val);
-  } else if constexpr (std::is_signed_v<T>) {
-    const long long val = std::strtoll(p, &endptr, 10);
-    if (endptr == p || !isNumericTokenBoundary(*endptr) ||
-        val < static_cast<long long>(std::numeric_limits<T>::min()) ||
-        val > static_cast<long long>(std::numeric_limits<T>::max())) {
-      return false;
-    }
-    out = static_cast<T>(val);
-  } else {
-    const char* scan = p;
-    skipWhitespace(scan);
-    if (*scan == '-') {
-      return false;
-    }
-    const unsigned long long val = std::strtoull(scan, &endptr, 10);
-    if (endptr == scan || !isNumericTokenBoundary(*endptr) ||
-        val > static_cast<unsigned long long>(std::numeric_limits<T>::max())) {
-      return false;
-    }
-    out = static_cast<T>(val);
-  }
-  p = endptr;
-  return true;
-}
+MAKE_CSV_NUMERIC_GET(double)
+MAKE_CSV_NUMERIC_GET(long double)
+MAKE_CSV_NUMERIC_GET(float)
+MAKE_CSV_NUMERIC_GET(int)
+MAKE_CSV_NUMERIC_GET(long int)
+MAKE_CSV_NUMERIC_GET(unsigned int)
+MAKE_CSV_NUMERIC_GET(unsigned long int)
+#undef MAKE_CSV_NUMERIC_GET
 
 template<typename OUT>
 inline std::vector<OUT>

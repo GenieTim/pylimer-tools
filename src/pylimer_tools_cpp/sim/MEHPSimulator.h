@@ -367,32 +367,32 @@ public:
   // OutputSupportingSimulation Overrides
   // ===========================================================================
 
-  double getCurrentTime(double currentStep) override;
-  double getTemperature() override;
-  double getGamma() override { return this->getGammaFactor(1.0, -1); }
-  double getTimestep() override { return 1.0; }
-  double getVolume() override { return this->network.vol; }
-  double getResidual() override { return this->getResidualNorm(); }
-  Eigen::Matrix3d getStressTensor() override;
-  Eigen::VectorXd getBondLengths() override;
-  Eigen::VectorXd getCoordinates() override;
-  int getNumRelocations() override
+  double getCurrentTime(double currentStep) const override;
+  double getTemperature() const override;
+  double getGamma() const override { return this->getGammaFactor(1.0, -1); }
+  double getTimestep() const override { return 1.0; }
+  double getVolume() const override { return this->network.vol; }
+  double getResidual() const override { return this->getResidualNorm(); }
+  Eigen::Matrix3d getStressTensor() const override;
+  Eigen::VectorXd getBondLengths() const override;
+  Eigen::VectorXd getCoordinates() const override;
+  int getNumRelocations() const override
   {
     return this->lastSolveResult.nrOfRelocations;
   }
-  int getNumShifts() override { return this->lastSolveResult.nrOfShifts; }
-  long int getNumBondsToForm() override { return 0; }
-  size_t getNumAtoms() override { return this->network.nrOfNodes; }
-  size_t getNumBonds() override { return this->network.nrOfStrands; }
-  size_t getNumExtraAtoms() override
+  int getNumShifts() const override { return this->lastSolveResult.nrOfShifts; }
+  long int getNumBondsToForm() const override { return 0; }
+  size_t getNumAtoms() const override { return this->network.nrOfNodes; }
+  size_t getNumBonds() const override { return this->network.nrOfStrands; }
+  size_t getNumExtraAtoms() const override
   {
     return this->network.nrOfLinks - this->network.nrOfNodes;
   }
-  size_t getNumExtraBonds() override
+  size_t getNumExtraBonds() const override
   {
     return static_cast<size_t>(this->network.springIsEntanglement.count());
   }
-  size_t getNumParticles() override { return this->network.nrOfNodes; }
+  size_t getNumParticles() const override { return this->network.nrOfNodes; }
 
 #ifdef CEREALIZABLE
   template<class Archive>
@@ -409,12 +409,13 @@ public:
        simulationHasRun);
   }
 
-  void writeRestartFile(std::string& filename) override
+  void writeRestartFile(const std::string& filename) override
   {
     pylimer_tools::utils::serializeToFile<MEHPSimulator>(*this, filename);
   }
 
-  [[nodiscard]] static MEHPSimulator readRestartFile(std::string& filename)
+  [[nodiscard]] static MEHPSimulator readRestartFile(
+    const std::string& filename)
   {
     MEHPSimulator res;
     pylimer_tools::utils::deserializeFromFile(res, filename);

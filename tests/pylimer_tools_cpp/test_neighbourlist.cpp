@@ -3,10 +3,13 @@
 #include "../../src/pylimer_tools_cpp/entities/EigenNeighbourList.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
+#include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 extern "C"
@@ -173,17 +176,18 @@ TEST_CASE("EigenNeighbourList Works as intended",
   Eigen::ArrayXi neighbours;
   for (int i = 0; i < 20; ++i) {
     INFO("Checking neighbours within default distance of atom " << i);
-    neighbourList.getIndicesCloseToCoordinates(neighbours,
-                                               coordinates.segment(3 * i, 3),
-                                               1.1 * distanceBetweenAtoms,
-                                               true);
+    const int nDefault =
+      neighbourList.getIndicesCloseToCoordinates(neighbours,
+                                                 coordinates.segment(3 * i, 3),
+                                                 1.1 * distanceBetweenAtoms,
+                                                 true);
 
-    CHECK(neighbours.size() >= 3);
+    CHECK(nDefault >= 3);
     // expect one of the neighbours to be itself, one before and one after
     bool foundItself = false;
     bool foundBefore = false;
     bool foundAfter = false;
-    for (Eigen::Index j = 0; j < neighbours.size(); ++j) {
+    for (Eigen::Index j = 0; j < static_cast<Eigen::Index>(nDefault); ++j) {
       foundItself = (neighbours[j] == i) || foundItself;
       foundBefore = (neighbours[j] == ((20 + (i - 1)) % 20)) || foundBefore;
       foundAfter = (neighbours[j] == ((i + 1) % 20)) || foundAfter;
@@ -193,17 +197,18 @@ TEST_CASE("EigenNeighbourList Works as intended",
     CHECK(foundAfter);
 
     INFO("Checking neighbours within new distance of atom " << i);
-    neighbourList.getIndicesCloseToCoordinates(neighbours,
-                                               coordinates.segment(3 * i, 3),
-                                               1.3 * distanceBetweenAtoms,
-                                               false);
+    const int nCustom =
+      neighbourList.getIndicesCloseToCoordinates(neighbours,
+                                                 coordinates.segment(3 * i, 3),
+                                                 1.3 * distanceBetweenAtoms,
+                                                 false);
 
-    CHECK(neighbours.size() >= 3);
+    CHECK(nCustom >= 3);
     // expect one of the neighbours to be itself, one before and one after
     foundItself = false;
     foundBefore = false;
     foundAfter = false;
-    for (Eigen::Index j = 0; j < neighbours.size(); ++j) {
+    for (Eigen::Index j = 0; j < static_cast<Eigen::Index>(nCustom); ++j) {
       foundItself = (neighbours[j] == i) || foundItself;
       foundBefore = (neighbours[j] == ((20 + (i - 1)) % 20)) || foundBefore;
       foundAfter = (neighbours[j] == ((i + 1) % 20)) || foundAfter;
@@ -246,7 +251,7 @@ TEST_CASE("EigenNeighbourList diagnostic validateWhyNotIncluded works",
 
   // Default cutoff, target outside and inside
   CHECK_NOTHROW(neighbourList.validateWhyNotIncluded(
-    Eigen::Vector3d(1.0, 1.0, 1.0), Eigen::Vector3d(8.0, 8.0, 8.0), -1.0));
+    Eigen::Vector3d(1.0, 1.0, 1.0), Eigen::Vector3d(8.0, 8.0, 8.0)));
   CHECK_NOTHROW(neighbourList.validateWhyNotIncluded(
     Eigen::Vector3d(1.0, 1.0, 1.0), Eigen::Vector3d(1.5, 1.5, 1.5), 2.0));
 
@@ -318,4 +323,281 @@ TEST_CASE("EigenNeighbourList handles small boxes and non-unit scaling factors "
     CHECK(count == 0);
     CHECK(preallocated.size() == 16);
   }
+}
+
+TEST_CASE("EigenNeighbourList handles asymmetric box origins",
+          "[EigenNeighbourList][entity]")
+{
+  const pe::Box asymBox(1.0, 11.0, 2.0, 12.0, -3.0, 7.0);
+  const int numAtoms = 30;
+  Eigen::VectorXd coordinates = Eigen::VectorXd::Zero(3 * numAtoms);
+  for (int i = 0; i < numAtoms; ++i) {
+    coordinates[3 * i + 0] = 1.0 + std::fmod(1.73 * i, 10.0);
+    coordinates[3 * i + 1] = 2.0 + std::fmod(2.41 * i, 10.0);
+    coordinates[3 * i + 2] = -3.0 + std::fmod(3.17 * i, 10.0);
+  }
+
+  const double defaultCutoff = 2.0;
+  const pe::EigenNeighbourList nl(coordinates, asymBox, defaultCutoff, 1.0);
+  CHECK(nl.checkIfCoordinatesAreCurrent(coordinates));
+
+  const std::vector<std::vector<pe::coordinate_idx_t>> buckets =
+    nl.getNeighbourBuckets();
+  for (size_t b = 0; b < buckets.size(); ++b) {
+    const Eigen::Vector3d center =
+      nl.getCentralCoordinatesOfBucket(static_cast<int>(b));
+    const std::vector<pe::bucket_idx_t> matched =
+      nl.getCombinedBucketIndicesForCoordinates(center, 0.01);
+    REQUIRE(matched.size() == 1);
+    CHECK(static_cast<size_t>(matched[0]) == b);
+  }
+
+  Eigen::ArrayXi neighbours(8);
+  for (const double queryCutoff : { defaultCutoff, 2.7 }) {
+    for (int i = 0; i < numAtoms; ++i) {
+      const Eigen::Vector3d query = coordinates.segment<3>(3 * i);
+      const int nFound =
+        nl.getIndicesCloseToCoordinates(neighbours, query, queryCutoff);
+      std::vector<int> returned(neighbours.data(), neighbours.data() + nFound);
+      std::sort(returned.begin(), returned.end());
+      CHECK(std::adjacent_find(returned.begin(), returned.end()) ==
+            returned.end());
+
+      for (int j = 0; j < numAtoms; ++j) {
+        Eigen::Vector3d diff = query - coordinates.segment<3>(3 * j);
+        asymBox.handlePBC(diff);
+        if (diff.norm() < queryCutoff) {
+          CHECK(std::binary_search(returned.begin(), returned.end(), j));
+        }
+      }
+
+      const int nHigher = nl.getHigherIndicesWithinCutoff(
+        neighbours, coordinates, i, queryCutoff);
+      std::vector<int> higherReturned(neighbours.data(),
+                                      neighbours.data() + nHigher);
+      std::sort(higherReturned.begin(), higherReturned.end());
+
+      std::vector<int> expectedHigher;
+      for (int j = i + 1; j < numAtoms; ++j) {
+        Eigen::Vector3d diff = query - coordinates.segment<3>(3 * j);
+        asymBox.handlePBC(diff);
+        if (diff.norm() < queryCutoff) {
+          expectedHigher.push_back(j);
+        }
+      }
+      CHECK(higherReturned == expectedHigher);
+    }
+  }
+}
+
+TEST_CASE("EigenNeighbourList handles sheared boxes accurately",
+          "[EigenNeighbourList][entity]")
+{
+  for (const std::pair<double, int> shearSpec :
+       { std::make_pair(0.5, 0), std::make_pair(-0.8, 1) }) {
+    pe::Box shearedBox(1.0, 11.0, -2.0, 8.0, 0.0, 10.0);
+    shearedBox.applySimpleShear(shearSpec.first, shearSpec.second);
+
+    const int numAtoms = 45;
+    Eigen::VectorXd coordinates = Eigen::VectorXd::Zero(3 * numAtoms);
+    for (int i = 0; i < numAtoms; ++i) {
+      coordinates[3 * i + 0] = 1.0 + std::fmod(1.37 * i, 10.0);
+      coordinates[3 * i + 1] = -2.0 + std::fmod(2.19 * i, 10.0);
+      coordinates[3 * i + 2] = std::fmod(2.83 * i, 10.0);
+    }
+
+    const double defaultCutoff = 2.0;
+    const pe::EigenNeighbourList nl(
+      coordinates, shearedBox, defaultCutoff, 1.0);
+
+    const std::vector<std::vector<pe::coordinate_idx_t>> buckets =
+      nl.getNeighbourBuckets();
+    for (size_t b = 0; b < buckets.size(); ++b) {
+      const Eigen::Vector3d center =
+        nl.getCentralCoordinatesOfBucket(static_cast<int>(b));
+      const std::vector<pe::bucket_idx_t> matched =
+        nl.getCombinedBucketIndicesForCoordinates(center, 0.01);
+      REQUIRE(matched.size() == 1);
+      CHECK(static_cast<size_t>(matched[0]) == b);
+    }
+
+    Eigen::ArrayXi neighbours(8);
+    for (const double queryCutoff : { defaultCutoff, 2.6 }) {
+      for (int i = 0; i < numAtoms; ++i) {
+        const Eigen::Vector3d query = coordinates.segment<3>(3 * i);
+        const int nFound =
+          nl.getIndicesCloseToCoordinates(neighbours, query, queryCutoff);
+        std::vector<int> returned(neighbours.data(),
+                                  neighbours.data() + nFound);
+        std::sort(returned.begin(), returned.end());
+        CHECK(std::adjacent_find(returned.begin(), returned.end()) ==
+              returned.end());
+
+        for (int j = 0; j < numAtoms; ++j) {
+          Eigen::Vector3d diff = query - coordinates.segment<3>(3 * j);
+          shearedBox.handlePBC(diff);
+          if (diff.norm() < queryCutoff) {
+            CHECK(std::binary_search(returned.begin(), returned.end(), j));
+          }
+        }
+
+        const int nHigher = nl.getHigherIndicesWithinCutoff(
+          neighbours, coordinates, i, queryCutoff);
+        std::vector<int> higherReturned(neighbours.data(),
+                                        neighbours.data() + nHigher);
+        std::sort(higherReturned.begin(), higherReturned.end());
+
+        std::vector<int> expectedHigher;
+        for (int j = i + 1; j < numAtoms; ++j) {
+          Eigen::Vector3d diff = query - coordinates.segment<3>(3 * j);
+          shearedBox.handlePBC(diff);
+          if (diff.norm() < queryCutoff) {
+            expectedHigher.push_back(j);
+          }
+        }
+        CHECK(higherReturned == expectedHigher);
+      }
+    }
+  }
+}
+
+TEST_CASE("EigenNeighbourList getHigherIndicesWithinCutoff strict boundary "
+          "and validation",
+          "[EigenNeighbourList][entity]")
+{
+  const pe::Box box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+  Eigen::VectorXd coords(15);
+  // 0: (0,0,0), 1: (1,0,0) [dist=1], 2: (2,0,0) [dist=2 == cutoff],
+  // 3: (9,0,0) [PBC dist=1], 4: (0.5,0,0) [dist=0.5]
+  coords << 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.5,
+    0.0, 0.0;
+
+  const pe::EigenNeighbourList nl(coords, box, 2.0);
+  Eigen::ArrayXi result;
+
+  const int n0 = nl.getHigherIndicesWithinCutoff(result, coords, 0, 2.0);
+  std::vector<int> found0(result.data(), result.data() + n0);
+  std::sort(found0.begin(), found0.end());
+  // Atom 2 is at exact distance 2.0, so strict < excludes it.
+  CHECK(found0 == std::vector<int>{ 1, 3, 4 });
+
+  // From atom 3: only higher index is 4, PBC dist between (9,0,0) and (0.5,0,0)
+  // is 1.5 < 2.0
+  const int n3 = nl.getHigherIndicesWithinCutoff(result, coords, 3, 2.0);
+  std::vector<int> found3(result.data(), result.data() + n3);
+  CHECK(found3 == std::vector<int>{ 4 });
+
+  // From atom 4: no higher indices exist
+  const int n4 = nl.getHigherIndicesWithinCutoff(result, coords, 4, 2.0);
+  CHECK(n4 == 0);
+}
+
+TEST_CASE("EigenNeighbourList handles uninitialized state and invalid inputs",
+          "[EigenNeighbourList][entity]")
+{
+  pe::EigenNeighbourList uninitA;
+  pe::EigenNeighbourList uninitB;
+  Eigen::ArrayXi uninitBuf;
+  CHECK(uninitA == uninitB);
+  CHECK_FALSE(uninitA.isInitialized());
+  CHECK(uninitA.checkIfCoordinatesAreCurrent(Eigen::VectorXd(0)));
+  CHECK_FALSE(uninitA.checkIfCoordinatesAreCurrent(Eigen::VectorXd::Zero(3)));
+  CHECK_THROWS_AS(uninitA.resetCoordinates(Eigen::VectorXd::Zero(3)),
+                  std::runtime_error);
+  CHECK_THROWS_AS(uninitA.getIndicesCloseToCoordinates(Eigen::Vector3d::Zero()),
+                  std::runtime_error);
+  CHECK_THROWS_AS(uninitA.getIndicesCloseToCoordinates(
+                    uninitBuf, Eigen::Vector3d::Zero(), 1.0),
+                  std::runtime_error);
+  CHECK_THROWS_AS(uninitA.getCentralCoordinatesOfBucket(0),
+                  std::invalid_argument);
+
+  const pe::EigenNeighbourList emptyList(
+    Eigen::VectorXd(0), pe::Box(1.0, 1.0, 1.0), 2.0, 1.0);
+  Eigen::ArrayXi buf;
+  CHECK_THROWS_AS(
+    emptyList.getIndicesCloseToCoordinates(buf, Eigen::Vector3d::Zero(), 0.0),
+    std::invalid_argument);
+  CHECK_THROWS_AS(
+    emptyList.getIndicesCloseToCoordinates(buf, Eigen::Vector3d::Zero(), -0.5),
+    std::invalid_argument);
+
+  const pe::Box normalBox(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+  const pe::EigenNeighbourList normalList(
+    Eigen::VectorXd::Zero(3), normalBox, 2.0, 1.0);
+  CHECK_THROWS_AS(
+    normalList.getIndicesCloseToCoordinates(buf, Eigen::Vector3d::Zero(), 0.0),
+    std::invalid_argument);
+  CHECK_THROWS_AS(
+    normalList.getIndicesCloseToCoordinates(
+      buf, Eigen::Vector3d::Zero(), std::numeric_limits<double>::infinity()),
+    std::invalid_argument);
+  CHECK_THROWS_AS(
+    normalList.getIndicesCloseToCoordinates(
+      buf,
+      Eigen::Vector3d(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0),
+      2.0),
+    std::invalid_argument);
+  CHECK_THROWS_AS(normalList.getHigherIndicesWithinCutoff(
+                    buf, Eigen::VectorXd::Zero(3), 0, -1.0),
+                  std::invalid_argument);
+  // Signed 32-bit int overflow on 3 * source + 2 must be caught cleanly
+  CHECK_THROWS_AS(
+    normalList.getHigherIndicesWithinCutoff(
+      buf, Eigen::VectorXd::Zero(3), std::numeric_limits<int>::max(), 2.0),
+    std::invalid_argument);
+
+  // Huge low-density box and small cutoffs coarsen safely without overflow/OOM
+  const pe::Box hugeBox(0.0, 1000.0, 0.0, 1000.0, 0.0, 1000.0);
+  Eigen::VectorXd sparseCoords(6);
+  sparseCoords << 0.25, 0.25, 0.25, 999.75, 999.75, 999.75;
+  const pe::EigenNeighbourList coarsenedList(sparseCoords, hugeBox, 0.5, 100.0);
+  CHECK(coarsenedList.isInitialized());
+  const int nHuge =
+    coarsenedList.getHigherIndicesWithinCutoff(buf, sparseCoords, 0, 1.0);
+  REQUIRE(nHuge == 1);
+  CHECK(buf[0] == 1);
+
+  // Exact boundary recall when 3 * bucketWidth < cutoff due to IEEE-754
+  // roundoff
+  const pe::Box box10(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+  const double bw = 10.0 / 30.0;
+  Eigen::VectorXd boundaryCoords(6);
+  boundaryCoords << std::nextafter(bw, 0.0), 0.5, 0.5, 4.0 * bw, 0.5, 0.5;
+  const pe::EigenNeighbourList boundaryList(boundaryCoords, box10, 1.0, 3.0);
+  const Eigen::ArrayXi cands =
+    boundaryList.getIndicesCloseToCoordinates(boundaryCoords.head<3>());
+  CHECK((cands == 1).any());
+
+  // Shear direction 2 (z sheared by x) + multi-image unwrapped coordinates
+  pe::Box shearDir2Box(-5.0, 5.0, 0.0, 8.0, 1.0, 11.0);
+  shearDir2Box.applySimpleShear(1.25, 2);
+  Eigen::VectorXd shearedUnwrapped(6);
+  shearedUnwrapped << -4.8 + 30.0, 2.0 - 24.0, 1.1 + 3.0 * 1.25 * 10.0 - 20.0,
+    -4.6, 2.1, 1.2;
+  const pe::EigenNeighbourList shearList2(
+    shearedUnwrapped, shearDir2Box, 1.5, 1.5);
+  const int nShear =
+    shearList2.getHigherIndicesWithinCutoff(buf, shearedUnwrapped, 0, 1.5);
+  Eigen::Vector3d expectedDiff =
+    shearedUnwrapped.head<3>() - shearedUnwrapped.tail<3>();
+  shearDir2Box.handlePBC(expectedDiff);
+  if (expectedDiff.norm() < 1.5) {
+    REQUIRE(nShear == 1);
+    CHECK(buf[0] == 1);
+  }
+
+  // MCUniverseGenerator: configuring MaxDistanceProvider before addStrands and
+  // rescaling box via removeSolubleFraction must not crash or leave stale
+  // neighbour list box
+  pylimer_tools::utils::MCUniverseGenerator mcGen(6.0, 6.0, 6.0);
+  mcGen.setSeed(12345);
+  REQUIRE_NOTHROW(mcGen.useLinearMaxDistance(3.0));
+  REQUIRE_NOTHROW(mcGen.addCrosslinkers(30, 4, 2));
+  REQUIRE_NOTHROW(mcGen.addSolventChains(10, 5, 3));
+  REQUIRE_NOTHROW(mcGen.addStrands(55, std::vector<int>(55, 5), 1));
+  REQUIRE_NOTHROW(mcGen.linkStrandsToConversion(0.85));
+  REQUIRE_NOTHROW(mcGen.removeSolubleFraction(true));
+  REQUIRE_NOTHROW(mcGen.addStrands(5, std::vector<int>(5, 5), 1));
+  REQUIRE_NOTHROW(mcGen.linkStrandsToConversion(0.9));
 }

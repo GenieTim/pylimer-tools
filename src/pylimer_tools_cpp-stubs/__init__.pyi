@@ -290,7 +290,7 @@ class AveFileReader:
         """
                  Return a string representation of the AveFileReader.
                  
-                 :return: String representation showing file dimensions
+                 :return: String representation showing file_path
         """
     def autocorrelate_column(self, column_index: typing.SupportsInt | typing.SupportsIndex, delta_indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[float]:
         """
@@ -868,9 +868,9 @@ class DPDSimulator:
                   If you use this, you should cite :cite:t:`ramirez_efficient_2010`.
         
                   :param values: a list of OutputConfiguration structs
-                  :param num_corr_in: Number of correlations in
-                  :param p: Parameter p for the autocorrelator
-                  :param m: Parameter m for the autocorrelator
+                  :param num_corr_in: Maximum number of correlation levels (cascaded coarse-graining blocks)
+                  :param p: Number of storage slots per correlation level
+                  :param m: Coarse-graining / decimation factor between consecutive levels
         """
     def config_average_output(self, values: collections.abc.Sequence[OutputConfiguration]) -> None:
         """
@@ -878,12 +878,12 @@ class DPDSimulator:
         
                   :param values: A list of OutputConfiguration structs specifying what to average
         """
-    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.0, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 50, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1) -> None:
+    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1) -> None:
         """
                   Configure how to do bond formation during the run.
         
                   :param num_bonds_to_form (int): The nr of bonds to form in total. Use 0 to stop bond formation.
-                  :param num_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinkers)
+                  :param max_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
                   :param bond_formation_dist (float): The maximum distance allowed to form bonds
                   :param attempt_bond_formation_every (int): attempt to form bonds every this many steps during the simulation run
                   :param atom_type_form_from (int): The atom type to start forming bonds from.
@@ -962,6 +962,18 @@ class DPDSimulator:
         
                   :param values: a list of OutputConfiguration structs
         """
+    def config_time_step(self, dt: typing.SupportsFloat | typing.SupportsIndex = 0.06) -> None:
+        """
+                  Configure the integration time step ``dt`` (must be finite and positive).
+        
+                  :param dt: Simulation time step
+        """
+    def config_timestep(self, dt: typing.SupportsFloat | typing.SupportsIndex = 0.06) -> None:
+        """
+                  Configure the integration time step ``dt`` (must be finite and positive).
+        
+                  :param dt: Simulation time step
+        """
     def create_slip_springs(self, num: typing.SupportsInt | typing.SupportsIndex, bond_type: typing.SupportsInt | typing.SupportsIndex = 0) -> int:
         """
                   Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.
@@ -981,6 +993,13 @@ class DPDSimulator:
                   Get the current particle coordinates.
         
                   :return: Vector of particle coordinates (x1,y1,z1,x2,y2,z2,...)
+        """
+    def get_current_time(self, current_step: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> float:
+        """
+                  Get the current accumulated simulation time.
+        
+                  :param current_step: Unused step parameter (for OutputSupportingSimulation interface compatibility)
+                  :return: Current simulation time
         """
     def get_current_timestep(self) -> int:
         """
@@ -1128,7 +1147,7 @@ class DPDSimulator:
                   :param kbt: Thermal energy scale :math:`k_B T` for Metropolis acceptance (must be ``>= 0``)
                   :return: Number of accepted relocation moves
         """
-    def run_simulation(self, n_steps: typing.SupportsInt | typing.SupportsIndex, dt: typing.SupportsFloat | typing.SupportsIndex = 0.06, with_MC: bool = False) -> None:
+    def run_simulation(self, n_steps: typing.SupportsInt | typing.SupportsIndex, dt: typing.SupportsFloat | typing.SupportsIndex | None = None, with_MC: bool = False) -> None:
         ...
     def shift_slip_springs(self, kbt: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> int:
         """
@@ -1169,6 +1188,42 @@ class DataFileReader:
     def __init__(self) -> None:
         """
                  Initialize a new data file parser.
+        """
+    def get_additional_atom_data(self) -> dict[str, list[float]]:
+        """
+                 Get additional per-atom properties parsed from the data file (e.g., charge, diameter, density, vx, vy, vz).
+        
+                 :return: Dictionary mapping property names to lists of values
+        """
+    def get_angle_from(self) -> list[int]:
+        """
+                 Get starting atom IDs for all angles.
+                 
+                 :return: Vector of starting atom IDs for angles
+        """
+    def get_angle_ids(self) -> list[int]:
+        """
+                 Get all angle IDs from the data file.
+                 
+                 :return: Vector of angle IDs
+        """
+    def get_angle_to(self) -> list[int]:
+        """
+                 Get ending atom IDs for all angles.
+                 
+                 :return: Vector of ending atom IDs for angles
+        """
+    def get_angle_types(self) -> list[int]:
+        """
+                 Get all angle types from the data file.
+                 
+                 :return: Vector of angle types
+        """
+    def get_angle_via(self) -> list[int]:
+        """
+                 Get central atom IDs for all angles.
+                 
+                 :return: Vector of central atom IDs for angles
         """
     def get_atom_ids(self) -> list[int]:
         """
@@ -1224,6 +1279,12 @@ class DataFileReader:
                  
                  :return: Vector of starting atom IDs for bonds
         """
+    def get_bond_ids(self) -> list[int]:
+        """
+                 Get all bond IDs from the data file.
+                 
+                 :return: Vector of bond IDs
+        """
     def get_bond_to(self) -> list[int]:
         """
                  Get ending atom IDs for all bonds.
@@ -1235,6 +1296,42 @@ class DataFileReader:
                  Get all bond types from the data file.
                  
                  :return: Vector of bond types
+        """
+    def get_dihedral_angle_from(self) -> list[int]:
+        """
+                 Get first atom IDs for all dihedral angles.
+                 
+                 :return: Vector of first atom IDs for dihedral angles
+        """
+    def get_dihedral_angle_ids(self) -> list[int]:
+        """
+                 Get all dihedral angle IDs from the data file.
+                 
+                 :return: Vector of dihedral angle IDs
+        """
+    def get_dihedral_angle_to(self) -> list[int]:
+        """
+                 Get fourth atom IDs for all dihedral angles.
+                 
+                 :return: Vector of fourth atom IDs for dihedral angles
+        """
+    def get_dihedral_angle_types(self) -> list[int]:
+        """
+                 Get all dihedral angle types from the data file.
+                 
+                 :return: Vector of dihedral angle types
+        """
+    def get_dihedral_angle_via1(self) -> list[int]:
+        """
+                 Get second atom IDs for all dihedral angles.
+                 
+                 :return: Vector of second atom IDs for dihedral angles
+        """
+    def get_dihedral_angle_via2(self) -> list[int]:
+        """
+                 Get third atom IDs for all dihedral angles.
+                 
+                 :return: Vector of third atom IDs for dihedral angles
         """
     def get_high_x(self) -> float:
         """
@@ -1302,6 +1399,18 @@ class DataFileReader:
                  
                  :return: Vector of molecule IDs
         """
+    def get_nr_of_angle_types(self) -> int:
+        """
+                 Get the number of angle types in the data file.
+                 
+                 :return: Number of angle types
+        """
+    def get_nr_of_angles(self) -> int:
+        """
+                 Get the number of angles in the data file.
+                 
+                 :return: Number of angles
+        """
     def get_nr_of_atom_types(self) -> int:
         """
                  Get the number of atom types in the data file.
@@ -1326,14 +1435,37 @@ class DataFileReader:
                  
                  :return: Number of bonds
         """
-    def read(self, path_of_file_to_read: str, atom_style: AtomStyle = ..., atom_style_2: AtomStyle = ..., atom_style_3: AtomStyle = ...) -> None:
+    def get_nr_of_dihedral_angle_types(self) -> int:
+        """
+                 Get the number of dihedral angle types in the data file.
+                 
+                 :return: Number of dihedral angle types
+        """
+    def get_nr_of_dihedral_angles(self) -> int:
+        """
+                 Get the number of dihedral angles in the data file.
+                 
+                 :return: Number of dihedral angles
+        """
+    @typing.overload
+    def read(self, path_of_file_to_read: str, atom_style: AtomStyle = ..., atom_style_2: AtomStyle = ..., atom_style_3: AtomStyle = ..., tdpd_species_count: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
                Actually read a LAMMPS's `write_data` file.
         
                :param path_of_file_to_read: The path to the file to read
                :param atom_style: The format of the "Atoms" section, see https://docs.lammps.org/read_data.html
-               :param atom_style2: The format of the "Atoms" section if the previous parameter is equal to AtomStyle::HYBRID
-               :param atom_style_3: The format of the "Atoms" section if the second to last parameter is equal to AtomStyle::HYBRID
+               :param atom_style_2: The first sub-style if atom_style is AtomStyle.HYBRID
+               :param atom_style_3: The second sub-style if atom_style is AtomStyle.HYBRID
+               :param tdpd_species_count: Default number of tdpd species concentrations when not specified in the Atoms header (default: 2)
+        """
+    @typing.overload
+    def read(self, path_of_file_to_read: str, atom_styles: collections.abc.Sequence[AtomStyle], tdpd_species_count: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
+        """
+               Actually read a LAMMPS's `write_data` file with an arbitrary list of atom styles (e.g., hybrid with any number of sub-styles).
+        
+               :param path_of_file_to_read: The path to the file to read
+               :param atom_styles: List of AtomStyle values, e.g. [AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE, AtomStyle.SPHERE]
+               :param tdpd_species_count: Default number of tdpd species concentrations when not specified in the Atoms header (default: 2)
         """
 class DataFileWriter:
     """
@@ -1472,7 +1604,13 @@ class DumpFileReader:
         """
                  Return a string representation of the DumpFileReader.
                  
-                 :return: String representation showing number of sections
+                 :return: String representation showing file_path
+        """
+    def forget_at(self, frame_index: typing.SupportsInt | typing.SupportsIndex) -> None:
+        """
+                 Evict cached parsed data for the specified frame to free memory.
+        
+                 :param frame_index: Zero-based index of the frame to evict
         """
     def get_length(self) -> int:
         """
@@ -1480,37 +1618,61 @@ class DumpFileReader:
                  
                  :return: Number of timesteps/sections in the dump file
         """
-    def get_numeric_values_for_at(self, rowIndex: typing.SupportsInt | typing.SupportsIndex, headerKey: str, columnIndex: str) -> list[float]:
+    @typing.overload
+    def get_numeric_values_for_at(self, frame_index: typing.SupportsInt | typing.SupportsIndex, header_key: str, column_name: str) -> list[float]:
         """
-                 Get numeric values for the section at index, the main header headerKey and the column columnIndex.
+                 Get numeric values for a named column in a section of the specified frame.
                  
-                 :param rowIndex: Index of the section/timestep to query
-                 :param headerKey: Name of the header section to query  
-                 :param columnIndex: Index of the column within the header
-                 :return: Vector of numeric values for the specified location
+                 :param frame_index: Zero-based index of the frame/timestep to query
+                 :param header_key: Normalized name of the header section to query (e.g., "ATOMS")
+                 :param column_name: Name of the column within the header (e.g., "x", "KE")
+                 :return: List of floating-point values for the specified frame, header, and column
         """
-    def get_string_values_for_at(self, rowIndex: typing.SupportsInt | typing.SupportsIndex, headerKey: str, columnIndex: str) -> list[str]:
+    @typing.overload
+    def get_numeric_values_for_at(self, frame_index: typing.SupportsInt | typing.SupportsIndex, header_key: str, column_index: typing.SupportsInt | typing.SupportsIndex) -> list[float]:
         """
-                 Get string values for the section at index, the main header headerKey and the column columnIndex.
+                 Get numeric values for a zero-based column index in a section of the specified frame
+                 (for example, column ``0`` of ``"TIMESTEP"``, ``"NUMBER OF ATOMS"``, or ``"BOX BOUNDS"``).
                  
-                 :param rowIndex: Index of the section/timestep to query
-                 :param headerKey: Name of the header section to query
-                 :param columnIndex: Index of the column within the header
-                 :return: Vector of string values for the specified location
+                 :param frame_index: Zero-based index of the frame/timestep to query
+                 :param header_key: Normalized name of the header section to query
+                 :param column_index: Zero-based token index within each row of the section
+                 :return: List of floating-point values for the specified frame, header, and column index
         """
-    def has_key(self, headerKey: str) -> bool:
+    @typing.overload
+    def get_string_values_for_at(self, frame_index: typing.SupportsInt | typing.SupportsIndex, header_key: str, column_name: str) -> list[str]:
         """
-                 Check whether the first section has the header specified.
+                 Get string values for a named column in a section of the specified frame.
                  
-                 :param headerKey: Name of the header to check for
-                 :return: True if the header exists in the first section
+                 :param frame_index: Zero-based index of the frame/timestep to query
+                 :param header_key: Normalized name of the header section to query (e.g., "ATOMS")
+                 :param column_name: Name of the column within the header (e.g., "id", "KE")
+                 :return: List of string values for the specified frame, header, and column
         """
-    def key_has_column(self, headerKey: str, columnName: str) -> bool:
+    @typing.overload
+    def get_string_values_for_at(self, frame_index: typing.SupportsInt | typing.SupportsIndex, header_key: str, column_index: typing.SupportsInt | typing.SupportsIndex) -> list[str]:
         """
-                 Check whether the header of the first section has the specified column.
+                 Get string values for a zero-based column index in a section of the specified frame
+                 (for example, column ``0`` of ``"TIMESTEP"``, ``"NUMBER OF ATOMS"``, or ``"BOX BOUNDS"``).
                  
-                 :param headerKey: Name of the header section to check
-                 :param columnName: Name of the column to look for
+                 :param frame_index: Zero-based index of the frame/timestep to query
+                 :param header_key: Normalized name of the header section to query
+                 :param column_index: Zero-based token index within each row of the section
+                 :return: List of string values for the specified frame, header, and column index
+        """
+    def has_key(self, header_key: str) -> bool:
+        """
+                 Check whether the read section metadata contains the specified header.
+                 
+                 :param header_key: Normalized name of the header to check for
+                 :return: True if the header exists
+        """
+    def key_has_column(self, header_key: str, column_name: str) -> bool:
+        """
+                 Check whether the specified header defines the given column name.
+                 
+                 :param header_key: Normalized name of the header section to check
+                 :param column_name: Name of the column to look for
                  :return: True if the column exists in the specified header
         """
     def key_has_directional_column(self, header_key: str, dir_prefix: str = '', dir_suffix: str = '') -> bool:
@@ -1597,7 +1759,11 @@ class HookeanForceEvaluator(MEHPForceEvaluator):
           :param kappa: Spring stiffness prefactor (>= 0).
         
     """
+    def __getstate__(self) -> tuple[float]:
+        ...
     def __init__(self, kappa: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
 class HybridConfig:
     """
@@ -3434,7 +3600,11 @@ class NonGaussianSpringForceEvaluator(MEHPForceEvaluator):
           :param l: Kuhn segment length (> 0).
         
     """
+    def __getstate__(self) -> tuple[float, float]:
+        ...
     def __init__(self, kappa: typing.SupportsFloat | typing.SupportsIndex = 1.0, l: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def get_segment_length(self) -> float:
         """
@@ -3671,7 +3841,7 @@ class OutputConfiguration:
     def filename(self) -> str:
         """
               The path and name of the file to write to.
-              An empty string ("") means standard output (console).
+              An empty string (``""``) or ``"stdio"`` writes to standard output (console).
         """
     @filename.setter
     def filename(self, arg0: str) -> None:

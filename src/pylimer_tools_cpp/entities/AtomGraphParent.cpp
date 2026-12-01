@@ -499,14 +499,22 @@ AtomGraphParent::getUnwrappedVertexCoordinates(
   const igraph_int_t size = igraph_vector_size(&xvalues);
   Eigen::VectorXd results =
     Eigen::VectorXd::Zero(static_cast<Eigen::Index>(size) * 3);
+  const bool sheared = box.isSheared();
+  const int shearDir = box.getShearDirection();
+  const double shearMag = box.getShearMagnitude();
   for (igraph_int_t i = 0; i < size; i++) {
     const Eigen::Index baseIdx = static_cast<Eigen::Index>(3 * i);
-    results[baseIdx] = igraph_vector_get(&xvalues, i) +
-                       (box.getLx() * igraph_vector_get(&nxvalues, i));
-    results[baseIdx + 1] = igraph_vector_get(&yvalues, i) +
-                           (box.getLy() * igraph_vector_get(&nyvalues, i));
-    results[baseIdx + 2] = igraph_vector_get(&zvalues, i) +
-                           (box.getLz() * igraph_vector_get(&nzvalues, i));
+    const double nxL = box.getLx() * igraph_vector_get(&nxvalues, i);
+    const double nyL = box.getLy() * igraph_vector_get(&nyvalues, i);
+    const double nzL = box.getLz() * igraph_vector_get(&nzvalues, i);
+    results[baseIdx] = igraph_vector_get(&xvalues, i) + nxL +
+                       ((sheared && shearDir == 0) ? (shearMag * nyL) : 0.0);
+    results[baseIdx + 1] =
+      igraph_vector_get(&yvalues, i) + nyL +
+      ((sheared && shearDir == 1) ? (shearMag * nzL) : 0.0);
+    results[baseIdx + 2] =
+      igraph_vector_get(&zvalues, i) + nzL +
+      ((sheared && shearDir == 2) ? (shearMag * nxL) : 0.0);
   }
 
   igraph_vector_destroy(&xvalues);

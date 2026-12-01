@@ -53,7 +53,7 @@ init_pylimer_bound_readers(py::module_& m)
           In the end, only performance and memory usage are different.
           For moderately sized and small files, we recommend to use the Python interface instead.
      )pbdoc")
-    .def(py::init<const std::string>(),
+    .def(py::init<const std::string&>(),
          R"pbdoc(
          Initialize the AveFileReader with a file path.
          
@@ -118,13 +118,13 @@ init_pylimer_bound_readers(py::module_& m)
       R"pbdoc(
          Return a string representation of the AveFileReader.
          
-         :return: String representation showing file dimensions
+         :return: String representation showing file_path
          )pbdoc");
 
   py::class_<DumpFileParser, py::smart_holder>(m, "DumpFileReader", R"pbdoc(
        A reader for LAMMPS's `dump` files.
   )pbdoc")
-    .def(py::init<const std::string>(),
+    .def(py::init<const std::string&>(),
          R"pbdoc(
          Initialize the dump file reader.
          
@@ -134,6 +134,14 @@ init_pylimer_bound_readers(py::module_& m)
     .def("read", &DumpFileParser::read, R"pbdoc(
          Read the whole file.
                   )pbdoc")
+    .def("forget_at",
+         &DumpFileParser::forgetAt,
+         R"pbdoc(
+         Evict cached parsed data for the specified frame to free memory.
+
+         :param frame_index: Zero-based index of the frame to evict
+         )pbdoc",
+         py::arg("frame_index"))
     .def("get_length",
          &DumpFileParser::getLength,
          R"pbdoc(
@@ -142,51 +150,83 @@ init_pylimer_bound_readers(py::module_& m)
          :return: Number of timesteps/sections in the dump file
          )pbdoc")
     .def("get_string_values_for_at",
-         &DumpFileParser::getStringValuesForAt,
+         py::overload_cast<size_t, const std::string&, const std::string&>(
+           &DumpFileParser::getStringValuesForAt),
          R"pbdoc(
-         Get string values for the section at index, the main header headerKey and the column columnIndex.
+         Get string values for a named column in a section of the specified frame.
          
-         :param rowIndex: Index of the section/timestep to query
-         :param headerKey: Name of the header section to query
-         :param columnIndex: Index of the column within the header
-         :return: Vector of string values for the specified location
+         :param frame_index: Zero-based index of the frame/timestep to query
+         :param header_key: Normalized name of the header section to query (e.g., "ATOMS")
+         :param column_name: Name of the column within the header (e.g., "id", "KE")
+         :return: List of string values for the specified frame, header, and column
          )pbdoc",
-         py::arg("rowIndex"),
-         py::arg("headerKey"),
-         py::arg("columnIndex"))
+         py::arg("frame_index"),
+         py::arg("header_key"),
+         py::arg("column_name"))
+    .def("get_string_values_for_at",
+         py::overload_cast<size_t, const std::string&, size_t>(
+           &DumpFileParser::getStringValuesForAt),
+         R"pbdoc(
+         Get string values for a zero-based column index in a section of the specified frame
+         (for example, column ``0`` of ``"TIMESTEP"``, ``"NUMBER OF ATOMS"``, or ``"BOX BOUNDS"``).
+         
+         :param frame_index: Zero-based index of the frame/timestep to query
+         :param header_key: Normalized name of the header section to query
+         :param column_index: Zero-based token index within each row of the section
+         :return: List of string values for the specified frame, header, and column index
+         )pbdoc",
+         py::arg("frame_index"),
+         py::arg("header_key"),
+         py::arg("column_index"))
     .def("get_numeric_values_for_at",
-         &DumpFileParser::getNumericValuesForAt,
+         py::overload_cast<size_t, const std::string&, const std::string&>(
+           &DumpFileParser::getNumericValuesForAt),
          R"pbdoc(
-         Get numeric values for the section at index, the main header headerKey and the column columnIndex.
+         Get numeric values for a named column in a section of the specified frame.
          
-         :param rowIndex: Index of the section/timestep to query
-         :param headerKey: Name of the header section to query  
-         :param columnIndex: Index of the column within the header
-         :return: Vector of numeric values for the specified location
+         :param frame_index: Zero-based index of the frame/timestep to query
+         :param header_key: Normalized name of the header section to query (e.g., "ATOMS")
+         :param column_name: Name of the column within the header (e.g., "x", "KE")
+         :return: List of floating-point values for the specified frame, header, and column
          )pbdoc",
-         py::arg("rowIndex"),
-         py::arg("headerKey"),
-         py::arg("columnIndex"))
+         py::arg("frame_index"),
+         py::arg("header_key"),
+         py::arg("column_name"))
+    .def("get_numeric_values_for_at",
+         py::overload_cast<size_t, const std::string&, size_t>(
+           &DumpFileParser::getNumericValuesForAt),
+         R"pbdoc(
+         Get numeric values for a zero-based column index in a section of the specified frame
+         (for example, column ``0`` of ``"TIMESTEP"``, ``"NUMBER OF ATOMS"``, or ``"BOX BOUNDS"``).
+         
+         :param frame_index: Zero-based index of the frame/timestep to query
+         :param header_key: Normalized name of the header section to query
+         :param column_index: Zero-based token index within each row of the section
+         :return: List of floating-point values for the specified frame, header, and column index
+         )pbdoc",
+         py::arg("frame_index"),
+         py::arg("header_key"),
+         py::arg("column_index"))
     .def("has_key",
          &DumpFileParser::hasKey,
          R"pbdoc(
-         Check whether the first section has the header specified.
+         Check whether the read section metadata contains the specified header.
          
-         :param headerKey: Name of the header to check for
-         :return: True if the header exists in the first section
+         :param header_key: Normalized name of the header to check for
+         :return: True if the header exists
          )pbdoc",
-         py::arg("headerKey"))
+         py::arg("header_key"))
     .def("key_has_column",
          &DumpFileParser::keyHasColumn,
          R"pbdoc(
-         Check whether the header of the first section has the specified column.
+         Check whether the specified header defines the given column name.
          
-         :param headerKey: Name of the header section to check
-         :param columnName: Name of the column to look for
+         :param header_key: Normalized name of the header section to check
+         :param column_name: Name of the column to look for
          :return: True if the column exists in the specified header
          )pbdoc",
-         py::arg("headerKey"),
-         py::arg("columnName"))
+         py::arg("header_key"),
+         py::arg("column_name"))
     .def("key_has_directional_column",
          &DumpFileParser::keyHasDirectionalColumn,
          R"pbdoc(
@@ -210,7 +250,7 @@ init_pylimer_bound_readers(py::module_& m)
       R"pbdoc(
          Return a string representation of the DumpFileReader.
          
-         :return: String representation showing number of sections
+         :return: String representation showing file_path
          )pbdoc");
 
   py::class_<DataFileParser, py::smart_holder>(m, "DataFileReader", R"pbdoc(
@@ -219,20 +259,46 @@ init_pylimer_bound_readers(py::module_& m)
     .def(py::init<>(), R"pbdoc(
          Initialize a new data file parser.
          )pbdoc")
-    .def("read",
-         &DataFileParser::read,
-         R"pbdoc(
+    .def(
+      "read",
+      py::
+        overload_cast<const std::string&, AtomStyle, AtomStyle, AtomStyle, int>(
+          &DataFileParser::read),
+      R"pbdoc(
        Actually read a LAMMPS's `write_data` file.
 
        :param path_of_file_to_read: The path to the file to read
        :param atom_style: The format of the "Atoms" section, see https://docs.lammps.org/read_data.html
-       :param atom_style2: The format of the "Atoms" section if the previous parameter is equal to AtomStyle::HYBRID
-       :param atom_style_3: The format of the "Atoms" section if the second to last parameter is equal to AtomStyle::HYBRID
+       :param atom_style_2: The first sub-style if atom_style is AtomStyle.HYBRID
+       :param atom_style_3: The second sub-style if atom_style is AtomStyle.HYBRID
+       :param tdpd_species_count: Default number of tdpd species concentrations when not specified in the Atoms header (default: 2)
   )pbdoc",
-         py::arg("path_of_file_to_read"),
-         py::arg_v("atom_style", AtomStyle::ANGLE, "AtomStyle.ANGLE"),
-         py::arg_v("atom_style_2", AtomStyle::NONE, "AtomStyle.NONE"),
-         py::arg_v("atom_style_3", AtomStyle::NONE, "AtomStyle.NONE"))
+      py::arg("path_of_file_to_read"),
+      py::arg_v("atom_style", AtomStyle::ANGLE, "AtomStyle.ANGLE"),
+      py::arg_v("atom_style_2", AtomStyle::NONE, "AtomStyle.NONE"),
+      py::arg_v("atom_style_3", AtomStyle::NONE, "AtomStyle.NONE"),
+      py::arg("tdpd_species_count") = 2)
+    .def(
+      "read",
+      py::overload_cast<const std::string&, const std::vector<AtomStyle>&, int>(
+        &DataFileParser::read),
+      R"pbdoc(
+       Actually read a LAMMPS's `write_data` file with an arbitrary list of atom styles (e.g., hybrid with any number of sub-styles).
+
+       :param path_of_file_to_read: The path to the file to read
+       :param atom_styles: List of AtomStyle values, e.g. [AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE, AtomStyle.SPHERE]
+       :param tdpd_species_count: Default number of tdpd species concentrations when not specified in the Atoms header (default: 2)
+  )pbdoc",
+      py::arg("path_of_file_to_read"),
+      py::arg("atom_styles"),
+      py::arg("tdpd_species_count") = 2)
+    .def("get_additional_atom_data",
+         &DataFileParser::getAdditionalAtomData,
+         R"pbdoc(
+         Get additional per-atom properties parsed from the data file (e.g., charge, diameter, density, vx, vy, vz).
+
+         :return: Dictionary mapping property names to lists of values
+         )pbdoc")
     .def("get_nr_of_atoms", &DataFileParser::getNrOfAtoms, R"pbdoc(
          Get the number of atoms in the data file.
          
@@ -303,6 +369,11 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of bond types
          )pbdoc")
+    .def("get_bond_ids", &DataFileParser::getBondIds, R"pbdoc(
+         Get all bond IDs from the data file.
+         
+         :return: Vector of bond IDs
+         )pbdoc")
     .def("get_bond_types", &DataFileParser::getBondTypes, R"pbdoc(
          Get all bond types from the data file.
          
@@ -317,6 +388,97 @@ init_pylimer_bound_readers(py::module_& m)
          Get ending atom IDs for all bonds.
          
          :return: Vector of ending atom IDs for bonds
+         )pbdoc")
+    .def("get_nr_of_angles", &DataFileParser::getNrOfAngles, R"pbdoc(
+         Get the number of angles in the data file.
+         
+         :return: Number of angles
+         )pbdoc")
+    .def("get_nr_of_angle_types", &DataFileParser::getNrOfAngleTypes, R"pbdoc(
+         Get the number of angle types in the data file.
+         
+         :return: Number of angle types
+         )pbdoc")
+    .def("get_angle_ids", &DataFileParser::getAngleIds, R"pbdoc(
+         Get all angle IDs from the data file.
+         
+         :return: Vector of angle IDs
+         )pbdoc")
+    .def("get_angle_types", &DataFileParser::getAngleTypes, R"pbdoc(
+         Get all angle types from the data file.
+         
+         :return: Vector of angle types
+         )pbdoc")
+    .def("get_angle_from", &DataFileParser::getAngleFrom, R"pbdoc(
+         Get starting atom IDs for all angles.
+         
+         :return: Vector of starting atom IDs for angles
+         )pbdoc")
+    .def("get_angle_via", &DataFileParser::getAngleVia, R"pbdoc(
+         Get central atom IDs for all angles.
+         
+         :return: Vector of central atom IDs for angles
+         )pbdoc")
+    .def("get_angle_to", &DataFileParser::getAngleTo, R"pbdoc(
+         Get ending atom IDs for all angles.
+         
+         :return: Vector of ending atom IDs for angles
+         )pbdoc")
+    .def("get_nr_of_dihedral_angles",
+         &DataFileParser::getNrOfDihedralAngles,
+         R"pbdoc(
+         Get the number of dihedral angles in the data file.
+         
+         :return: Number of dihedral angles
+         )pbdoc")
+    .def("get_nr_of_dihedral_angle_types",
+         &DataFileParser::getNrOfDihedralAngleTypes,
+         R"pbdoc(
+         Get the number of dihedral angle types in the data file.
+         
+         :return: Number of dihedral angle types
+         )pbdoc")
+    .def("get_dihedral_angle_ids",
+         &DataFileParser::getDihedralAngleIds,
+         R"pbdoc(
+         Get all dihedral angle IDs from the data file.
+         
+         :return: Vector of dihedral angle IDs
+         )pbdoc")
+    .def("get_dihedral_angle_types",
+         &DataFileParser::getDihedralAngleTypes,
+         R"pbdoc(
+         Get all dihedral angle types from the data file.
+         
+         :return: Vector of dihedral angle types
+         )pbdoc")
+    .def("get_dihedral_angle_from",
+         &DataFileParser::getDihedralAngleFrom,
+         R"pbdoc(
+         Get first atom IDs for all dihedral angles.
+         
+         :return: Vector of first atom IDs for dihedral angles
+         )pbdoc")
+    .def("get_dihedral_angle_via1",
+         &DataFileParser::getDihedralAngleVia1,
+         R"pbdoc(
+         Get second atom IDs for all dihedral angles.
+         
+         :return: Vector of second atom IDs for dihedral angles
+         )pbdoc")
+    .def("get_dihedral_angle_via2",
+         &DataFileParser::getDihedralAngleVia2,
+         R"pbdoc(
+         Get third atom IDs for all dihedral angles.
+         
+         :return: Vector of third atom IDs for dihedral angles
+         )pbdoc")
+    .def("get_dihedral_angle_to",
+         &DataFileParser::getDihedralAngleTo,
+         R"pbdoc(
+         Get fourth atom IDs for all dihedral angles.
+         
+         :return: Vector of fourth atom IDs for dihedral angles
          )pbdoc")
     .def("get_lx", &DataFileParser::getLx, R"pbdoc(
          Get the box length in x direction.

@@ -4,7 +4,7 @@ Dump File Reader
 ================
 
 The :class:`~pylimer_tools_cpp.DumpFileReader` processes LAMMPS trajectory files.
-Is has a practical interface to read frames from a trajectory file
+It has a practical interface to read frames from a trajectory file
 and access them as :class:`~pylimer_tools_cpp.Universe` objects
 in the :class:`~pylimer_tools_cpp.UniverseSequence` class.
 """

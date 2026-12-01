@@ -909,3 +909,68 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
                 restored_pkl.get_current_displacements(),
                 sim.get_current_displacements(),
             )
+
+    def test_force_evaluator_pickle_kappa_and_langevin_continuity(self) -> None:
+        """Test pickling of built-in evaluators, kappa scaling, C1 continuity, and NaN checks."""
+        hookean = HookeanForceEvaluator(2.5)
+        hookean_rt = pickle.loads(pickle.dumps(hookean))
+        self.assertIsInstance(hookean_rt, HookeanForceEvaluator)
+        self.assertAlmostEqual(hookean_rt.get_kappa(), 2.5)
+
+        ng_zero = NonGaussianSpringForceEvaluator(0.0, 1.7)
+        ng_unit = NonGaussianSpringForceEvaluator(1.0, 1.7)
+        ng_scaled = NonGaussianSpringForceEvaluator(2.5, 1.7)
+        ng_rt = pickle.loads(pickle.dumps(ng_scaled))
+        self.assertIsInstance(ng_rt, NonGaussianSpringForceEvaluator)
+        self.assertAlmostEqual(ng_rt.get_kappa(), 2.5)
+        self.assertAlmostEqual(ng_rt.get_segment_length(), 1.7)
+        self.assertAlmostEqual(ng_rt.l, 1.7)
+
+        vec = np.array([1.2, -0.7, 0.4])
+        n_c = 5.0
+        self.assertEqual(ng_zero.evaluate_spring_energy(vec, n_c), 0.0)
+        np.testing.assert_allclose(
+            ng_zero.evaluate_spring_force(vec, n_c), np.zeros(3), atol=1e-15
+        )
+        np.testing.assert_allclose(
+            ng_zero.evaluate_spring_stiffness(vec, n_c), np.zeros((3, 3)), atol=1e-15
+        )
+
+        self.assertAlmostEqual(
+            ng_rt.evaluate_spring_energy(vec, n_c),
+            2.5 * ng_unit.evaluate_spring_energy(vec, n_c),
+            places=12,
+        )
+        np.testing.assert_allclose(
+            ng_rt.evaluate_spring_force(vec, n_c),
+            2.5 * ng_unit.evaluate_spring_force(vec, n_c),
+            rtol=1e-12,
+        )
+        np.testing.assert_allclose(
+            ng_rt.evaluate_spring_stiffness(vec, n_c),
+            2.5 * ng_unit.evaluate_spring_stiffness(vec, n_c),
+            rtol=1e-12,
+        )
+
+        # C1 continuity of inverse_langevin at x_c = 0.99999
+        x_c = 0.99999
+        val_c = inverse_langevin(x_c)
+        h = 1e-9
+        slope_left = (val_c - inverse_langevin(x_c - h)) / h
+        slope_right = (inverse_langevin(x_c + h) - val_c) / h
+        self.assertAlmostEqual(inverse_langevin(x_c - 1e-8), val_c, delta=val_c * 5e-3)
+        self.assertAlmostEqual(inverse_langevin(x_c + 1e-8), val_c, delta=val_c * 5e-3)
+        self.assertAlmostEqual(slope_right, slope_left, delta=slope_left * 1e-3)
+        self.assertTrue(math.isnan(inverse_langevin(float("nan"))))
+
+        # Non-finite spring vectors raise ValueError
+        bad_vec = np.array([1.0, float("nan"), 0.0])
+        for ev in (hookean, ng_scaled):
+            with self.assertRaises(ValueError):
+                ev.evaluate_spring_energy(bad_vec, n_c)
+            with self.assertRaises(ValueError):
+                ev.evaluate_spring_force(bad_vec, n_c)
+            with self.assertRaises(ValueError):
+                ev.evaluate_spring_stiffness(bad_vec, n_c)
+            with self.assertRaises(ValueError):
+                ev.evaluate_stress_contribution(bad_vec, 0, 1, n_c)

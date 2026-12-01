@@ -13,7 +13,6 @@ project(pylimer_tools_core VERSION ${CMAKE_PROJECT_VERSION} LANGUAGES CXX)
 # Create the main library target
 add_library(pylimer_tools 
     # Implementation files
-    pylimer_tools.cpp
     entities/AtomGraphParent.cpp
     entities/Molecule.cpp
     entities/Universe.cpp

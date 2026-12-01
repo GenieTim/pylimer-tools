@@ -82,6 +82,43 @@ class TestDPDSimulatorBindings(unittest.TestCase):
                 )
                 sim_restored.validate_state()
 
+    def test_dpd_timestep_preservation_and_validation(self) -> None:
+        u = Universe(8.0, 8.0, 8.0)
+        u.add_atoms(
+            [1, 2],
+            [1, 1],
+            [1.0, 2.0],
+            [1.0, 1.0],
+            [1.0, 1.0],
+            [0, 0],
+            [0, 0],
+            [0, 0],
+        )
+        u.add_bonds([1], [2])
+
+        sim = DPDSimulator(u, crosslinker_type=2, seed="py_dpd_dt_seed")
+        sim.config_time_step(0.02)
+        sim.run_simulation(n_steps=3)
+        self.assertAlmostEqual(sim.get_current_time(), 0.06, places=12)
+
+        for bad_dt in (0.0, -0.01, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                sim.config_time_step(bad_dt)
+            with self.assertRaises(ValueError):
+                sim.run_simulation(n_steps=1, dt=bad_dt)
+
+        for bad_steps in (0, -2):
+            with self.assertRaises(ValueError):
+                sim.config_num_steps_dpd(bad_steps)
+        with self.assertRaises(ValueError):
+            sim.config_num_steps_mc(-1)
+
+        u_exported = sim.get_universe()
+        exported_atoms = u_exported.get_atoms()
+        self.assertEqual(len(exported_atoms), 2)
+        for v_prop in ("vx", "vy", "vz"):
+            self.assertTrue(np.isfinite(exported_atoms[0].get_property(v_prop)))
+
 
 if __name__ == "__main__":
     unittest.main()

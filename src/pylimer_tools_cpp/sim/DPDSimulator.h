@@ -31,9 +31,9 @@ namespace pylimer_tools::sim {
 
 namespace dpd {
 
-  enum DPDPerformanceSections
+  enum class DPDPerformanceSections : size_t
   {
-    TIME_STEPPING,
+    TIME_STEPPING = 0,
     FORCES,
     PAIR_FORCE,
     BOND_FORCE,
@@ -43,6 +43,11 @@ namespace dpd {
     MODIFY,
     NUM_PERFORMANCE_SECTIONS
   };
+
+  constexpr unsigned int sectionIdx(const DPDPerformanceSections section)
+  {
+    return static_cast<unsigned int>(section);
+  }
 
   static const std::array<std::string, 8> DPDPerformanceSectionNames = {
     "Time-Stepping", "Forces", "Pair-Forces", "Bond-Forces",
@@ -74,7 +79,6 @@ namespace dpd {
     double k = 2.;
     double lambda = 0.65;
     double lowCutoff = 0.5;
-    double maxBondLen = 5.;
     double sigma = 3.;
     int crossLinkerType = 2;
     int slipspringBondType = 9;
@@ -91,7 +95,6 @@ namespace dpd {
     Eigen::VectorXd currentVelocities;
     Eigen::VectorXd currentForces;
     Eigen::Matrix3d currentStressTensor = Eigen::Matrix3d::Zero();
-    double currentPressure = 0.;
 
     ////////////////////////////////////////////////////////////////
     // state of bond formation
@@ -139,6 +142,10 @@ namespace dpd {
     std::vector<std::vector<size_t>> bondsOfIndex;
 
     pylimer_tools::entities::EigenNeighbourList neighbourlist;
+
+    // persistent OpenMP scratch buffers (not serialized)
+    std::vector<Eigen::VectorXd> threadLocalForces;
+    std::vector<Eigen::ArrayXi> threadLocalNeighbors;
 
   public:
     /**
@@ -239,8 +246,8 @@ namespace dpd {
       Eigen::Matrix3d& stressTensor,
       const Eigen::VectorXd& coordinates,
       const Eigen::VectorXd& velocities,
-      pylimer_tools::utils::PerformanceTimer<
-        DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS>& timer,
+      pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+        DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>& timer,
       const double timeStep = 0.06,
       const double cutoff =
         1.0); // unfortunately not const because of the random nr generator
@@ -346,9 +353,14 @@ namespace dpd {
     /**
      * @brief Configure the simulation time step
      *
-     * @param dt Time step size (default: 0.06)
+     * @param dt Time step size (default: 0.06, must be finite and > 0)
      */
-    void configTimeStep(const double newDt = 0.06) { this->dt = newDt; }
+    void configTimeStep(const double newDt = 0.06)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(newDt) && newDt > 0.0,
+                         "Time step must be finite and positive.");
+      this->dt = newDt;
+    }
 
     /**
      * @brief Configure the lambda parameter for modified velocity Verlet
@@ -484,6 +496,8 @@ namespace dpd {
 
     void configNumStepsMC(const long int steps = 500)
     {
+      INVALIDARG_EXP_IFN(steps >= 0,
+                         "Number of MC steps must be non-negative.");
       this->nStepsMC = steps;
     }
 
@@ -493,6 +507,7 @@ namespace dpd {
 
     void configNumStepsDPD(const long int steps = 500)
     {
+      INVALIDARG_EXP_IFN(steps > 0, "Number of DPD steps must be positive.");
       this->nStepsDPD = steps;
     }
 
@@ -531,23 +546,44 @@ namespace dpd {
       const int formFrom = 2,
       const int formTo = 1)
     {
-      INVALIDARG_EXP_IFN(bondFormationDist > 0.0,
-                         "Bond formation distance must be > 0, got " +
-                           std::to_string(bondFormationDist) + ".");
+      INVALIDARG_EXP_IFN(numBondsToForm >= 0,
+                         "Number of bonds to form must be >= 0, got " +
+                           std::to_string(numBondsToForm) + ".");
+      INVALIDARG_EXP_IFN(
+        std::isfinite(bondFormationDist) && bondFormationDist > 0.0,
+        "Bond formation distance must be finite and > 0, got " +
+          std::to_string(bondFormationDist) + ".");
       INVALIDARG_EXP_IFN(formBondEvery > 0,
                          "Bond formation iteration must be > 0, got " +
                            std::to_string(formBondEvery) + ".");
-      const std::map<int, int> functionalities =
-        this->universe.determineFunctionalityPerType();
-      for (const std::pair<const int, int>& type : functionalities) {
-        INVALIDARG_EXP_IFN(
-          numBondsPerType.at(type.first) >= type.second,
-          "Number of bonds per type must be bigger than their current "
-          "functionality. Got issue with type " +
-            std::to_string(type.first) +
-            ": it currently has a functionality of " +
-            std::to_string(type.second) + ", but " +
-            std::to_string(numBondsPerType.at(type.first)) + " was requested.");
+      std::unordered_map<int, int> currentMaxFuncPerType;
+      for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+        const int t = this->atomTypes[i];
+        const int f = this->idxFunctionalities[static_cast<Eigen::Index>(i)];
+        const std::unordered_map<int, int>::iterator it =
+          currentMaxFuncPerType.find(t);
+        if (it == currentMaxFuncPerType.end()) {
+          currentMaxFuncPerType.emplace(t, f);
+        } else if (f > it->second) {
+          it->second = f;
+        }
+      }
+      for (const std::pair<const int, int>& typeEntry : currentMaxFuncPerType) {
+        const std::unordered_map<int, int>::const_iterator reqIt =
+          numBondsPerType.find(typeEntry.first);
+        const int requestedMax =
+          reqIt != numBondsPerType.end() ? reqIt->second : 0;
+        if (reqIt != numBondsPerType.end() || typeEntry.first == formFrom ||
+            typeEntry.first == formTo) {
+          INVALIDARG_EXP_IFN(
+            requestedMax >= typeEntry.second,
+            "Number of bonds per type must be bigger than their current "
+            "functionality. Got issue with type " +
+              std::to_string(typeEntry.first) +
+              ": it currently has a functionality of " +
+              std::to_string(typeEntry.second) + ", but " +
+              std::to_string(requestedMax) + " was requested.");
+        }
       }
       this->bondsToForm = numBondsToForm;
       this->maxBondsPerType = numBondsPerType;
@@ -582,8 +618,8 @@ namespace dpd {
     pylimer_tools::entities::Universe getUniverse(
       bool withSlipsprings = true) const;
 
-    double getTimestep() override { return this->dt; }
-    double getCurrentTime(double /* currentStep */) override
+    double getTimestep() const override { return this->dt; }
+    double getCurrentTime(double /* currentStep */) const override
     {
       return this->currentTime;
     }
@@ -596,9 +632,13 @@ namespace dpd {
     /**
      * @brief Get access to the current stress tensor
      *
-     * @return Current 3x3 stress tensor matrix
+     * Follows the pressure tensor sign convention \f$\mathbf{P} =
+     * -\boldsymbol{\sigma}\f$ (positive in compression), so that the scalar
+     * pressure is \f$P = \frac{1}{3}\operatorname{tr}(\mathbf{P})\f$.
+     *
+     * @return Current 3x3 stress (pressure) tensor matrix
      */
-    Eigen::Matrix3d getStressTensor() override
+    Eigen::Matrix3d getStressTensor() const override
     {
       return this->currentStressTensor;
     }
@@ -608,7 +648,10 @@ namespace dpd {
      *
      * @return Number of shifts performed
      */
-    int getNumShifts() override { return static_cast<int>(this->numShifts); }
+    int getNumShifts() const override
+    {
+      return static_cast<int>(this->numShifts);
+    }
 
     /**
      * @brief Get the number of successful slip-spring relocation moves
@@ -616,7 +659,7 @@ namespace dpd {
      *
      * @return Number of relocations performed
      */
-    int getNumRelocations() override
+    int getNumRelocations() const override
     {
       return static_cast<int>(this->numRelocations);
     }
@@ -626,7 +669,7 @@ namespace dpd {
      *
      * @return Number of particles (same as getNumAtoms)
      */
-    size_t getNumParticles() override
+    size_t getNumParticles() const override
     {
       return static_cast<size_t>(this->numAtoms);
     }
@@ -646,7 +689,7 @@ namespace dpd {
      *
      * @return Number of regular bonds
      */
-    size_t getNumBonds() override
+    size_t getNumBonds() const override
     {
       return static_cast<size_t>(this->numBonds);
     }
@@ -656,7 +699,7 @@ namespace dpd {
      *
      * @return Number of slip-springs
      */
-    size_t getNumExtraBonds() override
+    size_t getNumExtraBonds() const override
     {
       return static_cast<size_t>(this->numSlipSprings);
     }
@@ -666,14 +709,14 @@ namespace dpd {
      *
      * @return Number of bonds to form
      */
-    long int getNumBondsToForm() override { return this->bondsToForm; }
+    long int getNumBondsToForm() const override { return this->bondsToForm; }
 
     /**
      * @brief Get the total number of atoms in the system
      *
      * @return Number of atoms
      */
-    size_t getNumAtoms() override
+    size_t getNumAtoms() const override
     {
       return static_cast<size_t>(this->numAtoms);
     }
@@ -683,42 +726,42 @@ namespace dpd {
      *
      * @return 0 (no extra atoms in DPD)
      */
-    size_t getNumExtraAtoms() override { return 0; }
+    size_t getNumExtraAtoms() const override { return 0; }
 
     /**
      * @brief Get the current simulation box volume
      *
      * @return Simulation box volume
      */
-    double getVolume() override { return this->box.getVolume(); }
+    double getVolume() const override { return this->box.getVolume(); }
 
     /**
      * @brief Get gamma parameter (not used in DPD, returns -1)
      *
      * @return -1 (not applicable for DPD)
      */
-    double getGamma() override { return -1.; }
+    double getGamma() const override { return -1.; }
 
     /**
      * @brief Get residual (not used in DPD, returns -1)
      *
      * @return -1 (not applicable for DPD)
      */
-    double getResidual() override { return -1.; }
+    double getResidual() const override { return -1.; }
 
     /**
      * @brief Get the lengths of all bonds in the system
      *
      * @return Vector containing the length of each bond
      */
-    Eigen::VectorXd getBondLengths() override;
+    Eigen::VectorXd getBondLengths() const override;
 
     /**
      * @brief Get the current particle coordinates
      *
      * @return Vector of particle coordinates (x1,y1,z1,x2,y2,z2,...)
      */
-    Eigen::VectorXd getCoordinates() override;
+    Eigen::VectorXd getCoordinates() const override;
 
     /**
      * @brief Get the current particle velocities
@@ -745,7 +788,7 @@ namespace dpd {
      *
      * @return Current temperature computed from kinetic energy
      */
-    double getTemperature() override;
+    double getTemperature() const override;
 
     ////////////////////////////////////////////////////////////////
     // validation
@@ -756,7 +799,7 @@ namespace dpd {
      * Performs comprehensive checks on internal data structure consistency
      * and throws exceptions if issues are found.
      */
-    void validateState();
+    void validateState() const;
 
     /**
      * @brief Static validation method for debugging (currently empty)
@@ -768,7 +811,7 @@ namespace dpd {
      *
      * @param cutoff Cutoff distance to check against neighbor list
      */
-    void validateNeighbourlist(double cutoff);
+    void validateNeighbourlist(double cutoff) const;
 
     /**
      * @brief Generate a random number from uniform distribution with mean 0,
@@ -828,16 +871,16 @@ namespace dpd {
      *
      * @param numThreads Number of threads (must be 1 if OpenMP not available)
      */
-    void setNumOmpThreads(int numThreads)
+    void setNumOmpThreads(const int numThreads)
     {
 #ifdef OPENMP_FOUND
-      RUNTIME_EXP_IFN(numThreads > 0, "Number of threads must be positive.");
+      INVALIDARG_EXP_IFN(numThreads > 0, "Number of threads must be positive.");
       this->numOmpThreads = numThreads;
-      omp_set_num_threads(numThreads);
       this->initThreadRNGs();
 #else
-      RUNTIME_EXP_IFN(numThreads == 1,
-                      "Cannot set number of OpenMP threads, OpenMP not found.");
+      INVALIDARG_EXP_IFN(
+        numThreads == 1,
+        "Cannot set number of OpenMP threads, OpenMP not found.");
 #endif
     }
 
@@ -850,8 +893,11 @@ namespace dpd {
     {
       ar(cereal::virtual_base_class<OutputSupportingSimulation>(this));
       // configuration
-      ar(maxBondLen,
-         is2D,
+      if (version <= 6) {
+        double legacyMaxBondLen = 0.0;
+        ar(legacyMaxBondLen);
+      }
+      ar(is2D,
          shiftPossibilityEmpty,
          shiftOneAtATime,
          lambda,
@@ -899,6 +945,9 @@ namespace dpd {
       }
       // randomness
       ar(e2, uniform_rand_mean0std1, uniform_rand_between_0_1);
+      if (version > 6) {
+        ar(currentSeedString, threadRNGs, numOmpThreads);
+      }
       // universe structure
       ar(numAtoms,
          numBonds,
@@ -929,25 +978,40 @@ namespace dpd {
       }
       // neighbourlist
       ar(neighbourlist);
-      this->initThreadRNGs();
+      if (version <= 6 || this->threadRNGs.size() <
+                            static_cast<size_t>(this->getNumOmpThreads())) {
+        this->initThreadRNGs();
+      }
     }
 
-    static DPDSimulator readRestartFile(std::string filename)
+    static DPDSimulator readRestartFile(const std::string& filename)
     {
       DPDSimulator res;
       pylimer_tools::utils::deserializeFromFile<DPDSimulator>(res, filename);
       return res;
     };
 
-    void writeRestartFile(std::string& filename) override
+    void writeRestartFile(const std::string& filename) override
     {
       pylimer_tools::utils::serializeToFile<DPDSimulator>(*this, filename);
     };
 #endif
 
   protected:
-    void addSlipSprings(std::vector<size_t>& partnerA,
-                        std::vector<size_t>& partnerB,
+    void deformBoxImmediatelyImpl(const pylimer_tools::entities::Box& newBox,
+                                  const bool refreshState);
+
+    void addBonds(const std::vector<long int>& fromIndices,
+                  const std::vector<long int>& toIndices,
+                  const std::vector<int>& bondTypesToAdd);
+
+    void updateRelocationTargetStatus(const size_t atomIdx);
+
+    bool areCovalentlyBonded(const size_t atomA, const size_t atomB) const;
+
+    int getMaxBondsForType(const int atomType) const;
+    void addSlipSprings(const std::vector<size_t>& partnerA,
+                        const std::vector<size_t>& partnerB,
                         const int bondType = 9);
 
     bool acceptMetropolisMove(const double deltaEnergy, const double kbT);
@@ -998,7 +1062,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 6);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 7);
 #endif
 
 #endif

@@ -49,7 +49,8 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
   const pu::CsvTokenizer wsTk("   \t\r\n  ");
   CHECK(wsTk.getLength() == 0);
 
-  // parseNumericToken boundary, sign, and range validation
+  // parseNumericToken boundary, sign, scientific notation, overflow, and
+  // string_view overload
   {
     const char* p = " 42 -3.5e1 # comment";
     int iVal = 0;
@@ -59,15 +60,112 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
     REQUIRE(pu::parseNumericToken(p, dVal));
     CHECK(dVal == Catch::Approx(-35.0));
 
+    // Leading '+' support and boundary cases
+    const char* plusStr = " +42 +0.5 +.25 +1.5e+2 +7";
+    int plusInt = 0;
+    double plusD1 = 0.0;
+    double plusD2 = 0.0;
+    double plusD3 = 0.0;
+    unsigned int plusU = 0;
+    REQUIRE(pu::parseNumericToken(plusStr, plusInt));
+    CHECK(plusInt == 42);
+    REQUIRE(pu::parseNumericToken(plusStr, plusD1));
+    CHECK(plusD1 == Catch::Approx(0.5));
+    REQUIRE(pu::parseNumericToken(plusStr, plusD2));
+    CHECK(plusD2 == Catch::Approx(0.25));
+    REQUIRE(pu::parseNumericToken(plusStr, plusD3));
+    CHECK(plusD3 == Catch::Approx(150.0));
+    REQUIRE(pu::parseNumericToken(plusStr, plusU));
+    CHECK(plusU == 7U);
+
+    // Invalid leading '+' combinations must fail without mutating out
+    iVal = 123;
+    const char* plusMinus = "+-5";
+    CHECK_FALSE(pu::parseNumericToken(plusMinus, iVal));
+    CHECK(iVal == 123);
+    const char* doublePlus = "++5";
+    CHECK_FALSE(pu::parseNumericToken(doublePlus, iVal));
+    const char* plusSpace = "+ 5";
+    CHECK_FALSE(pu::parseNumericToken(plusSpace, iVal));
+    const char* barePlus = "+";
+    CHECK_FALSE(pu::parseNumericToken(barePlus, iVal));
+    CHECK_FALSE(pu::parseNumericToken(barePlus, dVal));
+
     const char* floatForInt = "1.5 2";
     CHECK_FALSE(pu::parseNumericToken(floatForInt, iVal));
+    CHECK(iVal == 123);
     const char* trailingChars = "12abc";
     CHECK_FALSE(pu::parseNumericToken(trailingChars, iVal));
+    CHECK(iVal == 123);
     const char* negUnsigned = "-5";
-    unsigned int uVal = 0;
+    unsigned int uVal = 99U;
     CHECK_FALSE(pu::parseNumericToken(negUnsigned, uVal));
+    CHECK(uVal == 99U);
     const char* hugeInt = "999999999999999";
     CHECK_FALSE(pu::parseNumericToken(hugeInt, iVal));
+    CHECK(iVal == 123);
+    const char* hugeDouble = "1e500";
+    dVal = 7.0;
+    CHECK_FALSE(pu::parseNumericToken(hugeDouble, dVal));
+    CHECK(dVal == 7.0);
+
+    // Subnormal underflow flushes cleanly to signed 0.0 instead of failing
+    const char* tinyPos = "1e-400";
+    dVal = 7.0;
+    REQUIRE(pu::parseNumericToken(tinyPos, dVal));
+    CHECK(dVal == 0.0);
+    CHECK_FALSE(std::signbit(dVal));
+
+    const char* tinyNeg = "-1.25e-350";
+    dVal = 7.0;
+    REQUIRE(pu::parseNumericToken(tinyNeg, dVal));
+    CHECK(dVal == 0.0);
+    CHECK(std::signbit(dVal));
+
+    const char* tinyFloat = "1e-50";
+    float fVal = 3.0f;
+    REQUIRE(pu::parseNumericToken(tinyFloat, fVal));
+    CHECK(fVal == 0.0f);
+
+    // Non-finite tokens (nan / inf) are rejected without mutating out
+    dVal = 5.5;
+    for (const char* badFloat :
+         { "nan", "-nan", "inf", "+inf", "-inf", "infinity", "0.0001e405" }) {
+      const char* cursor = badFloat;
+      CHECK_FALSE(pu::parseNumericToken(cursor, dVal));
+      CHECK(dVal == 5.5);
+    }
+
+    // CsvTokenizer strict numeric parsing (rejects partial/wrapping tokens)
+    const pu::CsvTokenizer strictTk("1.5 12abc -5 1e500 1e-400");
+    REQUIRE(strictTk.getLength() == 5);
+    CHECK_THROWS_AS(strictTk.get<int>(0), std::runtime_error);
+    CHECK(strictTk.get<double>(0) == Catch::Approx(1.5));
+    CHECK_THROWS_AS(strictTk.get<int>(1), std::runtime_error);
+    CHECK_THROWS_AS(strictTk.get<unsigned int>(2), std::runtime_error);
+    CHECK(strictTk.get<int>(2) == -5);
+    CHECK_THROWS_AS(strictTk.get<double>(3), std::runtime_error);
+    CHECK(strictTk.get<double>(4) == 0.0);
+
+    // std::string_view overload (does not require NUL termination)
+    const std::string backing = "  +12  -2.5e-1 42#commentTRAILING";
+    std::string_view sv(backing.data(), backing.size() - 8);
+    int svInt1 = 0;
+    double svDouble = 0.0;
+    int svInt2 = 0;
+    REQUIRE(pu::parseNumericToken(sv, svInt1));
+    CHECK(svInt1 == 12);
+    CHECK(pu::hasRemainingTokens(sv));
+    REQUIRE(pu::parseNumericToken(sv, svDouble));
+    CHECK(svDouble == Catch::Approx(-0.25));
+    CHECK(pu::hasRemainingTokens(sv));
+    REQUIRE(pu::parseNumericToken(sv, svInt2));
+    CHECK(svInt2 == 42);
+    CHECK_FALSE(pu::hasRemainingTokens(sv));
+
+    std::string_view emptySv;
+    CHECK_FALSE(pu::hasRemainingTokens(emptySv));
+    CHECK_FALSE(pu::parseNumericToken(emptySv, svInt1));
   }
 
   CHECK(pu::trimWhitespaceView(" \t hello \r\n ") == "hello");
@@ -83,7 +181,7 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
 TEST_CASE("String utility functions work", "[utils][StringUtil]")
 {
   std::cout << "Running test \"String utility functions work\"" << std::endl;
-  REQUIRE(std::to_string("test") == "test");
+  REQUIRE(pu::to_string("test") == "test");
   REQUIRE(pu::isUpper("TEST"));
   REQUIRE_FALSE(pu::isUpper("TeST"));
   REQUIRE(pu::contains("TEST", "ES"));
@@ -103,11 +201,19 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   REQUIRE(pu::trimLineOmitComment("  ITEM: TIMESTEP\r\n") == "ITEM: TIMESTEP");
   REQUIRE(pu::trimLineOmitComment(testCommentString) == "");
   REQUIRE(pu::trimLineOmitComment(testCommentString.c_str()) == "");
-  const std::string vecStr = std::to_string(Eigen::Vector3d(1.0, 2.0, 3.0));
+  const std::string vecStr = pu::to_string(Eigen::Vector3d(1.0, 2.0, 3.0));
   CHECK(vecStr.find("1.0") != std::string::npos);
   CHECK(vecStr.find("2.0") != std::string::npos);
   CHECK(vecStr.find("3.0") != std::string::npos);
-  const auto dur = std::chrono::hours(1) + std::chrono::minutes(2) +
-                   std::chrono::seconds(3) + std::chrono::milliseconds(45);
-  CHECK(std::duration_to_string(dur) == "1:02:03.045");
+  CHECK(pu::to_string(std::make_pair(1, 2)) == "(1, 2)");
+  CHECK(pu::to_string(std::make_pair(std::string("a"), std::string("b"))) ==
+        "(a, b)");
+  const std::vector<int> intVec = { 1, 2, 3 };
+  CHECK(pu::join(intVec.begin(), intVec.end(), std::string(", ")) == "1, 2, 3");
+  const std::vector<std::string> strVec = { "x", "y" };
+  CHECK(pu::join(strVec.begin(), strVec.end(), std::string("-")) == "x-y");
+  const std::chrono::milliseconds dur =
+    std::chrono::hours(1) + std::chrono::minutes(2) + std::chrono::seconds(3) +
+    std::chrono::milliseconds(45);
+  CHECK(pu::duration_to_string(dur) == "1:02:03.045");
 }

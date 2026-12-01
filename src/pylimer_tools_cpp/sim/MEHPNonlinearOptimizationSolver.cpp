@@ -71,29 +71,30 @@ namespace {
     const MEHPForceEvaluator& forceEvaluator;
     const MEHPSolveCallbacks& callbacks;
     nlopt::opt& opt;
+    Eigen::VectorXd& uLive;
     bool is2D;
     size_t totalEvalBase;
     bool interrupted;
     std::exception_ptr callbackException;
     size_t evalCount;
-    Eigen::VectorXd uBuffer;
 
     ObjectiveContext(const MEHPNetwork& netRef,
                      const MEHPForceEvaluator& evaluatorRef,
                      const MEHPSolveCallbacks& callbacksRef,
                      nlopt::opt& optRef,
+                     Eigen::VectorXd& uRef,
                      const bool is2DMode,
                      const size_t evalBase)
       : net(netRef)
       , forceEvaluator(evaluatorRef)
       , callbacks(callbacksRef)
       , opt(optRef)
+      , uLive(uRef)
       , is2D(is2DMode)
       , totalEvalBase(evalBase)
       , interrupted(false)
       , callbackException(nullptr)
       , evalCount(0)
-      , uBuffer(static_cast<Eigen::Index>(3 * netRef.nrOfLinks))
     {
     }
 
@@ -118,14 +119,14 @@ namespace {
         return HUGE_VAL;
       }
 
-      ctx->uBuffer =
+      ctx->uLive =
         Eigen::Map<const Eigen::VectorXd>(x, static_cast<Eigen::Index>(n));
-      zeroZDisplacementsIf2D(ctx->uBuffer, ctx->net.nrOfLinks, ctx->is2D);
+      zeroZDisplacementsIf2D(ctx->uLive, ctx->net.nrOfLinks, ctx->is2D);
 
       const Eigen::VectorXd springVectors =
-        ctx->net.evaluateSpringVectors(ctx->uBuffer, ctx->is2D);
+        ctx->net.evaluateSpringVectors(ctx->uLive, ctx->is2D);
       const double energy =
-        ctx->forceEvaluator.evaluateNetworkEnergyAndGradient(
+        ctx->forceEvaluator.evaluateNetworkEnergyAndGradientUnchecked(
           ctx->net, springVectors, ctx->is2D, grad);
 
       RUNTIME_EXP_IFN(
@@ -199,10 +200,11 @@ nloptAlgorithmToNlopt(const NLoptAlgorithm alg)
       return nlopt::GN_CRS2_LM;
     case NLoptAlgorithm::GD_STOGO:
       return nlopt::GD_STOGO;
+    default:
+      throw std::invalid_argument(
+        "Unsupported NLoptAlgorithm enumerator with integer value " +
+        std::to_string(static_cast<int>(alg)) + ".");
   }
-  throw std::invalid_argument(
-    "Unsupported NLoptAlgorithm enumerator with integer value " +
-    std::to_string(static_cast<int>(alg)) + ".");
 }
 
 NonlinearOptimizationSolver::NonlinearOptimizationSolver(
@@ -329,21 +331,21 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
     opt.set_maxeval(maxEvalsPerPass);
 
     ObjectiveContext ctx(
-      net, forceEvaluator, callbacks, opt, is2D, totalEvaluations);
+      net, forceEvaluator, callbacks, opt, u, is2D, totalEvaluations);
     opt.set_min_objective(nloptObjectiveCallback, &ctx);
 
     double minEnergy = 0.0;
     const nlopt::result nloptRes = opt.optimize(uVec, minEnergy);
+
+    u = Eigen::Map<const Eigen::VectorXd>(uVec.data(),
+                                          static_cast<Eigen::Index>(nDofs));
+    zeroZDisplacementsIf2D(u, net.nrOfLinks, is2D);
 
     if (ctx.callbackException != nullptr) {
       std::rethrow_exception(ctx.callbackException);
     }
 
     totalEvaluations += static_cast<size_t>(std::max(0, opt.get_numevals()));
-
-    u = Eigen::Map<const Eigen::VectorXd>(uVec.data(),
-                                          static_cast<Eigen::Index>(nDofs));
-    zeroZDisplacementsIf2D(u, net.nrOfLinks, is2D);
 
     result.exitReason = mapNloptResultToExitReason(nloptRes, ctx.interrupted);
     if (ctx.interrupted) {

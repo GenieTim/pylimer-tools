@@ -86,7 +86,7 @@ removeIfContained(std::vector<T>& vec, const T& value)
  */
 template<typename T>
 static inline bool
-contains(std::vector<T>& vec, const T value)
+contains(const std::vector<T>& vec, const T& value)
 {
   if (std::find(vec.begin(), vec.end(), value) == vec.end()) {
     return false;
@@ -110,7 +110,7 @@ contains(std::vector<T>& vec, const T value)
  */
 template<typename T>
 static inline bool
-addIfNotContained(std::vector<T>& vec, const T value)
+addIfNotContained(std::vector<T>& vec, const T& value)
 {
   if (!pylimer_tools::utils::contains(vec, value)) {
     vec.push_back(value);
@@ -134,16 +134,15 @@ addIfNotContained(std::vector<T>& vec, const T value)
  */
 template<typename T>
 static inline T
-max_element(std::vector<T>& vec, const T defaultMax)
+max_element(const std::vector<T>& vec, const T defaultMax)
 {
-  if (vec.size() == 0) {
+  if (vec.empty()) {
     return defaultMax;
   }
   if (vec.size() == 1) {
     return vec[0];
   }
-  T value = *std::max_element(vec.begin(), vec.end());
-  return value;
+  return *std::max_element(vec.begin(), vec.end());
 }
 
 /**
@@ -162,9 +161,10 @@ max_element(std::vector<T>& vec, const T defaultMax)
  */
 template<typename T>
 static inline size_t
-index_of(std::vector<T>& vec, const T val)
+index_of(const std::vector<T>& vec, const T& val)
 {
-  auto it = std::find(vec.begin(), vec.end(), val);
+  const typename std::vector<T>::const_iterator it =
+    std::find(vec.begin(), vec.end(), val);
   if (it == vec.end()) {
     throw std::invalid_argument("Value must be present, not found in vector");
   }

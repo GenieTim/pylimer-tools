@@ -305,11 +305,22 @@ MEHPSimulator::run(const MEHPSolver& solver,
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Cannot run simulation with null force evaluator.");
 
+  const bool shouldHandleOutputs = this->hasOutputsOrRestart();
+  std::optional<ScopedOutputSession> outputSession;
+  if (shouldHandleOutputs) {
+    outputSession.emplace(*this);
+  }
+
+  std::optional<size_t> lastEmittedStep;
   MEHPSolveCallbacks wrappedCallbacks = callbacks;
-  wrappedCallbacks.onStep = [this, &callbacks](const size_t step) {
+  wrappedCallbacks.onStep = [this,
+                             &callbacks,
+                             shouldHandleOutputs,
+                             &lastEmittedStep](const size_t step) {
     this->lastSolveResult.nrOfIterations = step;
-    if (this->hasOutputs()) {
+    if (shouldHandleOutputs) {
       this->handleOutput(static_cast<long int>(step));
+      lastEmittedStep = step;
     }
     if (callbacks.onStep) {
       callbacks.onStep(step);
@@ -322,7 +333,9 @@ MEHPSimulator::run(const MEHPSolver& solver,
                                        this->is2D,
                                        wrappedCallbacks);
   this->simulationHasRun = true;
-  if (this->hasOutputs()) {
+  if (shouldHandleOutputs &&
+      (!lastEmittedStep.has_value() ||
+       *lastEmittedStep != this->lastSolveResult.nrOfIterations)) {
     this->handleOutput(
       static_cast<long int>(this->lastSolveResult.nrOfIterations));
   }
@@ -449,7 +462,7 @@ MEHPSimulator::getResidualNorm() const
 }
 
 Eigen::Matrix3d
-MEHPSimulator::getStressTensor()
+MEHPSimulator::getStressTensor() const
 {
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Force evaluator cannot be null.");
@@ -495,25 +508,25 @@ MEHPSimulator::getPressure() const
 }
 
 Eigen::VectorXd
-MEHPSimulator::getBondLengths()
+MEHPSimulator::getBondLengths() const
 {
   return this->getSpringLengths();
 }
 
 Eigen::VectorXd
-MEHPSimulator::getCoordinates()
+MEHPSimulator::getCoordinates() const
 {
   return this->network.coordinates + this->currentDisplacements;
 }
 
 double
-MEHPSimulator::getCurrentTime(const double /* currentStep */)
+MEHPSimulator::getCurrentTime(const double /* currentStep */) const
 {
   return static_cast<double>(this->lastSolveResult.nrOfIterations);
 }
 
 double
-MEHPSimulator::getTemperature()
+MEHPSimulator::getTemperature() const
 {
   std::cerr << "Warning: Temperature is not a reasonable metric for this "
                "type of computation."

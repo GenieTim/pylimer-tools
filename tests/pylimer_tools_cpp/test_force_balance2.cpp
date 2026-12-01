@@ -2495,7 +2495,7 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
     auto duration_fb2 = std::chrono::duration_cast<std::chrono::microseconds>(
       end_fb2 - start_fb2);
     std::cout << "Time of Force Balance 2: "
-              << std::duration_to_string(duration_fb2) << " " << std::endl;
+              << pu::duration_to_string(duration_fb2) << " " << std::endl;
 
     pcm::MEHPNonlinearSolverConfig nlCfg;
     nlCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
@@ -2508,7 +2508,7 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
     auto duration_fr =
       std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
     std::cout << "Time of Force Relaxation: "
-              << std::duration_to_string(duration_fr) << " " << std::endl;
+              << pu::duration_to_string(duration_fr) << " " << std::endl;
 
     CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
                        forceRelaxation.getGammaFactors(1.).sum());
@@ -2642,7 +2642,7 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
     auto duration_fr =
       std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
     std::cout << "Time of Force Balance 1: "
-              << std::duration_to_string(duration_fr) << " " << std::endl;
+              << pu::duration_to_string(duration_fr) << " " << std::endl;
 
     pcm::MEHPLinearSolverConfig linCfg;
     linCfg.simplificationMode =
@@ -2653,7 +2653,7 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
     auto duration_fb2 = std::chrono::duration_cast<std::chrono::microseconds>(
       end_fb2 - start_fb2);
     std::cout << "Time of Force Balance 2: "
-              << std::duration_to_string(duration_fb2) << " " << std::endl;
+              << pu::duration_to_string(duration_fb2) << " " << std::endl;
 
     if (forceBalance.getExitReason() != pcm::ExitReason::MAX_STEPS) {
       CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),

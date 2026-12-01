@@ -1,6 +1,33 @@
 #include "OutputSupportingSimulation.h"
+#include <charconv>
+#include <iomanip>
+#include <sstream>
+#include <system_error>
 
 namespace pylimer_tools::sim {
+
+namespace {
+  template<typename T>
+  concept HasFloatToChars = requires(char* first, char* last, T v) {
+    std::to_chars(first, last, v, std::chars_format::general, 15);
+  };
+
+  std::string formatDouble(const double val)
+  {
+    if constexpr (HasFloatToChars<double>) {
+      char buf[64];
+      const std::to_chars_result res = std::to_chars(
+        buf, buf + sizeof(buf), val, std::chars_format::general, 15);
+      if (res.ec == std::errc{}) {
+        return std::string(buf, static_cast<size_t>(res.ptr - buf));
+      }
+    }
+    std::ostringstream oss;
+    oss.imbue(std::locale::classic());
+    oss << std::setprecision(15) << val;
+    return oss.str();
+  }
+} // namespace
 
 void
 OutputSupportingSimulation::prepareAllOutputs()
@@ -10,30 +37,27 @@ OutputSupportingSimulation::prepareAllOutputs()
 
   // output headers
   std::cout.flush();
-  std::ios::sync_with_stdio(false);
   this->openFilesOutputHeader(this->outputConfigs);
 
   // prepare averages
   const int numAverages = this->openFilesOutputHeader(
     this->outputAverageConfigs, "# OutputStep\t", this->outputConfigs.size());
-  RUNTIME_EXP_IFN(runningAverages.size() == static_cast<size_t>(numAverages),
-                  "The nr. of running averages is not consistent with the "
-                  "number of output quantities.");
+  if (this->runningAverages.size() != static_cast<size_t>(numAverages)) {
+    // e.g. if startMeasuringMSDForAtoms was called after configAverageOutput
+    this->runningAverages.assign(static_cast<size_t>(numAverages), 0.0);
+  }
+  this->doAverage = numAverages > 0;
 
   // prepare autocorrelation
   this->openFilesOutputHeader(this->outputAutoCorrelationConfigs,
                               "Step\t",
                               this->outputConfigs.size() +
                                 this->outputAverageConfigs.size());
-  std::string autocorrelationOutputBuffer;
-  autocorrelationOutputBuffer.reserve(
-    this->outputAutoCorrelationConfigs.size() * 50);
 }
 void
 OutputSupportingSimulation::closeAllOutputs()
 {
   // finish up
-  std::ios::sync_with_stdio(true);
   std::cout.flush();
   this->outputStreams.clear();
   this->outputFileStreams.clear();
@@ -57,12 +81,18 @@ OutputSupportingSimulation::openFilesOutputHeader(
   this->outputStreams.reserve(streamIdx + configs.size());
   std::string thisFileOutputBuffer = "";
   thisFileOutputBuffer.reserve(80 * 20);
-  for (OutputConfiguration oc : configs) {
+  for (const OutputConfiguration& oc : configs) {
+    bool shouldWriteHeader = true;
     if (oc.filename != "" && oc.filename != "stdio") {
       // always append, as the truncation happened already
       // (`this->validateAndTruncateOutputFiles`)
-      this->outputStreams.push_back(std::make_shared<std::ofstream>(
-        oc.filename, std::ios::out | std::ios::app));
+      const auto fileStream = std::make_shared<std::ofstream>(
+        oc.filename, std::ios::out | std::ios::app);
+      RUNTIME_EXP_IFN(fileStream->is_open(),
+                      "The file " + oc.filename + " could not be opened.");
+      fileStream->seekp(0, std::ios::end);
+      shouldWriteHeader = (fileStream->tellp() <= 0);
+      this->outputStreams.push_back(fileStream);
       this->outputFileStreams.push_back(static_cast<int>(streamIdx));
     } else {
       this->outputStreams.push_back(
@@ -75,12 +105,15 @@ OutputSupportingSimulation::openFilesOutputHeader(
       switch (val) {
         default:
           numComputes += 1;
-          thisFileOutputBuffer += ComputedIntValuesNames[val] + "\t";
+          thisFileOutputBuffer += ComputedIntValuesNames[toIndex(val)] + "\t";
       }
     }
     for (const ComputedDoubleValues val : oc.doubleValues) {
       switch (val) {
         case ComputedDoubleValues::MSD:
+          RUNTIME_EXP_IFN(this->msdOrigins.size() ==
+                            this->msdOriginTimesteps.size(),
+                          "MSD origins and origin timesteps are out of sync.");
           for (size_t i = 0; i < this->msdOrigins.size(); ++i) {
             thisFileOutputBuffer +=
               "MSD" + std::to_string(i) + "_" +
@@ -90,15 +123,18 @@ OutputSupportingSimulation::openFilesOutputHeader(
           break;
         default:
           numComputes += 1;
-          thisFileOutputBuffer += ComputedDoubleValuesNames[val] + "\t";
+          thisFileOutputBuffer +=
+            ComputedDoubleValuesNames[toIndex(val)] + "\t";
       }
     }
 
-    if (!thisFileOutputBuffer.empty()) {
-      thisFileOutputBuffer.pop_back(); // remove trailing tab
-    }
+    if (shouldWriteHeader) {
+      if (!thisFileOutputBuffer.empty()) {
+        thisFileOutputBuffer.pop_back(); // remove trailing tab
+      }
 
-    (*this->outputStreams[streamIdx]) << thisFileOutputBuffer << std::endl;
+      (*this->outputStreams[streamIdx]) << thisFileOutputBuffer << std::endl;
+    }
     streamIdx += 1;
     thisFileOutputBuffer.clear();
   }
@@ -107,50 +143,47 @@ OutputSupportingSimulation::openFilesOutputHeader(
 void
 OutputSupportingSimulation::handleOutput(const long int currentStep)
 {
+  if (!this->hasOutputsOrRestart()) {
+    return;
+  }
+
   // "lazily" compute the values we need, others less lazily when they are
   // computationally inexpensive
   const std::array<long int, NUM_COMPUTABLE_INT_VALUES> intvalues = {
     currentStep,
-    this->requiresIEvaluation(NUM_SHIFT, currentStep) ? this->getNumShifts()
-                                                      : 0,
-    this->requiresIEvaluation(NUM_RELOC, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_SHIFT, currentStep)
+      ? this->getNumShifts()
+      : 0,
+    this->requiresIEvaluation(ComputedIntValues::NUM_RELOC, currentStep)
       ? this->getNumRelocations()
       : 0,
-    this->requiresIEvaluation(NUM_ATOMS, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_ATOMS, currentStep)
       ? static_cast<long int>(this->getNumAtoms())
       : 0,
-    this->requiresIEvaluation(NUM_EXTRA_ATOMS, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_EXTRA_ATOMS, currentStep)
       ? static_cast<long int>(this->getNumExtraAtoms())
       : 0,
-    this->requiresIEvaluation(NUM_BONDS, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_BONDS, currentStep)
       ? static_cast<long int>(this->getNumBonds())
       : 0,
-    this->requiresIEvaluation(NUM_EXTRA_BONDS, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_EXTRA_BONDS, currentStep)
       ? static_cast<long int>(this->getNumExtraBonds())
       : 0,
-    this->requiresIEvaluation(NUM_BONDS_TO_FORM, currentStep)
+    this->requiresIEvaluation(ComputedIntValues::NUM_BONDS_TO_FORM, currentStep)
       ? this->getNumBondsToForm()
       : 0,
   };
 
-  Eigen::Matrix3d stressTensor =
+  const Eigen::Matrix3d stressTensor =
     ((this->requireStressTensorEvery > 0) &&
      (currentStep % this->requireStressTensorEvery) == 0)
       ? this->getStressTensor()
       : Eigen::Matrix3d::Zero();
   const double pressure = stressTensor.trace() / 3.;
-  // double kineticPressureTerm =
-  //   requiresDEvaluation(PRESSURE, currentStep)
-  //     ? ((getNumParticles() * this->getTemperature()) /
-  //     this->getVolume()) : 0.0;
-  Eigen::VectorXd bondLengths =
-    (((this->requireBondLenEvery > 0)) &&
-     ((currentStep % this->requireBondLenEvery) == 0))
-      ? this->getBondLengths()
-      : Eigen::Vector3d::Zero();
-  if (bondLengths.size() == 0) {
-    bondLengths = Eigen::Vector3d::Zero();
-  }
+  const bool evalBondLengths = (this->requireBondLenEvery > 0) &&
+                               ((currentStep % this->requireBondLenEvery) == 0);
+  const Eigen::VectorXd bondLengths =
+    evalBondLengths ? this->getBondLengths() : Eigen::VectorXd();
 
   // assemble all computed values into an easy-to-access array
   const std::array<double, NUM_COMPUTABLE_DOUBLE_VALUES> doublevalues = {
@@ -180,10 +213,12 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
       this->requiresDEvaluation(ComputedDoubleValues::RESIDUAL, currentStep)
         ? this->getResidual()
         : 0.,
-      this->requiresDEvaluation(ComputedDoubleValues::MEAN_B, currentStep)
+      (this->requiresDEvaluation(ComputedDoubleValues::MEAN_B, currentStep) &&
+       bondLengths.size() > 0)
         ? bondLengths.mean()
         : 0.0,
-      this->requiresDEvaluation(ComputedDoubleValues::MAX_B, currentStep)
+      (this->requiresDEvaluation(ComputedDoubleValues::MAX_B, currentStep) &&
+       bondLengths.size() > 0)
         ? bondLengths.maxCoeff()
         : 0.0,
       0. }
@@ -199,7 +234,8 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
 
   // compute averages
   if (doAverage) {
-    size_t msdIdx = 0;
+    bool hasCoordinates = false;
+    Eigen::VectorXd relCoords;
     size_t averagesIdx = 0;
     for (const OutputConfiguration& oc : this->outputAverageConfigs) {
       const size_t previousAverageIdx = averagesIdx;
@@ -207,10 +243,12 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
         const double multiplier = (static_cast<double>(oc.useEvery) /
                                    static_cast<double>(oc.outputEvery));
         for (const ComputedIntValues val : oc.intValues) {
+          RUNTIME_EXP_IFN(averagesIdx < this->runningAverages.size(),
+                          "Running averages buffer is out of sync.");
           switch (val) {
             default:
               runningAverages[averagesIdx] +=
-                static_cast<double>(intvalues[val]) * multiplier;
+                static_cast<double>(intvalues[toIndex(val)]) * multiplier;
               averagesIdx += 1;
               break;
           }
@@ -218,34 +256,60 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
         for (const ComputedDoubleValues val : oc.doubleValues) {
           switch (val) {
             case ComputedDoubleValues::MSD:
-              // compute MSD
-              for (msdIdx = 0; msdIdx < this->msdMeasuredIndices.size();
-                   ++msdIdx) {
-                const double result =
-                  (this->msdOrigins[msdIdx] -
-                   getCoordinates()(this->msdMeasuredIndices[msdIdx]))
-                    .squaredNorm() /
-                  (static_cast<double>(
-                     this->msdMeasuredIndices[msdIdx].size()) /
-                   3.);
-                runningAverages[averagesIdx + msdIdx] += result * multiplier;
+              RUNTIME_EXP_IFN(
+                this->msdOrigins.size() == this->msdMeasuredIndices.size(),
+                "MSD origins and measured indices are out of sync.");
+              if (!this->msdMeasuredIndices.empty()) {
+                RUNTIME_EXP_IFN(
+                  averagesIdx + this->msdMeasuredIndices.size() <=
+                    this->runningAverages.size(),
+                  "Running averages buffer is out of sync with MSD origins.");
+                if (!hasCoordinates) {
+                  relCoords = this->getCoordinates();
+                  hasCoordinates = true;
+                }
+                for (size_t msdIdx = 0;
+                     msdIdx < this->msdMeasuredIndices.size();
+                     ++msdIdx) {
+                  assert(this->msdOrigins[msdIdx].size() ==
+                         this->msdMeasuredIndices[msdIdx].size());
+                  const double result =
+                    (this->msdOrigins[msdIdx] -
+                     relCoords(this->msdMeasuredIndices[msdIdx]))
+                      .squaredNorm() /
+                    (static_cast<double>(
+                       this->msdMeasuredIndices[msdIdx].size()) /
+                     3.);
+                  runningAverages[averagesIdx + msdIdx] += result * multiplier;
+                }
+                averagesIdx += this->msdMeasuredIndices.size();
               }
-              averagesIdx += msdIdx;
               break;
             default:
-              runningAverages[averagesIdx] += doublevalues[val] * multiplier;
+              RUNTIME_EXP_IFN(averagesIdx < this->runningAverages.size(),
+                              "Running averages buffer is out of sync.");
+              runningAverages[averagesIdx] +=
+                doublevalues[toIndex(val)] * multiplier;
               averagesIdx += 1;
               break;
           }
+        }
+      } else {
+        averagesIdx += oc.intValues.size();
+        for (const ComputedDoubleValues val : oc.doubleValues) {
+          averagesIdx +=
+            (val == ComputedDoubleValues::MSD) ? this->msdOrigins.size() : 1;
         }
       }
 
       // check (and if, output) averages
       if (currentStep % oc.outputEvery == 0) {
         // output & start again
-        outputBuffer += std::to_string(intvalues[ComputedIntValues::STEP]);
+        assert(streamIdx < this->outputStreams.size());
+        outputBuffer +=
+          std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]);
         for (size_t i = previousAverageIdx; i < averagesIdx; ++i) {
-          outputBuffer += "\t" + std::to_string(runningAverages[i]);
+          outputBuffer += "\t" + formatDouble(runningAverages[i]);
           runningAverages[i] = 0.;
         }
         (*(this->outputStreams[streamIdx])) << outputBuffer << std::endl;
@@ -257,25 +321,30 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
   }
 
   // do autocorrelation
+  streamIdx = this->outputConfigs.size() + this->outputAverageConfigs.size();
   size_t autocorrelator_idx = 0;
   for (const OutputConfiguration& oc : this->outputAutoCorrelationConfigs) {
     const size_t autocorrelator_idx_before = autocorrelator_idx;
     if ((currentStep % oc.useEvery) == 0) {
       for (const ComputedDoubleValues cv : oc.doubleValues) {
         assert(autocorrelator_idx < this->autocorrelators.size());
-        RUNTIME_EXP_IFN(std::isfinite(doublevalues[cv]),
+        RUNTIME_EXP_IFN(std::isfinite(doublevalues[toIndex(cv)]),
                         "Expect output quantities to be finite, found " +
-                          std::to_string(doublevalues[cv]) + " for property " +
-                          ComputedDoubleValuesNames[cv] + ".");
-        this->autocorrelators[autocorrelator_idx].add(doublevalues[cv]);
+                          formatDouble(doublevalues[toIndex(cv)]) +
+                          " for property " +
+                          ComputedDoubleValuesNames[toIndex(cv)] + ".");
+        this->autocorrelators[autocorrelator_idx].add(
+          doublevalues[toIndex(cv)]);
         autocorrelator_idx += 1;
       }
     } else {
       autocorrelator_idx += oc.doubleValues.size();
     }
     if (currentStep % oc.outputEvery == 0 && !oc.doubleValues.empty()) {
-      outputBuffer += "# TimeStep " +
-                      std::to_string(intvalues[ComputedIntValues::STEP]) + "\n";
+      assert(streamIdx < this->outputStreams.size());
+      outputBuffer +=
+        "# TimeStep " +
+        std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]) + "\n";
       this->autocorrelators[autocorrelator_idx_before].evaluate();
       const unsigned int npcorr =
         this->autocorrelators[autocorrelator_idx_before].npcorr;
@@ -292,14 +361,15 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
       for (Eigen::Index output_idx = 0;
            output_idx < static_cast<Eigen::Index>(npcorr);
            output_idx += 1) {
-        outputBuffer += std::to_string(
-          this->autocorrelators[autocorrelator_idx_before].t[output_idx]);
+        outputBuffer += formatDouble(
+          this->autocorrelators[autocorrelator_idx_before].t[output_idx] *
+          static_cast<double>(oc.useEvery));
         for (size_t autocorr_idx_offset = 0;
              autocorr_idx_offset < oc.doubleValues.size();
              ++autocorr_idx_offset) {
           const size_t idx = autocorrelator_idx_before + autocorr_idx_offset;
           outputBuffer +=
-            "\t" + std::to_string(this->autocorrelators[idx].f[output_idx]);
+            "\t" + formatDouble(this->autocorrelators[idx].f[output_idx]);
         }
         outputBuffer += "\n";
       }
@@ -325,53 +395,58 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
 void
 OutputSupportingSimulation::doOutputValues(
   const OutputConfiguration& oc,
-  const std::array<long int, 8>& intValues,
-  const std::array<double, 19>& doubleValues,
+  const std::array<long int, NUM_COMPUTABLE_INT_VALUES>& intValues,
+  const std::array<double, NUM_COMPUTABLE_DOUBLE_VALUES>& doubleValues,
   const size_t streamIdx)
 {
-  assert(streamIdx <= this->outputStreams.size());
+  assert(streamIdx < this->outputStreams.size());
   assert(doubleValues.size() == NUM_COMPUTABLE_DOUBLE_VALUES);
   for (const ComputedIntValues val : oc.intValues) {
-    RUNTIME_EXP_IFN(std::isfinite(static_cast<double>(intValues[val])),
+    RUNTIME_EXP_IFN(std::isfinite(static_cast<double>(intValues[toIndex(val)])),
                     "Expect output quantities to be finite, found " +
-                      std::to_string(intValues[val]) + " for property " +
-                      ComputedIntValuesNames[val] + ".");
+                      std::to_string(intValues[toIndex(val)]) +
+                      " for property " + ComputedIntValuesNames[toIndex(val)] +
+                      ".");
     switch (val) {
       default:
-        outputBuffer += std::to_string(intValues[val]) + "\t";
+        outputBuffer += std::to_string(intValues[toIndex(val)]) + "\t";
     }
   }
   for (const ComputedDoubleValues val : oc.doubleValues) {
-    RUNTIME_EXP_IFN(std::isfinite(doubleValues[val]),
+    RUNTIME_EXP_IFN(std::isfinite(doubleValues[toIndex(val)]),
                     "Expect output quantities to be finite, found " +
-                      std::to_string(doubleValues[val]) + " for property " +
-                      ComputedDoubleValuesNames[val] + ".");
+                      formatDouble(doubleValues[toIndex(val)]) +
+                      " for property " +
+                      ComputedDoubleValuesNames[toIndex(val)] + ".");
     switch (val) {
       case ComputedDoubleValues::MSD: {
         // compute MSD
-        const Eigen::VectorXd relCoords = this->getCoordinates();
-        for (size_t msdIdx = 0; msdIdx < this->msdMeasuredIndices.size();
-             ++msdIdx) {
-          assert(this->msdOrigins.size() > msdIdx);
-          assert(this->msdOrigins[msdIdx].size() ==
-                 this->msdMeasuredIndices[msdIdx].size());
-          assert(relCoords.size() >
-                 this->msdMeasuredIndices[msdIdx].maxCoeff());
-          const Eigen::ArrayXi& nIndices = this->msdMeasuredIndices[msdIdx];
-          assert(nIndices.size() > 0);
-          assert(nIndices.size() == this->msdOrigins[msdIdx].size());
-          assert(nIndices.minCoeff() >= 0 &&
-                 nIndices.maxCoeff() < relCoords.size());
-          const double result =
-            (this->msdOrigins[msdIdx] - relCoords(nIndices)).squaredNorm() /
-            (static_cast<double>(this->msdMeasuredIndices[msdIdx].size()) / 3.);
-          outputBuffer += std::to_string(result) + "\t";
+        if (!this->msdMeasuredIndices.empty()) {
+          const Eigen::VectorXd relCoords = this->getCoordinates();
+          for (size_t msdIdx = 0; msdIdx < this->msdMeasuredIndices.size();
+               ++msdIdx) {
+            assert(this->msdOrigins.size() > msdIdx);
+            assert(this->msdOrigins[msdIdx].size() ==
+                   this->msdMeasuredIndices[msdIdx].size());
+            assert(relCoords.size() >
+                   this->msdMeasuredIndices[msdIdx].maxCoeff());
+            const Eigen::ArrayXi& nIndices = this->msdMeasuredIndices[msdIdx];
+            assert(nIndices.size() > 0);
+            assert(nIndices.size() == this->msdOrigins[msdIdx].size());
+            assert(nIndices.minCoeff() >= 0 &&
+                   nIndices.maxCoeff() < relCoords.size());
+            const double result =
+              (this->msdOrigins[msdIdx] - relCoords(nIndices)).squaredNorm() /
+              (static_cast<double>(this->msdMeasuredIndices[msdIdx].size()) /
+               3.);
+            outputBuffer += formatDouble(result) + "\t";
+          }
         }
         break;
       }
       default:
-        outputBuffer += //"(" + std::to_string(val) + ")" +
-          std::to_string(doubleValues[val]) + "\t";
+        outputBuffer += //"(" + std::to_string(toIndex(val)) + ")" +
+          formatDouble(doubleValues[toIndex(val)]) + "\t";
     }
   }
   if (!outputBuffer.empty()) {
@@ -383,43 +458,75 @@ OutputSupportingSimulation::doOutputValues(
   }
 }
 void
-OutputSupportingSimulation::updateValuesRequiredEvery(
-  const std::vector<OutputConfiguration>& configs)
+OutputSupportingSimulation::updateValuesRequiredEvery()
 {
-  for (OutputConfiguration c : configs) {
-    for (const ComputedDoubleValues v : c.doubleValues) {
-      if (this->doubleValueRequiredEvery[v] == 0) {
-        this->doubleValueRequiredEvery[v] = c.useEvery;
-      } else {
-        this->doubleValueRequiredEvery[v] =
-          std::gcd(c.useEvery, this->doubleValueRequiredEvery[v]);
+  this->doubleValueRequiredEvery.fill(0);
+  this->intValueRequiredEvery.fill(0);
+  this->requireStressTensorEvery = 0;
+  this->requireBondLenEvery = 0;
+
+  const std::array<const std::vector<OutputConfiguration>*, 3> allConfigSets = {
+    &this->outputConfigs,
+    &this->outputAverageConfigs,
+    &this->outputAutoCorrelationConfigs
+  };
+  for (const std::vector<OutputConfiguration>* const configSet :
+       allConfigSets) {
+    for (const OutputConfiguration& c : *configSet) {
+      for (const ComputedDoubleValues v : c.doubleValues) {
+        const size_t idx = toIndex(v);
+        if (this->doubleValueRequiredEvery[idx] == 0) {
+          this->doubleValueRequiredEvery[idx] = c.useEvery;
+        } else {
+          this->doubleValueRequiredEvery[idx] =
+            std::gcd(c.useEvery, this->doubleValueRequiredEvery[idx]);
+        }
       }
-    }
-    for (const ComputedIntValues i : c.intValues) {
-      if (this->intValueRequiredEvery[i] == 0) {
-        this->intValueRequiredEvery[i] = c.useEvery;
-      } else {
-        this->intValueRequiredEvery[i] =
-          std::gcd(c.useEvery, this->intValueRequiredEvery[i]);
+      for (const ComputedIntValues i : c.intValues) {
+        const size_t idx = toIndex(i);
+        if (this->intValueRequiredEvery[idx] == 0) {
+          this->intValueRequiredEvery[idx] = c.useEvery;
+        } else {
+          this->intValueRequiredEvery[idx] =
+            std::gcd(c.useEvery, this->intValueRequiredEvery[idx]);
+        }
       }
     }
   }
-  const std::vector<ComputedDoubleValues> stressTensorRequiringValues = {
-    STRESS_XX, STRESS_YY,  STRESS_ZZ,  STRESS_XY,  STRESS_YZ,
-    STRESS_XZ, STRESS_NXY, STRESS_NYZ, STRESS_NXZ, PRESSURE
+  const std::array<ComputedDoubleValues, 10> stressTensorRequiringValues = {
+    ComputedDoubleValues::STRESS_XX,  ComputedDoubleValues::STRESS_YY,
+    ComputedDoubleValues::STRESS_ZZ,  ComputedDoubleValues::STRESS_XY,
+    ComputedDoubleValues::STRESS_YZ,  ComputedDoubleValues::STRESS_XZ,
+    ComputedDoubleValues::STRESS_NXY, ComputedDoubleValues::STRESS_NYZ,
+    ComputedDoubleValues::STRESS_NXZ, ComputedDoubleValues::PRESSURE
   };
   for (const ComputedDoubleValues v : stressTensorRequiringValues) {
+    const int reqEvery = this->doubleValueRequiredEvery[toIndex(v)];
     if (this->requireStressTensorEvery == 0) {
-      this->requireStressTensorEvery = this->doubleValueRequiredEvery[v];
+      this->requireStressTensorEvery = reqEvery;
     } else {
-      this->requireStressTensorEvery = std::gcd(
-        this->requireStressTensorEvery, this->doubleValueRequiredEvery[v]);
+      this->requireStressTensorEvery =
+        std::gcd(this->requireStressTensorEvery, reqEvery);
     }
   }
   // similarly for the bond length
-  this->requireBondLenEvery =
-    std::gcd(this->doubleValueRequiredEvery[ComputedDoubleValues::MAX_B],
-             this->doubleValueRequiredEvery[ComputedDoubleValues::MEAN_B]);
+  this->requireBondLenEvery = std::gcd(
+    this->doubleValueRequiredEvery[toIndex(ComputedDoubleValues::MAX_B)],
+    this->doubleValueRequiredEvery[toIndex(ComputedDoubleValues::MEAN_B)]);
+}
+size_t
+OutputSupportingSimulation::countRequiredAverages(
+  const std::vector<OutputConfiguration>& configs) const
+{
+  size_t numAverages = 0;
+  for (const OutputConfiguration& c : configs) {
+    numAverages += c.intValues.size();
+    for (const ComputedDoubleValues v : c.doubleValues) {
+      numAverages +=
+        (v == ComputedDoubleValues::MSD) ? this->msdOrigins.size() : 1;
+    }
+  }
+  return numAverages;
 }
 void
 OutputSupportingSimulation::validateAndTruncateOutputFiles(
@@ -456,27 +563,28 @@ OutputSupportingSimulation::configAutoCorrelatorOutput(
                        "Require useEvery and outputEvery to be positive");
     INVALIDARG_EXP_IFN(vals[i].outputEvery >= vals[i].useEvery,
                        "Require useEvery to be smaller than output every");
+    for (const ComputedDoubleValues cv : vals[i].doubleValues) {
+      INVALIDARG_EXP_IFN(cv != ComputedDoubleValues::MSD,
+                         "Autocorrelation of MSD is not supported.");
+    }
     num_values_to_correlate += vals[i].doubleValues.size();
   }
   this->validateAndTruncateOutputFiles(vals);
   this->autocorrelators.clear();
   this->autocorrelators.reserve(num_values_to_correlate);
-  this->updateValuesRequiredEvery(vals);
+  this->outputAutoCorrelationConfigs = vals;
+  this->updateValuesRequiredEvery();
   for (size_t i = 0; i < num_values_to_correlate; ++i) {
     pylimer_tools::calc::Correlator correlator =
       pylimer_tools::calc::Correlator(numcorrin, pin, min);
     this->autocorrelators.push_back(correlator);
   }
-  this->outputAutoCorrelationConfigs = vals;
 }
 void
 OutputSupportingSimulation::configAverageOutput(
   const std::vector<OutputConfiguration>& configs)
 {
-  size_t numAverages = 0;
   for (const OutputConfiguration& c : configs) {
-    numAverages += c.doubleValues.size();
-    numAverages += c.intValues.size();
     INVALIDARG_EXP_IFN(c.useEvery > 0 && c.outputEvery > 0,
                        "Require useEvery and outputEvery to be positive");
     INVALIDARG_EXP_IFN(c.outputEvery >= c.useEvery,
@@ -487,25 +595,28 @@ OutputSupportingSimulation::configAverageOutput(
 
   this->validateAndTruncateOutputFiles(configs);
   this->outputAverageConfigs = configs;
-  this->updateValuesRequiredEvery(configs);
+  this->updateValuesRequiredEvery();
 
+  const size_t numAverages = this->countRequiredAverages(configs);
   this->runningAverages =
     pylimer_tools::utils::initializeWithValue<double>(numAverages, 0.);
   this->doAverage = numAverages > 0;
 }
 void
 OutputSupportingSimulation::configStepOutput(
-  std::vector<OutputConfiguration>& vals)
+  const std::vector<OutputConfiguration>& vals)
 {
   for (size_t i = 0; i < vals.size(); ++i) {
     INVALIDARG_EXP_IFN(vals[i].outputEvery > 0,
                        "Require outputEvery to be positive");
-    vals[i].useEvery = vals[i].outputEvery;
   }
 
   this->validateAndTruncateOutputFiles(vals);
   this->outputConfigs = vals;
-  this->updateValuesRequiredEvery(vals);
+  for (OutputConfiguration& oc : this->outputConfigs) {
+    oc.useEvery = oc.outputEvery;
+  }
+  this->updateValuesRequiredEvery();
 }
 void
 OutputSupportingSimulation::configRestartOutput(const std::string& outputFile,

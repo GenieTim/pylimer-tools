@@ -3,6 +3,7 @@
 #include "../utils/ExtraEigenTypes.h"
 #include "Box.h"
 #include <Eigen/Dense>
+#include <array>
 #include <vector>
 
 namespace pylimer_tools {
@@ -19,11 +20,44 @@ namespace entities {
   class EigenNeighbourList
   {
   public:
-    EigenNeighbourList() {}
+    /**
+     * @brief Construct an uninitialized EigenNeighbourList
+     */
+    EigenNeighbourList() = default;
+
+    /**
+     * @brief Construct and initialize an EigenNeighbourList
+     *
+     * @param coordinates Flat 3N vector of atom coordinates
+     * @param boxGeometry Simulation box geometry (including optional simple
+     * shear)
+     * @param cutoffDistance Default cutoff distance (> 0)
+     * @param scalingParam Bucket subdivision scaling factor (> 0)
+     */
     EigenNeighbourList(const Eigen::Ref<const Eigen::VectorXd>& coordinates,
                        const Box& boxGeometry,
                        double cutoffDistance,
                        double scalingParam = 1.);
+
+    /**
+     * @brief Check whether this neighbour list has been initialized
+     *
+     * @return bool True if initialized with a box and cutoff
+     */
+    [[nodiscard]] bool isInitialized() const noexcept
+    {
+      return this->totalNrOfBuckets > 0;
+    }
+
+    /**
+     * @brief Return the simulation box geometry used by this neighbour list
+     */
+    [[nodiscard]] const Box& getBox() const noexcept { return this->box; }
+
+    /**
+     * @brief Return the configured default cutoff distance
+     */
+    [[nodiscard]] double getCutoff() const noexcept { return this->cutoff; }
 
     /**
      * @brief Equality operator to compare two EigenNeighbourList instances
@@ -41,65 +75,143 @@ namespace entities {
      */
     bool operator!=(const EigenNeighbourList& other) const;
 
+    /**
+     * @brief Initialize or re-initialize the neighbour list with a new box,
+     * cutoff, and coordinates
+     *
+     * @param coordinates Flat 3N vector of atom coordinates
+     * @param newBox Simulation box geometry
+     * @param newCutoff Default cutoff distance (> 0)
+     * @param newScalingFactor Bucket subdivision scaling factor (> 0)
+     */
     void initialize(const Eigen::Ref<const Eigen::VectorXd>& coordinates,
-                    const Box& box,
-                    double cutoff,
-                    double scalingFactor = 1.);
+                    const Box& newBox,
+                    double newCutoff,
+                    double newScalingFactor = 1.);
 
     /**
      * @brief Re-bin with a new set of coordinates
      *
-     * @param newCoordinates
+     * @param newCoordinates Flat 3N vector of atom coordinates
      */
     void resetCoordinates(
       const Eigen::Ref<const Eigen::VectorXd>& newCoordinates);
 
+    /**
+     * @brief Check whether the stored buckets match the given coordinates
+     *
+     * @param newCoordinates Flat 3N vector of atom coordinates
+     * @return bool True if every coordinate is binned in its expected bucket
+     */
     bool checkIfCoordinatesAreCurrent(
       const Eigen::Ref<const Eigen::VectorXd>& newCoordinates) const;
 
+    /**
+     * @brief Diagnostic helper that logs why targetCoords was or was not
+     * included in the default-cutoff neighbour buckets of sourceCoords
+     *
+     * @param sourceCoords Query source coordinates
+     * @param targetCoords Target coordinates to check
+     */
+    void validateWhyNotIncluded(
+      const Eigen::Ref<const Eigen::Vector3d>& sourceCoords,
+      const Eigen::Ref<const Eigen::Vector3d>& targetCoords) const;
+
+    /**
+     * @brief Diagnostic helper that logs why targetCoords was or was not
+     * included in the neighbour buckets of sourceCoords for `newCutoff`
+     *
+     * @param sourceCoords Query source coordinates
+     * @param targetCoords Target coordinates to check
+     * @param newCutoff Positive cutoff distance to test
+     */
     void validateWhyNotIncluded(
       const Eigen::Ref<const Eigen::Vector3d>& sourceCoords,
       const Eigen::Ref<const Eigen::Vector3d>& targetCoords,
-      double newCutoff = -1.0) const;
+      double newCutoff) const;
 
     /**
-     * @brief Get the Indices Close To Coordinates with the Default Cut-Off
+     * @brief Get the indices close to given coordinates using the default
+     * cutoff
      *
-     * @param coordinates
-     * @return Eigen::ArrayXi
+     * @param coordinates Query coordinates
+     * @return Eigen::ArrayXi Candidate neighbour indices (unfiltered by exact
+     * distance)
+     */
+    Eigen::ArrayXi getIndicesCloseToCoordinates(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
+    /**
+     * @brief Get the indices close to given coordinates within `newCutoff`
+     *
+     * @param coordinates Query coordinates
+     * @param newCutoff Positive cutoff distance
+     * @return Eigen::ArrayXi Candidate neighbour indices (unfiltered by exact
+     * distance)
      */
     Eigen::ArrayXi getIndicesCloseToCoordinates(
       const Eigen::Ref<const Eigen::Vector3d>& coordinates,
-      double newCutoff = -1.) const;
+      double newCutoff) const;
 
+    /**
+     * @brief Get the number of coordinates currently stored/binned
+     *
+     * @return long int
+     */
     long int getNumBinnedCoordinates() const;
 
     /**
-     * @brief Get the Indices of Coordinates Close To the Coordinates of another
-     * Index
+     * @brief Get candidate indices close to `coordinates` using the default
+     * cutoff, writing into `result` (upsized if needed)
      *
-     * This function must be O(1), otherwise, this whole neighbor list will be
-     * useless
+     * @param result Output array to write candidate indices into
+     * @param coordinates Query coordinates
+     * @return int Number of valid entries written to `result`
+     */
+    int getIndicesCloseToCoordinates(
+      Eigen::ArrayXi& result,
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
+    /**
+     * @brief Get the indices of coordinates close to the given coordinates
      *
-     * NOTE: The resulting list will not be reduced, i.e., it will contain
-     * indices that have a distance > upperCutoff. Additionally,
-     * the requested coordinates will also be included!
+     * This function is O(1) for bounded density systems.
      *
-     * The results will be written to the argument `result`, which will be
-     * resized if needed. It will not be downsized, only upsized; the returned
-     * int is the actual remaining size.
+     * NOTE: The resulting list is not distance-filtered, i.e., it may contain
+     * indices that have a distance >= upperCutoff, and may include the query
+     * atom itself.
+     *
+     * The results are written to `result`, which is upsized if needed (never
+     * downsized); the returned int is the number of valid entries written.
+     *
+     * @param result Output array to write candidate indices into
+     * @param coordinates Query coordinates
+     * @param upperCutoff Positive cutoff distance
+     * @param expectDefault If true, throws if upperCutoff != default cutoff
+     * @return int Number of valid entries written to `result`
      */
     int getIndicesCloseToCoordinates(
       Eigen::ArrayXi& result,
       const Eigen::Ref<const Eigen::Vector3d>& coordinates,
-      const double upperCutoff,
+      double upperCutoff,
       bool expectDefault = false) const;
 
+    /**
+     * @brief Get neighbour indices strictly higher than `source` whose PBC
+     * distance to `source` is strictly less than `queryCutoff`
+     * (`dist.squaredNorm() < queryCutoff * queryCutoff`)
+     *
+     * @param result Output array to write matching indices into
+     * @param coordinates Flat 3N vector of atom coordinates
+     * @param source Source atom index
+     * @param queryCutoff Positive cutoff distance
+     * @return int Number of valid entries written to `result`
+     */
     int getHigherIndicesWithinCutoff(
       Eigen::ArrayXi& result,
       const Eigen::Ref<const Eigen::VectorXd>& coordinates,
       const int source,
-      const double cutoff) const;
+      const double queryCutoff) const;
 
     /**
      * @brief For debugging/test purposes: The actual buckets
@@ -107,9 +219,31 @@ namespace entities {
      * @return std::vector<std::vector<coordinate_idx_t>>
      */
     std::vector<std::vector<coordinate_idx_t>> getNeighbourBuckets() const;
+
+    /**
+     * @brief Get the number of atoms in each bucket
+     *
+     * @return Eigen::VectorXi
+     */
     Eigen::VectorXi getNeighbourBucketSizes() const;
+
+    /**
+     * @brief Get the physical coordinates of the center of a bucket
+     *
+     * @param bucketIndex Linear bucket index in [0, totalNrOfBuckets)
+     * @return Eigen::Vector3d
+     */
     Eigen::Vector3d getCentralCoordinatesOfBucket(int bucketIndex) const;
 
+    /**
+     * @brief Get all unique bucket indices overlapping the query cutoff box
+     * around `coordinates`
+     *
+     * @param coordinates Query coordinates
+     * @param newCutoff Positive cutoff distance
+     * @param sort Whether to sort the returned bucket indices
+     * @return std::vector<bucket_idx_t>
+     */
     std::vector<bucket_idx_t> getCombinedBucketIndicesForCoordinates(
       const Eigen::Ref<const Eigen::Vector3d>& coordinates,
       double newCutoff,
@@ -126,11 +260,9 @@ namespace entities {
          scalingFactor,
          actualCutoff,
          box,
-         defaultCutoffStride,
+         defaultHalfSpan,
          flatBuckets,
-         bucketOffsets,
-         neighbourBucketNeighboursDefaultCutoff,
-         neighbourBucketSizes);
+         bucketOffsets);
     }
 #endif
 
@@ -138,13 +270,18 @@ namespace entities {
     /**
      * @brief Do "PBC" with a bucket index in one direction
      *
-     * @param bucketIndex
-     * @param nrOfBuckets
-     * @return size_t
+     * @param bucketIndex Raw bucket index along an axis
+     * @param axisNrOfBuckets Number of buckets along that axis (> 0)
+     * @return bucket_idx_t Normalized bucket index in [0, axisNrOfBuckets)
      */
     bucket_idx_t normalizeBucketIndex(long int bucketIndex,
-                                      size_t nrOfBuckets) const;
+                                      size_t axisNrOfBuckets) const;
 
+    /**
+     * @brief Wrap a bucket triplet into [0, nrOfBuckets) along each axis
+     *
+     * @param triplet Triplet to normalize in-place
+     */
     void normalizeTriplet(Eigen::Array3li& triplet) const;
 
     /**
@@ -163,14 +300,40 @@ namespace entities {
      */
     bucket_idx_t getBucketIndexForTriplet(Eigen::Array3li ind) const;
 
+    /**
+     * @brief Map physical coordinates to an unnormalized bucket triplet
+     * (accounting for box origin and simple shear)
+     *
+     * @param coordinates Physical 3D coordinates
+     * @return Eigen::Array3li
+     */
     Eigen::Array3li getBucketTripletForCoordinates(
       const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
 
   private:
+    struct BucketSpan
+    {
+      Eigen::Array3li start = Eigen::Array3li::Zero();
+      Eigen::Array3li span = Eigen::Array3li::Zero();
+      std::array<bool, 3> fullAxis = { false, false, false };
+    };
+
+    Eigen::Vector3d unshearCoordinates(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
+    Eigen::Vector3d computeQueryHalfExtents(double queryCutoff) const;
+
+    BucketSpan computeBucketSpanForExtents(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+      const Eigen::Vector3d& halfExtents) const;
+
+    BucketSpan computeDefaultBucketSpan(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
     // the width of the buckets in each dimension (double)
-    Eigen::Array3d bucketWidths;
+    Eigen::Array3d bucketWidths = Eigen::Array3d::Zero();
     // the number of buckets in each dimension (integer)
-    Eigen::Array3li nrOfBuckets;
+    Eigen::Array3li nrOfBuckets = Eigen::Array3li::Zero();
 
     // the total number of buckets (integer)
     size_t totalNrOfBuckets = 0;
@@ -181,12 +344,11 @@ namespace entities {
 
     pylimer_tools::entities::Box box;
 
-    size_t defaultCutoffStride = 0;
-    std::vector<coordinate_idx_t> flatBuckets;
+    Eigen::Array3li defaultHalfSpan = Eigen::Array3li::Zero();
+    std::vector<int> flatBuckets;
     std::vector<size_t> bucketOffsets;
-    std::vector<bucket_idx_t> neighbourBucketNeighboursDefaultCutoff;
-    Eigen::VectorXi neighbourBucketSizes;
     std::vector<bucket_idx_t> atomBucketsScratch;
+    std::vector<size_t> bucketCursorScratch;
   };
-};
-};
+}
+}

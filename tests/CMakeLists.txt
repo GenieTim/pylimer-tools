@@ -87,6 +87,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_molecule.cpp
         pylimer_tools_cpp/test_neighbourlist.cpp
         pylimer_tools_cpp/test_normal_mode_analysis.cpp
+        pylimer_tools_cpp/test_output_supporting_simulation.cpp
         pylimer_tools_cpp/test_readers_writers.cpp
         pylimer_tools_cpp/test_rouse_resistance.cpp
         pylimer_tools_cpp/test_topo.cpp

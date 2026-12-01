@@ -1,15 +1,13 @@
 #include "EigenNeighbourList.h"
 #include "../utils/StringUtils.h"
-#include "../utils/VectorUtils.h"
 #include "../utils/utilityMacros.h"
 #include "Box.h"
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iostream>
-#include <map>
-#include <set>
-#include <unordered_map>
+#include <limits>
 #include <vector>
 
 namespace pylimer_tools {
@@ -25,32 +23,21 @@ namespace entities {
 
   bool EigenNeighbourList::operator==(const EigenNeighbourList& other) const
   {
-    // Compare basic properties
-    if (!APPROX_EQUAL(cutoff, other.cutoff, 1e-9) ||
-        !APPROX_EQUAL(scalingFactor, other.scalingFactor, 1e-9) ||
-        !APPROX_EQUAL(actualCutoff, other.actualCutoff, 1e-9) ||
+    if (!APPROX_EQUAL(cutoff, other.cutoff, 1e-12) ||
+        !APPROX_EQUAL(scalingFactor, other.scalingFactor, 1e-12) ||
+        !APPROX_EQUAL(actualCutoff, other.actualCutoff, 1e-12) ||
         totalNrOfBuckets != other.totalNrOfBuckets || box != other.box) {
       return false;
     }
 
-    // Compare Eigen arrays
     if (!bucketWidths.isApprox(other.bucketWidths) ||
         (nrOfBuckets != other.nrOfBuckets).any() ||
-        (neighbourBucketSizes.array() != other.neighbourBucketSizes.array())
-          .any()) {
+        (defaultHalfSpan != other.defaultHalfSpan).any()) {
       return false;
     }
 
-    // Compare bucket data and bucket neighbors
-    if (defaultCutoffStride != other.defaultCutoffStride ||
-        flatBuckets != other.flatBuckets ||
-        bucketOffsets != other.bucketOffsets ||
-        neighbourBucketNeighboursDefaultCutoff !=
-          other.neighbourBucketNeighboursDefaultCutoff) {
-      return false;
-    }
-
-    return true;
+    return flatBuckets == other.flatBuckets &&
+           bucketOffsets == other.bucketOffsets;
   }
 
   bool EigenNeighbourList::operator!=(const EigenNeighbourList& other) const
@@ -64,149 +51,160 @@ namespace entities {
     const double newCutoff,
     const double newScalingFactor)
   {
-    INVALIDARG_EXP_IFN(newCutoff > 1e-3, "Cutoff must be larger than zero");
-    INVALIDARG_EXP_IFN(newScalingFactor > 0.0,
-                       "Scaling factor must be larger than zero");
+    INVALIDARG_EXP_IFN(std::isfinite(newCutoff) && newCutoff > 0.0,
+                       "Cutoff must be finite and larger than zero");
+    INVALIDARG_EXP_IFN(std::isfinite(newScalingFactor) &&
+                         newScalingFactor > 0.0,
+                       "Scaling factor must be finite and larger than zero");
     INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
                        "Coordinates must be in three");
+
+    constexpr size_t maxAllowedBuckets = 100000000;
+    constexpr double maxBucketsD = static_cast<double>(maxAllowedBuckets);
 
     this->actualCutoff = newCutoff / newScalingFactor;
     this->cutoff = newCutoff;
     this->scalingFactor = newScalingFactor;
     this->box = newBox;
 
-    this->nrOfBuckets =
-      (this->box.getL().array() / this->actualCutoff).floor().cast<long int>();
-    const Eigen::Array3li ones = Eigen::Array3li::Ones();
-    this->nrOfBuckets = this->nrOfBuckets.max(ones);
+    Eigen::Array3d rawBuckets = Eigen::Array3d::Ones();
+    for (int d = 0; d < 3; ++d) {
+      const double ratio = (this->actualCutoff > 0.0)
+                             ? (this->box.getL(d) / this->actualCutoff)
+                             : maxBucketsD;
+      rawBuckets[d] = (std::isfinite(ratio) && ratio >= 1.0)
+                        ? std::floor(ratio)
+                        : (ratio < 1.0 ? 1.0 : maxBucketsD);
+    }
 
-    this->bucketWidths = this->box.getL() / this->nrOfBuckets.cast<double>();
-
-    this->totalNrOfBuckets = static_cast<size_t>(this->nrOfBuckets.prod());
-
-    // Prepare the deduplicated periodic bucket stencil for the default cutoff.
-    // Along any axis where (2 * halfSpan + 1) >= nrOfBuckets[d], clamping the
-    // axis span to nrOfBuckets[d] avoids duplicate bucket entries and negative
-    // modulo indices while preserving a uniform stride per bucket.
-    const long int halfSpan =
-      static_cast<long int>(std::ceil(this->scalingFactor));
-    const long int fullSpan = 2 * halfSpan + 1;
-    const long int nB0 = this->nrOfBuckets[0];
-    const long int nB1 = this->nrOfBuckets[1];
-    const long int nB2 = this->nrOfBuckets[2];
-    const long int spanX = std::min<long int>(nB0, fullSpan);
-    const long int spanY = std::min<long int>(nB1, fullSpan);
-    const long int spanZ = std::min<long int>(nB2, fullSpan);
-    this->defaultCutoffStride = static_cast<size_t>(spanX * spanY * spanZ);
-    this->neighbourBucketNeighboursDefaultCutoff.resize(
-      this->totalNrOfBuckets * this->defaultCutoffStride);
-
-    const long int nB0x1 = nB0 * nB1;
-    const long int startDx = (fullSpan >= nB0) ? 0 : -halfSpan;
-    const long int startDy = (fullSpan >= nB1) ? 0 : -halfSpan;
-    const long int startDz = (fullSpan >= nB2) ? 0 : -halfSpan;
-
-    for (long int cz = 0; cz < nB2; ++cz) {
-      for (long int cy = 0; cy < nB1; ++cy) {
-        for (long int cx = 0; cx < nB0; ++cx) {
-          const size_t bucketIndex =
-            static_cast<size_t>(cx + cy * nB0 + cz * nB0x1);
-          size_t writeIdx = bucketIndex * this->defaultCutoffStride;
-          for (long int kx = 0; kx < spanX; ++kx) {
-            const long int nx =
-              (fullSpan >= nB0)
-                ? kx
-                : this->normalizeBucketIndex(cx + startDx + kx,
-                                             static_cast<size_t>(nB0));
-            for (long int ky = 0; ky < spanY; ++ky) {
-              const long int ny =
-                (fullSpan >= nB1)
-                  ? ky
-                  : this->normalizeBucketIndex(cy + startDy + ky,
-                                               static_cast<size_t>(nB1));
-              const long int xyTerm = nx + ny * nB0;
-              for (long int kz = 0; kz < spanZ; ++kz) {
-                const long int nz =
-                  (fullSpan >= nB2)
-                    ? kz
-                    : this->normalizeBucketIndex(cz + startDz + kz,
-                                                 static_cast<size_t>(nB2));
-                this->neighbourBucketNeighboursDefaultCutoff[writeIdx++] =
-                  xyTerm + nz * nB0x1;
-              }
-            }
-          }
-        }
+    const double rawProd = rawBuckets[0] * rawBuckets[1] * rawBuckets[2];
+    if (!std::isfinite(rawProd) || rawProd > maxBucketsD ||
+        (rawBuckets > maxBucketsD).any()) {
+      // Dynamically coarsen bucket grid to stay within safe memory budget
+      const Eigen::Array3d logL = this->box.getL().max(1e-12).log();
+      const double meanLogL = logL.mean();
+      const double targetPerAxis = std::cbrt(maxBucketsD);
+      for (int d = 0; d < 3; ++d) {
+        const double scaled =
+          std::isfinite(rawProd)
+            ? (rawBuckets[d] / std::cbrt(rawProd / maxBucketsD))
+            : (targetPerAxis * std::exp(logL[d] - meanLogL));
+        rawBuckets[d] = std::clamp(std::floor(scaled), 1.0, maxBucketsD);
       }
     }
 
-    assert(this->neighbourBucketNeighboursDefaultCutoff.size() ==
-           this->totalNrOfBuckets * this->defaultCutoffStride);
+    for (int d = 0; d < 3; ++d) {
+      this->nrOfBuckets[d] = static_cast<long int>(rawBuckets[d]);
+    }
+    while (static_cast<size_t>(this->nrOfBuckets[0]) >
+             maxAllowedBuckets / static_cast<size_t>(this->nrOfBuckets[1]) ||
+           (static_cast<size_t>(this->nrOfBuckets[0]) *
+            static_cast<size_t>(this->nrOfBuckets[1])) >
+             maxAllowedBuckets / static_cast<size_t>(this->nrOfBuckets[2])) {
+      Eigen::Index maxAxis = 0;
+      this->nrOfBuckets.maxCoeff(&maxAxis);
+      this->nrOfBuckets[maxAxis] =
+        std::max<long int>(1, this->nrOfBuckets[maxAxis] - 1);
+    }
 
-    // Fill neighbour buckets using flat CSR storage
-    this->neighbourBucketSizes =
-      Eigen::VectorXi::Zero(static_cast<Eigen::Index>(this->totalNrOfBuckets));
+    this->totalNrOfBuckets = static_cast<size_t>(this->nrOfBuckets[0]) *
+                             static_cast<size_t>(this->nrOfBuckets[1]) *
+                             static_cast<size_t>(this->nrOfBuckets[2]);
+
+    this->bucketWidths = this->box.getL() / this->nrOfBuckets.cast<double>();
+
+    const int shearDir =
+      this->box.isSheared() ? this->box.getShearDirection() : -1;
+    const double shearFactor =
+      this->box.isSheared() ? std::hypot(1.0, this->box.getShearMagnitude())
+                            : 1.0;
+    for (int d = 0; d < 3; ++d) {
+      const double axisCutoff =
+        this->cutoff * (d == shearDir ? shearFactor : 1.0);
+      const double neededCells = std::ceil(axisCutoff / this->bucketWidths[d]);
+      const double maxCells = static_cast<double>(this->nrOfBuckets[d]);
+      if (!std::isfinite(neededCells) || neededCells >= maxCells) {
+        this->defaultHalfSpan[d] = this->nrOfBuckets[d];
+      } else {
+        long int halfSpan = static_cast<long int>(neededCells);
+        if (std::fma(static_cast<double>(halfSpan),
+                     this->bucketWidths[d],
+                     -axisCutoff) < 0.0 &&
+            halfSpan < this->nrOfBuckets[d]) {
+          halfSpan += 1;
+        }
+        this->defaultHalfSpan[d] = std::max<long int>(1, halfSpan);
+      }
+    }
+
     this->resetCoordinates(coordinates);
-  };
+  }
 
-  /**
-   * @brief Re-bin with a new set of coordinates
-   *
-   * @param newCoordinates
-   */
   void EigenNeighbourList::resetCoordinates(
     const Eigen::Ref<const Eigen::VectorXd>& newCoordinates)
   {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before resetting coordinates.");
     INVALIDARG_EXP_IFN(newCoordinates.size() % 3 == 0,
                        "Coordinates must be in three");
     const Eigen::Index numAtoms = newCoordinates.size() / 3;
-    this->atomBucketsScratch.resize(static_cast<size_t>(numAtoms));
+    INVALIDARG_EXP_IFN(
+      numAtoms <= static_cast<Eigen::Index>(std::numeric_limits<int>::max()),
+      "Number of atoms exceeds 32-bit neighbour index limit.");
+    INVALIDARG_EXP_IFN(newCoordinates.allFinite(),
+                       "Coordinates must have finite entries.");
 
-    this->neighbourBucketSizes.setZero();
+    const size_t nAtomsSz = static_cast<size_t>(numAtoms);
+    this->atomBucketsScratch.resize(nAtomsSz);
+    this->bucketOffsets.assign(this->totalNrOfBuckets + 1, 0);
+
     for (Eigen::Index i = 0; i < numAtoms; ++i) {
       const bucket_idx_t bucketIndex = this->getBucketIndexForTriplet(
         this->getBucketTripletForCoordinates(newCoordinates.segment<3>(3 * i)));
       assert(bucketIndex >= 0 &&
              static_cast<size_t>(bucketIndex) < this->totalNrOfBuckets);
+      const size_t bucketU = static_cast<size_t>(bucketIndex);
       this->atomBucketsScratch[static_cast<size_t>(i)] = bucketIndex;
-      this->neighbourBucketSizes[bucketIndex]++;
+      this->bucketOffsets[bucketU + 1] += 1;
     }
 
-    this->bucketOffsets.resize(this->totalNrOfBuckets + 1);
-    size_t runningOffset = 0;
     for (size_t b = 0; b < this->totalNrOfBuckets; ++b) {
-      this->bucketOffsets[b] = runningOffset;
-      runningOffset += static_cast<size_t>(
-        this->neighbourBucketSizes[static_cast<Eigen::Index>(b)]);
+      this->bucketOffsets[b + 1] += this->bucketOffsets[b];
     }
-    this->bucketOffsets[this->totalNrOfBuckets] = runningOffset;
 
-    this->flatBuckets.resize(static_cast<size_t>(numAtoms));
-    this->neighbourBucketSizes.setZero();
+    this->bucketCursorScratch.assign(
+      this->bucketOffsets.begin(),
+      this->bucketOffsets.begin() +
+        static_cast<std::ptrdiff_t>(this->totalNrOfBuckets));
+    this->flatBuckets.resize(nAtomsSz);
     for (Eigen::Index i = 0; i < numAtoms; ++i) {
-      const bucket_idx_t bucketIndex =
-        this->atomBucketsScratch[static_cast<size_t>(i)];
-      const size_t pos =
-        this->bucketOffsets[static_cast<size_t>(bucketIndex)] +
-        static_cast<size_t>(this->neighbourBucketSizes[bucketIndex]);
-      this->flatBuckets[pos] = i;
-      this->neighbourBucketSizes[bucketIndex]++;
+      const size_t bucketU =
+        static_cast<size_t>(this->atomBucketsScratch[static_cast<size_t>(i)]);
+      const size_t pos = this->bucketCursorScratch[bucketU]++;
+      this->flatBuckets[pos] = static_cast<int>(i);
     }
   }
 
   bool EigenNeighbourList::checkIfCoordinatesAreCurrent(
     const Eigen::Ref<const Eigen::VectorXd>& newCoordinates) const
   {
-    if (newCoordinates.size() % 3 != 0) {
+    if (!this->isInitialized()) {
+      return newCoordinates.size() == 0;
+    }
+    if (newCoordinates.size() % 3 != 0 || !newCoordinates.allFinite()) {
       return false;
     }
     const Eigen::Index numAtoms = newCoordinates.size() / 3;
-    if (static_cast<size_t>(numAtoms) != this->flatBuckets.size()) {
+    if (static_cast<size_t>(numAtoms) != this->flatBuckets.size() ||
+        this->bucketOffsets.size() != this->totalNrOfBuckets + 1) {
       return false;
     }
 
-    Eigen::ArrayXi seenInBucket =
-      Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(this->totalNrOfBuckets));
+    std::vector<size_t> cursor(
+      this->bucketOffsets.begin(),
+      this->bucketOffsets.begin() +
+        static_cast<std::ptrdiff_t>(this->totalNrOfBuckets));
     for (Eigen::Index i = 0; i < numAtoms; ++i) {
       const bucket_idx_t bucketIndex = this->getBucketIndexForTriplet(
         this->getBucketTripletForCoordinates(newCoordinates.segment<3>(3 * i)));
@@ -214,88 +212,102 @@ namespace entities {
           static_cast<size_t>(bucketIndex) >= this->totalNrOfBuckets) {
         return false;
       }
-      const int count = seenInBucket[bucketIndex];
-      if (count >= this->neighbourBucketSizes[bucketIndex]) {
+      const size_t bucketU = static_cast<size_t>(bucketIndex);
+      const size_t pos = cursor[bucketU];
+      if (pos >= this->bucketOffsets[bucketU + 1] ||
+          this->flatBuckets[pos] != static_cast<int>(i)) {
         return false;
       }
-      const size_t pos = this->bucketOffsets[static_cast<size_t>(bucketIndex)] +
-                         static_cast<size_t>(count);
-      if (this->flatBuckets[pos] != i) {
-        return false;
-      }
-      seenInBucket[bucketIndex] = count + 1;
+      cursor[bucketU] = pos + 1;
     }
     return true;
   }
 
   void EigenNeighbourList::validateWhyNotIncluded(
     const Eigen::Ref<const Eigen::Vector3d>& sourceCoords,
-    const Eigen::Ref<const Eigen::Vector3d>& targetCoords,
-    double newCutoff) const
+    const Eigen::Ref<const Eigen::Vector3d>& targetCoords) const
   {
-    if (newCutoff <= 0.) {
-      newCutoff = this->cutoff;
-    }
-    Eigen::Array3li baseTriplet =
-      this->getBucketTripletForCoordinates(sourceCoords);
-    bucket_idx_t baseBucketIndex = this->getBucketIndexForTriplet(baseTriplet);
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before validating.");
+    this->validateWhyNotIncluded(sourceCoords, targetCoords, this->cutoff);
+  }
 
-    Eigen::Array3li targetTriplet =
+  void EigenNeighbourList::validateWhyNotIncluded(
+    const Eigen::Ref<const Eigen::Vector3d>& sourceCoords,
+    const Eigen::Ref<const Eigen::Vector3d>& targetCoords,
+    const double newCutoff) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before validating.");
+    INVALIDARG_EXP_IFN(std::isfinite(newCutoff) && newCutoff > 0.0,
+                       "Expected finite cutoff > 0., got " +
+                         std::to_string(newCutoff) + ".");
+    INVALIDARG_EXP_IFN(sourceCoords.allFinite() && targetCoords.allFinite(),
+                       "Source and target coordinates must be finite.");
+
+    const Eigen::Array3li baseTriplet =
+      this->getBucketTripletForCoordinates(sourceCoords);
+    const bucket_idx_t baseBucketIndex =
+      this->getBucketIndexForTriplet(baseTriplet);
+
+    const Eigen::Array3li targetTriplet =
       this->getBucketTripletForCoordinates(targetCoords);
-    bucket_idx_t targetBucketIndex =
+    const bucket_idx_t targetBucketIndex =
       this->getBucketIndexForTriplet(targetTriplet);
+
+    const bool isDefault = APPROX_EQUAL(newCutoff, this->cutoff, 1e-12);
+    const BucketSpan stencil =
+      isDefault ? this->computeDefaultBucketSpan(sourceCoords)
+                : this->computeBucketSpanForExtents(
+                    sourceCoords, this->computeQueryHalfExtents(newCutoff));
 
     bool foundSource = false;
     bool foundTarget = false;
     std::vector<bucket_idx_t> bucketIdxs;
-    if (APPROX_EQUAL(newCutoff, this->cutoff, 1e-12)) {
-      const size_t startOffset =
-        static_cast<size_t>(baseBucketIndex) * this->defaultCutoffStride;
-      const size_t endOffset = startOffset + this->defaultCutoffStride;
-      bucketIdxs.assign(this->neighbourBucketNeighboursDefaultCutoff.begin() +
-                          static_cast<std::ptrdiff_t>(startOffset),
-                        this->neighbourBucketNeighboursDefaultCutoff.begin() +
-                          static_cast<std::ptrdiff_t>(endOffset));
-      for (bucket_idx_t bucketIndex : bucketIdxs) {
-        foundSource = foundSource || (baseBucketIndex == bucketIndex);
-        foundTarget = foundTarget || (targetBucketIndex == bucketIndex);
-      }
-      if (!foundTarget || !foundSource) {
-        std::cerr << "Used default neighbour cutoff's list" << std::endl;
-      }
-    } else {
-      Eigen::Array3li maxIndices = this->getBucketTripletForCoordinates(
-        sourceCoords + Eigen::Vector3d::Constant(newCutoff));
-      Eigen::Array3li minIndices = this->getBucketTripletForCoordinates(
-        sourceCoords - Eigen::Vector3d::Constant(newCutoff));
-      Eigen::Array3li indexTriplet;
-      // now, do permutations of all these
-      for (long int i = minIndices[0]; i <= maxIndices[0]; ++i) {
-        for (long int j = minIndices[1]; j <= maxIndices[1]; ++j) {
-          for (long int k = minIndices[2]; k <= maxIndices[2]; ++k) {
-            indexTriplet[0] = i;
-            indexTriplet[1] = j;
-            indexTriplet[2] = k;
-            bucket_idx_t bucketIndex =
-              this->getBucketIndexForTriplet(indexTriplet);
-            bucketIdxs.push_back(bucketIndex);
-            foundSource = foundSource || (baseBucketIndex == bucketIndex);
-            foundTarget = foundTarget || (targetBucketIndex == bucketIndex);
-          }
+    bucketIdxs.reserve(
+      static_cast<size_t>(stencil.span[0] * stencil.span[1] * stencil.span[2]));
+
+    const long int nB0 = this->nrOfBuckets[0];
+    const long int nB1 = this->nrOfBuckets[1];
+    const long int nB2 = this->nrOfBuckets[2];
+    const long int nB0x1 = nB0 * nB1;
+
+    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
+      const long int nz =
+        stencil.fullAxis[2]
+          ? kz
+          : this->normalizeBucketIndex(stencil.start[2] + kz,
+                                       static_cast<size_t>(nB2));
+      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
+        const long int ny =
+          stencil.fullAxis[1]
+            ? ky
+            : this->normalizeBucketIndex(stencil.start[1] + ky,
+                                         static_cast<size_t>(nB1));
+        for (long int kx = 0; kx < stencil.span[0]; ++kx) {
+          const long int nx =
+            stencil.fullAxis[0]
+              ? kx
+              : this->normalizeBucketIndex(stencil.start[0] + kx,
+                                           static_cast<size_t>(nB0));
+          const bucket_idx_t bucketIndex = nx + ny * nB0 + nz * nB0x1;
+          bucketIdxs.push_back(bucketIndex);
+          foundSource = foundSource || (baseBucketIndex == bucketIndex);
+          foundTarget = foundTarget || (targetBucketIndex == bucketIndex);
         }
       }
+    }
 
-      if (!foundTarget || !foundSource) {
-        std::cerr << "With source indices " << baseTriplet << ", got max "
-                  << maxIndices << " and min " << minIndices
-                  << " but not target " << targetTriplet << std::endl;
-        this->normalizeTriplet(baseTriplet);
-        this->normalizeTriplet(maxIndices);
-        this->normalizeTriplet(minIndices);
-        this->normalizeTriplet(targetTriplet);
-        std::cerr << "Normalized, that's " << baseTriplet << ", got max "
-                  << maxIndices << " and min " << minIndices << ", target "
-                  << targetTriplet << std::endl;
+    if (!foundTarget || !foundSource) {
+      if (isDefault) {
+        std::cerr << "Used default neighbour cutoff's list" << std::endl;
+      } else {
+        std::cerr << "With source indices " << baseTriplet
+                  << ", got stencil start " << stencil.start << " and span "
+                  << stencil.span << " but not target " << targetTriplet
+                  << std::endl;
       }
     }
     if (!foundSource) {
@@ -317,95 +329,98 @@ namespace entities {
     }
   }
 
-  /**
-   * @brief Get the indices close to given coordinates with the default cut-off
-   *
-   * @param coordinates
-   * @return Eigen::ArrayXi
-   */
+  Eigen::ArrayXi EigenNeighbourList::getIndicesCloseToCoordinates(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    return this->getIndicesCloseToCoordinates(coordinates, this->cutoff);
+  }
+
   Eigen::ArrayXi EigenNeighbourList::getIndicesCloseToCoordinates(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates,
-    double newCutoff) const
+    const double newCutoff) const
   {
-    if (newCutoff == -1.) {
-      newCutoff = this->cutoff;
-    }
-    Eigen::ArrayXi result = Eigen::ArrayXi(12);
-    int num =
+    Eigen::ArrayXi result = Eigen::ArrayXi(64);
+    const int num =
       this->getIndicesCloseToCoordinates(result, coordinates, newCutoff);
     result.conservativeResize(num);
     return result;
   }
 
-  /**
-   * @brief Get the number of coordinates actually stored/binned
-   *
-   * @return long int
-   */
   long int EigenNeighbourList::getNumBinnedCoordinates() const
   {
     return static_cast<long int>(this->flatBuckets.size());
   }
 
-  /**
-   * @brief Similar to getIndicesCloseToCoordinates, this function returns those
-   * coordinates, but filtered for cutoff and higher index
-   *
-   * @param result the array to write the coordinates into
-   * @param coordinates the coordinates underlying this neighbour list
-   * @param source the source index. Only resulting atoms with higher index are
-   * returned
-   * @param cutoff the cut-off to use. Only atoms within this distance are
-   * returned in results.
-   * @return int the number of first (valid) entries in result.
-   */
+  int EigenNeighbourList::getIndicesCloseToCoordinates(
+    Eigen::ArrayXi& result,
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    return this->getIndicesCloseToCoordinates(
+      result, coordinates, this->cutoff, true);
+  }
+
   int EigenNeighbourList::getHigherIndicesWithinCutoff(
     Eigen::ArrayXi& result,
     const Eigen::Ref<const Eigen::VectorXd>& coordinates,
     const int source,
-    const double newCutoff) const
+    const double queryCutoff) const
   {
-    const Eigen::Vector3d sourceCoords = coordinates.segment<3>(3 * source);
-    int numNeighbours =
-      this->getIndicesCloseToCoordinates(result, sourceCoords, newCutoff);
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
+                       "Coordinates must be in three");
+    const Eigen::Index srcBase = 3 * static_cast<Eigen::Index>(source);
+    INVALIDARG_EXP_IFN(source >= 0 && srcBase + 2 < coordinates.size(),
+                       "Source index out of bounds for coordinates.");
+    const Eigen::Vector3d sourceCoords = coordinates.segment<3>(srcBase);
+    const int numNeighbours =
+      this->getIndicesCloseToCoordinates(result, sourceCoords, queryCutoff);
     int actualNumNeighbours = 0;
-    const double cutoff2 = newCutoff * newCutoff;
+    const double cutoff2 = queryCutoff * queryCutoff;
     for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(numNeighbours);
          ++i) {
-      if (result[i] > source) {
-        Eigen::Vector3d dist =
-          sourceCoords - coordinates.segment<3>(result[i] * 3);
+      const int candidate = result[i];
+      if (candidate > source) {
+        const Eigen::Index candBase = 3 * static_cast<Eigen::Index>(candidate);
+        Eigen::Vector3d dist = sourceCoords - coordinates.segment<3>(candBase);
         this->box.handlePBC(dist);
         if (dist.squaredNorm() < cutoff2) {
-          result[actualNumNeighbours] = result[i];
+          result[actualNumNeighbours] = candidate;
           actualNumNeighbours += 1;
         }
       }
     }
     return actualNumNeighbours;
-  };
+  }
 
-  /**
-   * @brief Get the Indices of Coordinates Close To the Coordinates of another
-   * Index
-   *
-   * This function must be O(1), otherwise, this whole neighbor list will be
-   * useless
-   *
-   * NOTE: The resulting list will not be reduced, i.e., it will contain
-   * indices that have a distance > upperCutoff. Additionally,
-   * the requested coordinates will also be included!
-   *
-   * The results will be written to the argument `result`, which will be
-   * resized if needed. It will not be downsized, only upsized; the returned
-   * int is the actual remaining size.
-   */
   int EigenNeighbourList::getIndicesCloseToCoordinates(
     Eigen::ArrayXi& result,
     const Eigen::Ref<const Eigen::Vector3d>& coordinates,
     const double upperCutoff,
     const bool expectDefault) const
   {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    INVALIDARG_EXP_IFN(std::isfinite(upperCutoff) && upperCutoff > 0.0,
+                       "Expected finite upper cutoff > 0., got " +
+                         std::to_string(upperCutoff) + ".");
+    INVALIDARG_EXP_IFN(coordinates.allFinite(),
+                       "Query coordinates must be finite.");
+
+    const bool isDefault = APPROX_EQUAL(upperCutoff, this->cutoff, 1e-12);
+    if (!isDefault) {
+      INVALIDARG_EXP_IFN(!expectDefault,
+                         "Expected default cutoff, but did not get it");
+    }
+
     if (this->totalNrOfBuckets < 2) {
       const Eigen::Index nResults =
         static_cast<Eigen::Index>(this->flatBuckets.size());
@@ -419,147 +434,133 @@ namespace entities {
       return static_cast<int>(nResults);
     }
 
-#ifndef NDEBUG
-    INVALIDARG_EXP_IFN(upperCutoff > 0.0,
-                       "Expected upper cutoff > 0., got " +
-                         std::to_string(upperCutoff) + ".");
-#endif
+    if (result.size() < 64) {
+      result.conservativeResize(64);
+    }
 
-    int results_idx = 0;
-    if (APPROX_EQUAL(upperCutoff, this->cutoff, 1e-12)) {
-      const bucket_idx_t coordinatesBucketIdx = this->getBucketIndexForTriplet(
-        this->getBucketTripletForCoordinates(coordinates));
-      const size_t startOffset =
-        static_cast<size_t>(coordinatesBucketIdx) * this->defaultCutoffStride;
-      const size_t endOffset = startOffset + this->defaultCutoffStride;
-      // first, count the number of results we will get
-      long int nResults = 0;
-      for (size_t offset = startOffset; offset < endOffset; ++offset) {
-        nResults += this->neighbourBucketSizes
-                      [this->neighbourBucketNeighboursDefaultCutoff[offset]];
-      }
+    const BucketSpan stencil =
+      isDefault ? this->computeDefaultBucketSpan(coordinates)
+                : this->computeBucketSpanForExtents(
+                    coordinates, this->computeQueryHalfExtents(upperCutoff));
 
-      if (result.size() < nResults) {
-        // heuristic minimum
-        result.conservativeResize(nResults);
-      }
-      for (size_t offset = startOffset; offset < endOffset; ++offset) {
-        const bucket_idx_t bucketIndex =
-          this->neighbourBucketNeighboursDefaultCutoff[offset];
-        const size_t bucketStart =
-          this->bucketOffsets[static_cast<size_t>(bucketIndex)];
-        const int bucketSize = this->neighbourBucketSizes[bucketIndex];
-        for (int indexInBucket = 0; indexInBucket < bucketSize;
-             ++indexInBucket) {
-          const coordinate_idx_t atomIndex =
-            this->flatBuckets[bucketStart + static_cast<size_t>(indexInBucket)];
-          result[results_idx] = static_cast<int>(atomIndex);
-          results_idx += 1;
-        }
-      }
-    } else {
-      INVALIDARG_EXP_IFN(!expectDefault,
-                         "Expected default cutoff, but did not get it");
-      // TODO: this is more or less identical to
-      // EigenNeighbourList::getCombinedIndicesForCoordinates
-      // with some minor additions here and there
-      Eigen::Array3li maxIndices = this->getBucketTripletForCoordinates(
-        coordinates + Eigen::Vector3d::Constant(upperCutoff));
-      Eigen::Array3li minIndices = this->getBucketTripletForCoordinates(
-        coordinates - Eigen::Vector3d::Constant(upperCutoff));
+    const long int nB0 = this->nrOfBuckets[0];
+    const long int nB1 = this->nrOfBuckets[1];
+    const long int nB2 = this->nrOfBuckets[2];
+    const long int nB0x1 = nB0 * nB1;
 
-      if (result.size() < 12) {
-        // heuristic minimum
-        result.conservativeResize(12);
+    int resultsIdx = 0;
+    const auto copyBucketSlice = [&](const size_t firstBucket,
+                                     const size_t lastBucketExcl) {
+      const size_t atomStart = this->bucketOffsets[firstBucket];
+      const size_t atomEnd = this->bucketOffsets[lastBucketExcl];
+      const int sliceCount = static_cast<int>(atomEnd - atomStart);
+      if (sliceCount <= 0) {
+        return;
       }
+      if (resultsIdx + sliceCount > result.size()) {
+        result.conservativeResize(std::max<Eigen::Index>(
+          result.size() * 2,
+          static_cast<Eigen::Index>(resultsIdx + sliceCount)));
+      }
+      std::copy_n(this->flatBuckets.data() + atomStart,
+                  static_cast<size_t>(sliceCount),
+                  result.data() + resultsIdx);
+      resultsIdx += sliceCount;
+    };
 
-      // use a bitset to avoid returning duplicates
-      std::vector<bool> visitedBuckets =
-        pylimer_tools::utils::initializeWithValue<bool>(this->totalNrOfBuckets,
-                                                        false);
-      Eigen::Array3li indexTriplet;
-      // now, do permutations of all these
-      assert(minIndices[0] <= maxIndices[0]);
-      assert(minIndices[1] <= maxIndices[1]);
-      assert(minIndices[2] <= maxIndices[2]);
-      for (long int i = minIndices[0]; i <= maxIndices[0]; ++i) {
-        for (long int j = minIndices[1]; j <= maxIndices[1]; ++j) {
-          for (long int k = minIndices[2]; k <= maxIndices[2]; ++k) {
-            indexTriplet[0] = i;
-            indexTriplet[1] = j;
-            indexTriplet[2] = k;
-            //
-            bucket_idx_t bucketIndex =
-              this->getBucketIndexForTriplet(indexTriplet);
-            // found the bucket, insert its contents into the results if
-            // desired
-            if (bucketIndex >= 0 &&
-                !visitedBuckets[static_cast<size_t>(bucketIndex)]) {
-              visitedBuckets[static_cast<size_t>(bucketIndex)] = true;
-              const size_t bucketStart =
-                this->bucketOffsets[static_cast<size_t>(bucketIndex)];
-              const int bucketSize = this->neighbourBucketSizes[bucketIndex];
-              if (results_idx + bucketSize > result.size()) {
-                result.conservativeResize(std::max<Eigen::Index>(
-                  result.size() * 2,
-                  static_cast<Eigen::Index>(results_idx + bucketSize)));
-              }
-              for (int indexInBucket = 0; indexInBucket < bucketSize;
-                   ++indexInBucket) {
-                const coordinate_idx_t atomIndex =
-                  this->flatBuckets[bucketStart +
-                                    static_cast<size_t>(indexInBucket)];
-                result[results_idx] = static_cast<int>(atomIndex);
-                results_idx += 1;
-              }
-            }
-          }
+    const long int spanX = stencil.span[0];
+    const long int wrappedStartX =
+      stencil.fullAxis[0] ? 0
+                          : this->normalizeBucketIndex(
+                              stencil.start[0], static_cast<size_t>(nB0));
+    const bool xSingleContiguous =
+      stencil.fullAxis[0] || (wrappedStartX + spanX <= nB0);
+
+    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
+      const long int nz =
+        stencil.fullAxis[2]
+          ? kz
+          : this->normalizeBucketIndex(stencil.start[2] + kz,
+                                       static_cast<size_t>(nB2));
+      const long int zOffset = nz * nB0x1;
+      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
+        const long int ny =
+          stencil.fullAxis[1]
+            ? ky
+            : this->normalizeBucketIndex(stencil.start[1] + ky,
+                                         static_cast<size_t>(nB1));
+        const size_t yzOffset = static_cast<size_t>(ny * nB0 + zOffset);
+        if (xSingleContiguous) {
+          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
+          copyBucketSlice(b0, b0 + static_cast<size_t>(spanX));
+        } else {
+          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
+          const size_t bMid = yzOffset + static_cast<size_t>(nB0);
+          const size_t remX = static_cast<size_t>(wrappedStartX + spanX - nB0);
+          copyBucketSlice(b0, bMid);
+          copyBucketSlice(yzOffset, yzOffset + remX);
         }
       }
     }
 
-    // return results
-    return results_idx;
+    return resultsIdx;
   }
 
-  /**
-   * @brief For debugging/test purposes: The actual buckets
-   *
-   * @return std::vector<std::vector<coordinate_idx_t>>
-   */
   std::vector<std::vector<coordinate_idx_t>>
   EigenNeighbourList::getNeighbourBuckets() const
   {
     std::vector<std::vector<coordinate_idx_t>> result(this->totalNrOfBuckets);
+    if (!this->isInitialized()) {
+      return result;
+    }
     for (size_t b = 0; b < this->totalNrOfBuckets; ++b) {
       const size_t start = this->bucketOffsets[b];
-      const size_t end =
-        start + static_cast<size_t>(
-                  this->neighbourBucketSizes[static_cast<Eigen::Index>(b)]);
-      result[b].assign(
-        this->flatBuckets.begin() + static_cast<std::ptrdiff_t>(start),
-        this->flatBuckets.begin() + static_cast<std::ptrdiff_t>(end));
+      const size_t end = this->bucketOffsets[b + 1];
+      result[b].reserve(end - start);
+      for (size_t pos = start; pos < end; ++pos) {
+        result[b].push_back(
+          static_cast<coordinate_idx_t>(this->flatBuckets[pos]));
+      }
     }
     return result;
   }
+
   Eigen::VectorXi EigenNeighbourList::getNeighbourBucketSizes() const
   {
-    return this->neighbourBucketSizes;
+    Eigen::VectorXi sizes =
+      Eigen::VectorXi::Zero(static_cast<Eigen::Index>(this->totalNrOfBuckets));
+    if (!this->isInitialized()) {
+      return sizes;
+    }
+    for (size_t b = 0; b < this->totalNrOfBuckets; ++b) {
+      sizes[static_cast<Eigen::Index>(b)] =
+        static_cast<int>(this->bucketOffsets[b + 1] - this->bucketOffsets[b]);
+    }
+    return sizes;
   }
+
   Eigen::Vector3d EigenNeighbourList::getCentralCoordinatesOfBucket(
     const int bucketIndex) const
   {
-    Eigen::Array3li coeffs = this->tripletFromIndex(bucketIndex);
+    INVALIDARG_EXP_IFN(bucketIndex >= 0 && static_cast<size_t>(bucketIndex) <
+                                             this->totalNrOfBuckets,
+                       "Bucket index out of range.");
+    const Eigen::Array3li coeffs = this->tripletFromIndex(bucketIndex);
     Eigen::Vector3d results = coeffs.cast<double>() * this->bucketWidths +
                               0.5 * this->bucketWidths + this->box.getLowL();
+    if (this->box.isSheared()) {
+      const Eigen::Index shearDir = this->box.getShearDirection();
+      const Eigen::Index nextDir = (shearDir + 1) % 3;
+      results[shearDir] += this->box.getShearMagnitude() * results[nextDir];
+    }
 
 #ifndef NDEBUG
     Eigen::Array3li verifyCoeffs =
       this->getBucketTripletForCoordinates(results);
     this->normalizeTriplet(verifyCoeffs);
-    bucket_idx_t verifyBucketIdx = this->getBucketIndexForTriplet(coeffs);
+    const bucket_idx_t verifyBucketIdx = this->getBucketIndexForTriplet(coeffs);
     assert(verifyBucketIdx == bucketIndex);
-    assert(verifyCoeffs.isApprox(coeffs));
+    assert((verifyCoeffs == coeffs).all());
 #endif
     return results;
   }
@@ -570,106 +571,213 @@ namespace entities {
     const double newCutoff,
     const bool sort) const
   {
-    Eigen::Array3li maxIndices = this->getBucketTripletForCoordinates(
-      coordinates + Eigen::Vector3d::Constant(newCutoff));
-    Eigen::Array3li minIndices = this->getBucketTripletForCoordinates(
-      coordinates - Eigen::Vector3d::Constant(newCutoff));
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying buckets.");
+    INVALIDARG_EXP_IFN(std::isfinite(newCutoff) && newCutoff > 0.0,
+                       "Expected finite cutoff > 0., got " +
+                         std::to_string(newCutoff) + ".");
+    INVALIDARG_EXP_IFN(coordinates.allFinite(),
+                       "Query coordinates must be finite.");
 
-    // use a set to avoid returning duplicates
-    std::set<bucket_idx_t> result;
-    Eigen::Array3li indexTriplet;
-    // now, do permutations of all these
-    for (long int i = minIndices[0]; i <= maxIndices[0]; ++i) {
-      indexTriplet[0] = i;
-      for (long int j = minIndices[1]; j <= maxIndices[1]; ++j) {
-        indexTriplet[1] = j;
-        for (long int k = minIndices[2]; k <= maxIndices[2]; ++k) {
-          indexTriplet[2] = k;
-          result.insert(this->getBucketIndexForTriplet(indexTriplet));
+    const BucketSpan stencil = this->computeBucketSpanForExtents(
+      coordinates, this->computeQueryHalfExtents(newCutoff));
+
+    std::vector<bucket_idx_t> res;
+    res.reserve(
+      static_cast<size_t>(stencil.span[0] * stencil.span[1] * stencil.span[2]));
+
+    const long int nB0 = this->nrOfBuckets[0];
+    const long int nB1 = this->nrOfBuckets[1];
+    const long int nB2 = this->nrOfBuckets[2];
+    const long int nB0x1 = nB0 * nB1;
+
+    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
+      const long int nz =
+        stencil.fullAxis[2]
+          ? kz
+          : this->normalizeBucketIndex(stencil.start[2] + kz,
+                                       static_cast<size_t>(nB2));
+      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
+        const long int ny =
+          stencil.fullAxis[1]
+            ? ky
+            : this->normalizeBucketIndex(stencil.start[1] + ky,
+                                         static_cast<size_t>(nB1));
+        for (long int kx = 0; kx < stencil.span[0]; ++kx) {
+          const long int nx =
+            stencil.fullAxis[0]
+              ? kx
+              : this->normalizeBucketIndex(stencil.start[0] + kx,
+                                           static_cast<size_t>(nB0));
+          res.push_back(nx + ny * nB0 + nz * nB0x1);
         }
       }
     }
 
-    std::vector<bucket_idx_t> res(result.begin(), result.end());
     if (sort) {
       std::sort(res.begin(), res.end());
     }
     return res;
   }
+
   //////////////////////////////////////////////////////////
   // protected:
   //////////////////////////////////////////////////////////
-  /**
-   * @brief Do "PBC" with a bucket index in one direction
-   *
-   * @param bucketIndex
-   * @param nrOfBuckets
-   * @return size_t
-   */
   bucket_idx_t EigenNeighbourList::normalizeBucketIndex(
-    long int bucketIndex,
-    const size_t newNrOfBuckets) const
+    const long int bucketIndex,
+    const size_t axisNrOfBuckets) const
   {
-    bucketIndex %= static_cast<long int>(newNrOfBuckets);
-    bucketIndex += static_cast<long int>(newNrOfBuckets) *
-                   static_cast<long int>(bucketIndex < 0);
-    return static_cast<bucket_idx_t>(bucketIndex);
+    const long int nB = static_cast<long int>(axisNrOfBuckets);
+    if (bucketIndex >= 0 && bucketIndex < nB) {
+      return bucketIndex;
+    }
+    if (bucketIndex >= -nB && bucketIndex < 0) {
+      return bucketIndex + nB;
+    }
+    if (bucketIndex >= nB && bucketIndex < 2 * nB) {
+      return bucketIndex - nB;
+    }
+    long int rem = bucketIndex % nB;
+    if (rem < 0) {
+      rem += nB;
+    }
+    return rem;
   }
 
   void EigenNeighbourList::normalizeTriplet(Eigen::Array3li& triplet) const
   {
-    triplet = (triplet - (triplet / this->nrOfBuckets) * this->nrOfBuckets);
-    triplet += this->nrOfBuckets * (triplet < 0).cast<long int>();
+    for (int d = 0; d < 3; ++d) {
+      triplet[d] = this->normalizeBucketIndex(
+        triplet[d], static_cast<size_t>(this->nrOfBuckets[d]));
+    }
   }
 
-  /**
-   * @brief Decompose the one index into a triplet of indices
-   *
-   * @param index
-   * @return Eigen::Array3li
-   */
   Eigen::Array3li EigenNeighbourList::tripletFromIndex(
     const bucket_idx_t index) const
   {
-    bucket_idx_t bucketIndexZ =
-      index / (this->nrOfBuckets[0] * this->nrOfBuckets[1]);
-    bucket_idx_t bucketIndexY =
-      (index - bucketIndexZ * (this->nrOfBuckets[0] * this->nrOfBuckets[1])) /
-      (this->nrOfBuckets[0]);
-    bucket_idx_t bucketIndexX =
-      index - bucketIndexZ * (this->nrOfBuckets[0] * this->nrOfBuckets[1]) -
-      bucketIndexY * this->nrOfBuckets[0];
+    const bucket_idx_t nB0x1 = this->nrOfBuckets[0] * this->nrOfBuckets[1];
+    const bucket_idx_t bucketIndexZ = index / nB0x1;
+    const bucket_idx_t bucketIndexY =
+      (index - bucketIndexZ * nB0x1) / this->nrOfBuckets[0];
+    const bucket_idx_t bucketIndexX =
+      index - bucketIndexZ * nB0x1 - bucketIndexY * this->nrOfBuckets[0];
     return Eigen::Array3li(bucketIndexX, bucketIndexY, bucketIndexZ);
   }
 
-  /**
-   * @brief Get one index, normalized, given a triplet of indices
-   *
-   * @param ind
-   * @return bucket_idx_t
-   */
   bucket_idx_t EigenNeighbourList::getBucketIndexForTriplet(
     Eigen::Array3li ind) const
   {
     this->normalizeTriplet(ind);
     return ind[0] + ind[1] * this->nrOfBuckets[0] +
            ind[2] * this->nrOfBuckets[0] * this->nrOfBuckets[1];
-    // bucket_idx_t bucketIndexX =
-    //   this->normalizeBucketIndex(ind[0], this->nrOfBuckets[0]);
-    // bucket_idx_t bucketIndexY =
-    //   this->normalizeBucketIndex(ind[1], this->nrOfBuckets[1]);
-    // bucket_idx_t bucketIndexZ =
-    //   this->normalizeBucketIndex(ind[2], this->nrOfBuckets[2]);
-    // return bucketIndexX + bucketIndexY * this->nrOfBuckets[0] +
-    //        bucketIndexZ * this->nrOfBuckets[0] * this->nrOfBuckets[1];
   }
 
   Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
   {
-    return ((coordinates.array() + this->box.getLowL()) / this->bucketWidths)
-      .floor()
-      .cast<long int>();
+    const Eigen::Vector3d unsheared = this->unshearCoordinates(coordinates);
+    Eigen::Array3d rel = unsheared.array() - this->box.getLowL();
+    rel -= this->box.getL() * (rel / this->box.getL()).floor();
+    const Eigen::Array3li idx =
+      (rel / this->bucketWidths).floor().cast<long int>();
+    return idx.cwiseMax(0).cwiseMin(this->nrOfBuckets - 1);
   }
-};
-};
+
+  //////////////////////////////////////////////////////////
+  // private:
+  //////////////////////////////////////////////////////////
+  Eigen::Vector3d EigenNeighbourList::unshearCoordinates(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    Eigen::Vector3d unsheared = coordinates;
+    if (this->box.isSheared()) {
+      const Eigen::Index shearDir = this->box.getShearDirection();
+      const Eigen::Index nextDir = (shearDir + 1) % 3;
+      unsheared[shearDir] -= this->box.getShearMagnitude() * unsheared[nextDir];
+    }
+    return unsheared;
+  }
+
+  Eigen::Vector3d EigenNeighbourList::computeQueryHalfExtents(
+    const double queryCutoff) const
+  {
+    Eigen::Vector3d halfExtents = Eigen::Vector3d::Constant(queryCutoff);
+    if (this->box.isSheared()) {
+      const Eigen::Index shearDir = this->box.getShearDirection();
+      halfExtents[shearDir] *= std::hypot(1.0, this->box.getShearMagnitude());
+    }
+    return halfExtents;
+  }
+
+  EigenNeighbourList::BucketSpan
+  EigenNeighbourList::computeBucketSpanForExtents(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+    const Eigen::Vector3d& halfExtents) const
+  {
+    const Eigen::Vector3d unsheared = this->unshearCoordinates(coordinates);
+    Eigen::Array3d rel = unsheared.array() - this->box.getLowL();
+    rel -= this->box.getL() * (rel / this->box.getL()).floor();
+
+    BucketSpan result;
+    for (int d = 0; d < 3; ++d) {
+      const long int nB = this->nrOfBuckets[d];
+      if (!std::isfinite(halfExtents[d]) ||
+          2.0 * halfExtents[d] >= this->box.getL(d)) {
+        result.fullAxis[static_cast<size_t>(d)] = true;
+        result.start[d] = 0;
+        result.span[d] = nB;
+        continue;
+      }
+      long int minIdx = static_cast<long int>(
+        std::floor((rel[d] - halfExtents[d]) / this->bucketWidths[d]));
+      if (std::fma(-static_cast<double>(minIdx),
+                   this->bucketWidths[d],
+                   rel[d]) < halfExtents[d]) {
+        minIdx -= 1;
+      }
+      long int maxIdx = static_cast<long int>(
+        std::floor((rel[d] + halfExtents[d]) / this->bucketWidths[d]));
+      if (std::fma(static_cast<double>(maxIdx + 1),
+                   this->bucketWidths[d],
+                   -rel[d]) < halfExtents[d]) {
+        maxIdx += 1;
+      }
+      const long int rawSpan = maxIdx - minIdx + 1;
+      if (rawSpan >= nB) {
+        result.fullAxis[static_cast<size_t>(d)] = true;
+        result.start[d] = 0;
+        result.span[d] = nB;
+      } else {
+        result.fullAxis[static_cast<size_t>(d)] = false;
+        result.start[d] = minIdx;
+        result.span[d] = rawSpan;
+      }
+    }
+    return result;
+  }
+
+  EigenNeighbourList::BucketSpan EigenNeighbourList::computeDefaultBucketSpan(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    const Eigen::Array3li centerTriplet =
+      this->getBucketTripletForCoordinates(coordinates);
+
+    BucketSpan result;
+    for (int d = 0; d < 3; ++d) {
+      const long int halfSpan = this->defaultHalfSpan[d];
+      const long int nB = this->nrOfBuckets[d];
+      if (halfSpan >= nB || 2 * halfSpan + 1 >= nB) {
+        result.fullAxis[static_cast<size_t>(d)] = true;
+        result.start[d] = 0;
+        result.span[d] = nB;
+      } else {
+        result.fullAxis[static_cast<size_t>(d)] = false;
+        result.start[d] = centerTriplet[d] - halfSpan;
+        result.span[d] = 2 * halfSpan + 1;
+      }
+    }
+    return result;
+  }
+}
+}

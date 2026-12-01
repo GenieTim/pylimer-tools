@@ -14,7 +14,8 @@ from __future__ import annotations
 import os
 import re
 import warnings
-from typing import List, Optional, Union
+from collections.abc import Sequence
+from typing import Optional, Union
 
 import pandas as pd
 
@@ -48,7 +49,7 @@ def read_log_file(
 def read_dump_file(
     data_file: PathLike,
     dump_file: PathLike,
-    atom_style: Optional[List[AtomStyle]] = None,
+    atom_style: Optional[Sequence[AtomStyle]] = None,
 ) -> UniverseSequence:
     """
     Read a file with LAMMPS' dump of snapshots of structures into a Universe.
@@ -58,7 +59,7 @@ def read_dump_file(
     :param dump_file: Path to the LAMMPS dump file containing trajectory information
     :type dump_file: PathLike
     :param atom_style: The atom style(s) used in the data file
-    :type atom_style: Optional[List[AtomStyle]]
+    :type atom_style: Optional[Sequence[AtomStyle]]
     :return: Sequence of Universe objects representing the trajectory
     :rtype: UniverseSequence
     """
@@ -70,15 +71,15 @@ def read_dump_file(
 
 
 def read_data_file(
-    structure_file: PathLike, atom_style: Optional[List[AtomStyle]] = None
+    structure_file: PathLike, atom_style: Optional[Sequence[AtomStyle]] = None
 ) -> Universe:
     """
     Read a file with LAMMPS' data type of structure into a Universe.
 
     :param structure_file: Path to the structure file
     :type structure_file: PathLike
-    :param atom_style: The atom style(s) in the structure file (defaults to AtomStyle.Molecule if None)
-    :type atom_style: Optional[List[AtomStyle]]
+    :param atom_style: The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)
+    :type atom_style: Optional[Sequence[AtomStyle]]
     :return: Universe object representing the molecular structure
     :rtype: Universe
     :raises FileNotFoundError: If the structure file does not exist

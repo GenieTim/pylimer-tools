@@ -104,7 +104,7 @@ public:
                            contourLength);
   }
 
-  [[nodiscard]] double evaluateNetworkEnergyAndGradient(
+  [[nodiscard]] double evaluateNetworkEnergyAndGradientUnchecked(
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
     const bool is2D,
@@ -115,8 +115,14 @@ public:
       py::get_override(static_cast<const MEHPForceEvaluator*>(this),
                        "evaluate_network_energy_and_gradient");
     if (override) {
+      py::array_t<double> springVecView({ springVectors.size() },
+                                        { sizeof(double) },
+                                        springVectors.data(),
+                                        py::none());
+      reinterpret_cast<py::detail::PyArray_Proxy*>(springVecView.ptr())
+        ->flags &= ~py::detail::npy_api::NPY_ARRAY_WRITEABLE_;
       const py::object result =
-        override(std::cref(net), springVectors, is2D, grad != nullptr);
+        override(std::cref(net), springVecView, is2D, grad != nullptr);
       if (!py::isinstance<py::tuple>(result)) {
         throw std::runtime_error(
           "evaluate_network_energy_and_gradient must return a tuple of "
@@ -148,8 +154,43 @@ public:
       }
       return energy;
     }
-    return MEHPForceEvaluator::evaluateNetworkEnergyAndGradient(
+    return MEHPForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
       net, springVectors, is2D, grad);
+  }
+
+  [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    const double volume,
+    const bool is2D) const override
+  {
+    INVALIDARG_EXP_IFN(std::isfinite(volume) && volume > 0.0,
+                       "Volume must be finite and positive.");
+    INVALIDARG_EXP_IFN(
+      springVectors.size() == static_cast<Eigen::Index>(3 * net.nrOfSprings) &&
+        springVectors.allFinite(),
+      "springVectors must have finite entries of size 3 * net.nrOfSprings.");
+    py::gil_scoped_acquire gil;
+    const py::function override = py::get_override(
+      static_cast<const MEHPForceEvaluator*>(this), "evaluate_stress_tensor");
+    if (override) {
+      py::array_t<double> springVecView({ springVectors.size() },
+                                        { sizeof(double) },
+                                        springVectors.data(),
+                                        py::none());
+      reinterpret_cast<py::detail::PyArray_Proxy*>(springVecView.ptr())
+        ->flags &= ~py::detail::npy_api::NPY_ARRAY_WRITEABLE_;
+      Eigen::Matrix3d stress =
+        override(std::cref(net), springVecView, volume, is2D)
+          .cast<Eigen::Matrix3d>();
+      if (is2D) {
+        stress.row(2).setZero();
+        stress.col(2).setZero();
+      }
+      return stress;
+    }
+    return MEHPForceEvaluator::evaluateStressTensor(
+      net, springVectors, volume, is2D);
   }
 };
 } // namespace pylimer_tools::sim::mehp
@@ -325,7 +366,7 @@ init_pylimer_bound_sim(py::module_& m)
                    &OutputConfiguration::filename,
                    R"pbdoc(
       The path and name of the file to write to.
-      An empty string ("") means standard output (console).
+      An empty string (``""``) or ``"stdio"`` writes to standard output (console).
      )pbdoc")
     .def_readwrite("output_every",
                    &OutputConfiguration::outputEvery,
@@ -843,7 +884,18 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
 
       :param kappa: Spring stiffness prefactor (>= 0).
     )pbdoc")
-    .def(py::init<double>(), py::arg("kappa") = 1.0);
+    .def(py::init<double>(), py::arg("kappa") = 1.0)
+    .def(py::pickle(
+      [](const mehp::HookeanForceEvaluator& self) {
+        return py::make_tuple(self.getKappa());
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 1) {
+          throw std::runtime_error(
+            "Invalid pickle state for HookeanForceEvaluator.");
+        }
+        return mehp::HookeanForceEvaluator(t[0].cast<double>());
+      }));
 
   py::class_<mehp::NonGaussianSpringForceEvaluator,
              mehp::MEHPForceEvaluator,
@@ -862,7 +914,19 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       "Kuhn segment length l.")
     .def("get_segment_length",
          &mehp::NonGaussianSpringForceEvaluator::getSegmentLength,
-         "Return the Kuhn segment length l.");
+         "Return the Kuhn segment length l.")
+    .def(py::pickle(
+      [](const mehp::NonGaussianSpringForceEvaluator& self) {
+        return py::make_tuple(self.getKappa(), self.getSegmentLength());
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 2) {
+          throw std::runtime_error(
+            "Invalid pickle state for NonGaussianSpringForceEvaluator.");
+        }
+        return mehp::NonGaussianSpringForceEvaluator(t[0].cast<double>(),
+                                                     t[1].cast<double>());
+      }));
 
   ////////////////////////////////////////////////////////////////
   // MARK: Solver Configs, Result, and Solvers
@@ -1455,20 +1519,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_nr_of_extra_bonds", &mehp::MEHPSimulator::getNumExtraBonds)
     .def("get_nr_of_particles", &mehp::MEHPSimulator::getNumParticles)
 #ifdef CEREALIZABLE
-    .def(
-      "write_restart_file",
-      [](mehp::MEHPSimulator& self, const std::string& filename) {
-        std::string filenameCopy = filename;
-        self.writeRestartFile(filenameCopy);
-      },
-      py::arg("file"))
-    .def_static(
-      "read_restart_file",
-      [](const std::string& filename) {
-        std::string filenameCopy = filename;
-        return mehp::MEHPSimulator::readRestartFile(filenameCopy);
-      },
-      py::arg("file"))
+    .def("write_restart_file",
+         &mehp::MEHPSimulator::writeRestartFile,
+         py::arg("file"))
+    .def_static("read_restart_file",
+                &mehp::MEHPSimulator::readRestartFile,
+                py::arg("file"))
     .def("serialize_to_string",
          [](const mehp::MEHPSimulator& sim) {
            return py::bytes(sim.serializeToString());
@@ -1526,9 +1582,11 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       "run_simulation",
       [](dpd::DPDSimulator& sim,
          const int nSteps,
-         const double dt,
+         const std::optional<double> dt,
          const bool withMC) {
-        sim.configTimeStep(dt);
+        if (dt.has_value()) {
+          sim.configTimeStep(*dt);
+        }
         return sim.runSimulation(
           nSteps,
           withMC,
@@ -1536,7 +1594,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           []() { throw py::error_already_set(); });
       },
       py::arg("n_steps"),
-      py::arg("dt") = 0.06,
+      py::arg("dt") = py::none(),
       py::arg("with_MC") = false)
     .def("assume_box_large_enough",
          &dpd::DPDSimulator::configAssumeBoxLargeEnough,
@@ -1668,19 +1726,15 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
      )pbdoc",
          py::arg("file"),
          py::arg("output_every") = 50000)
-    .def(
-      "write_restart_file",
-      [](dpd::DPDSimulator& self, const std::string& filename) {
-        std::string filenameCopy = filename;
-        self.writeRestartFile(filenameCopy);
-      },
-      R"pbdoc(
+    .def("write_restart_file",
+         &dpd::DPDSimulator::writeRestartFile,
+         R"pbdoc(
           Explicitly force the writing of a restart file, now!
 
           :param file: The file path and name of the restart file to be written.
                        Can end in .xml, .json or anything else (-> binary)
      )pbdoc",
-      py::arg("file"))
+         py::arg("file"))
 #endif
     .def("config_average_output",
          &dpd::DPDSimulator::configAverageOutput,
@@ -1697,9 +1751,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           If you use this, you should cite :cite:t:`ramirez_efficient_2010`.
 
           :param values: a list of OutputConfiguration structs
-          :param num_corr_in: Number of correlations in
-          :param p: Parameter p for the autocorrelator
-          :param m: Parameter m for the autocorrelator
+          :param num_corr_in: Maximum number of correlation levels (cascaded coarse-graining blocks)
+          :param p: Number of storage slots per correlation level
+          :param m: Coarse-graining / decimation factor between consecutive levels
      )pbdoc",
          py::arg("values"),
          py::arg("num_corr_in") = 32,
@@ -1745,13 +1799,29 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           :param num_steps: Number of DPD steps per sequence
      )pbdoc",
          py::arg("num_steps") = 500)
+    .def("config_time_step",
+         &dpd::DPDSimulator::configTimeStep,
+         R"pbdoc(
+          Configure the integration time step ``dt`` (must be finite and positive).
+
+          :param dt: Simulation time step
+     )pbdoc",
+         py::arg("dt") = 0.06)
+    .def("config_timestep",
+         &dpd::DPDSimulator::configTimeStep,
+         R"pbdoc(
+          Configure the integration time step ``dt`` (must be finite and positive).
+
+          :param dt: Simulation time step
+     )pbdoc",
+         py::arg("dt") = 0.06)
     .def("config_bond_formation",
          &dpd::DPDSimulator::configBondFormation,
          R"pbdoc(
           Configure how to do bond formation during the run.
 
           :param num_bonds_to_form (int): The nr of bonds to form in total. Use 0 to stop bond formation.
-          :param num_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinkers)
+          :param max_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
           :param bond_formation_dist (float): The maximum distance allowed to form bonds
           :param attempt_bond_formation_every (int): attempt to form bonds every this many steps during the simulation run
           :param atom_type_form_from (int): The atom type to start forming bonds from.
@@ -1759,8 +1829,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          )pbdoc",
          py::arg("num_bonds_to_form"),
          py::arg("max_bonds_per_atom_type"),
-         py::arg("bond_formation_dist") = 1.0,
-         py::arg("attempt_bond_formation_every") = 50,
+         py::arg("bond_formation_dist") = 1.1,
+         py::arg("attempt_bond_formation_every") = 10,
          py::arg("atom_type_form_from") = 2,
          py::arg("atom_type_form_to") = 1)
     .def("get_nr_of_bonds_to_form",
@@ -1812,6 +1882,15 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
 
           :return: The current timestep index
          )pbdoc")
+    .def("get_current_time",
+         &dpd::DPDSimulator::getCurrentTime,
+         R"pbdoc(
+          Get the current accumulated simulation time.
+
+          :param current_step: Unused step parameter (for OutputSupportingSimulation interface compatibility)
+          :return: Current simulation time
+         )pbdoc",
+         py::arg("current_step") = 0.0)
     .def("get_temperature",
          &dpd::DPDSimulator::getTemperature,
          R"pbdoc(

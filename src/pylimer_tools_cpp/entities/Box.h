@@ -248,14 +248,32 @@ public:
   [[nodiscard]] Eigen::VectorXd getOffset(
     const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const
   {
+    INVALIDARG_EXP_IFN(
+      distanceVec.size() % 3 == 0,
+      "Expect coordinates to be in order x, y, z, repeatedly.");
     const Eigen::Index nVecs = distanceVec.size() / 3;
     Eigen::VectorXd offset(distanceVec.size());
-    offset.reshaped(3, nVecs) =
-      -((distanceVec.reshaped(3, nVecs).array().colwise() * this->oneOverL)
-          .rint()
-          .colwise() *
+    if (!this->isSheared()) {
+      offset.reshaped(3, nVecs) =
+        -((distanceVec.reshaped(3, nVecs).array().colwise() * this->oneOverL)
+            .rint()
+            .colwise() *
+          this->L)
+           .matrix();
+      return offset;
+    }
+
+    const Eigen::Index d = this->shearDirection;
+    const Eigen::Index nextD = (d + 1) % 3;
+    const double gamma = this->getShearMagnitude();
+    Eigen::Matrix3Xd unsheared = distanceVec.reshaped(3, nVecs);
+    unsheared.row(d) -= gamma * unsheared.row(nextD);
+    auto offsetMat = offset.reshaped(3, nVecs);
+    offsetMat =
+      -((unsheared.array().colwise() * this->oneOverL).rint().colwise() *
         this->L)
          .matrix();
+    offsetMat.row(d) += gamma * offsetMat.row(nextD);
     return offset;
   }
 
@@ -266,11 +284,58 @@ public:
     if (offset.size() % 3 != 0) {
       return false;
     }
-    const auto reshapedOffset = offset.reshaped(3, offset.size() / 3).array();
-    const auto multiples = reshapedOffset.colwise() / this->L;
-    return ((reshapedOffset.abs() <= precision) ||
+    const Eigen::Index nVecs = offset.size() / 3;
+    if (!this->isSheared()) {
+      const auto reshapedOffset = offset.reshaped(3, nVecs).array();
+      const auto multiples = reshapedOffset.colwise() / this->L;
+      return ((reshapedOffset.abs() <= precision) ||
+              ((multiples - multiples.round()).abs() < precision))
+        .all();
+    }
+
+    const Eigen::Index d = this->shearDirection;
+    const Eigen::Index nextD = (d + 1) % 3;
+    Eigen::Matrix3Xd unsheared = offset.reshaped(3, nVecs);
+    unsheared.row(d) -= this->getShearMagnitude() * unsheared.row(nextD);
+    const auto multiples = unsheared.array().colwise() / this->L;
+    return ((unsheared.array().abs() <= precision) ||
             ((multiples - multiples.round()).abs() < precision))
       .all();
+  }
+
+  inline void wrapCoordinatesWithImageFlags(const double ux,
+                                            const double uy,
+                                            const double uz,
+                                            double& wx,
+                                            double& wy,
+                                            double& wz,
+                                            int& nx,
+                                            int& ny,
+                                            int& nz) const
+  {
+    Eigen::Vector3d u(ux, uy, uz);
+    const bool sheared = this->isSheared();
+    const Eigen::Index d = this->shearDirection;
+    const Eigen::Index nextD = (d + 1) % 3;
+    const double gamma = this->getShearMagnitude();
+    if (sheared) {
+      u[d] -= gamma * u[nextD];
+    }
+    nx = static_cast<int>(
+      std::floor((u[0] - this->loCoords[0]) * this->oneOverL[0]));
+    ny = static_cast<int>(
+      std::floor((u[1] - this->loCoords[1]) * this->oneOverL[1]));
+    nz = static_cast<int>(
+      std::floor((u[2] - this->loCoords[2]) * this->oneOverL[2]));
+    Eigen::Vector3d w(u[0] - static_cast<double>(nx) * this->L[0],
+                      u[1] - static_cast<double>(ny) * this->L[1],
+                      u[2] - static_cast<double>(nz) * this->L[2]);
+    if (sheared) {
+      w[d] += gamma * w[nextD];
+    }
+    wx = w[0];
+    wy = w[1];
+    wz = w[2];
   }
 
   template<typename VectorType>

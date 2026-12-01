@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pylimer_tools::utils {
@@ -36,7 +37,7 @@ namespace pylimer_tools::utils {
   X(WAVEPACKET, "wavepacket")                                                  \
   X(HYBRID, "hybrid")
 
-enum AtomStyle : int
+enum class AtomStyle : int
 {
 #define X(e, s) e,
   LAMMPS_ATOM_STYLES
@@ -48,13 +49,14 @@ getAtomStyleString(const AtomStyle type)
 {
   switch (type) {
 #define X(e, s)                                                                \
-  case e:                                                                      \
+  case AtomStyle::e:                                                           \
     return s;
     LAMMPS_ATOM_STYLES
 #undef X
     default:
-      throw std::runtime_error("Atom style " + std::to_string(type) +
-                               " not recognized");
+      throw std::invalid_argument("Atom style " +
+                                  std::to_string(static_cast<int>(type)) +
+                                  " not recognized");
   }
 }
 
@@ -68,16 +70,27 @@ getAtomStyleStrings()
   };
 }
 
-static inline AtomStyle
-getAtomStyleFromString(const std::string& src)
+static inline bool
+tryGetAtomStyleFromString(const std::string_view src, AtomStyle& out)
 {
-  // unfortunately, there's no support for switch(std::string) in C++, currently
 #define X(e, s)                                                                \
   if (src == s) {                                                              \
-    return e;                                                                  \
+    out = AtomStyle::e;                                                        \
+    return true;                                                               \
   }
   LAMMPS_ATOM_STYLES
 #undef X
-  throw std::invalid_argument("Atom style " + src + " not recognized");
+  return false;
+}
+
+static inline AtomStyle
+getAtomStyleFromString(const std::string_view src)
+{
+  AtomStyle result = AtomStyle::NONE;
+  if (tryGetAtomStyleFromString(src, result)) {
+    return result;
+  }
+  throw std::invalid_argument("Atom style " + std::string(src) +
+                              " not recognized");
 }
 }

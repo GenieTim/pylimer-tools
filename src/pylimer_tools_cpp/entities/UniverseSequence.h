@@ -4,6 +4,7 @@
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
 #include "Universe.h"
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -28,9 +29,9 @@ public:
   // computations
   std::unordered_map<long int, double> computeMsdForAtomProperties(
     const std::vector<long int>& atomIds,
-    std::string x,
-    std::string y,
-    std::string z,
+    const std::string& x,
+    const std::string& y,
+    const std::string& z,
     int nrOfOrigins = 10,
     bool reduceMemory = false,
     int max_tau = -1);
@@ -64,8 +65,14 @@ protected:
   pylimer_tools::utils::DataFileParser dataFileParser;
   pylimer_tools::utils::DumpFileParser dumpFileParser;
   std::vector<pylimer_tools::utils::AtomStyle> dataFileAtomStyle;
+  std::unordered_map<long int, int> dataFileAtomIdToType;
 
   void reset();
+  std::optional<Box> makeFallbackBox() const;
+  std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t>
+  readValidatedDumpTrajectory(
+    pylimer_tools::utils::ReadableDumpFileSections extraSections =
+      pylimer_tools::utils::ReadableDumpFileSections::NONE);
   Universe readDataFile(const std::string& filePath) const;
   Universe readDataFileAtIndex(const size_t index) const;
   Universe readDumpFileAtIndex(const size_t index);

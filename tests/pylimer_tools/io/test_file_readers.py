@@ -25,7 +25,13 @@ from pylimer_tools.io.read_lammps_output_file import (
 from pylimer_tools.io.read_pylimer_tools_output_file import read_avg_file
 from pylimer_tools.utils.cache_utility import get_cache_file_name
 from pylimer_tools.utils.optimize_dataframe import reduce_mem_usage
-from pylimer_tools_cpp import AtomStyle, Universe, UniverseSequence
+from pylimer_tools_cpp import (
+    AtomStyle,
+    DataFileReader,
+    DumpFileReader,
+    Universe,
+    UniverseSequence,
+)
 from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
 
 
@@ -232,6 +238,78 @@ class TestFileReader(PandasComparingTestCase):
             self.assertAlmostEqual(shifted_step.get_atom(1).get_y(), 4.5)
             self.assertAlmostEqual(shifted_step.get_atom(1).get_z(), -2.0)
 
+    def test_hybrid_atom_styles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = pl.Path(tmp_dir)
+
+            # 3+ hybrid sub-styles without Atoms # comment, passed via list
+            hybrid_no_hdr = tmp_path / "hybrid_multi.out"
+            hybrid_no_hdr.write_text(
+                "Hybrid multi-style data\n"
+                "1 atoms\n"
+                "1 atom types\n"
+                "0.0 10.0 xlo xhi\n"
+                "0.0 10.0 ylo yhi\n"
+                "0.0 10.0 zlo zhi\n\n"
+                "Atoms\n\n"
+                "1 1 1.0 2.0 3.0 5 -0.5 1.5 0.9 0.1 0.2 0.3\n"
+            )
+            styles = [
+                AtomStyle.HYBRID,
+                AtomStyle.FULL,
+                AtomStyle.SPHERE,
+                AtomStyle.DIPOLE,
+            ]
+            reader = DataFileReader()
+            reader.read(str(hybrid_no_hdr), styles)
+            self.assertEqual(reader.get_molecule_ids(), [5])
+            extra = reader.get_additional_atom_data()
+            self.assertAlmostEqual(extra["charge"][0], -0.5)
+            self.assertAlmostEqual(extra["diameter"][0], 1.5)
+            self.assertAlmostEqual(extra["density"][0], 0.9)
+            self.assertAlmostEqual(extra["mux"][0], 0.1)
+
+            universe = read_data_file(hybrid_no_hdr, atom_style=styles)
+            self.assertEqual(universe.get_nr_of_atoms(), 1)
+            self.assertAlmostEqual(universe.get_atom(1).get_property("charge"), -0.5)
+            self.assertAlmostEqual(universe.get_atom(1).get_property("diameter"), 1.5)
+            self.assertAlmostEqual(universe.get_atom(1).get_property("muz"), 0.3)
+
+            # Dump file initialization respects hybrid atom_style
+            hybrid_dump = tmp_path / "hybrid_multi.lammpstrj"
+            hybrid_dump.write_text(
+                "ITEM: TIMESTEP\n"
+                "10\n"
+                "ITEM: NUMBER OF ATOMS\n"
+                "1\n"
+                "ITEM: BOX BOUNDS pp pp pp\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "ITEM: ATOMS id type x y z\n"
+                "1 1 4.0 5.0 6.0\n"
+            )
+            dump_seq = read_dump_file(hybrid_no_hdr, hybrid_dump, atom_style=styles)
+            self.assertEqual(len(dump_seq), 1)
+            self.assertAlmostEqual(dump_seq.at_index(0).get_atom(1).get_x(), 4.0)
+
+            # Auto-detected hybrid with tdpd 3 species
+            tdpd_file = tmp_path / "hybrid_tdpd.out"
+            tdpd_file.write_text(
+                "Hybrid bond tdpd 3\n"
+                "1 atoms\n"
+                "1 atom types\n"
+                "0.0 10.0 xlo xhi\n"
+                "0.0 10.0 ylo yhi\n"
+                "0.0 10.0 zlo zhi\n\n"
+                "Atoms # hybrid bond tdpd 3\n\n"
+                "1 1 1.0 2.0 3.0 9 0.25 0.5 0.75\n"
+            )
+            u_tdpd = read_data_file(tdpd_file)
+            self.assertAlmostEqual(u_tdpd.get_atom(1).get_property("cc1"), 0.25)
+            self.assertAlmostEqual(u_tdpd.get_atom(1).get_property("cc2"), 0.5)
+            self.assertAlmostEqual(u_tdpd.get_atom(1).get_property("cc3"), 0.75)
+
     def test_averages_reader(self):
         data_file = os.path.join(
             os.path.dirname(__file__), "../fixtures/example_avg_file.out.avg.txt"
@@ -335,6 +413,139 @@ class TestFileReader(PandasComparingTestCase):
         self.assertFalse(_is_numeric_string("-"))
         self.assertFalse(_is_numeric_string("e"))
         self.assertTrue(_is_numeric_string("-1.25e-3"))
+
+    def test_dump_file_reader_columns_and_universe_sequence_missing_type(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = pl.Path(tmp_dir)
+            data_path = tmp_path / "initial.out"
+            dump_path = tmp_path / "varying.lammpstrj"
+
+            data_path.write_text(
+                "LAMMPS data file\n"
+                "3 atoms\n"
+                "2 bonds\n"
+                "1 angles\n"
+                "1 dihedrals\n"
+                "2 atom types\n"
+                "1 bond types\n"
+                "1 angle types\n"
+                "1 dihedral types\n"
+                "0.0 10.0 xlo xhi\n"
+                "0.0 10.0 ylo yhi\n"
+                "0.0 10.0 zlo zhi\n\n"
+                "Masses\n\n"
+                "1 1.0\n"
+                "2 2.0\n\n"
+                "Atoms # bond\n\n"
+                "1 1 1 1.0 2.0 3.0 0 0 0\n"
+                "2 1 2 4.0 5.0 6.0 0 0 0\n"
+                "3 1 1 7.0 8.0 9.0 0 0 0\n\n"
+                "Bonds\n\n"
+                "10 1 1 2\n"
+                "11 1 2 3\n\n"
+                "Angles\n\n"
+                "20 1 1 2 3\n\n"
+                "Dihedrals\n\n"
+                "30 1 1 2 3 1\n"
+            )
+
+            df_reader = DataFileReader()
+            df_reader.read(str(data_path))
+            self.assertEqual(df_reader.get_bond_ids(), [10, 11])
+            self.assertEqual(df_reader.get_nr_of_angles(), 1)
+            self.assertEqual(df_reader.get_nr_of_angle_types(), 1)
+            self.assertEqual(df_reader.get_angle_ids(), [20])
+            self.assertEqual(df_reader.get_angle_types(), [1])
+            self.assertEqual(df_reader.get_angle_from(), [1])
+            self.assertEqual(df_reader.get_angle_via(), [2])
+            self.assertEqual(df_reader.get_angle_to(), [3])
+            self.assertEqual(df_reader.get_nr_of_dihedral_angles(), 1)
+            self.assertEqual(df_reader.get_nr_of_dihedral_angle_types(), 1)
+            self.assertEqual(df_reader.get_dihedral_angle_ids(), [30])
+            self.assertEqual(df_reader.get_dihedral_angle_types(), [1])
+            self.assertEqual(df_reader.get_dihedral_angle_from(), [1])
+            self.assertEqual(df_reader.get_dihedral_angle_via1(), [2])
+            self.assertEqual(df_reader.get_dihedral_angle_via2(), [3])
+            self.assertEqual(df_reader.get_dihedral_angle_to(), [1])
+
+            dump_path.write_text(
+                "ITEM: TIMESTEP\n"
+                "0\n"
+                "ITEM: NUMBER OF ATOMS\n"
+                "2\n"
+                "ITEM: BOX BOUNDS pp pp pp\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "ITEM: ATOMS id x y z KE PE\n"
+                "1 1.5 2.5 3.5 0.25 -1.0\n"
+                "2 4.5 5.5 6.5 0.75 -2.0\n"
+                "ITEM: TIMESTEP\n"
+                "10\n"
+                "ITEM: NUMBER OF ATOMS\n"
+                "2\n"
+                "ITEM: BOX BOUNDS pp pp pp\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "0.0 10.0\n"
+                "ITEM: ATOMS id type z y x FX\n"
+                "1 2 3.75 2.75 1.75 0.1\n"
+                "2 1 6.75 5.75 4.75 0.2\n"
+            )
+
+            reader = DumpFileReader(str(dump_path))
+            reader.read()
+            self.assertEqual(reader.get_length(), 2)
+            self.assertTrue(reader.has_key(header_key="ATOMS"))
+            self.assertTrue(reader.key_has_column(header_key="ATOMS", column_name="KE"))
+            self.assertTrue(reader.key_has_column(header_key="ATOMS", column_name="FX"))
+            self.assertEqual(
+                reader.get_numeric_values_for_at(
+                    frame_index=0, header_key="TIMESTEP", column_index=0
+                ),
+                [0.0],
+            )
+            self.assertEqual(
+                reader.get_numeric_values_for_at(
+                    frame_index=0, header_key="BOX BOUNDS", column_index=1
+                ),
+                [10.0, 10.0, 10.0],
+            )
+            self.assertEqual(
+                reader.get_numeric_values_for_at(
+                    frame_index=0, header_key="ATOMS", column_name="KE"
+                ),
+                [0.25, 0.75],
+            )
+            self.assertEqual(
+                reader.get_string_values_for_at(
+                    frame_index=1, header_key="ATOMS", column_name="FX"
+                ),
+                ["0.1", "0.2"],
+            )
+            reader.forget_at(0)
+            self.assertTrue(reader.has_key(header_key="ATOMS"))
+            with self.assertRaises(ValueError):
+                reader.get_numeric_values_for_at(0, "ATOMS", "missing_col")
+            with self.assertRaises(ValueError):
+                reader.get_string_values_for_at(0, "TIMESTEP", "missing_col")
+            with self.assertRaises(ValueError):
+                reader.get_numeric_values_for_at(0, "ATOMS", "FX")
+
+            seq = UniverseSequence()
+            seq.initialize_from_dump_file(str(data_path), str(dump_path))
+            self.assertEqual(len(seq), 2)
+
+            u0 = seq.at_index(0)
+            self.assertEqual(u0.get_atom(1).get_type(), 1)
+            self.assertEqual(u0.get_atom(2).get_type(), 2)
+            self.assertAlmostEqual(u0.get_atom(1).get_x(), 1.5)
+
+            u1 = seq.at_index(1)
+            self.assertEqual(u1.get_atom(1).get_type(), 2)
+            self.assertEqual(u1.get_atom(2).get_type(), 1)
+            self.assertAlmostEqual(u1.get_atom(1).get_x(), 1.75)
+            self.assertAlmostEqual(u1.get_atom(1).get_z(), 3.75)
 
 
 if __name__ == "__main__":

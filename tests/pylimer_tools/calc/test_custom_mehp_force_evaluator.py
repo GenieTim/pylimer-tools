@@ -13,7 +13,9 @@ from pylimer_tools_cpp import (
     MEHPNonlinearSolverConfig,
     MEHPSimulator,
     NLoptAlgorithm,
+    NonGaussianSpringForceEvaluator,
     NonlinearOptimizationSolver,
+    inverse_langevin,
 )
 
 if __name__ == "__main__":
@@ -316,6 +318,159 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         self.assertGreater(sim.get_energy(), 0.0)
         stress = sim.get_stress_tensor()
         np.testing.assert_allclose(stress, stress.T, atol=1e-12)
+
+    def test_custom_vs_builtin_nongaussian_with_kappa(self) -> None:
+        """Test custom Padé evaluator matches NonGaussianSpringForceEvaluator(kappa, l)."""
+
+        class CustomNonGaussianEvaluator(MEHPForceEvaluator):
+            def __init__(self, kappa: float, l: float) -> None:
+                super().__init__()
+                self.kappa = float(kappa)
+                self.l = float(l)
+                self.x_c = 0.99999
+                denom_c = (1.0 - self.x_c**2) * (1.0 + 0.5 * self.x_c**2)
+                self.beta_c = (3.0 * self.x_c) / denom_c
+                self.dbeta_c = (3.0 * (1.0 + 0.5 * self.x_c**2 + 1.5 * self.x_c**4)) / (
+                    denom_c**2
+                )
+                self.energy_c = np.log1p(0.5 * self.x_c**2) - np.log1p(-(self.x_c**2))
+
+            def get_kappa(self) -> float:
+                return self.kappa
+
+            def evaluate_spring_energy(
+                self, spring_vec: np.ndarray, contour_length: float
+            ) -> float:
+                r = float(np.linalg.norm(spring_vec))
+                if r <= 0.0 or self.kappa == 0.0:
+                    return 0.0
+                x = r / (contour_length * self.l)
+                if x <= self.x_c:
+                    x2 = x * x
+                    return float(
+                        self.kappa
+                        * contour_length
+                        * (np.log1p(0.5 * x2) - np.log1p(-x2))
+                    )
+                dx = x - self.x_c
+                return float(
+                    self.kappa
+                    * contour_length
+                    * (self.energy_c + self.beta_c * dx + 0.5 * self.dbeta_c * dx * dx)
+                )
+
+            def evaluate_spring_force(
+                self, spring_vec: np.ndarray, contour_length: float
+            ) -> np.ndarray:
+                vec = np.asarray(spring_vec, dtype=np.float64)
+                r = float(np.linalg.norm(vec))
+                if r <= 0.0 or self.kappa == 0.0:
+                    return np.zeros(3, dtype=np.float64)
+                x = r / (contour_length * self.l)
+                return ((self.kappa / self.l) * inverse_langevin(x) / r) * vec
+
+        kappa = 2.5
+        l_kuhn = 1.7
+        builtin = NonGaussianSpringForceEvaluator(kappa, l_kuhn)
+        custom = CustomNonGaussianEvaluator(kappa, l_kuhn)
+
+        for spring_vec in (
+            np.array([0.8, -0.4, 0.3]),
+            np.array([17.5, 0.0, 0.0]),
+        ):
+            np.testing.assert_allclose(
+                custom.evaluate_spring_energy(spring_vec, 10.0),
+                builtin.evaluate_spring_energy(spring_vec, 10.0),
+                rtol=1e-12,
+                atol=1e-12,
+            )
+            np.testing.assert_allclose(
+                custom.evaluate_spring_force(spring_vec, 10.0),
+                builtin.evaluate_spring_force(spring_vec, 10.0),
+                rtol=1e-12,
+            )
+
+        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        cfg = MEHPNonlinearSolverConfig()
+        cfg.algorithm = NLoptAlgorithm.LD_LBFGS
+        cfg.xtol = 1e-12
+        cfg.ftol = 1e-12
+
+        sim_builtin = MEHPSimulator(net, builtin, False)
+        sim_builtin.deform_to(Box(11.5, 9.5, 10.0))
+        sim_builtin.run(cfg)
+
+        sim_custom = MEHPSimulator(net, custom, False)
+        sim_custom.deform_to(Box(11.5, 9.5, 10.0))
+        sim_custom.run(cfg)
+
+        self.assertAlmostEqual(
+            sim_custom.get_energy(), sim_builtin.get_energy(), places=8
+        )
+        np.testing.assert_allclose(
+            sim_custom.get_stress_tensor(),
+            sim_builtin.get_stress_tensor(),
+            rtol=1e-5,
+            atol=1e-7,
+        )
+
+    def test_vectorized_validation_and_custom_stress_override(self) -> None:
+        """Test input validation on overridden evaluator and custom evaluate_stress_tensor."""
+
+        class CustomStressEvaluator(VectorizedHookeanEvaluator):
+            def __init__(self, kappa: float = 2.0) -> None:
+                super().__init__(kappa=kappa)
+                self.stress_call_count = 0
+
+            def evaluate_stress_tensor(
+                self,
+                net: MEHPNetwork,
+                spring_vectors: np.ndarray,
+                volume: float,
+                is_2d: bool,
+            ) -> np.ndarray:
+                self.stress_call_count += 1
+                vecs = np.asarray(spring_vectors, dtype=np.float64).reshape(
+                    net.nr_of_springs, 3
+                )
+                if is_2d:
+                    vecs = vecs.copy()
+                    vecs[:, 2] = 0.0
+                inv_n = 1.0 / np.asarray(net.spring_contour_length, dtype=np.float64)
+                forces = (self.kappa * inv_n)[:, None] * vecs
+                return (vecs.T @ forces) / volume
+
+        net = MEHPNetwork.from_universe(self.testUniverse)
+        ev = CustomStressEvaluator(kappa=1.8)
+        builtin = HookeanForceEvaluator(1.8)
+
+        # C++ trampoline dispatch must validate sizes, finiteness, and volume before calling Python overrides
+        with self.assertRaises(ValueError):
+            MEHPForceEvaluator.evaluate_network_energy_and_gradient(
+                ev, net, np.zeros(2), False, True
+            )
+        bad_vecs = np.zeros(3 * net.nr_of_springs)
+        bad_vecs[0] = np.nan
+        with self.assertRaises(ValueError):
+            MEHPForceEvaluator.evaluate_network_energy_and_gradient(
+                ev, net, bad_vecs, False, True
+            )
+        with self.assertRaises(ValueError):
+            MEHPForceEvaluator.evaluate_stress_tensor(ev, net, bad_vecs, 100.0, False)
+        with self.assertRaises(ValueError):
+            MEHPForceEvaluator.evaluate_stress_tensor(
+                ev, net, np.zeros(3 * net.nr_of_springs), 0.0, False
+            )
+
+        # Verify MEHPSimulator.get_stress_tensor() dispatches through C++ to Python's evaluate_stress_tensor
+        sim_custom = MEHPSimulator(net, ev)
+        sim_builtin = MEHPSimulator(net, builtin)
+        np.testing.assert_allclose(
+            sim_custom.get_stress_tensor(),
+            sim_builtin.get_stress_tensor(),
+            rtol=1e-12,
+        )
+        self.assertGreaterEqual(ev.stress_call_count, 1)
 
 
 if __name__ == "__main__":

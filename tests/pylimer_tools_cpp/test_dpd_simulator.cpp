@@ -1450,3 +1450,321 @@ TEST_CASE("DPD Simulator slip-spring MC physics and edge cases",
           Catch::Approx(0.0));
   }
 }
+
+TEST_CASE("DPD Simulator regression tests for correctness fixes",
+          "[analysis][DPDSimulator]")
+{
+  SECTION("computeForces uses cutoff in DPD weight function")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 2.5 },
+               { 1.0, 1.0 },
+               { 1.0, 1.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "cutoff_test_seed");
+    sim.configA(25.0);
+    sim.configSigma(0.0);
+    sim.configSpringConstant(0.0);
+
+    Eigen::VectorXd forces = Eigen::VectorXd::Zero(6);
+    Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+    pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+      pcd::DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>
+      timer;
+
+    const double pressure = sim.computeForces(forces,
+                                              stress,
+                                              sim.getCoordinates(),
+                                              sim.getVelocities(),
+                                              timer,
+                                              0.06,
+                                              2.0);
+    // r = 1.5, cutoff = 2.0 => w = 1 - 1.5 / 2.0 = 0.25 => F = 25 * 0.25 = 6.25
+    CHECK(forces[0] == Catch::Approx(-6.25));
+    CHECK(forces[3] == Catch::Approx(6.25));
+    CHECK(pressure == Catch::Approx(6.25 * 1.5 / (3.0 * 1000.0)));
+    CHECK_THROWS_AS(sim.computeForces(forces,
+                                      stress,
+                                      sim.getCoordinates(),
+                                      sim.getVelocities(),
+                                      timer,
+                                      0.06,
+                                      0.0),
+                    std::invalid_argument);
+  }
+
+  SECTION("OpenMP random RNG seeding uniqueness and serialization")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 1.0, 1.5, 2.0, 2.5 },
+               { 1.0, 1.0, 1.0, 1.0 },
+               { 1.0, 1.0, 1.0, 1.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+
+    pcd::DPDSimulator simA(u, 2, 9, false, "");
+    pcd::DPDSimulator simB(u, 2, 9, false, "");
+    simA.configA(0.0);
+    simB.configA(0.0);
+    simA.configSigma(3.0);
+    simB.configSigma(3.0);
+    simA.setNumOmpThreads(std::min(2, simA.getNumOmpThreads() > 0 ? 2 : 1));
+    simB.setNumOmpThreads(std::min(2, simB.getNumOmpThreads() > 0 ? 2 : 1));
+    simA.runSimulation(5, false);
+    simB.runSimulation(5, false);
+    CHECK_FALSE(simA.getCoordinates().isApprox(simB.getCoordinates(), 1e-12));
+
+#ifdef CEREALIZABLE
+    pcd::DPDSimulator simMulti(u, 2, 9, false, "");
+    simMulti.setNumOmpThreads(2);
+    const std::string restartMultiFile =
+      (std::filesystem::temp_directory_path() / "dpd_omp_multi_restart.bin")
+        .string();
+    simMulti.writeRestartFile(restartMultiFile);
+    pcd::DPDSimulator simMultiLoaded =
+      pcd::DPDSimulator::readRestartFile(restartMultiFile);
+    std::filesystem::remove(restartMultiFile);
+    CHECK(simMultiLoaded.getNumOmpThreads() == 2);
+
+    pcd::DPDSimulator sim1(u, 2, 9, false, "omp_restart_seed");
+    sim1.setNumOmpThreads(1);
+    sim1.configA(0.0);
+    sim1.configSigma(3.0);
+    sim1.runSimulation(5, false);
+
+    const std::string restartFile =
+      (std::filesystem::temp_directory_path() / "dpd_omp_restart_test.bin")
+        .string();
+    sim1.writeRestartFile(restartFile);
+    pcd::DPDSimulator sim2 = pcd::DPDSimulator::readRestartFile(restartFile);
+    std::filesystem::remove(restartFile);
+
+    CHECK(sim2.getNumOmpThreads() == 1);
+    sim1.runSimulation(5, false);
+    sim2.runSimulation(5, false);
+    CHECK(sim1.getCoordinates().isApprox(sim2.getCoordinates(), 1e-12));
+    CHECK(sim1.getVelocities().isApprox(sim2.getVelocities(), 1e-12));
+#endif
+  }
+
+  SECTION("attemptBondFormation prevents duplicate parallel covalent bonds")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 2, 1 },
+               { 1.0, 1.5 },
+               { 1.0, 1.0 },
+               { 1.0, 1.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    u.addBonds({ 1 }, { 2 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "no_dup_bond_seed");
+    const std::unordered_map<int, int> maxBonds = { { 1, 4 }, { 2, 4 } };
+    sim.configBondFormation(5, maxBonds, 1.0, 1, 2, 1);
+    sim.attemptBondFormation();
+
+    CHECK(sim.getNumBonds() == 1);
+    CHECK(sim.getNumBondsToForm() == 5);
+    REQUIRE_NOTHROW(sim.validateState());
+  }
+
+  SECTION("addBond keeps relocation targets consistent with "
+          "allowRelocationInNetwork")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    // 1(type 2, xlink) - 2(type 1) - 3(type 1) - 4(type 1), plus isolated
+    // 5(type 2)
+    u.addAtoms({ 1, 2, 3, 4, 5 },
+               { 2, 1, 1, 1, 2 },
+               { 1.0, 1.5, 2.0, 2.5, 3.0 },
+               { 1.0, 1.0, 1.0, 1.0, 1.0 },
+               { 1.0, 1.0, 1.0, 1.0, 1.0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "reloc_addbond_seed");
+    sim.configAllowRelocationInNetwork(true);
+    REQUIRE_NOTHROW(sim.validateState());
+
+    // Bond xlink 0 to chain-end bead 3: xlink 0 becomes f=2 (no longer target),
+    // bead 3 becomes f=2 bonded to xlink (still target).
+    sim.addBond(0, 3, 1);
+    REQUIRE_NOTHROW(sim.validateState());
+
+    // Bond xlink 4 to bead 1: bead 1 becomes f=3 (no longer target).
+    sim.addBond(4, 1, 1);
+    REQUIRE_NOTHROW(sim.validateState());
+  }
+
+  SECTION("Interrupted box deformation does not snap to target box")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 1.0, 2.0, 3.0, 4.0 },
+               { 1.0, 1.0, 1.0, 1.0 },
+               { 1.0, 1.0, 1.0, 1.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 3 }, { 2, 4 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "interrupt_deform_seed");
+    const pe::Box targetBox(20.0, 20.0, 20.0);
+    sim.configBoxDeformation(targetBox);
+
+    bool cleanupCalled = false;
+    sim.runSimulation(
+      10,
+      false,
+      [&]() { return sim.getCurrentTimestep() >= 3; },
+      [&]() { cleanupCalled = true; });
+
+    CHECK(cleanupCalled);
+    CHECK(sim.getCurrentTimestep() == 3);
+    CHECK(sim.getVolume() > 1000.0);
+    CHECK(sim.getVolume() < 8000.0);
+
+    // Completing a subsequent run finishes the pending deformation
+    sim.runSimulation(5, false);
+    CHECK(sim.getVolume() == Catch::Approx(8000.0));
+  }
+
+  SECTION(
+    "getUniverse exports wrapped coordinates, image flags, and velocities")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 2.5, 7.0 },
+               { 7.0, 3.0 },
+               { 5.2, 1.0 },
+               { 1, 0 },
+               { -1, 0 },
+               { 2, 0 },
+               { { "vx", { 1.25, -1.25 } },
+                 { "vy", { -0.5, 0.5 } },
+                 { "vz", { 0.75, -0.75 } } });
+    u.addBonds({ 1 }, { 2 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "get_universe_seed");
+    const pe::Universe exported = sim.getUniverse();
+
+    const std::vector<double> xs = exported.getPropertyValues<double>("x");
+    const std::vector<double> ys = exported.getPropertyValues<double>("y");
+    const std::vector<double> zs = exported.getPropertyValues<double>("z");
+    const std::vector<int> nxs = exported.getPropertyValues<int>("nx");
+    const std::vector<int> nys = exported.getPropertyValues<int>("ny");
+    const std::vector<int> nzs = exported.getPropertyValues<int>("nz");
+
+    CHECK(xs[0] == Catch::Approx(2.5));
+    CHECK(ys[0] == Catch::Approx(7.0));
+    CHECK(zs[0] == Catch::Approx(5.2));
+    CHECK(nxs[0] == 1);
+    CHECK(nys[0] == -1);
+    CHECK(nzs[0] == 2);
+
+    const Eigen::VectorXd unwrapped =
+      exported.getUnwrappedVertexCoordinates(exported.getBox());
+    CHECK(unwrapped.isApprox(sim.getCoordinates(), 1e-12));
+
+    const std::vector<double> vxs = exported.getPropertyValues<double>("vx");
+    const std::vector<double> vys = exported.getPropertyValues<double>("vy");
+    const std::vector<double> vzs = exported.getPropertyValues<double>("vz");
+    CHECK(vxs[0] == Catch::Approx(1.25));
+    CHECK(vys[0] == Catch::Approx(-0.5));
+    CHECK(vzs[0] == Catch::Approx(0.75));
+  }
+
+  SECTION("Simple-sheared box slip-springs, bond formation, and getUniverse "
+          "preserve Lees-Edwards PBC")
+  {
+    pe::Box shearedBox(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+    shearedBox.applySimpleShear(0.6, 0); // x sheared by y: shift = +6.0 per Ly
+    pe::Universe u(shearedBox);
+    // Chain 1 near y=0.2 (x ~ 1.0), Chain 2 near y=9.8 (across sheared
+    // y-boundary: periodic image of (1.0, 0.2, 5.0) at y+10 is
+    // (7.0, 10.2, 5.0), so at y=9.9 x=6.9 is at true PBC distance ~0.32!)
+    u.addAtoms(
+      { 1, 2, 3, 4, 5, 6 },
+      { 1, 1, 1, 1, 3, 3 }, // atoms 5-6 are an inert solvent dimer (type 3)
+      { 1.0, 1.5, 6.9, 7.4, 5.0, 5.6 },
+      { 0.2, 0.2, 9.9, 9.9, 5.0, 5.0 },
+      { 5.0, 5.0, 5.0, 5.0, 5.0, 5.0 },
+      { 0, 0, 0, 0, 0, 0 },
+      { 0, 0, 0, 0, 0, 0 },
+      { 0, 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 3, 5 }, { 2, 4, 6 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "sheared_dpd_seed", false);
+    sim.configSlipspringLowCutoff(0.1);
+    sim.configSlipspringHighCutoff(1.5);
+
+    // Slip-spring creation, relocation, and shifting across sheared boundary
+    const int nCreated = sim.createSlipSprings(2);
+    CHECK(nCreated >= 1);
+    REQUIRE_NOTHROW(sim.relocateSlipSprings(1.0));
+    REQUIRE_NOTHROW(sim.shiftSlipSprings(1.0));
+    REQUIRE_NOTHROW(sim.validateState());
+    REQUIRE_NOTHROW(sim.validateNeighbourlist(1.5));
+
+    // Bond formation omitting inert solvent type 3 from maxBondsPerType map
+    std::unordered_map<int, int> maxBonds = { { 1, 2 } };
+    REQUIRE_NOTHROW(sim.configBondFormation(1, maxBonds, 1.2, 1, 1, 1));
+    REQUIRE_NOTHROW(sim.attemptBondFormation());
+    CHECK(sim.getNumBonds() == 4);
+
+    // Run a few steps so atoms diffuse across sheared periodic boundaries, then
+    // check getUniverse wrapped/unwrapped round-trip & minimum-image distances
+    REQUIRE_NOTHROW(sim.runSimulation(5, true));
+    const pe::Universe exported = sim.getUniverse(false);
+    const Eigen::VectorXd unwrapped =
+      exported.getUnwrappedVertexCoordinates(exported.getBox());
+    CHECK(unwrapped.isApprox(sim.getCoordinates(), 1e-12));
+    const std::vector<pe::Atom> atoms = exported.getAtoms();
+    REQUIRE(atoms.size() == 6);
+    for (size_t idxA = 0; idxA < atoms.size(); ++idxA) {
+      for (size_t idxB = idxA + 1; idxB < atoms.size(); ++idxB) {
+        const pe::Atom& a = atoms[idxA];
+        const pe::Atom& b = atoms[idxB];
+        Eigen::Vector3d rawDiff = b.getUnwrappedCoordinates(exported.getBox()) -
+                                  a.getUnwrappedCoordinates(exported.getBox());
+        exported.getBox().handlePBC(rawDiff);
+        CHECK(a.vectorTo(b, exported.getBox()).isApprox(rawDiff, 1e-11));
+      }
+    }
+  }
+
+  SECTION("Validation rejects invalid step counts, timesteps, and bonds")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 2.0 },
+               { 1.0, 2.0 },
+               { 1.0, 2.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "val_seed");
+    CHECK_THROWS_AS(sim.configNumStepsDPD(0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configNumStepsMC(-1), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configTimeStep(0.0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configTimeStep(-0.05), std::invalid_argument);
+    CHECK_THROWS_AS(sim.runSimulation(-1, false), std::invalid_argument);
+    CHECK_THROWS_AS(sim.addBond(0, 0, 1), std::invalid_argument);
+    CHECK_THROWS_AS(sim.addBond(-1, 1, 1), std::out_of_range);
+    CHECK_THROWS_AS(sim.addBond(0, 5, 1), std::out_of_range);
+  }
+}

@@ -14,21 +14,22 @@ Constitutive Formulation & Parameter Consistency
 ------------------------------------------------
 
 For a polymer strand with contour segment count :math:`N_s`
-(``spring_contour_length``) and Kuhn segment length :math:`l`,
+(``spring_contour_length``), stiffness prefactor :math:`\kappa` (default ``1.0``),
+and Kuhn segment length :math:`l`,
 :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` evaluates the fractional
 extension :math:`x = \|\Delta\mathbf{r}_s\| / (N_s l)` and radial force using
 Cohen's Padé approximation to the inverse Langevin function:
 
 .. math::
 
-   \mathbf{F}_s = \frac{1}{l}\,\mathcal{L}^{-1}_{\text{Padé}}(x)\,
+   \mathbf{F}_s = \frac{\kappa}{l}\,\mathcal{L}^{-1}_{\text{Padé}}(x)\,
    \frac{\Delta\mathbf{r}_s}{\|\Delta\mathbf{r}_s\|}, \qquad
    \mathcal{L}^{-1}_{\text{Padé}}(x) = \frac{3x}{(1 - x^2)(1 + \frac{1}{2}x^2)}.
 
 In the small-strain limit (:math:`x \ll 1`),
-:math:`\mathbf{F}_s \to \frac{3}{N_s l^2}\Delta\mathbf{r}_s`. Choosing PDMS Kuhn
+:math:`\mathbf{F}_s \to \frac{3\kappa}{N_s l^2}\Delta\mathbf{r}_s`. Choosing PDMS Kuhn
 parameters (:attr:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN`,
-:math:`b = l_K = 1.142\,\text{nm}`) with ``l = b`` and pairing with
+:math:`b = l_K = 1.142\,\text{nm}`) with ``kappa = 1.0``, ``l = b`` and pairing with
 ``HookeanForceEvaluator(kappa=3.0 / l**2)`` ensures that both models share the exact
 same Gaussian small-strain stiffness and stress scale (:math:`k_B T / \text{nm}^3`).
 
@@ -382,10 +383,11 @@ plt.show()
 # 1. **Short strands lock up first**: :math:`\max_{s \in \text{short}} r_s / (N_s l)`
 #    reaches :math:`0.99` at :math:`\lambda = 4.5` and crosses :math:`1.0` at
 #    :math:`\lambda = 4.75`, whereas long strands remain below :math:`0.74`.
-# 2. **Overflow cap & stress explosion**: Above :math:`x = 0.99999`, C++
-#    ``langevin_inv`` switches to a quadratic cap (:math:`10^5 (1 + x^2)`), causing
-#    stress to jump by :math:`10^3\times` (to :math:`>2000\,\text{MPa}`) without bond
-#    scission.
+# 2. **Lock-up stiffness & stress explosion**: Above :math:`x_c = 0.99999`, C++
+#    ``langevin_inv`` transitions via a :math:`C^1`-continuous linear continuation
+#    (:math:`\beta_c + \beta'_c (x - x_c)` with :math:`\beta_c \approx 1\times 10^5`,
+#    :math:`\beta'_c \approx 1\times 10^{10}`), causing stress to rise by
+#    :math:`10^3\times` (to :math:`>2000\,\text{MPa}`) without bond scission.
 # 3. **Algorithm & tolerance sensitivity**: ``LD_LBFGS`` with tight tolerances
 #    (``xtol=1e-12``, ``ftol=1e-9``) achieves 10–100x lower force residuals than
 #    ``LD_MMA`` in fewer evaluations, whereas loose tolerances (``xtol=1e-5``,

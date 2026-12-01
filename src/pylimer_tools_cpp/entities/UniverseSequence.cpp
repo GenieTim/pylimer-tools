@@ -111,7 +111,7 @@ UniverseSequence::initializeFromDumpFile(
   this->reset();
 
   this->dataFileParser = pylimer_tools::utils::DataFileParser();
-  dataFileParser.read(initialStructureDataFile);
+  dataFileParser.read(initialStructureDataFile, this->dataFileAtomStyle);
 
   this->dumpFileParser = pylimer_tools::utils::DumpFileParser(dumpFile);
   // this->dumpFileParser.read();
@@ -159,8 +159,6 @@ void
 UniverseSequence::setDataFileAtomStyle(
   const std::vector<pylimer_tools::utils::AtomStyle>& newDataFileAtomStyle)
 {
-  INVALIDARG_EXP_IFN(newDataFileAtomStyle.size() <= 3,
-                     "Expect at most 3 atom styles");
   this->dataFileAtomStyle = newDataFileAtomStyle;
 }
 
@@ -170,183 +168,188 @@ UniverseSequence::readDataFileAtIndex(const size_t universeIndex) const
   return this->readDataFile(this->dataFiles[universeIndex]);
 }
 
-Universe
-UniverseSequence::readDumpFileAtIndex(size_t universeIndex)
+std::optional<Box>
+UniverseSequence::makeFallbackBox() const
 {
-  // std::cout << "Reading dump file at idx " << universeIndex << std::endl;
-  this->dumpFileParser.readGroupByIdx(universeIndex);
-  Universe newUniverse = Universe(1.0, 1.0, 1.0);
-  std::vector<long int> timeStepData =
-    this->dumpFileParser.getValuesForAt<long int>(universeIndex, "TIMESTEP", 0);
-  if (timeStepData.size() == 0) {
+  if (this->dataFileParser.getLx() > 0.0 &&
+      this->dataFileParser.getLy() > 0.0 &&
+      this->dataFileParser.getLz() > 0.0) {
+    return Box(this->dataFileParser.getLowX(),
+               this->dataFileParser.getHighX(),
+               this->dataFileParser.getLowY(),
+               this->dataFileParser.getHighY(),
+               this->dataFileParser.getLowZ(),
+               this->dataFileParser.getHighZ());
+  }
+  return std::nullopt;
+}
+
+std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t>
+UniverseSequence::readValidatedDumpTrajectory(
+  const pylimer_tools::utils::ReadableDumpFileSections extraSections)
+{
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
+  pylimer_tools::utils::ReadDumpFileSections sections =
+    this->dumpFileParser.readDumpFileSections(
+      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
+        pylimer_tools::utils::ReadableDumpFileSections::ATOM |
+        pylimer_tools::utils::ReadableDumpFileSections::BOX | extraSections,
+      0,
+      this->getLength(),
+      fallbackBox);
+
+  const std::vector<long int>& timeSteps = sections.timesteps;
+  const std::vector<Box>& boxes = sections.boxes;
+  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
+
+  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
+                  "Dump file seems inconsistent: read " +
+                    std::to_string(timeSteps.size()) + " time-steps, but " +
+                    std::to_string(boxes.size()) + " boxes.");
+  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
+                  "Dump file seems inconsistent: read " +
+                    std::to_string(timeSteps.size()) + " time-steps, but " +
+                    std::to_string(atoms.size()) + " atoms.");
+  if (pylimer_tools::utils::hasFlag(
+        extraSections,
+        pylimer_tools::utils::ReadableDumpFileSections::EXTRA_ATOM)) {
+    RUNTIME_EXP_IFN(sections.extraAtomsData.size() == atoms.size(),
+                    "Dump file seems inconsistent: read " +
+                      std::to_string(sections.extraAtomsData.size()) +
+                      " extra atom sets, but " + std::to_string(atoms.size()) +
+                      " atoms.");
+  }
+  RUNTIME_EXP_IFN(
+    timeSteps.size() >= this->getLength(),
+    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
+      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
+  if (timeSteps.size() > this->getLength()) {
+    std::cerr << "WARNING: Dump file is either inconsistent or still being "
+                 "written to. Continuing with "
+              << std::to_string(this->getLength()) << " instead of "
+              << std::to_string(timeSteps.size()) << " time-steps. "
+              << std::endl;
+  }
+
+  size_t startingIndex = 0;
+  for (size_t i = 1; i < this->getLength(); ++i) {
+    if (timeSteps[i] < timeSteps[i - 1]) {
+      startingIndex = i;
+      std::cerr << "Correcting starting index due to time-step order to "
+                << startingIndex << std::endl;
+    }
+  }
+  return { std::move(sections), startingIndex };
+}
+
+Universe
+UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
+{
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
+
+  pylimer_tools::utils::ReadDumpFileSections sections =
+    this->dumpFileParser.readDumpFileSections(
+      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
+        pylimer_tools::utils::ReadableDumpFileSections::BOX |
+        pylimer_tools::utils::ReadableDumpFileSections::ATOM,
+      universeIndex,
+      1,
+      fallbackBox);
+
+  if (sections.timesteps.empty()) {
     throw std::runtime_error(
       "Universe with index " + std::to_string(universeIndex) +
       " does not have enough data on its timestep. Is the file defect?");
   }
-  newUniverse.setTimestep(timeStepData[0]);
-  if (this->dumpFileParser.hasKey("BOX BOUNDS")) {
-    std::vector<double> lo = this->dumpFileParser.getValuesForAt<double>(
-      universeIndex, "BOX BOUNDS", 0);
-    std::vector<double> hi = this->dumpFileParser.getValuesForAt<double>(
-      universeIndex, "BOX BOUNDS", 1);
-    if (lo.size() < 3 || hi.size() < 3) {
-      throw std::runtime_error(
-        "Universe with index " + std::to_string(universeIndex) +
-        " does not have enough data on its box size, " +
-        std::to_string(lo.size()) + " and " + std::to_string(hi.size()) +
-        " instead of at least 3 each. Is the file defect?");
-    }
-    pylimer_tools::entities::Box box =
-      Box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]);
-    newUniverse.setBox(box);
+
+  if (sections.atoms.empty()) {
+    throw std::runtime_error("Universe with index " +
+                             std::to_string(universeIndex) +
+                             " does not contain atom data.");
+  }
+
+  if (!sections.hasAtomPositionColumns.empty() &&
+      !sections.hasAtomPositionColumns[0]) {
+    throw std::runtime_error("Did not find neither positional atom "
+                             "fields in atom data of dump file.");
+  }
+
+  Universe newUniverse = Universe(1.0, 1.0, 1.0);
+  newUniverse.setTimestep(sections.timesteps[0]);
+  if (!sections.boxes.empty()) {
+    newUniverse.setBox(sections.boxes[0]);
+  } else if (fallbackBox.has_value()) {
+    newUniverse.setBox(*fallbackBox);
   } else {
-    newUniverse.setBox(Box(this->dataFileParser.getLowX(),
-                           this->dataFileParser.getHighX(),
-                           this->dataFileParser.getLowY(),
-                           this->dataFileParser.getHighY(),
-                           this->dataFileParser.getLowZ(),
-                           this->dataFileParser.getHighZ()));
+    throw std::runtime_error("Universe with index " +
+                             std::to_string(universeIndex) +
+                             " has no box bounds in dump or data file.");
   }
 
-  std::string positionSuffix = "";
-  bool isUnwrapped = false;
-  bool isScaled = false;
-  if (!this->dumpFileParser.keyHasDirectionalColumn("ATOMS", "", "")) {
-    if (this->dumpFileParser.keyHasDirectionalColumn("ATOMS", "", "u")) {
-      isUnwrapped = true;
-      positionSuffix = "u";
-    } else {
-      if (this->dumpFileParser.keyHasDirectionalColumn("ATOMS", "", "su")) {
-        positionSuffix = "su";
-        isUnwrapped = true;
-        isScaled = true;
-      } else if (this->dumpFileParser.keyHasDirectionalColumn(
-                   "ATOMS", "", "s")) {
-        positionSuffix = "s";
-        isScaled = true;
-      } else {
-        throw std::runtime_error("Did not find neither positional atom "
-                                 "fields in atom data of dump file.");
-      }
+  const std::vector<Atom>& parsedAtoms = sections.atoms[0];
+  const size_t nAtoms = parsedAtoms.size();
+  const bool hasAtomIds =
+    !sections.hasAtomIdColumn.empty() ? sections.hasAtomIdColumn[0] : true;
+  const bool hasAtomTypes =
+    !sections.hasAtomTypeColumn.empty() ? sections.hasAtomTypeColumn[0] : true;
+
+  if (!hasAtomTypes && hasAtomIds && this->dataFileAtomIdToType.empty()) {
+    const std::vector<long int>& dfIds = this->dataFileParser.getAtomIds();
+    const std::vector<int>& dfTypes = this->dataFileParser.getAtomTypes();
+    this->dataFileAtomIdToType.reserve(dfIds.size());
+    for (size_t k = 0; k < dfIds.size(); ++k) {
+      this->dataFileAtomIdToType.emplace(dfIds[k], dfTypes[k]);
     }
   }
 
-  // Pre-allocate vectors to avoid stack issues
-  std::vector<double> positionsX, positionsY, positionsZ;
-  positionsX = this->dumpFileParser.getValuesForAt<double>(
-    universeIndex, "ATOMS", "x" + positionSuffix);
-  positionsY = this->dumpFileParser.getValuesForAt<double>(
-    universeIndex, "ATOMS", "y" + positionSuffix);
-  positionsZ = this->dumpFileParser.getValuesForAt<double>(
-    universeIndex, "ATOMS", "z" + positionSuffix);
-  if (positionsZ.size() != positionsY.size() ||
-      positionsY.size() != positionsX.size()) {
-    throw std::runtime_error(
-      "Atom coordinates for universe with index " +
-      std::to_string(universeIndex) + " do not have the same size (" +
-      std::to_string(positionsX.size()) + ", " +
-      std::to_string(positionsY.size()) + ", " +
-      std::to_string(positionsZ.size()) + "). Is the file defect?");
-  };
-  if (isScaled) {
-    const Box& box = newUniverse.getBox();
-    const double lowX = box.getLowX();
-    const double lowY = box.getLowY();
-    const double lowZ = box.getLowZ();
-    const double lx = box.getLx();
-    const double ly = box.getLy();
-    const double lz = box.getLz();
-    for (size_t i = 0; i < positionsZ.size(); ++i) {
-      positionsX[i] = lowX + positionsX[i] * lx;
-      positionsY[i] = lowY + positionsY[i] * ly;
-      positionsZ[i] = lowZ + positionsZ[i] * lz;
-    }
-  }
-
-  std::vector<int> nx, ny, nz;
-
-  int nAtoms = 0;
-  if (this->dumpFileParser.hasKey("NUMBER OF ATOMS")) {
-    std::vector<int> nAtomVec = this->dumpFileParser.getValuesForAt<int>(
-      universeIndex, "NUMBER OF ATOMS", 0);
-    if (nAtomVec.size() > 0) {
-      nAtoms = nAtomVec[0];
-    }
-  } else {
-    // std::cout << "Number of atoms not found in dumpfile" << std::endl;
-    nAtoms = this->dataFileParser.getNrOfAtoms();
-  }
-
-  const size_t nAtomsUnsigned = static_cast<size_t>(nAtoms);
-  if (this->dumpFileParser.keyHasDirectionalColumn("ATOMS", "i", "") &&
-      !isUnwrapped) {
-    nx = this->dumpFileParser.getValuesForAt<int>(universeIndex, "ATOMS", "ix");
-    ny = this->dumpFileParser.getValuesForAt<int>(universeIndex, "ATOMS", "iy");
-    nz = this->dumpFileParser.getValuesForAt<int>(universeIndex, "ATOMS", "iz");
-  } else {
-    nx = pylimer_tools::utils::initializeWithValue(nAtomsUnsigned, 0);
-    ny = pylimer_tools::utils::initializeWithValue(nAtomsUnsigned, 0);
-    nz = pylimer_tools::utils::initializeWithValue(nAtomsUnsigned, 0);
-  }
-
-  // read/parse/process atom ids
   std::vector<long int> atomIds;
-  bool hasAtomIds = false;
-  if (this->dumpFileParser.keyHasColumn("ATOMS", "id")) {
-    atomIds = this->dumpFileParser.getValuesForAt<long int>(
-      universeIndex, "ATOMS", "id");
-    hasAtomIds = true;
-  } else {
-    atomIds.reserve(nAtomsUnsigned);
-    for (long int j = 0; j < nAtoms; ++j) {
-      atomIds.push_back(j);
-    }
-  }
-
-  // read/parse/process atom types
   std::vector<int> atomTypes;
-  atomTypes.reserve(nAtomsUnsigned);
-  if (this->dumpFileParser.keyHasColumn("ATOMS", "type")) {
-    atomTypes =
-      this->dumpFileParser.getValuesForAt<int>(universeIndex, "ATOMS", "type");
-  } else {
-    if (hasAtomIds) {
-      // infer from data file
-      Universe dataFileUniverse = Universe(this->dataFileParser.getLx(),
-                                           this->dataFileParser.getLy(),
-                                           this->dataFileParser.getLz());
-      dataFileUniverse.addAtoms(this->dataFileParser.getAtomIds(),
-                                this->dataFileParser.getAtomTypes(),
-                                this->dataFileParser.getAtomX(),
-                                this->dataFileParser.getAtomY(),
-                                this->dataFileParser.getAtomZ(),
-                                this->dataFileParser.getAtomNx(),
-                                this->dataFileParser.getAtomNy(),
-                                this->dataFileParser.getAtomNz());
-      for (size_t j = 0; j < nAtomsUnsigned; ++j) {
-        // std::cout << "Inferring type from data file for " << j << " atom id
-        // "
-        // << atomIds[j] << std::endl;
-        atomTypes.push_back(
-          dataFileUniverse.getAtom(static_cast<int>(atomIds[j])).getType());
+  std::vector<double> positionsX;
+  std::vector<double> positionsY;
+  std::vector<double> positionsZ;
+  std::vector<int> nx;
+  std::vector<int> ny;
+  std::vector<int> nz;
+  atomIds.reserve(nAtoms);
+  atomTypes.reserve(nAtoms);
+  positionsX.reserve(nAtoms);
+  positionsY.reserve(nAtoms);
+  positionsZ.reserve(nAtoms);
+  nx.reserve(nAtoms);
+  ny.reserve(nAtoms);
+  nz.reserve(nAtoms);
+
+  for (size_t j = 0; j < nAtoms; ++j) {
+    const Atom& atom = parsedAtoms[j];
+    const long int atomId =
+      hasAtomIds ? atom.getId() : static_cast<long int>(j);
+    int atomType = -1;
+    if (hasAtomTypes) {
+      atomType = atom.getType();
+    } else if (hasAtomIds) {
+      const std::unordered_map<long int, int>::const_iterator it =
+        this->dataFileAtomIdToType.find(atomId);
+      if (it == this->dataFileAtomIdToType.end()) {
+        throw std::out_of_range("Atom ID " + std::to_string(atomId) +
+                                " not found in initial data file.");
       }
-    } else {
-      for (long int j = 0; j < nAtoms; ++j) {
-        atomTypes.push_back(-1);
-      }
+      atomType = it->second;
     }
+
+    atomIds.push_back(atomId);
+    atomTypes.push_back(atomType);
+    positionsX.push_back(atom.getX());
+    positionsY.push_back(atom.getY());
+    positionsZ.push_back(atom.getZ());
+    nx.push_back(atom.getNX());
+    ny.push_back(atom.getNY());
+    nz.push_back(atom.getNZ());
   }
 
-  // some checking
-  if (atomTypes.size() != nAtomsUnsigned || atomIds.size() != nAtomsUnsigned ||
-      nx.size() != nAtomsUnsigned || ny.size() != nAtomsUnsigned ||
-      nz.size() != nAtomsUnsigned || positionsX.size() != nAtomsUnsigned ||
-      positionsY.size() != nAtomsUnsigned ||
-      positionsZ.size() != nAtomsUnsigned) {
-    throw std::runtime_error("Failed to read timestep " +
-                             std::to_string(newUniverse.getTimestep()) +
-                             " due to different nr of atom properties");
-  }
+  // Release temporary Atom vector before building igraph storage to halve peak
+  // memory on multi-million-atom frames.
+  sections.atoms.clear();
+  sections.atoms.shrink_to_fit();
 
   newUniverse.addAtoms(
     atomIds, atomTypes, positionsX, positionsY, positionsZ, nx, ny, nz);
@@ -365,18 +368,9 @@ UniverseSequence::readDumpFileAtIndex(size_t universeIndex)
 Universe
 UniverseSequence::readDataFile(const std::string& filePath) const
 {
-  pylimer_tools::utils::AtomStyle style1 =
-    this->dataFileAtomStyle.size() > 0 ? this->dataFileAtomStyle[0]
-                                       : pylimer_tools::utils::AtomStyle::ANGLE;
-  pylimer_tools::utils::AtomStyle style2 =
-    this->dataFileAtomStyle.size() > 1 ? this->dataFileAtomStyle[1]
-                                       : pylimer_tools::utils::AtomStyle::ANGLE;
-  pylimer_tools::utils::AtomStyle style3 =
-    this->dataFileAtomStyle.size() > 2 ? this->dataFileAtomStyle[2]
-                                       : pylimer_tools::utils::AtomStyle::ANGLE;
   pylimer_tools::utils::DataFileParser fileParser =
     pylimer_tools::utils::DataFileParser();
-  fileParser.read(filePath, style1, style2, style3);
+  fileParser.read(filePath, this->dataFileAtomStyle);
   Universe universe = Universe(Box(fileParser.getLowX(),
                                    fileParser.getHighX(),
                                    fileParser.getLowY(),
@@ -442,7 +436,7 @@ std::vector<double>
 UniverseSequence::computeDistanceFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
-  bool reduceMemory)
+  bool /* reduceMemory */)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -451,63 +445,32 @@ UniverseSequence::computeDistanceFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
-      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
-      pylimer_tools::utils::ReadableDumpFileSections::ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::BOX);
-  const std::vector<long int>& timeSteps = sections.timesteps;
-  const std::vector<Box>& boxes = sections.boxes;
-  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
-
-  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(boxes.size()) + " boxes.");
-  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(atoms.size()) + " atoms.");
-  RUNTIME_EXP_IFN(
-    timeSteps.size() >= this->getLength(),
-    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
-      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
-  if (timeSteps.size() > this->getLength()) {
-    std::cerr << "WARNING: Dump file is either inconsistent or still being "
-                 "written to. Continuing with "
-              << std::to_string(this->getLength()) << " instead of "
-              << std::to_string(timeSteps.size()) << " time-steps. "
-              << std::endl;
-  }
-
-  // first, check that we start at the beginning
-  size_t startingIndex = 0;
-  for (size_t i = 1; i < this->getLength(); ++i) {
-    if (timeSteps[i] < timeSteps[i - 1]) {
-      startingIndex = i;
-      std::cerr << "Correcting starting index due to time-step order to "
-                << startingIndex << std::endl;
-    }
-  }
+  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
+    this->readValidatedDumpTrajectory();
+  const std::vector<Box>& boxes = loaded.first.boxes;
+  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
+  const size_t startingIndex = loaded.second;
 
   // assemble all distances
-  size_t numFrames =
+  const size_t numFrames =
     this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
-  size_t pairsPerFrame = atomIdsTo.size();
+  const size_t pairsPerFrame = atomIdsTo.size();
   std::vector<double> results(numFrames * pairsPerFrame);
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (numFrames > 4)
 #endif
   for (size_t f = 0; f < numFrames; ++f) {
-    size_t universe_idx = startingIndex + f;
+    const size_t universe_idx = startingIndex + f;
     std::unordered_map<long int, size_t> atomIdToAtomIndex;
     atomIdToAtomIndex.reserve(atoms[universe_idx].size());
     for (size_t j = 0; j < atoms[universe_idx].size(); ++j) {
       atomIdToAtomIndex[atoms[universe_idx][j].getId()] = j;
     }
     for (size_t j = 0; j < pairsPerFrame; ++j) {
-      Atom atomFrom = atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
-      Atom atomTo = atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
+      const Atom& atomFrom =
+        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
+      const Atom& atomTo =
+        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
       results[f * pairsPerFrame + j] =
         (atomTo.getUnwrappedCoordinates(boxes[universe_idx]) -
          atomFrom.getUnwrappedCoordinates(boxes[universe_idx]))
@@ -522,7 +485,7 @@ std::vector<Eigen::Vector3d>
 UniverseSequence::computeVectorFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
-  bool reduceMemory)
+  bool /* reduceMemory */)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -531,63 +494,32 @@ UniverseSequence::computeVectorFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
-      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
-      pylimer_tools::utils::ReadableDumpFileSections::ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::BOX);
-  const std::vector<long int>& timeSteps = sections.timesteps;
-  const std::vector<Box>& boxes = sections.boxes;
-  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
-
-  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(boxes.size()) + " boxes.");
-  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(atoms.size()) + " atoms.");
-  RUNTIME_EXP_IFN(
-    timeSteps.size() >= this->getLength(),
-    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
-      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
-  if (timeSteps.size() > this->getLength()) {
-    std::cerr << "WARNING: Dump file is either inconsistent or still being "
-                 "written to. Continuing with "
-              << std::to_string(this->getLength()) << " instead of "
-              << std::to_string(timeSteps.size()) << " time-steps. "
-              << std::endl;
-  }
-
-  // first, check that we start at the beginning
-  size_t startingIndex = 0;
-  for (size_t i = 1; i < this->getLength(); ++i) {
-    if (timeSteps[i] < timeSteps[i - 1]) {
-      startingIndex = i;
-      std::cerr << "Correcting starting index due to time-step order to "
-                << startingIndex << std::endl;
-    }
-  }
+  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
+    this->readValidatedDumpTrajectory();
+  const std::vector<Box>& boxes = loaded.first.boxes;
+  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
+  const size_t startingIndex = loaded.second;
 
   // assemble all distances
-  size_t numFrames =
+  const size_t numFrames =
     this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
-  size_t pairsPerFrame = atomIdsTo.size();
+  const size_t pairsPerFrame = atomIdsTo.size();
   std::vector<Eigen::Vector3d> results(numFrames * pairsPerFrame);
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (numFrames > 4)
 #endif
   for (size_t f = 0; f < numFrames; ++f) {
-    size_t universe_idx = startingIndex + f;
+    const size_t universe_idx = startingIndex + f;
     std::unordered_map<long int, size_t> atomIdToAtomIndex;
     atomIdToAtomIndex.reserve(atoms[universe_idx].size());
     for (size_t j = 0; j < atoms[universe_idx].size(); ++j) {
       atomIdToAtomIndex[atoms[universe_idx][j].getId()] = j;
     }
     for (size_t j = 0; j < pairsPerFrame; ++j) {
-      Atom atomFrom = atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
-      Atom atomTo = atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
+      const Atom& atomFrom =
+        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
+      const Atom& atomTo =
+        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
       results[f * pairsPerFrame + j] =
         (atomTo.getUnwrappedCoordinates(boxes[universe_idx]) -
          atomFrom.getUnwrappedCoordinates(boxes[universe_idx]));
@@ -602,7 +534,7 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
   int nrOfOrigins,
-  bool reduceMemory)
+  bool /* reduceMemory */)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -611,44 +543,12 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
-      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
-      pylimer_tools::utils::ReadableDumpFileSections::ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::BOX);
-  const std::vector<long int>& timeSteps = sections.timesteps;
-  const std::vector<Box>& boxes = sections.boxes;
-  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
-
-  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(boxes.size()) + " boxes.");
-  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(atoms.size()) + " atoms.");
-  RUNTIME_EXP_IFN(
-    timeSteps.size() >= this->getLength(),
-    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
-      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
-  if (timeSteps.size() > this->getLength()) {
-    std::cerr << "WARNING: Dump file is either inconsistent or still being "
-                 "written to. Continuing with "
-              << std::to_string(this->getLength()) << " instead of "
-              << std::to_string(timeSteps.size()) << " time-steps. "
-              << std::endl;
-  }
-
-  // first, check that we start at the beginning
-  size_t startingIndex = 0;
-  for (size_t i = 1; i < this->getLength(); ++i) {
-    if (timeSteps[i] < timeSteps[i - 1]) {
-      startingIndex = i;
-      std::cerr << "Correcting starting index due to time-step order to "
-                << startingIndex << std::endl;
-    }
-  }
+  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
+    this->readValidatedDumpTrajectory();
+  const std::vector<long int>& timeSteps = loaded.first.timesteps;
+  const std::vector<Box>& boxes = loaded.first.boxes;
+  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
+  const size_t startingIndex = loaded.second;
 
   // assemble all coordinates
   std::vector<Eigen::VectorXd> endToEndVectors;
@@ -664,10 +564,10 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
     Eigen::VectorXd localCoordinatesTo =
       Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * atomIdsTo.size()));
     for (size_t j = 0; j < atomIdsFrom.size(); ++j) {
-      Atom atomFrom = atoms[i][atomIdToAtomIndex.at(atomIdsFrom[j])];
+      const Atom& atomFrom = atoms[i][atomIdToAtomIndex.at(atomIdsFrom[j])];
       localCoordinatesFrom.segment(static_cast<Eigen::Index>(3 * j), 3) =
         atomFrom.getUnwrappedCoordinates(boxes[i]);
-      Atom atomTo = atoms[i][atomIdToAtomIndex.at(atomIdsTo[j])];
+      const Atom& atomTo = atoms[i][atomIdToAtomIndex.at(atomIdsTo[j])];
       localCoordinatesTo.segment(static_cast<Eigen::Index>(3 * j), 3) =
         atomTo.getUnwrappedCoordinates(boxes[i]);
     }
@@ -678,10 +578,6 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
 
   std::unordered_map<long int, std::vector<double>> results;
   results.reserve(this->getLength() - startingIndex);
-  // next, we actually start computations
-  // this is a highly inefficient algorithm, but no idea how to do better
-  // (except for omitting some data, skipping the graph, or other minor
-  // optimizations)
   const size_t stepSize =
     computeStepSize(this->getLength() - startingIndex, nrOfOrigins);
   for (size_t parent_universe_idx = startingIndex;
@@ -691,7 +587,7 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
     for (size_t universe_idx = parent_universe_idx;
          universe_idx < this->getLength();
          ++universe_idx) {
-      long int delta_t =
+      const long int delta_t =
         (timeSteps[universe_idx] - timeSteps[parent_universe_idx]);
       if (delta_t < 0) {
         std::cerr << "Encountered a negative delta time-step for universes "
@@ -701,15 +597,13 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
                   << this->dumpFileParser.getFilePath() << std::endl;
       }
 
-      // verify
       assert(static_cast<size_t>(
                endToEndVectors[universe_idx - startingIndex].size()) ==
              atomIdsFrom.size() * 3);
       assert(static_cast<size_t>(
                endToEndVectors[parent_universe_idx - startingIndex].size()) ==
              atomIdsFrom.size() * 3);
-      // compute the mean for all atoms between these two universes
-      double localMean =
+      const double localMean =
         (endToEndVectors[universe_idx - startingIndex].dot(
           endToEndVectors[parent_universe_idx - startingIndex])) /
         (static_cast<double>(atomIdsFrom.size()));
@@ -761,63 +655,25 @@ UniverseSequence::computeMsdForAtoms(const std::vector<long int>& atomIds,
 std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtomProperties(
   const std::vector<long int>& atomIds,
-  std::string x,
-  std::string y,
-  std::string z,
+  const std::string& x,
+  const std::string& y,
+  const std::string& z,
   int nrOfOrigins,
-  bool reduceMemory,
+  bool /* reduceMemory */,
   int max_tau)
 {
   RUNTIME_EXP_IFN(!this->modeDataFiles,
                   "UniverseSequence::computeMsdForAtomsFromDumpFile only "
                   "works with dump files, duh.");
 
-  pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
-      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
-      pylimer_tools::utils::ReadableDumpFileSections::ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::EXTRA_ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::BOX);
-  const std::vector<long int>& timeSteps = sections.timesteps;
-  const std::vector<Box>& boxes = sections.boxes;
-  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
+  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
+    this->readValidatedDumpTrajectory(
+      pylimer_tools::utils::ReadableDumpFileSections::EXTRA_ATOM);
+  const std::vector<long int>& timeSteps = loaded.first.timesteps;
+  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
   const std::vector<std::unordered_map<std::string, std::vector<double>>>&
-    extraAtomData = sections.extraAtomsData;
-
-  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(boxes.size()) + " boxes.");
-  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(atoms.size()) + " atoms.");
-  RUNTIME_EXP_IFN(extraAtomData.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(extraAtomData.size()) +
-                    " extra atom sets, but " + std::to_string(atoms.size()) +
-                    " atoms.");
-  RUNTIME_EXP_IFN(
-    timeSteps.size() >= this->getLength(),
-    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
-      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
-  if (timeSteps.size() > this->getLength()) {
-    std::cerr << "WARNING: Dump file is either inconsistent or still being "
-                 "written to. Continuing with "
-              << std::to_string(this->getLength()) << " instead of "
-              << std::to_string(timeSteps.size()) << " time-steps. "
-              << std::endl;
-  }
-
-  // first, check that we start at the beginning
-  size_t startingIndex = 0;
-  for (size_t i = 1; i < this->getLength(); ++i) {
-    if (timeSteps[i] < timeSteps[i - 1]) {
-      startingIndex = i;
-      std::cerr << "Correcting starting index due to time-step order to "
-                << startingIndex << std::endl;
-    }
-  }
+    extraAtomData = loaded.first.extraAtomsData;
+  const size_t startingIndex = loaded.second;
 
   // assemble all coordinates
   std::vector<Eigen::VectorXd> coordinates;
@@ -869,51 +725,19 @@ std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtomsFromDumpFile(
   const std::vector<long int>& atomIds,
   int nrOfOrigins,
-  bool reduceMemory,
+  bool /* reduceMemory */,
   int max_tau)
 {
   RUNTIME_EXP_IFN(!this->modeDataFiles,
                   "UniverseSequence::computeMsdForAtomsFromDumpFile only "
                   "works with dump files, duh.");
 
-  pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
-      pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
-      pylimer_tools::utils::ReadableDumpFileSections::ATOM |
-      pylimer_tools::utils::ReadableDumpFileSections::BOX);
-  const std::vector<long int>& timeSteps = sections.timesteps;
-  const std::vector<Box>& boxes = sections.boxes;
-  const std::vector<std::vector<Atom>>& atoms = sections.atoms;
-
-  RUNTIME_EXP_IFN(timeSteps.size() == boxes.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(boxes.size()) + " boxes.");
-  RUNTIME_EXP_IFN(timeSteps.size() == atoms.size(),
-                  "Dump file seems inconsistent: read " +
-                    std::to_string(timeSteps.size()) + " time-steps, but " +
-                    std::to_string(atoms.size()) + " atoms.");
-  RUNTIME_EXP_IFN(
-    timeSteps.size() >= this->getLength(),
-    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
-      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
-  if (timeSteps.size() > this->getLength()) {
-    std::cerr << "WARNING: Dump file is either inconsistent or still being "
-                 "written to. Continuing with "
-              << std::to_string(this->getLength()) << " instead of "
-              << std::to_string(timeSteps.size()) << " time-steps. "
-              << std::endl;
-  }
-
-  // first, check that we start at the beginning
-  size_t startingIndex = 0;
-  for (size_t i = 1; i < this->getLength(); ++i) {
-    if (timeSteps[i] < timeSteps[i - 1]) {
-      startingIndex = i;
-      std::cerr << "Correcting starting index due to time-step order to "
-                << startingIndex << std::endl;
-    }
-  }
+  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
+    this->readValidatedDumpTrajectory();
+  const std::vector<long int>& timeSteps = loaded.first.timesteps;
+  const std::vector<Box>& boxes = loaded.first.boxes;
+  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
+  const size_t startingIndex = loaded.second;
 
   // assemble all coordinates
   std::vector<Eigen::VectorXd> coordinates;
@@ -1038,6 +862,7 @@ UniverseSequence::reset()
 {
   this->universeCache.clear();
   this->dataFiles.clear();
+  this->dataFileAtomIdToType.clear();
   this->length = 0;
   this->resetIterator();
 }

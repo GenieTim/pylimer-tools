@@ -584,7 +584,7 @@ TEST_CASE("Entanglement Detector respects distance cut-off",
               std::chrono::duration_cast<std::chrono::microseconds>(end_ref -
                                                                     start_ref);
             std::cout << "\tEntanglements v1: "
-                      << std::duration_to_string(duration_ref) << " "
+                      << pu::duration_to_string(duration_ref) << " "
                       << std::endl;
 
             CHECK(entanglements.pairsOfAtoms.size() >=

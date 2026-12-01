@@ -36,7 +36,10 @@ namespace pylimer_tools::sim {
 
 #define NUM_COMPUTABLE_INT_VALUES 8
 
-enum ComputedIntValues
+/**
+ * @brief Integer quantities that can be computed and output by a simulation.
+ */
+enum class ComputedIntValues
 {
 #define X(name, str) name,
   COMPUTED_INT_VALUES
@@ -73,7 +76,21 @@ const std::array<std::string, NUM_COMPUTABLE_INT_VALUES>
 
 #define NUM_COMPUTABLE_DOUBLE_VALUES 19
 
-enum ComputedDoubleValues
+/**
+ * @brief Floating-point quantities that can be computed and output by a
+ * simulation.
+ *
+ * Stress and pressure quantities (`PRESSURE`, `STRESS_XX`, `STRESS_YY`,
+ * `STRESS_ZZ`, `STRESS_XY`, `STRESS_YZ`, `STRESS_XZ`, `STRESS_NXY`,
+ * `STRESS_NYZ`, `STRESS_NXZ`) are derived from `getStressTensor()`, with
+ * `PRESSURE` equal to \f$\frac{1}{3}\operatorname{tr}(\mathbf{S})\f$ and normal
+ * stress differences `S[i,i] - S[j,j]`. Note the simulator sign conventions:
+ * `DPDSimulator` returns the LAMMPS pressure tensor \f$\mathbf{P} =
+ * -\boldsymbol{\sigma}\f$ (positive in compression, negative in tension),
+ * whereas `MEHPSimulator` returns the Cauchy virial stress
+ * \f$+\boldsymbol{\sigma}\f$ (positive in tension).
+ */
+enum class ComputedDoubleValues
 {
 #define X(name, str) name,
   COMPUTED_DOUBLE_VALUES
@@ -87,10 +104,25 @@ const std::array<std::string, NUM_COMPUTABLE_DOUBLE_VALUES>
 #undef X
   };
 
+constexpr size_t
+toIndex(const ComputedIntValues val)
+{
+  return static_cast<size_t>(val);
+}
+
+constexpr size_t
+toIndex(const ComputedDoubleValues val)
+{
+  return static_cast<size_t>(val);
+}
+
 struct OutputConfiguration
 {
-  std::vector<ComputedIntValues> intValues;
-  std::vector<ComputedDoubleValues> doubleValues;
+  std::vector<ComputedIntValues> intValues = {};
+  std::vector<ComputedDoubleValues> doubleValues = {};
+  /**
+   * @brief Output file path, or `""` / `"stdio"` to write to `std::cout`.
+   */
   std::string filename = "";
   int outputEvery = 10;
   /**
@@ -159,6 +191,26 @@ protected:
    */
   void closeAllOutputs();
 
+  /**
+   * @brief RAII guard that opens all configured output streams on construction
+   *        and flushes/closes them on scope exit (including exception unwind).
+   */
+  class ScopedOutputSession
+  {
+  public:
+    explicit ScopedOutputSession(OutputSupportingSimulation& sim)
+      : sim_(sim)
+    {
+      this->sim_.prepareAllOutputs();
+    }
+    ~ScopedOutputSession() { this->sim_.closeAllOutputs(); }
+    ScopedOutputSession(const ScopedOutputSession&) = delete;
+    ScopedOutputSession& operator=(const ScopedOutputSession&) = delete;
+
+  private:
+    OutputSupportingSimulation& sim_;
+  };
+
   int openFilesOutputHeader(const std::vector<OutputConfiguration>& configs,
                             const std::string& prefix = "",
                             size_t streamIdx = 0);
@@ -167,11 +219,11 @@ protected:
                                   const long int currentStep) const
   {
     const bool requiresEval =
-      (this->doubleValueRequiredEvery[val] > 0) &&
-      ((currentStep % this->doubleValueRequiredEvery[val]) == 0);
+      (this->doubleValueRequiredEvery[toIndex(val)] > 0) &&
+      ((currentStep % this->doubleValueRequiredEvery[toIndex(val)]) == 0);
     // if (requiresEval) {
     //   std::cout << "Requiring evaluating " <<
-    //   ComputedDoubleValuesNames[val]
+    //   ComputedDoubleValuesNames[toIndex(val)]
     //             << " at step " << currentStep << std::endl;
     // }
     return requiresEval;
@@ -180,8 +232,8 @@ protected:
   inline bool requiresIEvaluation(const ComputedIntValues val,
                                   const long int currentStep) const
   {
-    return (this->intValueRequiredEvery[val] > 0) &&
-           ((currentStep % this->intValueRequiredEvery[val]) == 0);
+    return (this->intValueRequiredEvery[toIndex(val)] > 0) &&
+           ((currentStep % this->intValueRequiredEvery[toIndex(val)]) == 0);
   }
 
   /**
@@ -212,13 +264,20 @@ protected:
     const size_t streamIdx = 0);
 
   /**
-   * @brief Remember how often a particular value is needed to be computed for
-   * any of the outputs
+   * @brief Recompute how often each quantity is needed across all configured
+   * step, average, and autocorrelation outputs.
+   */
+  void updateValuesRequiredEvery();
+
+  /**
+   * @brief Count total number of scalar running averages required across all
+   * configured average outputs, accounting for multi-origin MSD columns.
    *
    * @param configs
+   * @return size_t
    */
-  void updateValuesRequiredEvery(
-    const std::vector<OutputConfiguration>& configs);
+  size_t countRequiredAverages(
+    const std::vector<OutputConfiguration>& configs) const;
 
 public:
   virtual ~OutputSupportingSimulation() = default;
@@ -236,8 +295,13 @@ public:
            !outputAutoCorrelationConfigs.empty();
   }
 
+  bool hasOutputsOrRestart() const
+  {
+    return this->hasOutputs() || this->outputRestartEvery > 0;
+  }
+
 #ifdef CEREALIZABLE
-  virtual void writeRestartFile(std::string& filename) = 0;
+  virtual void writeRestartFile(const std::string& filename) = 0;
 #endif
 
   /**
@@ -248,12 +312,14 @@ public:
     const std::vector<OutputConfiguration>& vals);
 
   /**
-   * Configure the simulation to do autocorrelation computation
+   * @brief Configure the simulation to compute and output autocorrelation
+   * functions using a multi-tau correlator.
    *
    * @param vals the autocorrelation output configurations
-   * @param numcorrin a parameter for the autocorrelation computation
-   * @param pin a parameter for the autocorrelation computation
-   * @param min a parameter for the autocorrelation computation
+   * @param numcorrin number of multi-tau correlator levels
+   * @param pin number of points stored per correlator level
+   * @param min averaging/decimation factor between consecutive correlator
+   * levels
    */
   void configAutoCorrelatorOutput(const std::vector<OutputConfiguration>& vals,
                                   const unsigned int numcorrin = 32,
@@ -271,7 +337,7 @@ public:
    *
    * @param vals the configuration for the output and computation per step
    */
-  void configStepOutput(std::vector<OutputConfiguration>& vals);
+  void configStepOutput(const std::vector<OutputConfiguration>& vals);
 
   /**
    *
@@ -283,7 +349,7 @@ public:
 
 #ifdef CEREALIZABLE
   template<class Archive>
-  void serialize(Archive& ar, std::uint32_t const version)
+  void serialize(Archive& ar, std::uint32_t const /* version */)
   {
     ar(
       // output configurations
@@ -314,23 +380,23 @@ public:
   }
 #endif
 
-  virtual double getCurrentTime(double currentStep) = 0;
-  virtual double getTemperature() = 0;
-  virtual double getGamma() = 0;
-  virtual double getTimestep() = 0;
-  virtual double getVolume() = 0;
-  virtual double getResidual() = 0;
-  virtual Eigen::Matrix3d getStressTensor() = 0;
-  virtual Eigen::VectorXd getBondLengths() = 0;
-  virtual Eigen::VectorXd getCoordinates() = 0;
-  virtual int getNumRelocations() = 0;
-  virtual int getNumShifts() = 0;
-  virtual long int getNumBondsToForm() = 0;
-  virtual size_t getNumAtoms() = 0;
-  virtual size_t getNumBonds() = 0;
-  virtual size_t getNumExtraAtoms() = 0;
-  virtual size_t getNumExtraBonds() = 0;
-  virtual size_t getNumParticles() = 0;
+  virtual double getCurrentTime(double currentStep) const = 0;
+  virtual double getTemperature() const = 0;
+  virtual double getGamma() const = 0;
+  virtual double getTimestep() const = 0;
+  virtual double getVolume() const = 0;
+  virtual double getResidual() const = 0;
+  virtual Eigen::Matrix3d getStressTensor() const = 0;
+  virtual Eigen::VectorXd getBondLengths() const = 0;
+  virtual Eigen::VectorXd getCoordinates() const = 0;
+  virtual int getNumRelocations() const = 0;
+  virtual int getNumShifts() const = 0;
+  virtual long int getNumBondsToForm() const = 0;
+  virtual size_t getNumAtoms() const = 0;
+  virtual size_t getNumBonds() const = 0;
+  virtual size_t getNumExtraAtoms() const = 0;
+  virtual size_t getNumExtraBonds() const = 0;
+  virtual size_t getNumParticles() const = 0;
 };
 }
 

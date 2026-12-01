@@ -1,13 +1,14 @@
 #include "DataFileParser.h"
 #include "../utils/StringUtils.h"
 #include "../utils/utilityMacros.h"
-#include <cassert>
-#include <cctype>
-#include <cstdlib>
+#include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream> // std::ifstream
-#include <iostream>
+#include <initializer_list>
 #include <map>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,14 +31,114 @@ namespace {
 
   std::string_view cleanDataFileLine(const std::string_view rawLine)
   {
-    return pylimer_tools::utils::trimWhitespaceView(
-      pylimer_tools::utils::trimLineOmitCommentView(rawLine));
+    return pylimer_tools::utils::trimLineOmitCommentAndWhitespaceView(rawLine);
   }
 
-  bool hasRemainingTokens(const char* cursor)
+  bool consumeExactTokens(
+    std::string_view sv,
+    const std::initializer_list<std::string_view> expected)
   {
-    pylimer_tools::utils::skipWhitespace(cursor);
-    return *cursor != '\0' && *cursor != '#';
+    for (const std::string_view exp : expected) {
+      const size_t start =
+        sv.find_first_not_of(pylimer_tools::utils::WHITESPACE_VIEW);
+      if (start == std::string_view::npos) {
+        return false;
+      }
+      sv.remove_prefix(start);
+      const size_t end =
+        sv.find_first_of(pylimer_tools::utils::WHITESPACE_VIEW);
+      const std::string_view tok =
+        (end == std::string_view::npos) ? sv : sv.substr(0, end);
+      if (tok != exp) {
+        return false;
+      }
+      sv.remove_prefix(tok.size());
+    }
+    return !pylimer_tools::utils::hasRemainingTokens(sv);
+  }
+
+  int parseTdpdSpeciesCount(const std::string_view tok)
+  {
+    std::string_view cursor = tok;
+    int speciesCount = 0;
+    if (!pylimer_tools::utils::parseNumericToken(cursor, speciesCount) ||
+        pylimer_tools::utils::hasRemainingTokens(cursor) || speciesCount <= 0) {
+      throw std::invalid_argument("Invalid tdpd species count '" +
+                                  std::string(tok) + "' in Atoms header.");
+    }
+    return speciesCount;
+  }
+
+  void verifySectionCount(const size_t actualCount,
+                          const int expectedCount,
+                          const char* entityName,
+                          const char* sectionName)
+  {
+    if (actualCount == static_cast<size_t>(expectedCount)) {
+      return;
+    }
+    if (expectedCount > 0 && actualCount == 0) {
+      throw std::runtime_error("Data file header declares " +
+                               std::to_string(expectedCount) + " " +
+                               entityName + ", but the '" + sectionName +
+                               "' section is missing or empty.");
+    }
+    throw std::runtime_error("Data file '" + std::string(sectionName) +
+                             "' section count mismatch: expected " +
+                             std::to_string(expectedCount) + " " + entityName +
+                             ", read " + std::to_string(actualCount) + ".");
+  }
+
+  int getExtraVelocityColsForStyle(const AtomStyle style)
+  {
+    switch (style) {
+      case AtomStyle::SPHERE:
+      case AtomStyle::BPM_SPHERE:
+      case AtomStyle::LINE:
+      case AtomStyle::ELLIPSOID:
+      case AtomStyle::TRI:
+      case AtomStyle::BODY:
+        return 3;
+      case AtomStyle::ELECTRON:
+      case AtomStyle::WAVEPACKET:
+        return 1;
+      default:
+        return 0;
+    }
+  }
+
+  int getExtraVelocityCols(const std::vector<AtomStyle>& styles)
+  {
+    if (styles.empty()) {
+      return 0;
+    }
+    if (styles[0] != AtomStyle::HYBRID) {
+      return getExtraVelocityColsForStyle(styles[0]);
+    }
+    bool hasOmega = false;
+    bool hasAngmom = false;
+    bool hasErvel = false;
+    for (size_t i = 1; i < styles.size(); ++i) {
+      switch (styles[i]) {
+        case AtomStyle::SPHERE:
+        case AtomStyle::BPM_SPHERE:
+        case AtomStyle::LINE:
+          hasOmega = true;
+          break;
+        case AtomStyle::ELLIPSOID:
+        case AtomStyle::TRI:
+        case AtomStyle::BODY:
+          hasAngmom = true;
+          break;
+        case AtomStyle::ELECTRON:
+        case AtomStyle::WAVEPACKET:
+          hasErvel = true;
+          break;
+        default:
+          break;
+      }
+    }
+    return (hasOmega ? 3 : 0) + (hasAngmom ? 3 : 0) + (hasErvel ? 1 : 0);
   }
 } // namespace
 
@@ -114,8 +215,33 @@ void
 DataFileParser::read(const std::string& filePath,
                      const AtomStyle atomStyle,
                      const AtomStyle atomStyle2,
-                     const AtomStyle atomStyle3)
+                     const AtomStyle atomStyle3,
+                     const int defaultTdpdSpeciesCount)
 {
+  std::vector<AtomStyle> styles;
+  styles.push_back(atomStyle);
+  if (atomStyle == AtomStyle::HYBRID) {
+    if (atomStyle2 != AtomStyle::NONE) {
+      styles.push_back(atomStyle2);
+    }
+    if (atomStyle3 != AtomStyle::NONE) {
+      styles.push_back(atomStyle3);
+    }
+  }
+  this->read(filePath, styles, defaultTdpdSpeciesCount);
+}
+
+void
+DataFileParser::read(const std::string& filePath,
+                     const std::vector<AtomStyle>& atomStyles,
+                     const int defaultTdpdSpeciesCount)
+{
+  if (defaultTdpdSpeciesCount <= 0) {
+    throw std::invalid_argument(
+      "Default tdpd species count must be positive, got " +
+      std::to_string(defaultTdpdSpeciesCount) + ".");
+  }
+
   if (!std::filesystem::exists(filePath)) {
     throw std::invalid_argument("Data file to read (" + filePath +
                                 ") does not exist.");
@@ -185,10 +311,14 @@ DataFileParser::read(const std::string& filePath,
   this->dihedralAngleVia2.reserve(nDihedralAnglesSz);
   this->dihedralAngleTo.reserve(nDihedralAnglesSz);
 
+  std::vector<AtomStyle> effectiveAtomStyles =
+    atomStyles.empty() ? std::vector<AtomStyle>{ AtomStyle::ANGLE }
+                       : atomStyles;
   std::vector<long int> pendingVelAtomIds;
   std::vector<double> pendingVx;
   std::vector<double> pendingVy;
   std::vector<double> pendingVz;
+  int pendingExtraVelCols = -1;
 
   while (hasPendingSection) {
     const std::string_view sectionName = cleanDataFileLine(rawLine);
@@ -207,30 +337,71 @@ DataFileParser::read(const std::string& filePath,
         this->readMass(cleaned);
       }
     } else if (sectionName == "Atoms") {
-      AtomStyle effStyle1 = atomStyle;
-      AtomStyle effStyle2 = atomStyle2;
-      AtomStyle effStyle3 = atomStyle3;
+      std::vector<AtomStyle> effStyles = effectiveAtomStyles;
+      int tdpdSpeciesCount = defaultTdpdSpeciesCount;
       const size_t hashPos = rawLine.find('#');
       if (hashPos != std::string::npos) {
+        std::string_view commentView =
+          std::string_view(rawLine).substr(hashPos + 1);
+        const size_t secondHashPos = commentView.find('#');
+        if (secondHashPos != std::string_view::npos) {
+          commentView = commentView.substr(0, secondHashPos);
+        }
         const std::vector<std::string_view> styleTokens =
-          pylimer_tools::utils::splitWhitespaceView(
-            std::string_view(rawLine).substr(hashPos + 1));
+          pylimer_tools::utils::splitWhitespaceView(commentView);
         if (!styleTokens.empty()) {
-          effStyle1 = pylimer_tools::utils::getAtomStyleFromString(
-            std::string(styleTokens[0]));
-          if (effStyle1 == AtomStyle::HYBRID) {
-            if (styleTokens.size() >= 2) {
-              effStyle2 = pylimer_tools::utils::getAtomStyleFromString(
-                std::string(styleTokens[1]));
+          const AtomStyle headerPrimaryStyle =
+            pylimer_tools::utils::getAtomStyleFromString(styleTokens[0]);
+          if (headerPrimaryStyle == AtomStyle::HYBRID) {
+            if (styleTokens.size() == 1) {
+              // "Atoms # hybrid" without sub-styles listed in the comment:
+              // preserve caller-supplied hybrid sub-styles if available.
+              if (effStyles.empty() || effStyles[0] != AtomStyle::HYBRID) {
+                effStyles = { AtomStyle::HYBRID };
+              }
+            } else {
+              effStyles.clear();
+              effStyles.push_back(AtomStyle::HYBRID);
+              AtomStyle lastSubStyle = AtomStyle::NONE;
+              for (size_t tokIdx = 1; tokIdx < styleTokens.size(); ++tokIdx) {
+                const std::string_view tok = styleTokens[tokIdx];
+                AtomStyle parsedStyle = AtomStyle::NONE;
+                if (pylimer_tools::utils::tryGetAtomStyleFromString(
+                      tok, parsedStyle)) {
+                  effStyles.push_back(parsedStyle);
+                  lastSubStyle = parsedStyle;
+                } else if (lastSubStyle == AtomStyle::TDPD) {
+                  tdpdSpeciesCount = parseTdpdSpeciesCount(tok);
+                  lastSubStyle = AtomStyle::NONE;
+                } else if (lastSubStyle == AtomStyle::TEMPLATE) {
+                  // "template <mol-ID>" takes exactly one argument
+                  lastSubStyle = AtomStyle::NONE;
+                } else if (lastSubStyle == AtomStyle::BODY) {
+                  // Skip body sub-style arguments (e.g., "body nparticle 2 2")
+                  // until the next recognized AtomStyle.
+                  continue;
+                } else {
+                  throw std::invalid_argument("Atom style " + std::string(tok) +
+                                              " not recognized");
+                }
+              }
             }
-            if (styleTokens.size() >= 3) {
-              effStyle3 = pylimer_tools::utils::getAtomStyleFromString(
-                std::string(styleTokens[2]));
+          } else {
+            effStyles = { headerPrimaryStyle };
+            if (headerPrimaryStyle == AtomStyle::TDPD &&
+                styleTokens.size() >= 2) {
+              tdpdSpeciesCount = parseTdpdSpeciesCount(styleTokens[1]);
+              if (styleTokens.size() > 2) {
+                throw std::invalid_argument("Unexpected trailing token '" +
+                                            std::string(styleTokens[2]) +
+                                            "' in Atoms header.");
+              }
             }
           }
         }
       }
-      this->readAtomsSection(file, effStyle1, effStyle2, effStyle3);
+      effectiveAtomStyles = effStyles;
+      this->readAtomsSection(file, effStyles, tdpdSpeciesCount);
     } else if (sectionName == "Bonds") {
       this->readBonds(file);
     } else if (sectionName == "Angles") {
@@ -238,8 +409,13 @@ DataFileParser::read(const std::string& filePath,
     } else if (sectionName == "Dihedrals") {
       this->readDihedralAngles(file);
     } else if (sectionName == "Velocities") {
-      this->readVelocities(
-        file, pendingVelAtomIds, pendingVx, pendingVy, pendingVz);
+      this->readVelocities(file,
+                           getExtraVelocityCols(effectiveAtomStyles),
+                           pendingVelAtomIds,
+                           pendingVx,
+                           pendingVy,
+                           pendingVz,
+                           pendingExtraVelCols);
     }
 
     if (!hasPendingSection) {
@@ -253,70 +429,103 @@ DataFileParser::read(const std::string& filePath,
     }
   }
 
-  RUNTIME_EXP_IFN(static_cast<int>(this->atomIds.size()) == this->nAtoms,
-                  "Data file ended too early. Not able to read any atoms.");
+  verifySectionCount(this->atomIds.size(), this->nAtoms, "atoms", "Atoms");
+  verifySectionCount(this->bondIds.size(), this->nBonds, "bonds", "Bonds");
+  verifySectionCount(this->angleIds.size(), this->nAngles, "angles", "Angles");
+  verifySectionCount(this->dihedralAngleIds.size(),
+                     this->nDihedralAngles,
+                     "dihedrals",
+                     "Dihedrals");
 
   if (!pendingVelAtomIds.empty()) {
-    this->finalizePendingVelocities(
-      pendingVelAtomIds, pendingVx, pendingVy, pendingVz);
+    this->finalizePendingVelocities(pendingVelAtomIds,
+                                    pendingVx,
+                                    pendingVy,
+                                    pendingVz,
+                                    pendingExtraVelCols,
+                                    getExtraVelocityCols(effectiveAtomStyles));
   }
 }
 
 void
 DataFileParser::readNs(const std::string_view line)
 {
-  const auto parseOneInt = [&line]() -> int {
-    const std::string lineStr(line);
-    const char* cursor = lineStr.c_str();
+  const auto parseOneInt =
+    [&line](const std::initializer_list<std::string_view> expected) -> int {
+    std::string_view cursor = line;
     int val = 0;
-    RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, val),
-                    "Failed to parse count in header line '" + lineStr + "'.");
+    RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, val) &&
+                      consumeExactTokens(cursor, expected),
+                    "Failed to parse count in header line '" +
+                      std::string(line) + "'.");
     return val;
   };
-  const auto parseTwoDoubles = [&line](double& lo, double& hi) {
-    const std::string lineStr(line);
-    const char* cursor = lineStr.c_str();
-    RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, lo) &&
-                      pylimer_tools::utils::parseNumericToken(cursor, hi),
-                    "Failed to parse box bounds in header line '" + lineStr +
-                      "'.");
-  };
+  const auto parseTwoDoubles =
+    [&line](double& lo,
+            double& hi,
+            const std::initializer_list<std::string_view> expected) {
+      std::string_view cursor = line;
+      RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, lo) &&
+                        pylimer_tools::utils::parseNumericToken(cursor, hi) &&
+                        consumeExactTokens(cursor, expected),
+                      "Failed to parse box bounds in header line '" +
+                        std::string(line) + "'.");
+      INVALIDARG_EXP_IFN(lo <= hi,
+                         "Invalid inverted box bounds in header line '" +
+                           std::string(line) + "'.");
+    };
 
   if (line.find("atoms") != std::string_view::npos) {
-    this->nAtoms = parseOneInt();
+    this->nAtoms = parseOneInt({ "atoms" });
   } else if (line.find("bonds") != std::string_view::npos) {
-    this->nBonds = parseOneInt();
+    this->nBonds = parseOneInt({ "bonds" });
   } else if (line.find("angles") != std::string_view::npos) {
-    this->nAngles = parseOneInt();
+    this->nAngles = parseOneInt({ "angles" });
   } else if (line.find("dihedrals") != std::string_view::npos) {
-    this->nDihedralAngles = parseOneInt();
+    this->nDihedralAngles = parseOneInt({ "dihedrals" });
   } else if (line.find("atom types") != std::string_view::npos) {
-    this->nAtomTypes = parseOneInt();
+    this->nAtomTypes = parseOneInt({ "atom", "types" });
   } else if (line.find("bond types") != std::string_view::npos) {
-    this->nBondTypes = parseOneInt();
+    this->nBondTypes = parseOneInt({ "bond", "types" });
   } else if (line.find("angle types") != std::string_view::npos) {
-    this->nAngleTypes = parseOneInt();
+    this->nAngleTypes = parseOneInt({ "angle", "types" });
   } else if (line.find("dihedral types") != std::string_view::npos) {
-    this->nDihedralAngleTypes = parseOneInt();
+    this->nDihedralAngleTypes = parseOneInt({ "dihedral", "types" });
   } else if (line.find("xlo xhi") != std::string_view::npos) {
-    parseTwoDoubles(this->xLo, this->xHi);
+    parseTwoDoubles(this->xLo, this->xHi, { "xlo", "xhi" });
   } else if (line.find("ylo yhi") != std::string_view::npos) {
-    parseTwoDoubles(this->yLo, this->yHi);
+    parseTwoDoubles(this->yLo, this->yHi, { "ylo", "yhi" });
   } else if (line.find("zlo zhi") != std::string_view::npos) {
-    parseTwoDoubles(this->zLo, this->zHi);
+    parseTwoDoubles(this->zLo, this->zHi, { "zlo", "zhi" });
+  } else if (line.find("xy xz yz") != std::string_view::npos) {
+    std::string_view cursor = line;
+    double xy = 0.0;
+    double xz = 0.0;
+    double yz = 0.0;
+    RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, xy) &&
+                      pylimer_tools::utils::parseNumericToken(cursor, xz) &&
+                      pylimer_tools::utils::parseNumericToken(cursor, yz) &&
+                      consumeExactTokens(cursor, { "xy", "xz", "yz" }),
+                    "Failed to parse triclinic tilt factors in header line '" +
+                      std::string(line) + "'.");
+    if (xy != 0.0 || xz != 0.0 || yz != 0.0) {
+      throw std::invalid_argument(
+        "Non-zero triclinic tilt factors (xy=" + std::to_string(xy) +
+        ", xz=" + std::to_string(xz) + ", yz=" + std::to_string(yz) +
+        ") are not supported in DataFileParser.");
+    }
   }
 }
 
 void
 DataFileParser::readMass(const std::string_view line)
 {
-  const std::string lineStr(line);
-  const char* cursor = lineStr.c_str();
+  std::string_view cursor = line;
   int key = 0;
   double massVal = 0.0;
   if (!pylimer_tools::utils::parseNumericToken(cursor, key) ||
       !pylimer_tools::utils::parseNumericToken(cursor, massVal) ||
-      hasRemainingTokens(cursor)) {
+      pylimer_tools::utils::hasRemainingTokens(cursor)) {
     throw std::runtime_error(
       "Incorrect nr of fields tokenized when reading masses");
   }
@@ -554,173 +763,146 @@ DataFileParser::getAtomStyleDescriptor(const AtomStyle style)
   }
 }
 
+DataFileParser::AtomFieldDescriptor
+DataFileParser::buildHybridAtomStyleDescriptor(
+  const std::vector<AtomStyle>& subStyles)
+{
+  using FT = AtomFieldDescriptor::FieldType;
+
+  std::vector<AtomStyle> effectiveSubStyles;
+  effectiveSubStyles.reserve(subStyles.size());
+  for (const AtomStyle subStyle : subStyles) {
+    if (subStyle == AtomStyle::NONE) {
+      continue;
+    }
+    if (subStyle == AtomStyle::HYBRID) {
+      throw std::invalid_argument("Nested hybrid atom styles are not allowed.");
+    }
+    effectiveSubStyles.push_back(subStyle);
+  }
+
+  if (effectiveSubStyles.empty()) {
+    throw std::invalid_argument(
+      "Hybrid atom style requires at least one sub-style.");
+  }
+
+  std::vector<FT> fields = { FT::ATOM_ID, FT::ATOM_TYPE, FT::X, FT::Y, FT::Z };
+
+  const auto isBaseOrImageField = [](const FT f) -> bool {
+    return f == FT::ATOM_ID || f == FT::ATOM_TYPE || f == FT::X || f == FT::Y ||
+           f == FT::Z || f == FT::NX || f == FT::NY || f == FT::NZ;
+  };
+
+  for (const AtomStyle subStyle : effectiveSubStyles) {
+    const AtomFieldDescriptor& subDesc = getAtomStyleDescriptor(subStyle);
+    for (const FT field : subDesc.fields) {
+      if (isBaseOrImageField(field)) {
+        continue;
+      }
+      if (std::find(fields.begin(), fields.end(), field) == fields.end()) {
+        fields.push_back(field);
+      }
+    }
+  }
+
+  fields.push_back(FT::NX);
+  fields.push_back(FT::NY);
+  fields.push_back(FT::NZ);
+
+  return AtomFieldDescriptor(std::move(fields));
+}
+
 void
 DataFileParser::readAtomsSection(std::ifstream& file,
-                                 const AtomStyle atomStyle,
-                                 const AtomStyle atomStyle2,
-                                 const AtomStyle atomStyle3)
+                                 const std::vector<AtomStyle>& atomStyles,
+                                 const int tdpdSpeciesCount)
 {
   if (this->nAtoms <= 0) {
     return;
   }
 
-  if (atomStyle == AtomStyle::HYBRID) {
-    this->readSectionLines(
-      file,
-      this->nAtoms,
-      "atoms",
-      [this, atomStyle2, atomStyle3](const std::string& l) {
-        this->readAtomHybrid(l, atomStyle2, atomStyle3);
-      });
-    return;
+  if (atomStyles.empty()) {
+    throw std::invalid_argument("At least one atom style must be specified.");
   }
 
-  const AtomFieldDescriptor& descriptor = getAtomStyleDescriptor(atomStyle);
+  const AtomStyle primaryStyle = atomStyles[0];
+  std::optional<AtomFieldDescriptor> hybridDescriptor;
+  const AtomFieldDescriptor* descriptorPtr = nullptr;
+  if (primaryStyle == AtomStyle::HYBRID) {
+    const std::vector<AtomStyle> subStyles(atomStyles.begin() + 1,
+                                           atomStyles.end());
+    hybridDescriptor.emplace(buildHybridAtomStyleDescriptor(subStyles));
+    descriptorPtr = &(*hybridDescriptor);
+  } else {
+    descriptorPtr = &getAtomStyleDescriptor(primaryStyle);
+  }
+
+  const AtomFieldDescriptor& descriptor = *descriptorPtr;
   using FT = AtomFieldDescriptor::FieldType;
 
-  const auto getExtraFieldKey = [](const FT fieldType) -> const char* {
-    switch (fieldType) {
-      case FT::ATOM_ID:
-      case FT::MOLECULE_ID:
-      case FT::ATOM_TYPE:
-      case FT::X:
-      case FT::Y:
-      case FT::Z:
-      case FT::NX:
-      case FT::NY:
-      case FT::NZ:
-        return nullptr;
-      case FT::ATOM_CHARGE:
-        return "charge";
-      case FT::MUX:
-        return "mux";
-      case FT::MUY:
-        return "muy";
-      case FT::MUZ:
-        return "muz";
-      case FT::ATOM_EDPD:
-        return "edpd";
-      case FT::THETA:
-        return "theta";
-      case FT::RHO:
-        return "rho";
-      case FT::DIAMETER:
-        return "diameter";
-      case FT::DENSITY:
-        return "density";
-      case FT::EDPD_TEMP:
-        return "edpd_temp";
-      case FT::EDPD_CV:
-        return "edpd_cv";
-      case FT::ESPH:
-        return "esph";
-      case FT::CV:
-        return "cv";
-      case FT::ENERGY:
-        return "energy";
-      case FT::BODYFLAG:
-        return "bodyflag";
-      case FT::ELLIPSOIDFLAG:
-        return "ellipsoidflag";
-      case FT::LINEFLAG:
-        return "lineflag";
-      case FT::TRIANGLEFLAG:
-        return "triangleflag";
-      case FT::STATUS:
-        return "status";
-      case FT::KRADIUS:
-        return "kradius";
-      case FT::CRADIUS:
-        return "cradius";
-      case FT::ERADIUS:
-        return "eradius";
-      case FT::MASS:
-        return "mass";
-      case FT::VOLUME:
-        return "volume";
-      case FT::X0:
-        return "x0";
-      case FT::Y0:
-        return "y0";
-      case FT::Z0:
-        return "z0";
-      case FT::SPX:
-        return "spx";
-      case FT::SPY:
-        return "spy";
-      case FT::SPZ:
-        return "spz";
-      case FT::SP:
-        return "sp";
-      case FT::ESPIN:
-        return "espin";
-      case FT::AREA:
-        return "area";
-      case FT::ED:
-        return "ed";
-      case FT::EM:
-        return "em";
-      case FT::EPSILON:
-        return "epsilon";
-      case FT::CURVATURE:
-        return "curvature";
-      case FT::TEMPLATE_INDEX:
-        return "template_index";
-      case FT::TEMPLATE_ATOM:
-        return "template_atom";
-      case FT::ETAG:
-        return "etag";
-      case FT::CS_RE:
-        return "cs_re";
-      case FT::CS_IM:
-        return "cs_im";
-      case FT::CC1:
-        return "cc1";
-      case FT::CC2:
-        return "cc2";
-      default:
-        throw std::invalid_argument(
-          "Unknown field type in AtomFieldDescriptor: " +
-          std::to_string(static_cast<int>(fieldType)));
-    }
+  struct ColumnPlan
+  {
+    FT type;
+    std::vector<double>* extraVec = nullptr;
   };
 
   const size_t nAtomsSz = static_cast<size_t>(this->nAtoms);
-  const size_t numFields = descriptor.fields.size();
-  std::vector<std::vector<double>*> extraFieldVecs(numFields, nullptr);
-  for (size_t f = 0; f < numFields; ++f) {
-    const char* key = getExtraFieldKey(descriptor.fields[f]);
+  std::vector<ColumnPlan> columns;
+  columns.reserve(descriptor.fields.size());
+  for (const FT fieldType : descriptor.fields) {
+    if (fieldType == FT::CC1) {
+      const int nSpecies = std::max(1, tdpdSpeciesCount);
+      for (int s = 1; s <= nSpecies; ++s) {
+        std::vector<double>& vec =
+          this->additionalAtomData["cc" + std::to_string(s)];
+        vec.reserve(nAtomsSz);
+        columns.push_back(ColumnPlan{ FT::CC1, &vec });
+      }
+      continue;
+    }
+    if (fieldType == FT::CC2) {
+      continue;
+    }
+    const char* key = AtomFieldDescriptor::getExtraFieldKey(fieldType);
     if (key != nullptr) {
       std::vector<double>& vec = this->additionalAtomData[key];
       vec.reserve(nAtomsSz);
-      extraFieldVecs[f] = &vec;
+      columns.push_back(ColumnPlan{ fieldType, &vec });
+    } else {
+      columns.push_back(ColumnPlan{ fieldType, nullptr });
     }
   }
 
+  const size_t numFields = columns.size();
   const int minRequiredFields = static_cast<int>(numFields) - 3;
   const int fullRequiredFields = static_cast<int>(numFields);
 
   this->readSectionLines(
     file, this->nAtoms, "atoms", [&](const std::string& line) {
-      const char* cursor = line.c_str();
+      const char* cursor = line.data();
+      const char* const lineEnd = cursor + line.size();
       int resFound = 0;
 
       for (size_t f = 0; f < numFields; ++f) {
-        if (extraFieldVecs[f] != nullptr) {
+        if (columns[f].extraVec != nullptr) {
           double val = 0.0;
-          if (!pylimer_tools::utils::parseNumericToken(cursor, val)) {
+          if (!pylimer_tools::utils::parseNumericToken(
+                cursor,
+                lineEnd,
+                val,
+                pylimer_tools::utils::FloatParsePolicy::ALLOW_NAN)) {
             break;
           }
-          extraFieldVecs[f]->push_back(val);
+          columns[f].extraVec->push_back(val);
           ++resFound;
           continue;
         }
 
         bool ok = false;
-        switch (descriptor.fields[f]) {
+        switch (columns[f].type) {
           case FT::ATOM_ID: {
             long int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomIds.push_back(val);
             }
@@ -728,7 +910,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::MOLECULE_ID: {
             int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->moleculeIds.push_back(val);
             }
@@ -736,7 +918,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::ATOM_TYPE: {
             int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomTypes.push_back(val);
             }
@@ -744,7 +926,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::X: {
             double val = 0.0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomX.push_back(val);
             }
@@ -752,7 +934,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::Y: {
             double val = 0.0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomY.push_back(val);
             }
@@ -760,7 +942,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::Z: {
             double val = 0.0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomZ.push_back(val);
             }
@@ -768,7 +950,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::NX: {
             int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomNx.push_back(val);
             }
@@ -776,7 +958,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::NY: {
             int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomNy.push_back(val);
             }
@@ -784,7 +966,7 @@ DataFileParser::readAtomsSection(std::ifstream& file,
           }
           case FT::NZ: {
             int val = 0;
-            ok = pylimer_tools::utils::parseNumericToken(cursor, val);
+            ok = pylimer_tools::utils::parseNumericToken(cursor, lineEnd, val);
             if (ok) {
               this->atomNz.push_back(val);
             }
@@ -799,9 +981,11 @@ DataFileParser::readAtomsSection(std::ifstream& file,
         ++resFound;
       }
 
+      const std::string_view remaining(cursor,
+                                       static_cast<size_t>(lineEnd - cursor));
       RUNTIME_EXP_IFN(
         (resFound == minRequiredFields || resFound == fullRequiredFields) &&
-          !hasRemainingTokens(cursor),
+          !pylimer_tools::utils::hasRemainingTokens(remaining),
         "Invalid atom format in line '" + line + "': parsed " +
           std::to_string(resFound) + " fields.");
 
@@ -816,60 +1000,6 @@ DataFileParser::readAtomsSection(std::ifstream& file,
         this->moleculeIds.push_back(0);
       }
     });
-}
-
-void
-DataFileParser::readAtomHybrid(const std::string& line,
-                               const AtomStyle style1,
-                               const AtomStyle style2)
-{
-  const bool validBondEdpd =
-    (style1 == AtomStyle::BOND && style2 == AtomStyle::EDPD) ||
-    (style1 == AtomStyle::EDPD && style2 == AtomStyle::BOND);
-  if (!validBondEdpd) {
-    throw std::runtime_error(
-      "This combination is not implemented for hybrid atom style");
-  }
-
-  const char* cursor = line.c_str();
-  long int atomId = 0;
-  int atomType = 0;
-  int moleculeId = 0;
-  double x = 0.0, y = 0.0, z = 0.0;
-  double edpdTemp = 0.0, edpd = 0.0;
-  const bool baseOk =
-    pylimer_tools::utils::parseNumericToken(cursor, atomId) &&
-    pylimer_tools::utils::parseNumericToken(cursor, atomType) &&
-    pylimer_tools::utils::parseNumericToken(cursor, x) &&
-    pylimer_tools::utils::parseNumericToken(cursor, y) &&
-    pylimer_tools::utils::parseNumericToken(cursor, z) &&
-    pylimer_tools::utils::parseNumericToken(cursor, moleculeId) &&
-    pylimer_tools::utils::parseNumericToken(cursor, edpdTemp) &&
-    pylimer_tools::utils::parseNumericToken(cursor, edpd);
-  RUNTIME_EXP_IFN(baseOk, "Did not find enough data in line '" + line + "'.");
-
-  int nx = 0, ny = 0, nz = 0;
-  if (hasRemainingTokens(cursor)) {
-    const bool imgOk = pylimer_tools::utils::parseNumericToken(cursor, nx) &&
-                       pylimer_tools::utils::parseNumericToken(cursor, ny) &&
-                       pylimer_tools::utils::parseNumericToken(cursor, nz) &&
-                       !hasRemainingTokens(cursor);
-    RUNTIME_EXP_IFN(imgOk,
-                    "Invalid trailing image flags in hybrid atom line '" +
-                      line + "'.");
-  }
-
-  this->atomIds.push_back(atomId);
-  this->moleculeIds.push_back(moleculeId);
-  this->atomTypes.push_back(atomType);
-  this->atomX.push_back(x);
-  this->atomY.push_back(y);
-  this->atomZ.push_back(z);
-  this->additionalAtomData["edpd_temp"].push_back(edpdTemp);
-  this->additionalAtomData["edpd"].push_back(edpd);
-  this->atomNx.push_back(nx);
-  this->atomNy.push_back(ny);
-  this->atomNz.push_back(nz);
 }
 
 template<typename ParseFn>
@@ -912,14 +1042,17 @@ DataFileParser::readBonds(std::ifstream& file)
 void
 DataFileParser::readBond(const std::string& line)
 {
-  const char* cursor = line.c_str();
+  const char* cursor = line.data();
+  const char* const lineEnd = cursor + line.size();
   long int bondId = 0, newBondFrom = 0, newBondTo = 0;
   int bondType = 0;
   const bool ok =
-    pylimer_tools::utils::parseNumericToken(cursor, bondId) &&
-    pylimer_tools::utils::parseNumericToken(cursor, bondType) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newBondFrom) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newBondTo);
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, bondId) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, bondType) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newBondFrom) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newBondTo) &&
+    !pylimer_tools::utils::hasRemainingTokens(
+      std::string_view(cursor, static_cast<size_t>(lineEnd - cursor)));
   RUNTIME_EXP_IFN(ok, "Invalid bond line '" + line + "'.");
   this->bondIds.push_back(bondId);
   this->bondTypes.push_back(bondType);
@@ -939,15 +1072,18 @@ DataFileParser::readAngles(std::ifstream& file)
 void
 DataFileParser::readAngle(const std::string& line)
 {
-  const char* cursor = line.c_str();
+  const char* cursor = line.data();
+  const char* const lineEnd = cursor + line.size();
   long int newAngleId = 0, newAngleFrom = 0, newAngleVia = 0, newAngleTo = 0;
   int newAngleType = 0;
   const bool ok =
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleId) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleType) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleFrom) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleVia) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleTo);
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleId) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleType) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleFrom) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleVia) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleTo) &&
+    !pylimer_tools::utils::hasRemainingTokens(
+      std::string_view(cursor, static_cast<size_t>(lineEnd - cursor)));
   RUNTIME_EXP_IFN(ok, "Invalid angle line '" + line + "'.");
 
   this->angleIds.push_back(newAngleId);
@@ -970,17 +1106,20 @@ DataFileParser::readDihedralAngles(std::ifstream& file)
 void
 DataFileParser::readDihedralAngle(const std::string& line)
 {
-  const char* cursor = line.c_str();
+  const char* cursor = line.data();
+  const char* const lineEnd = cursor + line.size();
   long int newAngleId = 0, newAngleFrom = 0, newAngleVia1 = 0, newAngleVia2 = 0,
            newAngleTo = 0;
   int newAngleType = 0;
   const bool ok =
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleId) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleType) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleFrom) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleVia1) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleVia2) &&
-    pylimer_tools::utils::parseNumericToken(cursor, newAngleTo);
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleId) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleType) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleFrom) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleVia1) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleVia2) &&
+    pylimer_tools::utils::parseNumericToken(cursor, lineEnd, newAngleTo) &&
+    !pylimer_tools::utils::hasRemainingTokens(
+      std::string_view(cursor, static_cast<size_t>(lineEnd - cursor)));
   RUNTIME_EXP_IFN(ok, "Invalid dihedral angle line '" + line + "'.");
 
   this->dihedralAngleIds.push_back(newAngleId);
@@ -993,10 +1132,12 @@ DataFileParser::readDihedralAngle(const std::string& line)
 
 void
 DataFileParser::readVelocities(std::ifstream& file,
+                               const int extraVelocityCols,
                                std::vector<long int>& pendingVelAtomIds,
                                std::vector<double>& pendingVx,
                                std::vector<double>& pendingVy,
-                               std::vector<double>& pendingVz)
+                               std::vector<double>& pendingVz,
+                               int& pendingExtraVelCols)
 {
   if (this->nAtoms <= 0) {
     return;
@@ -1005,30 +1146,81 @@ DataFileParser::readVelocities(std::ifstream& file,
   const size_t nAtomsSz = static_cast<size_t>(this->nAtoms);
   const bool atomsAlreadyRead = (this->atomIds.size() == nAtomsSz);
 
-  const auto parseVelocityLine = [](const std::string& line,
-                                    long int& atomId,
-                                    double& vx,
-                                    double& vy,
-                                    double& vz) {
-    const char* cursor = line.c_str();
-    const bool ok = pylimer_tools::utils::parseNumericToken(cursor, atomId) &&
-                    pylimer_tools::utils::parseNumericToken(cursor, vx) &&
-                    pylimer_tools::utils::parseNumericToken(cursor, vy) &&
-                    pylimer_tools::utils::parseNumericToken(cursor, vz);
+  const auto parseVelocityLine = [extraVelocityCols,
+                                  atomsAlreadyRead](const std::string& line,
+                                                    long int& atomId,
+                                                    double& vx,
+                                                    double& vy,
+                                                    double& vz,
+                                                    int& lineExtraCols) {
+    const char* cursor = line.data();
+    const char* const lineEnd = cursor + line.size();
+    bool ok =
+      pylimer_tools::utils::parseNumericToken(cursor, lineEnd, atomId) &&
+      pylimer_tools::utils::parseNumericToken(cursor, lineEnd, vx) &&
+      pylimer_tools::utils::parseNumericToken(cursor, lineEnd, vy) &&
+      pylimer_tools::utils::parseNumericToken(cursor, lineEnd, vz);
+    lineExtraCols = 0;
+    if (ok) {
+      if (atomsAlreadyRead) {
+        if (extraVelocityCols > 0 &&
+            pylimer_tools::utils::hasRemainingTokens(std::string_view(
+              cursor, static_cast<size_t>(lineEnd - cursor)))) {
+          double ignoredExtra = 0.0;
+          for (int c = 0; c < extraVelocityCols && ok; ++c) {
+            ok = pylimer_tools::utils::parseNumericToken(
+              cursor, lineEnd, ignoredExtra);
+            if (ok) {
+              ++lineExtraCols;
+            }
+          }
+        }
+      } else {
+        // Atoms section has not been read yet (so Atoms # <style> may still
+        // refine the expected extra velocity column count). Parse any extra
+        // numeric columns now and validate the count in
+        // finalizePendingVelocities.
+        double ignoredExtra = 0.0;
+        while (pylimer_tools::utils::hasRemainingTokens(
+          std::string_view(cursor, static_cast<size_t>(lineEnd - cursor)))) {
+          if (!pylimer_tools::utils::parseNumericToken(
+                cursor, lineEnd, ignoredExtra)) {
+            ok = false;
+            break;
+          }
+          ++lineExtraCols;
+        }
+      }
+    }
+    ok = ok && !pylimer_tools::utils::hasRemainingTokens(std::string_view(
+                 cursor, static_cast<size_t>(lineEnd - cursor)));
     RUNTIME_EXP_IFN(ok, "Invalid velocity line '" + line + "'.");
   };
 
   if (!atomsAlreadyRead) {
+    pendingVelAtomIds.clear();
+    pendingVx.clear();
+    pendingVy.clear();
+    pendingVz.clear();
     pendingVelAtomIds.reserve(nAtomsSz);
     pendingVx.reserve(nAtomsSz);
     pendingVy.reserve(nAtomsSz);
     pendingVz.reserve(nAtomsSz);
+    pendingExtraVelCols = -1;
 
     this->readSectionLines(
       file, this->nAtoms, "velocities", [&](const std::string& line) {
         long int atomId = 0;
         double vx = 0.0, vy = 0.0, vz = 0.0;
-        parseVelocityLine(line, atomId, vx, vy, vz);
+        int lineExtraCols = 0;
+        parseVelocityLine(line, atomId, vx, vy, vz, lineExtraCols);
+        if (pendingExtraVelCols < 0) {
+          pendingExtraVelCols = lineExtraCols;
+        } else {
+          RUNTIME_EXP_IFN(lineExtraCols == pendingExtraVelCols,
+                          "Inconsistent velocity column count in line '" +
+                            line + "'.");
+        }
         pendingVelAtomIds.push_back(atomId);
         pendingVx.push_back(vx);
         pendingVy.push_back(vy);
@@ -1049,7 +1241,8 @@ DataFileParser::readVelocities(std::ifstream& file,
     file, this->nAtoms, "velocities", [&](const std::string& line) {
       long int atomId = 0;
       double vx = 0.0, vy = 0.0, vz = 0.0;
-      parseVelocityLine(line, atomId, vx, vy, vz);
+      int lineExtraCols = 0;
+      parseVelocityLine(line, atomId, vx, vy, vz, lineExtraCols);
 
       if (inOrder && atomId == this->atomIds[i]) {
         orderedVx[i] = vx;
@@ -1067,7 +1260,8 @@ DataFileParser::readVelocities(std::ifstream& file,
             seen[k] = 1;
           }
         }
-        const auto it = atomIdToIdx.find(atomId);
+        const std::unordered_map<long int, size_t>::const_iterator it =
+          atomIdToIdx.find(atomId);
         RUNTIME_EXP_IFN(it != atomIdToIdx.end(),
                         "Velocity entry references unknown atom ID " +
                           std::to_string(atomId) + ".");
@@ -1098,11 +1292,21 @@ DataFileParser::finalizePendingVelocities(
   const std::vector<long int>& pendingVelAtomIds,
   const std::vector<double>& pendingVx,
   const std::vector<double>& pendingVy,
-  const std::vector<double>& pendingVz)
+  const std::vector<double>& pendingVz,
+  const int pendingExtraVelCols,
+  const int expectedExtraVelCols)
 {
   const size_t nAtomsSz = this->atomIds.size();
   RUNTIME_EXP_IFN(pendingVelAtomIds.size() == nAtomsSz,
                   "Mismatch between velocity count and atom count.");
+  RUNTIME_EXP_IFN(
+    pendingExtraVelCols <= 0 || pendingExtraVelCols == expectedExtraVelCols,
+    "Invalid velocity column count (" +
+      std::to_string(4 + pendingExtraVelCols) + ") for atom style (expected 4" +
+      (expectedExtraVelCols > 0
+         ? (" or " + std::to_string(4 + expectedExtraVelCols))
+         : std::string()) +
+      ").");
 
   std::unordered_map<long int, size_t> atomIdToIdx;
   atomIdToIdx.reserve(nAtomsSz);
@@ -1114,7 +1318,8 @@ DataFileParser::finalizePendingVelocities(
   std::vector<double> orderedVy(nAtomsSz, 0.0);
   std::vector<double> orderedVz(nAtomsSz, 0.0);
   for (size_t i = 0; i < nAtomsSz; ++i) {
-    const auto it = atomIdToIdx.find(this->atomIds[i]);
+    const std::unordered_map<long int, size_t>::const_iterator it =
+      atomIdToIdx.find(this->atomIds[i]);
     RUNTIME_EXP_IFN(it != atomIdToIdx.end(),
                     "Missing velocity entry for atom ID " +
                       std::to_string(this->atomIds[i]) + ".");

@@ -3,12 +3,10 @@
 #include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <cmath>
-#include <filesystem>
 #include <iostream>
-#include <map>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace pe = pylimer_tools::entities;
@@ -20,99 +18,55 @@ runBenchmarkWithConfig(const double neighbourBinSize = 1.0,
                        const double density = 3.,
                        const double scatter = 5.)
 {
-  double boxLen = 12.5;
-  pe::Box box = pe::Box(boxLen, boxLen, boxLen);
-  int numAtoms = density * box.getVolume();
-  std::uniform_real_distribution<double> dist(0, boxLen);
-  std::random_device rd;
-  std::mt19937 gen = std::mt19937(rd());
-  // setup the neighbour list
-  Eigen::VectorXd coordinates =
-    Eigen::VectorXd::Random(3 * numAtoms) * boxLen * scatter;
-  // random [?] access atom list
-  // std::cout << "Coordinates set up" << std::endl;
+  const double boxLen = 12.5;
+  const pe::Box box = pe::Box(boxLen, boxLen, boxLen);
+  const int numAtoms = static_cast<int>(density * box.getVolume());
+  std::mt19937 gen(42);
+  std::vector<Eigen::VectorXd> stepCoordinates;
+  stepCoordinates.reserve(50);
+  for (int step = 0; step < 50; ++step) {
+    stepCoordinates.push_back(Eigen::VectorXd::Random(3 * numAtoms) * boxLen *
+                              scatter);
+  }
   std::vector<size_t> ids;
   ids.reserve(static_cast<size_t>(numAtoms));
   for (int i = 0; i < numAtoms; ++i) {
     ids.push_back(static_cast<size_t>(i));
   }
-  // std::cout << "Ids set up" << std::endl;
   std::shuffle(ids.begin(), ids.end(), gen);
-  // std::cout << "Ids shuffled" << std::endl;
 
-  // actually benchmark
-  // char benchmarkName[75];
-  // int nchar = sprintf(benchmarkName,
-  //                     "EigenNeighList_con_%lf_query_%lf_rho_%lf_s_%lf",
-  //                     neighbourBinSize,
-  //                     cutoff,
-  //                     density,
-  //                     scatter);
-  std::string benchmarkName =
+  const std::string benchmarkName =
     "EigenNeighList_con_" + std::to_string(neighbourBinSize) + "_scal_" +
     std::to_string(scalingFactor) + "_query_" + std::to_string(cutoff) +
     "_rho_" + std::to_string(density) + "_s_" + std::to_string(scatter);
   BENCHMARK(benchmarkName.c_str())
   {
-    // std::cout << "Setting up Neighlist" << std::endl;
-    pe::EigenNeighbourList neighbourlist =
-      pe::EigenNeighbourList(coordinates, box, neighbourBinSize, scalingFactor);
-    // std::cout << "Neighlist set up" << std::endl;
+    pe::EigenNeighbourList neighbourlist = pe::EigenNeighbourList(
+      stepCoordinates[0], box, neighbourBinSize, scalingFactor);
 
     double meanNrOfNeighs = 0.0;
-    // pre-allocate the neighbor indices array
     Eigen::ArrayXi neighbors = Eigen::ArrayXi(static_cast<int>(
       numAtoms * (std::ceil((3.1 * cutoff) * (3.1 * cutoff) * (3.1 * cutoff)) /
                   box.getVolume())));
     for (int step = 0; step < 50; ++step) {
-      // std::cout << "Step " << step << std::endl;
-      Eigen::Vector3d pairdistance;
-      for (size_t i : ids) {
-        int numNeighbors = neighbourlist.getHigherIndicesWithinCutoff(
-          neighbors, coordinates, i, cutoff);
-        // int numNeighbors = neighbourlist.getIndicesCloseToCoordinates(
-        //   neighbors,
-        //   coordinates.segment(3 * i, 3),
-        //   cutoff,
-        //   expectDefaultCutoff);
-        int actualNumNeighs = 0;
-        // pair forces
-        for (Eigen::Index neigh_idx = 0; neigh_idx < numNeighbors;
-             ++neigh_idx) {
-          const Eigen::Index j = neighbors[neigh_idx];
-          pairdistance =
-            coordinates.segment(3 * static_cast<Eigen::Index>(i), 3) -
-            coordinates.segment(3 * j, 3);
-          box.handlePBC(pairdistance);
-          const double rNorm = pairdistance.norm();
-          if (rNorm >= cutoff || rNorm < 1e-12) {
-            continue;
-          }
-
-          actualNumNeighs += 1;
-        }
+      const Eigen::VectorXd& coords =
+        stepCoordinates[static_cast<size_t>(step)];
+      neighbourlist.resetCoordinates(coords);
+      for (const size_t i : ids) {
+        const int numNeighbors = neighbourlist.getHigherIndicesWithinCutoff(
+          neighbors, coords, static_cast<int>(i), cutoff);
         meanNrOfNeighs +=
-          static_cast<double>(actualNumNeighs) / static_cast<double>(numAtoms);
+          static_cast<double>(numNeighbors) / static_cast<double>(numAtoms);
       }
-      coordinates = Eigen::VectorXd::Random(numAtoms * 3) * boxLen * scatter;
-      neighbourlist.resetCoordinates(coordinates);
     }
     return meanNrOfNeighs;
   };
 }
 
 TEST_CASE("Eigen Neighbourlist Benchmark",
-          "[benchmark][EigenNeighbourList][long]")
+          "[!benchmark][EigenNeighbourList][long]")
 {
   std::cout << "Running test \"Eigen Neighbourlist Benchmark\"" << std::endl;
-  // for (double outerCutoff = 0.5; outerCutoff <= 2.5; outerCutoff += 0.5) {
-  //   for (double innerCutoff = 0.5 * outerCutoff; innerCutoff <= 2 *
-  //   outerCutoff;
-  //        innerCutoff +=
-  //        0.2 * 1.5 * outerCutoff) { // 5 iterations per outer cut-off
-  //     runBenchmarkWithConfig(innerCutoff, outerCutoff, 3., 5.);
-  //   }
-  // }
   runBenchmarkWithConfig(1.0, 1.0, 1.0, 3.0, 2.5);
   runBenchmarkWithConfig(1.0, 1.0, 2.0, 3.0, 2.5);
   runBenchmarkWithConfig(1.0, 1.0, 3.0, 3.0, 2.5);

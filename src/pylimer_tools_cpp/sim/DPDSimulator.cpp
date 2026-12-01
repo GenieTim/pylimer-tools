@@ -9,6 +9,26 @@
 
 namespace pylimer_tools::sim::dpd {
 
+namespace {
+  int computeNeighborBufferCap(const int numAtoms,
+                               const double cutoff,
+                               const double volume)
+  {
+    if (numAtoms <= 0) {
+      return 64;
+    }
+    const double safeVol = volume > 0.0 ? volume : 1.0;
+    const double cellVol =
+      std::ceil((3.1 * cutoff) * (3.1 * cutoff) * (3.1 * cutoff));
+    const double rawEst = static_cast<double>(numAtoms) * (cellVol / safeVol);
+    const double maxCap = static_cast<double>(std::max(64, numAtoms));
+    if (!std::isfinite(rawEst) || rawEst >= maxCap) {
+      return std::max(64, numAtoms);
+    }
+    return std::max(64, static_cast<int>(rawEst));
+  }
+} // namespace
+
 DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
                            const int crossLinkerType,
                            const int slipspringBondType,
@@ -17,10 +37,6 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
                            const bool assumeBoxLargeEnough)
   : box(u.getBox())
   , universe(u)
-  , neighbourlist(
-      pylimer_tools::entities::EigenNeighbourList(Eigen::VectorXd(0),
-                                                  this->box,
-                                                  1.0))
 {
   INVALIDARG_EXP_IFN(!is2D, "2D simulations are not supported yet.");
   this->is2D = is2D;
@@ -72,13 +88,11 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
     }
   }
 
-  this->neighbourlist =
-    pylimer_tools::entities::EigenNeighbourList(coordinates, this->box, 1.0);
+  this->neighbourlist.initialize(this->coordinates, this->box, 1.0);
   this->numAtoms = static_cast<int>(this->coordinates.size() / 3);
   this->idxFunctionalities = Eigen::ArrayXi::Zero(this->numAtoms);
   this->atomTypes = u.getPropertyValues<int>("type");
   this->atomIds = u.getPropertyValues<long int>("id");
-  this->maxBondLen = 0.45 * this->box.getL().maxCoeff();
   this->crossLinkerType = crossLinkerType;
   this->slipspringBondType = slipspringBondType;
 
@@ -170,103 +184,105 @@ DPDSimulator::runSimulation(const long int nSteps,
                             const std::function<bool()>& shouldInterrupt,
                             const std::function<void()>& cleanupInterrupt)
 {
+  INVALIDARG_EXP_IFN(nSteps >= 0,
+                     "Number of simulation steps must be non-negative.");
   bool wasInterrupted = false;
 
   const double halfDt = 0.5 * this->dt;
   const double lambdaDt = this->lambda * this->dt;
   double temperature = this->computeTemperature(this->currentVelocities);
 
-  this->prepareAllOutputs();
-
   pylimer_tools::utils::PerformanceTimer timer =
-    pylimer_tools::utils::PerformanceTimer<
-      DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS>();
+    pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+      DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>();
   timer.registerSections(DPDPerformanceSectionNames);
 
   const pylimer_tools::entities::Box originalBox = this->box;
 
-  // start iterating over the steps to take
-  long int step = 0;
-  for (; step < nSteps; ++step) {
-    if (withMC && ((step % this->nStepsDPD) == 0)) {
-      const double mcKbT =
-        temperature > 0.0 ? temperature : this->getTargetKbT();
-      this->numShifts = 0;
-      timer.section(DPDPerformanceSections::RELOCATION);
-      this->numRelocations = this->relocateSlipSprings(mcKbT);
-      timer.section(DPDPerformanceSections::SHIFT);
-      for (int i = 0; i < this->nStepsMC; ++i) {
-        this->numShifts += this->shiftSlipSprings(mcKbT);
+  {
+    ScopedOutputSession outputSession(*this);
+
+    // start iterating over the steps to take
+    long int step = 0;
+    for (; step < nSteps; ++step) {
+      if (withMC && ((step % this->nStepsDPD) == 0)) {
+        const double mcKbT =
+          temperature > 0.0 ? temperature : this->getTargetKbT();
+        this->numShifts = 0;
+        timer.section(sectionIdx(DPDPerformanceSections::RELOCATION));
+        this->numRelocations = this->relocateSlipSprings(mcKbT);
+        timer.section(sectionIdx(DPDPerformanceSections::SHIFT));
+        for (int i = 0; i < this->nStepsMC; ++i) {
+          this->numShifts += this->shiftSlipSprings(mcKbT);
+        }
       }
-    }
-    // update coordinates & velocities
-    timer.section(DPDPerformanceSections::TIME_STEPPING);
-    this->currentVelocitiesPlus =
-      this->currentVelocities + halfDt * this->currentForces;
-    this->coordinates += dt * this->currentVelocitiesPlus;
-    this->neighbourlist.resetCoordinates(this->coordinates);
-    this->currentVelocities += lambdaDt * this->currentForces;
+      // update coordinates & velocities
+      timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
+      this->currentVelocitiesPlus =
+        this->currentVelocities + halfDt * this->currentForces;
+      this->coordinates += dt * this->currentVelocitiesPlus;
+      if (!this->doDeformation) {
+        this->neighbourlist.resetCoordinates(this->coordinates);
+      }
+      this->currentVelocities += lambdaDt * this->currentForces;
 
-    // deformation
-    if (this->doDeformation) {
-      // adjust box
-      pylimer_tools::entities::Box nextBox = originalBox.interpolate(
-        this->deformationTargetBox,
-        (1. + static_cast<double>(step)) / static_cast<double>(nSteps));
-      this->deformBoxImmediately(nextBox);
-    }
+      // deformation
+      if (this->doDeformation) {
+        // adjust box
+        pylimer_tools::entities::Box nextBox = originalBox.interpolate(
+          this->deformationTargetBox,
+          (1. + static_cast<double>(step)) / static_cast<double>(nSteps));
+        this->deformBoxImmediatelyImpl(nextBox, false);
+      }
 
-    // TODO: figure out, what the issue is, how the velocities
-    // should be synchronized for the pressure
-    // temperature = this->computeTemperature(velocities);
+      // re-compute the forces with these updated coordinates & velocities
+      timer.section(sectionIdx(DPDPerformanceSections::FORCES));
+      computeForces(this->currentForces,
+                    this->currentStressTensor,
+                    this->coordinates,
+                    this->currentVelocities,
+                    timer,
+                    this->dt,
+                    1.0);
 
-    // re-compute the forces with these updated coordinates & velocities
-    timer.section(DPDPerformanceSections::FORCES);
-    this->currentPressure = computeForces(this->currentForces,
-                                          this->currentStressTensor,
-                                          this->coordinates,
-                                          this->currentVelocities,
-                                          timer,
-                                          this->dt,
-                                          1.0);
+      // correct the velocities
+      timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
+      this->currentVelocities =
+        this->currentVelocitiesPlus + halfDt * this->currentForces;
+      temperature = this->computeTemperature(this->currentVelocities);
 
-    // correct the velocities
-    timer.section(DPDPerformanceSections::TIME_STEPPING);
-    this->currentVelocities =
-      this->currentVelocitiesPlus + halfDt * this->currentForces;
-    temperature = this->computeTemperature(this->currentVelocities);
+      // kinetic term of the stress/pressure
+      const double m_over_boxv = 1. / (this->box.getVolume());
+      const auto velMat = this->currentVelocities.reshaped(
+        3, static_cast<Eigen::Index>(this->numAtoms));
+      this->currentStressTensor.noalias() +=
+        m_over_boxv * (velMat * velMat.transpose());
 
-    // kinetic term of the stress/pressure
-    const double m_over_boxv = 1. / (this->box.getVolume());
-    const auto velMat = this->currentVelocities.reshaped(
-      3, static_cast<Eigen::Index>(this->numAtoms));
-    this->currentStressTensor.noalias() +=
-      m_over_boxv * (velMat * velMat.transpose());
+      // bond formation
+      if (this->bondsToForm > 0 && step % this->formBondsEvery == 0) {
+        timer.section(sectionIdx(DPDPerformanceSections::MODIFY));
+        this->attemptBondFormation();
+      }
 
-    // bond formation
-    if (this->bondsToForm > 0 && step % this->formBondsEvery == 0) {
-      timer.section(DPDPerformanceSections::MODIFY);
-      this->attemptBondFormation();
-    }
+      // output
+      timer.section(sectionIdx(DPDPerformanceSections::OUTPUT));
+      this->currentStep += 1;
+      this->currentTime += this->dt;
+      this->handleOutput(this->currentStep);
 
-    // output
-    timer.section(DPDPerformanceSections::OUTPUT);
-    this->currentStep += 1;
-    this->currentTime += this->dt;
-    this->handleOutput(this->currentStep);
-
-    // allow Ctrl+C etc., without locking too much
-    if (shouldInterrupt()) {
-      wasInterrupted = true;
-      break;
+      // allow Ctrl+C etc., without locking too much
+      if (shouldInterrupt()) {
+        wasInterrupted = true;
+        break;
+      }
     }
   }
 
-  // finish up
-  this->closeAllOutputs();
-
-  if (this->doDeformation) {
-    this->deformBoxImmediately(this->deformationTargetBox);
+  if (this->doDeformation && !wasInterrupted) {
+    // When nSteps > 0, step (nSteps - 1) already deformed to f = 1.0 and
+    // evaluated end-of-step forces; only refresh state when nSteps == 0 so
+    // Velocity-Verlet continuity and RNG state are preserved.
+    this->deformBoxImmediatelyImpl(this->deformationTargetBox, nSteps <= 0);
     this->doDeformation = false;
   }
 
@@ -286,15 +302,15 @@ void
 DPDSimulator::refreshCurrentState()
 {
   pylimer_tools::utils::PerformanceTimer timer =
-    pylimer_tools::utils::PerformanceTimer<
-      DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS>();
-  this->currentPressure = computeForces(this->currentForces,
-                                        this->currentStressTensor,
-                                        this->coordinates,
-                                        this->currentVelocities,
-                                        timer,
-                                        this->dt,
-                                        1.0);
+    pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+      DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>();
+  computeForces(this->currentForces,
+                this->currentStressTensor,
+                this->coordinates,
+                this->currentVelocities,
+                timer,
+                this->dt,
+                1.0);
   // kinetic term of the stress/pressure
   const double m_over_boxv = 1. / (this->box.getVolume());
   const auto velMat = this->currentVelocities.reshaped(
@@ -311,15 +327,17 @@ DPDSimulator::refreshCurrentState()
 void
 DPDSimulator::reseedRandomness(const std::string& seed)
 {
-  this->currentSeedString = seed;
-  // initialize the random number generator
-  if (seed == "") {
+  if (seed.empty()) {
     std::random_device rd;
-    this->e2 = std::mt19937(rd());
+    this->currentSeedString = "random_" + std::to_string(rd()) + "_" +
+                              std::to_string(rd()) + "_" +
+                              std::to_string(rd()) + "_" + std::to_string(rd());
   } else {
-    std::seed_seq seed2(seed.begin(), seed.end());
-    this->e2 = std::mt19937(seed2);
+    this->currentSeedString = seed;
   }
+  std::seed_seq seed2(this->currentSeedString.begin(),
+                      this->currentSeedString.end());
+  this->e2 = std::mt19937(seed2);
   this->initThreadRNGs();
 }
 
@@ -395,6 +413,74 @@ DPDSimulator::resetBondOffset(const int bondIdx)
     this->coordinates.segment(3 * this->bondPartnersA[bondIdx], 3));
 }
 
+int
+DPDSimulator::getMaxBondsForType(const int atomType) const
+{
+  const auto it = this->maxBondsPerType.find(atomType);
+  return it != this->maxBondsPerType.end() ? it->second : 0;
+}
+
+bool
+DPDSimulator::areCovalentlyBonded(const size_t atomA, const size_t atomB) const
+{
+  const size_t smaller =
+    this->bondsOfIndex[atomA].size() <= this->bondsOfIndex[atomB].size()
+      ? atomA
+      : atomB;
+  const size_t other = (smaller == atomA) ? atomB : atomA;
+  const int otherInt = static_cast<int>(other);
+  const size_t nCovBonds = static_cast<size_t>(this->numBonds);
+  for (const size_t bondIdx : this->bondsOfIndex[smaller]) {
+    if (bondIdx >= nCovBonds) {
+      break;
+    }
+    const Eigen::Index bondEigenIdx = static_cast<Eigen::Index>(bondIdx);
+    if (this->bondPartnersA[bondEigenIdx] == otherInt ||
+        this->bondPartnersB[bondEigenIdx] == otherInt) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void
+DPDSimulator::updateRelocationTargetStatus(const size_t atomIdx)
+{
+  const Eigen::Index atomEigen = static_cast<Eigen::Index>(atomIdx);
+  bool shouldBeTarget = false;
+  if (this->idxFunctionalities[atomEigen] < 2) {
+    shouldBeTarget = true;
+  } else if (this->allowRelocationInNetwork &&
+             this->atomTypes[atomIdx] != this->crossLinkerType &&
+             this->idxFunctionalities[atomEigen] == 2) {
+    shouldBeTarget = std::ranges::any_of(
+      this->bondsOfIndex[atomIdx], [&](const size_t bondIdx) {
+        if (bondIdx >= static_cast<size_t>(this->numBonds)) {
+          return false;
+        }
+        const Eigen::Index bondEigenIdx = static_cast<Eigen::Index>(bondIdx);
+        assert(this->bondPartnersA[bondEigenIdx] == atomEigen ||
+               this->bondPartnersB[bondEigenIdx] == atomEigen);
+        return this->atomTypes[static_cast<size_t>(
+                 this->bondPartnersA[bondEigenIdx])] == this->crossLinkerType ||
+               this->atomTypes[static_cast<size_t>(
+                 this->bondPartnersB[bondEigenIdx])] == this->crossLinkerType;
+      });
+  }
+
+  if (shouldBeTarget != this->isRelocationTarget[atomEigen]) {
+    this->isRelocationTarget[atomEigen] = shouldBeTarget;
+    if (shouldBeTarget) {
+      if (!pylimer_tools::utils::contains(this->chainEndIndices, atomIdx)) {
+        this->chainEndIndices.push_back(atomIdx);
+      }
+    } else {
+      pylimer_tools::utils::removeIfContained<size_t>(this->chainEndIndices,
+                                                      atomIdx);
+    }
+  }
+}
+
 /**
  * @brief Try to form as many bonds as we can
  *
@@ -402,26 +488,48 @@ DPDSimulator::resetBondOffset(const int bondIdx)
 void
 DPDSimulator::attemptBondFormation()
 {
+  if (this->bondsToForm <= 0 || this->numAtoms == 0) {
+    return;
+  }
   const double cutoff = this->bondFormationDistance;
-  int bondsFormed = 0;
-  // allocate possible neighbours
-  Eigen::ArrayXi neighbors = Eigen::ArrayXi(static_cast<int>(
-    this->numAtoms *
-    (std::ceil((3.1 * cutoff) * (3.1 * cutoff) * (3.1 * cutoff)) /
-     this->box.getVolume())));
-  std::vector<int> possibleCandidates;
-  // iterate atoms - we want to start from the crosslinkers
+  const double cutoffSq = cutoff * cutoff;
+  const int maxBondsFrom =
+    this->getMaxBondsForType(this->atomTypeBondFormationFrom);
+  const int maxBondsTo =
+    this->getMaxBondsForType(this->atomTypeBondFormationTo);
+
+  std::vector<size_t> eligibleFromAtoms;
+  eligibleFromAtoms.reserve(static_cast<size_t>(this->numAtoms));
   for (size_t atom_idx = 0; atom_idx < static_cast<size_t>(this->numAtoms);
        ++atom_idx) {
+    if (this->atomTypes[atom_idx] == this->atomTypeBondFormationFrom &&
+        this->idxFunctionalities[static_cast<Eigen::Index>(atom_idx)] <
+          maxBondsFrom) {
+      eligibleFromAtoms.push_back(atom_idx);
+    }
+  }
+  if (eligibleFromAtoms.empty()) {
+    return;
+  }
+  std::ranges::shuffle(eligibleFromAtoms, this->e2);
+
+  // allocate possible neighbours
+  Eigen::ArrayXi neighbors = Eigen::ArrayXi(
+    computeNeighborBufferCap(this->numAtoms, cutoff, this->box.getVolume()));
+  std::vector<int> possibleCandidates;
+  Eigen::ArrayXi pendingFunctionalities = this->idxFunctionalities;
+  std::unordered_map<size_t, std::vector<size_t>> pendingPartners;
+  std::vector<long int> fromIndices;
+  std::vector<long int> toIndices;
+  std::vector<int> bondTypesToAdd;
+  const int newBondType = this->slipspringBondType == 3 ? 4 : 3;
+
+  for (const size_t atom_idx : eligibleFromAtoms) {
     const Eigen::Index atomEigenIdx = static_cast<Eigen::Index>(atom_idx);
+    if (pendingFunctionalities[atomEigenIdx] >= maxBondsFrom) {
+      continue;
+    }
     possibleCandidates.clear();
-    if (this->atomTypes[atom_idx] != this->atomTypeBondFormationFrom) {
-      continue;
-    }
-    if (this->idxFunctionalities[atomEigenIdx] >=
-        this->maxBondsPerType[this->atomTypes[atom_idx]]) {
-      continue;
-    }
 
     // find neighbours
     const int numNeighbors = this->neighbourlist.getIndicesCloseToCoordinates(
@@ -430,38 +538,54 @@ DPDSimulator::attemptBondFormation()
       // loop neighbours to find applicable partner
       const size_t j = static_cast<size_t>(neighbors[neigh_idx]);
       const Eigen::Index jEigen = static_cast<Eigen::Index>(j);
+      if (atom_idx == j ||
+          this->atomTypes[j] != this->atomTypeBondFormationTo ||
+          pendingFunctionalities[jEigen] >= maxBondsTo) {
+        continue;
+      }
       Eigen::Vector3d vec = this->coordinates.segment(3 * atomEigenIdx, 3) -
                             this->coordinates.segment(3 * jEigen, 3);
       this->box.handlePBC(vec);
-      const double r2 = (vec).norm();
-      if (r2 <= cutoff && atom_idx != j &&
-          (this->idxFunctionalities[jEigen] <
-           this->maxBondsPerType[this->atomTypes[j]]) &&
-          (this->atomTypeBondFormationTo == this->atomTypes[j])) {
-        possibleCandidates.push_back(static_cast<int>(j));
+      if (vec.squaredNorm() > cutoffSq) {
+        continue;
       }
+      if (this->areCovalentlyBonded(atom_idx, j)) {
+        continue;
+      }
+      const auto pendingIt = pendingPartners.find(atom_idx);
+      if (pendingIt != pendingPartners.end() &&
+          pylimer_tools::utils::contains(pendingIt->second, j)) {
+        continue;
+      }
+      possibleCandidates.push_back(static_cast<int>(j));
     }
 
-    if (possibleCandidates.size() == 0) {
+    if (possibleCandidates.empty()) {
       continue;
     }
 
     // yay, we can form a bond
     // NOTE: currently, we build only 1
     std::ranges::shuffle(possibleCandidates, this->e2);
-    this->addBond(
-      static_cast<long int>(atom_idx),
-      possibleCandidates[0],
-      this->slipspringBondType == 3 ? 4 : 3); // TODO: decide on bond type
+    const size_t chosenPartner = static_cast<size_t>(possibleCandidates[0]);
+    fromIndices.push_back(static_cast<long int>(atom_idx));
+    toIndices.push_back(static_cast<long int>(chosenPartner));
+    bondTypesToAdd.push_back(newBondType);
+    pendingFunctionalities[atomEigenIdx] += 1;
+    pendingFunctionalities[static_cast<Eigen::Index>(chosenPartner)] += 1;
+    pendingPartners[atom_idx].push_back(chosenPartner);
+    pendingPartners[chosenPartner].push_back(atom_idx);
     this->bondsToForm -= 1;
-    bondsFormed += 1;
     if (this->bondsToForm <= 0) {
       break;
     }
   }
 
-  if (bondsFormed > 0) {
+  if (!fromIndices.empty()) {
+    this->addBonds(fromIndices, toIndices, bondTypesToAdd);
+#ifndef NDEBUG
     this->validateState();
+#endif
   }
 }
 
@@ -479,128 +603,151 @@ DPDSimulator::addBond(const long int fromIdx,
                       const long int toIdx,
                       const int bondType)
 {
-  // allocate space for the new bonds
-  this->bondPartnerCoordinatesA.conservativeResize(
-    this->bondPartnerCoordinatesA.size() + 3);
-  this->bondPartnerCoordinatesB.conservativeResize(
-    this->bondPartnerCoordinatesB.size() + 3);
-  this->bondPartnersA.conservativeResize(this->bondPartnersA.size() + 1);
-  this->bondPartnersB.conservativeResize(this->bondPartnersB.size() + 1);
-  this->bondTypes.conservativeResize(this->bondTypes.size() + 1);
-  this->bondBoxOffsets.conservativeResize(this->bondBoxOffsets.size() + 3);
-  this->bondDuplicationPenalty.conservativeResize(
-    this->bondDuplicationPenalty.size() + 3);
+  this->addBonds({ fromIdx }, { toIdx }, { bondType });
+}
+
+void
+DPDSimulator::addBonds(const std::vector<long int>& fromIndices,
+                       const std::vector<long int>& toIndices,
+                       const std::vector<int>& bondTypesToAdd)
+{
+  INVALIDARG_EXP_IFN(
+    fromIndices.size() == toIndices.size() &&
+      fromIndices.size() == bondTypesToAdd.size(),
+    "fromIndices, toIndices, and bondTypesToAdd must have the same size.");
+  if (fromIndices.empty()) {
+    return;
+  }
+  for (size_t bondIdx = 0; bondIdx < fromIndices.size(); ++bondIdx) {
+    INVALIDINDEX_EXP_IFN(fromIndices[bondIdx] >= 0 &&
+                           fromIndices[bondIdx] <
+                             static_cast<long int>(this->numAtoms),
+                         "Bond start atom index out of range.");
+    INVALIDINDEX_EXP_IFN(toIndices[bondIdx] >= 0 &&
+                           toIndices[bondIdx] <
+                             static_cast<long int>(this->numAtoms),
+                         "Bond end atom index out of range.");
+    INVALIDARG_EXP_IFN(fromIndices[bondIdx] != toIndices[bondIdx],
+                       "Self-loop bonds with oneself are not allowed.");
+  }
+
+  const int nNew = static_cast<int>(fromIndices.size());
+  const Eigen::Index oldTotal =
+    static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings);
+  const Eigen::Index newTotal = oldTotal + static_cast<Eigen::Index>(nNew);
+
+  // allocate space for the new bonds once
+  this->bondPartnerCoordinatesA.conservativeResize(3 * newTotal);
+  this->bondPartnerCoordinatesB.conservativeResize(3 * newTotal);
+  this->bondPartnersA.conservativeResize(newTotal);
+  this->bondPartnersB.conservativeResize(newTotal);
+  this->bondTypes.conservativeResize(newTotal);
+  this->bondBoxOffsets.conservativeResize(3 * newTotal);
+  this->bondDuplicationPenalty.conservativeResize(3 * newTotal);
   assert(this->bondPartnersA.size() == this->bondPartnersB.size());
   assert(this->bondPartnersA.size() == this->bondTypes.size());
-  assert(this->bondPartnersA.size() ==
-         this->numBonds + this->numSlipSprings + 1);
+  assert(this->bondPartnersA.size() == newTotal);
 
-  // move the data to make space (to keep slip-springs at the end of the
-  // thing)
-  const int newBondIdx = this->numBonds;
-  for (int i = this->numBonds + this->numSlipSprings; i >= this->numBonds;
+  // move slip-springs to the end to make space for the new covalent bonds
+  for (int i = static_cast<int>(newTotal) - 1; i >= this->numBonds + nNew;
        --i) {
-    this->bondPartnersA[i] = this->bondPartnersA[i - 1];
-    this->bondPartnersB[i] = this->bondPartnersB[i - 1];
-    this->bondTypes[i] = this->bondTypes[i - 1];
+    const int src = i - nNew;
+    this->bondPartnersA[i] = this->bondPartnersA[src];
+    this->bondPartnersB[i] = this->bondPartnersB[src];
+    this->bondTypes[i] = this->bondTypes[src];
 
     for (int dir = 0; dir < 3; ++dir) {
       this->bondPartnerCoordinatesA[i * 3 + dir] =
-        this->bondPartnerCoordinatesA[(i - 1) * 3 + dir];
+        this->bondPartnerCoordinatesA[src * 3 + dir];
       this->bondPartnerCoordinatesB[i * 3 + dir] =
-        this->bondPartnerCoordinatesB[(i - 1) * 3 + dir];
-      this->bondBoxOffsets[i * 3 + dir] =
-        this->bondBoxOffsets[(i - 1) * 3 + dir];
+        this->bondPartnerCoordinatesB[src * 3 + dir];
+      this->bondBoxOffsets[i * 3 + dir] = this->bondBoxOffsets[src * 3 + dir];
       this->bondDuplicationPenalty[i * 3 + dir] =
-        this->bondDuplicationPenalty[(i - 1) * 3 + dir];
+        this->bondDuplicationPenalty[src * 3 + dir];
     }
   }
 
-  // also update all other references to the slip-springs
-  for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
-    for (size_t j = 0; j < this->bondsOfIndex[i].size(); ++j) {
-      if (this->bondsOfIndex[i][j] >= static_cast<size_t>(newBondIdx)) {
-        this->bondsOfIndex[i][j] += 1;
+  // update all references to shifted slip-springs once
+  if (this->numSlipSprings > 0) {
+    const size_t oldNumBondsU = static_cast<size_t>(this->numBonds);
+    const size_t shiftU = static_cast<size_t>(nNew);
+    for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+      for (size_t j = 0; j < this->bondsOfIndex[i].size(); ++j) {
+        if (this->bondsOfIndex[i][j] >= oldNumBondsU) {
+          this->bondsOfIndex[i][j] += shiftU;
+        }
       }
     }
   }
 
-  // actually register the new bond
-  this->bondTypes[newBondIdx] = bondType;
-  this->bondPartnersA[newBondIdx] = static_cast<int>(fromIdx);
-  this->bondPartnersB[newBondIdx] = static_cast<int>(toIdx);
-  for (Eigen::Index i = 0; i < 3; ++i) {
-    this->bondPartnerCoordinatesA[3 * newBondIdx + i] =
-      3 * static_cast<int>(fromIdx) + static_cast<int>(i);
-    this->bondPartnerCoordinatesB[3 * newBondIdx + i] =
-      3 * static_cast<int>(toIdx) + static_cast<int>(i);
+  std::unordered_set<size_t> affectedAtoms;
+  affectedAtoms.reserve(2 * fromIndices.size());
+
+  for (int b = 0; b < nNew; ++b) {
+    const int newBondIdx = this->numBonds + b;
+    const long int fromIdx = fromIndices[static_cast<size_t>(b)];
+    const long int toIdx = toIndices[static_cast<size_t>(b)];
+    const int bondType = bondTypesToAdd[static_cast<size_t>(b)];
+
+    this->bondTypes[newBondIdx] = bondType;
+    this->bondPartnersA[newBondIdx] = static_cast<int>(fromIdx);
+    this->bondPartnersB[newBondIdx] = static_cast<int>(toIdx);
+    this->bondDuplicationPenalty.segment(3 * newBondIdx, 3).setConstant(1.0);
+    for (Eigen::Index dir = 0; dir < 3; ++dir) {
+      this->bondPartnerCoordinatesA[3 * newBondIdx + dir] =
+        3 * static_cast<int>(fromIdx) + static_cast<int>(dir);
+      this->bondPartnerCoordinatesB[3 * newBondIdx + dir] =
+        3 * static_cast<int>(toIdx) + static_cast<int>(dir);
+    }
+    const size_t fromIdxU = static_cast<size_t>(fromIdx);
+    const size_t toIdxU = static_cast<size_t>(toIdx);
+    pylimer_tools::utils::addToSorted<size_t>(this->bondsOfIndex[fromIdxU],
+                                              static_cast<size_t>(newBondIdx));
+    pylimer_tools::utils::addToSorted<size_t>(this->bondsOfIndex[toIdxU],
+                                              static_cast<size_t>(newBondIdx));
+
+    this->resetBondOffset(newBondIdx);
+    this->idxFunctionalities[fromIdx] += 1;
+    this->idxFunctionalities[toIdx] += 1;
+    affectedAtoms.insert(fromIdxU);
+    affectedAtoms.insert(toIdxU);
   }
-  const size_t fromIdxU = static_cast<size_t>(fromIdx);
-  const size_t toIdxU = static_cast<size_t>(toIdx);
-  pylimer_tools::utils::addToSorted<size_t>(this->bondsOfIndex[fromIdxU],
-                                            static_cast<size_t>(newBondIdx));
-  pylimer_tools::utils::addToSorted<size_t>(this->bondsOfIndex[toIdxU],
-                                            static_cast<size_t>(newBondIdx));
 
-  this->resetBondOffset(newBondIdx);
-  this->resetBondDuplicationPenalty(fromIdxU);
-  this->resetBondDuplicationPenalty(toIdxU);
+  this->numBonds += nNew;
 
-  // count the new bonds
-  this->numBonds += 1;
-  this->idxFunctionalities[fromIdx] += 1;
-  this->idxFunctionalities[toIdx] += 1;
-  // also adjust chain end indices
-  if (!this->allowRelocationInNetwork) {
-    this->isRelocationTarget[fromIdx] = (this->idxFunctionalities[fromIdx] < 2);
-    this->isRelocationTarget[toIdx] = (this->idxFunctionalities[toIdx] < 2);
-    // remove the atoms from chain ends, if they were in there
-    if (!this->isRelocationTarget[fromIdx]) {
-      pylimer_tools::utils::removeIfContained<size_t>(this->chainEndIndices,
-                                                      fromIdxU);
-    }
-    if (!this->isRelocationTarget[toIdx]) {
-      pylimer_tools::utils::removeIfContained<size_t>(this->chainEndIndices,
-                                                      toIdxU);
-    }
+  for (const size_t atomIdx : affectedAtoms) {
+    this->resetBondDuplicationPenalty(atomIdx);
+    this->updateRelocationTargetStatus(atomIdx);
   }
 
 #ifndef NDEBUG
-  // std::cout << "Added bond " << newBondIdx << " between " << fromIdx
-  //           << " and " << toIdx << ". Checking state..." << std::endl;
   this->validateState();
-  // std::cout << "Added bond " << newBondIdx << ". State checked."
-  //           << std::endl;
 #endif
 }
 
 void
 DPDSimulator::deformBoxImmediately(const pylimer_tools::entities::Box& newBox)
 {
+  this->deformBoxImmediatelyImpl(newBox, true);
+}
+
+void
+DPDSimulator::deformBoxImmediatelyImpl(
+  const pylimer_tools::entities::Box& newBox,
+  const bool refreshState)
+{
   const pylimer_tools::entities::Box previousBox = this->box;
-  // rescale box offsets
   this->box = newBox;
   assert(newBox == this->box);
-  const Eigen::Array3d scalingFactor = newBox.getL() / previousBox.getL();
-  const Eigen::Index nBondsTotal =
-    static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings);
-  const Eigen::Index nAtomsIdx = static_cast<Eigen::Index>(this->numAtoms);
-  this->bondBoxOffsets.reshaped(3, nBondsTotal).array().colwise() *=
-    scalingFactor;
-  this->coordinates.reshaped(3, nAtomsIdx).array().colwise() *= scalingFactor;
-  this->currentVelocities.reshaped(3, nAtomsIdx).array().colwise() *=
-    scalingFactor;
-  this->currentVelocitiesPlus.reshaped(3, nAtomsIdx).array().colwise() *=
-    scalingFactor;
-  this->currentForces.reshaped(3, nAtomsIdx).array().colwise() *= scalingFactor;
+  previousBox.adjustCoordinatesTo(this->bondBoxOffsets, newBox);
+  previousBox.adjustCoordinatesTo(this->coordinates, newBox);
 
-  // reset neighbour-list.
-  // *maybe* it would be faster to implement a way to adjust the box, but
-  // yeah...
-  this->neighbourlist = pylimer_tools::entities::EigenNeighbourList(
-    this->coordinates,
-    this->box,
-    1.0); //.resetCoordinates(this->coordinates);
+  // reset neighbour-list in-place to reuse buffer capacities
+  this->neighbourlist.initialize(this->coordinates, this->box, 1.0);
+
+  if (refreshState) {
+    this->refreshCurrentState();
+  }
 }
 
 /**
@@ -644,13 +791,15 @@ DPDSimulator::computeForces(
   Eigen::Matrix3d& stressTensor,
   const Eigen::VectorXd& coords,
   const Eigen::VectorXd& velocities,
-  pylimer_tools::utils::PerformanceTimer<
-    DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS>& timer,
+  pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+    DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>& timer,
   const double timeStep,
   const double cutoff)
 {
   // initialisation
-  assert(coordinates.size() == velocities.size());
+  INVALIDARG_EXP_IFN(cutoff > 0.0, "Cutoff must be positive.");
+  INVALIDARG_EXP_IFN(timeStep > 0.0, "Time step must be positive.");
+  assert(coords.size() == velocities.size());
   assert(forces.size() == coords.size());
   double pressure = 0.0;
   forces.setZero();
@@ -658,9 +807,7 @@ DPDSimulator::computeForces(
 
   // actual computation
   // (attractive) bond forces
-  // TODO: investigate whether we would be faster to just push the indices
-  // of the bonds to ignore
-  timer.section(DPDPerformanceSections::BOND_FORCE);
+  timer.section(sectionIdx(DPDPerformanceSections::BOND_FORCE));
   Eigen::VectorXd bondDistances =
     ((coords(this->bondPartnerCoordinatesB) -
       coords(this->bondPartnerCoordinatesA) + this->bondBoxOffsets)
@@ -695,13 +842,22 @@ DPDSimulator::computeForces(
     }
 #endif
   }
-  // assert(bondDistances.minCoeff() > -this->box.getL().maxCoeff());
-  // assert(bondDistances.maxCoeff() < this->box.getL().maxCoeff());
   forces(this->bondPartnerCoordinatesA) += this->k * bondDistances;
   forces(this->bondPartnerCoordinatesB) -= this->k * bondDistances;
 
-  // we use our own parallelization -> disable the one by Eigen
-  Eigen::setNbThreads(1);
+  // we use our own parallelization -> temporarily disable Eigen threading
+  struct EigenThreadGuard
+  {
+    int prevThreads;
+    EigenThreadGuard()
+      : prevThreads(Eigen::nbThreads())
+    {
+      Eigen::setNbThreads(1);
+    }
+    ~EigenThreadGuard() { Eigen::setNbThreads(this->prevThreads); }
+  };
+  const EigenThreadGuard eigenThreadGuard;
+
   // attractive force -> reduces pressure in the system
   assert(bondDistances.allFinite());
   pressure -= this->k * bondDistances.squaredNorm();
@@ -710,118 +866,153 @@ DPDSimulator::computeForces(
   stressTensor.noalias() -=
     this->k * (bondDistancesMat * bondDistancesMat.transpose());
 
-  timer.section(DPDPerformanceSections::PAIR_FORCE);
+  timer.section(sectionIdx(DPDPerformanceSections::PAIR_FORCE));
 
-  // actually loop the atoms
-#pragma omp parallel num_threads(this->getNumOmpThreads())
-  {
-#ifdef OPENMP_FOUND
-    const int tid = omp_get_thread_num();
-    const int numThreads = omp_get_num_threads();
-#else
-    const int tid = 0;
-    const int numThreads = 1;
-#endif
-    std::mt19937& localRng = (numThreads == 1 || this->threadRNGs.empty())
-                               ? this->e2
-                               : this->threadRNGs[static_cast<size_t>(tid)];
-    std::uniform_real_distribution<double> localDist =
-      this->uniform_rand_mean0std1;
-
-    const double sigmaOverSqrtDt = this->sigma / std::sqrt(timeStep);
-    // pre-allocate the neighbor indices array
-    Eigen::ArrayXi neighbors = Eigen::ArrayXi(static_cast<int>(
-      this->numAtoms *
-      (std::ceil((3.1 * cutoff) * (3.1 * cutoff) * (3.1 * cutoff)) /
-       this->box.getVolume())));
-    Eigen::Vector3d pairdistance;
-    Eigen::Vector3d pairdistanceNormed;
-    Eigen::Vector3d velocitydiff;
-    Eigen::Vector3d pairForce;
-    Eigen::Vector3d zeroOneTwo;
-    zeroOneTwo << 0, 1, 2;
-
-    // need to fix the schedule as with higher i, the workload gets much
-    // less
-#pragma omp for reduction(+ : forces, stressTensor, pressure)                  \
-  schedule(dynamic, 16)
-    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms - 1);
-         ++i) {
-      const int numNeighbors = this->neighbourlist.getHigherIndicesWithinCutoff(
-        neighbors, coords, static_cast<int>(i), cutoff);
-
-      // pair forces
-      // Eigen::ArrayXi neighbourCoordIndices =
-      // (neighbors.head(numNeighbors) * 3)
-      //            .replicate(1, 3)
-      //            .transpose()
-      //            .eval()
-      //            .reshaped(3 * numNeighbors, 1) +
-      //          zeroOneTwo.replicate(numNeighbors, 1);
-      // Eigen::VectorXd pairDistances =
-      //   coords.segment(3 * i, 3).replicate(numNeighbors, 1) -
-      //   coords(neighbourCoordIndices);
-      // this->box.handlePBC(pairDistances);
-      // Eigen::VectorXd rNorms = pairDistances.reshaped(numNeighbors,
-      // 3).rowwise().norm(); assert(rNorms.size() == numNeighbors);
-      // Eigen::VectorXd pairDistancesNormed = pairDistances /
-      // rNorms.replicate(1, 3).transpose().eval().reshaped(3*numNeighbors,
-      // 1); Eigen::VectorXd velocityDiffs = velocities.segment(3 * i,
-      // 3).replicate(numNeighbors, 1) - velocities(neighbourCoordIndices);
-
-      // pair forces
-      for (Eigen::Index neigh_idx = 0; neigh_idx < numNeighbors; ++neigh_idx) {
-        const Eigen::Index j = static_cast<Eigen::Index>(neighbors[neigh_idx]);
-        pairdistance = coords.segment<3>(3 * i) - coords.segment<3>(3 * j);
-        this->box.handlePBC(pairdistance);
-        // slight performance improvement, taking the square norm here
-        const double rNorm2 = pairdistance.squaredNorm();
-        if (rNorm2 == 0.) {
-          std::cerr << "WARNING: zero distance between atoms " << i << " and "
-                    << j << "." << std::endl;
-          continue;
+  if (this->numAtoms > 1) {
+    const int maxThreads = this->getNumOmpThreads();
+    const size_t maxThreadsU = static_cast<size_t>(maxThreads);
+    if (maxThreads > 1) {
+      if (this->threadRNGs.size() < maxThreadsU) {
+        this->initThreadRNGs();
+      }
+      if (this->threadLocalForces.size() < maxThreadsU) {
+        this->threadLocalForces.resize(maxThreadsU);
+      }
+      for (size_t t = 0; t < maxThreadsU; ++t) {
+        if (this->threadLocalForces[t].size() != forces.size()) {
+          this->threadLocalForces[t].resize(forces.size());
         }
+      }
+    }
+    if (this->threadLocalNeighbors.size() < maxThreadsU) {
+      this->threadLocalNeighbors.resize(maxThreadsU);
+    }
+    const int initialNeighborCap =
+      computeNeighborBufferCap(this->numAtoms, cutoff, this->box.getVolume());
+    for (size_t t = 0; t < maxThreadsU; ++t) {
+      if (this->threadLocalNeighbors[t].size() < initialNeighborCap) {
+        this->threadLocalNeighbors[t].resize(initialNeighborCap);
+      }
+    }
 
-        const double rNorm = std::sqrt(rNorm2);
-        const double one_minus_rnorm = 1. - rNorm;
-        const double one_minus_rnorm2 = (1. - rNorm) * (1. - rNorm);
-        pairdistanceNormed = pairdistance / rNorm;
+    const double invCutoff = 1.0 / cutoff;
 
-        // dissipative/drag force
-        velocitydiff =
-          velocities.segment<3>(3 * i) - velocities.segment<3>(3 * j);
-        const double rij_dot_vij = pairdistanceNormed.dot(velocitydiff);
-        const double gamma_weighted_rij_dot_vij =
-          this->gamma * one_minus_rnorm2 * rij_dot_vij;
+    // actually loop the atoms
+#pragma omp parallel num_threads(maxThreads)
+    {
+#ifdef OPENMP_FOUND
+      const int tid = omp_get_thread_num();
+      const int numThreads = omp_get_num_threads();
+#else
+      const int tid = 0;
+      const int numThreads = 1;
+#endif
+      std::mt19937& localRng = (numThreads == 1)
+                                 ? this->e2
+                                 : this->threadRNGs[static_cast<size_t>(tid)];
+      std::uniform_real_distribution<double> localDist =
+        this->uniform_rand_mean0std1;
 
-        // conservative repulsion force - dissipative/drag force
-        // TODO: check if we get fma here
-        double pairForceConst =
-          this->A * one_minus_rnorm - gamma_weighted_rij_dot_vij;
+      Eigen::VectorXd& localForces =
+        (numThreads == 1) ? forces
+                          : this->threadLocalForces[static_cast<size_t>(tid)];
+      if (numThreads > 1) {
+        localForces.setZero();
+      }
+      Eigen::Matrix3d localStress = Eigen::Matrix3d::Zero();
+      double localPressure = 0.0;
+      Eigen::ArrayXi& neighbors =
+        this->threadLocalNeighbors[static_cast<size_t>(tid)];
 
-        // random force
-        const double constant_rnd_prefix = one_minus_rnorm * sigmaOverSqrtDt;
-        const double random_val = localDist(localRng);
+      const double sigmaOverSqrtDt = this->sigma / std::sqrt(timeStep);
+      Eigen::Vector3d pairdistance;
+      Eigen::Vector3d pairdistanceNormed;
+      Eigen::Vector3d velocitydiff;
+      Eigen::Vector3d pairForce;
 
-        pairForceConst += constant_rnd_prefix * random_val;
+      // need to fix the schedule as with higher i, the workload gets much
+      // less
+#pragma omp for schedule(dynamic, 16)
+      for (Eigen::Index i = 0;
+           i < static_cast<Eigen::Index>(this->numAtoms - 1);
+           ++i) {
+        const int numNeighbors =
+          this->neighbourlist.getHigherIndicesWithinCutoff(
+            neighbors, coords, static_cast<int>(i), cutoff);
 
-        // back to 3D/Eigen Vector
-        pairForce = pairForceConst * pairdistanceNormed;
+        // pair forces
+        for (Eigen::Index neigh_idx = 0; neigh_idx < numNeighbors;
+             ++neigh_idx) {
+          const Eigen::Index j =
+            static_cast<Eigen::Index>(neighbors[neigh_idx]);
+          pairdistance = coords.segment<3>(3 * i) - coords.segment<3>(3 * j);
+          this->box.handlePBC(pairdistance);
+          // slight performance improvement, taking the square norm here
+          const double rNorm2 = pairdistance.squaredNorm();
+          if (rNorm2 == 0.) {
+            std::cerr << "WARNING: zero distance between atoms " << i << " and "
+                      << j << "." << std::endl;
+            continue;
+          }
 
-        // actually assign the new forces
-        forces.segment<3>(3 * i) += pairForce;
-        forces.segment<3>(3 * j) -= pairForce;
+          const double rNorm = std::sqrt(rNorm2);
+          if (rNorm >= cutoff) {
+            continue;
+          }
+          const double weightR = 1.0 - rNorm * invCutoff;
+          const double weightD = weightR * weightR;
+          pairdistanceNormed = pairdistance / rNorm;
 
-        // pressure update: repulsive force -> increases pressure
-        pressure += pairForce.dot(pairdistance);
-        assert(std::isfinite(pressure));
-        stressTensor.noalias() += pairForce * pairdistance.transpose();
+          // dissipative/drag force
+          velocitydiff =
+            velocities.segment<3>(3 * i) - velocities.segment<3>(3 * j);
+          const double rij_dot_vij = pairdistanceNormed.dot(velocitydiff);
+          const double gamma_weighted_rij_dot_vij =
+            this->gamma * weightD * rij_dot_vij;
+
+          // conservative repulsion force - dissipative/drag force
+          double pairForceConst =
+            this->A * weightR - gamma_weighted_rij_dot_vij;
+
+          // random force
+          const double constant_rnd_prefix = weightR * sigmaOverSqrtDt;
+          const double random_val = localDist(localRng);
+
+          pairForceConst += constant_rnd_prefix * random_val;
+
+          // back to 3D/Eigen Vector
+          pairForce = pairForceConst * pairdistanceNormed;
+
+          // actually assign the new forces
+          localForces.segment<3>(3 * i) += pairForce;
+          localForces.segment<3>(3 * j) -= pairForce;
+
+          // pressure update: repulsive force -> increases pressure
+          localPressure += pairForce.dot(pairdistance);
+          assert(std::isfinite(localPressure));
+          localStress.noalias() += pairForce * pairdistance.transpose();
+        }
+      }
+
+#pragma omp critical
+      {
+        stressTensor.noalias() += localStress;
+        pressure += localPressure;
+      }
+
+      if (numThreads > 1) {
+#pragma omp for schedule(static)
+        for (Eigen::Index c = 0; c < forces.size(); ++c) {
+          double sum = 0.0;
+          for (int t = 0; t < numThreads; ++t) {
+            sum += this->threadLocalForces[static_cast<size_t>(t)][c];
+          }
+          forces[c] += sum;
+        }
       }
     }
   }
 
-  // reset Eigen threads
-  // Eigen::setNbThreads(0);
   pressure /= (3. * this->box.getVolume());
   stressTensor /= this->box.getVolume();
 #ifndef NDEBUG
@@ -994,8 +1185,8 @@ DPDSimulator::createSlipSprings(const int num, const int bondType)
  * @param bondType
  */
 void
-DPDSimulator::addSlipSprings(std::vector<size_t>& partnerA,
-                             std::vector<size_t>& partnerB,
+DPDSimulator::addSlipSprings(const std::vector<size_t>& partnerA,
+                             const std::vector<size_t>& partnerB,
                              const int bondType)
 {
   INVALIDARG_EXP_IFN(partnerA.size() == partnerB.size(),
@@ -1018,10 +1209,10 @@ DPDSimulator::addSlipSprings(std::vector<size_t>& partnerA,
   this->bondDuplicationPenalty.conservativeResize(3 * (sizeBefore + numNew));
 
   this->bondPartnersA.segment(sizeBefore, numNew) =
-    Eigen::Map<Eigen::ArrayXst, Eigen::Unaligned>(partnerA.data(), numNew)
+    Eigen::Map<const Eigen::ArrayXst, Eigen::Unaligned>(partnerA.data(), numNew)
       .cast<int>();
   this->bondPartnersB.segment(sizeBefore, numNew) =
-    Eigen::Map<Eigen::ArrayXst, Eigen::Unaligned>(partnerB.data(), numNew)
+    Eigen::Map<const Eigen::ArrayXst, Eigen::Unaligned>(partnerB.data(), numNew)
       .cast<int>();
   this->bondTypes.segment(sizeBefore, numNew) = bondType;
 
@@ -1182,29 +1373,56 @@ DPDSimulator::shiftSlipSprings(const double kbT)
           }
         }
       }
-      std::ranges::shuffle(nonCrosslinkerIndices, this->e2);
-      bool relocated = false;
-      for (const size_t firstPartner : nonCrosslinkerIndices) {
-        const int numCandidates = this->collectSlipSpringPartnerCandidates(
-          firstPartner, neighbours, candidates);
-        if (numCandidates == 0) {
-          continue;
+      if (!nonCrosslinkerIndices.empty()) {
+        std::uniform_int_distribution<size_t> idxDist(
+          0, nonCrosslinkerIndices.size() - 1);
+        const auto tryRelocateAt = [&](const size_t firstPartner) -> bool {
+          const int numCandidates = this->collectSlipSpringPartnerCandidates(
+            firstPartner, neighbours, candidates);
+          if (numCandidates == 0) {
+            return false;
+          }
+          std::uniform_int_distribution<int> candidateDist(0,
+                                                           numCandidates - 1);
+          const size_t secondPartner =
+            candidates[static_cast<size_t>(candidateDist(this->e2))];
+          this->setSlipSpringPartners(
+            springIdx, firstPartner, secondPartner, nullptr);
+          RUNTIME_EXP_IFN(
+            this->computeBondLength(static_cast<int>(springIdx)) <=
+              this->highCutoff + 1e-10,
+            "By shifting, newly created bonds should not be too long.");
+          return true;
+        };
+
+        bool relocated = false;
+        constexpr size_t maxRandomProbes = 16;
+        for (size_t probe = 0; probe < maxRandomProbes; ++probe) {
+          if (tryRelocateAt(nonCrosslinkerIndices[idxDist(this->e2)])) {
+            relocated = true;
+            break;
+          }
         }
-        std::uniform_int_distribution<int> candidateDist(0, numCandidates - 1);
-        const size_t secondPartner =
-          candidates[static_cast<size_t>(candidateDist(this->e2))];
-        this->setSlipSpringPartners(
-          springIdx, firstPartner, secondPartner, nullptr);
-        RUNTIME_EXP_IFN(
-          this->computeBondLength(static_cast<int>(springIdx)) <=
-            this->highCutoff + 1e-10,
-          "By shifting, newly created bonds should not be too long.");
-        relocated = true;
-        break;
-      }
-      if (!relocated) {
-        // No eligible pair exists within (lowCutoff, highCutoff]: revert move
-        // so the slip-spring never remains as an invalid self-loop.
+        if (!relocated) {
+          const size_t startIdx = idxDist(this->e2);
+          for (size_t offset = 0; offset < nonCrosslinkerIndices.size();
+               ++offset) {
+            const size_t idx =
+              (startIdx + offset) % nonCrosslinkerIndices.size();
+            if (tryRelocateAt(nonCrosslinkerIndices[idx])) {
+              relocated = true;
+              break;
+            }
+          }
+        }
+        if (!relocated) {
+          // No eligible pair exists within (lowCutoff, highCutoff]: revert move
+          // so the slip-spring never remains as an invalid self-loop.
+          this->setSlipSpringPartners(
+            springIdx, prevPartnerA, prevPartnerB, &prevOffset);
+          springAccepts = 0;
+        }
+      } else {
         this->setSlipSpringPartners(
           springIdx, prevPartnerA, prevPartnerB, &prevOffset);
         springAccepts = 0;
@@ -1513,19 +1731,47 @@ DPDSimulator::getUniverse(const bool withSlipsprings) const
   ys.reserve(nAtomsU);
   std::vector<double> zs;
   zs.reserve(nAtomsU);
-  std::vector<int> zeros;
-  zeros.reserve(nAtomsU);
+  std::vector<int> nxs;
+  nxs.reserve(nAtomsU);
+  std::vector<int> nys;
+  nys.reserve(nAtomsU);
+  std::vector<int> nzs;
+  nzs.reserve(nAtomsU);
+  std::vector<double> vxs;
+  vxs.reserve(nAtomsU);
+  std::vector<double> vys;
+  vys.reserve(nAtomsU);
+  std::vector<double> vzs;
+  vzs.reserve(nAtomsU);
 
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms * 3);
        i += 3) {
-    xs.push_back(this->coordinates[i]);
-    ys.push_back(this->coordinates[i + 1]);
-    zs.push_back(this->coordinates[i + 2]);
-    zeros.push_back(0);
+    const double ux = this->coordinates[i];
+    const double uy = this->coordinates[i + 1];
+    const double uz = this->coordinates[i + 2];
+    double wx = 0.0;
+    double wy = 0.0;
+    double wz = 0.0;
+    int nx = 0;
+    int ny = 0;
+    int nz = 0;
+    this->box.wrapCoordinatesWithImageFlags(ux, uy, uz, wx, wy, wz, nx, ny, nz);
+    xs.push_back(wx);
+    ys.push_back(wy);
+    zs.push_back(wz);
+    nxs.push_back(nx);
+    nys.push_back(ny);
+    nzs.push_back(nz);
+    vxs.push_back(this->currentVelocities[i]);
+    vys.push_back(this->currentVelocities[i + 1]);
+    vzs.push_back(this->currentVelocities[i + 2]);
   }
 
+  const std::unordered_map<std::string, std::vector<double>> velocityData = {
+    { "vx", std::move(vxs) }, { "vy", std::move(vys) }, { "vz", std::move(vzs) }
+  };
   result.addAtoms(
-    this->atomIds, this->atomTypes, xs, ys, zs, zeros, zeros, zeros);
+    this->atomIds, this->atomTypes, xs, ys, zs, nxs, nys, nzs, velocityData);
 
   const size_t numBondsToAdd = static_cast<size_t>(
     withSlipsprings ? (this->numBonds + this->numSlipSprings) : this->numBonds);
@@ -1537,8 +1783,10 @@ DPDSimulator::getUniverse(const bool withSlipsprings) const
   newBondTypes.reserve(numBondsToAdd);
 
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(numBondsToAdd); ++i) {
-    bondTo.push_back(this->universe.getAtomIdByIdx(this->bondPartnersA[i]));
-    bondFrom.push_back(this->universe.getAtomIdByIdx(this->bondPartnersB[i]));
+    bondFrom.push_back(
+      this->atomIds[static_cast<size_t>(this->bondPartnersA[i])]);
+    bondTo.push_back(
+      this->atomIds[static_cast<size_t>(this->bondPartnersB[i])]);
     newBondTypes.push_back(this->bondTypes[i]);
   }
 
@@ -1548,9 +1796,8 @@ DPDSimulator::getUniverse(const bool withSlipsprings) const
 }
 
 void
-DPDSimulator::validateNeighbourlist(const double cutoff)
+DPDSimulator::validateNeighbourlist(const double cutoff) const
 {
-  // this->neighbourlist.resetCoordinates(this->coordinates);
   RUNTIME_EXP_IFN(this->neighbourlist.getNumBinnedCoordinates() ==
                     this->coordinates.size() / 3,
                   "Not all coordinates are represented.");
@@ -1558,10 +1805,8 @@ DPDSimulator::validateNeighbourlist(const double cutoff)
     this->neighbourlist.checkIfCoordinatesAreCurrent(this->coordinates),
     "Apparently, the neighbourlist's coordinates were not reset properly.");
   // pre-allocate the neighbor indices array
-  Eigen::ArrayXi neighbors = Eigen::ArrayXi(static_cast<int>(
-    this->numAtoms *
-    (std::ceil((3.1 * cutoff) * (3.1 * cutoff) * (3.1 * cutoff)) /
-     this->box.getVolume())));
+  Eigen::ArrayXi neighbors = Eigen::ArrayXi(
+    computeNeighborBufferCap(this->numAtoms, cutoff, this->box.getVolume()));
   std::vector<size_t> relevantNeighbors;
   std::vector<size_t> relevantPairs;
 
@@ -1675,7 +1920,7 @@ DPDSimulator::validateDebugState()
 }
 
 Eigen::VectorXd
-DPDSimulator::getBondLengths()
+DPDSimulator::getBondLengths() const
 {
   Eigen::VectorXd bondDistances =
     this->coordinates(this->bondPartnerCoordinatesB) -
@@ -1695,12 +1940,9 @@ DPDSimulator::getBondLengths()
 }
 
 Eigen::VectorXd
-DPDSimulator::getCoordinates()
+DPDSimulator::getCoordinates() const
 {
   assert(this->coordinates.size() == 3 * this->numAtoms);
-  // std::cout << "DPDSim returning " << this->coordinates.size() << "
-  // coordinates..."
-  //           << std::endl;
   return this->coordinates;
 }
 Eigen::VectorXd
@@ -1710,7 +1952,7 @@ DPDSimulator::getVelocities() const
 }
 
 double
-DPDSimulator::getTemperature()
+DPDSimulator::getTemperature() const
 {
   return this->computeTemperature(this->currentVelocities);
 }
@@ -1720,7 +1962,7 @@ DPDSimulator::getTemperature()
  *
  */
 void
-DPDSimulator::validateState()
+DPDSimulator::validateState() const
 {
   // atoms
   RUNTIME_EXP_IFN(this->coordinates.size() == 3 * this->numAtoms,
@@ -1901,7 +2143,7 @@ DPDSimulator::validateState()
       "Reverse-link is incorrect. Bond " + std::to_string(i) + " (of " +
         std::to_string(this->numBonds) +
         ") was not found in bonds of partner B, " +
-        std::to_string(this->bondPartnersA[i]) + ".");
+        std::to_string(this->bondPartnersB[i]) + ".");
     // the following check is incorrect, as crosslinkers may have
     // slip-springs for f < 2, and during crosslinking might have one while
     // being upgraded to f > 2

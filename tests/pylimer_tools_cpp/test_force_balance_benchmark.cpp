@@ -57,7 +57,7 @@ TEST_CASE("Force Balance Benchmarks",
   const std::chrono::microseconds duration_ref =
     std::chrono::duration_cast<std::chrono::microseconds>(end_ref - start_ref);
   std::cout << "Reference Time (SlipLink) to beat: "
-            << std::duration_to_string(duration_ref) << " " << std::endl;
+            << pu::duration_to_string(duration_ref) << " " << std::endl;
 
   for (const pcm::SLESolver solverChoice :
        pylimer_tools::sim::mehp::allSLESolvers) {
@@ -95,7 +95,7 @@ TEST_CASE("Force Balance Benchmarks",
 
     std::cout << "Solver (Linear): " << pcm::SLESolverNames[solverChoice]
               << " (" << solverChoice
-              << "), Time: " << std::duration_to_string(duration) << std::endl;
+              << "), Time: " << pu::duration_to_string(duration) << std::endl;
   }
 }
 
@@ -145,7 +145,7 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
   const std::chrono::microseconds duration_ref =
     std::chrono::duration_cast<std::chrono::microseconds>(end_ref - start_ref);
   std::cout << "Reference Time (SlipLink) to beat: "
-            << std::duration_to_string(duration_ref) << " " << std::endl;
+            << pu::duration_to_string(duration_ref) << " " << std::endl;
   CHECK(referenceForceBalancer.getNrOfActiveNodes(1e-1) == 0);
 
   for (const pcm::SLESolver solverChoice :
@@ -185,7 +185,7 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
 
     std::cout << "Solver (Linear): " << pcm::SLESolverNames[solverChoice]
               << " (" << solverChoice
-              << "), Time: " << std::duration_to_string(duration) << std::endl;
+              << "), Time: " << pu::duration_to_string(duration) << std::endl;
   }
 }
 
@@ -262,7 +262,7 @@ TEST_CASE("Temporary entanglement sampling benchmark",
                                                                 start_ref);
         std::cout << "Entanglements v1, " << (filtered ? "" : "un")
                   << "filtered, " << sameStrandCutoff << " same-strand cutoff: "
-                  << std::duration_to_string(duration_ref) << " " << std::endl;
+                  << pu::duration_to_string(duration_ref) << " " << std::endl;
         CHECK(entanglements.pairsOfAtoms.size() >=
               0.05 * universe.getNrOfAtoms());
         CHECK(entanglements.pairsOfAtoms.size() <=
@@ -289,7 +289,7 @@ TEST_CASE("Temporary entanglement sampling benchmark",
                                                                 start_v2);
         std::cout << "Entanglements v2, " << (filtered ? "" : "un")
                   << "filtered, " << sameStrandCutoff << " same-strand cutoff: "
-                  << std::duration_to_string(duration_v2) << " " << std::endl;
+                  << pu::duration_to_string(duration_v2) << " " << std::endl;
         CHECK(entanglements2.pairsOfAtoms.size() >=
               0.05 * universe.getNrOfAtoms());
         CHECK(entanglements2.pairsOfAtoms.size() <=

@@ -712,30 +712,46 @@ namespace {
 
   /**
    * @brief Periodic 3D spatial grid storing strand indices in all cells
-   *        overlapped by each strand's padded AABB.
+   *        overlapped by each strand's padded AABB using flat 2-pass CSR
+   *        storage and shear-aware coordinate mapping.
    *
-   * Eliminates global max-radius sensitivity and small-box 1x1x1 bucket
-   * collapse: a point query only inspects the single cell containing the point.
+   * Eliminates global max-radius sensitivity, inner-vector heap fragmentation,
+   * and small-box 1x1x1 bucket collapse: a point query only inspects the single
+   * cell containing the point.
    */
   class StrandSpatialGrid
   {
   public:
+    struct CellSlice
+    {
+      const size_t* ptr = nullptr;
+      size_t count = 0;
+      [[nodiscard]] const size_t* begin() const noexcept { return ptr; }
+      [[nodiscard]] const size_t* end() const noexcept { return ptr + count; }
+    };
+
     StrandSpatialGrid(const pylimer_tools::entities::Box& box,
                       const double targetCellSize,
                       const size_t nStrands)
       : boxLow_(box.getLowX(), box.getLowY(), box.getLowZ())
       , boxL_(box.getL())
+      , sheared_(box.isSheared())
+      , shearDir_(box.getShearDirection())
+      , shearMag_(box.getShearMagnitude())
     {
       const double safeCellSize = std::max(1e-3, targetCellSize);
       for (int d = 0; d < 3; ++d) {
-        nCells_[d] = std::max<size_t>(
-          1, static_cast<size_t>(std::floor(boxL_[d] / safeCellSize)));
+        const double ratio = boxL_[d] / safeCellSize;
+        nCells_[d] = (std::isfinite(ratio) && ratio >= 1.0)
+                       ? static_cast<size_t>(std::floor(ratio))
+                       : 1;
       }
-      const size_t totalCells = nCells_[0] * nCells_[1] * nCells_[2];
       const size_t maxCells = std::max<size_t>(4096, 8 * nStrands);
-      if (totalCells > maxCells) {
-        const double scale = std::cbrt(static_cast<double>(totalCells) /
-                                       static_cast<double>(maxCells));
+      const double prodD = static_cast<double>(nCells_[0]) *
+                           static_cast<double>(nCells_[1]) *
+                           static_cast<double>(nCells_[2]);
+      if (prodD > static_cast<double>(maxCells)) {
+        const double scale = std::cbrt(prodD / static_cast<double>(maxCells));
         for (int d = 0; d < 3; ++d) {
           nCells_[d] =
             std::max<size_t>(1,
@@ -746,7 +762,8 @@ namespace {
       for (int d = 0; d < 3; ++d) {
         cellWidth_[d] = boxL_[d] / static_cast<double>(nCells_[d]);
       }
-      cells_.resize(nCells_[0] * nCells_[1] * nCells_[2]);
+      totalCells_ = nCells_[0] * nCells_[1] * nCells_[2];
+      cellOffsets_.assign(totalCells_ + 1, 0);
     }
 
     void insertAABB(const size_t strandIdx,
@@ -754,14 +771,27 @@ namespace {
                     const Eigen::Vector3d& halfExtents,
                     const double pad)
     {
-      const Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
+      Eigen::Vector3d unshearedCenter = unshear(center);
+      Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
+      if (sheared_) {
+        const int nextDir = (shearDir_ + 1) % 3;
+        effHalf[shearDir_] += std::abs(shearMag_) * effHalf[nextDir];
+      }
+
       long int lo[3];
       long int hi[3];
       for (int d = 0; d < 3; ++d) {
-        const double minRel = center[d] - effHalf[d] - boxLow_[d];
-        const double maxRel = center[d] + effHalf[d] - boxLow_[d];
-        lo[d] = static_cast<long int>(std::floor(minRel / cellWidth_[d]));
-        hi[d] = static_cast<long int>(std::floor(maxRel / cellWidth_[d]));
+        if (2.0 * effHalf[d] >= boxL_[d]) {
+          lo[d] = 0;
+          hi[d] = static_cast<long int>(nCells_[d]) - 1;
+          continue;
+        }
+        double relCenter = unshearedCenter[d] - boxLow_[d];
+        relCenter -= boxL_[d] * std::floor(relCenter / boxL_[d]);
+        lo[d] = static_cast<long int>(
+          std::floor((relCenter - effHalf[d]) / cellWidth_[d]));
+        hi[d] = static_cast<long int>(
+          std::floor((relCenter + effHalf[d]) / cellWidth_[d]));
         if (static_cast<size_t>(hi[d] - lo[d] + 1) >= nCells_[d]) {
           lo[d] = 0;
           hi[d] = static_cast<long int>(nCells_[d]) - 1;
@@ -773,31 +803,66 @@ namespace {
           const size_t wy = wrapIndex(iy, nCells_[1]);
           for (long int iz = lo[2]; iz <= hi[2]; ++iz) {
             const size_t wz = wrapIndex(iz, nCells_[2]);
-            cells_[flatIndex(wx, wy, wz)].push_back(strandIdx);
+            const size_t cell = flatIndex(wx, wy, wz);
+            pendingEntries_.emplace_back(cell, strandIdx);
+            cellOffsets_[cell + 1] += 1;
           }
         }
       }
     }
 
+    void finalize()
+    {
+      for (size_t c = 0; c < totalCells_; ++c) {
+        cellOffsets_[c + 1] += cellOffsets_[c];
+      }
+      flatEntries_.resize(pendingEntries_.size());
+      std::vector<size_t> cursor(cellOffsets_.begin(),
+                                 cellOffsets_.begin() +
+                                   static_cast<std::ptrdiff_t>(totalCells_));
+      for (const std::pair<size_t, size_t>& entry : pendingEntries_) {
+        flatEntries_[cursor[entry.first]++] = entry.second;
+      }
+      pendingEntries_.clear();
+      pendingEntries_.shrink_to_fit();
+    }
+
     size_t cellIndexForPoint(const Eigen::Vector3d& pt) const
     {
+      const Eigen::Vector3d u = unshear(pt);
       size_t idx[3];
       for (int d = 0; d < 3; ++d) {
-        const long int raw = static_cast<long int>(
-          std::floor((pt[d] - boxLow_[d]) / cellWidth_[d]));
-        idx[d] = wrapIndex(raw, nCells_[d]);
+        double rel = u[d] - boxLow_[d];
+        rel -= boxL_[d] * std::floor(rel / boxL_[d]);
+        const long int raw =
+          static_cast<long int>(std::floor(rel / cellWidth_[d]));
+        idx[d] = static_cast<size_t>(
+          std::clamp<long int>(raw, 0, static_cast<long int>(nCells_[d]) - 1));
       }
       return flatIndex(idx[0], idx[1], idx[2]);
     }
 
-    const std::vector<size_t>& queryPoint(const Eigen::Vector3d& pt) const
+    CellSlice queryPoint(const Eigen::Vector3d& pt) const
     {
-      return cells_[cellIndexForPoint(pt)];
+      const size_t c = cellIndexForPoint(pt);
+      const size_t start = cellOffsets_[c];
+      const size_t end = cellOffsets_[c + 1];
+      return CellSlice{ flatEntries_.data() + start, end - start };
     }
 
-    size_t numCells() const { return cells_.size(); }
+    size_t numCells() const { return totalCells_; }
 
   private:
+    Eigen::Vector3d unshear(const Eigen::Vector3d& p) const
+    {
+      Eigen::Vector3d u = p;
+      if (sheared_) {
+        const int nextDir = (shearDir_ + 1) % 3;
+        u[shearDir_] -= shearMag_ * u[nextDir];
+      }
+      return u;
+    }
+
     static size_t wrapIndex(const long int idx, const size_t n)
     {
       const long int m = static_cast<long int>(n);
@@ -812,9 +877,15 @@ namespace {
 
     Eigen::Vector3d boxLow_;
     Eigen::Vector3d boxL_;
+    bool sheared_ = false;
+    int shearDir_ = -1;
+    double shearMag_ = 0.0;
     size_t nCells_[3] = { 1, 1, 1 };
+    size_t totalCells_ = 1;
     double cellWidth_[3] = { 1.0, 1.0, 1.0 };
-    std::vector<std::vector<size_t>> cells_;
+    std::vector<std::pair<size_t, size_t>> pendingEntries_;
+    std::vector<size_t> cellOffsets_;
+    std::vector<size_t> flatEntries_;
   };
 
 } // anonymous namespace
@@ -1065,6 +1136,7 @@ randomlyFindEntanglementsOnDemand(
       s, bboxes[s].center, bboxes[s].halfExtents, upperCutoff);
     strandCell[s] = strandGrid.cellIndexForPoint(bboxes[s].center);
   }
+  strandGrid.finalize();
 
   std::vector<uint8_t> beadIsPaired(totalInternalBeads, 0);
   std::vector<size_t> candidateOrder;
@@ -1215,7 +1287,7 @@ randomlyFindEntanglementsOnDemand(
         }
 
         // 2. Different-strand candidate beads
-        const std::vector<size_t>& nearbyStrands =
+        const StrandSpatialGrid::CellSlice nearbyStrands =
           strandGrid.queryPoint(r1Wrapped);
 
         for (const size_t s2 : nearbyStrands) {

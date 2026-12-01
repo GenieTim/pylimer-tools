@@ -663,6 +663,7 @@ MCUniverseGenerator::addStrands(const int nrOfStrands,
        ++strandIdx) {
     this->addStrand(beadsPerChains[strandIdx], strandAtomType);
   }
+  this->updateNeighbourListCoordinates();
 }
 
 void
@@ -1193,7 +1194,7 @@ MCUniverseGenerator::removeSolubleFraction(const bool rescale)
       this->simplifiedUniverse.xlinkZ[i] *= scalingFactor;
     }
   }
-  this->updateNeighbourListCoordinates();
+  this->resetNeighbourList();
 }
 
 pylimer_tools::sim::mehp::MEHPNetwork
@@ -1673,6 +1674,9 @@ MCUniverseGenerator::findAppropriateLink(const size_t from,
     // else: use a neighbour list instead, to improve performance
     // we could possibly improve this further by pre-allocating the result
     // array
+    if (!this->xlinkNeighbourList.isInitialized()) {
+      this->resetNeighbourList();
+    }
     Eigen::ArrayXi acceptableIndices =
       this->xlinkNeighbourList.getIndicesCloseToCoordinates(
         Eigen::Vector3d(this->simplifiedUniverse.xlinkX[from],
@@ -1810,9 +1814,17 @@ MCUniverseGenerator::resetNeighbourList()
 void
 MCUniverseGenerator::updateNeighbourListCoordinates()
 {
-  if (this->getIdealCutoff() > 0.) {
-    Eigen::VectorXd newCoordinates = this->getCrosslinkCoordinates();
-    this->xlinkNeighbourList.resetCoordinates(newCoordinates);
+  const double idealCutoff = this->getIdealCutoff();
+  if (idealCutoff > 0.) {
+    if (!this->xlinkNeighbourList.isInitialized() ||
+        this->xlinkNeighbourList.getBox() != this->box ||
+        !APPROX_EQUAL(
+          this->xlinkNeighbourList.getCutoff(), idealCutoff, 1e-9)) {
+      this->resetNeighbourList();
+    } else {
+      const Eigen::VectorXd newCoordinates = this->getCrosslinkCoordinates();
+      this->xlinkNeighbourList.resetCoordinates(newCoordinates);
+    }
   }
 }
 

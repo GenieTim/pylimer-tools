@@ -167,12 +167,11 @@ AveFileReader::readData()
 
   size_t rowIdx = 0;
   const auto parseRow = [&](const std::string& rowLine) {
-    const std::string_view cleaned =
-      pylimer_tools::utils::trimLineOmitCommentView(rowLine);
-    if (cleaned.empty()) {
+    std::string_view cursor =
+      pylimer_tools::utils::trimLineOmitCommentAndWhitespaceView(rowLine);
+    if (cursor.empty()) {
       return;
     }
-    const char* cursor = cleaned.data();
     for (size_t col = 0; col < nCols; ++col) {
       double val = 0.0;
       if (pylimer_tools::utils::parseNumericToken(cursor, val)) {
@@ -181,6 +180,10 @@ AveFileReader::readData()
         throw std::runtime_error("Failed to read col " + std::to_string(col) +
                                  " on row " + std::to_string(rowIdx) + ".");
       }
+    }
+    if (pylimer_tools::utils::hasRemainingTokens(cursor)) {
+      throw std::runtime_error("Unexpected extra columns on row " +
+                               std::to_string(rowIdx) + ".");
     }
     rowIdx += 1;
   };

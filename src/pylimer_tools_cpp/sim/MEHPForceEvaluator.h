@@ -1,7 +1,6 @@
 #ifndef MEHP_FORCE_EVAL_H
 #define MEHP_FORCE_EVAL_H
 
-#include "../utils/utilityMacros.h"
 #include "./MEHPUtilityStructures.h"
 #include <Eigen/Dense>
 #include <cstddef>
@@ -18,7 +17,8 @@ namespace pylimer_tools::sim::mehp {
 struct MEHPNetwork;
 
 /**
- * @brief Compute the Padé approximation of the inverse Langevin function.
+ * @brief Compute the Padé approximation of the inverse Langevin function,
+ * with a \f$C^1\f$-continuous linear continuation above \f$|x| > 0.99999\f$.
  *
  * @param x Fractional extension \f$r / (N l)\f$.
  * @return Approximation to \f$\mathcal{L}^{-1}(x)\f$.
@@ -158,6 +158,30 @@ public:
     double* grad) const;
 
   /**
+   * @brief Evaluate total network elastic energy and optional link gradient
+   * without repeating network topology validation.
+   *
+   * Callers must guarantee that @p net has already been validated and that
+   * @p springVectors (and @p grad when non-null) match the network dimensions.
+   * Default implementation delegates to @ref evaluateNetworkEnergyAndGradient.
+   *
+   * @param net Validated network topology and contour lengths.
+   * @param springVectors Flattened spring vectors of size \f$3 \cdot
+   * \text{nrOfSprings}\f$.
+   * @param is2D If @c true, treat the system as planar (ignore
+   * \f$z\f$-components).
+   * @param grad Optional output array of size \f$3 \cdot \text{nrOfLinks}\f$;
+   * if non-null, zeroed and populated with \f$\partial E / \partial
+   * \mathbf{u}\f$.
+   * @return Total network elastic energy.
+   */
+  [[nodiscard]] virtual double evaluateNetworkEnergyAndGradientUnchecked(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad) const;
+
+  /**
    * @brief Evaluate the network virial stress tensor
    * \f$\boldsymbol{\sigma} = \frac{1}{V} \sum_s \Delta\mathbf{r}_s
    * \mathbf{F}_s^T\f$.
@@ -171,7 +195,7 @@ public:
    * @throws std::invalid_argument if @p volume <= 0, sizes mismatch, or contour
    * lengths are invalid.
    */
-  [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
+  [[nodiscard]] virtual Eigen::Matrix3d evaluateStressTensor(
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
     double volume,
@@ -233,6 +257,18 @@ public:
     bool is2D,
     double* grad) const override;
 
+  [[nodiscard]] double evaluateNetworkEnergyAndGradientUnchecked(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad) const override;
+
+  [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    double volume,
+    bool is2D) const override;
+
 #ifdef CEREALIZABLE
   friend class cereal::access;
 
@@ -291,6 +327,18 @@ public:
     const Eigen::VectorXd& springVectors,
     bool is2D,
     double* grad) const override;
+
+  [[nodiscard]] double evaluateNetworkEnergyAndGradientUnchecked(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad) const override;
+
+  [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    double volume,
+    bool is2D) const override;
 
 #ifdef CEREALIZABLE
   friend class cereal::access;
