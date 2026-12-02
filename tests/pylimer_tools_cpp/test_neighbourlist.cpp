@@ -601,3 +601,47 @@ TEST_CASE("EigenNeighbourList handles uninitialized state and invalid inputs",
   REQUIRE_NOTHROW(mcGen.addStrands(5, std::vector<int>(5, 5), 1));
   REQUIRE_NOTHROW(mcGen.linkStrandsToConversion(0.9));
 }
+
+TEST_CASE(
+  "EigenNeighbourList handles extreme shear and general triclinic boxes",
+  "[EigenNeighbourList][entity]")
+{
+  const pe::Box extremeShear =
+    pe::Box(10.0, 10.0, 10.0).withSimpleShear(5.0, pe::ShearPlane::XY);
+  const pe::Box triclinic(0.0, 9.0, 0.0, 11.0, 0.0, 8.0, 4.2, -3.1, 2.7);
+  const Eigen::Matrix3d rot =
+    Eigen::AngleAxisd(0.55, Eigen::Vector3d(1.0, -1.0, 2.0).normalized())
+      .toRotationMatrix();
+  const pe::Box rotatedTri = triclinic.deformedBy(rot);
+
+  const int numAtoms = 40;
+  Eigen::VectorXd coords(3 * numAtoms);
+  for (int i = 0; i < numAtoms; ++i) {
+    coords[3 * i + 0] = std::fmod(3.71 * i + 0.3, 18.0) - 4.0;
+    coords[3 * i + 1] = std::fmod(2.47 * i + 1.1, 16.0) - 3.0;
+    coords[3 * i + 2] = std::fmod(4.13 * i + 0.7, 14.0) - 2.0;
+  }
+
+  for (const pe::Box& testBox : { extremeShear, triclinic, rotatedTri }) {
+    const double cutoff = 2.1;
+    const pe::EigenNeighbourList nl(coords, testBox, cutoff, 1.0);
+    Eigen::ArrayXi buf(8);
+    for (int i = 0; i < numAtoms; ++i) {
+      const Eigen::Vector3d query = coords.segment<3>(3 * i);
+      const int nHigher =
+        nl.getHigherIndicesWithinCutoff(buf, coords, i, cutoff);
+      std::vector<int> actual(buf.data(), buf.data() + nHigher);
+      std::sort(actual.begin(), actual.end());
+
+      std::vector<int> expected;
+      for (int j = i + 1; j < numAtoms; ++j) {
+        Eigen::Vector3d diff = query - coords.segment<3>(3 * j);
+        testBox.handlePBC(diff);
+        if (diff.norm() < cutoff) {
+          expected.push_back(j);
+        }
+      }
+      CHECK(actual == expected);
+    }
+  }
+}

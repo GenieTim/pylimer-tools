@@ -544,8 +544,6 @@ TEST_CASE("Generator can return force balance and relaxation",
   REQUIRE(fbNet.coordinates.isApprox(frNet.coordinates));
   REQUIRE(fbNet.springIndexA.isApprox(frNet.springIndexA));
   REQUIRE(fbNet.springIndexB.isApprox(frNet.springIndexB));
-  REQUIRE(fbNet.springCoordinateIndexA.isApprox(frNet.springCoordinateIndexA));
-  REQUIRE(fbNet.springCoordinateIndexB.isApprox(frNet.springCoordinateIndexB));
   REQUIRE(fbNet.springBoxOffset.isApprox(frNet.springBoxOffset));
   REQUIRE(fbNet.vol == frNet.vol);
   for (size_t dir = 0; dir < 3; dir++) {
@@ -2449,4 +2447,57 @@ TEST_CASE("MCSimulator equilibrateChainWithMC works with fixFirst=false",
     coords, 1.0, rng, false, false, 10);
   CHECK(coords.size() == 15);
   CHECK_FALSE(coords.isApprox(origCoords));
+}
+
+TEST_CASE("MCUniverseGenerator supports triclinic/shifted boxes, blue noise, "
+          "and custom crosslinkerType",
+          "[generator][MCUniverseGenerator][Box]")
+{
+  const pe::Box triBox(-3.0, 3.0, -3.0, 3.0, -3.0, 3.0, 1.8, -0.9, 1.2);
+  pu::MCUniverseGenerator gen(triBox);
+  gen.setSeed(12345);
+  gen.configNrOfMCSteps(0);
+  gen.configPrimaryLoopProbability(0.0);
+  // Exercise both white-noise and blue-noise placement inside triclinic shifted
+  // box
+  gen.addCrosslinkers(12, 4, 7, /*whiteNoise=*/true);
+  gen.addCrosslinkers(12, 4, 7, /*whiteNoise=*/false);
+  gen.addStrands(48, 12, 1);
+  gen.addSolventChains(4, 6, 1);
+  gen.linkStrandsToConversion(0.95);
+
+  const pe::Universe uBefore = gen.getUniverse();
+  CHECK(uBefore.getBox() == triBox);
+  for (const pe::Atom& xl : uBefore.getAtomsOfType(7)) {
+    const Eigen::Vector3d frac = triBox.toFractional(xl.getCoordinates());
+    CHECK(frac[0] >= -1e-12);
+    CHECK(frac[0] <= 1.0 + 1e-12);
+    CHECK(frac[1] >= -1e-12);
+    CHECK(frac[1] <= 1.0 + 1e-12);
+    CHECK(frac[2] >= -1e-12);
+    CHECK(frac[2] <= 1.0 + 1e-12);
+  }
+
+  // getMEHPSimulator preserves custom crossLinkerType (7) for slip-link
+  // sampling
+  pylimer_tools::sim::mehp::MEHPSimulator sim =
+    gen.getMEHPSimulator({},
+                         pylimer_tools::sim::mehp::EntanglementMode::NONE,
+                         nullptr,
+                         false,
+                         /*crossLinkerType=*/7);
+  CHECK(sim.randomlyAddSlipLinks(3, 5.0, 0, 1.0, "custom_xl_seed") > 0);
+
+  // removeSolubleFraction(true) preserves triclinic aspect/shears & non-zero
+  // origin scaling
+  gen.removeSolubleFraction(true);
+  const pe::Box rescaledBox = gen.getUniverse().getBox();
+  CHECK(rescaledBox.isTriclinic());
+  CHECK(rescaledBox.getVolume() < triBox.getVolume());
+  const double cbrtRatio =
+    std::cbrt(rescaledBox.getVolume() / triBox.getVolume());
+  CHECK(rescaledBox.getCellMatrix().isApprox(cbrtRatio * triBox.getCellMatrix(),
+                                             1e-10));
+  CHECK(
+    rescaledBox.getOrigin().isApprox(cbrtRatio * triBox.getOrigin(), 1e-10));
 }

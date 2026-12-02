@@ -174,12 +174,7 @@ UniverseSequence::makeFallbackBox() const
   if (this->dataFileParser.getLx() > 0.0 &&
       this->dataFileParser.getLy() > 0.0 &&
       this->dataFileParser.getLz() > 0.0) {
-    return Box(this->dataFileParser.getLowX(),
-               this->dataFileParser.getHighX(),
-               this->dataFileParser.getLowY(),
-               this->dataFileParser.getHighY(),
-               this->dataFileParser.getLowZ(),
-               this->dataFileParser.getHighZ());
+    return this->dataFileParser.getBox();
   }
   return std::nullopt;
 }
@@ -371,12 +366,7 @@ UniverseSequence::readDataFile(const std::string& filePath) const
   pylimer_tools::utils::DataFileParser fileParser =
     pylimer_tools::utils::DataFileParser();
   fileParser.read(filePath, this->dataFileAtomStyle);
-  Universe universe = Universe(Box(fileParser.getLowX(),
-                                   fileParser.getHighX(),
-                                   fileParser.getLowY(),
-                                   fileParser.getHighY(),
-                                   fileParser.getLowZ(),
-                                   fileParser.getHighZ()));
+  Universe universe = Universe(fileParser.getBox());
   universe.addAtoms(fileParser.getAtomIds(),
                     fileParser.getAtomTypes(),
                     fileParser.getAtomX(),

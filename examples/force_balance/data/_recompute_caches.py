@@ -50,6 +50,7 @@ class CacheTask(Enum):
     MMT_GELATION = "mmt_gelation"
     FINITE_EXTENSIBILITY = "finite_extensibility"
     MULTICHEMISTRY = "multichemistry"
+    GENERAL_DEFORMATION = "general_deformation"
 
 
 def _recompute_cache(
@@ -209,6 +210,20 @@ def recompute_multichemistry(
     )
 
 
+def recompute_general_deformation(
+    max_workers: Optional[int] = None,
+) -> None:
+    """Recompute the multi-seed ensemble dataset for plot_general_deformation_modes."""
+    from _general_deformation_runner import run_general_deformation_study
+
+    _recompute_cache(
+        "general_deformation_modes_cache.npz",
+        "General Triclinic Deformations & Frame Objectivity",
+        run_general_deformation_study,
+        max_workers=max_workers,
+    )
+
+
 _TASK_HANDLERS: Dict[CacheTask, Callable[[Optional[int]], None]] = {
     CacheTask.LINK_VS_SPRING: recompute_entanglement_link_vs_spring,
     CacheTask.SLIPPING_VS_FIXED: recompute_slipping_vs_fixed_links,
@@ -220,6 +235,7 @@ _TASK_HANDLERS: Dict[CacheTask, Callable[[Optional[int]], None]] = {
     CacheTask.MMT_GELATION: recompute_mmt_gelation,
     CacheTask.FINITE_EXTENSIBILITY: recompute_finite_extensibility,
     CacheTask.MULTICHEMISTRY: recompute_multichemistry,
+    CacheTask.GENERAL_DEFORMATION: recompute_general_deformation,
 }
 
 
@@ -298,6 +314,11 @@ def main() -> None:
         action="store_true",
         help="Recompute only multi-chemistry and coarse-graining cache",
     )
+    parser.add_argument(
+        "--general-deformation-only",
+        action="store_true",
+        help="Recompute only general triclinic deformation modes cache",
+    )
     args = parser.parse_args()
 
     total_workers = resolve_max_workers(args.workers)
@@ -314,6 +335,7 @@ def main() -> None:
         (args.mmt_gelation_only, CacheTask.MMT_GELATION),
         (args.finite_extensibility_only, CacheTask.FINITE_EXTENSIBILITY),
         (args.multichemistry_only, CacheTask.MULTICHEMISTRY),
+        (args.general_deformation_only, CacheTask.GENERAL_DEFORMATION),
     )
     run_all = not any(flag for flag, _ in flag_to_task)
     tasks_to_run = [task for flag, task in flag_to_task if run_all or flag]

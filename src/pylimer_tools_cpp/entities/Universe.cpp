@@ -2062,11 +2062,11 @@ check_infinite_strand_cycle(const igraph_vector_int_t* vertices,
     return IGRAPH_SUCCESS;
   }
 
-  int nrOfTraversalsX = 0;
-  int nrOfTraversalsY = 0;
-  int nrOfTraversalsZ = 0;
+  const Box& box = data->universe->getBox();
+  Eigen::Vector3d netPbcStep = Eigen::Vector3d::Zero();
 
-  // Check boundary crossings along the cycle
+  // Sum minimum-image steps along the cycle; a closed local loop sums to 0,
+  // whereas a PBC-spanning infinite strand leaves a non-zero lattice vector.
   for (igraph_integer_t i = 0; i < igraph_vector_int_size(vertices); ++i) {
     igraph_integer_t currentVertex = igraph_vector_int_get(vertices, i);
     igraph_integer_t nextVertex = igraph_vector_int_get(
@@ -2075,28 +2075,13 @@ check_infinite_strand_cycle(const igraph_vector_int_t* vertices,
     Atom currentAtom = data->universe->getAtomByVertexIdx(currentVertex);
     Atom nextAtom = data->universe->getAtomByVertexIdx(nextVertex);
 
-    double dx = nextAtom.getX() - currentAtom.getX();
-    nrOfTraversalsX +=
-      ((dx) > 0.5 * (data->universe->getBox().getLx()))
-        ? 1
-        : (dx < -0.5 * (data->universe->getBox().getLx()) ? -1 : 0);
-
-    double dy = nextAtom.getY() - currentAtom.getY();
-    nrOfTraversalsY +=
-      ((dy) > 0.5 * (data->universe->getBox().getLy()))
-        ? 1
-        : (dy < -0.5 * (data->universe->getBox().getLy()) ? -1 : 0);
-
-    double dz = nextAtom.getZ() - currentAtom.getZ();
-    nrOfTraversalsZ +=
-      ((dz) > 0.5 * (data->universe->getBox().getLz()))
-        ? 1
-        : (dz < -0.5 * (data->universe->getBox().getLz()) ? -1 : 0);
+    Eigen::Vector3d step =
+      nextAtom.getCoordinates() - currentAtom.getCoordinates();
+    box.handlePBC(step);
+    netPbcStep += step;
   }
 
-  // We have an infinite strand if the cycle crosses boundaries an odd number of
-  // times
-  if (nrOfTraversalsX != 0 || nrOfTraversalsY != 0 || nrOfTraversalsZ != 0) {
+  if (netPbcStep.squaredNorm() > 1e-12) {
     data->foundInfiniteStrand = true;
     return IGRAPH_STOP; // Stop searching once we find one
   }
@@ -2683,8 +2668,7 @@ Universe::getNetworkOfCrosslinker(const int crossLinkerType) const
   //    To reduce duplicates, we only take the ones where we started from a
   //    crossLinker with a smaller (or equal, for self-/primary-loops)
   //    vertex index
-  Universe newUniverse =
-    Universe(this->box.getLx(), this->box.getLy(), this->box.getLz());
+  Universe newUniverse = Universe(this->box);
   std::vector<long int> bondFrom;
   std::vector<long int> bondTo;
   std::vector<igraph_integer_t> crossLinkers =
@@ -3201,62 +3185,107 @@ Universe::computeDs(const std::vector<long int>& bondFrom,
 {
   INVALIDARG_EXP_IFN(bondFrom.size() == bondTo.size(),
                      "bond from and bond to must have the same size");
+  INVALIDARG_EXP_IFN(direction == "x" || direction == "y" || direction == "z",
+                     "direction must be 'x', 'y', or 'z'");
 
-  size_t nBonds = bondFrom.size();
-
-  const igraph_int_t nBondsIgraph = static_cast<igraph_int_t>(nBonds);
-
-  igraph_vector_int_t vertexIdFrom;
-  REQUIRE_IGRAPH_SUCCESS(igraph_vector_int_init(&vertexIdFrom, nBondsIgraph));
-  igraph_vector_int_t vertexIdTo;
-  REQUIRE_IGRAPH_SUCCESS(igraph_vector_int_init(&vertexIdTo, nBondsIgraph));
-
-  for (size_t i = 0; i < nBonds; ++i) {
-    igraph_vector_int_set(&vertexIdFrom,
-                          static_cast<igraph_int_t>(i),
-                          this->atomIdToVertexIdx.at(bondFrom[i]));
-    igraph_vector_int_set(&vertexIdTo,
-                          static_cast<igraph_int_t>(i),
-                          this->atomIdToVertexIdx.at(bondTo[i]));
+  const size_t nBonds = bondFrom.size();
+  if (nBonds == 0) {
+    return {};
   }
 
-  igraph_vector_t dValuesFrom;
-  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&dValuesFrom, nBondsIgraph));
-  igraph_vector_t dValuesTo;
-  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&dValuesTo, nBondsIgraph));
+  std::vector<igraph_integer_t> fromIdxs(nBonds);
+  std::vector<igraph_integer_t> toIdxs(nBonds);
+  for (size_t i = 0; i < nBonds; ++i) {
+    fromIdxs[i] = this->atomIdToVertexIdx.at(bondFrom[i]);
+    toIdxs[i] = this->atomIdToVertexIdx.at(bondTo[i]);
+  }
 
-  std::string property = direction;
-  REQUIRE_IGRAPH_SUCCESS(
-    igraph_cattribute_VANV(&this->getGraph(),
-                           property.c_str(),
-                           igraph_vss_vector(&vertexIdFrom),
-                           &dValuesFrom));
-  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(&this->getGraph(),
-                                                property.c_str(),
-                                                igraph_vss_vector(&vertexIdTo),
-                                                &dValuesTo));
+  const igraph_int_t nBondsIgraph = static_cast<igraph_int_t>(nBonds);
+  const igraph_vector_int_t vertexIdFrom =
+    igraph_vector_int_view(fromIdxs.data(), nBondsIgraph);
+  const igraph_vector_int_t vertexIdTo =
+    igraph_vector_int_view(toIdxs.data(), nBondsIgraph);
 
-  igraph_vector_int_destroy(&vertexIdFrom);
-  igraph_vector_int_destroy(&vertexIdTo);
+  if (this->box.isOrthogonal()) {
+    igraph_vector_t dValuesFrom;
+    REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&dValuesFrom, nBondsIgraph));
+    igraph_vector_t dValuesTo;
+    REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&dValuesTo, nBondsIgraph));
+
+    REQUIRE_IGRAPH_SUCCESS(
+      igraph_cattribute_VANV(&this->getGraph(),
+                             direction.c_str(),
+                             igraph_vss_vector(&vertexIdFrom),
+                             &dValuesFrom));
+    REQUIRE_IGRAPH_SUCCESS(
+      igraph_cattribute_VANV(&this->getGraph(),
+                             direction.c_str(),
+                             igraph_vss_vector(&vertexIdTo),
+                             &dValuesTo));
+
+    std::vector<double> results;
+    results.reserve(nBonds);
+    const double invLimit = 1.0 / boxLimit;
+
+    for (igraph_int_t i = 0; i < nBondsIgraph; ++i) {
+      const double currentD =
+        static_cast<double>(igraph_vector_get(&dValuesTo, i)) -
+        static_cast<double>(igraph_vector_get(&dValuesFrom, i));
+      results.push_back(currentD -
+                        (boxLimit * std::nearbyint(currentD * invLimit)));
+    }
+
+    igraph_vector_destroy(&dValuesFrom);
+    igraph_vector_destroy(&dValuesTo);
+
+    return results;
+  }
+
+  Eigen::Index axis = 0;
+  if (direction == "y") {
+    axis = 1;
+  } else if (direction == "z") {
+    axis = 2;
+  }
+
+  igraph_vector_t xFrom, yFrom, zFrom, xTo, yTo, zTo;
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&xFrom, nBondsIgraph));
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&yFrom, nBondsIgraph));
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&zFrom, nBondsIgraph));
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&xTo, nBondsIgraph));
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&yTo, nBondsIgraph));
+  REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&zTo, nBondsIgraph));
+
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "x", igraph_vss_vector(&vertexIdFrom), &xFrom));
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "y", igraph_vss_vector(&vertexIdFrom), &yFrom));
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "z", igraph_vss_vector(&vertexIdFrom), &zFrom));
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "x", igraph_vss_vector(&vertexIdTo), &xTo));
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "y", igraph_vss_vector(&vertexIdTo), &yTo));
+  REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
+    &this->getGraph(), "z", igraph_vss_vector(&vertexIdTo), &zTo));
 
   std::vector<double> results;
   results.reserve(nBonds);
-
   for (igraph_int_t i = 0; i < nBondsIgraph; ++i) {
-    double currentD = static_cast<double>(igraph_vector_get(&dValuesTo, i)) -
-                      static_cast<double>(igraph_vector_get(&dValuesFrom, i));
-    while (std::fabs(currentD) > 0.5 * boxLimit) {
-      if (currentD < 0.0) {
-        currentD += boxLimit;
-      } else {
-        currentD -= boxLimit;
-      }
-    }
-    results.push_back(currentD);
+    Eigen::Vector3d d(igraph_vector_get(&xTo, i) - igraph_vector_get(&xFrom, i),
+                      igraph_vector_get(&yTo, i) - igraph_vector_get(&yFrom, i),
+                      igraph_vector_get(&zTo, i) -
+                        igraph_vector_get(&zFrom, i));
+    this->box.handlePBC(d);
+    results.push_back(d[axis]);
   }
 
-  igraph_vector_destroy(&dValuesFrom);
-  igraph_vector_destroy(&dValuesTo);
+  igraph_vector_destroy(&xFrom);
+  igraph_vector_destroy(&yFrom);
+  igraph_vector_destroy(&zFrom);
+  igraph_vector_destroy(&xTo);
+  igraph_vector_destroy(&yTo);
+  igraph_vector_destroy(&zTo);
 
   return results;
 };
@@ -3419,26 +3448,28 @@ pylimer_tools::utils::BondLengthStats
 Universe::computeBondLengthStats() const
 {
   pylimer_tools::utils::BondLengthStats stats;
-  const size_t nBonds = static_cast<size_t>(this->getNrOfBonds());
+  const igraph_integer_t nBonds =
+    static_cast<igraph_integer_t>(this->getNrOfBonds());
   if (nBonds == 0) {
     return stats;
   }
 
-  igraph_eit_t bondIterator;
-  REQUIRE_IGRAPH_SUCCESS(igraph_eit_create(
-    &this->getGraph(), igraph_ess_all(IGRAPH_EDGEORDER_ID), &bondIterator));
+  const std::vector<double> xs = this->getPropertyValues<double>("x");
+  const std::vector<double> ys = this->getPropertyValues<double>("y");
+  const std::vector<double> zs = this->getPropertyValues<double>("z");
+  const igraph_t& graphRef = this->getGraph();
 
   double sumB = 0.0;
   double sumB2 = 0.0;
-  while (!IGRAPH_EIT_END(bondIterator)) {
-    const long int edgeId = static_cast<long int>(IGRAPH_EIT_GET(bondIterator));
-    Eigen::Vector3d distance =
-      this->getPositionVectorForVertex(
-        static_cast<int>(IGRAPH_TO(&this->getGraph(), edgeId))) -
-      this->getPositionVectorForVertex(
-        static_cast<int>(IGRAPH_FROM(&this->getGraph(), edgeId)));
+  for (igraph_integer_t edgeId = 0; edgeId < nBonds; ++edgeId) {
+    const size_t fromIdx = static_cast<size_t>(IGRAPH_FROM(&graphRef, edgeId));
+    const size_t toIdx = static_cast<size_t>(IGRAPH_TO(&graphRef, edgeId));
+    Eigen::Vector3d distance(xs[toIdx] - xs[fromIdx],
+                             ys[toIdx] - ys[fromIdx],
+                             zs[toIdx] - zs[fromIdx]);
     this->box.handlePBC(distance);
-    const double len = distance.norm();
+    const double len2 = distance.squaredNorm();
+    const double len = std::sqrt(len2);
     if (stats.nrOfBonds == 0) {
       stats.minBondLength = len;
       stats.maxBondLength = len;
@@ -3448,11 +3479,9 @@ Universe::computeBondLengthStats() const
     }
     stats.nrOfBonds += 1;
     sumB += len;
-    sumB2 += len * len;
-    IGRAPH_EIT_NEXT(bondIterator);
+    sumB2 += len2;
   }
 
-  igraph_eit_destroy(&bondIterator);
   if (stats.nrOfBonds > 0) {
     const double invN = 1.0 / static_cast<double>(stats.nrOfBonds);
     stats.meanBondLength = sumB * invN;
@@ -3668,43 +3697,39 @@ void
 Universe::setBox(const Box& passedBox, const bool rescaleAtomCoordinates)
 {
   this->clearCaches();
-  if (rescaleAtomCoordinates) {
+  if (rescaleAtomCoordinates && this->getNrOfAtoms() > 0) {
     const igraph_int_t nAtomsIgraph =
       static_cast<igraph_int_t>(this->getNrOfAtoms());
-    double scalingFactorX = passedBox.getLx() / this->box.getLx();
-    double offsetX = passedBox.getLowX() - scalingFactorX * this->box.getLowX();
     igraph_vector_t xValueVec;
     REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&xValueVec, nAtomsIgraph));
     REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
       &this->getGraph(), "x", igraph_vss_all(), &xValueVec));
 
-    double scalingFactorY = passedBox.getLy() / this->box.getLy();
-    double offsetY = passedBox.getLowY() - scalingFactorY * this->box.getLowY();
     igraph_vector_t yValueVec;
     REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&yValueVec, nAtomsIgraph));
     REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
       &this->getGraph(), "y", igraph_vss_all(), &yValueVec));
 
-    double scalingFactorZ = passedBox.getLz() / this->box.getLz();
-    double offsetZ = passedBox.getLowZ() - scalingFactorZ * this->box.getLowZ();
     igraph_vector_t zValueVec;
     REQUIRE_IGRAPH_SUCCESS(igraph_vector_init(&zValueVec, nAtomsIgraph));
     REQUIRE_IGRAPH_SUCCESS(igraph_cattribute_VANV(
       &this->getGraph(), "z", igraph_vss_all(), &zValueVec));
 
+    Eigen::VectorXd coords(3 * static_cast<Eigen::Index>(nAtomsIgraph));
     for (igraph_int_t i = 0; i < nAtomsIgraph; ++i) {
-      igraph_vector_set(&xValueVec,
-                        i,
-                        igraph_vector_get(&xValueVec, i) * scalingFactorX +
-                          offsetX);
-      igraph_vector_set(&yValueVec,
-                        i,
-                        igraph_vector_get(&yValueVec, i) * scalingFactorY +
-                          offsetY);
-      igraph_vector_set(&zValueVec,
-                        i,
-                        igraph_vector_get(&zValueVec, i) * scalingFactorZ +
-                          offsetZ);
+      const Eigen::Index base = 3 * static_cast<Eigen::Index>(i);
+      coords[base] = igraph_vector_get(&xValueVec, i);
+      coords[base + 1] = igraph_vector_get(&yValueVec, i);
+      coords[base + 2] = igraph_vector_get(&zValueVec, i);
+    }
+
+    this->box.adjustPositionsTo(coords, passedBox);
+
+    for (igraph_int_t i = 0; i < nAtomsIgraph; ++i) {
+      const Eigen::Index base = 3 * static_cast<Eigen::Index>(i);
+      igraph_vector_set(&xValueVec, i, coords[base]);
+      igraph_vector_set(&yValueVec, i, coords[base + 1]);
+      igraph_vector_set(&zValueVec, i, coords[base + 2]);
     }
 
     GraphMutator mutator = this->getMutableGraph();
@@ -3726,9 +3751,9 @@ void
 Universe::setBoxLengths(const double Lx,
                         const double Ly,
                         const double Lz,
-                        bool rescaleAtomCoordinates)
+                        const bool rescaleAtomCoordinates)
 {
-  this->setBox(Box(Lx, Ly, Lz));
+  this->setBox(Box(Lx, Ly, Lz), rescaleAtomCoordinates);
 }
 
 Box

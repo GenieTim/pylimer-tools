@@ -64,7 +64,6 @@ RouseBrownianSimulator::RouseBrownianSimulator(
   initializeFromEdges(springFrom, springTo, numNodes, weights);
   positions_ = Eigen::MatrixXd::Zero(numNodes_, 3);
   rhsBuffer_.resize(numNodes_, 3);
-  cgSolutionBuffer_.resize(numNodes_, 3);
   updateShiftedMatrixAndFactorization();
 }
 
@@ -87,7 +86,6 @@ RouseBrownianSimulator::RouseBrownianSimulator(
 
   positions_ = Eigen::MatrixXd::Zero(numNodes_, 3);
   rhsBuffer_.resize(numNodes_, 3);
-  cgSolutionBuffer_.resize(numNodes_, 3);
   updateShiftedMatrixAndFactorization();
 }
 
@@ -120,7 +118,6 @@ RouseBrownianSimulator::RouseBrownianSimulator(
   setPositionsFlattened(coords, true);
 
   rhsBuffer_.resize(numNodes_, 3);
-  cgSolutionBuffer_.resize(numNodes_, 3);
   updateShiftedMatrixAndFactorization();
 }
 
@@ -163,9 +160,10 @@ RouseBrownianSimulator::updateShiftedMatrixAndFactorization()
 {
   // A = I + dt * (k / gamma) * L
   const double alpha = dt_ * (k_ / gamma_);
-  Eigen::SparseMatrix<double> identity(numNodes_, numNodes_);
-  identity.setIdentity();
-  A_ = identity + alpha * L_;
+  A_ = alpha * L_;
+  for (Eigen::Index i = 0; i < numNodes_; ++i) {
+    A_.coeffRef(i, i) += 1.0;
+  }
   A_.makeCompressed();
 
   solverFactorized_ = false;
@@ -177,19 +175,36 @@ RouseBrownianSimulator::ensureFactorized() const
   if (!solverFactorized_) {
     switch (solverType_) {
       case RouseSolverType::DIRECT_LDLT:
-        ldltSolver_.compute(A_);
-        RUNTIME_EXP_IFN(ldltSolver_.info() == Eigen::Success,
+        if (ldltSolver_ == nullptr) {
+          ldltSolver_ = std::make_unique<
+            Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>>();
+        }
+        ldltSolver_->compute(A_);
+        RUNTIME_EXP_IFN(ldltSolver_->info() == Eigen::Success,
                         "SimplicialLDLT factorization of A failed");
         break;
       case RouseSolverType::DIRECT_LLT:
-        lltSolver_.compute(A_);
-        RUNTIME_EXP_IFN(lltSolver_.info() == Eigen::Success,
+        if (lltSolver_ == nullptr) {
+          lltSolver_ = std::make_unique<
+            Eigen::SimplicialLLT<Eigen::SparseMatrix<double>>>();
+        }
+        lltSolver_->compute(A_);
+        RUNTIME_EXP_IFN(lltSolver_->info() == Eigen::Success,
                         "SimplicialLLT factorization of A failed");
         break;
       case RouseSolverType::CONJUGATE_GRADIENT:
-        cgSolver_.setTolerance(1e-10);
-        cgSolver_.compute(A_);
-        RUNTIME_EXP_IFN(cgSolver_.info() == Eigen::Success,
+        if (cgSolver_ == nullptr) {
+          cgSolver_ = std::make_unique<Eigen::ConjugateGradient<
+            Eigen::SparseMatrix<double, Eigen::RowMajor>,
+            Eigen::Lower | Eigen::Upper>>();
+        }
+        cgSolver_->setTolerance(cgTolerance_);
+        if (cgMaxIterations_ > 0) {
+          cgSolver_->setMaxIterations(cgMaxIterations_);
+        }
+        aRowMajor_ = A_;
+        cgSolver_->compute(aRowMajor_);
+        RUNTIME_EXP_IFN(cgSolver_->info() == Eigen::Success,
                         "ConjugateGradient setup of A failed");
         break;
       default:
@@ -206,20 +221,26 @@ RouseBrownianSimulator::solveShiftedRHS(const Eigen::MatrixXd& rhs,
   ensureFactorized();
   switch (solverType_) {
     case RouseSolverType::DIRECT_LDLT:
-      result = ldltSolver_.solve(rhs);
+      result = ldltSolver_->solve(rhs);
+      RUNTIME_EXP_IFN(ldltSolver_->info() == Eigen::Success,
+                      "SimplicialLDLT solve of A failed");
       break;
     case RouseSolverType::DIRECT_LLT:
-      result = lltSolver_.solve(rhs);
+      result = lltSolver_->solve(rhs);
+      RUNTIME_EXP_IFN(lltSolver_->info() == Eigen::Success,
+                      "SimplicialLLT solve of A failed");
       break;
     case RouseSolverType::CONJUGATE_GRADIENT: {
-      cgSolutionBuffer_.resize(numNodes_, 3);
-      for (int c = 0; c < 3; ++c) {
-        cgSolutionBuffer_.col(c) =
-          cgSolver_.solveWithGuess(rhs.col(c), positions_.col(c));
-        RUNTIME_EXP_IFN(cgSolver_.info() == Eigen::Success,
-                        "ConjugateGradient solve of A failed");
+      if (cgSolutionBuffer_.size() != numNodes_) {
+        cgSolutionBuffer_.resize(numNodes_);
       }
-      result.noalias() = cgSolutionBuffer_;
+      for (Eigen::Index c = 0; c < 3; ++c) {
+        cgSolutionBuffer_.noalias() =
+          cgSolver_->solveWithGuess(rhs.col(c), positions_.col(c));
+        RUNTIME_EXP_IFN(cgSolver_->info() == Eigen::Success,
+                        "ConjugateGradient solve of A failed");
+        result.col(c).noalias() = cgSolutionBuffer_;
+      }
       break;
     }
     default:
@@ -284,6 +305,42 @@ RouseBrownianSimulator::setSolverType(const RouseSolverType type)
   if (type != solverType_) {
     solverType_ = type;
     solverFactorized_ = false;
+    if (type != RouseSolverType::DIRECT_LDLT) {
+      ldltSolver_.reset();
+    }
+    if (type != RouseSolverType::DIRECT_LLT) {
+      lltSolver_.reset();
+    }
+    if (type != RouseSolverType::CONJUGATE_GRADIENT) {
+      cgSolver_.reset();
+      aRowMajor_ = Eigen::SparseMatrix<double, Eigen::RowMajor>();
+      cgSolutionBuffer_ = Eigen::VectorXd();
+    }
+  }
+}
+
+void
+RouseBrownianSimulator::setCGTolerance(const double tol)
+{
+  INVALIDARG_EXP_IFN(std::isfinite(tol) && tol > 0.0,
+                     "CG tolerance must be finite and positive");
+  if (tol != cgTolerance_) {
+    cgTolerance_ = tol;
+    if (solverType_ == RouseSolverType::CONJUGATE_GRADIENT) {
+      solverFactorized_ = false;
+    }
+  }
+}
+
+void
+RouseBrownianSimulator::setCGMaxIterations(const Eigen::Index maxIter)
+{
+  INVALIDARG_EXP_IFN(maxIter > 0, "CG max iterations must be positive");
+  if (maxIter != cgMaxIterations_) {
+    cgMaxIterations_ = maxIter;
+    if (solverType_ == RouseSolverType::CONJUGATE_GRADIENT) {
+      solverFactorized_ = false;
+    }
   }
 }
 
@@ -338,16 +395,18 @@ RouseBrownianSimulator::getPositionsFlattened(const bool interleaved) const
 }
 
 void
-RouseBrownianSimulator::initializeLinearPositions(const double bondLength,
-                                                  const int axis)
+RouseBrownianSimulator::initializeLinearPositions(
+  const double bondLength,
+  const pylimer_tools::entities::Axis axis)
 {
   INVALIDARG_EXP_IFN(std::isfinite(bondLength) && bondLength >= 0.0,
                      "bondLength must be finite and non-negative");
-  INVALIDARG_EXP_IFN(axis >= 0 && axis < 3,
-                     "axis must be 0 (x), 1 (y), or 2 (z)");
+  const Eigen::Index axisIdx = static_cast<Eigen::Index>(axis);
+  INVALIDARG_EXP_IFN(axisIdx >= 0 && axisIdx < 3,
+                     "axis must be Axis::X, Axis::Y, or Axis::Z");
   positions_ = Eigen::MatrixXd::Zero(numNodes_, 3);
   for (Eigen::Index i = 0; i < numNodes_; ++i) {
-    positions_(i, axis) = static_cast<double>(i) * bondLength;
+    positions_(i, axisIdx) = static_cast<double>(i) * bondLength;
   }
 }
 
@@ -377,66 +436,61 @@ RouseBrownianSimulator::initializeRandomWalk(const double bondLength,
 }
 
 void
-RouseBrownianSimulator::step(const size_t numSteps)
+RouseBrownianSimulator::stepImpl(const size_t numSteps,
+                                 const bool stochastic,
+                                 const Eigen::MatrixXd* externalForces)
 {
-  const double D = getDiffusionCoefficient();
-  const double sigma = (T_ > 0.0) ? std::sqrt(2.0 * D * dt_) : 0.0;
-  rhsBuffer_.resize(numNodes_, 3);
+  if (externalForces != nullptr) {
+    INVALIDARG_EXP_IFN(
+      externalForces->rows() == numNodes_ && externalForces->cols() == 3,
+      "External forces matrix must have dimensions (numNodes, 3)");
+    INVALIDARG_EXP_IFN(
+      externalForces->allFinite(),
+      "External forces matrix must contain only finite values");
+  }
+
+  const double sigma = (stochastic && T_ > 0.0)
+                         ? std::sqrt(2.0 * getDiffusionCoefficient() * dt_)
+                         : 0.0;
+  const double forceCoeff = (externalForces != nullptr) ? (dt_ / gamma_) : 0.0;
 
   for (size_t s = 0; s < numSteps; ++s) {
-    if (sigma > 0.0) {
-      for (Eigen::Index i = 0; i < numNodes_; ++i) {
-        rhsBuffer_(i, 0) = positions_(i, 0) + sigma * normalDist_(rng_);
-        rhsBuffer_(i, 1) = positions_(i, 1) + sigma * normalDist_(rng_);
-        rhsBuffer_(i, 2) = positions_(i, 2) + sigma * normalDist_(rng_);
-      }
+    if (externalForces != nullptr) {
+      rhsBuffer_.noalias() = positions_ + forceCoeff * (*externalForces);
     } else {
       rhsBuffer_.noalias() = positions_;
     }
+
+    if (sigma > 0.0) {
+      for (Eigen::Index c = 0; c < 3; ++c) {
+        double* rhsCol = rhsBuffer_.col(c).data();
+        for (Eigen::Index i = 0; i < numNodes_; ++i) {
+          rhsCol[i] += sigma * normalDist_(rng_);
+        }
+      }
+    }
+
     solveShiftedRHS(rhsBuffer_, positions_);
   }
+}
+
+void
+RouseBrownianSimulator::step(const size_t numSteps)
+{
+  stepImpl(numSteps, true, nullptr);
 }
 
 void
 RouseBrownianSimulator::stepWithExternalForces(const Eigen::MatrixXd& forces,
                                                const size_t numSteps)
 {
-  INVALIDARG_EXP_IFN(
-    forces.rows() == numNodes_ && forces.cols() == 3,
-    "External forces matrix must have dimensions (numNodes, 3)");
-  INVALIDARG_EXP_IFN(forces.allFinite(),
-                     "External forces matrix must contain only finite values");
-
-  const double D = getDiffusionCoefficient();
-  const double sigma = (T_ > 0.0) ? std::sqrt(2.0 * D * dt_) : 0.0;
-  const double forceCoeff = dt_ / gamma_;
-  rhsBuffer_.resize(numNodes_, 3);
-
-  for (size_t s = 0; s < numSteps; ++s) {
-    if (sigma > 0.0) {
-      for (Eigen::Index i = 0; i < numNodes_; ++i) {
-        rhsBuffer_(i, 0) = positions_(i, 0) + forceCoeff * forces(i, 0) +
-                           sigma * normalDist_(rng_);
-        rhsBuffer_(i, 1) = positions_(i, 1) + forceCoeff * forces(i, 1) +
-                           sigma * normalDist_(rng_);
-        rhsBuffer_(i, 2) = positions_(i, 2) + forceCoeff * forces(i, 2) +
-                           sigma * normalDist_(rng_);
-      }
-    } else {
-      rhsBuffer_.noalias() = positions_ + forceCoeff * forces;
-    }
-    solveShiftedRHS(rhsBuffer_, positions_);
-  }
+  stepImpl(numSteps, true, &forces);
 }
 
 void
 RouseBrownianSimulator::stepDeterministic(const size_t numSteps)
 {
-  rhsBuffer_.resize(numNodes_, 3);
-  for (size_t s = 0; s < numSteps; ++s) {
-    rhsBuffer_.noalias() = positions_;
-    solveShiftedRHS(rhsBuffer_, positions_);
-  }
+  stepImpl(numSteps, false, nullptr);
 }
 
 void
@@ -444,18 +498,7 @@ RouseBrownianSimulator::stepDeterministicWithExternalForces(
   const Eigen::MatrixXd& forces,
   const size_t numSteps)
 {
-  INVALIDARG_EXP_IFN(
-    forces.rows() == numNodes_ && forces.cols() == 3,
-    "External forces matrix must have dimensions (numNodes, 3)");
-  INVALIDARG_EXP_IFN(forces.allFinite(),
-                     "External forces matrix must contain only finite values");
-
-  const double forceCoeff = dt_ / gamma_;
-  rhsBuffer_.resize(numNodes_, 3);
-  for (size_t s = 0; s < numSteps; ++s) {
-    rhsBuffer_.noalias() = positions_ + forceCoeff * forces;
-    solveShiftedRHS(rhsBuffer_, positions_);
-  }
+  stepImpl(numSteps, false, &forces);
 }
 
 Eigen::Vector3d
@@ -512,8 +555,10 @@ RouseBrownianSimulator::run(const size_t totalSteps,
                             const std::optional<size_t> endToEndNodeB)
 {
   INVALIDARG_EXP_IFN(sampleInterval > 0, "sampleInterval must be > 0");
-  const size_t resolvedNodeB =
-    endToEndNodeB.value_or(static_cast<size_t>(numNodes_ - 1));
+  const size_t numNodesSz = static_cast<size_t>(numNodes_);
+  const size_t resolvedNodeB = endToEndNodeB.value_or(numNodesSz - 1);
+  INVALIDINDEX_EXP_IFN(endToEndNodeA < numNodesSz && resolvedNodeB < numNodesSz,
+                       "End-to-end node index out of range");
 
   const size_t numSamples = totalSteps / sampleInterval + 1;
   RouseSimulationResult result;
@@ -533,7 +578,7 @@ RouseBrownianSimulator::run(const size_t totalSteps,
   const Eigen::Vector3d initialR_ee =
     getEndToEndVector(endToEndNodeA, resolvedNodeB);
   const double initialR_eeSq = initialR_ee.squaredNorm();
-  const double normFactor = (initialR_eeSq > 1e-12) ? initialR_eeSq : 1.0;
+  const double normFactor = (initialR_eeSq > 0.0) ? initialR_eeSq : 1.0;
 
   // Record t = 0
   result.times(0) = 0.0;
@@ -605,10 +650,10 @@ RouseBrownianSimulator::computeMSD(
 #endif
     for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
       double sumSq = 0.0;
-      const size_t count = M - static_cast<size_t>(tau);
+      const size_t tauSz = static_cast<size_t>(tau);
+      const size_t count = M - tauSz;
       for (size_t t = 0; t < count; ++t) {
-        sumSq += (trajectory[t + static_cast<size_t>(tau)] - trajectory[t])
-                   .squaredNorm();
+        sumSq += (trajectory[t + tauSz] - trajectory[t]).squaredNorm();
       }
       msd(tau) = sumSq / (static_cast<double>(count) * static_cast<double>(N));
     }
@@ -624,13 +669,14 @@ RouseBrownianSimulator::computeCenterOfMassMSD(
 {
   validateTrajectoryFrames(trajectory);
   const size_t M = trajectory.size();
+  const Eigen::Index numFrames = static_cast<Eigen::Index>(M);
 
   std::vector<Eigen::Vector3d> cms(M);
   for (size_t t = 0; t < M; ++t) {
     cms[t] = trajectory[t].colwise().mean().transpose();
   }
 
-  Eigen::VectorXd msd = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(M));
+  Eigen::VectorXd msd = Eigen::VectorXd::Zero(numFrames);
 
   if (!timeAveraged) {
     for (size_t t = 0; t < M; ++t) {
@@ -638,15 +684,16 @@ RouseBrownianSimulator::computeCenterOfMassMSD(
     }
   } else {
 #ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(dynamic, 16) if (M > 64)
+#pragma omp parallel for schedule(dynamic, 16) if (numFrames > 64)
 #endif
-    for (size_t tau = 0; tau < M; ++tau) {
+    for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
       double sumSq = 0.0;
-      const size_t count = M - tau;
+      const size_t tauSz = static_cast<size_t>(tau);
+      const size_t count = M - tauSz;
       for (size_t t = 0; t < count; ++t) {
-        sumSq += (cms[t + tau] - cms[t]).squaredNorm();
+        sumSq += (cms[t + tauSz] - cms[t]).squaredNorm();
       }
-      msd(static_cast<Eigen::Index>(tau)) = sumSq / static_cast<double>(count);
+      msd(tau) = sumSq / static_cast<double>(count);
     }
   }
 
@@ -662,6 +709,7 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
 {
   validateTrajectoryFrames(trajectory);
   const size_t M = trajectory.size();
+  const Eigen::Index numFrames = static_cast<Eigen::Index>(M);
   const size_t N = static_cast<size_t>(trajectory[0].rows());
   const size_t resolvedNodeB = nodeB.value_or(N - 1);
   INVALIDINDEX_EXP_IFN(nodeA < N && resolvedNodeB < N,
@@ -675,11 +723,11 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
       (trajectory[t].row(nodeBIdx) - trajectory[t].row(nodeAIdx)).transpose();
   }
 
-  Eigen::VectorXd corr = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(M));
+  Eigen::VectorXd corr = Eigen::VectorXd::Zero(numFrames);
 
   if (!timeAveraged) {
     const double norm0Sq = r_ee[0].squaredNorm();
-    const double normFactor = (norm0Sq > 1e-12) ? norm0Sq : 1.0;
+    const double normFactor = (norm0Sq > 0.0) ? norm0Sq : 1.0;
     for (size_t t = 0; t < M; ++t) {
       corr(static_cast<Eigen::Index>(t)) = r_ee[t].dot(r_ee[0]) / normFactor;
     }
@@ -689,19 +737,19 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
       totalNormSq += r_ee[t].squaredNorm();
     }
     const double meanNormSq = totalNormSq / static_cast<double>(M);
-    const double normFactor = (meanNormSq > 1e-12) ? meanNormSq : 1.0;
+    const double normFactor = (meanNormSq > 0.0) ? meanNormSq : 1.0;
 
 #ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(dynamic, 16) if (M > 64)
+#pragma omp parallel for schedule(dynamic, 16) if (numFrames > 64)
 #endif
-    for (size_t tau = 0; tau < M; ++tau) {
+    for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
       double sumDot = 0.0;
-      const size_t count = M - tau;
+      const size_t tauSz = static_cast<size_t>(tau);
+      const size_t count = M - tauSz;
       for (size_t t = 0; t < count; ++t) {
-        sumDot += r_ee[t + tau].dot(r_ee[t]);
+        sumDot += r_ee[t + tauSz].dot(r_ee[t]);
       }
-      corr(static_cast<Eigen::Index>(tau)) =
-        (sumDot / static_cast<double>(count)) / normFactor;
+      corr(tau) = (sumDot / static_cast<double>(count)) / normFactor;
     }
   }
 

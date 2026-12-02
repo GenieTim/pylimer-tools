@@ -1,11 +1,44 @@
 #include "MEHPSimulator.h"
+#include "./MEHPLinearSystemSolver.h"
+#include "./MEHPNonlinearOptimizationSolver.h"
+#include "./MEHPSlipLinkRelaxationSolver.h"
 #include <Eigen/Dense>
 #include <cmath>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 namespace pylimer_tools::sim::mehp {
+
+void
+MEHPSimulator::enforce2DInvariant()
+{
+  if (!this->is2D || this->network.nrOfLinks == 0) {
+    return;
+  }
+  const Eigen::Index nLinks =
+    static_cast<Eigen::Index>(this->network.nrOfLinks);
+  const Eigen::Index expectedSize = 3 * nLinks;
+  if (this->network.coordinates.size() == expectedSize) {
+    this->network.coordinates.reshaped(3, nLinks).row(2).setZero();
+  }
+  if (this->currentDisplacements.size() == expectedSize) {
+    this->currentDisplacements.reshaped(3, nLinks).row(2).setZero();
+  }
+}
+
+void
+MEHPSimulator::validateDeserializedState() const
+{
+  RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
+                  "Deserialized MEHPSimulator has a null force evaluator.");
+  RUNTIME_EXP_IFN(
+    this->currentDisplacements.size() ==
+      static_cast<Eigen::Index>(3 * this->network.nrOfLinks),
+    "Deserialized MEHPSimulator displacement vector size mismatch.");
+  this->network.validate(this->currentDisplacements);
+}
 
 void
 MEHPSimulator::initializeAfterNetworkConstruction()
@@ -15,24 +48,36 @@ MEHPSimulator::initializeAfterNetworkConstruction()
   }
   this->currentDisplacements = Eigen::VectorXd::Zero(
     static_cast<Eigen::Index>(3 * this->network.nrOfLinks));
-  if (this->is2D) {
-    for (size_t i = 0; i < this->network.nrOfLinks; ++i) {
-      this->network.coordinates[3 * static_cast<Eigen::Index>(i) + 2] = 0.0;
-    }
-  }
+  this->enforce2DInvariant();
   this->network.validate(this->currentDisplacements);
 }
 
 MEHPSimulator::MEHPSimulator(const MEHPNetwork& net,
                              std::shared_ptr<MEHPForceEvaluator> evaluator,
-                             const bool is2DIn)
+                             const bool is2DIn,
+                             const int crossLinkerTypeIn)
   : OutputSupportingSimulation()
   , network(net)
   , currentDisplacements()
   , forceEvaluator(std::move(evaluator))
   , is2D(is2DIn)
-  , crossLinkerType(2)
-  , entanglementType(3)
+  , crossLinkerType(crossLinkerTypeIn)
+  , lastSolveResult()
+  , simulationHasRun(false)
+{
+  this->initializeAfterNetworkConstruction();
+}
+
+MEHPSimulator::MEHPSimulator(MEHPNetwork&& net,
+                             std::shared_ptr<MEHPForceEvaluator> evaluator,
+                             const bool is2DIn,
+                             const int crossLinkerTypeIn)
+  : OutputSupportingSimulation()
+  , network(std::move(net))
+  , currentDisplacements()
+  , forceEvaluator(std::move(evaluator))
+  , is2D(is2DIn)
+  , crossLinkerType(crossLinkerTypeIn)
   , lastSolveResult()
   , simulationHasRun(false)
 {
@@ -62,7 +107,6 @@ MEHPSimulator::MEHPSimulator(
   , forceEvaluator(std::move(evaluator))
   , is2D(is2DIn)
   , crossLinkerType(crossLinkerTypeIn)
-  , entanglementType(3)
   , lastSolveResult()
   , simulationHasRun(false)
 {
@@ -86,7 +130,6 @@ MEHPSimulator::MEHPSimulator(
   , network(MEHPNetwork::fromCrosslinkerUniverse(box,
                                                  cu,
                                                  entanglements,
-                                                 crossLinkerTypeIn,
                                                  entanglementMode,
                                                  removeDanglingChains,
                                                  includeFreeChains,
@@ -96,7 +139,6 @@ MEHPSimulator::MEHPSimulator(
   , forceEvaluator(std::move(evaluator))
   , is2D(is2DIn)
   , crossLinkerType(crossLinkerTypeIn)
-  , entanglementType(3)
   , lastSolveResult()
   , simulationHasRun(false)
 {
@@ -122,7 +164,7 @@ MEHPSimulator::constructWithRandomEntanglements(
   const bool removePrimaryLoops,
   const bool assumeBoxLargeEnough)
 {
-  const MEHPNetwork net = MEHPNetwork::fromUniverseWithRandomEntanglements(
+  MEHPNetwork net = MEHPNetwork::fromUniverseWithRandomEntanglements(
     universe,
     nrOfEntanglementsToSample,
     upperSamplingCutoff,
@@ -137,9 +179,8 @@ MEHPSimulator::constructWithRandomEntanglements(
     keep2FunctionalCrosslinkers,
     removePrimaryLoops,
     assumeBoxLargeEnough);
-  MEHPSimulator sim(net, std::move(evaluator), is2D);
-  sim.crossLinkerType = crossLinkerType;
-  return sim;
+  return MEHPSimulator(
+    std::move(net), std::move(evaluator), is2D, crossLinkerType);
 }
 
 void
@@ -152,8 +193,8 @@ MEHPSimulator::setForceEvaluator(std::shared_ptr<MEHPForceEvaluator> evaluator)
 void
 MEHPSimulator::configMeanBondLength(const double meanBondLength)
 {
-  INVALIDARG_EXP_IFN(std::isfinite(meanBondLength) && meanBondLength >= 0.0,
-                     "Mean bond length must be non-negative and finite.");
+  INVALIDARG_EXP_IFN(std::isfinite(meanBondLength) && meanBondLength > 0.0,
+                     "Mean bond length must be positive and finite.");
   this->network.defaultBondLength = meanBondLength;
   this->network.defaultR02 = meanBondLength * meanBondLength;
 }
@@ -161,9 +202,8 @@ MEHPSimulator::configMeanBondLength(const double meanBondLength)
 void
 MEHPSimulator::configMeanSquaredBondLength(const double r02)
 {
-  INVALIDARG_EXP_IFN(
-    std::isfinite(r02) && r02 >= 0.0,
-    "Mean squared bond length must be non-negative and finite.");
+  INVALIDARG_EXP_IFN(std::isfinite(r02) && r02 > 0.0,
+                     "Mean squared bond length must be positive and finite.");
   this->network.defaultR02 = r02;
   this->network.defaultBondLength = std::sqrt(r02);
 }
@@ -181,30 +221,17 @@ MEHPSimulator::configAssumeNetworkIsComplete(const bool assume)
 }
 
 void
-MEHPSimulator::configRemovePrimaryLoops(const bool remove)
-{
-  this->network.removePrimaryLoops = remove;
-}
-
-void
 MEHPSimulator::setIs2D(const bool newIs2D)
 {
   this->is2D = newIs2D;
-  if (this->is2D) {
-    for (size_t i = 0; i < this->network.nrOfLinks; ++i) {
-      this->network.coordinates[3 * static_cast<Eigen::Index>(i) + 2] = 0.0;
-      if (this->currentDisplacements.size() ==
-          static_cast<Eigen::Index>(3 * this->network.nrOfLinks)) {
-        this->currentDisplacements[3 * static_cast<Eigen::Index>(i) + 2] = 0.0;
-      }
-    }
-  }
+  this->enforce2DInvariant();
 }
 
 void
 MEHPSimulator::deformTo(const pylimer_tools::entities::Box& targetBox)
 {
   this->network.deformTo(targetBox, this->currentDisplacements);
+  this->enforce2DInvariant();
 }
 
 size_t
@@ -213,8 +240,10 @@ MEHPSimulator::addSlipLinks(
     entanglements,
   const bool clampAlpha)
 {
-  return this->network.addSlipLinks(
+  const size_t added = this->network.addSlipLinks(
     entanglements, &this->currentDisplacements, clampAlpha);
+  this->enforce2DInvariant();
+  return added;
 }
 
 size_t
@@ -227,15 +256,17 @@ MEHPSimulator::addSlipLinks(const std::vector<size_t>& strandIdx1,
                             const std::vector<double>& alpha2,
                             const bool clampAlpha)
 {
-  return this->network.addSlipLinks(strandIdx1,
-                                    strandIdx2,
-                                    x,
-                                    y,
-                                    z,
-                                    alpha1,
-                                    alpha2,
-                                    &this->currentDisplacements,
-                                    clampAlpha);
+  const size_t added = this->network.addSlipLinks(strandIdx1,
+                                                  strandIdx2,
+                                                  x,
+                                                  y,
+                                                  z,
+                                                  alpha1,
+                                                  alpha2,
+                                                  &this->currentDisplacements,
+                                                  clampAlpha);
+  this->enforce2DInvariant();
+  return added;
 }
 
 size_t
@@ -246,8 +277,10 @@ MEHPSimulator::addSlipLinks(const std::vector<size_t>& strandIdx1,
                             const Eigen::VectorXd& z,
                             const bool clampAlpha)
 {
-  return this->network.addSlipLinks(
+  const size_t added = this->network.addSlipLinks(
     strandIdx1, strandIdx2, x, y, z, &this->currentDisplacements, clampAlpha);
+  this->enforce2DInvariant();
+  return added;
 }
 
 size_t
@@ -258,14 +291,17 @@ MEHPSimulator::randomlyAddSlipLinks(const size_t nrOfEntanglementsToSample,
                                     const std::string& seed,
                                     const bool clampAlpha)
 {
-  return this->network.randomlyAddSlipLinks(nrOfEntanglementsToSample,
-                                            cutoff,
-                                            minNrOfEntanglements,
-                                            sameStrandCutoff,
-                                            this->crossLinkerType,
-                                            seed,
-                                            &this->currentDisplacements,
-                                            clampAlpha);
+  const size_t added =
+    this->network.randomlyAddSlipLinks(nrOfEntanglementsToSample,
+                                       cutoff,
+                                       minNrOfEntanglements,
+                                       sameStrandCutoff,
+                                       this->crossLinkerType,
+                                       seed,
+                                       &this->currentDisplacements,
+                                       clampAlpha);
+  this->enforce2DInvariant();
+  return added;
 }
 
 size_t
@@ -305,6 +341,40 @@ MEHPSimulator::run(const MEHPSolver& solver,
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Cannot run simulation with null force evaluator.");
 
+  struct SolveResultGuard
+  {
+    MEHPSolveResult& target;
+    const MEHPSolveResult prevResult;
+    bool active = true;
+
+    SolveResultGuard(MEHPSolveResult& targetIn,
+                     const MEHPSolveResult& prevResultIn)
+      : target(targetIn)
+      , prevResult(prevResultIn)
+    {
+    }
+
+    ~SolveResultGuard()
+    {
+      if (this->active) {
+        this->target = this->prevResult;
+      }
+    }
+
+    SolveResultGuard(const SolveResultGuard&) = delete;
+    SolveResultGuard& operator=(const SolveResultGuard&) = delete;
+  };
+
+  const MEHPSolveResult prevResult = this->lastSolveResult;
+  SolveResultGuard resultGuard(this->lastSolveResult, prevResult);
+  this->lastSolveResult = MEHPSolveResult{};
+  if (const SlipLinkRelaxationSolver* const slipSolver =
+        dynamic_cast<const SlipLinkRelaxationSolver*>(&solver);
+      slipSolver != nullptr) {
+    this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed =
+      slipSolver->getConfig().oneOverSpringPartitionUpperLimit;
+  }
+
   const bool shouldHandleOutputs = this->hasOutputsOrRestart();
   std::optional<ScopedOutputSession> outputSession;
   if (shouldHandleOutputs) {
@@ -332,6 +402,7 @@ MEHPSimulator::run(const MEHPSolver& solver,
                                        *this->forceEvaluator,
                                        this->is2D,
                                        wrappedCallbacks);
+  resultGuard.active = false;
   this->simulationHasRun = true;
   if (shouldHandleOutputs &&
       (!lastEmittedStep.has_value() ||
@@ -367,16 +438,16 @@ MEHPSimulator::run(const MEHPNonlinearSolverConfig& config,
 }
 
 MEHPSolveResult
-MEHPSimulator::run()
+MEHPSimulator::run(const MEHPSolveCallbacks& callbacks)
 {
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Cannot run simulation with null force evaluator.");
   if (this->forceEvaluator->isLinear()) {
     const MEHPLinearSolverConfig linearConfig{};
-    return this->run(linearConfig);
+    return this->run(linearConfig, callbacks);
   }
   const MEHPNonlinearSolverConfig nonlinearConfig{};
-  return this->run(nonlinearConfig);
+  return this->run(nonlinearConfig, callbacks);
 }
 
 void
@@ -385,12 +456,10 @@ MEHPSimulator::setCurrentDisplacements(const Eigen::VectorXd& newDisplacements)
   INVALIDARG_EXP_IFN(newDisplacements.size() ==
                        static_cast<Eigen::Index>(3 * this->network.nrOfLinks),
                      "Displacement vector size must equal 3 * nrOfLinks.");
+  INVALIDARG_EXP_IFN(newDisplacements.allFinite(),
+                     "Displacement vector must contain only finite values.");
   this->currentDisplacements = newDisplacements;
-  if (this->is2D) {
-    for (size_t i = 0; i < this->network.nrOfLinks; ++i) {
-      this->currentDisplacements[3 * static_cast<Eigen::Index>(i) + 2] = 0.0;
-    }
-  }
+  this->enforce2DInvariant();
 }
 
 double
@@ -449,7 +518,8 @@ MEHPSimulator::getResiduals() const
   const Eigen::VectorXd springVectors = this->getSpringVectors();
   (void)this->forceEvaluator->evaluateNetworkEnergyAndGradient(
     this->network, springVectors, this->is2D, grad.data());
-  return -grad;
+  grad = -grad;
+  return grad;
 }
 
 double
@@ -458,7 +528,14 @@ MEHPSimulator::getResidualNorm() const
   if (this->network.nrOfLinks == 0 || this->network.nrOfSprings == 0) {
     return 0.0;
   }
-  return this->getResiduals().norm();
+  RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
+                  "Force evaluator cannot be null.");
+  Eigen::VectorXd grad = Eigen::VectorXd::Zero(
+    static_cast<Eigen::Index>(3 * this->network.nrOfLinks));
+  const Eigen::VectorXd springVectors = this->getSpringVectors();
+  (void)this->forceEvaluator->evaluateNetworkEnergyAndGradient(
+    this->network, springVectors, this->is2D, grad.data());
+  return grad.norm();
 }
 
 Eigen::Matrix3d
@@ -469,10 +546,12 @@ MEHPSimulator::getStressTensor() const
   if (this->network.nrOfSprings == 0) {
     return Eigen::Matrix3d::Zero();
   }
-  // When sliding slip-links were solved with a partition clamp limit, evaluate
-  // the stress tensor consistently with the clamped contour partitions.
+  // When sliding slip-links were solved with a partition clamp limit using the
+  // built-in Hookean evaluator, evaluate the stress tensor consistently with
+  // the clamped contour partitions (never bypassing custom Python overrides).
   if (this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed > 0.0 &&
-      this->forceEvaluator->isLinear()) {
+      dynamic_cast<const HookeanForceEvaluator*>(this->forceEvaluator.get()) !=
+        nullptr) {
     return this->network.evaluateStressTensor(
       this->currentDisplacements,
       this->forceEvaluator->getKappa(),
@@ -487,24 +566,7 @@ MEHPSimulator::getStressTensor() const
 double
 MEHPSimulator::getPressure() const
 {
-  RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
-                  "Force evaluator cannot be null.");
-  if (this->network.nrOfSprings == 0) {
-    return 0.0;
-  }
-  const Eigen::Matrix3d stress =
-    (this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed > 0.0 &&
-     this->forceEvaluator->isLinear())
-      ? this->network.evaluateStressTensor(
-          this->currentDisplacements,
-          this->forceEvaluator->getKappa(),
-          this->is2D,
-          this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed)
-      : this->forceEvaluator->evaluateStressTensor(this->network,
-                                                   this->getSpringVectors(),
-                                                   this->network.vol,
-                                                   this->is2D);
-  return stress.trace() / 3.0;
+  return this->getStressTensor().trace() / 3.0;
 }
 
 Eigen::VectorXd
@@ -520,7 +582,7 @@ MEHPSimulator::getCoordinates() const
 }
 
 double
-MEHPSimulator::getCurrentTime(const double /* currentStep */) const
+MEHPSimulator::getCurrentTime(const double /*currentStep*/) const
 {
   return static_cast<double>(this->lastSolveResult.nrOfIterations);
 }

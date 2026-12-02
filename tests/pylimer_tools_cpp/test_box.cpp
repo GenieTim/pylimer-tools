@@ -1,9 +1,12 @@
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
+#include "../../src/pylimer_tools_cpp/entities/Universe.h"
+#include "../../src/pylimer_tools_cpp/utils/CerealUtils.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <iostream>
 #include <string>
 extern "C"
@@ -66,9 +69,12 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
     CHECK(distances6[2] == Catch::Approx(5.));
     testBox.applySimpleShear(0.1, 2);
     REQUIRE_NOTHROW(testBox.handlePBC(distances6));
-    CHECK(distances6[0] == Catch::Approx(5.));
-    CHECK(distances6[1] == Catch::Approx(5.));
-    CHECK(distances6[2] == Catch::Approx(5.));
+    // Under exact Voronoi minimum-image PBC, (5,5,5) wraps to (-5, +-5, 4) with
+    // squared norm 66 < 75.
+    CHECK(distances6.squaredNorm() == Catch::Approx(66.));
+    CHECK(distances6[0] == Catch::Approx(-5.));
+    CHECK(std::abs(distances6[1]) == Catch::Approx(5.));
+    CHECK(distances6[2] == Catch::Approx(4.));
     REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
 
     Eigen::Vector3d distances7;
@@ -293,4 +299,262 @@ TEST_CASE("Box can compute bounding box", "[entity][Box][header_tests]")
   CHECK(box.getLy() == boundingBox.getLy());
   CHECK(box.getLz() == boundingBox.getLz());
   CHECK(box.getLx() * 1.1 == Catch::Approx(boundingBox.getLx()));
+
+  // Negative shear, non-cubic, non-zero origin, and general triclinic
+  pe::Box negShearBox(-2.0, 8.0, 1.0, 6.0, 0.0, 4.0, -3.5, 1.2, -0.8);
+  const pe::Box negBBox = negShearBox.getBoundingBox();
+  const Eigen::Matrix3d& H = negShearBox.getCellMatrix();
+  const Eigen::Vector3d orig = negShearBox.getOrigin();
+  for (int ix = 0; ix <= 1; ++ix) {
+    for (int iy = 0; iy <= 1; ++iy) {
+      for (int iz = 0; iz <= 1; ++iz) {
+        const Eigen::Vector3d corner = orig + H * Eigen::Vector3d(ix, iy, iz);
+        CHECK(corner[0] >= negBBox.getLowX() - 1e-12);
+        CHECK(corner[0] <= negBBox.getHighX() + 1e-12);
+        CHECK(corner[1] >= negBBox.getLowY() - 1e-12);
+        CHECK(corner[1] <= negBBox.getHighY() + 1e-12);
+        CHECK(corner[2] >= negBBox.getLowZ() - 1e-12);
+        CHECK(corner[2] <= negBBox.getHighZ() + 1e-12);
+      }
+    }
+  }
+}
+
+TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
+          "[entity][Box][header_tests]")
+{
+  auto verifyBruteForceVoronoi = [](const pe::Box& box,
+                                    const Eigen::Vector3d& diff) {
+    Eigen::Vector3d pbcDiff = diff;
+    box.handlePBC(pbcDiff);
+    const Eigen::Vector3d offset = box.getOffset(diff);
+    CHECK((diff + offset).isApprox(pbcDiff, 1e-10));
+    CHECK(box.isValidOffset(offset));
+    Eigen::Vector3d pbcTwice = pbcDiff;
+    box.handlePBC(pbcTwice);
+    CHECK(pbcTwice.isApprox(pbcDiff, 1e-10));
+
+    const Eigen::Matrix3d& Hred = box.getReducedCellMatrix();
+    double minSq = std::numeric_limits<double>::infinity();
+    for (int i = -4; i <= 4; ++i) {
+      for (int j = -4; j <= 4; ++j) {
+        for (int k = -4; k <= 4; ++k) {
+          const Eigen::Vector3d cand = diff + Hred * Eigen::Vector3d(i, j, k);
+          minSq = std::min(minSq, cand.squaredNorm());
+        }
+      }
+    }
+    CHECK(pbcDiff.squaredNorm() <= minSq + 1e-9);
+  };
+
+  SECTION("Exact Voronoi PBC across large shears, 6 ShearPlanes, and general H")
+  {
+    const std::vector<Eigen::Vector3d> probes = {
+      Eigen::Vector3d(5.0, 5.0, 5.0),
+      Eigen::Vector3d(0.2, 9.9, 0.1),
+      Eigen::Vector3d(-13.4, 24.7, -8.3),
+      Eigen::Vector3d(41.2, -17.9, 31.6)
+    };
+
+    for (const pe::ShearPlane plane : { pe::ShearPlane::XY,
+                                        pe::ShearPlane::YZ,
+                                        pe::ShearPlane::ZX,
+                                        pe::ShearPlane::XZ,
+                                        pe::ShearPlane::YX,
+                                        pe::ShearPlane::ZY }) {
+      for (const double gamma : { -3.7, -1.0, 0.5, 2.5, 10.0 }) {
+        const pe::Box sheared =
+          pe::Box(8.0, 10.0, 12.0).withSimpleShear(gamma, plane);
+        CHECK(sheared.getVolume() == Catch::Approx(960.0));
+        for (const Eigen::Vector3d& p : probes) {
+          verifyBruteForceVoronoi(sheared, p);
+        }
+      }
+    }
+
+    // LAMMPS triclinic box
+    const pe::Box triclinic(0.0, 9.0, 0.0, 11.0, 0.0, 8.0, 6.2, -4.1, 5.3);
+    CHECK(triclinic.isTriclinic());
+    CHECK(triclinic.isLammpsTriclinic());
+    for (const Eigen::Vector3d& p : probes) {
+      verifyBruteForceVoronoi(triclinic, p);
+    }
+
+    // Rotated + stretched + sheared general 3x3 cell matrix
+    const Eigen::Matrix3d rot =
+      (Eigen::AngleAxisd(0.45, Eigen::Vector3d(1.0, 2.0, -1.0).normalized()))
+        .toRotationMatrix();
+    Eigen::Matrix3d symStretch;
+    symStretch << 1.3, 0.25, -0.15, 0.25, 0.9, 0.18, -0.15, 0.18, 1.1;
+    const pe::Box generalBox =
+      pe::Box(10.0, 10.0, 10.0).deformedBy(rot * symStretch);
+    CHECK(generalBox.isTriclinic());
+    CHECK_FALSE(generalBox.isLammpsTriclinic());
+    for (const Eigen::Vector3d& p : probes) {
+      verifyBruteForceVoronoi(generalBox, p);
+    }
+  }
+
+  SECTION("isValidOffset rejects non-lattice orthogonal vectors under shear")
+  {
+    pe::Box box(10.0, 10.0, 10.0);
+    box.applySimpleShear(0.5, 0); // b = (5, 10, 0)
+    CHECK(box.isValidOffset(Eigen::Vector3d(5.0, 10.0, 0.0)));
+    CHECK_FALSE(box.isValidOffset(Eigen::Vector3d(0.0, 10.0, 0.0)));
+    CHECK_FALSE(box.isValidOffset(Eigen::Vector3d(1e-9, 10.0, 0.0)));
+  }
+
+  SECTION("Operator==, tilt reduction, and interpolation")
+  {
+    pe::Box bOrtho(10.0, 10.0, 10.0);
+    pe::Box bZeroShear(10.0, 10.0, 10.0);
+    bZeroShear.applySimpleShear(0.0, 0);
+    CHECK(bOrtho == bZeroShear);
+
+    const pe::Box bigTilt(-1.0, 9.0, 2.0, 10.0, 0.0, 12.0, 23.0, -19.0, 11.0);
+    const pe::Box reduced = bigTilt.getLammpsTiltReducedBox();
+    CHECK(reduced.getVolume() == Catch::Approx(bigTilt.getVolume()));
+    CHECK(std::abs(reduced.getTiltXY()) <= 0.5 * reduced.getLx() + 1e-12);
+    CHECK(std::abs(reduced.getTiltXZ()) <= 0.5 * reduced.getLx() + 1e-12);
+    CHECK(std::abs(reduced.getTiltYZ()) <= 0.5 * reduced.getLy() + 1e-12);
+    // Lattice equivalence: columns of reduced must be valid offsets of bigTilt
+    for (int c = 0; c < 3; ++c) {
+      CHECK(bigTilt.isValidOffset(reduced.getLatticeVector(c)));
+    }
+
+    // Interpolation across shifted origins, triclinic tilts, and rotated boxes
+    const pe::Box originA(1.0, 11.0, -2.0, 8.0, 0.5, 10.5, 0.0, 0.0, 0.0);
+    const pe::Box originB(-3.0, 17.0, 4.0, 9.0, 1.0, 11.0, 2.0, -1.5, 0.8);
+    CHECK(originA.interpolate(originB, 0.0) == originA);
+    CHECK(originA.interpolate(originB, 1.0) == originB);
+    const pe::Box midTri = originA.interpolate(originB, 0.4);
+    CHECK(midTri.getVolume() ==
+          Catch::Approx(0.6 * originA.getVolume() + 0.4 * originB.getVolume()));
+
+    const Eigen::Matrix3d rot90 =
+      Eigen::AngleAxisd(0.6, Eigen::Vector3d(0.0, 0.0, 1.0)).toRotationMatrix();
+    const pe::Box rotTarget = originA.deformedBy(rot90);
+    const pe::Box midRot = originA.interpolate(rotTarget, 0.5);
+    CHECK(midRot.getVolume() == Catch::Approx(0.5 * originA.getVolume() +
+                                              0.5 * rotTarget.getVolume()));
+  }
+
+  SECTION("Positions vs vectors, wrapping, Atom/Universe consistency, Cereal")
+  {
+    const pe::Box boxA(1.0, 11.0, 2.0, 12.0, -1.0, 9.0);
+    const pe::Box boxB(-2.0, 10.0, 1.0, 11.0, 0.0, 10.0, 3.0, -2.0, 1.5);
+    Eigen::VectorXd pos(6);
+    pos << 3.0, 4.0, 1.0, 9.0, 10.0, 7.0;
+    Eigen::VectorXd vec = pos.tail<3>() - pos.head<3>();
+    boxA.adjustPositionsTo(pos, boxB);
+    boxA.adjustVectorsTo(vec, boxB);
+    CHECK((pos.tail<3>() - pos.head<3>()).isApprox(vec, 1e-12));
+
+    // Wrap <-> unwrap round-trip with non-zero origin + general cell matrix
+    const Eigen::Vector3d uPt(17.3, -11.8, 22.4);
+    double wx = 0.0, wy = 0.0, wz = 0.0;
+    int nx = 0, ny = 0, nz = 0;
+    boxB.wrapCoordinatesWithImageFlags(
+      uPt[0], uPt[1], uPt[2], wx, wy, wz, nx, ny, nz);
+    const Eigen::Vector3d frac = boxB.toFractional(Eigen::Vector3d(wx, wy, wz));
+    CHECK(frac[0] >= -1e-12);
+    CHECK(frac[0] < 1.0 + 1e-12);
+    CHECK(frac[1] >= -1e-12);
+    CHECK(frac[1] < 1.0 + 1e-12);
+    CHECK(frac[2] >= -1e-12);
+    CHECK(frac[2] < 1.0 + 1e-12);
+
+    const pe::Atom atom(1, 1, wx, wy, wz, nx, ny, nz);
+    CHECK(atom.getUnwrappedCoordinates(boxB).isApprox(uPt, 1e-12));
+
+    pe::Universe u(boxB);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { wx, wx + 0.5 },
+               { wy, wy + 0.2 },
+               { wz, wz - 0.3 },
+               { nx, nx },
+               { ny, ny },
+               { nz, nz });
+    u.addBonds({ 1 }, { 2 });
+    CHECK(u.getUnwrappedPositionVectorForVertex(0, boxB).isApprox(uPt, 1e-12));
+    CHECK(u.getUnwrappedVertexCoordinates(boxB).head<3>().isApprox(uPt, 1e-12));
+
+    // Universe::setBox rescale, computeDxs/Dys/Dzs, hasInfiniteStrand
+    const pe::Box rotBox = boxB.deformedBy(
+      Eigen::AngleAxisd(0.3, Eigen::Vector3d::UnitZ()).toRotationMatrix());
+    u.setBox(rotBox, true);
+    CHECK(u.getBox() == rotBox);
+    const std::vector<double> dxs = u.computeDxs({ 1 }, { 2 });
+    const std::vector<double> dys = u.computeDys({ 1 }, { 2 });
+    const std::vector<double> dzs = u.computeDzs({ 1 }, { 2 });
+    const Eigen::Vector3d bondVec =
+      u.getAtom(1).vectorTo(u.getAtom(2), u.getBox());
+    CHECK(dxs[0] == Catch::Approx(bondVec[0]));
+    CHECK(dys[0] == Catch::Approx(bondVec[1]));
+    CHECK(dzs[0] == Catch::Approx(bondVec[2]));
+    CHECK_FALSE(u.hasInfiniteStrand(2, 10));
+
+    // PBC-spanning cycle detected in sheared box
+    pe::Box shearedRingBox(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 5.0, 0.0, 0.0);
+    pe::Universe uLoop(shearedRingBox);
+    uLoop.addAtoms({ 1, 2, 3 },
+                   { 1, 1, 1 },
+                   { 1.0, 4.5, 8.0 },
+                   { 1.0, 4.0, 7.5 },
+                   { 5.0, 5.0, 5.0 },
+                   { 0, 0, 0 },
+                   { 0, 0, 0 },
+                   { 0, 0, 0 });
+    uLoop.addBonds({ 1, 2, 3 }, { 2, 3, 1 });
+    CHECK(uLoop.hasInfiniteStrand(2, 5));
+
+    // Cereal round-trip
+    const std::string serialized =
+      pylimer_tools::utils::serializeToString(rotBox);
+    pe::Box deserialized;
+    pylimer_tools::utils::deserializeFromString(deserialized, serialized);
+    CHECK(deserialized == rotBox);
+    CHECK(deserialized.getVolume() == Catch::Approx(rotBox.getVolume()));
+
+    // Non-finite offsets, non-positive precision, and negative dimension index
+    const Eigen::Vector3d nanOffset(
+      std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0);
+    const Eigen::Vector3d infOffset(
+      std::numeric_limits<double>::infinity(), 0.0, 0.0);
+    for (const pe::Box& bCheck : { pe::Box(10.0, 10.0, 10.0), boxB, rotBox }) {
+      CHECK_FALSE(bCheck.isValidOffset(nanOffset));
+      CHECK_FALSE(bCheck.isValidOffset(infOffset));
+      CHECK_FALSE(bCheck.isValidOffset(Eigen::Vector3d::Zero(), 0.0));
+      CHECK_FALSE(bCheck.isValidOffset(Eigen::Vector3d::Zero(), -1e-5));
+      CHECK_FALSE(bCheck.isValidOffset(
+        Eigen::Vector3d::Zero(), std::numeric_limits<double>::quiet_NaN()));
+    }
+    CHECK_THROWS_AS(boxB.getL(-1), std::invalid_argument);
+    CHECK_THROWS_AS(boxB.getLowL(-1), std::invalid_argument);
+    CHECK_THROWS_AS(boxB.getHighL(-1), std::invalid_argument);
+
+    // Exact IEEE-754 boundary wrapping for L = 49.0 (where 49.0 * (1.0 / 49.0)
+    // < 1.0)
+    const pe::Box box49(0.0, 49.0, 0.0, 49.0, 0.0, 49.0);
+    double wx49 = 0.0, wy49 = 0.0, wz49 = 0.0;
+    int nx49 = 0, ny49 = 0, nz49 = 0;
+    box49.wrapCoordinatesWithImageFlags(
+      49.0, 98.0, -49.0, wx49, wy49, wz49, nx49, ny49, nz49);
+    CHECK(wx49 == Catch::Approx(0.0).margin(1e-15));
+    CHECK(wy49 == Catch::Approx(0.0).margin(1e-15));
+    CHECK(wz49 == Catch::Approx(0.0).margin(1e-15));
+    CHECK(nx49 == 1);
+    CHECK(ny49 == 2);
+    CHECK(nz49 == -1);
+
+    // Universe::setBoxLengths forwards rescaleAtomCoordinates
+    pe::Universe uRescale(10.0, 10.0, 10.0);
+    uRescale.addAtoms(
+      { 1 }, { 1 }, { 2.5 }, { 5.0 }, { 7.5 }, { 0 }, { 0 }, { 0 });
+    uRescale.setBoxLengths(20.0, 30.0, 40.0, true);
+    CHECK(uRescale.getAtom(1).getX() == Catch::Approx(5.0));
+    CHECK(uRescale.getAtom(1).getY() == Catch::Approx(15.0));
+    CHECK(uRescale.getAtom(1).getZ() == Catch::Approx(30.0));
+  }
 }

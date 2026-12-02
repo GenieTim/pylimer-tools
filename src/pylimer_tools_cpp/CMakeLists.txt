@@ -20,6 +20,7 @@ add_library(pylimer_tools
     entities/EigenNeighbourList.cpp
     io/AveFileReader.cpp
     io/DataFileParser.cpp
+    io/DataFileWriter.cpp
     io/DumpFileParser.cpp
     calc/Correlator.cpp
     calc/NormalModeAnalyzer.cpp

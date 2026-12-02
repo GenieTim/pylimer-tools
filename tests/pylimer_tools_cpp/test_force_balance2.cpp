@@ -22,7 +22,9 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -56,7 +58,7 @@ getAtomIdsOfActiveNodes(const pcm::MEHPSimulator& sim)
 }
 
 static size_t
-countActiveStrandsInDir(const pcm::MEHPSimulator& sim, const int dir)
+countActiveStrandsInDir(const pcm::MEHPSimulator& sim, const pe::Axis dir)
 {
   return static_cast<size_t>(
     sim.getNetwork()
@@ -204,11 +206,11 @@ TEST_CASE("MEHP Force Balance2 runs", "[analysis][MEHPSimulator][long]")
       double b02 = slope * beadMass;
       CHECK(forceBalancer2.getGammaFactor(1.) ==
             Catch::Approx(forceBalancer2.getGammaFactors(1.).mean()));
-      CHECK(
-        forceBalancer2.getGammaFactors(b02).mean() ==
-        Catch::Approx((forceBalancer2.getGammaFactorsInDir(0, b02).mean() +
-                       forceBalancer2.getGammaFactorsInDir(1, b02).mean() +
-                       forceBalancer2.getGammaFactorsInDir(2, b02).mean())));
+      CHECK(forceBalancer2.getGammaFactors(b02).mean() ==
+            Catch::Approx(
+              (forceBalancer2.getGammaFactorsInDir(pe::Axis::X, b02).mean() +
+               forceBalancer2.getGammaFactorsInDir(pe::Axis::Y, b02).mean() +
+               forceBalancer2.getGammaFactorsInDir(pe::Axis::Z, b02).mean())));
       CHECK(forceBalancer2.getGammaFactor(b02) ==
             Catch::Approx(forceBalancer2.getGammaFactors(b02).mean()));
       CHECK_THAT(
@@ -227,9 +229,9 @@ TEST_CASE("MEHP Force Balance2 runs", "[analysis][MEHPSimulator][long]")
       CHECK(forceBalancer2.getNrOfActiveNodes() > 1);
       CHECK(forceBalancer2.getNrOfActiveStrands() > 1);
       CHECK(forceBalancer2.getNrOfActiveStrands() <=
-            (countActiveStrandsInDir(forceBalancer2, 0) +
-             countActiveStrandsInDir(forceBalancer2, 1) +
-             countActiveStrandsInDir(forceBalancer2, 2)));
+            (countActiveStrandsInDir(forceBalancer2, pe::Axis::X) +
+             countActiveStrandsInDir(forceBalancer2, pe::Axis::Y) +
+             countActiveStrandsInDir(forceBalancer2, pe::Axis::Z)));
       CHECK(forceBalancer2.getNetwork()
               .evaluateStrandLengths(forceBalancer2.getCurrentDisplacements(),
                                      forceBalancer2.getIs2D())
@@ -318,7 +320,8 @@ TEST_CASE(
   CHECK_NOTHROW(net.validate(displacements));
   pe::Universe xlinkerVerse0 = forceBalancer.getCrosslinkerVerse();
   CHECK(xlinkerVerse0.getNrOfBonds() > 0);
-  Eigen::VectorXd gammaFactorsX0 = forceBalancer.getGammaFactorsInDir(0, 1.);
+  Eigen::VectorXd gammaFactorsX0 =
+    forceBalancer.getGammaFactorsInDir(pe::Axis::X, 1.);
   CHECK(gammaFactorsX0.size() ==
         static_cast<Eigen::Index>(forceBalancer.getNrOfSprings()));
   CHECK(gammaFactorsX0.minCoeff() >= 0);
@@ -339,7 +342,8 @@ TEST_CASE(
   for (const std::pair<const long int, int>& pair : effF) {
     CHECK(pair.second == 0);
   }
-  Eigen::VectorXd gammaFactorsX = forceBalancer.getGammaFactorsInDir(0, 1.);
+  Eigen::VectorXd gammaFactorsX =
+    forceBalancer.getGammaFactorsInDir(pe::Axis::X, 1.);
   CHECK(gammaFactorsX.isZero());
   CHECK(countActiveSpringsConnected(forceBalancer).isZero());
 }
@@ -979,9 +983,9 @@ TEST_CASE("MEHP Force Balance2 does not collapse", "[analysis][MEHPSimulator]")
   CHECK((countActiveStrandsConnected(forceBalanceNew).array() == 4).all());
 
   CHECK(forceBalanceNew.getNrOfActiveStrands() <=
-        (countActiveStrandsInDir(forceBalanceNew, 0) +
-         countActiveStrandsInDir(forceBalanceNew, 1) +
-         countActiveStrandsInDir(forceBalanceNew, 2)));
+        (countActiveStrandsInDir(forceBalanceNew, pe::Axis::X) +
+         countActiveStrandsInDir(forceBalanceNew, pe::Axis::Y) +
+         countActiveStrandsInDir(forceBalanceNew, pe::Axis::Z)));
   CHECK(forceBalanceNew.getNrOfActiveNodes() == 4);
   CHECK(forceBalanceNew.getNetwork()
           .evaluateStrandLengths(forceBalanceNew.getCurrentDisplacements(),
@@ -1042,9 +1046,9 @@ TEST_CASE("MEHP Force Balance2 correctly collapses melts even with random "
     CHECK(forceBalancer.getNrOfIterations() > 0);
     CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
     CHECK(forceBalancer.getNrOfActiveStrands() == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 0) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 1) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 2) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::X) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Y) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Z) == 0);
     CHECK(net.nrOfSprings == 0);
     CHECK(net.nrOfStrands == 0);
     CHECK(initialResidual > forceBalancer.getResidualNorm());
@@ -1087,9 +1091,9 @@ TEST_CASE("MEHP Force Balance2 correctly collapses melts even with random "
     CHECK(forceBalancer.getNrOfIterations() > 0);
     CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
     CHECK(forceBalancer.getNrOfActiveStrands() == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 0) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 1) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 2) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::X) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Y) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Z) == 0);
     CHECK(net.nrOfSprings == 0);
     CHECK(net.nrOfStrands == 0);
     CHECK(initialResidual > forceBalancer.getResidualNorm());
@@ -1131,9 +1135,9 @@ TEST_CASE("MEHP Force Balance2 correctly collapses melts even with random "
     CHECK(forceBalancer.getNrOfIterations() > 0);
     CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
     CHECK(forceBalancer.getNrOfActiveStrands() == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 0) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 1) == 0);
-    CHECK(countActiveStrandsInDir(forceBalancer, 2) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::X) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Y) == 0);
+    CHECK(countActiveStrandsInDir(forceBalancer, pe::Axis::Z) == 0);
     CHECK(net.nrOfSprings == 0);
     CHECK(net.nrOfStrands == 0);
     CHECK(initialResidual > forceBalancer.getResidualNorm());
@@ -5070,7 +5074,6 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
       box,
       cu,
       {},
-      2,
       pcm::EntanglementMode::MERGED_LINKS,
       false,
       true,
@@ -5110,7 +5113,6 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
       box,
       cu,
       {},
-      2,
       pcm::EntanglementMode::MERGED_LINKS,
       false,
       true,
@@ -5149,7 +5151,6 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
       box,
       cu,
       {},
-      2,
       pcm::EntanglementMode::MERGED_LINKS,
       false,
       true,
@@ -5169,5 +5170,752 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
     CHECK_THAT(mergedVec[0], Catch::Matchers::WithinAbs(-1.0, 1e-9));
     CHECK_THAT(mergedVec[1], Catch::Matchers::WithinAbs(0.0, 1e-9));
     CHECK_THAT(mergedVec[2], Catch::Matchers::WithinAbs(0.0, 1e-9));
+  }
+}
+
+TEST_CASE("MEHPSimulator simple shear, general triclinic deformation, and "
+          "frame objectivity",
+          "[analysis][MEHPSimulator][Box]")
+{
+  const std::string inputFile =
+    std::string(PYLIMER_TEST_FIXTURES_DIR) +
+    "/structure/3d-diamond-lattice_5x5x5_a_3_d_0.85_v_0.V-fixed.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  pcm::MEHPSimulator simEq(universe);
+  simEq.run(pcm::MEHPLinearSolverConfig());
+  const double gEq = simEq.getGammaFactors(1.0).sum() / universe.getVolume();
+  const double p0 = gEq / 3.0;
+  const Eigen::Matrix3d stressEq = simEq.getStressTensor();
+  CHECK(gEq > 0.0);
+  CHECK_THAT(stressEq.trace() / 3.0, Catch::Matchers::WithinRel(p0, 1e-4));
+
+  // 1. Large simple shear (gamma = 1.5 > 0.5) checks shear stress & N1
+  const double gamma = 1.5;
+  const pe::Box shearedBox =
+    universe.getBox().withSimpleShear(gamma, pe::ShearPlane::XY);
+  pcm::MEHPSimulator simShear(simEq);
+  simShear.deformTo(shearedBox);
+  simShear.run(pcm::MEHPLinearSolverConfig());
+  const Eigen::Matrix3d stressShear = simShear.getStressTensor();
+  CHECK_THAT(stressShear(0, 1) / gamma, Catch::Matchers::WithinRel(p0, 1e-4));
+  const double n1 = stressShear(0, 0) - stressShear(1, 1);
+  CHECK_THAT(n1, Catch::Matchers::WithinRel(p0 * gamma * gamma, 1e-4));
+
+  // 2. General 3D triclinic deformation F (det F = 1) + frame objectivity Q*F
+  Eigen::Matrix3d F;
+  F << 1.15, 0.35, -0.20, 0.05, 0.92, 0.28, -0.10, 0.12, 1.0;
+  F /= std::cbrt(F.determinant());
+  const pe::Box triBox = universe.getBox().deformedBy(F);
+  pcm::MEHPSimulator simTri(simEq);
+  simTri.deformTo(triBox);
+  simTri.run(pcm::MEHPLinearSolverConfig());
+  const Eigen::Matrix3d stressTri = simTri.getStressTensor();
+  const Eigen::Matrix3d exactHookean = F * stressEq * F.transpose();
+  CHECK(stressTri.isApprox(exactHookean, 1e-6));
+  const Eigen::Matrix3d neoHookean =
+    stressEq + p0 * ((F * F.transpose()) - Eigen::Matrix3d::Identity());
+  CHECK(stressTri.isApprox(neoHookean, 1e-4));
+
+  const Eigen::Matrix3d Q =
+    Eigen::AngleAxisd(0.73, Eigen::Vector3d(1.0, -2.0, 0.5).normalized())
+      .toRotationMatrix();
+  const pe::Box rotTriBox = universe.getBox().deformedBy(Q * F);
+  pcm::MEHPSimulator simRot(simEq);
+  simRot.deformTo(rotTriBox);
+  simRot.run(pcm::MEHPLinearSolverConfig());
+  const Eigen::Matrix3d stressRot = simRot.getStressTensor();
+  CHECK(stressRot.isApprox(Q * stressTri * Q.transpose(), 1e-9));
+
+  // 3. Sliding slip-links under triclinic deformation preserve valid box
+  // offsets
+  pcm::MEHPSimulator simSlip =
+    pcm::MEHPSimulator::constructWithRandomEntanglements(
+      universe,
+      20,
+      3.0,
+      0.0,
+      0,
+      0.0,
+      "triclinic_slip_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+  simSlip.deformTo(triBox);
+  pcm::MEHPSlipLinkSolverConfig slipCfg;
+  slipCfg.slipMode = pcm::SlipMode::SLIDING;
+  slipCfg.maxNrOfSteps = 200;
+  REQUIRE_NOTHROW(simSlip.run(slipCfg));
+  const pcm::MEHPNetwork& slipNet = simSlip.getNetwork();
+  CHECK(slipNet.box.isValidOffset(slipNet.springBoxOffset));
+}
+
+TEST_CASE("MEHPNetwork slip-link rail moves, rotations, swaps, and validation",
+          "[analysis][MEHPNetwork]")
+{
+  const pe::Box box(10.0, 10.0, 10.0);
+
+  SECTION("moveSlipLinkFromRailToRail retains partner strand and intra-chain "
+          "slip-links")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2, 2, 2, 2 };
+    cu.xlinkX = { 2.0, 6.0, 2.0, 4.0, 4.0 };
+    cu.xlinkY = { 5.0, 5.0, 9.0, 2.0, 8.0 };
+    cu.xlinkZ = { 5.0, 5.0, 5.0, 5.0, 5.0 };
+    cu.strandFrom = { 0, 0, 3 };
+    cu.strandTo = { 1, 2, 4 };
+    cu.beadsInStrand = { 9, 9, 9 };
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::MERGED_LINKS);
+    Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+
+    // Place one slip-link on (s0, s2)
+    Eigen::VectorXd x(1);
+    Eigen::VectorXd y(1);
+    Eigen::VectorXd z(1);
+    x << 4.0;
+    y << 5.0;
+    z << 5.0;
+    const size_t added1 = net.addSlipLinks({ 0 }, { 2 }, x, y, z, &u);
+    REQUIRE(added1 == 1);
+    const size_t slipL = net.nrOfLinks - 1;
+    REQUIRE_NOTHROW(net.validate(u));
+
+    const size_t srcSpring = net.springIndicesOfStrand[0].front();
+    const size_t tgtSpring = net.springIndicesOfStrand[1].front();
+    const size_t springsBefore = net.nrOfSprings;
+    const long int newSp =
+      net.moveSlipLinkFromRailToRail(srcSpring, tgtSpring, u, 1.0, false);
+    REQUIRE(newSp >= 0);
+    CHECK(net.nrOfSprings == springsBefore);
+    REQUIRE_NOTHROW(net.validate(u));
+    CHECK(net.strandIndicesOfLink[slipL].size() == 2);
+    CHECK(std::find(net.strandIndicesOfLink[slipL].begin(),
+                    net.strandIndicesOfLink[slipL].end(),
+                    1) != net.strandIndicesOfLink[slipL].end());
+    CHECK(std::find(net.strandIndicesOfLink[slipL].begin(),
+                    net.strandIndicesOfLink[slipL].end(),
+                    2) != net.strandIndicesOfLink[slipL].end());
+    CHECK(std::find(net.strandIndicesOfLink[slipL].begin(),
+                    net.strandIndicesOfLink[slipL].end(),
+                    0) == net.strandIndicesOfLink[slipL].end());
+
+    // Now test intra-chain slip-link on strand 0 alongside another slip-link M
+    // so strand 0 has [0, intraSlipL, M, intraSlipL, 1] (no self-loop spring).
+    pcm::MEHPNetwork intraNet = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::MERGED_LINKS);
+    Eigen::VectorXd intraU =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * intraNet.nrOfLinks));
+    REQUIRE(intraNet.addSlipLinks(
+              { 0 }, { 2 }, x, y, z, { 0.5 }, { 0.5 }, &intraU) == 1);
+    const size_t addedIntra =
+      intraNet.addSlipLinks({ 0 }, { 0 }, x, y, z, { 0.25 }, { 0.75 }, &intraU);
+    REQUIRE(addedIntra == 1);
+    const size_t intraSlipL = intraNet.nrOfLinks - 1;
+    REQUIRE(intraNet.getNumIntraChainSlipLinks() == 1);
+    REQUIRE_NOTHROW(intraNet.validate(intraU));
+
+    const size_t intraSrcSpring = intraNet.springIndicesOfStrand[0].front();
+    const size_t intraTgtSpring = intraNet.springIndicesOfStrand[1].front();
+    const size_t intraSpringsBefore = intraNet.nrOfSprings;
+    const long int intraNewSp = intraNet.moveSlipLinkFromRailToRail(
+      intraSrcSpring, intraTgtSpring, intraU, 1.0, false);
+    REQUIRE(intraNewSp >= 0);
+    CHECK(intraNet.nrOfSprings == intraSpringsBefore);
+    REQUIRE_NOTHROW(intraNet.validate(intraU));
+    // One leg of intraSlipL moved to strand 1, the second leg remains on 0!
+    CHECK(intraNet.linkIndicesOfStrand[0].size() == 4);
+    CHECK(intraNet.linkIndicesOfStrand[0][2] == intraSlipL);
+    CHECK(std::find(intraNet.strandIndicesOfLink[intraSlipL].begin(),
+                    intraNet.strandIndicesOfLink[intraSlipL].end(),
+                    0) != intraNet.strandIndicesOfLink[intraSlipL].end());
+    CHECK(std::find(intraNet.strandIndicesOfLink[intraSlipL].begin(),
+                    intraNet.strandIndicesOfLink[intraSlipL].end(),
+                    1) != intraNet.strandIndicesOfLink[intraSlipL].end());
+
+    // Adjacent intra-chain slip-link [0, L, L, 1]: hopping one leg away
+    // merges [0->L] with [L->L] into [0->L] without throwing on XOR.
+    pcm::MEHPNetwork adjIntraNet = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::MERGED_LINKS);
+    Eigen::VectorXd adjU = Eigen::VectorXd::Zero(
+      static_cast<Eigen::Index>(3 * adjIntraNet.nrOfLinks));
+    Eigen::VectorXd ax(1);
+    Eigen::VectorXd ay(1);
+    Eigen::VectorXd az(1);
+    ax << 5.0;
+    ay << 5.0;
+    az << 5.0;
+    REQUIRE(adjIntraNet.addSlipLinks(
+              { 0 }, { 0 }, ax, ay, az, { 0.3 }, { 0.6 }, &adjU) == 1);
+    REQUIRE(adjIntraNet.linkIndicesOfStrand[0].size() == 4);
+    REQUIRE(adjIntraNet.linkIndicesOfStrand[0][1] ==
+            adjIntraNet.linkIndicesOfStrand[0][2]);
+    const size_t adjSlipL = adjIntraNet.linkIndicesOfStrand[0][1];
+    const long int adjNewSp = adjIntraNet.moveSlipLinkFromRailToRail(
+      adjIntraNet.springIndicesOfStrand[0].front(),
+      adjIntraNet.springIndicesOfStrand[1].front(),
+      adjU,
+      1.0,
+      false);
+    REQUIRE(adjNewSp >= 0);
+    REQUIRE_NOTHROW(adjIntraNet.validate(adjU));
+    CHECK(adjIntraNet.linkIndicesOfStrand[0].size() == 3);
+    CHECK(adjIntraNet.linkIndicesOfStrand[0][1] == adjSlipL);
+    CHECK(adjIntraNet.linkIndicesOfStrand[1].size() == 3);
+    CHECK(adjIntraNet.linkIndicesOfStrand[1][1] == adjSlipL);
+  }
+
+  SECTION("rotateSlipLinkAroundCrosslink supports primary-loop back() hopping "
+          "and minAlpha rejection")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2 };
+    cu.xlinkX = { 3.0, 7.0 };
+    cu.xlinkY = { 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0 };
+    cu.strandFrom = { 0 };
+    cu.strandTo = { 0 };
+    cu.beadsInStrand = { 9 };
+
+    pcm::MEHPNetwork loopNet = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::MERGED_LINKS);
+    Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * loopNet.nrOfLinks));
+
+    // Place two slip-links on the primary loop so front() != back()
+    Eigen::VectorXd x(2);
+    Eigen::VectorXd y(2);
+    Eigen::VectorXd z(2);
+    x << 3.5, 4.5;
+    y << 5.0, 5.0;
+    z << 5.0, 5.0;
+    REQUIRE(loopNet.addSlipLinks(
+              { 0, 0 }, { 0, 0 }, x, y, z, { 0.2, 0.4 }, { 0.6, 0.8 }, &u) ==
+            2);
+    REQUIRE_NOTHROW(loopNet.validate(u));
+
+    const size_t frontSpring = loopNet.springIndicesOfStrand[0].front();
+    const size_t movedSlipLink = loopNet.linkIndicesOfStrand[0][1];
+    const long int hopped =
+      loopNet.rotateSlipLinkAroundCrosslink(frontSpring, u, 1.0, false, false);
+    REQUIRE(hopped >= 0);
+    REQUIRE_NOTHROW(loopNet.validate(u));
+    // movedSlipLink hopped from front() onto back() of the primary loop
+    CHECK(loopNet.linkIndicesOfStrand[0][loopNet.linkIndicesOfStrand[0].size() -
+                                         2] == movedSlipLink);
+
+    // minAlpha rejection for N * u_max <= 1 and <= 2
+    pcm::CrosslinkerUniverse cuShort;
+    cuShort.xlinkTypes = { 2, 2, 2 };
+    cuShort.xlinkX = { 2.0, 6.0, 2.0 };
+    cuShort.xlinkY = { 5.0, 5.0, 7.0 };
+    cuShort.xlinkZ = { 5.0, 5.0, 5.0 };
+    cuShort.strandFrom = { 0, 0 };
+    cuShort.strandTo = { 1, 2 };
+    cuShort.beadsInStrand = { 9, 1 }; // strand 1 has totalBonds = 2
+
+    pcm::MEHPNetwork shortNet = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cuShort, {}, pcm::EntanglementMode::MERGED_LINKS);
+    Eigen::VectorXd shortU =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * shortNet.nrOfLinks));
+    Eigen::VectorXd sx(1);
+    Eigen::VectorXd sy(1);
+    Eigen::VectorXd sz(1);
+    sx << 4.0;
+    sy << 5.0;
+    sz << 5.0;
+    REQUIRE(shortNet.addSlipLinks(
+              { 0 }, { 0 }, sx, sy, sz, { 0.2 }, { 0.8 }, &shortU) == 1);
+    const size_t sp0 = shortNet.springIndicesOfStrand[0].front();
+
+    // Target strand has N=2: with u_max = 0.5 -> N * u_max = 1.0 -> minAlpha =
+    // 1.0 -> rejected
+    CHECK(shortNet.rotateSlipLinkAroundCrosslink(sp0, shortU, 0.5, false) ==
+          -1);
+    // Target strand has N=2: with u_max = 1.0 -> N * u_max = 2.0 -> minAlpha =
+    // 0.5, 0.5 * 2 >= 1.0 -> rejected
+    CHECK(shortNet.rotateSlipLinkAroundCrosslink(sp0, shortU, 1.0, false) ==
+          -1);
+    REQUIRE_NOTHROW(shortNet.validate(shortU));
+  }
+
+  SECTION(
+    "swapSlipLinksOnSpring under assumeBoxLargeEnough = true and u_max < 1")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2 };
+    cu.xlinkX = { 1.0, 9.0 };
+    cu.xlinkY = { 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0 };
+    cu.strandFrom = { 0 };
+    cu.strandTo = { 1 };
+    cu.beadsInStrand = { 19 }; // N = 20
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box,
+      cu,
+      {},
+      pcm::EntanglementMode::MERGED_LINKS,
+      false,
+      true,
+      false,
+      true);
+    Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+    Eigen::VectorXd x(2);
+    Eigen::VectorXd y(2);
+    Eigen::VectorXd z(2);
+    x << 9.5, 0.5;
+    y << 5.0, 5.0;
+    z << 5.0, 5.0;
+    REQUIRE(net.addSlipLinks(
+              { 0, 0 }, { 0, 0 }, x, y, z, { 0.1, 0.2 }, { 0.6, 0.7 }, &u) ==
+            2);
+    REQUIRE_NOTHROW(net.validate(u));
+
+    const size_t middleSpring = net.springIndicesOfStrand[0][1];
+    REQUIRE_NOTHROW(net.swapSlipLinksOnSpring(middleSpring, u, false));
+    REQUIRE_NOTHROW(net.validate(u));
+
+    // Check swappableCutoff with u_max = 0.5 (< 1.0): N = 20, minAlpha = 0.1
+    const size_t spCheck = net.springIndicesOfStrand[0][1];
+    // Force partition to exact minAlpha (0.1) so it is eligible for swap
+    const double nTot = net.strandContourLength[0];
+    const size_t sp0 = net.springIndicesOfStrand[0][0];
+    const double diffAlpha =
+      net.springPartitions[static_cast<Eigen::Index>(spCheck)] - 0.1;
+    net.springPartitions[static_cast<Eigen::Index>(spCheck)] = 0.1;
+    net.springContourLength[static_cast<Eigen::Index>(spCheck)] = 0.1 * nTot;
+    net.springPartitions[static_cast<Eigen::Index>(sp0)] += diffAlpha;
+    net.springContourLength[static_cast<Eigen::Index>(sp0)] =
+      net.springPartitions[static_cast<Eigen::Index>(sp0)] * nTot;
+    REQUIRE_NOTHROW(net.validate(u));
+    (void)net.moveSlipLinkAlongStrand(
+      spCheck, u, pcm::LinkSwappingMode::SLIPLINKS_ONLY, 0.5, -1, false);
+    REQUIRE_NOTHROW(net.validate(u));
+  }
+}
+
+TEST_CASE("MEHPNetwork builders, observables, gamma, and link removal fixes",
+          "[analysis][MEHPNetwork]")
+{
+  const pe::Box box(10.0, 10.0, 10.0);
+
+  SECTION("findActiveLinks marks interior MERGED_LINKS entanglements active")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2, 2, 2 };
+    cu.xlinkX = { 1.0, 5.0, 5.0, 5.0 };
+    cu.xlinkY = { 5.0, 5.0, 2.0, 8.0 };
+    cu.xlinkZ = { 5.0, 5.0, 5.0, 5.0 };
+    // Parallel strands on 0<->1 and 2<->3 so endpoints have degree >= 2
+    cu.strandFrom = { 0, 0, 2, 2 };
+    cu.strandTo = { 1, 1, 3, 3 };
+    cu.beadsInStrand = { 9, 9, 9, 9 };
+
+    pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
+    ent.strandIdx1 = { 0 };
+    ent.strandIdx2 = { 2 };
+    ent.alpha1 = { 0.5 };
+    ent.alpha2 = { 0.5 };
+    ent.x = Eigen::VectorXd::Constant(1, 3.0);
+    ent.y = Eigen::VectorXd::Constant(1, 5.0);
+    ent.z = Eigen::VectorXd::Constant(1, 5.0);
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, ent, pcm::EntanglementMode::MERGED_LINKS);
+    const Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+    // Strand 0 has springs 0 (1->3) and 1 (3->5), both length 2.0 >> tol*10
+    const Eigen::ArrayXb activeLinks = net.findActiveLinks(u, 1e-3, false);
+    CHECK(activeLinks[0]);
+    CHECK(activeLinks[1]);
+    CHECK(activeLinks[4]); // interior MERGED_LINKS entanglement link
+  }
+
+  SECTION("fromCrosslinkerUniverse flips alpha on reversed dangling strand")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2 };
+    cu.xlinkX = { 2.0, 8.0 };
+    cu.xlinkY = { 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0 };
+    cu.strandFrom = { -1, 0 };
+    cu.strandTo = { 0, 1 };
+    cu.beadsInStrand = { 10, 9 };
+
+    pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
+    ent.strandIdx1 = { 0 };
+    ent.strandIdx2 = { 1 };
+    ent.alpha1 = { 0.2 };
+    ent.alpha2 = { 0.5 };
+    ent.x = Eigen::VectorXd::Constant(1, 5.0);
+    ent.y = Eigen::VectorXd::Constant(1, 5.0);
+    ent.z = Eigen::VectorXd::Constant(1, 5.0);
+
+    const pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, ent, pcm::EntanglementMode::MERGED_LINKS);
+    REQUIRE_NOTHROW(net.validate());
+    // Strand 0 was normalized from rawFrom=-1, rawTo=0 to nodeFrom=0 ->
+    // danglingEnd, so alpha = 0.2 flips to 0.8 from nodeFrom.
+    CHECK(net.springPartitions[0] == Catch::Approx(0.8));
+    CHECK(net.springPartitions[1] == Catch::Approx(0.2));
+  }
+
+  SECTION("fromUniverse visits isolated all-entangled ring and validates pairs")
+  {
+    pe::Universe univ(box);
+    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6 };
+    const std::vector<int> types(6, 1);
+    const std::vector<double> xs = { 1.0, 2.0, 1.5, 4.0, 5.0, 4.5 };
+    const std::vector<double> ys = { 1.0, 1.0, 2.0, 1.0, 1.0, 2.0 };
+    const std::vector<double> zs(6, 1.0);
+    const std::vector<int> zeros(6, 0);
+    univ.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+    univ.addBonds({ 1, 2, 3, 4, 5, 6 }, { 2, 3, 1, 5, 6, 4 });
+
+    pylimer_tools::topo::entanglement_detection::AtomPairEntanglements validEnt;
+    validEnt.pairsOfAtoms = { { 1, 4 }, { 2, 5 }, { 3, 6 } };
+
+    const pcm::MEHPNetwork mergedRingNet = pcm::MEHPNetwork::fromUniverse(
+      univ, validEnt, 2, pcm::EntanglementMode::MERGED_LINKS);
+    CHECK(mergedRingNet.nrOfStrands == 2);
+    CHECK(mergedRingNet.nrOfSprings == 6);
+    CHECK(mergedRingNet.nrOfLinks == 3);
+    REQUIRE_NOTHROW(mergedRingNet.validate());
+
+    const pcm::MEHPNetwork springRingNet = pcm::MEHPNetwork::fromUniverse(
+      univ, validEnt, 2, pcm::EntanglementMode::SPRING);
+    CHECK(springRingNet.nrOfStrands == 5);
+    CHECK(springRingNet.nrOfSprings == 9);
+    CHECK(springRingNet.nrOfLinks == 6);
+    REQUIRE_NOTHROW(springRingNet.validate());
+
+    pylimer_tools::topo::entanglement_detection::AtomPairEntanglements dupEnt;
+    dupEnt.pairsOfAtoms = { { 1, 4 }, { 1, 5 } };
+    CHECK_THROWS_AS(pcm::MEHPNetwork::fromUniverse(
+                      univ, dupEnt, 2, pcm::EntanglementMode::MERGED_LINKS),
+                    std::invalid_argument);
+
+    pylimer_tools::topo::entanglement_detection::AtomPairEntanglements oobEnt;
+    oobEnt.pairsOfAtoms = { { 1, 4 } };
+    oobEnt.pairOfAtom = { 99, -1, -1, 0, -1, -1 };
+    CHECK_THROWS_AS(pcm::MEHPNetwork::fromUniverse(
+                      univ, oobEnt, 2, pcm::EntanglementMode::MERGED_LINKS),
+                    std::out_of_range);
+  }
+
+  SECTION("computeActiveWeightFraction avoids double-counting half-active "
+          "MERGED_LINKS entanglements")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2 };
+    cu.xlinkX = { 2.0, 2.0 };
+    cu.xlinkY = { 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0 };
+    // Strand 0: active periodic primary loop (0->0, 9 interior beads, 10
+    // bonds) Strand 1: inactive dangling chain (1->freeEnd, 10 beads = 9
+    // interior + 1 dangling end node)
+    cu.strandFrom = { 0, 1 };
+    cu.strandTo = { 0, -1 };
+    cu.beadsInStrand = { 9, 10 };
+
+    pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
+    ent.strandIdx1 = { 0 };
+    ent.strandIdx2 = { 1 };
+    ent.alpha1 = { 0.5 };
+    ent.alpha2 = { 0.5 };
+    ent.x = Eigen::VectorXd::Constant(1, 2.0);
+    ent.y = Eigen::VectorXd::Constant(1, 5.0);
+    ent.z = Eigen::VectorXd::Constant(1, 5.0);
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, ent, pcm::EntanglementMode::MERGED_LINKS);
+    net.assumeComplete = true;
+    // Give the primary loop a net periodic offset so both its sub-springs carry
+    // tension while dangling strand 1 remains collapsed.
+    net.springBoxOffset.segment<3>(3 * 0) = Eigen::Vector3d(5.0, 0.0, 0.0);
+    net.springBoxOffset.segment<3>(3 * 1) = Eigen::Vector3d(5.0, 0.0, 0.0);
+
+    const Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+    // Total atoms = 3 nodes (xlink0, xlink1, danglingEnd) + 9 (strand0) + 9
+    // (strand1) = 21. Active atoms = xlink0 (1) + strand0 interior beads (9) =
+    // 10 (entanglement bead on strand0 is already inside strand0's 9 interior
+    // beads; strand1's entanglement bead is inactive and must NOT be counted).
+    CHECK(net.inferNrOfAtomsFromNetwork() == Catch::Approx(21.0));
+    CHECK(net.computeActiveWeightFraction(u, 1e-3, false) ==
+          Catch::Approx(10.0 / 21.0));
+  }
+
+  SECTION("getGammaFactors prefers defaultR02 over defaultBondLength^2")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2 };
+    cu.xlinkX = { 1.0, 4.0 };
+    cu.xlinkY = { 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0 };
+    cu.strandFrom = { 0 };
+    cu.strandTo = { 1 };
+    cu.beadsInStrand = { 9 }; // N = 10
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::NONE);
+    net.defaultBondLength = 2.0; // b^2 = 4.0
+    net.defaultR02 = 10.0;       // preferred
+    const Eigen::VectorXd u =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+
+    // r^2 = 9.0, N = 10, b02 = 10.0 -> gamma = 9 / 100 = 0.09
+    const Eigen::VectorXd gamma = net.getGammaFactors(u);
+    REQUIRE(gamma.size() == 1);
+    CHECK(gamma[0] == Catch::Approx(0.09));
+
+    const Eigen::VectorXd gammaX =
+      net.getGammaFactorsInDir(u, -1.0, pe::Axis::X);
+    REQUIRE(gammaX.size() == 1);
+    CHECK(gammaX[0] == Catch::Approx(0.09));
+
+    CHECK_THROWS_AS(net.getGammaFactors(u, 0.0), std::invalid_argument);
+    net.defaultR02 = 0.0;
+    net.defaultBondLength = 0.0;
+    CHECK_THROWS_AS(net.getGammaFactors(u), std::invalid_argument);
+  }
+
+  SECTION(
+    "removeLink, removeZeroFunctionalLinks, and evaluateSpringVectorsInto")
+  {
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2, 2, 2 };
+    cu.xlinkX = { 1.0, 3.0, 5.0, 7.0 };
+    cu.xlinkY = { 5.0, 5.0, 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0, 5.0, 5.0 };
+    cu.strandFrom = { 2 };
+    cu.strandTo = { 3 };
+    cu.beadsInStrand = { 4 }; // links 0 and 1 are 0-functional
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::NONE);
+    Eigen::VectorXd u(3 * 4);
+    u << 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2;
+
+    // Connected link cannot be removed directly
+    CHECK_THROWS_AS(net.removeLink(2, &u), std::invalid_argument);
+
+    // Evaluate vectors into buffer (3D and 2D)
+    Eigen::VectorXd vecBuf;
+    net.evaluateSpringVectorsInto(u, false, vecBuf);
+    CHECK(vecBuf.isApprox(net.evaluateSpringVectors(u, false)));
+    net.evaluateSpringVectorsInto(u, true, vecBuf);
+    CHECK(vecBuf.isApprox(net.evaluateSpringVectors(u, true)));
+    CHECK(vecBuf[2] == Catch::Approx(0.0));
+
+    // Remove single 0-functional link 0
+    net.removeLink(0, u);
+    CHECK(net.nrOfLinks == 3);
+    CHECK(u.size() == 9);
+    CHECK(net.springIndexA[0] == 1);
+    CHECK(net.springIndexB[0] == 2);
+    REQUIRE_NOTHROW(net.validate(u));
+
+    // Remove remaining 0-functional link (now index 0)
+    const size_t removedZero = net.removeZeroFunctionalLinks(u);
+    CHECK(removedZero == 1);
+    CHECK(net.nrOfLinks == 2);
+    CHECK(u.size() == 6);
+    CHECK(net.springIndexA[0] == 0);
+    CHECK(net.springIndexB[0] == 1);
+    REQUIRE_NOTHROW(net.validate(u));
+  }
+}
+
+TEST_CASE("MEHPSimulator Stage 2 solve state, 2D invariants, gamma, and "
+          "validation",
+          "[analysis][MEHPSimulator]")
+{
+  const pe::Box box(10.0, 10.0, 10.0);
+  pcm::CrosslinkerUniverse cu;
+  cu.xlinkTypes = { 2, 2 };
+  cu.xlinkX = { 1.0, 6.0 };
+  cu.xlinkY = { 5.0, 5.0 };
+  cu.xlinkZ = { 5.0, 5.0 };
+  cu.strandFrom = { 0, 0, 0 };
+  cu.strandTo = { 1, 1, 1 };
+  cu.beadsInStrand = { 19, 19, 19 }; // N = 20
+
+  pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
+  ent.strandIdx1 = { 0 };
+  ent.strandIdx2 = { 1 };
+  ent.alpha1 = { 0.02 }; // N_part = 0.4 -> clamped when upper limit > 0
+  ent.alpha2 = { 0.5 };
+  ent.x = Eigen::VectorXd::Constant(1, 3.5);
+  ent.y = Eigen::VectorXd::Constant(1, 5.0);
+  ent.z = Eigen::VectorXd::Constant(1, 5.0);
+
+  SECTION("lastSolveResult resets during run, matches final clamp mid-run, "
+          "and rolls back on throw")
+  {
+    pcm::MEHPSimulator sim(box, cu, ent);
+
+    pcm::MEHPSlipLinkSolverConfig slCfg;
+    slCfg.slipMode = pcm::SlipMode::SLIDING;
+    slCfg.oneOverSpringPartitionUpperLimit = 1.5;
+    slCfg.maxNrOfSteps = 25;
+
+    std::vector<double> midRunLimits;
+    std::vector<double> midRunPressures;
+    pcm::MEHPSolveCallbacks slCb;
+    slCb.onStep = [&sim, &midRunLimits, &midRunPressures](const size_t step) {
+      if (step == 0 || step == 1) {
+        midRunLimits.push_back(
+          sim.getLastSolveResult().oneOverSpringPartitionUpperLimitUsed);
+        midRunPressures.push_back(sim.getPressure());
+      }
+    };
+
+    const pcm::MEHPSolveResult slRes = sim.run(slCfg, slCb);
+    REQUIRE(slRes.oneOverSpringPartitionUpperLimitUsed == Catch::Approx(1.5));
+    REQUIRE_FALSE(midRunLimits.empty());
+    CHECK(midRunLimits.front() == Catch::Approx(1.5));
+
+    // Step output on subsequent linear run must not inherit stale 1.5 clamp
+    const std::filesystem::path outPath =
+      std::filesystem::temp_directory_path() /
+      "pylimer_stage2_step_output_test.txt";
+    std::filesystem::remove(outPath);
+
+    pylimer_tools::sim::OutputConfiguration oc;
+    oc.intValues = { pylimer_tools::sim::ComputedIntValues::STEP };
+    oc.doubleValues = { pylimer_tools::sim::ComputedDoubleValues::TIME,
+                        pylimer_tools::sim::ComputedDoubleValues::PRESSURE };
+    oc.filename = outPath.string();
+    oc.outputEvery = 1;
+    sim.configStepOutput({ oc });
+
+    std::vector<double> linearMidLimits;
+    pcm::MEHPSolveCallbacks linCb;
+    linCb.onStep = [&sim, &linearMidLimits](const size_t /* step */) {
+      linearMidLimits.push_back(
+        sim.getLastSolveResult().oneOverSpringPartitionUpperLimitUsed);
+    };
+
+    const pcm::MEHPSolveResult linRes =
+      sim.run(pcm::MEHPLinearSolverConfig{}, linCb);
+    CHECK(linRes.oneOverSpringPartitionUpperLimitUsed == Catch::Approx(-1.0));
+    REQUIRE_FALSE(linearMidLimits.empty());
+    for (const double limitUsed : linearMidLimits) {
+      CHECK(limitUsed == Catch::Approx(-1.0));
+    }
+    CHECK(std::filesystem::exists(outPath));
+    {
+      std::ifstream in(outPath);
+      std::string line;
+      int lineCount = 0;
+      while (std::getline(in, line)) {
+        ++lineCount;
+      }
+      CHECK(lineCount >= 2);
+    }
+    std::filesystem::remove(outPath);
+
+    // Exception rollback preserves previous lastSolveResult
+    struct FailingSolver final : public pcm::MEHPSolver
+    {
+      pcm::MEHPSolveResult solve(
+        pcm::MEHPNetwork& /* net */,
+        Eigen::VectorXd& /* u */,
+        const pcm::MEHPForceEvaluator& /* forceEvaluator */,
+        const bool /* is2D */,
+        const pcm::MEHPSolveCallbacks& callbacks) const override
+      {
+        if (callbacks.onStep) {
+          callbacks.onStep(999);
+        }
+        throw std::runtime_error("Simulated solver failure");
+      }
+    };
+
+    const pcm::MEHPSolveResult expectedPrev = sim.getLastSolveResult();
+    CHECK_THROWS_AS(sim.run(FailingSolver{}), std::runtime_error);
+    CHECK(sim.getLastSolveResult().exitReason == expectedPrev.exitReason);
+    CHECK(sim.getLastSolveResult().nrOfIterations ==
+          expectedPrev.nrOfIterations);
+    CHECK(sim.getLastSolveResult().energy ==
+          Catch::Approx(expectedPrev.energy));
+    CHECK(sim.getLastSolveResult().oneOverSpringPartitionUpperLimitUsed ==
+          Catch::Approx(expectedPrev.oneOverSpringPartitionUpperLimitUsed));
+  }
+
+  SECTION("getGamma respects configMeanBondLength")
+  {
+    pcm::MEHPSimulator sim(box, cu);
+    const double gammaUnit = sim.getGammaFactor(1.0, -1);
+    sim.configMeanBondLength(2.0);
+    CHECK(sim.getDefaultBondLength() == Catch::Approx(2.0));
+    CHECK(sim.getDefaultR0Square() == Catch::Approx(4.0));
+    CHECK(sim.getGamma() == Catch::Approx(sim.getGammaFactor(-1.0, -1)));
+    CHECK(sim.getGamma() == Catch::Approx(0.25 * gammaUnit));
+  }
+
+  SECTION("2D invariant preserved in addSlipLinks and deformTo")
+  {
+    pcm::MEHPSimulator sim(
+      box, cu, {}, 2, pcm::EntanglementMode::NONE, nullptr, true);
+    REQUIRE(sim.getIs2D());
+
+    const Eigen::VectorXd x = Eigen::VectorXd::Constant(1, 3.5);
+    const Eigen::VectorXd y = Eigen::VectorXd::Constant(1, 5.0);
+    const Eigen::VectorXd z = Eigen::VectorXd::Constant(1, 4.25);
+    const size_t added = sim.addSlipLinks({ 0 }, { 1 }, x, y, z);
+    CHECK(added == 1);
+    for (size_t i = 0; i < sim.getNrOfLinks(); ++i) {
+      const Eigen::Index zIdx = 3 * static_cast<Eigen::Index>(i) + 2;
+      CHECK(sim.getInitialCoordinates()[zIdx] == Catch::Approx(0.0));
+      CHECK(sim.getCurrentDisplacements()[zIdx] == Catch::Approx(0.0));
+    }
+
+    // Apply a 3D deformation matrix with non-zero z-coupling / z-stretch
+    Eigen::Matrix3d F;
+    F << 1.1, 0.0, 0.25, 0.0, 1.0, 0.15, 0.0, 0.0, 1.3;
+    const pe::Box deformedBox = box.deformedBy(F);
+    sim.deformTo(deformedBox);
+    for (size_t i = 0; i < sim.getNrOfLinks(); ++i) {
+      const Eigen::Index zIdx = 3 * static_cast<Eigen::Index>(i) + 2;
+      CHECK(sim.getInitialCoordinates()[zIdx] == Catch::Approx(0.0));
+      CHECK(sim.getCurrentDisplacements()[zIdx] == Catch::Approx(0.0));
+    }
+  }
+
+  SECTION("Validation rejects non-positive/non-finite bond lengths and NaN "
+          "displacements")
+  {
+    pcm::MEHPSimulator sim(box, cu);
+    const double nanVal = std::numeric_limits<double>::quiet_NaN();
+    const double infVal = std::numeric_limits<double>::infinity();
+
+    CHECK_THROWS_AS(sim.configMeanBondLength(0.0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanBondLength(-1.5), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanBondLength(nanVal), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanBondLength(infVal), std::invalid_argument);
+
+    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(0.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(-2.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(nanVal),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(infVal),
+                    std::invalid_argument);
+
+    Eigen::VectorXd badU = sim.getCurrentDisplacements();
+    badU[0] = nanVal;
+    CHECK_THROWS_AS(sim.setCurrentDisplacements(badU), std::invalid_argument);
+    badU[0] = infVal;
+    CHECK_THROWS_AS(sim.setCurrentDisplacements(badU), std::invalid_argument);
   }
 }

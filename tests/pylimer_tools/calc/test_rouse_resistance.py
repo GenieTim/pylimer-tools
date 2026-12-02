@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 
 from pylimer_tools_cpp import (
+    Axis,
     ResistanceDistanceAnalysis,
     RouseBrownianSimulator,
     RouseSolverType,
@@ -98,13 +99,29 @@ class TestRouseBrownianSimulator(unittest.TestCase):
 
         sim.set_solver_type(RouseSolverType.CONJUGATE_GRADIENT)
         self.assertEqual(sim.get_solver_type(), RouseSolverType.CONJUGATE_GRADIENT)
+        sim.set_cg_tolerance(1e-8)
+        self.assertAlmostEqual(sim.get_cg_tolerance(), 1e-8)
+        sim.set_cg_max_iterations(50)
+        self.assertEqual(sim.get_cg_max_iterations(), 50)
         sim.set_solver_type(RouseSolverType.DIRECT_LDLT)
 
-        sim.initialize_linear_positions(1.0, 0)
+        sim.initialize_linear_positions(1.0, Axis.X)
         self.assertAlmostEqual(sim.get_end_to_end_distance(), 4.0)
         np.testing.assert_allclose(
             sim.get_end_to_end_vector(), [4.0, 0.0, 0.0], atol=1e-12
         )
+        sim.initialize_linear_positions(1.5, Axis.Y)
+        np.testing.assert_allclose(
+            sim.get_end_to_end_vector(), [0.0, 6.0, 0.0], atol=1e-12
+        )
+        sim.initialize_linear_positions(2.0, Axis.Z)
+        np.testing.assert_allclose(
+            sim.get_end_to_end_vector(), [0.0, 0.0, 8.0], atol=1e-12
+        )
+        with self.assertRaises(TypeError):
+            sim.initialize_linear_positions(1.0, 0)  # type: ignore[arg-type]
+
+        sim.initialize_linear_positions(1.0, Axis.X)
 
         flat = sim.get_positions_flattened(interleaved=True)
         self.assertEqual(flat.shape, (15,))
@@ -116,7 +133,7 @@ class TestRouseBrownianSimulator(unittest.TestCase):
         sim = RouseBrownianSimulator.create_linear_chain(
             6, gamma=1.0, k=1.0, T=0.0, dt=0.05
         )
-        sim.initialize_linear_positions(1.0, 0)
+        sim.initialize_linear_positions(1.0, Axis.X)
         e0 = sim.get_potential_energy()
         sim.step_deterministic(10)
         self.assertLess(sim.get_potential_energy(), e0)
@@ -130,22 +147,52 @@ class TestRouseBrownianSimulator(unittest.TestCase):
 
         sim.set_temperature(1.0)
         sim.set_seed(123)
+        cm_before_ext = sim.get_center_of_mass().copy()
+        sim.step_with_external_forces(forces, 10)
+        self.assertEqual(sim.get_positions().shape, (6, 3))
+        self.assertTrue(np.all(np.isfinite(sim.get_positions())))
+        self.assertNotAlmostEqual(
+            float(sim.get_center_of_mass()[0]), float(cm_before_ext[0])
+        )
+
         res = sim.run(total_steps=40, sample_interval=10, save_trajectory=True)
         self.assertEqual(len(res.times), 5)
         self.assertEqual(len(res.trajectory), 5)
 
         msd = RouseBrownianSimulator.compute_msd(res.trajectory, time_averaged=False)
         np.testing.assert_allclose(msd, res.msd, atol=1e-10)
+        msd_ta = RouseBrownianSimulator.compute_msd(res.trajectory, time_averaged=True)
+        self.assertEqual(len(msd_ta), 5)
+        self.assertAlmostEqual(float(msd_ta[0]), 0.0, places=12)
 
         cm_msd = RouseBrownianSimulator.compute_center_of_mass_msd(
             res.trajectory, time_averaged=False
         )
         np.testing.assert_allclose(cm_msd, res.msd_center_of_mass, atol=1e-10)
+        cm_msd_ta = RouseBrownianSimulator.compute_center_of_mass_msd(
+            res.trajectory, time_averaged=True
+        )
+        self.assertEqual(len(cm_msd_ta), 5)
+        self.assertAlmostEqual(float(cm_msd_ta[0]), 0.0, places=12)
 
         ee_corr = RouseBrownianSimulator.compute_end_to_end_autocorrelation(
             res.trajectory, time_averaged=True
         )
         self.assertAlmostEqual(float(ee_corr[0]), 1.0)
+
+    def test_ring_star_and_enum(self) -> None:
+        self.assertNotIsInstance(RouseSolverType.DIRECT_LDLT, int)
+        ring = RouseBrownianSimulator.create_ring(6, gamma=1.0, k=1.0, T=0.0, dt=0.01)
+        self.assertEqual(ring.get_nr_of_nodes(), 6)
+        ring.initialize_linear_positions(1.0, Axis.Y)
+        self.assertGreater(ring.get_potential_energy(), 0.0)
+
+        star = RouseBrownianSimulator.create_star(
+            3, arm_length=2, gamma=1.0, k=1.0, T=0.0, dt=0.01
+        )
+        self.assertEqual(star.get_nr_of_nodes(), 7)
+        star.initialize_linear_positions(1.0)
+        self.assertAlmostEqual(star.get_end_to_end_distance(0, 6), 6.0)
 
 
 if __name__ == "__main__":

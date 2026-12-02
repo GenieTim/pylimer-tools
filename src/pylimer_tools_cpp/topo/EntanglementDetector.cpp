@@ -733,15 +733,14 @@ namespace {
     StrandSpatialGrid(const pylimer_tools::entities::Box& box,
                       const double targetCellSize,
                       const size_t nStrands)
-      : boxLow_(box.getLowX(), box.getLowY(), box.getLowZ())
-      , boxL_(box.getL())
-      , sheared_(box.isSheared())
-      , shearDir_(box.getShearDirection())
-      , shearMag_(box.getShearMagnitude())
+      : origin_(box.getOrigin())
+      , HredInv_(box.getReducedInverseCellMatrix())
+      , absHredInv_(HredInv_.cwiseAbs())
+      , perpL_(box.getReducedPerpendicularThicknesses())
     {
       const double safeCellSize = std::max(1e-3, targetCellSize);
       for (int d = 0; d < 3; ++d) {
-        const double ratio = boxL_[d] / safeCellSize;
+        const double ratio = perpL_[d] / safeCellSize;
         nCells_[d] = (std::isfinite(ratio) && ratio >= 1.0)
                        ? static_cast<size_t>(std::floor(ratio))
                        : 1;
@@ -759,9 +758,6 @@ namespace {
                                static_cast<double>(nCells_[d]) / scale)));
         }
       }
-      for (int d = 0; d < 3; ++d) {
-        cellWidth_[d] = boxL_[d] / static_cast<double>(nCells_[d]);
-      }
       totalCells_ = nCells_[0] * nCells_[1] * nCells_[2];
       cellOffsets_.assign(totalCells_ + 1, 0);
     }
@@ -771,27 +767,24 @@ namespace {
                     const Eigen::Vector3d& halfExtents,
                     const double pad)
     {
-      Eigen::Vector3d unshearedCenter = unshear(center);
-      Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
-      if (sheared_) {
-        const int nextDir = (shearDir_ + 1) % 3;
-        effHalf[shearDir_] += std::abs(shearMag_) * effHalf[nextDir];
-      }
+      const Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
+      const Eigen::Vector3d fracHalf = absHredInv_ * effHalf;
+      Eigen::Array3d fracCenter = (HredInv_ * (center - origin_)).array();
+      fracCenter -= fracCenter.floor();
 
       long int lo[3];
       long int hi[3];
       for (int d = 0; d < 3; ++d) {
-        if (2.0 * effHalf[d] >= boxL_[d]) {
+        if (2.0 * fracHalf[d] >= 1.0) {
           lo[d] = 0;
           hi[d] = static_cast<long int>(nCells_[d]) - 1;
           continue;
         }
-        double relCenter = unshearedCenter[d] - boxLow_[d];
-        relCenter -= boxL_[d] * std::floor(relCenter / boxL_[d]);
+        const double nCd = static_cast<double>(nCells_[d]);
         lo[d] = static_cast<long int>(
-          std::floor((relCenter - effHalf[d]) / cellWidth_[d]));
+          std::floor((fracCenter[d] - fracHalf[d]) * nCd));
         hi[d] = static_cast<long int>(
-          std::floor((relCenter + effHalf[d]) / cellWidth_[d]));
+          std::floor((fracCenter[d] + fracHalf[d]) * nCd));
         if (static_cast<size_t>(hi[d] - lo[d] + 1) >= nCells_[d]) {
           lo[d] = 0;
           hi[d] = static_cast<long int>(nCells_[d]) - 1;
@@ -829,13 +822,12 @@ namespace {
 
     size_t cellIndexForPoint(const Eigen::Vector3d& pt) const
     {
-      const Eigen::Vector3d u = unshear(pt);
+      Eigen::Array3d frac = (HredInv_ * (pt - origin_)).array();
+      frac -= frac.floor();
       size_t idx[3];
       for (int d = 0; d < 3; ++d) {
-        double rel = u[d] - boxLow_[d];
-        rel -= boxL_[d] * std::floor(rel / boxL_[d]);
-        const long int raw =
-          static_cast<long int>(std::floor(rel / cellWidth_[d]));
+        const long int raw = static_cast<long int>(
+          std::floor(frac[d] * static_cast<double>(nCells_[d])));
         idx[d] = static_cast<size_t>(
           std::clamp<long int>(raw, 0, static_cast<long int>(nCells_[d]) - 1));
       }
@@ -853,16 +845,6 @@ namespace {
     size_t numCells() const { return totalCells_; }
 
   private:
-    Eigen::Vector3d unshear(const Eigen::Vector3d& p) const
-    {
-      Eigen::Vector3d u = p;
-      if (sheared_) {
-        const int nextDir = (shearDir_ + 1) % 3;
-        u[shearDir_] -= shearMag_ * u[nextDir];
-      }
-      return u;
-    }
-
     static size_t wrapIndex(const long int idx, const size_t n)
     {
       const long int m = static_cast<long int>(n);
@@ -875,14 +857,12 @@ namespace {
       return (x * nCells_[1] + y) * nCells_[2] + z;
     }
 
-    Eigen::Vector3d boxLow_;
-    Eigen::Vector3d boxL_;
-    bool sheared_ = false;
-    int shearDir_ = -1;
-    double shearMag_ = 0.0;
+    Eigen::Vector3d origin_;
+    Eigen::Matrix3d HredInv_;
+    Eigen::Matrix3d absHredInv_;
+    Eigen::Array3d perpL_;
     size_t nCells_[3] = { 1, 1, 1 };
     size_t totalCells_ = 1;
-    double cellWidth_[3] = { 1.0, 1.0, 1.0 };
     std::vector<std::pair<size_t, size_t>> pendingEntries_;
     std::vector<size_t> cellOffsets_;
     std::vector<size_t> flatEntries_;
@@ -949,11 +929,9 @@ sampleStrandBeadsOnDemand(
     positions.reshaped(3, nBeads).colwise() += rAnchor;
     return positions;
   } else {
-    std::uniform_real_distribution<double> distX(box.getLowX(), box.getHighX());
-    std::uniform_real_distribution<double> distY(box.getLowY(), box.getHighY());
-    std::uniform_real_distribution<double> distZ(box.getLowZ(), box.getHighZ());
-    const Eigen::Vector3d rFrom(
-      distX(strandRng), distY(strandRng), distZ(strandRng));
+    std::uniform_real_distribution<double> distUnit(0.0, 1.0);
+    const Eigen::Vector3d rFrom = box.fromFractional(Eigen::Vector3d(
+      distUnit(strandRng), distUnit(strandRng), distUnit(strandRng)));
     Eigen::VectorXd positions = pylimer_tools::utils::doRandomWalkChain(
       nBeads, beadDist, meanSqDist, strandRng);
     if (nMcSteps > 0) {

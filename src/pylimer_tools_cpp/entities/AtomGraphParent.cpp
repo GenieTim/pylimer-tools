@@ -415,12 +415,12 @@ AtomGraphParent::getUnwrappedPositionVectorForVertex(
   vertex[1] = igraph_cattribute_VAN(&this->graph, "y", vertexId);
   vertex[2] = igraph_cattribute_VAN(&this->graph, "z", vertexId);
 
-  Eigen::Array3d image = Eigen::Array3d::Zero();
+  Eigen::Vector3d image = Eigen::Vector3d::Zero();
   image[0] = igraph_cattribute_VAN(&this->graph, "nx", vertexId);
   image[1] = igraph_cattribute_VAN(&this->graph, "ny", vertexId);
   image[2] = igraph_cattribute_VAN(&this->graph, "nz", vertexId);
 
-  return vertex + (box.getL() * image).matrix();
+  return vertex + (box.getCellMatrix() * image);
 }
 
 std::vector<Atom>
@@ -499,22 +499,16 @@ AtomGraphParent::getUnwrappedVertexCoordinates(
   const igraph_int_t size = igraph_vector_size(&xvalues);
   Eigen::VectorXd results =
     Eigen::VectorXd::Zero(static_cast<Eigen::Index>(size) * 3);
-  const bool sheared = box.isSheared();
-  const int shearDir = box.getShearDirection();
-  const double shearMag = box.getShearMagnitude();
+  const Eigen::Matrix3d& cellMatrix = box.getCellMatrix();
   for (igraph_int_t i = 0; i < size; i++) {
     const Eigen::Index baseIdx = static_cast<Eigen::Index>(3 * i);
-    const double nxL = box.getLx() * igraph_vector_get(&nxvalues, i);
-    const double nyL = box.getLy() * igraph_vector_get(&nyvalues, i);
-    const double nzL = box.getLz() * igraph_vector_get(&nzvalues, i);
-    results[baseIdx] = igraph_vector_get(&xvalues, i) + nxL +
-                       ((sheared && shearDir == 0) ? (shearMag * nyL) : 0.0);
-    results[baseIdx + 1] =
-      igraph_vector_get(&yvalues, i) + nyL +
-      ((sheared && shearDir == 1) ? (shearMag * nzL) : 0.0);
-    results[baseIdx + 2] =
-      igraph_vector_get(&zvalues, i) + nzL +
-      ((sheared && shearDir == 2) ? (shearMag * nxL) : 0.0);
+    const Eigen::Vector3d wrapped(igraph_vector_get(&xvalues, i),
+                                  igraph_vector_get(&yvalues, i),
+                                  igraph_vector_get(&zvalues, i));
+    const Eigen::Vector3d image(igraph_vector_get(&nxvalues, i),
+                                igraph_vector_get(&nyvalues, i),
+                                igraph_vector_get(&nzvalues, i));
+    results.segment<3>(baseIdx) = wrapped + (cellMatrix * image);
   }
 
   igraph_vector_destroy(&xvalues);

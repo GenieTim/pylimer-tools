@@ -10,6 +10,7 @@
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <type_traits>
 #include <vector>
 
 namespace ps = pylimer_tools::sim;
@@ -417,7 +418,8 @@ TEST_CASE("RouseBrownianSimulator deterministic relaxation",
 
   ps::RouseBrownianSimulator sim =
     ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
-  sim.initializeLinearPositions(1.0, 0); // Along x-axis: [0, 1, 2, ..., N-1]
+  sim.initializeLinearPositions(
+    1.0, pylimer_tools::entities::Axis::X); // Along x-axis: [0, 1, 2, ..., N-1]
 
   Eigen::Vector3d initialCM = sim.getCenterOfMass();
   double initialEnergy = sim.getPotentialEnergy();
@@ -485,9 +487,9 @@ TEST_CASE("RouseBrownianSimulator deterministic relaxation",
     simLLT.setSolverType(ps::RouseSolverType::DIRECT_LLT);
     simCG.setSolverType(ps::RouseSolverType::CONJUGATE_GRADIENT);
 
-    simLDLT.initializeLinearPositions(1.0, 0);
-    simLLT.initializeLinearPositions(1.0, 0);
-    simCG.initializeLinearPositions(1.0, 0);
+    simLDLT.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    simLLT.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    simCG.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
 
     simLDLT.stepDeterministic(10);
     simLLT.stepDeterministic(10);
@@ -509,7 +511,7 @@ TEST_CASE("RouseBrownianSimulator center-of-mass diffusion",
 
   ps::RouseBrownianSimulator sim =
     ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
-  sim.initializeLinearPositions(1.0, 0);
+  sim.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
   sim.setSeed(12345);
 
   size_t totalSteps = 500;
@@ -564,7 +566,7 @@ TEST_CASE("RouseBrownianSimulator external force drift",
 
   ps::RouseBrownianSimulator sim =
     ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
-  sim.initializeLinearPositions(1.0, 0);
+  sim.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
 
   // Apply a constant force along the x-axis on node 0: F = (10, 0, 0)
   Eigen::MatrixXd forces = Eigen::MatrixXd::Zero(N, 3);
@@ -652,7 +654,8 @@ TEST_CASE("RouseBrownianSimulator coordinates and parameter manipulation",
 
   SECTION("Radius of gyration and end-to-end calculations")
   {
-    sim.initializeLinearPositions(1.0, 0); // Beads at x = 0, 1, 2, 3
+    sim.initializeLinearPositions(
+      1.0, pylimer_tools::entities::Axis::X); // Beads at x = 0, 1, 2, 3
     CHECK_THAT(sim.getEndToEndDistance(0, 3),
                Catch::Matchers::WithinAbs(3.0, 1e-10));
 
@@ -885,7 +888,8 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
     ps::RouseBrownianSimulator simComplete =
       ps::RouseBrownianSimulator::createComplete(4, 1.0, 2.0);
     CHECK(simComplete.getNrOfNodes() == 4);
-    simComplete.initializeLinearPositions(1.0, 0);
+    simComplete.initializeLinearPositions(1.0,
+                                          pylimer_tools::entities::Axis::X);
     // All 6 pairs (0,1),(0,2),(0,3),(1,2),(1,3),(2,3) have dx = 1,2,3,1,2,1
     // sum dx^2 = 1 + 4 + 9 + 1 + 4 + 1 = 20 -> U = 0.5 * 2.0 * 20 = 20.0
     CHECK_THAT(simComplete.getPotentialEnergy(),
@@ -893,7 +897,8 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
 
     ps::RouseBrownianSimulator simWeighted(
       { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { 3.0 });
-    simWeighted.initializeLinearPositions(2.0, 0);
+    simWeighted.initializeLinearPositions(2.0,
+                                          pylimer_tools::entities::Axis::X);
     // U = 0.5 * k * w * r^2 = 0.5 * 1.0 * 3.0 * 4.0 = 6.0
     CHECK_THAT(simWeighted.getPotentialEnergy(),
                Catch::Matchers::WithinAbs(6.0, 1e-10));
@@ -998,16 +1003,16 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
     // 3 nodes * 3 dimensions = 9 normal draws per step (odd)
     ps::RouseBrownianSimulator simA =
       ps::RouseBrownianSimulator::createLinearChain(3, 1.0, 1.0, 1.0, 0.01);
-    simA.initializeLinearPositions(1.0, 0);
+    simA.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
     simA.setSeed(999);
     simA.step(1);
 
-    simA.initializeLinearPositions(1.0, 0);
+    simA.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
     simA.setSeed(123);
 
     ps::RouseBrownianSimulator simB =
       ps::RouseBrownianSimulator::createLinearChain(3, 1.0, 1.0, 1.0, 0.01);
-    simB.initializeLinearPositions(1.0, 0);
+    simB.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
     simB.setSeed(123);
 
     simA.step(5);
@@ -1059,5 +1064,393 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
     CHECK_THROWS_AS(ps::RouseBrownianSimulator(
                       { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { 1.0, 2.0 }),
                     std::invalid_argument);
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator quantitative fluctuation-dissipation and "
+          "equipartition",
+          "[sim][RouseBrownianSimulator]")
+{
+  SECTION("Center-of-mass MSD matches 6 * (D / N) * t across ensemble")
+  {
+    const size_t N = 10;
+    const double gamma = 1.5;
+    const double k = 2.0;
+    const double T = 1.2;
+    const double kB = 1.0;
+    const double dt = 0.02;
+    const size_t numSteps = 50;
+    const size_t numReplicas = 400;
+
+    const double D = (kB * T) / gamma;
+    const double t = static_cast<double>(numSteps) * dt;
+    const double expectedMsdCM = 6.0 * (D / static_cast<double>(N)) * t;
+
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
+    sim.setSeed(2026);
+
+    double sumSqDisp = 0.0;
+    for (size_t rep = 0; rep < numReplicas; ++rep) {
+      sim.setPositions(Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(N), 3));
+      const Eigen::Vector3d cm0 = sim.getCenterOfMass();
+      sim.step(numSteps);
+      const Eigen::Vector3d cm1 = sim.getCenterOfMass();
+      sumSqDisp += (cm1 - cm0).squaredNorm();
+    }
+    const double observedMsdCM = sumSqDisp / static_cast<double>(numReplicas);
+    CHECK_THAT(observedMsdCM, Catch::Matchers::WithinRel(expectedMsdCM, 0.15));
+  }
+
+  SECTION("Stationary harmonic potential energy matches equipartition")
+  {
+    const size_t N = 6;
+    const double gamma = 1.0;
+    const double k = 1.0;
+    const double T = 1.5;
+    const double kB = 1.0;
+    const double dt = 0.005; // Small dt keeps Backward Euler mode damping < 1%
+
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
+    sim.setSeed(777);
+
+    // Equilibrate
+    sim.step(2000);
+
+    const size_t numSamples = 15000;
+    double energySum = 0.0;
+    for (size_t s = 0; s < numSamples; ++s) {
+      sim.step(2);
+      energySum += sim.getPotentialEnergy();
+    }
+    const double meanU = energySum / static_cast<double>(numSamples);
+    const double expectedU = 1.5 * static_cast<double>(N - 1) * kB * T;
+    CHECK_THAT(meanU, Catch::Matchers::WithinRel(expectedU, 0.08));
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator topologies, solvers, and observables",
+          "[sim][RouseBrownianSimulator]")
+{
+  SECTION("createRing and createStar topologies and deterministic relaxation")
+  {
+    CHECK_THROWS_AS(ps::RouseBrownianSimulator::createRing(2),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(ps::RouseBrownianSimulator::createStar(1, 2),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(ps::RouseBrownianSimulator::createStar(3, 0),
+                    std::invalid_argument);
+
+    ps::RouseBrownianSimulator ring =
+      ps::RouseBrownianSimulator::createRing(6, 1.0, 2.0, 0.0, 0.02);
+    CHECK(ring.getNrOfNodes() == 6);
+    const Eigen::MatrixXd ringL = Eigen::MatrixXd(ring.getLaplacian());
+    for (Eigen::Index i = 0; i < 6; ++i) {
+      CHECK_THAT(ringL(i, i), Catch::Matchers::WithinAbs(2.0, 1e-12));
+      CHECK_THAT(ringL.row(i).sum(), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    }
+    ring.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::Y);
+    const Eigen::Vector3d ringCM0 = ring.getCenterOfMass();
+    const double ringU0 = ring.getPotentialEnergy();
+    ring.stepDeterministic(20);
+    CHECK((ring.getCenterOfMass() - ringCM0).norm() < 1e-12);
+    CHECK(ring.getPotentialEnergy() < ringU0);
+
+    ps::RouseBrownianSimulator star =
+      ps::RouseBrownianSimulator::createStar(3, 2, 1.0, 1.0, 0.0, 0.02);
+    CHECK(star.getNrOfNodes() == 7);
+    const Eigen::MatrixXd starL = Eigen::MatrixXd(star.getLaplacian());
+    CHECK_THAT(starL(0, 0), Catch::Matchers::WithinAbs(3.0, 1e-12));
+    CHECK_THAT(starL(2, 2), Catch::Matchers::WithinAbs(1.0, 1e-12));
+    star.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::Z);
+    const Eigen::Vector3d starCM0 = star.getCenterOfMass();
+    star.stepDeterministic(20);
+    CHECK((star.getCenterOfMass() - starCM0).norm() < 1e-12);
+  }
+
+  SECTION("getShiftedMatrix reflects parameters immediately without solve")
+  {
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(4, 2.0, 3.0, 1.0, 0.04);
+    const Eigen::SparseMatrix<double>& L = sim.getLaplacian();
+    const Eigen::SparseMatrix<double>& A = sim.getShiftedMatrix();
+    const double alpha1 = 0.04 * (3.0 / 2.0);
+    Eigen::MatrixXd expectedA1 =
+      Eigen::MatrixXd::Identity(4, 4) + alpha1 * Eigen::MatrixXd(L);
+    CHECK((Eigen::MatrixXd(A) - expectedA1).norm() < 1e-12);
+
+    sim.setParameters(4.0, 5.0, 1.0, 0.1);
+    const double alpha2 = 0.1 * (5.0 / 4.0);
+    Eigen::MatrixXd expectedA2 =
+      Eigen::MatrixXd::Identity(4, 4) + alpha2 * Eigen::MatrixXd(L);
+    CHECK((Eigen::MatrixXd(sim.getShiftedMatrix()) - expectedA2).norm() <
+          1e-12);
+  }
+
+  SECTION("stepWithExternalForces combines thermal noise and drift")
+  {
+    const size_t N = 4;
+    const double gamma = 2.0;
+    const double dt = 0.01;
+    ps::RouseBrownianSimulator simStoch =
+      ps::RouseBrownianSimulator::createLinearChain(N, gamma, 1.0, 0.5, dt);
+    ps::RouseBrownianSimulator simDet =
+      ps::RouseBrownianSimulator::createLinearChain(N, gamma, 1.0, 0.5, dt);
+    simStoch.setSeed(99);
+
+    Eigen::MatrixXd forces = Eigen::MatrixXd::Zero(4, 3);
+    forces(0, 0) = 8.0;
+    simStoch.stepWithExternalForces(forces, 50);
+    simDet.stepDeterministicWithExternalForces(forces, 50);
+
+    // Stochastic trajectory differs from purely deterministic drift due to
+    // thermal noise, while advancing center of mass forward along +x
+    CHECK((simStoch.getPositions() - simDet.getPositions()).norm() > 1e-3);
+    CHECK(simStoch.getCenterOfMass()(0) > 0.0);
+  }
+
+  SECTION("T = 0 stochastic stepping matches deterministic stepping")
+  {
+    ps::RouseBrownianSimulator simA =
+      ps::RouseBrownianSimulator::createLinearChain(5, 1.0, 2.0, 0.0, 0.02);
+    ps::RouseBrownianSimulator simB =
+      ps::RouseBrownianSimulator::createLinearChain(5, 1.0, 2.0, 0.0, 0.02);
+    simA.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    simB.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+
+    simA.step(10);
+    simB.stepDeterministic(10);
+    CHECK((simA.getPositions() - simB.getPositions()).norm() < 1e-12);
+
+    Eigen::MatrixXd forces = Eigen::MatrixXd::Ones(5, 3);
+    simA.stepWithExternalForces(forces, 10);
+    simB.stepDeterministicWithExternalForces(forces, 10);
+    CHECK((simA.getPositions() - simB.getPositions()).norm() < 1e-12);
+  }
+
+  SECTION("setKB validation and diffusion coefficient scaling")
+  {
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(3, 2.0, 1.0, 4.0, 0.01);
+    CHECK_THAT(sim.getKB(), Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK_THAT(sim.getDiffusionCoefficient(),
+               Catch::Matchers::WithinAbs(2.0, 1e-12));
+
+    sim.setKB(1.38e-23);
+    CHECK_THAT(sim.getKB(), Catch::Matchers::WithinRel(1.38e-23, 1e-12));
+    CHECK_THAT(sim.getDiffusionCoefficient(),
+               Catch::Matchers::WithinRel(2.0 * 1.38e-23, 1e-12));
+
+    const double nanVal = std::numeric_limits<double>::quiet_NaN();
+    const double infVal = std::numeric_limits<double>::infinity();
+    CHECK_THROWS_AS(sim.setKB(0.0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setKB(-1.0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setKB(nanVal), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setKB(infVal), std::invalid_argument);
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator edge cases, CG config, and move semantics",
+          "[sim][RouseBrownianSimulator]")
+{
+  SECTION("N = 1 single-bead system and disconnected components")
+  {
+    ps::RouseBrownianSimulator single =
+      ps::RouseBrownianSimulator::createLinearChain(1, 2.0, 1.0, 1.0, 0.05);
+    CHECK(single.getNrOfNodes() == 1);
+    CHECK_THAT(single.getPotentialEnergy(),
+               Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(single.getRadiusOfGyration(),
+               Catch::Matchers::WithinAbs(0.0, 1e-12));
+    single.setPositions(Eigen::MatrixXd::Constant(1, 3, 2.5));
+    single.stepDeterministic(5);
+    CHECK(
+      (single.getPositions() - Eigen::MatrixXd::Constant(1, 3, 2.5)).norm() <
+      1e-12);
+    const ps::RouseSimulationResult resSingle = single.run(10, 2, true);
+    CHECK(resSingle.trajectory.size() == 6);
+
+    // Two disconnected components: (0-1) and (2-3)
+    ps::RouseBrownianSimulator disconn(
+      { 0, 2 }, { 1, 3 }, 1.0, 2.0, 0.0, 0.05, 4);
+    Eigen::MatrixXd pos(4, 3);
+    pos << 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 10.0, 0.0, 0.0, 14.0, 0.0, 0.0;
+    disconn.setPositions(pos);
+    disconn.stepDeterministic(200);
+    const Eigen::MatrixXd relaxed = disconn.getPositions();
+    CHECK_THAT(relaxed(0, 0), Catch::Matchers::WithinAbs(1.0, 1e-6));
+    CHECK_THAT(relaxed(1, 0), Catch::Matchers::WithinAbs(1.0, 1e-6));
+    CHECK_THAT(relaxed(2, 0), Catch::Matchers::WithinAbs(12.0, 1e-6));
+    CHECK_THAT(relaxed(3, 0), Catch::Matchers::WithinAbs(12.0, 1e-6));
+  }
+
+  SECTION("Universe with non-zero image flags uses unwrapped coordinates")
+  {
+    pylimer_tools::entities::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 2.0 },
+               { 0.0, 0.0 },
+               { 0.0, 0.0 },
+               { 0, 2 },
+               { 0, -1 },
+               { 0, 1 });
+    u.addBonds({ 1 }, { 2 });
+
+    ps::RouseBrownianSimulator sim(u, 1.0, 1.0, 0.0, 0.01);
+    const Eigen::Vector3d rEe = sim.getEndToEndVector(0, 1);
+    // Atom 0: (1, 0, 0); Atom 1: (2 + 2*10, 0 - 1*10, 0 + 1*10) = (22, -10, 10)
+    CHECK_THAT(rEe(0), Catch::Matchers::WithinAbs(21.0, 1e-12));
+    CHECK_THAT(rEe(1), Catch::Matchers::WithinAbs(-10.0, 1e-12));
+    CHECK_THAT(rEe(2), Catch::Matchers::WithinAbs(10.0, 1e-12));
+  }
+
+  SECTION("Small-scale (< 1e-6) and zero autocorrelation normalization")
+  {
+    ps::RouseBrownianSimulator simSmall =
+      ps::RouseBrownianSimulator::createLinearChain(3, 1.0, 1.0, 0.0, 0.01);
+    simSmall.initializeLinearPositions(1e-9, pylimer_tools::entities::Axis::X);
+    const ps::RouseSimulationResult resSmall = simSmall.run(10, 2, true);
+    CHECK_THAT(resSmall.endToEndCorrelation(0),
+               Catch::Matchers::WithinAbs(1.0, 1e-12));
+
+    const Eigen::VectorXd acDirect =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        resSmall.trajectory, 0, std::nullopt, false);
+    const Eigen::VectorXd acTimeAvg =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        resSmall.trajectory, 0, std::nullopt, true);
+    CHECK_THAT(acDirect(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK_THAT(acTimeAvg(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
+
+    // Coincident endpoints (|R_ee| == 0) fall back to 0 without NaN
+    std::vector<Eigen::MatrixXd> zeroTraj(3, Eigen::MatrixXd::Zero(2, 3));
+    const Eigen::VectorXd acZero =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        zeroTraj, 0, 1, false);
+    CHECK_THAT(acZero(0), Catch::Matchers::WithinAbs(0.0, 1e-12));
+  }
+
+  SECTION("Time-averaged MSD, CM MSD, and autocorrelation with M > 64 frames")
+  {
+    // Exact check on small 4-frame trajectory
+    std::vector<Eigen::MatrixXd> smallTraj(4, Eigen::MatrixXd::Zero(2, 3));
+    smallTraj[1].col(0).setConstant(1.0);
+    smallTraj[2].col(0).setConstant(3.0);
+    smallTraj[3].col(0).setConstant(6.0);
+    const Eigen::VectorXd msdSmall =
+      ps::RouseBrownianSimulator::computeMSD(smallTraj, true);
+    const Eigen::VectorXd cmMsdSmall =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(smallTraj, true);
+    CHECK_THAT(msdSmall(0), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(cmMsdSmall(0), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    // lag 1 displacements: 1, 2, 3 -> mean sq = (1 + 4 + 9) / 3 = 14 / 3
+    CHECK_THAT(msdSmall(1), Catch::Matchers::WithinAbs(14.0 / 3.0, 1e-12));
+    CHECK_THAT(cmMsdSmall(1), Catch::Matchers::WithinAbs(14.0 / 3.0, 1e-12));
+
+    // M > 64 frames to exercise OpenMP parallel loops
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(5, 1.0, 1.0, 1.0, 0.01);
+    sim.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    sim.setSeed(321);
+    const ps::RouseSimulationResult res = sim.run(80, 1, true);
+    REQUIRE(res.trajectory.size() == 81);
+
+    const Eigen::VectorXd msdTA =
+      ps::RouseBrownianSimulator::computeMSD(res.trajectory, true);
+    const Eigen::VectorXd cmMsdTA =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(res.trajectory, true);
+    const Eigen::VectorXd acTA =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        res.trajectory, 0, 4, true);
+
+    CHECK(msdTA.size() == 81);
+    CHECK(cmMsdTA.size() == 81);
+    CHECK(acTA.size() == 81);
+    CHECK_THAT(msdTA(0), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(cmMsdTA(0), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(acTA(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK(cmMsdTA(40) > cmMsdTA(1));
+  }
+
+  SECTION("CG tolerance, CG max iterations, and solver switching")
+  {
+    const size_t N = 20;
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(N, 1.0, 50.0, 0.0, 0.5);
+    sim.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    sim.setSolverType(ps::RouseSolverType::CONJUGATE_GRADIENT);
+
+    CHECK_THAT(sim.getCGTolerance(), Catch::Matchers::WithinAbs(1e-10, 1e-15));
+    CHECK(sim.getCGMaxIterations() == static_cast<Eigen::Index>(2 * N));
+
+    const double nanVal = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(sim.setCGTolerance(0.0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setCGTolerance(-1e-5), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setCGTolerance(nanVal), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setCGMaxIterations(0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.setCGMaxIterations(-1), std::invalid_argument);
+
+    sim.setCGTolerance(1e-12);
+    CHECK_THAT(sim.getCGTolerance(), Catch::Matchers::WithinAbs(1e-12, 1e-16));
+    sim.setCGMaxIterations(1);
+    CHECK(sim.getCGMaxIterations() == 1);
+    CHECK_THROWS_AS(sim.stepDeterministic(1), std::runtime_error);
+
+    sim.setCGMaxIterations(500);
+    sim.stepDeterministic(2);
+    const Eigen::MatrixXd posAfterCG = sim.getPositions();
+
+    sim.setSolverType(ps::RouseSolverType::DIRECT_LLT);
+    sim.stepDeterministic(2);
+    sim.setSolverType(ps::RouseSolverType::DIRECT_LDLT);
+    sim.stepDeterministic(2);
+    sim.setSolverType(ps::RouseSolverType::CONJUGATE_GRADIENT);
+    sim.stepDeterministic(2);
+    CHECK(posAfterCG.allFinite());
+    CHECK(sim.getPositions().allFinite());
+  }
+
+  SECTION("run() validates arguments before execution")
+  {
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(4);
+    CHECK_THROWS_AS(sim.run(10, 0), std::invalid_argument);
+    CHECK_THROWS_AS(sim.run(10, 1, false, 4, std::nullopt), std::out_of_range);
+    CHECK_THROWS_AS(sim.run(10, 1, false, 0, 4), std::out_of_range);
+  }
+
+  SECTION("Move semantics preserve state and allow continued stepping")
+  {
+    static_assert(std::is_move_constructible_v<ps::RouseBrownianSimulator>);
+    static_assert(std::is_move_assignable_v<ps::RouseBrownianSimulator>);
+    static_assert(!std::is_copy_constructible_v<ps::RouseBrownianSimulator>);
+    static_assert(!std::is_copy_assignable_v<ps::RouseBrownianSimulator>);
+
+    ps::RouseBrownianSimulator ref =
+      ps::RouseBrownianSimulator::createLinearChain(6, 1.0, 2.0, 1.0, 0.02);
+    ref.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    ref.setSeed(555);
+    ref.step(5);
+
+    ps::RouseBrownianSimulator src =
+      ps::RouseBrownianSimulator::createLinearChain(6, 1.0, 2.0, 1.0, 0.02);
+    src.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    src.setSeed(555);
+    src.step(5);
+
+    ps::RouseBrownianSimulator movedConstructed(std::move(src));
+    ref.step(5);
+    movedConstructed.step(5);
+    CHECK((ref.getPositions() - movedConstructed.getPositions()).norm() <
+          1e-12);
+
+    ps::RouseBrownianSimulator movedAssigned =
+      ps::RouseBrownianSimulator::createLinearChain(2);
+    movedAssigned = std::move(movedConstructed);
+    ref.step(5);
+    movedAssigned.step(5);
+    CHECK((ref.getPositions() - movedAssigned.getPositions()).norm() < 1e-12);
   }
 }

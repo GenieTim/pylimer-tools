@@ -32,20 +32,223 @@ namespace {
   }
 
   /**
-   * @brief Set `springCoordinateIndexA` and `springCoordinateIndexB` for one
-   * spring.
+   * @brief Compute minimum allowed sub-spring partition fraction alpha on a
+   * strand of total contour length @p strandN.
    */
-  void setSpringCoordinateIndicesAt(MEHPNetwork& net,
-                                    const Eigen::Index sIdx,
-                                    const int linkA,
-                                    const int linkB)
+  double computeMinAlpha(const double strandN,
+                         const double oneOverSpringPartitionUpperLimit)
   {
-    for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      net.springCoordinateIndexA[3 * sIdx + dir] =
-        3 * linkA + static_cast<int>(dir);
-      net.springCoordinateIndexB[3 * sIdx + dir] =
-        3 * linkB + static_cast<int>(dir);
+    if (oneOverSpringPartitionUpperLimit > 0.0) {
+      return (strandN > 0.0)
+               ? (1.0 / (oneOverSpringPartitionUpperLimit * strandN))
+               : 1.0;
     }
+    return 1e-9;
+  }
+
+  /**
+   * @brief Compute clamped inverse contour length `1 / N_part` for spring @p
+   * sE.
+   */
+  double computeSpringStiffness(const MEHPNetwork& net,
+                                const Eigen::Index sE,
+                                const double oneOverSpringPartitionUpperLimit)
+  {
+    const int strandIdxInt = net.strandIndexOfSpring[sE];
+    const bool isPartial =
+      (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
+       net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() > 1);
+    const double strandN =
+      (strandIdxInt >= 0)
+        ? net.strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
+        : net.springContourLength[sE];
+    return MEHPNetwork::computeClampedInverseSpringContourLength(
+      isPartial,
+      net.springContourLength[sE],
+      strandN,
+      oneOverSpringPartitionUpperLimit);
+  }
+
+  struct CrosslinkHopCandidate
+  {
+    size_t strandIdx = 0;
+    bool atFront = true;
+    size_t currentEndSpring = 0;
+  };
+
+  /**
+   * @brief Collect candidate target branch ends around crosslink @p xlinkIdx,
+   * checking both `front()` and `back()` ends independently so primary loops
+   * offer both ends as hop targets.
+   */
+  std::vector<CrosslinkHopCandidate> collectCrosslinkHopCandidates(
+    const MEHPNetwork& net,
+    const size_t xlinkIdx,
+    const size_t srcSpringIdx,
+    const size_t srcStrandIdx,
+    const double oneOverSpringPartitionUpperLimit,
+    const bool respectLoops)
+  {
+    std::vector<CrosslinkHopCandidate> candidates;
+    for (const size_t candStrandIdx : net.strandIndicesOfLink[xlinkIdx]) {
+      const std::vector<size_t>& candSprings =
+        net.springIndicesOfStrand[candStrandIdx];
+      const std::vector<size_t>& candLinks =
+        net.linkIndicesOfStrand[candStrandIdx];
+      if (net.isEntanglementStrand(candStrandIdx) || candSprings.empty() ||
+          candLinks.empty()) {
+        continue;
+      }
+      if (respectLoops && net.isLoopingStrand(candStrandIdx) &&
+          candStrandIdx != srcStrandIdx) {
+        continue;
+      }
+      const double tgtN =
+        net.strandContourLength[static_cast<Eigen::Index>(candStrandIdx)];
+      const double tgtMinAlpha =
+        computeMinAlpha(tgtN, oneOverSpringPartitionUpperLimit);
+      if (tgtMinAlpha * static_cast<double>(candSprings.size() + 1) >= 1.0) {
+        continue;
+      }
+      if (candLinks.front() == xlinkIdx) {
+        const size_t frontSpring = candSprings.front();
+        if (frontSpring != srcSpringIdx &&
+            net.isPartOfSpring(xlinkIdx, frontSpring)) {
+          candidates.push_back(
+            CrosslinkHopCandidate{ candStrandIdx, true, frontSpring });
+        }
+      }
+      if (candLinks.back() == xlinkIdx &&
+          (candLinks.front() != xlinkIdx || candSprings.size() > 1)) {
+        const size_t backSpring = candSprings.back();
+        if (backSpring != srcSpringIdx &&
+            net.isPartOfSpring(xlinkIdx, backSpring)) {
+          candidates.push_back(
+            CrosslinkHopCandidate{ candStrandIdx, false, backSpring });
+        }
+      }
+    }
+    return candidates;
+  }
+
+  /**
+   * @brief Determine strand activity mask from a per-spring boolean activity
+   * mask, requiring active tension at both strand ends and rejecting dangling
+   * ends.
+   */
+  Eigen::ArrayXb computeActiveStrandsFromActiveSprings(
+    const MEHPNetwork& net,
+    const Eigen::ArrayXb& activeSprings)
+  {
+    Eigen::ArrayXb result = Eigen::ArrayXb::Constant(
+      static_cast<Eigen::Index>(net.nrOfStrands), false);
+
+    auto areSameEntanglement = [&net](const size_t linkA,
+                                      const size_t linkB) -> bool {
+      if (linkA == linkB) {
+        return true;
+      }
+      for (const size_t sIdx : net.strandIndicesOfLink[linkA]) {
+        if (net.isEntanglementStrand(sIdx)) {
+          const std::vector<size_t>& links = net.linkIndicesOfStrand[sIdx];
+          if (links.size() == 2 && (links[0] == linkB || links[1] == linkB)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    for (size_t strandIdx = 0; strandIdx < net.nrOfStrands; ++strandIdx) {
+      const std::vector<size_t>& strandSprings =
+        net.springIndicesOfStrand[strandIdx];
+      const std::vector<size_t>& strandLinks =
+        net.linkIndicesOfStrand[strandIdx];
+      if (strandSprings.empty()) {
+        continue;
+      }
+      if (strandSprings.size() == 1) {
+        result[static_cast<Eigen::Index>(strandIdx)] =
+          activeSprings[static_cast<Eigen::Index>(strandSprings[0])];
+        continue;
+      }
+
+      const bool anyActive =
+        std::any_of(strandSprings.begin(),
+                    strandSprings.end(),
+                    [&activeSprings](const size_t spIdx) {
+                      return activeSprings[static_cast<Eigen::Index>(spIdx)];
+                    });
+      if (!anyActive) {
+        continue;
+      }
+
+      bool isActive0 =
+        activeSprings[static_cast<Eigen::Index>(strandSprings.front())];
+      bool isActiveN =
+        activeSprings[static_cast<Eigen::Index>(strandSprings.back())];
+
+      if (!isActive0 && strandLinks.size() >= 2) {
+        const size_t crossLink0 = strandLinks[0];
+        const size_t entLink0 = strandLinks[1];
+        if (!net.linkIsEntanglement[static_cast<Eigen::Index>(crossLink0)] &&
+            net.linkIsEntanglement[static_cast<Eigen::Index>(entLink0)]) {
+          for (const size_t sOther : net.strandIndicesOfLink[crossLink0]) {
+            if (sOther == strandIdx ||
+                net.linkIndicesOfStrand[sOther].size() < 2) {
+              continue;
+            }
+            if ((net.linkIndicesOfStrand[sOther][0] == crossLink0 &&
+                 areSameEntanglement(net.linkIndicesOfStrand[sOther][1],
+                                     entLink0)) ||
+                (net.linkIndicesOfStrand[sOther].back() == crossLink0 &&
+                 areSameEntanglement(
+                   net.linkIndicesOfStrand
+                     [sOther][net.linkIndicesOfStrand[sOther].size() - 2],
+                   entLink0))) {
+              isActive0 = true;
+            }
+          }
+        }
+      }
+
+      if (!isActiveN && strandLinks.size() >= 2) {
+        const size_t crossLinkN = strandLinks.back();
+        const size_t entLinkN = strandLinks[strandLinks.size() - 2];
+        if (!net.linkIsEntanglement[static_cast<Eigen::Index>(crossLinkN)] &&
+            net.linkIsEntanglement[static_cast<Eigen::Index>(entLinkN)]) {
+          for (const size_t sOther : net.strandIndicesOfLink[crossLinkN]) {
+            if (sOther == strandIdx ||
+                net.linkIndicesOfStrand[sOther].size() < 2) {
+              continue;
+            }
+            if ((net.linkIndicesOfStrand[sOther][0] == crossLinkN &&
+                 areSameEntanglement(net.linkIndicesOfStrand[sOther][1],
+                                     entLinkN)) ||
+                (net.linkIndicesOfStrand[sOther].back() == crossLinkN &&
+                 areSameEntanglement(
+                   net.linkIndicesOfStrand
+                     [sOther][net.linkIndicesOfStrand[sOther].size() - 2],
+                   entLinkN))) {
+              isActiveN = true;
+            }
+          }
+        }
+      }
+
+      if (!strandLinks.empty() && strandLinks.front() != strandLinks.back()) {
+        if (net.strandIndicesOfLink[strandLinks.front()].size() == 1) {
+          isActive0 = false;
+        }
+        if (net.strandIndicesOfLink[strandLinks.back()].size() == 1) {
+          isActiveN = false;
+        }
+      }
+
+      result[static_cast<Eigen::Index>(strandIdx)] = isActive0 && isActiveN;
+    }
+
+    return result;
   }
 
   /**
@@ -217,7 +420,6 @@ namespace {
     const Eigen::Index addedE = static_cast<Eigen::Index>(newSpringIdx);
     const Eigen::Index strandE = static_cast<Eigen::Index>(strandIdx);
 
-    const int partnerAInt = net.springIndexA[dividedE];
     const int partnerBInt = net.springIndexB[dividedE];
     const double oldPartition = net.springPartitions[dividedE];
     const double secondPartition = oldPartition - firstSubSpringPartition;
@@ -228,13 +430,9 @@ namespace {
       net.evaluateSpringVector(u, existingSpringIdx, is2D);
 
     net.springIndexB[dividedE] = static_cast<int>(insertedLinkIdx);
-    setSpringCoordinateIndicesAt(
-      net, dividedE, partnerAInt, static_cast<int>(insertedLinkIdx));
 
     net.springIndexA[addedE] = static_cast<int>(insertedLinkIdx);
     net.springIndexB[addedE] = partnerBInt;
-    setSpringCoordinateIndicesAt(
-      net, addedE, static_cast<int>(insertedLinkIdx), partnerBInt);
 
     net.strandIndexOfSpring[addedE] = static_cast<int>(strandIdx);
     net.springIsEntanglement[addedE] = false;
@@ -289,7 +487,8 @@ namespace {
                                      const Eigen::VectorXd& u,
                                      const size_t removedSpringIdx,
                                      const size_t keptSpringIdx,
-                                     const size_t linkToReduce)
+                                     const size_t linkToReduce,
+                                     const bool is2D = false)
   {
     const Eigen::Index keptIdx = static_cast<Eigen::Index>(keptSpringIdx);
     const Eigen::Index removedIdx = static_cast<Eigen::Index>(removedSpringIdx);
@@ -305,32 +504,62 @@ namespace {
                        "Cannot merge entanglement coupling spring.");
     INVALIDARG_EXP_IFN(!net.springIsEntanglement[removedIdx],
                        "Cannot merge entanglement coupling spring.");
-    INVALIDARG_EXP_IFN(
-      XOR(net.springIndexA[keptIdx] == linkToReduceInt,
-          net.springIndexB[keptIdx] == linkToReduceInt),
-      "Link to reduce must appear on exactly one end of kept spring.");
-    INVALIDARG_EXP_IFN(
-      XOR(net.springIndexA[removedIdx] == linkToReduceInt,
-          net.springIndexB[removedIdx] == linkToReduceInt),
-      "Link to reduce must appear on exactly one end of removed spring.");
 
     const bool isStrandMerger =
       net.strandIndexOfSpring[keptIdx] != net.strandIndexOfSpring[removedIdx];
-    const Eigen::Vector3d totalDistance =
-      net.evaluateSpringVectorTo(u, keptSpringIdx, linkToReduce) +
-      net.evaluateSpringVectorFrom(u, removedSpringIdx, linkToReduce);
-
-    const bool keptIsA = net.springIndexA[keptIdx] == linkToReduceInt;
-    const size_t otherEndKept = static_cast<size_t>(
-      keptIsA ? net.springIndexB[keptIdx] : net.springIndexA[keptIdx]);
-    const bool removedIsA = net.springIndexA[removedIdx] == linkToReduceInt;
-    const size_t otherEndRemoved = static_cast<size_t>(
-      removedIsA ? net.springIndexB[removedIdx] : net.springIndexA[removedIdx]);
-
     const size_t removedStrandIdx =
       static_cast<size_t>(net.strandIndexOfSpring[removedIdx]);
     const size_t keptStrandIdx =
       static_cast<size_t>(net.strandIndexOfSpring[keptIdx]);
+
+    bool keptIsA = false;
+    bool removedIsA = false;
+    size_t posKept = 0;
+    size_t posRemoved = 0;
+    size_t linkPosToErase = 0;
+
+    if (isStrandMerger) {
+      INVALIDARG_EXP_IFN(
+        XOR(net.springIndexA[keptIdx] == linkToReduceInt,
+            net.springIndexB[keptIdx] == linkToReduceInt),
+        "Link to reduce must appear on exactly one end of kept spring.");
+      INVALIDARG_EXP_IFN(
+        XOR(net.springIndexA[removedIdx] == linkToReduceInt,
+            net.springIndexB[removedIdx] == linkToReduceInt),
+        "Link to reduce must appear on exactly one end of removed spring.");
+      keptIsA = net.springIndexA[keptIdx] == linkToReduceInt;
+      removedIsA = net.springIndexA[removedIdx] == linkToReduceInt;
+    } else {
+      const std::vector<size_t>& strandSprings =
+        net.springIndicesOfStrand[keptStrandIdx];
+      const std::vector<size_t>& strandLinks =
+        net.linkIndicesOfStrand[keptStrandIdx];
+      posKept = pylimer_tools::utils::index_of(strandSprings, keptSpringIdx);
+      posRemoved =
+        pylimer_tools::utils::index_of(strandSprings, removedSpringIdx);
+      RUNTIME_EXP_IFN(
+        posKept < strandSprings.size() && posRemoved < strandSprings.size() &&
+          (posKept + 1 == posRemoved || posRemoved + 1 == posKept),
+        "Merged springs on the same strand must be adjacent.");
+      linkPosToErase = std::max(posKept, posRemoved);
+      RUNTIME_EXP_IFN(
+        linkPosToErase < strandLinks.size() &&
+          strandLinks[linkPosToErase] == linkToReduce,
+        "Link to reduce does not match position between merged springs.");
+      keptIsA = (posRemoved + 1 == posKept);
+      removedIsA = !keptIsA;
+    }
+
+    const Eigen::Vector3d totalDistance =
+      (keptIsA ? -1.0 : 1.0) *
+        net.evaluateSpringVector(u, keptSpringIdx, is2D) +
+      (removedIsA ? 1.0 : -1.0) *
+        net.evaluateSpringVector(u, removedSpringIdx, is2D);
+
+    const size_t otherEndKept = static_cast<size_t>(
+      keptIsA ? net.springIndexB[keptIdx] : net.springIndexA[keptIdx]);
+    const size_t otherEndRemoved = static_cast<size_t>(
+      removedIsA ? net.springIndexB[removedIdx] : net.springIndexA[removedIdx]);
 
     net.springContourLength[keptIdx] += net.springContourLength[removedIdx];
     net.springIndexA[keptIdx] =
@@ -340,8 +569,6 @@ namespace {
     net.springBoxOffset.segment<3>(3 * keptIdx) +=
       net.springBoxOffset.segment<3>(3 * removedIdx) *
       (keptIsA == removedIsA ? -1.0 : 1.0);
-    setSpringCoordinateIndicesAt(
-      net, keptIdx, net.springIndexA[keptIdx], net.springIndexB[keptIdx]);
 
     if (isStrandMerger) {
       std::vector<size_t> removedStrandsLinks =
@@ -410,10 +637,6 @@ namespace {
           }
           const Eigen::Index sIdx = static_cast<Eigen::Index>(springIdx);
           std::swap(net.springIndexA[sIdx], net.springIndexB[sIdx]);
-          for (Eigen::Index dir = 0; dir < 3; ++dir) {
-            std::swap(net.springCoordinateIndexA[3 * sIdx + dir],
-                      net.springCoordinateIndexB[3 * sIdx + dir]);
-          }
           net.springBoxOffset.segment<3>(3 * sIdx) *= -1.0;
         }
       }
@@ -430,17 +653,31 @@ namespace {
     net.strandIndexOfSpring[removedIdx] = -1;
 
     if (!isStrandMerger) {
-      pylimer_tools::utils::removeIfContained(
-        net.springIndicesOfStrand[keptStrandIdx], removedSpringIdx);
-      pylimer_tools::utils::removeIfContained(
-        net.linkIndicesOfStrand[keptStrandIdx], linkToReduce);
+      std::vector<size_t>& strandSprings =
+        net.springIndicesOfStrand[keptStrandIdx];
+      std::vector<size_t>& strandLinks = net.linkIndicesOfStrand[keptStrandIdx];
+      strandSprings.erase(strandSprings.begin() +
+                          static_cast<std::ptrdiff_t>(posRemoved));
+      strandLinks.erase(strandLinks.begin() +
+                        static_cast<std::ptrdiff_t>(linkPosToErase));
     }
-    net.strandIndicesOfLink[linkToReduce].clear();
+
+    if (isStrandMerger) {
+      pylimer_tools::utils::removeIfContained(
+        net.strandIndicesOfLink[linkToReduce], removedStrandIdx);
+    }
+    if (std::find(net.linkIndicesOfStrand[keptStrandIdx].begin(),
+                  net.linkIndicesOfStrand[keptStrandIdx].end(),
+                  linkToReduce) ==
+        net.linkIndicesOfStrand[keptStrandIdx].end()) {
+      pylimer_tools::utils::removeIfContained(
+        net.strandIndicesOfLink[linkToReduce], keptStrandIdx);
+    }
 
     recomputeStrandPartitionsFromContourLengths(net, keptStrandIdx);
 
     const Eigen::Vector3d distanceAfter =
-      (keptIsA ? -1.0 : 1.0) * net.evaluateSpringVector(u, keptSpringIdx);
+      (keptIsA ? -1.0 : 1.0) * net.evaluateSpringVector(u, keptSpringIdx, is2D);
     const Eigen::Vector3d linkPos =
       net.coordinates.segment<3>(3 * static_cast<Eigen::Index>(linkToReduce)) +
       u.segment<3>(3 * static_cast<Eigen::Index>(linkToReduce));
@@ -462,6 +699,9 @@ namespace {
     if (net.assumeBoxLargeEnough) {
       Eigen::Vector3d diff = distanceAfter - totalDistance;
       net.box.handlePBC(diff);
+      if (is2D) {
+        diff[2] = 0.0;
+      }
       RUNTIME_EXP_IFN(
         diff.norm() < mergeTol,
         "Merged spring distance mismatch after merging springs: " +
@@ -484,11 +724,12 @@ namespace {
     const std::vector<size_t>& centerLinks)
   {
     std::vector<size_t> neighbors = centerLinks;
+    std::vector<size_t> springIndicesBuf;
     for (const size_t linkIdx : centerLinks) {
-      const std::vector<size_t> linkNeighbors =
-        net.getNeighbourLinkIndices(linkIdx);
-      neighbors.insert(
-        neighbors.end(), linkNeighbors.begin(), linkNeighbors.end());
+      net.getSpringIndicesOfLinkInto(linkIdx, springIndicesBuf);
+      for (const size_t spIdx : springIndicesBuf) {
+        neighbors.push_back(net.getOtherLinkOfSpring(spIdx, linkIdx));
+      }
     }
     pylimer_tools::utils::sort_remove_duplicates(neighbors);
     return neighbors;
@@ -514,7 +755,6 @@ MEHPNetwork::fromUniverse(
   MEHPNetwork net;
   populateBoxMetadata(net, universe.getBox());
   net.assumeBoxLargeEnough = assumeBoxLargeEnough;
-  net.removePrimaryLoops = removePrimaryLoops;
   net.assumeComplete = false;
 
   const size_t nAtoms = universe.getNrOfAtoms();
@@ -534,10 +774,15 @@ MEHPNetwork::fromUniverse(
       pairOfAtom = entanglements.pairOfAtom;
     } else if (entanglements.pairOfAtom.empty() && !pairsOfAtoms.empty()) {
       for (size_t pairIdx = 0; pairIdx < pairsOfAtoms.size(); ++pairIdx) {
+        INVALIDARG_EXP_IFN(
+          pairsOfAtoms[pairIdx].first != pairsOfAtoms[pairIdx].second,
+          "Entanglement atom pairs cannot pair an atom with itself.");
         const size_t fstV = static_cast<size_t>(universe.getIdxByAtomId(
           static_cast<long int>(pairsOfAtoms[pairIdx].first)));
         const size_t sndV = static_cast<size_t>(universe.getIdxByAtomId(
           static_cast<long int>(pairsOfAtoms[pairIdx].second)));
+        INVALIDARG_EXP_IFN(pairOfAtom[fstV] < 0 && pairOfAtom[sndV] < 0,
+                           "Duplicate atom in entanglement pairsOfAtoms.");
         pairOfAtom[fstV] = static_cast<long int>(pairIdx);
         pairOfAtom[sndV] = static_cast<long int>(pairIdx);
       }
@@ -574,6 +819,10 @@ MEHPNetwork::fromUniverse(
 
   for (size_t i = 0; i < pairOfAtom.size(); ++i) {
     if (pairOfAtom[i] >= 0) {
+      if (static_cast<size_t>(pairOfAtom[i]) >= pairVertices.size()) {
+        throw std::out_of_range(
+          "Entanglement pair index in pairOfAtom is out of range.");
+      }
       INVALIDARG_EXP_IFN(
         vertexDegrees[i] == 2,
         "Only degree-2 strand beads are allowed as entanglement targets.");
@@ -588,12 +837,16 @@ MEHPNetwork::fromUniverse(
   // 1) degree > 2 junctions
   // 2) optional degree == 2 crosslinkers when keep2FunctionalCrosslinkers
   // 3) degree == 1 chain ends
-  // 4) remaining unentangled vertices (handles isolated cycles cleanly)
+  // 4) remaining unentangled degree == 2 vertices (handles isolated cycles)
+  // 5) remaining entangled degree == 2 vertices (handles isolated all-entangled
+  //    rings)
   std::vector<igraph_integer_t> startingVertices;
   startingVertices.reserve(nAtoms);
+  size_t nJunctionsAndEnds = 0;
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] > 2) {
       startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      nJunctionsAndEnds += 1;
     }
   }
   if (keep2FunctionalCrosslinkers) {
@@ -601,12 +854,14 @@ MEHPNetwork::fromUniverse(
       if (vertexDegrees[vIdx] == 2 && atomTypes[vIdx] == crossLinkerType &&
           pairOfAtom[vIdx] < 0) {
         startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+        nJunctionsAndEnds += 1;
       }
     }
   }
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] == 1 && pairOfAtom[vIdx] < 0) {
       startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      nJunctionsAndEnds += 1;
     }
   }
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
@@ -615,10 +870,14 @@ MEHPNetwork::fromUniverse(
       startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
     }
   }
+  for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
+    if (vertexDegrees[vIdx] == 2 && pairOfAtom[vIdx] >= 0) {
+      startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+    }
+  }
 
-  const Eigen::VectorXd vertexCoordinates =
+  Eigen::VectorXd effectiveCoordinates =
     universe.getUnwrappedVertexCoordinates(net.box);
-  Eigen::VectorXd effectiveCoordinates = vertexCoordinates;
 
   std::vector<long int> oldVertexIdToNewLinkId =
     pylimer_tools::utils::initializeWithValue<long int>(nAtoms, -1);
@@ -633,6 +892,8 @@ MEHPNetwork::fromUniverse(
   igraph_inclist_t incidenceList;
   igraph_inclist_init(&graph, &incidenceList, IGRAPH_ALL, IGRAPH_LOOPS_TWICE);
 
+  const size_t estimatedLinks = nJunctionsAndEnds + pairVertices.size() + 16;
+  const size_t estimatedSprings = 2 * estimatedLinks;
   std::vector<size_t> springFromVertexIdx;
   std::vector<size_t> springToVertexIdx;
   std::vector<size_t> springContourLen;
@@ -641,6 +902,14 @@ MEHPNetwork::fromUniverse(
   std::vector<size_t> newLinkIdxToOldVertexIdx;
   ArrayXArrayXi springIndicesOfStrand;
   ArrayXArrayXi linkIndicesOfStrand;
+  springFromVertexIdx.reserve(estimatedSprings);
+  springToVertexIdx.reserve(estimatedSprings);
+  springContourLen.reserve(estimatedSprings);
+  springBoxOffsets.reserve(estimatedSprings);
+  newLinkPositions.reserve(estimatedLinks);
+  newLinkIdxToOldVertexIdx.reserve(estimatedLinks);
+  springIndicesOfStrand.reserve(estimatedSprings);
+  linkIndicesOfStrand.reserve(estimatedSprings);
 
   long int nextLinkIdx = 0;
   long int currentStrandIdx = 0;
@@ -656,7 +925,7 @@ MEHPNetwork::fromUniverse(
     std::stack<size_t> newLinkIdStack;
     std::stack<size_t> addedVertexIdStack;
     Eigen::Vector3d currentPosition =
-      vertexCoordinates.segment<3>(3 * static_cast<Eigen::Index>(vIdx));
+      effectiveCoordinates.segment<3>(3 * static_cast<Eigen::Index>(vIdx));
 
     while (!vertexStack.empty()) {
       assert(addedVertexIdStack.size() == newLinkIdStack.size());
@@ -681,9 +950,50 @@ MEHPNetwork::fromUniverse(
         bool addNewStrand = false;
 
         if (newLinkIdStack.empty()) {
-          addNewLink = true;
+          if (pairOfAtom[currentVertexIdx] >= 0) {
+            const long int rawPIdx = pairOfAtom[currentVertexIdx];
+            if (rawPIdx < 0 ||
+                static_cast<size_t>(rawPIdx) >= pairVertices.size()) {
+              throw std::out_of_range(
+                "Entanglement pair index in pairOfAtom is out of range.");
+            }
+            const size_t pIdx = static_cast<size_t>(rawPIdx);
+            const size_t fst = pairVertices[pIdx].first;
+            const size_t snd = pairVertices[pIdx].second;
+            addNewLink = (entanglementMode == EntanglementMode::SPRING) ||
+                         (oldVertexIdToNewLinkId[fst] < 0 &&
+                          oldVertexIdToNewLinkId[snd] < 0);
+            if (!addNewLink) {
+              const long int existingLink = std::max(
+                oldVertexIdToNewLinkId[fst], oldVertexIdToNewLinkId[snd]);
+              oldVertexIdToNewLinkId[currentVertexIdx] = existingLink;
+              currentPosition =
+                newLinkPositions[static_cast<size_t>(existingLink)];
+              effectiveCoordinates.segment<3>(
+                3 * static_cast<Eigen::Index>(currentVertex)) = currentPosition;
+              newLinkIdStack.push(static_cast<size_t>(existingLink));
+              addedVertexIdStack.push(currentVertexIdx);
+            } else if (entanglementMode == EntanglementMode::MERGED_LINKS) {
+              const size_t partnerVertex =
+                (fst == currentVertexIdx) ? snd : fst;
+              Eigen::Vector3d dist =
+                effectiveCoordinates.segment<3>(
+                  3 * static_cast<Eigen::Index>(partnerVertex)) -
+                currentPosition;
+              net.box.handlePBC(dist);
+              currentPosition += 0.5 * dist;
+            }
+          } else {
+            addNewLink = true;
+          }
         } else if (pairOfAtom[currentVertexIdx] >= 0) {
-          const size_t pIdx = static_cast<size_t>(pairOfAtom[currentVertexIdx]);
+          const long int rawPIdx = pairOfAtom[currentVertexIdx];
+          if (rawPIdx < 0 ||
+              static_cast<size_t>(rawPIdx) >= pairVertices.size()) {
+            throw std::out_of_range(
+              "Entanglement pair index in pairOfAtom is out of range.");
+          }
+          const size_t pIdx = static_cast<size_t>(rawPIdx);
           const size_t fst = pairVertices[pIdx].first;
           const size_t snd = pairVertices[pIdx].second;
           addNewLink = (entanglementMode == EntanglementMode::SPRING) ||
@@ -898,8 +1208,6 @@ MEHPNetwork::fromUniverse(
 
   net.springIndexA = Eigen::ArrayXi(nSpringsE);
   net.springIndexB = Eigen::ArrayXi(nSpringsE);
-  net.springCoordinateIndexA = Eigen::ArrayXi(3 * nSpringsE);
-  net.springCoordinateIndexB = Eigen::ArrayXi(3 * nSpringsE);
   net.springBoxOffset = Eigen::VectorXd::Zero(3 * nSpringsE);
   net.springContourLength = Eigen::VectorXd(nSpringsE);
   net.springPartitions = Eigen::VectorXd::Zero(nSpringsE);
@@ -918,8 +1226,6 @@ MEHPNetwork::fromUniverse(
     net.springIndexB[sIdx] =
       static_cast<int>(oldVertexIdToNewLinkId[springToVertexIdx[i]]);
     net.springContourLength[sIdx] = static_cast<double>(springContourLen[i]);
-    setSpringCoordinateIndicesAt(
-      net, sIdx, net.springIndexA[sIdx], net.springIndexB[sIdx]);
     net.springBoxOffset.segment<3>(3 * sIdx) = springBoxOffsets[i];
   }
 
@@ -940,7 +1246,8 @@ MEHPNetwork::fromUniverse(
 
   net.coordinates = Eigen::VectorXd::Zero(3 * nLinksE);
   net.linkIsEntanglement = Eigen::ArrayXb::Constant(nLinksE, false);
-  net.oldAtomIds = Eigen::ArrayXi::Constant(nLinksE, -1);
+  net.oldAtomIds =
+    Eigen::Array<long int, Eigen::Dynamic, 1>::Constant(nLinksE, -1);
   net.oldAtomTypes = Eigen::ArrayXi::Zero(nLinksE);
   net.nrOfCrosslinkSwapsEndured = Eigen::ArrayXi::Zero(nLinksE);
 
@@ -949,7 +1256,7 @@ MEHPNetwork::fromUniverse(
     const size_t oldVertexIdx = newLinkIdxToOldVertexIdx[linkIdx];
     const bool isEnt = (pairOfAtom[oldVertexIdx] >= 0);
     net.linkIsEntanglement[lIdx] = isEnt;
-    net.oldAtomIds[lIdx] = isEnt ? -1 : static_cast<int>(atomIds[oldVertexIdx]);
+    net.oldAtomIds[lIdx] = isEnt ? -1L : atomIds[oldVertexIdx];
     net.oldAtomTypes[lIdx] = atomTypes[oldVertexIdx];
     net.coordinates.segment<3>(3 * lIdx) = newLinkPositions[linkIdx];
   }
@@ -1020,7 +1327,6 @@ MEHPNetwork::fromCrosslinkerUniverse(
   const CrosslinkerUniverse& cu,
   const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements&
     entanglements,
-  const int /*crossLinkerType*/,
   const EntanglementMode entanglementMode,
   const bool removeDanglingChains,
   const bool includeFreeChains,
@@ -1030,7 +1336,6 @@ MEHPNetwork::fromCrosslinkerUniverse(
   MEHPNetwork net;
   populateBoxMetadata(net, box);
   net.assumeBoxLargeEnough = assumeBoxLargeEnough;
-  net.removePrimaryLoops = removePrimaryLoops;
   net.assumeComplete = false;
 
   const size_t nRawStrands = cu.strandFrom.size();
@@ -1074,12 +1379,13 @@ MEHPNetwork::fromCrosslinkerUniverse(
   const Eigen::Index nLinksE = static_cast<Eigen::Index>(net.nrOfLinks);
   net.coordinates = Eigen::VectorXd::Zero(3 * nLinksE);
   net.linkIsEntanglement = Eigen::ArrayXb::Constant(nLinksE, false);
-  net.oldAtomIds = Eigen::ArrayXi::Constant(nLinksE, -1);
+  net.oldAtomIds =
+    Eigen::Array<long int, Eigen::Dynamic, 1>::Constant(nLinksE, -1);
   net.oldAtomTypes = Eigen::ArrayXi::Ones(nLinksE);
   net.nrOfCrosslinkSwapsEndured = Eigen::ArrayXi::Zero(nLinksE);
 
   for (size_t i = 0; i < nNodes; ++i) {
-    net.oldAtomIds[static_cast<Eigen::Index>(i)] = static_cast<int>(i);
+    net.oldAtomIds[static_cast<Eigen::Index>(i)] = static_cast<long int>(i);
   }
 
   for (Eigen::Index xl = 0; xl < static_cast<Eigen::Index>(nCrosslinks); ++xl) {
@@ -1203,8 +1509,6 @@ MEHPNetwork::fromCrosslinkerUniverse(
 
   net.springIndexA = Eigen::ArrayXi::Zero(nSpringsE);
   net.springIndexB = Eigen::ArrayXi::Zero(nSpringsE);
-  net.springCoordinateIndexA = Eigen::ArrayXi::Zero(3 * nSpringsE);
-  net.springCoordinateIndexB = Eigen::ArrayXi::Zero(3 * nSpringsE);
   net.springContourLength = Eigen::VectorXd::Zero(nSpringsE);
   net.springPartitions = Eigen::VectorXd::Zero(nSpringsE);
   net.springBoxOffset = Eigen::VectorXd::Zero(3 * nSpringsE);
@@ -1227,6 +1531,7 @@ MEHPNetwork::fromCrosslinkerUniverse(
     size_t nodeFrom = 0;
     size_t nodeTo = 0;
     double totalBonds = 1.0;
+    bool strandIsReversed = false;
 
     if (rawFrom >= 0 && rawTo >= 0) {
       nodeFrom = static_cast<size_t>(rawFrom);
@@ -1240,6 +1545,7 @@ MEHPNetwork::fromCrosslinkerUniverse(
       nodeFrom = static_cast<size_t>(rawTo);
       nodeTo = nCrosslinks + handledDanglingIdx++;
       totalBonds = static_cast<double>(std::max(1, nBeads));
+      strandIsReversed = true;
     } else {
       nodeFrom = nCrosslinks + nDanglingEnds + handledFreeIdx;
       nodeTo = nodeFrom + 1;
@@ -1259,6 +1565,14 @@ MEHPNetwork::fromCrosslinkerUniverse(
 
     std::vector<StrandEntanglementPlacement>& placements =
       entanglementsOnStrand[s];
+    if (strandIsReversed) {
+      for (StrandEntanglementPlacement& p : placements) {
+        p.alpha = 1.0 - p.alpha;
+        if (nBeads > 1 && p.beadIdx < static_cast<size_t>(nBeads - 1)) {
+          p.beadIdx = static_cast<size_t>(nBeads - 2) - p.beadIdx;
+        }
+      }
+    }
     std::sort(placements.begin(),
               placements.end(),
               [](const StrandEntanglementPlacement& a,
@@ -1335,8 +1649,6 @@ MEHPNetwork::fromCrosslinkerUniverse(
       net.strandIndexOfSpring[spE] = static_cast<int>(s);
       net.springIndexA[spE] = static_cast<int>(linkA);
       net.springIndexB[spE] = static_cast<int>(linkB);
-      setSpringCoordinateIndicesAt(
-        net, spE, static_cast<int>(linkA), static_cast<int>(linkB));
       net.springContourLength[spE] = subContourLengths[m];
 
       const Eigen::Vector3d shouldBeDist =
@@ -1372,8 +1684,6 @@ MEHPNetwork::fromCrosslinkerUniverse(
       net.strandContourLength[static_cast<Eigen::Index>(entStrandIdx)] = 1.0;
       net.springIndexA[spE] = static_cast<int>(link1);
       net.springIndexB[spE] = static_cast<int>(link2);
-      setSpringCoordinateIndicesAt(
-        net, spE, static_cast<int>(link1), static_cast<int>(link2));
       net.springBoxOffset.segment<3>(3 * spE) = box.getOffset(
         net.coordinates.segment<3>(static_cast<Eigen::Index>(3 * link2)) -
         net.coordinates.segment<3>(static_cast<Eigen::Index>(3 * link1)));
@@ -1405,10 +1715,15 @@ void
 MEHPNetwork::extractUniverseMetadata(const pylimer_tools::entities::Universe& u)
 {
   this->universeNrOfAtoms = u.getNrOfAtoms();
-  this->defaultBondLength =
-    u.getNrOfBonds() > 0 ? u.computeMeanBondLength() : 0.0;
-  this->defaultR02 =
-    u.getNrOfBonds() > 0 ? u.computeMeanSquaredBondLength() : 1.0;
+  if (u.getNrOfBonds() > 0) {
+    const pylimer_tools::utils::BondLengthStats bondStats =
+      u.computeBondLengthStats();
+    this->defaultBondLength = bondStats.meanBondLength;
+    this->defaultR02 = bondStats.meanSquaredBondLength;
+  } else {
+    this->defaultBondLength = 0.0;
+    this->defaultR02 = 1.0;
+  }
   this->clusterSizes.clear();
   this->atomIdToClusterIdx.clear();
 
@@ -1532,16 +1847,11 @@ MEHPNetwork::extractSelfMetadata()
 double
 MEHPNetwork::inferNrOfAtomsFromNetwork() const
 {
-  double nAtoms = 0.0;
-  for (Eigen::Index i = 0; i < this->springContourLength.size(); ++i) {
-    if (!this->springIsEntanglement[i]) {
-      nAtoms += this->springContourLength[i] - 1.0;
+  double nAtoms = static_cast<double>(this->nrOfNodes);
+  for (size_t s = 0; s < this->nrOfStrands; ++s) {
+    if (!this->isEntanglementStrand(s)) {
+      nAtoms += this->strandContourLength[static_cast<Eigen::Index>(s)] - 1.0;
     }
-  }
-  nAtoms += static_cast<double>(this->nrOfLinks);
-  if (this->springIsEntanglement.size() == 0 ||
-      !this->springIsEntanglement.any()) {
-    nAtoms += static_cast<double>((this->linkIsEntanglement == true).count());
   }
   return nAtoms;
 }
@@ -1693,8 +2003,6 @@ MEHPNetwork::addSlipLinks(const std::vector<size_t>& strandIdx1,
 
   this->springIndexA.conservativeResize(newTotalSpringsE);
   this->springIndexB.conservativeResize(newTotalSpringsE);
-  this->springCoordinateIndexA.conservativeResize(3 * newTotalSpringsE);
-  this->springCoordinateIndexB.conservativeResize(3 * newTotalSpringsE);
   this->springBoxOffset.conservativeResize(3 * newTotalSpringsE);
   this->springBoxOffset.tail(static_cast<Eigen::Index>(6 * nNewSlipLinks))
     .setZero();
@@ -1972,25 +2280,54 @@ MEHPNetwork::realignSlipLinkToImages(const Eigen::VectorXd& u,
   const Eigen::Vector3d bVec = (targetCoords - viaCoords) + totalOffset;
 
   Eigen::Vector3d bestOffset = Eigen::Vector3d::Zero();
-  const size_t nActiveDirs = is2D ? 2 : 3;
-  for (size_t dir = 0; dir < nActiveDirs; ++dir) {
-    const Eigen::Index d = static_cast<Eigen::Index>(dir);
-    const double Ld = this->L[dir];
-    const double mStar = (bVec[d] - aVec[d]) / (2.0 * Ld);
-    const long int mRound = std::lround(mStar);
+  if (this->box.isOrthogonal()) {
+    const size_t nActiveDirs = is2D ? 2 : 3;
+    for (size_t dir = 0; dir < nActiveDirs; ++dir) {
+      const Eigen::Index d = static_cast<Eigen::Index>(dir);
+      const double Ld = this->L[dir];
+      const double mStar = (bVec[d] - aVec[d]) / (2.0 * Ld);
+      const long int mRound = std::lround(mStar);
+      double bestScore = std::numeric_limits<double>::infinity();
+      long int bestM = mRound;
+      for (long int m = mRound - 1; m <= mRound + 1; ++m) {
+        const double off = static_cast<double>(m) * Ld;
+        const double v1 = aVec[d] + off;
+        const double v2 = bVec[d] - off;
+        const double score = v1 * v1 + v2 * v2;
+        if (score < bestScore) {
+          bestScore = score;
+          bestM = m;
+        }
+      }
+      bestOffset[d] = static_cast<double>(bestM) * Ld;
+    }
+  } else {
+    const Eigen::Matrix3d& Hred = this->box.getReducedCellMatrix();
+    const Eigen::Matrix3d& HredInv = this->box.getReducedInverseCellMatrix();
+    const Eigen::Vector3d mStar = HredInv * (0.5 * (bVec - aVec));
+    const Eigen::Array3li mRound(
+      std::lround(mStar[0]), std::lround(mStar[1]), std::lround(mStar[2]));
     double bestScore = std::numeric_limits<double>::infinity();
-    long int bestM = mRound;
-    for (long int m = mRound - 1; m <= mRound + 1; ++m) {
-      const double off = static_cast<double>(m) * Ld;
-      const double v1 = aVec[d] + off;
-      const double v2 = bVec[d] - off;
-      const double score = v1 * v1 + v2 * v2;
-      if (score < bestScore) {
-        bestScore = score;
-        bestM = m;
+    for (long int d0 = -1; d0 <= 1; ++d0) {
+      for (long int d1 = -1; d1 <= 1; ++d1) {
+        for (long int d2 = -1; d2 <= 1; ++d2) {
+          const Eigen::Vector3d mVec(static_cast<double>(mRound[0] + d0),
+                                     static_cast<double>(mRound[1] + d1),
+                                     static_cast<double>(mRound[2] + d2));
+          const Eigen::Vector3d off = Hred * mVec;
+          if (is2D && std::abs(off[2]) > 1e-12) {
+            continue;
+          }
+          const Eigen::Vector3d v1 = aVec + off;
+          const Eigen::Vector3d v2 = bVec - off;
+          const double score = v1.squaredNorm() + v2.squaredNorm();
+          if (score < bestScore) {
+            bestScore = score;
+            bestOffset = off;
+          }
+        }
       }
     }
-    bestOffset[d] = static_cast<double>(bestM) * Ld;
   }
 
   this->springBoxOffset.segment<3>(3 * s1E) = bestOffset;
@@ -2113,28 +2450,6 @@ MEHPNetwork::displaceToMeanPosition(
 
   const Eigen::Index nSpringsE = static_cast<Eigen::Index>(this->nrOfSprings);
   const Eigen::Index nLinksE = static_cast<Eigen::Index>(this->nrOfLinks);
-  Eigen::ArrayXd springWeights(nSpringsE);
-
-  for (size_t i = 0; i < this->nrOfSprings; ++i) {
-    const Eigen::Index sIdx = static_cast<Eigen::Index>(i);
-    const int strandIdxInt = this->strandIndexOfSpring[sIdx];
-    const bool isPartial =
-      (strandIdxInt >= 0 && !this->springIsEntanglement[sIdx] &&
-       this->springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-         1);
-    const double strandN =
-      (strandIdxInt >= 0)
-        ? this->strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-        : this->springContourLength[sIdx];
-    springWeights[sIdx] = computeClampedInverseSpringContourLength(
-      isPartial,
-      this->springContourLength[sIdx],
-      strandN,
-      oneOverSpringPartitionUpperLimit);
-  }
-
-  const Eigen::VectorXd springDistances = this->evaluateSpringVectors(u, is2D);
-  const auto springDistMat = springDistances.reshaped(3, nSpringsE).array();
   Eigen::Array3Xd objectiveDisp = Eigen::Array3Xd::Zero(3, nLinksE);
   Eigen::ArrayXd weightSum = Eigen::ArrayXd::Zero(nLinksE);
   Eigen::ArrayXd nSpringsPerLink = Eigen::ArrayXd::Zero(nLinksE);
@@ -2142,8 +2457,24 @@ MEHPNetwork::displaceToMeanPosition(
   for (Eigen::Index s = 0; s < nSpringsE; ++s) {
     const Eigen::Index a = static_cast<Eigen::Index>(this->springIndexA[s]);
     const Eigen::Index b = static_cast<Eigen::Index>(this->springIndexB[s]);
-    const double w = springWeights[s];
-    const Eigen::Array3d weighted = w * springDistMat.col(s);
+    if (a < 0 || b < 0) {
+      continue;
+    }
+    const double w =
+      computeSpringStiffness(*this, s, oneOverSpringPartitionUpperLimit);
+
+    Eigen::Vector3d springVec =
+      (this->coordinates.segment<3>(3 * b) + u.segment<3>(3 * b)) -
+      (this->coordinates.segment<3>(3 * a) + u.segment<3>(3 * a)) +
+      this->springBoxOffset.segment<3>(3 * s);
+    if (this->assumeBoxLargeEnough) {
+      this->box.handlePBC(springVec);
+    }
+    if (is2D) {
+      springVec[2] = 0.0;
+    }
+
+    const Eigen::Array3d weighted = w * springVec.array();
     objectiveDisp.col(a) += weighted;
     objectiveDisp.col(b) -= weighted;
     if (a != b) {
@@ -2164,7 +2495,7 @@ MEHPNetwork::displaceToMeanPosition(
   for (Eigen::Index s = 0; s < nSpringsE; ++s) {
     const Eigen::Index a = static_cast<Eigen::Index>(this->springIndexA[s]);
     const Eigen::Index b = static_cast<Eigen::Index>(this->springIndexB[s]);
-    if (a != b) {
+    if (a >= 0 && b >= 0 && a != b) {
       backForthDisp.col(a) += remainingDisp.col(b) / (nSpringsPerLink[a] * 2.0);
       backForthDisp.col(b) += remainingDisp.col(a) / (nSpringsPerLink[b] * 2.0);
     }
@@ -2186,8 +2517,8 @@ MEHPNetwork::displaceToMeanPosition(
   const bool is2D,
   const double oneOverSpringPartitionUpperLimit) const
 {
-  const std::vector<size_t> springIndices =
-    this->getSpringIndicesOfLink(linkIdx);
+  std::vector<size_t> springIndices;
+  this->getSpringIndicesOfLinkInto(linkIdx, springIndices);
   return this->displaceToMeanPosition(
     u, linkIdx, is2D, oneOverSpringPartitionUpperLimit, springIndices);
 }
@@ -2216,20 +2547,8 @@ MEHPNetwork::displaceToMeanPosition(
       continue;
     }
     const Eigen::Index sE = static_cast<Eigen::Index>(spIdx);
-    const int strandIdxInt = this->strandIndexOfSpring[sE];
-    const bool isPartial =
-      (strandIdxInt >= 0 && !this->springIsEntanglement[sE] &&
-       this->springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-         1);
-    const double strandN =
-      (strandIdxInt >= 0)
-        ? this->strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-        : this->springContourLength[sE];
-    const double w = computeClampedInverseSpringContourLength(
-      isPartial,
-      this->springContourLength[sE],
-      strandN,
-      oneOverSpringPartitionUpperLimit);
+    const double w =
+      computeSpringStiffness(*this, sE, oneOverSpringPartitionUpperLimit);
 
     weightedDisp += w * this->evaluateSpringVectorFrom(u, spIdx, linkIdx, is2D);
     weightTotal += w;
@@ -2275,6 +2594,60 @@ MEHPNetwork::mergeSpringsAtLink(const size_t linkIdx,
   return true;
 }
 
+size_t
+MEHPNetwork::removeLinks(const std::vector<bool>& toRemove, Eigen::VectorXd* u)
+{
+  INVALIDARG_EXP_IFN(toRemove.size() == this->nrOfLinks,
+                     "Removal mask size must match network nrOfLinks.");
+
+  std::vector<size_t> linksToRemove;
+  std::vector<size_t> linksWithDirsToRemove;
+  for (long int i = static_cast<long int>(this->nrOfLinks) - 1; i >= 0; --i) {
+    const size_t linkIdx = static_cast<size_t>(i);
+    if (toRemove[linkIdx]) {
+      linksToRemove.push_back(linkIdx);
+      for (long int dir = 2; dir >= 0; --dir) {
+        linksWithDirsToRemove.push_back(linkIdx * 3 + static_cast<size_t>(dir));
+      }
+    }
+  }
+
+  if (linksToRemove.empty()) {
+    return 0;
+  }
+
+  if (u != nullptr && u->size() > 0) {
+    INVALIDARG_EXP_IFN(u->size() == this->coordinates.size(),
+                       "Displacement vector u size mismatch in removeLinks.");
+    pylimer_tools::utils::removeRows(*u, linksWithDirsToRemove, true, true);
+  }
+
+  pylimer_tools::utils::removeRows(
+    this->linkIsEntanglement, linksToRemove, true, true);
+  pylimer_tools::utils::removeRows(
+    this->strandIndicesOfLink, linksToRemove, true, true);
+  pylimer_tools::utils::removeRows(this->oldAtomIds, linksToRemove, true, true);
+  pylimer_tools::utils::removeRows(
+    this->oldAtomTypes, linksToRemove, true, true);
+  pylimer_tools::utils::removeRows(
+    this->nrOfCrosslinkSwapsEndured, linksToRemove, true, true);
+  pylimer_tools::utils::removeRows(
+    this->coordinates, linksWithDirsToRemove, true, true);
+
+  const std::vector<long int> newMapping =
+    pylimer_tools::utils::getMappingForRenumbering(linksToRemove,
+                                                   this->nrOfLinks);
+  safeRenumberWithMapping(this->springIndexA, newMapping);
+  safeRenumberWithMapping(this->springIndexB, newMapping);
+  pylimer_tools::utils::renumberWithMapping(this->linkIndicesOfStrand,
+                                            newMapping);
+
+  this->nrOfLinks -= linksToRemove.size();
+  this->nrOfNodes =
+    static_cast<size_t>((this->linkIsEntanglement == false).count());
+  return linksToRemove.size();
+}
+
 void
 MEHPNetwork::removeLink(const size_t linkIdx, Eigen::VectorXd* u)
 {
@@ -2284,46 +2657,9 @@ MEHPNetwork::removeLink(const size_t linkIdx, Eigen::VectorXd* u)
     this->strandIndicesOfLink[linkIdx].empty(),
     "Connected springs/strands must be removed or unlinked before removeLink.");
 
-  std::vector<size_t> singleLink = { linkIdx };
-  std::vector<size_t> linkCoords = { 3 * linkIdx + 2,
-                                     3 * linkIdx + 1,
-                                     3 * linkIdx };
-
-  pylimer_tools::utils::removeRows(
-    this->linkIsEntanglement, singleLink, true, true);
-  pylimer_tools::utils::removeRows(
-    this->strandIndicesOfLink, singleLink, true, true);
-  pylimer_tools::utils::removeRows(this->oldAtomIds, singleLink, true, true);
-  pylimer_tools::utils::removeRows(this->oldAtomTypes, singleLink, true, true);
-  pylimer_tools::utils::removeRows(
-    this->nrOfCrosslinkSwapsEndured, singleLink, true, true);
-
-  pylimer_tools::utils::removeRows(this->coordinates, linkCoords, true, true);
-  if (u != nullptr && u->size() > 0) {
-    pylimer_tools::utils::removeRows(*u, linkCoords, true, true);
-  }
-
-  const std::vector<long int> newMapping =
-    pylimer_tools::utils::getMappingForRenumbering(singleLink, this->nrOfLinks);
-  safeRenumberWithMapping(this->springIndexA, newMapping);
-  safeRenumberWithMapping(this->springIndexB, newMapping);
-  pylimer_tools::utils::renumberWithMapping(this->linkIndicesOfStrand,
-                                            newMapping);
-
-  std::vector<long int> newCoordMapping;
-  newCoordMapping.reserve(newMapping.size() * 3);
-  for (size_t i = 0; i < newMapping.size(); ++i) {
-    for (long int dir = 0; dir < 3; ++dir) {
-      newCoordMapping.push_back(newMapping[i] >= 0 ? (newMapping[i] * 3 + dir)
-                                                   : -1);
-    }
-  }
-  safeRenumberWithMapping(this->springCoordinateIndexA, newCoordMapping);
-  safeRenumberWithMapping(this->springCoordinateIndexB, newCoordMapping);
-
-  this->nrOfLinks -= 1;
-  this->nrOfNodes =
-    static_cast<size_t>((this->linkIsEntanglement == false).count());
+  std::vector<bool> toRemove(this->nrOfLinks, false);
+  toRemove[linkIdx] = true;
+  this->removeLinks(toRemove, u);
 }
 
 void
@@ -2390,10 +2726,6 @@ MEHPNetwork::swapSlipLinksOnSpring(const size_t springIdx,
 
   this->springIndexB[prevE] = static_cast<int>(link2);
   this->springIndexA[nextE] = static_cast<int>(link1);
-  setSpringCoordinateIndicesAt(
-    *this, prevE, this->springIndexA[prevE], static_cast<int>(link2));
-  setSpringCoordinateIndicesAt(
-    *this, nextE, static_cast<int>(link1), this->springIndexB[nextE]);
 
   this->springBoxOffset.segment<3>(3 * prevE) +=
     this->springBoxOffset.segment<3>(3 * sE);
@@ -2401,8 +2733,6 @@ MEHPNetwork::swapSlipLinksOnSpring(const size_t springIdx,
     this->springBoxOffset.segment<3>(3 * sE);
 
   std::swap(this->springIndexA[sE], this->springIndexB[sE]);
-  setSpringCoordinateIndicesAt(
-    *this, sE, this->springIndexA[sE], this->springIndexB[sE]);
   this->springBoxOffset.segment<3>(3 * sE) *= -1.0;
 
   assert(this->linkIndicesOfStrand[strandIdx][pos] == link1);
@@ -2414,14 +2744,21 @@ MEHPNetwork::swapSlipLinksOnSpring(const size_t springIdx,
     this->evaluateSpringVector(u, prevSpringIdx, is2D) +
     this->evaluateSpringVector(u, springIdx, is2D) +
     this->evaluateSpringVector(u, nextSpringIdx, is2D);
-  assert(pylimer_tools::utils::vector_approx_equal<Eigen::Vector3d>(
-    distanceBefore, distanceAfter, 1e-7));
+  Eigen::Vector3d diff = distanceAfter - distanceBefore;
+  if (this->assumeBoxLargeEnough) {
+    this->box.handlePBC(diff);
+  }
+  if (is2D) {
+    diff[2] = 0.0;
+  }
+  (void)diff;
+  assert(diff.norm() < 1e-7);
 }
 
 long int
 MEHPNetwork::moveSlipLinkFromRailToRail(
   const size_t sourceSpringIdx,
-  size_t targetSpringIdx,
+  const size_t targetSpringIdx,
   Eigen::VectorXd& u,
   const double oneOverSpringPartitionUpperLimit,
   const bool is2D)
@@ -2460,10 +2797,7 @@ MEHPNetwork::moveSlipLinkFromRailToRail(
   const double tgtN =
     this->strandContourLength[static_cast<Eigen::Index>(tgtStrandIdx)];
   const double minAlpha =
-    (oneOverSpringPartitionUpperLimit > 0.0 &&
-     tgtN > 1.0 / oneOverSpringPartitionUpperLimit)
-      ? 1.0 / (tgtN - 1.0 / oneOverSpringPartitionUpperLimit)
-      : 1e-9;
+    computeMinAlpha(tgtN, oneOverSpringPartitionUpperLimit);
   const size_t tgtSubSpringCount =
     this->springIndicesOfStrand[tgtStrandIdx].size();
   if (minAlpha * static_cast<double>(tgtSubSpringCount + 1) >= 1.0) {
@@ -2472,19 +2806,18 @@ MEHPNetwork::moveSlipLinkFromRailToRail(
 
   const std::vector<size_t>& srcSprings =
     this->springIndicesOfStrand[srcStrandIdx];
+  RUNTIME_EXP_IFN(srcSprings.size() >= 2,
+                  "Source strand must have at least two sub-springs in "
+                  "moveSlipLinkFromRailToRail.");
   const size_t otherInvolvedSpring = (srcSprings.front() == sourceSpringIdx)
                                        ? srcSprings[1]
                                        : srcSprings[srcSprings.size() - 2];
 
-  // Merge sourceSpringIdx into otherInvolvedSpring and remove sourceSpringIdx
-  // while keeping link indices intact (`removeZeroFunctionalLinks = false`).
+  // Merge sourceSpringIdx into otherInvolvedSpring, detaching sourceSpringIdx
+  // as a disabled (-1) slot that we immediately reuse for the new sub-spring.
   mergeTwoSpringsWithoutRemoval(
-    *this, u, sourceSpringIdx, otherInvolvedSpring, involvedSlipLink);
-  this->removeSprings({ sourceSpringIdx }, false, &u);
+    *this, u, sourceSpringIdx, otherInvolvedSpring, involvedSlipLink, is2D);
 
-  if (targetSpringIdx > sourceSpringIdx) {
-    targetSpringIdx -= 1;
-  }
   const size_t adjustedTgtStrandIdx = static_cast<size_t>(
     this->strandIndexOfSpring[static_cast<Eigen::Index>(targetSpringIdx)]);
 
@@ -2494,22 +2827,7 @@ MEHPNetwork::moveSlipLinkFromRailToRail(
   const size_t subPos = pylimer_tools::utils::index_of(
     this->springIndicesOfStrand[adjustedTgtStrandIdx], targetSpringIdx);
 
-  // Append one new spring slot at the end of the spring arrays
-  const size_t newSpringIdx = this->nrOfSprings;
-  const Eigen::Index newTotalSpringsE =
-    static_cast<Eigen::Index>(newSpringIdx + 1);
-  this->nrOfSprings += 1;
-  this->springIndexA.conservativeResize(newTotalSpringsE);
-  this->springIndexB.conservativeResize(newTotalSpringsE);
-  this->springCoordinateIndexA.conservativeResize(3 * newTotalSpringsE);
-  this->springCoordinateIndexB.conservativeResize(3 * newTotalSpringsE);
-  this->springBoxOffset.conservativeResize(3 * newTotalSpringsE);
-  this->springBoxOffset.tail(3).setZero();
-  this->springContourLength.conservativeResize(newTotalSpringsE);
-  this->springPartitions.conservativeResize(newTotalSpringsE);
-  this->strandIndexOfSpring.conservativeResize(newTotalSpringsE);
-  this->springIsEntanglement.conservativeResize(newTotalSpringsE);
-
+  const size_t newSpringIdx = sourceSpringIdx;
   const Eigen::Index tgtNewE = static_cast<Eigen::Index>(targetSpringIdx);
   const double oldSegAlpha = this->springPartitions[tgtNewE];
   const double newTgtN =
@@ -2571,8 +2889,7 @@ MEHPNetwork::moveSlipLinkFromRailToRail(
 
   this->recomputeMeanContourLengths();
 
-  if (this->springIndexA[tgtNewE] == static_cast<int>(involvedCrossLink) &&
-      this->springIndexB[tgtNewE] == static_cast<int>(involvedSlipLink)) {
+  if (crosslinkIsStartOfTarget) {
     return static_cast<long int>(targetSpringIdx);
   }
   return static_cast<long int>(newSpringIdx);
@@ -2608,44 +2925,20 @@ MEHPNetwork::rotateSlipLinkAroundCrosslink(
   const size_t srcStrandIdx =
     static_cast<size_t>(this->strandIndexOfSpring[sE]);
 
-  std::vector<size_t> candidateTargetSprings;
-  for (const size_t strandIdx : this->strandIndicesOfLink[involvedCrossLink]) {
-    if (this->isEntanglementStrand(strandIdx) ||
-        this->springIndicesOfStrand[strandIdx].empty()) {
-      continue;
-    }
-    if (respectLoops && this->isLoopingStrand(strandIdx) &&
-        strandIdx != srcStrandIdx) {
-      continue;
-    }
-    const double tgtN =
-      this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
-    const double minAlpha =
-      (oneOverSpringPartitionUpperLimit > 0.0 &&
-       tgtN > 1.0 / oneOverSpringPartitionUpperLimit)
-        ? 1.0 / (tgtN - 1.0 / oneOverSpringPartitionUpperLimit)
-        : 1e-9;
-    if (minAlpha * static_cast<double>(
-                     this->springIndicesOfStrand[strandIdx].size() + 1) >=
-        1.0) {
-      continue;
-    }
-    const size_t endSpring =
-      (this->linkIndicesOfStrand[strandIdx].front() == involvedCrossLink)
-        ? this->springIndicesOfStrand[strandIdx].front()
-        : this->springIndicesOfStrand[strandIdx].back();
-    if (endSpring != springIdx &&
-        this->isPartOfSpring(involvedCrossLink, endSpring)) {
-      candidateTargetSprings.push_back(endSpring);
-    }
-  }
+  const std::vector<CrosslinkHopCandidate> candidates =
+    collectCrosslinkHopCandidates(*this,
+                                  involvedCrossLink,
+                                  springIdx,
+                                  srcStrandIdx,
+                                  oneOverSpringPartitionUpperLimit,
+                                  respectLoops);
 
-  if (candidateTargetSprings.empty()) {
+  if (candidates.empty()) {
     return -1;
   }
 
   return this->moveSlipLinkFromRailToRail(springIdx,
-                                          candidateTargetSprings.front(),
+                                          candidates.front().currentEndSpring,
                                           u,
                                           oneOverSpringPartitionUpperLimit,
                                           is2D);
@@ -2687,9 +2980,8 @@ MEHPNetwork::moveSlipLinkAlongStrand(
   const double strandN =
     this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
   const double swappableCutoff =
-    (oneOverSpringPartitionUpperLimit > 0.0 &&
-     strandN > 1.0 / oneOverSpringPartitionUpperLimit)
-      ? 1.0 / (strandN - 1.0 / oneOverSpringPartitionUpperLimit)
+    (oneOverSpringPartitionUpperLimit > 0.0)
+      ? (computeMinAlpha(strandN, oneOverSpringPartitionUpperLimit) + 1e-12)
       : 1e-12;
   if (this->springPartitions[sE] > swappableCutoff) {
     return false;
@@ -2766,7 +3058,10 @@ MEHPNetwork::moveSlipLinkAlongStrand(
           localLinks, u, 1.0, is2D, oneOverSpringPartitionUpperLimit)
         .diagonal()
         .squaredNorm();
-    const Eigen::VectorXd uSaved = u;
+    const Eigen::Index partnerAE = static_cast<Eigen::Index>(partnerA);
+    const Eigen::Index partnerBE = static_cast<Eigen::Index>(partnerB);
+    const Eigen::Vector3d uSavedA = u.segment<3>(3 * partnerAE);
+    const Eigen::Vector3d uSavedB = u.segment<3>(3 * partnerBE);
 
     this->swapSlipLinksOnSpring(springIdx, u, is2D);
     for (int step = 0; step < 3; ++step) {
@@ -2786,9 +3081,10 @@ MEHPNetwork::moveSlipLinkAlongStrand(
       return true;
     }
 
-    // Roll back
+    // Roll back displacements before swapping back
+    u.segment<3>(3 * partnerAE) = uSavedA;
+    u.segment<3>(3 * partnerBE) = uSavedB;
     this->swapSlipLinksOnSpring(springIdx, u, is2D);
-    u = uSaved;
     return false;
   }
 
@@ -2816,47 +3112,14 @@ MEHPNetwork::moveSlipLinkAlongStrand(
 
   const bool srcAtFront = (sSprings.front() == springIdx);
 
-  struct CandidateBranch
-  {
-    size_t strandIdx = 0;
-    bool atFront = true;
-    size_t currentEndSpring = 0;
-  };
-
   // Collect candidate target branches attached to xlinkIdx
-  std::vector<CandidateBranch> candidates;
-  for (const size_t candStrandIdx : this->strandIndicesOfLink[xlinkIdx]) {
-    if (this->isEntanglementStrand(candStrandIdx) ||
-        this->springIndicesOfStrand[candStrandIdx].empty()) {
-      continue;
-    }
-    if (respectLoops && this->isLoopingStrand(candStrandIdx) &&
-        candStrandIdx != strandIdx) {
-      continue;
-    }
-    const double tgtN =
-      this->strandContourLength[static_cast<Eigen::Index>(candStrandIdx)];
-    const double tgtMinAlpha =
-      (oneOverSpringPartitionUpperLimit > 0.0 &&
-       tgtN > 1.0 / oneOverSpringPartitionUpperLimit)
-        ? 1.0 / (tgtN - 1.0 / oneOverSpringPartitionUpperLimit)
-        : 1e-9;
-    if (tgtMinAlpha *
-          static_cast<double>(
-            this->springIndicesOfStrand[candStrandIdx].size() + 1) >=
-        1.0) {
-      continue;
-    }
-    const bool candAtFront =
-      (this->linkIndicesOfStrand[candStrandIdx].front() == xlinkIdx);
-    const size_t endSpring =
-      candAtFront ? this->springIndicesOfStrand[candStrandIdx].front()
-                  : this->springIndicesOfStrand[candStrandIdx].back();
-    if (endSpring != springIdx && this->isPartOfSpring(xlinkIdx, endSpring)) {
-      candidates.push_back(
-        CandidateBranch{ candStrandIdx, candAtFront, endSpring });
-    }
-  }
+  const std::vector<CrosslinkHopCandidate> candidates =
+    collectCrosslinkHopCandidates(*this,
+                                  xlinkIdx,
+                                  springIdx,
+                                  strandIdx,
+                                  oneOverSpringPartitionUpperLimit,
+                                  respectLoops);
   if (candidates.empty()) {
     return false;
   }
@@ -2870,7 +3133,7 @@ MEHPNetwork::moveSlipLinkAlongStrand(
       otherVec *= -1.0;
     }
 
-    for (const CandidateBranch& cand : candidates) {
+    for (const CrosslinkHopCandidate& cand : candidates) {
       const Eigen::Vector3d candVec = this->evaluateSpringVectorFrom(
         u, cand.currentEndSpring, xlinkIdx, is2D);
       const double forceBefore =
@@ -2901,7 +3164,9 @@ MEHPNetwork::moveSlipLinkAlongStrand(
         localLinks, u, 1.0, is2D, oneOverSpringPartitionUpperLimit)
       .diagonal()
       .squaredNorm();
-  const Eigen::VectorXd uSaved = u;
+  const Eigen::Index xlinkE = static_cast<Eigen::Index>(xlinkIdx);
+  const Eigen::Vector3d uSavedSlip = u.segment<3>(3 * slipE);
+  const Eigen::Vector3d uSavedXlink = u.segment<3>(3 * xlinkE);
   const auto saveStrandPartitions =
     [this](const size_t sIdx) -> std::vector<double> {
     std::vector<double> saved;
@@ -2927,7 +3192,7 @@ MEHPNetwork::moveSlipLinkAlongStrand(
     saveStrandPartitions(strandIdx);
 
   size_t currentSrcSpringIdx = springIdx;
-  for (const CandidateBranch& cand : candidates) {
+  for (const CrosslinkHopCandidate& cand : candidates) {
     // Re-resolve endpoint spring index from strandIdx (stable across removals)
     const size_t candSpringIdx =
       cand.atFront ? this->springIndicesOfStrand[cand.strandIdx].front()
@@ -2963,7 +3228,10 @@ MEHPNetwork::moveSlipLinkAlongStrand(
       return true;
     }
 
-    // Roll back move and restore exact strand partitions and displacements
+    // Restore pre-trial displacements BEFORE rolling back the topology move so
+    // realignSlipLinkToImages sees the pre-trial positions.
+    u.segment<3>(3 * slipE) = uSavedSlip;
+    u.segment<3>(3 * xlinkE) = uSavedXlink;
     const size_t returnTarget =
       srcAtFront ? this->springIndicesOfStrand[strandIdx].front()
                  : this->springIndicesOfStrand[strandIdx].back();
@@ -2979,7 +3247,6 @@ MEHPNetwork::moveSlipLinkAlongStrand(
     restoreStrandPartitions(strandIdx, savedSrcPartitions);
     restoreStrandPartitions(cand.strandIdx, savedCandPartitions);
     this->recomputeMeanContourLengths();
-    u = uSaved;
 
     if (mode != LinkSwappingMode::ALL_MC_TRY &&
         mode != LinkSwappingMode::ALL_MC_TRY_CYCLE) {
@@ -3266,10 +3533,6 @@ MEHPNetwork::removeSprings(const std::vector<size_t>& springIndicesToRemove,
   }
   pylimer_tools::utils::removeRows(
     this->springBoxOffset, toDeleteWithDirs, true, true);
-  pylimer_tools::utils::removeRows(
-    this->springCoordinateIndexA, toDeleteWithDirs, true, true);
-  pylimer_tools::utils::removeRows(
-    this->springCoordinateIndexB, toDeleteWithDirs, true, true);
 
   pylimer_tools::utils::removeRows(
     this->linkIndicesOfStrand, strandsToDelete, true, true);
@@ -3327,6 +3590,7 @@ MEHPNetwork::unlinkBifunctionalLinks(Eigen::VectorXd& u,
 {
   size_t numRemoved = 0;
   std::vector<size_t> removedSprings;
+  std::vector<size_t> springIndices;
   for (long int linkIdx = static_cast<long int>(this->nrOfLinks) - 1;
        linkIdx >= 0;
        --linkIdx) {
@@ -3335,8 +3599,7 @@ MEHPNetwork::unlinkBifunctionalLinks(Eigen::VectorXd& u,
     if (entanglementsOnly && !this->linkIsEntanglement[lIdxE]) {
       continue;
     }
-    const std::vector<size_t> springIndices =
-      this->getSpringIndicesOfLink(lIdx);
+    this->getSpringIndicesOfLinkInto(lIdx, springIndices);
     if (springIndices.size() == 2 && !this->isLoopingSpring(springIndices[0]) &&
         !this->isLoopingSpring(springIndices[1])) {
       const Eigen::Index s0E = static_cast<Eigen::Index>(springIndices[0]);
@@ -3372,65 +3635,13 @@ MEHPNetwork::removeZeroFunctionalLinks(Eigen::VectorXd& u)
 size_t
 MEHPNetwork::removeZeroFunctionalLinks(Eigen::VectorXd* u)
 {
-  std::vector<size_t> linksToRemove;
-  std::vector<size_t> linksWithDirsToRemove;
-  for (long int i = static_cast<long int>(this->nrOfLinks) - 1; i >= 0; --i) {
-    const size_t linkIdx = static_cast<size_t>(i);
+  std::vector<bool> toRemove(this->nrOfLinks, false);
+  for (size_t linkIdx = 0; linkIdx < this->nrOfLinks; ++linkIdx) {
     if (this->strandIndicesOfLink[linkIdx].empty()) {
-      linksToRemove.push_back(linkIdx);
-      for (long int dir = 2; dir >= 0; --dir) {
-        linksWithDirsToRemove.push_back(linkIdx * 3 + static_cast<size_t>(dir));
-      }
+      toRemove[linkIdx] = true;
     }
   }
-
-  if (linksToRemove.empty()) {
-    return 0;
-  }
-
-  pylimer_tools::utils::removeRows(
-    this->linkIsEntanglement, linksToRemove, true, true);
-  pylimer_tools::utils::removeRows(
-    this->strandIndicesOfLink, linksToRemove, true, true);
-  pylimer_tools::utils::removeRows(this->oldAtomIds, linksToRemove, true, true);
-  pylimer_tools::utils::removeRows(
-    this->oldAtomTypes, linksToRemove, true, true);
-  pylimer_tools::utils::removeRows(
-    this->nrOfCrosslinkSwapsEndured, linksToRemove, true, true);
-
-  pylimer_tools::utils::removeRows(
-    this->coordinates, linksWithDirsToRemove, true, true);
-  if (u != nullptr && u->size() > 0) {
-    INVALIDARG_EXP_IFN(
-      u->size() == this->coordinates.size() +
-                     static_cast<Eigen::Index>(linksWithDirsToRemove.size()),
-      "Displacement vector u size mismatch in removeZeroFunctionalLinks.");
-    pylimer_tools::utils::removeRows(*u, linksWithDirsToRemove, true, true);
-  }
-
-  const std::vector<long int> newIndices =
-    pylimer_tools::utils::getMappingForRenumbering(linksToRemove,
-                                                   this->nrOfLinks);
-  safeRenumberWithMapping(this->springIndexA, newIndices);
-  safeRenumberWithMapping(this->springIndexB, newIndices);
-  pylimer_tools::utils::renumberWithMapping(this->linkIndicesOfStrand,
-                                            newIndices);
-
-  std::vector<long int> newIndicesWithDir;
-  newIndicesWithDir.reserve(newIndices.size() * 3);
-  for (size_t i = 0; i < newIndices.size(); ++i) {
-    for (long int dir = 0; dir < 3; ++dir) {
-      newIndicesWithDir.push_back(newIndices[i] >= 0 ? (newIndices[i] * 3 + dir)
-                                                     : -1);
-    }
-  }
-  safeRenumberWithMapping(this->springCoordinateIndexA, newIndicesWithDir);
-  safeRenumberWithMapping(this->springCoordinateIndexB, newIndicesWithDir);
-
-  this->nrOfLinks -= linksToRemove.size();
-  this->nrOfNodes =
-    static_cast<size_t>((this->linkIsEntanglement == false).count());
-  return linksToRemove.size();
+  return this->removeLinks(toRemove, u);
 }
 
 size_t
@@ -3497,14 +3708,14 @@ void
 MEHPNetwork::deformTo(const pylimer_tools::entities::Box& targetBox,
                       Eigen::VectorXd& u)
 {
-  this->box.adjustCoordinatesTo(this->coordinates, targetBox);
+  this->box.adjustPositionsTo(this->coordinates, targetBox);
   if (u.size() > 0) {
     INVALIDARG_EXP_IFN(
       u.size() == this->coordinates.size(),
       "Displacement vector u size must match coordinates size in deformTo.");
-    this->box.adjustCoordinatesTo(u, targetBox);
+    this->box.adjustVectorsTo(u, targetBox);
   }
-  this->box.adjustCoordinatesTo(this->springBoxOffset, targetBox);
+  this->box.adjustVectorsTo(this->springBoxOffset, targetBox);
   populateBoxMetadata(*this, targetBox);
 }
 
@@ -3519,30 +3730,47 @@ MEHPNetwork::deformTo(const pylimer_tools::entities::Box& targetBox)
 // Vector, Length & Stress Evaluation
 // =============================================================================
 
-Eigen::VectorXd
-MEHPNetwork::evaluateSpringVectors(const Eigen::VectorXd& u,
-                                   const bool is2D) const
+void
+MEHPNetwork::evaluateSpringVectorsInto(const Eigen::VectorXd& u,
+                                       const bool is2D,
+                                       Eigen::VectorXd& outVectors) const
 {
   INVALIDARG_EXP_IFN(
     u.size() == static_cast<Eigen::Index>(3 * this->nrOfLinks),
     "Displacement vector u size must match network nrOfLinks.");
+  const Eigen::Index nSpringsE = static_cast<Eigen::Index>(this->nrOfSprings);
+  outVectors.resize(3 * nSpringsE);
   if (this->nrOfSprings == 0) {
-    return Eigen::VectorXd::Zero(0);
+    return;
   }
 
-  const Eigen::VectorXd displacedCoords = this->coordinates + u;
-  Eigen::VectorXd vectors = (displacedCoords(this->springCoordinateIndexB) -
-                             displacedCoords(this->springCoordinateIndexA)) +
-                            this->springBoxOffset;
+  for (Eigen::Index s = 0; s < nSpringsE; ++s) {
+    const Eigen::Index idxA = static_cast<Eigen::Index>(this->springIndexA[s]);
+    const Eigen::Index idxB = static_cast<Eigen::Index>(this->springIndexB[s]);
+    if (idxA < 0 || idxB < 0) {
+      outVectors.segment<3>(3 * s).setZero();
+      continue;
+    }
+    outVectors.segment<3>(3 * s) =
+      (this->coordinates.segment<3>(3 * idxB) + u.segment<3>(3 * idxB)) -
+      (this->coordinates.segment<3>(3 * idxA) + u.segment<3>(3 * idxA)) +
+      this->springBoxOffset.segment<3>(3 * s);
+  }
 
   if (this->assumeBoxLargeEnough) {
-    this->box.handlePBC(vectors);
+    this->box.handlePBC(outVectors);
   }
   if (is2D) {
-    vectors.reshaped(3, static_cast<Eigen::Index>(this->nrOfSprings))
-      .row(2)
-      .setZero();
+    outVectors.reshaped(3, nSpringsE).row(2).setZero();
   }
+}
+
+Eigen::VectorXd
+MEHPNetwork::evaluateSpringVectors(const Eigen::VectorXd& u,
+                                   const bool is2D) const
+{
+  Eigen::VectorXd vectors;
+  this->evaluateSpringVectorsInto(u, is2D, vectors);
   return vectors;
 }
 
@@ -3560,6 +3788,9 @@ MEHPNetwork::evaluateSpringVector(const Eigen::VectorXd& u,
   const Eigen::Index sE = static_cast<Eigen::Index>(springIdx);
   const Eigen::Index idxA = static_cast<Eigen::Index>(this->springIndexA[sE]);
   const Eigen::Index idxB = static_cast<Eigen::Index>(this->springIndexB[sE]);
+  if (idxA < 0 || idxB < 0) {
+    return Eigen::Vector3d::Zero();
+  }
 
   Eigen::Vector3d vec =
     (this->coordinates.segment<3>(3 * idxB) + u.segment<3>(3 * idxB)) -
@@ -3685,27 +3916,16 @@ MEHPNetwork::evaluateStressTensor(
 {
   Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
   const Eigen::VectorXd springVectors = this->evaluateSpringVectors(u, is2D);
-  const double oneOverVolume = 1.0 / (this->L[0] * this->L[1] * this->L[2]);
+  const double oneOverVolume = 1.0 / this->vol;
 
   for (size_t i = 0; i < this->nrOfSprings; ++i) {
     const Eigen::Index sE = static_cast<Eigen::Index>(i);
+    if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
+      continue;
+    }
     const Eigen::Vector3d dist = springVectors.segment<3>(3 * sE);
-    const int strandIdxInt = this->strandIndexOfSpring[sE];
-    const bool isPartial =
-      (strandIdxInt >= 0 && !this->springIsEntanglement[sE] &&
-       this->springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-         1);
-    const double strandN =
-      (strandIdxInt >= 0)
-        ? this->strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-        : this->springContourLength[sE];
-    const double invContour = (oneOverSpringPartitionUpperLimit > 0.0)
-                                ? computeClampedInverseSpringContourLength(
-                                    isPartial,
-                                    this->springContourLength[sE],
-                                    strandN,
-                                    oneOverSpringPartitionUpperLimit)
-                                : (1.0 / this->springContourLength[sE]);
+    const double invContour =
+      computeSpringStiffness(*this, sE, oneOverSpringPartitionUpperLimit);
 
     stress.noalias() += (kappa * invContour) * (dist * dist.transpose());
   }
@@ -3726,14 +3946,14 @@ MEHPNetwork::evaluateStressTensorForLinks(
     u.size() == static_cast<Eigen::Index>(3 * this->nrOfLinks),
     "Displacement vector u size must match network nrOfLinks.");
   Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
-  const double halfOverVolume = 0.5 / (this->L[0] * this->L[1] * this->L[2]);
+  const double halfOverVolume = 0.5 / this->vol;
+  std::vector<size_t> springIndices;
 
   for (const size_t linkIdx : linkIndices) {
     if (linkIdx >= this->nrOfLinks) {
       continue;
     }
-    const std::vector<size_t> springIndices =
-      this->getSpringIndicesOfLink(linkIdx);
+    this->getSpringIndicesOfLinkInto(linkIdx, springIndices);
     for (const size_t spIdx : springIndices) {
       if (this->isLoopingSpring(spIdx)) {
         continue;
@@ -3741,22 +3961,8 @@ MEHPNetwork::evaluateStressTensorForLinks(
       const Eigen::Index sE = static_cast<Eigen::Index>(spIdx);
       const Eigen::Vector3d dist =
         this->evaluateSpringVectorFrom(u, spIdx, linkIdx, is2D);
-      const int strandIdxInt = this->strandIndexOfSpring[sE];
-      const bool isPartial =
-        (strandIdxInt >= 0 && !this->springIsEntanglement[sE] &&
-         this->springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-           1);
-      const double strandN =
-        (strandIdxInt >= 0)
-          ? this->strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-          : this->springContourLength[sE];
-      const double invContour = (oneOverSpringPartitionUpperLimit > 0.0)
-                                  ? computeClampedInverseSpringContourLength(
-                                      isPartial,
-                                      this->springContourLength[sE],
-                                      strandN,
-                                      oneOverSpringPartitionUpperLimit)
-                                  : (1.0 / this->springContourLength[sE]);
+      const double invContour =
+        computeSpringStiffness(*this, sE, oneOverSpringPartitionUpperLimit);
       stress.noalias() += (kappa * invContour) * (dist * dist.transpose());
     }
   }
@@ -3768,27 +3974,35 @@ MEHPNetwork::evaluateStressTensorForLinks(
 // Topology Queries
 // =============================================================================
 
-std::vector<size_t>
-MEHPNetwork::getSpringIndicesOfLink(const size_t linkIdx) const
+void
+MEHPNetwork::getSpringIndicesOfLinkInto(const size_t linkIdx,
+                                        std::vector<size_t>& out) const
 {
   INVALIDARG_EXP_IFN(linkIdx < this->nrOfLinks,
                      "Link index out of range in getSpringIndicesOfLink.");
-  std::vector<size_t> result;
+  out.clear();
   for (const size_t strandIdx : this->strandIndicesOfLink[linkIdx]) {
     for (const size_t spIdx : this->springIndicesOfStrand[strandIdx]) {
       if (this->isPartOfSpring(linkIdx, spIdx)) {
-        result.push_back(spIdx);
+        out.push_back(spIdx);
       }
     }
   }
+}
+
+std::vector<size_t>
+MEHPNetwork::getSpringIndicesOfLink(const size_t linkIdx) const
+{
+  std::vector<size_t> result;
+  this->getSpringIndicesOfLinkInto(linkIdx, result);
   return result;
 }
 
 std::vector<size_t>
 MEHPNetwork::getNeighbourLinkIndices(const size_t linkIdx) const
 {
-  const std::vector<size_t> springIndices =
-    this->getSpringIndicesOfLink(linkIdx);
+  std::vector<size_t> springIndices;
+  this->getSpringIndicesOfLinkInto(linkIdx, springIndices);
   std::vector<size_t> neighbors;
   neighbors.reserve(springIndices.size());
   for (const size_t spIdx : springIndices) {
@@ -3852,7 +4066,8 @@ bool
 MEHPNetwork::isLoopingSpring(const size_t springIdx) const
 {
   const Eigen::Index sE = static_cast<Eigen::Index>(springIdx);
-  return this->springIndexA[sE] == this->springIndexB[sE];
+  return this->springIndexA[sE] >= 0 &&
+         this->springIndexA[sE] == this->springIndexB[sE];
 }
 
 bool
@@ -3899,6 +4114,9 @@ MEHPNetwork::findActiveSprings(const Eigen::VectorXd& u,
     static_cast<Eigen::Index>(this->nrOfSprings), false);
   for (size_t i = 0; i < this->nrOfSprings; ++i) {
     const Eigen::Index sE = static_cast<Eigen::Index>(i);
+    if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
+      continue;
+    }
     result[sE] = !distanceIsWithinTolerance(springVectors.segment<3>(3 * sE),
                                             tolerance,
                                             this->springContourLength[sE]);
@@ -3911,143 +4129,34 @@ MEHPNetwork::findActiveStrands(const Eigen::VectorXd& u,
                                const double tolerance,
                                const bool is2D) const
 {
-  Eigen::ArrayXb result = Eigen::ArrayXb::Constant(
-    static_cast<Eigen::Index>(this->nrOfStrands), false);
   const Eigen::ArrayXb activeSprings =
     this->findActiveSprings(u, tolerance, is2D);
-
-  auto areSameEntanglement = [this](const size_t linkA,
-                                    const size_t linkB) -> bool {
-    if (linkA == linkB) {
-      return true;
-    }
-    for (const size_t sIdx : this->strandIndicesOfLink[linkA]) {
-      if (this->isEntanglementStrand(sIdx)) {
-        const std::vector<size_t>& links = this->linkIndicesOfStrand[sIdx];
-        if (links.size() == 2 && (links[0] == linkB || links[1] == linkB)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-
-  for (size_t strandIdx = 0; strandIdx < this->nrOfStrands; ++strandIdx) {
-    const std::vector<size_t>& strandSprings =
-      this->springIndicesOfStrand[strandIdx];
-    const std::vector<size_t>& strandLinks =
-      this->linkIndicesOfStrand[strandIdx];
-    if (strandSprings.empty()) {
-      continue;
-    }
-    if (strandSprings.size() == 1) {
-      result[static_cast<Eigen::Index>(strandIdx)] =
-        activeSprings[static_cast<Eigen::Index>(strandSprings[0])];
-      continue;
-    }
-
-    const bool anyActive =
-      std::any_of(strandSprings.begin(),
-                  strandSprings.end(),
-                  [&activeSprings](const size_t spIdx) {
-                    return activeSprings[static_cast<Eigen::Index>(spIdx)];
-                  });
-    if (!anyActive) {
-      continue;
-    }
-
-    bool isActive0 =
-      activeSprings[static_cast<Eigen::Index>(strandSprings.front())];
-    bool isActiveN =
-      activeSprings[static_cast<Eigen::Index>(strandSprings.back())];
-
-    if (!isActive0 && strandLinks.size() >= 2) {
-      const size_t crossLink0 = strandLinks[0];
-      const size_t entLink0 = strandLinks[1];
-      if (!this->linkIsEntanglement[static_cast<Eigen::Index>(crossLink0)] &&
-          this->linkIsEntanglement[static_cast<Eigen::Index>(entLink0)]) {
-        for (const size_t sOther : this->strandIndicesOfLink[crossLink0]) {
-          if (sOther == strandIdx ||
-              this->linkIndicesOfStrand[sOther].size() < 2) {
-            continue;
-          }
-          if ((this->linkIndicesOfStrand[sOther][0] == crossLink0 &&
-               areSameEntanglement(this->linkIndicesOfStrand[sOther][1],
-                                   entLink0)) ||
-              (this->linkIndicesOfStrand[sOther].back() == crossLink0 &&
-               areSameEntanglement(
-                 this->linkIndicesOfStrand
-                   [sOther][this->linkIndicesOfStrand[sOther].size() - 2],
-                 entLink0))) {
-            isActive0 = true;
-          }
-        }
-      }
-    }
-
-    if (!isActiveN && strandLinks.size() >= 2) {
-      const size_t crossLinkN = strandLinks.back();
-      const size_t entLinkN = strandLinks[strandLinks.size() - 2];
-      if (!this->linkIsEntanglement[static_cast<Eigen::Index>(crossLinkN)] &&
-          this->linkIsEntanglement[static_cast<Eigen::Index>(entLinkN)]) {
-        for (const size_t sOther : this->strandIndicesOfLink[crossLinkN]) {
-          if (sOther == strandIdx ||
-              this->linkIndicesOfStrand[sOther].size() < 2) {
-            continue;
-          }
-          if ((this->linkIndicesOfStrand[sOther][0] == crossLinkN &&
-               areSameEntanglement(this->linkIndicesOfStrand[sOther][1],
-                                   entLinkN)) ||
-              (this->linkIndicesOfStrand[sOther].back() == crossLinkN &&
-               areSameEntanglement(
-                 this->linkIndicesOfStrand
-                   [sOther][this->linkIndicesOfStrand[sOther].size() - 2],
-                 entLinkN))) {
-            isActiveN = true;
-          }
-        }
-      }
-    }
-
-    if (!strandLinks.empty() && strandLinks.front() != strandLinks.back()) {
-      if (this->strandIndicesOfLink[strandLinks.front()].size() == 1) {
-        isActive0 = false;
-      }
-      if (this->strandIndicesOfLink[strandLinks.back()].size() == 1) {
-        isActiveN = false;
-      }
-    }
-
-    result[static_cast<Eigen::Index>(strandIdx)] = isActive0 && isActiveN;
-  }
-
-  return result;
+  return computeActiveStrandsFromActiveSprings(*this, activeSprings);
 }
 
 Eigen::ArrayXb
 MEHPNetwork::findActiveStrandsInDir(const Eigen::VectorXd& u,
-                                    const int dir,
+                                    const pylimer_tools::entities::Axis dir,
                                     const double tolerance,
                                     const bool is2D) const
 {
-  INVALIDARG_EXP_IFN(dir >= 0 && dir < 3, "Direction must be 0, 1, or 2.");
+  const int dirInt = static_cast<int>(dir);
+  INVALIDARG_EXP_IFN(dirInt >= 0 && dirInt <= 2,
+                     "Direction must be Axis::X, Axis::Y, or Axis::Z.");
   const Eigen::VectorXd springVectors = this->evaluateSpringVectors(u, is2D);
-  Eigen::ArrayXb result = Eigen::ArrayXb::Constant(
-    static_cast<Eigen::Index>(this->nrOfStrands), false);
+  const Eigen::Index dirIdx = static_cast<Eigen::Index>(dirInt);
+  Eigen::ArrayXb activeSprings = Eigen::ArrayXb::Constant(
+    static_cast<Eigen::Index>(this->nrOfSprings), false);
   for (size_t i = 0; i < this->nrOfSprings; ++i) {
     const Eigen::Index sE = static_cast<Eigen::Index>(i);
-    const int strandIdxInt = this->strandIndexOfSpring[sE];
-    if (strandIdxInt < 0) {
+    if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
       continue;
     }
-    const Eigen::Index strandE = static_cast<Eigen::Index>(strandIdxInt);
-    const Eigen::Vector3d dirVec(
-      springVectors[3 * sE + static_cast<Eigen::Index>(dir)], 0.0, 0.0);
-    result[strandE] =
-      result[strandE] || !distanceIsWithinTolerance(
-                           dirVec, tolerance, this->springContourLength[sE]);
+    const Eigen::Vector3d dirVec(springVectors[3 * sE + dirIdx], 0.0, 0.0);
+    activeSprings[sE] = !distanceIsWithinTolerance(
+      dirVec, tolerance, this->springContourLength[sE]);
   }
-  return result;
+  return computeActiveStrandsFromActiveSprings(*this, activeSprings);
 }
 
 Eigen::ArrayXb
@@ -4060,12 +4169,10 @@ MEHPNetwork::findActiveLinks(const Eigen::VectorXd& u,
   Eigen::ArrayXb activeLinks =
     Eigen::ArrayXb::Constant(static_cast<Eigen::Index>(this->nrOfLinks), false);
   for (size_t i = 0; i < this->nrOfStrands; ++i) {
-    if (activeStrands[static_cast<Eigen::Index>(i)] &&
-        !this->linkIndicesOfStrand[i].empty()) {
-      activeLinks[static_cast<Eigen::Index>(
-        this->linkIndicesOfStrand[i].front())] = true;
-      activeLinks[static_cast<Eigen::Index>(
-        this->linkIndicesOfStrand[i].back())] = true;
+    if (activeStrands[static_cast<Eigen::Index>(i)]) {
+      for (const size_t lIdx : this->linkIndicesOfStrand[i]) {
+        activeLinks[static_cast<Eigen::Index>(lIdx)] = true;
+      }
     }
   }
   return activeLinks;
@@ -4220,32 +4327,24 @@ MEHPNetwork::computeActiveWeightFraction(const Eigen::VectorXd& u,
     return 0.0;
   }
 
-  Eigen::ArrayXb activeLinks =
+  double nActiveAtoms = 0.0;
+  Eigen::ArrayXb activeNodes =
     Eigen::ArrayXb::Constant(static_cast<Eigen::Index>(this->nrOfLinks), false);
-  Eigen::ArrayXb activeSprings = Eigen::ArrayXb::Constant(
-    static_cast<Eigen::Index>(this->nrOfSprings), false);
 
   for (size_t strandIdx = 0; strandIdx < this->nrOfStrands; ++strandIdx) {
-    if (!activeStrands[static_cast<Eigen::Index>(strandIdx)]) {
+    if (!activeStrands[static_cast<Eigen::Index>(strandIdx)] ||
+        this->isEntanglementStrand(strandIdx)) {
       continue;
     }
+    nActiveAtoms +=
+      this->strandContourLength[static_cast<Eigen::Index>(strandIdx)] - 1.0;
     for (const size_t lIdx : this->linkIndicesOfStrand[strandIdx]) {
-      activeLinks[static_cast<Eigen::Index>(lIdx)] = true;
-    }
-    for (const size_t spIdx : this->springIndicesOfStrand[strandIdx]) {
-      activeSprings[static_cast<Eigen::Index>(spIdx)] = true;
+      if (!this->linkIsEntanglement[static_cast<Eigen::Index>(lIdx)]) {
+        activeNodes[static_cast<Eigen::Index>(lIdx)] = true;
+      }
     }
   }
-
-  const double nActiveAtomsFromSprings =
-    ((this->springContourLength.array() - 1.0) * activeSprings.cast<double>())
-      .sum();
-  const double nActiveCrossLinks = static_cast<double>(
-    (activeLinks * (this->linkIsEntanglement == false)).count());
-  const double nActiveEntanglementLinks =
-    static_cast<double>((activeLinks * this->linkIsEntanglement).count());
-  const bool hasEntSprings =
-    this->springIsEntanglement.size() > 0 && this->springIsEntanglement.any();
+  nActiveAtoms += static_cast<double>(activeNodes.count());
 
   const double nAtoms = (this->assumeComplete || this->universeNrOfAtoms == 0)
                           ? this->inferNrOfAtomsFromNetwork()
@@ -4254,10 +4353,7 @@ MEHPNetwork::computeActiveWeightFraction(const Eigen::VectorXd& u,
     return 0.0;
   }
 
-  return (nActiveAtomsFromSprings +
-          (hasEntSprings ? 1.0 : 2.0) * nActiveEntanglementLinks +
-          nActiveCrossLinks) /
-         nAtoms;
+  return nActiveAtoms / nAtoms;
 }
 
 double
@@ -4274,25 +4370,20 @@ MEHPNetwork::countActiveClusteredAtoms(const Eigen::VectorXd& u,
 
   if (this->assumeComplete || this->clusterSizes.empty()) {
     const std::pair<Eigen::ArrayXb, Eigen::ArrayXb> clustered =
-      this->findSpringsAndLinksClusteredToActive(u, tolerance, is2D);
-    const Eigen::ArrayXb& clusteredSprings = clustered.first;
-    const Eigen::ArrayXb& clusteredLinks = clustered.second;
+      this->findStrandsAndNodesClusteredToActive(u, tolerance, is2D);
+    const Eigen::ArrayXb& clusteredStrands = clustered.first;
+    const Eigen::ArrayXb& clusteredNodes = clustered.second;
 
-    const double nAtomsInActiveStrands =
-      (clusteredSprings.cast<double>() *
-       (this->springContourLength.array() - 1.0))
-        .sum();
-    const double nActiveCrossLinks =
-      (clusteredLinks.cast<double>() *
-       (this->linkIsEntanglement == false).cast<double>())
-        .sum();
-    const double nActiveEntanglementLinks =
-      (clusteredLinks.cast<double>() * this->linkIsEntanglement.cast<double>())
-        .sum();
-    const bool hasEntSprings =
-      this->springIsEntanglement.size() > 0 && this->springIsEntanglement.any();
-    return nAtomsInActiveStrands + nActiveCrossLinks +
-           (hasEntSprings ? 1.0 : 2.0) * nActiveEntanglementLinks;
+    double nAtomsInClusteredStrands = 0.0;
+    for (size_t s = 0; s < this->nrOfStrands; ++s) {
+      if (clusteredStrands[static_cast<Eigen::Index>(s)] &&
+          !this->isEntanglementStrand(s)) {
+        nAtomsInClusteredStrands +=
+          this->strandContourLength[static_cast<Eigen::Index>(s)] - 1.0;
+      }
+    }
+    return nAtomsInClusteredStrands +
+           static_cast<double>(clusteredNodes.count());
   }
 
   RUNTIME_EXP_IFN(this->universeNrOfAtoms >= this->nrOfNodes,
@@ -4390,17 +4481,26 @@ MEHPNetwork::getEffectiveFunctionalityOfAtoms(const Eigen::VectorXd& u,
   return results;
 }
 
+double
+MEHPNetwork::resolveDefaultB02(const double b02) const
+{
+  double resolved = b02;
+  if (resolved < 0.0) {
+    resolved = (this->defaultR02 > 0.0)
+                 ? this->defaultR02
+                 : (this->defaultBondLength * this->defaultBondLength);
+  }
+  INVALIDARG_EXP_IFN(std::isfinite(resolved) && resolved > 0.0,
+                     "b02 must be finite and strictly positive.");
+  return resolved;
+}
+
 Eigen::VectorXd
 MEHPNetwork::getGammaFactors(const Eigen::VectorXd& u,
                              double b02,
                              const bool is2D) const
 {
-  if (b02 < 0.0) {
-    b02 = (this->defaultBondLength > 0.0)
-            ? (this->defaultBondLength * this->defaultBondLength)
-            : this->defaultR02;
-  }
-  INVALIDARG_EXP_IFN(b02 > 0.0, "b02 must be strictly positive.");
+  b02 = this->resolveDefaultB02(b02);
 
   if (this->nrOfSprings == 0) {
     return Eigen::VectorXd::Zero(0);
@@ -4431,16 +4531,13 @@ MEHPNetwork::getGammaFactors(const Eigen::VectorXd& u,
 Eigen::VectorXd
 MEHPNetwork::getGammaFactorsInDir(const Eigen::VectorXd& u,
                                   double b02,
-                                  const int dir,
+                                  const pylimer_tools::entities::Axis dir,
                                   const bool is2D) const
 {
-  INVALIDARG_EXP_IFN(dir >= 0 && dir <= 2, "Direction must be 0, 1, or 2.");
-  if (b02 < 0.0) {
-    b02 = (this->defaultBondLength > 0.0)
-            ? (this->defaultBondLength * this->defaultBondLength)
-            : this->defaultR02;
-  }
-  INVALIDARG_EXP_IFN(b02 > 0.0, "b02 must be strictly positive.");
+  const int dirInt = static_cast<int>(dir);
+  INVALIDARG_EXP_IFN(dirInt >= 0 && dirInt <= 2,
+                     "Direction must be Axis::X, Axis::Y, or Axis::Z.");
+  b02 = this->resolveDefaultB02(b02);
 
   if (this->nrOfSprings == 0) {
     return Eigen::VectorXd::Zero(0);
@@ -4451,7 +4548,7 @@ MEHPNetwork::getGammaFactorsInDir(const Eigen::VectorXd& u,
   const double commonDenominator = 1.0 / b02;
 
   return (springVectors.reshaped(3, nSprings)
-            .row(static_cast<Eigen::Index>(dir))
+            .row(static_cast<Eigen::Index>(dirInt))
             .transpose()
             .array()
             .square() *
@@ -4630,10 +4727,6 @@ MEHPNetwork::validate(const Eigen::VectorXd& u) const
                   "Invalid size of springIndexA.");
   RUNTIME_EXP_IFN(this->springIndexB.size() == nSpringsE,
                   "Invalid size of springIndexB.");
-  RUNTIME_EXP_IFN(this->springCoordinateIndexA.size() == 3 * nSpringsE,
-                  "Invalid size of springCoordinateIndexA.");
-  RUNTIME_EXP_IFN(this->springCoordinateIndexB.size() == 3 * nSpringsE,
-                  "Invalid size of springCoordinateIndexB.");
   RUNTIME_EXP_IFN(this->springBoxOffset.size() == 3 * nSpringsE,
                   "Invalid size of springBoxOffset.");
   RUNTIME_EXP_IFN(this->springContourLength.size() == nSpringsE,
@@ -4721,12 +4814,16 @@ MEHPNetwork::validate(const Eigen::VectorXd& u) const
                     "Sub-spring partitions along strand must sum to 1.0.");
 
     if (!isEntStrand) {
+      const bool isAllEntangledLoop =
+        this->isLoopingStrand(strandIdx) &&
+        this->linkIsEntanglement[static_cast<Eigen::Index>(links.front())];
       for (size_t j = 0; j < links.size(); ++j) {
         const Eigen::Index lIdx = static_cast<Eigen::Index>(links[j]);
-        const bool expectedEnt = (j != 0) && (j + 1 != links.size());
+        const bool expectedEnt =
+          isAllEntangledLoop || ((j != 0) && (j + 1 != links.size()));
         RUNTIME_EXP_IFN(this->linkIsEntanglement[lIdx] == expectedEnt,
                         "Polymer strand endpoints must be non-entanglement "
-                        "nodes and interior "
+                        "nodes (unless all-entangled loop) and interior "
                         "links must be entanglements.");
         RUNTIME_EXP_IFN(std::find(this->strandIndicesOfLink[links[j]].begin(),
                                   this->strandIndicesOfLink[links[j]].end(),
@@ -4758,12 +4855,6 @@ MEHPNetwork::validate(const Eigen::VectorXd& u) const
                         this->strandIndexOfSpring[sE] <
                           static_cast<int>(this->nrOfStrands),
                       "Active spring must map to a valid strand.");
-      for (Eigen::Index dir = 0; dir < 3; ++dir) {
-        RUNTIME_EXP_IFN(
-          this->springCoordinateIndexA[3 * sE + dir] == 3 * a + dir &&
-            this->springCoordinateIndexB[3 * sE + dir] == 3 * b + dir,
-          "Spring coordinate indices must match 3 * springIndex + dir.");
-      }
     }
   }
 

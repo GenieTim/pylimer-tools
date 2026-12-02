@@ -102,6 +102,25 @@ init_pylimer_bound_writers(py::module_& m)
          py::arg_v("atom_style",
                    pylimer_tools::utils::AtomStyle::ANGLE,
                    "AtomStyle.ANGLE"))
+    .def("config_atom_styles",
+         &DataFileWriter::configAtomStyles,
+         R"pbdoc(
+        Set a list of (LAMMPS) atom styles to use for writing the atoms
+        (e.g. ``[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]``).
+
+        :param atom_styles: The list of LAMMPS atom styles to use
+        )pbdoc",
+         py::arg("atom_styles"))
+    .def("config_tdpd_species_count",
+         &DataFileWriter::configTdpdSpeciesCount,
+         R"pbdoc(
+        Set the number of chemical species (``cc1``, ``cc2``, ...) to write
+        when using ``AtomStyle.TDPD``. Values ``<= 0`` auto-detect consecutive
+        ``cc1``, ``cc2``, ... vertex properties from the universe.
+
+        :param species_count: Number of tdpd species (default: 0 for auto-detect)
+        )pbdoc",
+         py::arg("species_count") = 0)
     .def("set_custom_atom_format",
          &DataFileWriter::setCustomAtomFormat,
          R"pbdoc(
@@ -121,7 +140,7 @@ init_pylimer_bound_writers(py::module_& m)
 
         Additionally, you can use the keys used in
         :meth:`~pylimer_tools_cpp.Universe.set_property_value`
-        as placeholders (as long as they are alphanumeric only; prefix in the format with '$' as well).
+        as placeholders (as long as they are alphanumeric or underscores only; prefix in the format with '$' as well).
         Other placeholders are available if the universe was read from a LAMMPS data file with an
         atom style with additional data.
 

@@ -59,7 +59,7 @@ namespace entities {
     INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
                        "Coordinates must be in three");
 
-    constexpr size_t maxAllowedBuckets = 100000000;
+    constexpr size_t maxAllowedBuckets = 2000000;
     constexpr double maxBucketsD = static_cast<double>(maxAllowedBuckets);
 
     this->actualCutoff = newCutoff / newScalingFactor;
@@ -67,10 +67,11 @@ namespace entities {
     this->scalingFactor = newScalingFactor;
     this->box = newBox;
 
+    const Eigen::Array3d perpL = this->box.getReducedPerpendicularThicknesses();
     Eigen::Array3d rawBuckets = Eigen::Array3d::Ones();
     for (int d = 0; d < 3; ++d) {
       const double ratio = (this->actualCutoff > 0.0)
-                             ? (this->box.getL(d) / this->actualCutoff)
+                             ? (perpL[d] / this->actualCutoff)
                              : maxBucketsD;
       rawBuckets[d] = (std::isfinite(ratio) && ratio >= 1.0)
                         ? std::floor(ratio)
@@ -81,7 +82,7 @@ namespace entities {
     if (!std::isfinite(rawProd) || rawProd > maxBucketsD ||
         (rawBuckets > maxBucketsD).any()) {
       // Dynamically coarsen bucket grid to stay within safe memory budget
-      const Eigen::Array3d logL = this->box.getL().max(1e-12).log();
+      const Eigen::Array3d logL = perpL.max(1e-12).log();
       const double meanLogL = logL.mean();
       const double targetPerAxis = std::cbrt(maxBucketsD);
       for (int d = 0; d < 3; ++d) {
@@ -111,16 +112,10 @@ namespace entities {
                              static_cast<size_t>(this->nrOfBuckets[1]) *
                              static_cast<size_t>(this->nrOfBuckets[2]);
 
-    this->bucketWidths = this->box.getL() / this->nrOfBuckets.cast<double>();
+    this->bucketWidths = perpL / this->nrOfBuckets.cast<double>();
 
-    const int shearDir =
-      this->box.isSheared() ? this->box.getShearDirection() : -1;
-    const double shearFactor =
-      this->box.isSheared() ? std::hypot(1.0, this->box.getShearMagnitude())
-                            : 1.0;
     for (int d = 0; d < 3; ++d) {
-      const double axisCutoff =
-        this->cutoff * (d == shearDir ? shearFactor : 1.0);
+      const double axisCutoff = this->cutoff;
       const double neededCells = std::ceil(axisCutoff / this->bucketWidths[d]);
       const double maxCells = static_cast<double>(this->nrOfBuckets[d]);
       if (!std::isfinite(neededCells) || neededCells >= maxCells) {
@@ -365,6 +360,66 @@ namespace entities {
       result, coordinates, this->cutoff, true);
   }
 
+  template<typename SliceFn>
+  void EigenNeighbourList::forEachStencilSlice(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+    const double upperCutoff,
+    const bool isDefault,
+    SliceFn&& onSlice) const
+  {
+    if (this->totalNrOfBuckets < 2) {
+      if (this->totalNrOfBuckets == 1) {
+        onSlice(size_t{ 0 }, size_t{ 1 });
+      }
+      return;
+    }
+
+    const BucketSpan stencil =
+      isDefault ? this->computeDefaultBucketSpan(coordinates)
+                : this->computeBucketSpanForExtents(
+                    coordinates, this->computeQueryHalfExtents(upperCutoff));
+
+    const long int nB0 = this->nrOfBuckets[0];
+    const long int nB1 = this->nrOfBuckets[1];
+    const long int nB2 = this->nrOfBuckets[2];
+    const long int nB0x1 = nB0 * nB1;
+
+    const long int spanX = stencil.span[0];
+    const long int wrappedStartX =
+      stencil.fullAxis[0] ? 0
+                          : this->normalizeBucketIndex(
+                              stencil.start[0], static_cast<size_t>(nB0));
+    const bool xSingleContiguous =
+      stencil.fullAxis[0] || (wrappedStartX + spanX <= nB0);
+
+    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
+      const long int nz =
+        stencil.fullAxis[2]
+          ? kz
+          : this->normalizeBucketIndex(stencil.start[2] + kz,
+                                       static_cast<size_t>(nB2));
+      const long int zOffset = nz * nB0x1;
+      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
+        const long int ny =
+          stencil.fullAxis[1]
+            ? ky
+            : this->normalizeBucketIndex(stencil.start[1] + ky,
+                                         static_cast<size_t>(nB1));
+        const size_t yzOffset = static_cast<size_t>(ny * nB0 + zOffset);
+        if (xSingleContiguous) {
+          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
+          onSlice(b0, b0 + static_cast<size_t>(spanX));
+        } else {
+          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
+          const size_t bMid = yzOffset + static_cast<size_t>(nB0);
+          const size_t remX = static_cast<size_t>(wrappedStartX + spanX - nB0);
+          onSlice(b0, bMid);
+          onSlice(yzOffset, yzOffset + remX);
+        }
+      }
+    }
+  }
+
   int EigenNeighbourList::getHigherIndicesWithinCutoff(
     Eigen::ArrayXi& result,
     const Eigen::Ref<const Eigen::VectorXd>& coordinates,
@@ -379,24 +434,119 @@ namespace entities {
     const Eigen::Index srcBase = 3 * static_cast<Eigen::Index>(source);
     INVALIDARG_EXP_IFN(source >= 0 && srcBase + 2 < coordinates.size(),
                        "Source index out of bounds for coordinates.");
+    INVALIDARG_EXP_IFN(std::isfinite(queryCutoff) && queryCutoff > 0.0,
+                       "Expected finite upper cutoff > 0., got " +
+                         std::to_string(queryCutoff) + ".");
     const Eigen::Vector3d sourceCoords = coordinates.segment<3>(srcBase);
-    const int numNeighbours =
-      this->getIndicesCloseToCoordinates(result, sourceCoords, queryCutoff);
-    int actualNumNeighbours = 0;
-    const double cutoff2 = queryCutoff * queryCutoff;
-    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(numNeighbours);
-         ++i) {
-      const int candidate = result[i];
-      if (candidate > source) {
-        const Eigen::Index candBase = 3 * static_cast<Eigen::Index>(candidate);
-        Eigen::Vector3d dist = sourceCoords - coordinates.segment<3>(candBase);
-        this->box.handlePBC(dist);
-        if (dist.squaredNorm() < cutoff2) {
-          result[actualNumNeighbours] = candidate;
-          actualNumNeighbours += 1;
-        }
-      }
+    INVALIDARG_EXP_IFN(sourceCoords.allFinite(),
+                       "Query coordinates must be finite.");
+
+    if (result.size() < 64) {
+      result.conservativeResize(64);
     }
+
+    const bool isDefault = APPROX_EQUAL(queryCutoff, this->cutoff, 1e-12);
+    const double cutoff2 = queryCutoff * queryCutoff;
+    int actualNumNeighbours = 0;
+
+    this->forEachStencilSlice(
+      sourceCoords,
+      queryCutoff,
+      isDefault,
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        const size_t atomStart = this->bucketOffsets[firstBucket];
+        const size_t atomEnd = this->bucketOffsets[lastBucketExcl];
+        for (size_t pos = atomStart; pos < atomEnd; ++pos) {
+          const int candidate = this->flatBuckets[pos];
+          if (candidate > source) {
+            const Eigen::Index candBase =
+              3 * static_cast<Eigen::Index>(candidate);
+            Eigen::Vector3d dist =
+              sourceCoords - coordinates.segment<3>(candBase);
+            this->box.handlePBC(dist);
+            if (dist.squaredNorm() < cutoff2) {
+              if (actualNumNeighbours >= result.size()) {
+                result.conservativeResize(result.size() * 2);
+              }
+              result[actualNumNeighbours] = candidate;
+              actualNumNeighbours += 1;
+            }
+          }
+        }
+      });
+
+    return actualNumNeighbours;
+  }
+
+  int EigenNeighbourList::getHigherIndicesWithinCutoff(
+    Eigen::ArrayXi& result,
+    Eigen::Matrix3Xd& outDistances,
+    Eigen::ArrayXd& outDistancesSq,
+    const Eigen::Ref<const Eigen::VectorXd>& coordinates,
+    const int source,
+    const double queryCutoff) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
+                       "Coordinates must be in three");
+    const Eigen::Index srcBase = 3 * static_cast<Eigen::Index>(source);
+    INVALIDARG_EXP_IFN(source >= 0 && srcBase + 2 < coordinates.size(),
+                       "Source index out of bounds for coordinates.");
+    INVALIDARG_EXP_IFN(std::isfinite(queryCutoff) && queryCutoff > 0.0,
+                       "Expected finite upper cutoff > 0., got " +
+                         std::to_string(queryCutoff) + ".");
+    const Eigen::Vector3d sourceCoords = coordinates.segment<3>(srcBase);
+    INVALIDARG_EXP_IFN(sourceCoords.allFinite(),
+                       "Query coordinates must be finite.");
+
+    if (result.size() < 64) {
+      result.conservativeResize(64);
+    }
+    if (outDistances.cols() < result.size()) {
+      outDistances.conservativeResize(3, result.size());
+    }
+    if (outDistancesSq.size() < result.size()) {
+      outDistancesSq.conservativeResize(result.size());
+    }
+
+    const bool isDefault = APPROX_EQUAL(queryCutoff, this->cutoff, 1e-12);
+    const double cutoff2 = queryCutoff * queryCutoff;
+    int actualNumNeighbours = 0;
+
+    this->forEachStencilSlice(
+      sourceCoords,
+      queryCutoff,
+      isDefault,
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        const size_t atomStart = this->bucketOffsets[firstBucket];
+        const size_t atomEnd = this->bucketOffsets[lastBucketExcl];
+        for (size_t pos = atomStart; pos < atomEnd; ++pos) {
+          const int candidate = this->flatBuckets[pos];
+          if (candidate > source) {
+            const Eigen::Index candBase =
+              3 * static_cast<Eigen::Index>(candidate);
+            Eigen::Vector3d dist =
+              sourceCoords - coordinates.segment<3>(candBase);
+            this->box.handlePBC(dist);
+            const double distSq = dist.squaredNorm();
+            if (distSq < cutoff2) {
+              if (actualNumNeighbours >= result.size()) {
+                const Eigen::Index newCap = result.size() * 2;
+                result.conservativeResize(newCap);
+                outDistances.conservativeResize(3, newCap);
+                outDistancesSq.conservativeResize(newCap);
+              }
+              result[actualNumNeighbours] = candidate;
+              outDistances.col(actualNumNeighbours) = dist;
+              outDistancesSq[actualNumNeighbours] = distSq;
+              actualNumNeighbours += 1;
+            }
+          }
+        }
+      });
+
     return actualNumNeighbours;
   }
 
@@ -438,70 +588,28 @@ namespace entities {
       result.conservativeResize(64);
     }
 
-    const BucketSpan stencil =
-      isDefault ? this->computeDefaultBucketSpan(coordinates)
-                : this->computeBucketSpanForExtents(
-                    coordinates, this->computeQueryHalfExtents(upperCutoff));
-
-    const long int nB0 = this->nrOfBuckets[0];
-    const long int nB1 = this->nrOfBuckets[1];
-    const long int nB2 = this->nrOfBuckets[2];
-    const long int nB0x1 = nB0 * nB1;
-
     int resultsIdx = 0;
-    const auto copyBucketSlice = [&](const size_t firstBucket,
-                                     const size_t lastBucketExcl) {
-      const size_t atomStart = this->bucketOffsets[firstBucket];
-      const size_t atomEnd = this->bucketOffsets[lastBucketExcl];
-      const int sliceCount = static_cast<int>(atomEnd - atomStart);
-      if (sliceCount <= 0) {
-        return;
-      }
-      if (resultsIdx + sliceCount > result.size()) {
-        result.conservativeResize(std::max<Eigen::Index>(
-          result.size() * 2,
-          static_cast<Eigen::Index>(resultsIdx + sliceCount)));
-      }
-      std::copy_n(this->flatBuckets.data() + atomStart,
-                  static_cast<size_t>(sliceCount),
-                  result.data() + resultsIdx);
-      resultsIdx += sliceCount;
-    };
-
-    const long int spanX = stencil.span[0];
-    const long int wrappedStartX =
-      stencil.fullAxis[0] ? 0
-                          : this->normalizeBucketIndex(
-                              stencil.start[0], static_cast<size_t>(nB0));
-    const bool xSingleContiguous =
-      stencil.fullAxis[0] || (wrappedStartX + spanX <= nB0);
-
-    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
-      const long int nz =
-        stencil.fullAxis[2]
-          ? kz
-          : this->normalizeBucketIndex(stencil.start[2] + kz,
-                                       static_cast<size_t>(nB2));
-      const long int zOffset = nz * nB0x1;
-      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
-        const long int ny =
-          stencil.fullAxis[1]
-            ? ky
-            : this->normalizeBucketIndex(stencil.start[1] + ky,
-                                         static_cast<size_t>(nB1));
-        const size_t yzOffset = static_cast<size_t>(ny * nB0 + zOffset);
-        if (xSingleContiguous) {
-          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
-          copyBucketSlice(b0, b0 + static_cast<size_t>(spanX));
-        } else {
-          const size_t b0 = yzOffset + static_cast<size_t>(wrappedStartX);
-          const size_t bMid = yzOffset + static_cast<size_t>(nB0);
-          const size_t remX = static_cast<size_t>(wrappedStartX + spanX - nB0);
-          copyBucketSlice(b0, bMid);
-          copyBucketSlice(yzOffset, yzOffset + remX);
+    this->forEachStencilSlice(
+      coordinates,
+      upperCutoff,
+      isDefault,
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        const size_t atomStart = this->bucketOffsets[firstBucket];
+        const size_t atomEnd = this->bucketOffsets[lastBucketExcl];
+        const int sliceCount = static_cast<int>(atomEnd - atomStart);
+        if (sliceCount <= 0) {
+          return;
         }
-      }
-    }
+        if (resultsIdx + sliceCount > result.size()) {
+          result.conservativeResize(std::max<Eigen::Index>(
+            result.size() * 2,
+            static_cast<Eigen::Index>(resultsIdx + sliceCount)));
+        }
+        std::copy_n(this->flatBuckets.data() + atomStart,
+                    static_cast<size_t>(sliceCount),
+                    result.data() + resultsIdx);
+        resultsIdx += sliceCount;
+      });
 
     return resultsIdx;
   }
@@ -546,13 +654,11 @@ namespace entities {
                                              this->totalNrOfBuckets,
                        "Bucket index out of range.");
     const Eigen::Array3li coeffs = this->tripletFromIndex(bucketIndex);
-    Eigen::Vector3d results = coeffs.cast<double>() * this->bucketWidths +
-                              0.5 * this->bucketWidths + this->box.getLowL();
-    if (this->box.isSheared()) {
-      const Eigen::Index shearDir = this->box.getShearDirection();
-      const Eigen::Index nextDir = (shearDir + 1) % 3;
-      results[shearDir] += this->box.getShearMagnitude() * results[nextDir];
-    }
+    const Eigen::Vector3d fracCenter =
+      ((coeffs.cast<double>() + 0.5) / this->nrOfBuckets.cast<double>())
+        .matrix();
+    const Eigen::Vector3d results =
+      this->box.getOrigin() + (this->box.getReducedCellMatrix() * fracCenter);
 
 #ifndef NDEBUG
     Eigen::Array3li verifyCoeffs =
@@ -676,38 +782,22 @@ namespace entities {
   Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
   {
-    const Eigen::Vector3d unsheared = this->unshearCoordinates(coordinates);
-    Eigen::Array3d rel = unsheared.array() - this->box.getLowL();
-    rel -= this->box.getL() * (rel / this->box.getL()).floor();
+    Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
+                           (coordinates - this->box.getOrigin()))
+                            .array();
+    frac -= frac.floor();
     const Eigen::Array3li idx =
-      (rel / this->bucketWidths).floor().cast<long int>();
+      (frac * this->nrOfBuckets.cast<double>()).floor().cast<long int>();
     return idx.cwiseMax(0).cwiseMin(this->nrOfBuckets - 1);
   }
 
   //////////////////////////////////////////////////////////
   // private:
   //////////////////////////////////////////////////////////
-  Eigen::Vector3d EigenNeighbourList::unshearCoordinates(
-    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
-  {
-    Eigen::Vector3d unsheared = coordinates;
-    if (this->box.isSheared()) {
-      const Eigen::Index shearDir = this->box.getShearDirection();
-      const Eigen::Index nextDir = (shearDir + 1) % 3;
-      unsheared[shearDir] -= this->box.getShearMagnitude() * unsheared[nextDir];
-    }
-    return unsheared;
-  }
-
   Eigen::Vector3d EigenNeighbourList::computeQueryHalfExtents(
     const double queryCutoff) const
   {
-    Eigen::Vector3d halfExtents = Eigen::Vector3d::Constant(queryCutoff);
-    if (this->box.isSheared()) {
-      const Eigen::Index shearDir = this->box.getShearDirection();
-      halfExtents[shearDir] *= std::hypot(1.0, this->box.getShearMagnitude());
-    }
-    return halfExtents;
+    return Eigen::Vector3d::Constant(queryCutoff);
   }
 
   EigenNeighbourList::BucketSpan
@@ -715,15 +805,17 @@ namespace entities {
     const Eigen::Ref<const Eigen::Vector3d>& coordinates,
     const Eigen::Vector3d& halfExtents) const
   {
-    const Eigen::Vector3d unsheared = this->unshearCoordinates(coordinates);
-    Eigen::Array3d rel = unsheared.array() - this->box.getLowL();
-    rel -= this->box.getL() * (rel / this->box.getL()).floor();
+    const Eigen::Array3d perpL = this->box.getReducedPerpendicularThicknesses();
+    Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
+                           (coordinates - this->box.getOrigin()))
+                            .array();
+    frac -= frac.floor();
+    const Eigen::Array3d rel = frac * perpL;
 
     BucketSpan result;
     for (int d = 0; d < 3; ++d) {
       const long int nB = this->nrOfBuckets[d];
-      if (!std::isfinite(halfExtents[d]) ||
-          2.0 * halfExtents[d] >= this->box.getL(d)) {
+      if (!std::isfinite(halfExtents[d]) || 2.0 * halfExtents[d] >= perpL[d]) {
         result.fullAxis[static_cast<size_t>(d)] = true;
         result.start[d] = 0;
         result.span[d] = nB;

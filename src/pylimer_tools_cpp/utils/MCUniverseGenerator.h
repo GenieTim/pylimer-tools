@@ -590,7 +590,6 @@ public:
    *
    * @param entanglements Optional pre-sampled strand-pair entanglements
    * @param entanglementMode Entanglement representation mode
-   * @param crossLinkerType Atom type identifying crosslinkers
    * @param removeDanglingChains Omit dangling chains when true
    * @param includeFreeChains Include free/soluble chains when true
    * @return pylimer_tools::sim::mehp::MEHPNetwork
@@ -600,7 +599,6 @@ public:
       entanglements = {},
     pylimer_tools::sim::mehp::EntanglementMode entanglementMode =
       pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
-    int crossLinkerType = 2,
     bool removeDanglingChains = false,
     bool includeFreeChains = true) const;
 

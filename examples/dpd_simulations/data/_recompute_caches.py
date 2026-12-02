@@ -26,6 +26,7 @@ for p in (str(src_dir), str(examples_dir), str(dpd_dir), str(repo_root)):
 
 from _dpd_curing_runner import run_dpd_curing_study  # noqa: E402
 from _dpd_rheology_runner import run_dpd_rheology_study  # noqa: E402
+from _dpd_shear_runner import run_dpd_shear_study  # noqa: E402
 from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
 
 
@@ -57,6 +58,20 @@ def recompute_dpd_curing(max_workers: Optional[int] = None) -> None:
     )
 
 
+def recompute_dpd_shear(max_workers: Optional[int] = None) -> None:
+    """Recompute the multi-seed dataset for plot_dpd_shear_deformation."""
+    cache_path = get_example_cache_path(
+        "dpd_shear_deformation_cache.npz", "dpd_simulations"
+    )
+    print(f"\n--- Recomputing DPD Shear Deformation cache ({cache_path.name}) ---")
+    load_or_compute_cache(
+        cache_path,
+        run_dpd_shear_study,
+        recompute=True,
+        max_workers=max_workers,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Recompute cached datasets for dpd_simulations examples."
@@ -78,12 +93,19 @@ def main() -> None:
         action="store_true",
         help="Recompute only dpd_dynamic_curing_vs_mc_cache.npz.",
     )
+    parser.add_argument(
+        "--shear-only",
+        action="store_true",
+        help="Recompute only dpd_shear_deformation_cache.npz.",
+    )
     args = parser.parse_args()
-    run_all = not (args.rheology_only or args.curing_only)
+    run_all = not (args.rheology_only or args.curing_only or args.shear_only)
     if run_all or args.rheology_only:
         recompute_dpd_rheology(max_workers=args.workers)
     if run_all or args.curing_only:
         recompute_dpd_curing(max_workers=args.workers)
+    if run_all or args.shear_only:
+        recompute_dpd_shear(max_workers=args.workers)
 
 
 if __name__ == "__main__":

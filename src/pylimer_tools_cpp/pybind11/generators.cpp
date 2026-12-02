@@ -786,7 +786,6 @@ init_pylimer_bound_generators(py::module_& m)
 
          :param entanglements: Optional pre-sampled strand-pair entanglements.
          :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
-         :param crosslinker_type: Atom type identifying crosslinkers (default: 2).
          :param remove_dangling_chains: Omit dangling chains when True (default: False).
          :param include_free_chains: Include free/soluble chains when True (default: True).
          :return: Configured MEHPNetwork instance.
@@ -798,7 +797,6 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg_v("entanglement_mode",
                 pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
-      py::arg("crosslinker_type") = 2,
       py::arg("remove_dangling_chains") = false,
       py::arg("include_free_chains") = true)
     .def(

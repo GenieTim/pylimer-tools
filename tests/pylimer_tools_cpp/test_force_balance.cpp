@@ -835,11 +835,11 @@ TEST_CASE("MEHPSimulator slip-link balance runs",
         double b02 = slope * beadMass;
         CHECK(forceBalancer2.getGammaFactor(1.) ==
               Catch::Approx(forceBalancer2.getGammaFactors(1.).mean()));
-        CHECK(
-          forceBalancer2.getGammaFactors(b02).mean() ==
-          Catch::Approx((forceBalancer2.getGammaFactorsInDir(0, b02).mean() +
-                         forceBalancer2.getGammaFactorsInDir(1, b02).mean() +
-                         forceBalancer2.getGammaFactorsInDir(2, b02).mean())));
+        CHECK(forceBalancer2.getGammaFactors(b02).mean() ==
+              Catch::Approx((
+                forceBalancer2.getGammaFactorsInDir(pe::Axis::X, b02).mean() +
+                forceBalancer2.getGammaFactorsInDir(pe::Axis::Y, b02).mean() +
+                forceBalancer2.getGammaFactorsInDir(pe::Axis::Z, b02).mean())));
         CHECK(forceBalancer2.getGammaFactor(b02) ==
               Catch::Approx(forceBalancer2.getGammaFactors(b02).mean()));
         CHECK_THAT(
@@ -857,9 +857,12 @@ TEST_CASE("MEHPSimulator slip-link balance runs",
         const Eigen::VectorXd& fbU = forceBalancer2.getCurrentDisplacements();
         CHECK(forceBalancer2.getNrOfActiveStrands() <=
               static_cast<size_t>(
-                fbNet.findActiveStrandsInDir(fbU, 0, 1e-3, false).count() +
-                fbNet.findActiveStrandsInDir(fbU, 1, 1e-3, false).count() +
-                fbNet.findActiveStrandsInDir(fbU, 2, 1e-3, false).count()));
+                fbNet.findActiveStrandsInDir(fbU, pe::Axis::X, 1e-3, false)
+                  .count() +
+                fbNet.findActiveStrandsInDir(fbU, pe::Axis::Y, 1e-3, false)
+                  .count() +
+                fbNet.findActiveStrandsInDir(fbU, pe::Axis::Z, 1e-3, false)
+                  .count()));
         CHECK(forceBalancer2.getAverageSpringLength() > 1.0);
         CHECK(forceBalancer2.getEffectiveFunctionalityOfAtoms().size() ==
               forceBalancer2.getNrOfNodes());
@@ -2418,11 +2421,12 @@ TEST_CASE("MEHP Force Balance does not collapse", "[analysis][MEHPSimulator]")
 
     const pcm::MEHPNetwork& fbNet = forceBalanceNew.getNetwork();
     const Eigen::VectorXd& fbU = forceBalanceNew.getCurrentDisplacements();
-    CHECK(forceBalanceNew.getNrOfActiveStrands() <=
-          static_cast<size_t>(
-            fbNet.findActiveStrandsInDir(fbU, 0, 1e-3, true).count() +
-            fbNet.findActiveStrandsInDir(fbU, 1, 1e-3, true).count() +
-            fbNet.findActiveStrandsInDir(fbU, 2, 1e-3, true).count()));
+    CHECK(
+      forceBalanceNew.getNrOfActiveStrands() <=
+      static_cast<size_t>(
+        fbNet.findActiveStrandsInDir(fbU, pe::Axis::X, 1e-3, true).count() +
+        fbNet.findActiveStrandsInDir(fbU, pe::Axis::Y, 1e-3, true).count() +
+        fbNet.findActiveStrandsInDir(fbU, pe::Axis::Z, 1e-3, true).count()));
     CHECK(forceBalanceNew.getNrOfActiveNodes() == 4);
     CHECK(forceBalanceNew.getAverageSpringLength() == Catch::Approx(5.0));
     CHECK_THAT(forceBalanceNew.getGammaFactor(1., 100),
@@ -2489,9 +2493,12 @@ TEST_CASE(
     CHECK(forceBalancer.getNrOfActiveSprings() == 0);
     const pcm::MEHPNetwork& fbNet = forceBalancer.getNetwork();
     const Eigen::VectorXd& fbU = forceBalancer.getCurrentDisplacements();
-    CHECK(fbNet.findActiveStrandsInDir(fbU, 0, 1e-3, false).count() == 0);
-    CHECK(fbNet.findActiveStrandsInDir(fbU, 1, 1e-3, false).count() == 0);
-    CHECK(fbNet.findActiveStrandsInDir(fbU, 2, 1e-3, false).count() == 0);
+    CHECK(fbNet.findActiveStrandsInDir(fbU, pe::Axis::X, 1e-3, false).count() ==
+          0);
+    CHECK(fbNet.findActiveStrandsInDir(fbU, pe::Axis::Y, 1e-3, false).count() ==
+          0);
+    CHECK(fbNet.findActiveStrandsInDir(fbU, pe::Axis::Z, 1e-3, false).count() ==
+          0);
     CHECK(initialResidual > forceBalancer.getResidualNorm());
 
     double pressBefore = forceBalancer.getPressure();
@@ -2524,8 +2531,6 @@ TEST_CASE("MEHP Force Balance correctly re-aligns Slip-Links to Images",
   net.coordinates = Eigen::VectorXd::Zero(3 * 3);
   net.springIndexA = Eigen::ArrayXi::Zero(2);
   net.springIndexB = Eigen::ArrayXi::Zero(2);
-  net.springCoordinateIndexA = Eigen::ArrayXi::Zero(2);
-  net.springCoordinateIndexB = Eigen::ArrayXi::Zero(2);
   net.springBoxOffset = Eigen::VectorXd::Zero(2 * 3);
   net.strandIndexOfSpring = Eigen::ArrayXi::Zero(2);
   net.linkIsEntanglement = Eigen::ArrayXb::Constant(3, false);

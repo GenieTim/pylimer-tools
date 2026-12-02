@@ -4,7 +4,7 @@ import random
 import unittest
 
 from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import DataFileWriter, Universe
+from pylimer_tools_cpp import AtomStyle, DataFileWriter, Universe
 
 
 class DataFileWriterTest(unittest.TestCase):
@@ -61,6 +61,54 @@ class DataFileWriterTest(unittest.TestCase):
 
         writer.config_move_into_box(False)
         self.check_image_flags_fixed(universe, writer)
+
+    def test_hybrid_and_tdpd_atom_styles(self):
+        universe = Universe(10, 10, 10)
+        universe.add_atoms(
+            [1, 2],
+            [1, 1],
+            [1.0, 2.0],
+            [3.0, 4.0],
+            [5.0, 6.0],
+            [0, 0],
+            [0, 0],
+            [0, 0],
+        )
+        universe.add_bonds([1], [2])
+        universe.set_vertex_property(0, "charge", -0.25)
+        universe.set_vertex_property(1, "charge", 0.25)
+
+        out_file = os.path.join(
+            os.path.dirname(__file__), "..", "fixtures", "tmp-test-hybrid-tdpd.out"
+        )
+        try:
+            writer = DataFileWriter(universe)
+            writer.config_atom_styles(
+                [AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]
+            )
+            writer.write_to_file(out_file)
+
+            read_hybrid = read_data_file(out_file)
+            self.assertEqual(read_hybrid.get_nr_of_atoms(), 2)
+            self.assertAlmostEqual(
+                read_hybrid.get_atom(1).get_extra_data()["charge"], -0.25
+            )
+
+            universe.set_vertex_property(0, "cc1", 0.1)
+            universe.set_vertex_property(0, "cc2", 0.2)
+            universe.set_vertex_property(1, "cc1", 0.3)
+            universe.set_vertex_property(1, "cc2", 0.4)
+            writer.set_universe_to_write(universe)
+            writer.config_atom_style(AtomStyle.TDPD)
+            writer.config_tdpd_species_count(2)
+            writer.write_to_file(out_file)
+
+            read_tdpd = read_data_file(out_file)
+            self.assertEqual(read_tdpd.get_nr_of_atoms(), 2)
+            self.assertAlmostEqual(read_tdpd.get_atom(2).get_extra_data()["cc2"], 0.4)
+        finally:
+            if os.path.exists(out_file):
+                os.remove(out_file)
 
 
 if __name__ == "__main__":

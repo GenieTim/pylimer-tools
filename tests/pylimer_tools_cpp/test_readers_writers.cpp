@@ -540,6 +540,197 @@ TEST_CASE("Atom type FULL can be read/written",
   std::filesystem::remove(fileToWrite);
 }
 
+TEST_CASE("DataFileWriter handles edge cases, reuse, HYBRID, and TDPD",
+          "[utils][DataFileWriter][DataFileParser][io]")
+{
+  std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
+  CHECK(std::filesystem::exists(suspectedPath));
+
+  SECTION("Reindexing atoms also reindexes Velocities and uses 1-based IDs")
+  {
+    pe::Universe u(10., 10., 10.);
+    u.addAtoms({ 10, 20, 30 },
+               { 1, 1, 1 },
+               { 1.0, 2.0, 3.0 },
+               { 0.5, 1.5, 2.5 },
+               { 0.0, 0.0, 0.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    u.addBonds({ 10, 20 }, { 20, 30 }, { 1, 1 });
+    u.addAngles({ 10 }, { 20 }, { 30 }, { 1 });
+    u.setPropertyValue(0, "vx", 1.25);
+    u.setPropertyValue(0, "vy", -2.5);
+    u.setPropertyValue(0, "vz", 3.75);
+    u.setPropertyValue(1, "vx", 4.0);
+    u.setPropertyValue(1, "vy", 5.0);
+    u.setPropertyValue(1, "vz", 6.0);
+    u.setPropertyValue(2, "vx", -7.0);
+    u.setPropertyValue(2, "vy", 8.0);
+    u.setPropertyValue(2, "vz", -9.0);
+
+    std::string outPath =
+      suspectedPath + "/tmp_data_file_reindex_velocities.structure.out";
+    pu::DataFileWriter writer(u);
+    writer.configReindexAtoms(true);
+    writer.configIncludeDihedralAngles(false);
+    writer.writeToFile(outPath);
+
+    pu::DataFileParser parser;
+    parser.read(outPath, pu::AtomStyle::ANGLE);
+    REQUIRE(parser.getNrOfAtoms() == 3);
+    CHECK(parser.getBondIds() == std::vector<long int>{ 1, 2 });
+    CHECK(parser.getAngleIds() == std::vector<long int>{ 1 });
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDataSequence({ { outPath } });
+    pe::Universe readU = seq.atIndex(0);
+    CHECK(readU.getNrOfAtoms() == 3);
+    CHECK(readU.getAtom(1).getId() == 1);
+    CHECK(readU.getAtom(2).getId() == 2);
+    CHECK(readU.getAtom(3).getId() == 3);
+    CHECK_THAT(readU.getPropertyValue<double>("vx", 0),
+               Catch::Matchers::WithinRel(1.25, 1e-12));
+    CHECK_THAT(readU.getPropertyValue<double>("vy", 1),
+               Catch::Matchers::WithinRel(5.0, 1e-12));
+    CHECK_THAT(readU.getPropertyValue<double>("vz", 2),
+               Catch::Matchers::WithinRel(-9.0, 1e-12));
+
+    // Reuse same writer for another universe with reindexAtoms=false
+    pe::Universe u2(5., 5., 5.);
+    u2.addAtoms({ 100, 200 },
+                { 1, 1 },
+                { 1.0, 2.0 },
+                { 1.0, 2.0 },
+                { 1.0, 2.0 },
+                { 0, 0 },
+                { 0, 0 },
+                { 0, 0 });
+    writer.setUniverseToWrite(u2);
+    writer.configReindexAtoms(false);
+    writer.writeToFile(outPath);
+
+    pu::DataFileParser parser2;
+    parser2.read(outPath, pu::AtomStyle::ANGLE);
+    CHECK(parser2.getNrOfAtoms() == 2);
+    CHECK(parser2.getNrOfBonds() == 0);
+    CHECK(parser2.getNrOfBondTypes() == 0);
+    CHECK(parser2.getAtomIds() == std::vector<long int>{ 100, 200 });
+
+    std::filesystem::remove(outPath);
+  }
+
+  SECTION("Junctions with degree > 2 and type != crossLinkerType are written")
+  {
+    pe::Universe u(10., 10., 10.);
+    // Atom 1 has degree 3, type 1, while crossLinkerType is default (2)
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 0.0, 1.0, 0.0, 0.0 },
+               { 0.0, 0.0, 1.0, 0.0 },
+               { 0.0, 0.0, 0.0, 1.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 1, 1 }, { 2, 3, 4 }, { 1, 1, 1 });
+
+    std::string outPath =
+      suspectedPath + "/tmp_data_file_deg3_junction.structure.out";
+    pu::DataFileWriter writer(u);
+    writer.configCrosslinkerType(2);
+    writer.writeToFile(outPath);
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDataSequence({ { outPath } });
+    pe::Universe readU = seq.atIndex(0);
+    CHECK(readU.getNrOfAtoms() == 4);
+    CHECK(readU.getNrOfBonds() == 3);
+
+    std::filesystem::remove(outPath);
+  }
+
+  SECTION("HYBRID and TDPD atom styles round-trip")
+  {
+    pe::Universe u(10., 10., 10.);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 2.0 },
+               { 3.0, 4.0 },
+               { 5.0, 6.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    u.addBonds({ 1 }, { 2 }, std::vector<int>{ 1 });
+    u.setPropertyValue(0, "charge", -0.5);
+    u.setPropertyValue(1, "charge", 0.5);
+
+    std::string outPath =
+      suspectedPath + "/tmp_data_file_hybrid_tdpd.structure.out";
+    pu::DataFileWriter writer(u);
+    writer.configAtomStyles(
+      { pu::AtomStyle::HYBRID, pu::AtomStyle::BOND, pu::AtomStyle::CHARGE });
+    writer.writeToFile(outPath);
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDataSequence({ { outPath } });
+    pe::Universe readHybrid = seq.atIndex(0);
+    CHECK(readHybrid.getNrOfAtoms() == 2);
+    CHECK_THAT(readHybrid.getAtom(1).getExtraData().at("charge"),
+               Catch::Matchers::WithinRel(-0.5, 1e-12));
+    CHECK_THAT(readHybrid.getAtom(2).getExtraData().at("charge"),
+               Catch::Matchers::WithinRel(0.5, 1e-12));
+
+    // Now test TDPD with 3 species
+    u.setPropertyValue(0, "cc1", 0.1);
+    u.setPropertyValue(0, "cc2", 0.2);
+    u.setPropertyValue(0, "cc3", 0.3);
+    u.setPropertyValue(1, "cc1", 0.4);
+    u.setPropertyValue(1, "cc2", 0.5);
+    u.setPropertyValue(1, "cc3", 0.6);
+
+    writer.setUniverseToWrite(u);
+    writer.configAtomStyle(pu::AtomStyle::TDPD);
+    writer.configTdpdSpeciesCount(0); // auto-detect 3 species
+    writer.writeToFile(outPath);
+
+    pe::UniverseSequence seqTdpd;
+    seqTdpd.initializeFromDataSequence({ { outPath } });
+    pe::Universe readTdpd = seqTdpd.atIndex(0);
+    CHECK(readTdpd.getNrOfAtoms() == 2);
+    CHECK_THAT(readTdpd.getAtom(1).getExtraData().at("cc3"),
+               Catch::Matchers::WithinRel(0.3, 1e-12));
+    CHECK_THAT(readTdpd.getAtom(2).getExtraData().at("cc3"),
+               Catch::Matchers::WithinRel(0.6, 1e-12));
+
+    std::filesystem::remove(outPath);
+  }
+
+  SECTION("Custom atom format handles $x0, underscores, and full precision")
+  {
+    pe::Universe u(10., 10., 10.);
+    const double preciseX = 1.23456789012345;
+    u.addAtoms(
+      { 1 }, { 1 }, { preciseX }, { 2.0 }, { 3.0 }, { 0 }, { 0 }, { 0 });
+    u.setPropertyValue(0, "x0", 9.87654321098765);
+    u.setPropertyValue(0, "template_index", 4.0);
+
+    std::string outPath =
+      suspectedPath + "/tmp_data_file_custom_fmt.structure.out";
+    pu::DataFileWriter writer(u);
+    writer.setCustomAtomFormat(
+      "\t$atomId\t$atomType\t$x0\t$template_index\t$x\t$y\t$z\t$nx\t$ny\t$nz");
+    writer.writeToFile(outPath);
+
+    std::ifstream in(outPath);
+    std::string content((std::istreambuf_iterator<char>(in)),
+                        std::istreambuf_iterator<char>());
+    CHECK(content.find("9.87654321098765") != std::string::npos);
+    CHECK(content.find("1.23456789012345") != std::string::npos);
+
+    std::filesystem::remove(outPath);
+  }
+}
+
 TEST_CASE("AveFileReader works", "[AveFileReader][io][utils]")
 {
   std::cout << "Running test \"AveFileReader works\"" << std::endl;
@@ -1073,13 +1264,39 @@ TEST_CASE("DumpFileParser handles boundary cases",
                             "ITEM: NUMBER OF ATOMS\n1\n"
                             "ITEM: BOX BOUNDS xy xz yz pp pp pp\n"
                             "0.0 10.0 1.5\n"
-                            "0.0 10.0 0.0\n"
-                            "0.0 10.0 0.0\n"
-                            "ITEM: ATOMS id type x y z\n"
-                            "1 1 1.0 2.0 3.0\n");
+                            "-0.5 9.5 0.0\n"
+                            "0.0 10.0 0.5\n"
+                            "ITEM: ATOMS id type xs ys zs\n"
+                            "1 1 0.5 0.5 0.5\n");
     pu::DumpFileParser nonzeroParser(nonzeroTilt.path.string());
-    CHECK_THROWS_AS(nonzeroParser.readBoxes(), std::invalid_argument);
-    CHECK_THROWS_AS(nonzeroParser.readAtoms(), std::invalid_argument);
+    const std::vector<pe::Box> triBoxes = nonzeroParser.readBoxes();
+    REQUIRE(triBoxes.size() == 1);
+    CHECK(triBoxes[0].getLowX() == Catch::Approx(0.0));
+    CHECK(triBoxes[0].getHighX() == Catch::Approx(8.5));
+    CHECK(triBoxes[0].getLowY() == Catch::Approx(-0.5));
+    CHECK(triBoxes[0].getHighY() == Catch::Approx(9.0));
+    CHECK(triBoxes[0].getTiltXY() == Catch::Approx(1.5));
+    CHECK(triBoxes[0].getTiltYZ() == Catch::Approx(0.5));
+    const std::vector<std::vector<pe::Atom>> triAtoms =
+      nonzeroParser.readAtoms();
+    REQUIRE(triAtoms.size() == 1);
+    REQUIRE(triAtoms[0].size() == 1);
+    const Eigen::Vector3d expectedCart =
+      triBoxes[0].fromFractional(Eigen::Vector3d(0.5, 0.5, 0.5));
+    CHECK(triAtoms[0][0].getCoordinates().isApprox(expectedCart, 1e-12));
+
+    TempFileGuard invalidBounds(
+      "pylimer_test_dump_triclinic_invalid.lammpstrj");
+    invalidBounds.writeBinary("ITEM: TIMESTEP\n0\n"
+                              "ITEM: NUMBER OF ATOMS\n1\n"
+                              "ITEM: BOX BOUNDS xy xz yz pp pp pp\n"
+                              "0.0 1.0 2.0\n"
+                              "0.0 10.0 0.0\n"
+                              "0.0 10.0 0.0\n"
+                              "ITEM: ATOMS id type x y z\n"
+                              "1 1 0.5 0.5 0.5\n");
+    pu::DumpFileParser invalidParser(invalidBounds.path.string());
+    CHECK_THROWS_AS(invalidParser.readBoxes(), std::invalid_argument);
   }
 
   SECTION("Reopen cleanly after finish(), frame-ranged reads, and Rule of 5")
@@ -1808,10 +2025,47 @@ TEST_CASE("DataFileParser handles boundary cases",
     nonZeroTiltTmp.writeBinary("Non-zero triclinic tilt\n"
                                "1 atoms\n1 atom types\n"
                                "0 5 xlo xhi\n0 5 ylo yhi\n0 5 zlo zhi\n"
-                               "0.5 0.0 0.0 xy xz yz\n\n"
+                               "0.5 -0.25 0.75 xy xz yz\n\n"
                                "Atoms # atomic\n\n1 1 1.0 2.0 3.0\n");
-    CHECK_THROWS_AS(parser.read(nonZeroTiltTmp.path.string()),
-                    std::invalid_argument);
+    REQUIRE_NOTHROW(parser.read(nonZeroTiltTmp.path.string()));
+    CHECK(parser.isTriclinic());
+    CHECK(parser.getTiltXY() == Catch::Approx(0.5));
+    CHECK(parser.getTiltXZ() == Catch::Approx(-0.25));
+    CHECK(parser.getTiltYZ() == Catch::Approx(0.75));
+    CHECK(parser.getBox() ==
+          pe::Box(0.0, 5.0, 0.0, 5.0, 0.0, 5.0, 0.5, -0.25, 0.75));
+
+    // DataFileWriter -> DataFileParser triclinic round-trip with moveIntoBox
+    pe::Universe triUniverse(
+      pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 2.5, -1.5, 1.0));
+    triUniverse.addAtoms({ 1, 2 },
+                         { 1, 2 },
+                         { 1.0, 14.0 },
+                         { 2.0, 13.0 },
+                         { 3.0, 12.0 },
+                         { 0, 1 },
+                         { 0, -1 },
+                         { 0, 0 });
+    triUniverse.addBonds({ 1 }, { 2 });
+    TempFileGuard triWriteTmp("pylimer_test_triclinic_writer_rt.structure.out");
+    pu::DataFileWriter triWriter(triUniverse);
+    triWriter.configAtomStyle(pu::AtomStyle::ANGLE);
+    triWriter.configMoveIntoBox(true);
+    triWriter.writeToFile(triWriteTmp.path.string());
+    pe::UniverseSequence triSeq;
+    triSeq.initializeFromDataSequence({ { triWriteTmp.path.string() } });
+    const pe::Universe triRead = triSeq.atIndex(0);
+    CHECK(triRead.getBox() == triUniverse.getBox());
+    CHECK(triRead.getAtom(1)
+            .getUnwrappedCoordinates(triRead.getBox())
+            .isApprox(triUniverse.getAtom(1).getUnwrappedCoordinates(
+                        triUniverse.getBox()),
+                      1e-9));
+    CHECK(triRead.getAtom(2)
+            .getUnwrappedCoordinates(triRead.getBox())
+            .isApprox(triUniverse.getAtom(2).getUnwrappedCoordinates(
+                        triUniverse.getBox()),
+                      1e-9));
 
     // 6. Inverted box bounds rejected
     TempFileGuard invertedBoundsTmp("pylimer_test_inverted_bounds.out");

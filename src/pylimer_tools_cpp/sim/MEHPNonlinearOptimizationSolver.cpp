@@ -77,6 +77,7 @@ namespace {
     bool interrupted;
     std::exception_ptr callbackException;
     size_t evalCount;
+    Eigen::VectorXd springVectorsScratch;
 
     ObjectiveContext(const MEHPNetwork& netRef,
                      const MEHPForceEvaluator& evaluatorRef,
@@ -123,11 +124,11 @@ namespace {
         Eigen::Map<const Eigen::VectorXd>(x, static_cast<Eigen::Index>(n));
       zeroZDisplacementsIf2D(ctx->uLive, ctx->net.nrOfLinks, ctx->is2D);
 
-      const Eigen::VectorXd springVectors =
-        ctx->net.evaluateSpringVectors(ctx->uLive, ctx->is2D);
+      ctx->net.evaluateSpringVectorsInto(
+        ctx->uLive, ctx->is2D, ctx->springVectorsScratch);
       const double energy =
         ctx->forceEvaluator.evaluateNetworkEnergyAndGradientUnchecked(
-          ctx->net, springVectors, ctx->is2D, grad);
+          ctx->net, ctx->springVectorsScratch, ctx->is2D, grad);
 
       RUNTIME_EXP_IFN(
         std::isfinite(energy),

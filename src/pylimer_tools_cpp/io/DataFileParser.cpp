@@ -160,6 +160,9 @@ DataFileParser::reset()
   this->yHi = 0.0;
   this->zLo = 0.0;
   this->zHi = 0.0;
+  this->xy = 0.0;
+  this->xz = 0.0;
+  this->yz = 0.0;
 
   this->masses.clear();
   this->additionalAtomData.clear();
@@ -499,21 +502,24 @@ DataFileParser::readNs(const std::string_view line)
     parseTwoDoubles(this->zLo, this->zHi, { "zlo", "zhi" });
   } else if (line.find("xy xz yz") != std::string_view::npos) {
     std::string_view cursor = line;
-    double xy = 0.0;
-    double xz = 0.0;
-    double yz = 0.0;
-    RUNTIME_EXP_IFN(pylimer_tools::utils::parseNumericToken(cursor, xy) &&
-                      pylimer_tools::utils::parseNumericToken(cursor, xz) &&
-                      pylimer_tools::utils::parseNumericToken(cursor, yz) &&
-                      consumeExactTokens(cursor, { "xy", "xz", "yz" }),
-                    "Failed to parse triclinic tilt factors in header line '" +
-                      std::string(line) + "'.");
-    if (xy != 0.0 || xz != 0.0 || yz != 0.0) {
-      throw std::invalid_argument(
-        "Non-zero triclinic tilt factors (xy=" + std::to_string(xy) +
-        ", xz=" + std::to_string(xz) + ", yz=" + std::to_string(yz) +
-        ") are not supported in DataFileParser.");
-    }
+    double parsedXy = 0.0;
+    double parsedXz = 0.0;
+    double parsedYz = 0.0;
+    RUNTIME_EXP_IFN(
+      pylimer_tools::utils::parseNumericToken(cursor, parsedXy) &&
+        pylimer_tools::utils::parseNumericToken(cursor, parsedXz) &&
+        pylimer_tools::utils::parseNumericToken(cursor, parsedYz) &&
+        consumeExactTokens(cursor, { "xy", "xz", "yz" }),
+      "Failed to parse triclinic tilt factors in header line '" +
+        std::string(line) + "'.");
+    INVALIDARG_EXP_IFN(
+      std::isfinite(parsedXy) && std::isfinite(parsedXz) &&
+        std::isfinite(parsedYz),
+      "Triclinic tilt factors must be finite in header line '" +
+        std::string(line) + "'.");
+    this->xy = parsedXy;
+    this->xz = parsedXz;
+    this->yz = parsedYz;
   }
 }
 
@@ -532,286 +538,6 @@ DataFileParser::readMass(const std::string_view line)
   this->masses[key] = massVal;
 }
 
-const DataFileParser::AtomFieldDescriptor&
-DataFileParser::getAtomStyleDescriptor(const AtomStyle style)
-{
-  using FT = AtomFieldDescriptor::FieldType;
-
-  switch (style) {
-    case AtomStyle::ANGLE:
-    case AtomStyle::BOND:
-    case AtomStyle::MOLECULAR: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::MOLECULE_ID, FT::ATOM_TYPE, FT::X, FT::Y,
-        FT::Z,       FT::NX,          FT::NY,        FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::ATOMIC: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::X, FT::Y, FT::Z, FT::NX, FT::NY, FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::BODY: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::BODYFLAG, FT::MASS, FT::X,
-        FT::Y,       FT::Z,         FT::NX,       FT::NY,   FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::BPM_SPHERE: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::MOLECULE_ID, FT::ATOM_TYPE, FT::DIAMETER,
-        FT::DENSITY, FT::X,           FT::Y,         FT::Z,
-        FT::NX,      FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::CHARGE: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::X, FT::Y,
-        FT::Z,       FT::NX,        FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::DIELECTRIC: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::X,    FT::Y,  FT::Z,
-        FT::MUX,     FT::MUY,       FT::MUZ,         FT::AREA, FT::ED, FT::EM,
-        FT::EPSILON, FT::CURVATURE, FT::NX,          FT::NY,   FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::DIPOLE: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::X,  FT::Y,  FT::Z,
-        FT::MUX,     FT::MUY,       FT::MUZ,         FT::NX, FT::NY, FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::DPD: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::THETA, FT::X, FT::Y,
-        FT::Z,       FT::NX,        FT::NY,    FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::EDPD: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::EDPD_TEMP, FT::EDPD_CV, FT::X,
-        FT::Y,       FT::Z,         FT::NX,        FT::NY,      FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::ELECTRON: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::ESPIN,
-        FT::ERADIUS, FT::X,         FT::Y,           FT::Z,
-        FT::NX,      FT::NY,        FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::ELLIPSOID: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ELLIPSOIDFLAG,
-        FT::DENSITY, FT::X,         FT::Y,
-        FT::Z,       FT::NX,        FT::NY,
-        FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::LINE: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::MOLECULE_ID, FT::ATOM_TYPE, FT::LINEFLAG,
-        FT::DENSITY, FT::X,           FT::Y,         FT::Z,
-        FT::NX,      FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::MDPD: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::RHO, FT::X, FT::Y,
-        FT::Z,       FT::NX,        FT::NY,  FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::PERI: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::VOLUME, FT::DENSITY, FT::X,
-        FT::Y,       FT::Z,         FT::NX,     FT::NY,      FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::RHEO: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::STATUS, FT::RHO, FT::X,
-        FT::Y,       FT::Z,         FT::NX,     FT::NY,  FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::RHEO_THERMAL: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::STATUS, FT::RHO, FT::ENERGY, FT::X,
-        FT::Y,       FT::Z,         FT::NX,     FT::NY,  FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::SMD: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::MOLECULE_ID, FT::VOLUME,
-        FT::MASS,    FT::KRADIUS,   FT::CRADIUS,     FT::X0,
-        FT::Y0,      FT::Z0,        FT::X,           FT::Y,
-        FT::Z,       FT::NX,        FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::SPH: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::RHO, FT::ESPH, FT::CV, FT::X,
-        FT::Y,       FT::Z,         FT::NX,  FT::NY,   FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::SPHERE: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::DIAMETER, FT::DENSITY, FT::X,
-        FT::Y,       FT::Z,         FT::NX,       FT::NY,      FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::SPIN: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::X,  FT::Y,  FT::Z,  FT::SPX,
-        FT::SPY,     FT::SPZ,       FT::SP, FT::NX, FT::NY, FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::TDPD: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::X,  FT::Y,  FT::Z,
-        FT::CC1,     FT::CC2,       FT::NX, FT::NY, FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::TEMPLATE: {
-      static const AtomFieldDescriptor desc = { FT::ATOM_ID,
-                                                FT::ATOM_TYPE,
-                                                FT::MOLECULE_ID,
-                                                FT::TEMPLATE_INDEX,
-                                                FT::TEMPLATE_ATOM,
-                                                FT::X,
-                                                FT::Y,
-                                                FT::Z,
-                                                FT::NX,
-                                                FT::NY,
-                                                FT::NZ };
-      return desc;
-    }
-
-    case AtomStyle::TRI: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::MOLECULE_ID, FT::ATOM_TYPE, FT::TRIANGLEFLAG,
-        FT::DENSITY, FT::X,           FT::Y,         FT::Z,
-        FT::NX,      FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::WAVEPACKET: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::ESPIN, FT::ERADIUS,
-        FT::ETAG,    FT::CS_RE,     FT::CS_IM,       FT::X,     FT::Y,
-        FT::Z,       FT::NX,        FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    case AtomStyle::FULL: {
-      static const AtomFieldDescriptor desc = {
-        FT::ATOM_ID, FT::MOLECULE_ID, FT::ATOM_TYPE, FT::ATOM_CHARGE, FT::X,
-        FT::Y,       FT::Z,           FT::NX,        FT::NY,          FT::NZ
-      };
-      return desc;
-    }
-
-    default:
-      throw std::invalid_argument("Unsupported atom style (" +
-                                  getAtomStyleString(style) +
-                                  ") for generic parsing");
-  }
-}
-
-DataFileParser::AtomFieldDescriptor
-DataFileParser::buildHybridAtomStyleDescriptor(
-  const std::vector<AtomStyle>& subStyles)
-{
-  using FT = AtomFieldDescriptor::FieldType;
-
-  std::vector<AtomStyle> effectiveSubStyles;
-  effectiveSubStyles.reserve(subStyles.size());
-  for (const AtomStyle subStyle : subStyles) {
-    if (subStyle == AtomStyle::NONE) {
-      continue;
-    }
-    if (subStyle == AtomStyle::HYBRID) {
-      throw std::invalid_argument("Nested hybrid atom styles are not allowed.");
-    }
-    effectiveSubStyles.push_back(subStyle);
-  }
-
-  if (effectiveSubStyles.empty()) {
-    throw std::invalid_argument(
-      "Hybrid atom style requires at least one sub-style.");
-  }
-
-  std::vector<FT> fields = { FT::ATOM_ID, FT::ATOM_TYPE, FT::X, FT::Y, FT::Z };
-
-  const auto isBaseOrImageField = [](const FT f) -> bool {
-    return f == FT::ATOM_ID || f == FT::ATOM_TYPE || f == FT::X || f == FT::Y ||
-           f == FT::Z || f == FT::NX || f == FT::NY || f == FT::NZ;
-  };
-
-  for (const AtomStyle subStyle : effectiveSubStyles) {
-    const AtomFieldDescriptor& subDesc = getAtomStyleDescriptor(subStyle);
-    for (const FT field : subDesc.fields) {
-      if (isBaseOrImageField(field)) {
-        continue;
-      }
-      if (std::find(fields.begin(), fields.end(), field) == fields.end()) {
-        fields.push_back(field);
-      }
-    }
-  }
-
-  fields.push_back(FT::NX);
-  fields.push_back(FT::NY);
-  fields.push_back(FT::NZ);
-
-  return AtomFieldDescriptor(std::move(fields));
-}
-
 void
 DataFileParser::readAtomsSection(std::ifstream& file,
                                  const std::vector<AtomStyle>& atomStyles,
@@ -821,23 +547,9 @@ DataFileParser::readAtomsSection(std::ifstream& file,
     return;
   }
 
-  if (atomStyles.empty()) {
-    throw std::invalid_argument("At least one atom style must be specified.");
-  }
-
-  const AtomStyle primaryStyle = atomStyles[0];
   std::optional<AtomFieldDescriptor> hybridDescriptor;
-  const AtomFieldDescriptor* descriptorPtr = nullptr;
-  if (primaryStyle == AtomStyle::HYBRID) {
-    const std::vector<AtomStyle> subStyles(atomStyles.begin() + 1,
-                                           atomStyles.end());
-    hybridDescriptor.emplace(buildHybridAtomStyleDescriptor(subStyles));
-    descriptorPtr = &(*hybridDescriptor);
-  } else {
-    descriptorPtr = &getAtomStyleDescriptor(primaryStyle);
-  }
-
-  const AtomFieldDescriptor& descriptor = *descriptorPtr;
+  const AtomFieldDescriptor& descriptor =
+    resolveAtomStyleDescriptor(atomStyles, hybridDescriptor);
   using FT = AtomFieldDescriptor::FieldType;
 
   struct ColumnPlan

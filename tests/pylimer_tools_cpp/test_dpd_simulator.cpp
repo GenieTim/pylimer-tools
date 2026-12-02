@@ -1641,6 +1641,41 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     CHECK(sim.getVolume() == Catch::Approx(8000.0));
   }
 
+  SECTION("Triclinic & large-shear deformation ramp preserves PBC and stress")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+               { 1, 1, 1, 1, 1, 1 },
+               { 1.0, 2.5, 4.0, 5.5, 7.0, 8.5 },
+               { 2.0, 2.2, 6.0, 6.3, 9.0, 9.4 },
+               { 5.0, 5.1, 5.0, 5.2, 5.0, 4.8 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 3, 5 }, { 2, 4, 6 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "triclinic_ramp_seed");
+    const pe::Box targetSheared =
+      pe::Box(10.0, 10.0, 10.0).withSimpleShear(1.2, pe::ShearPlane::XY);
+    sim.configBoxDeformation(targetSheared);
+    REQUIRE_NOTHROW(sim.runSimulation(10, true));
+    REQUIRE_NOTHROW(sim.validateState());
+    REQUIRE_NOTHROW(sim.validateNeighbourlist(1.0));
+    CHECK(sim.getVolume() == Catch::Approx(1000.0));
+
+    const pe::Box targetTriclinic =
+      targetSheared.withSimpleShear(0.35, pe::ShearPlane::XZ);
+    sim.configBoxDeformation(targetTriclinic);
+    REQUIRE_NOTHROW(sim.runSimulation(5, true));
+    REQUIRE_NOTHROW(sim.validateState());
+    REQUIRE_NOTHROW(sim.validateNeighbourlist(1.0));
+
+    const pe::Universe exported = sim.getUniverse(false);
+    CHECK(exported.getBox() == targetTriclinic);
+    CHECK(exported.getUnwrappedVertexCoordinates(exported.getBox())
+            .isApprox(sim.getCoordinates(), 1e-11));
+  }
+
   SECTION(
     "getUniverse exports wrapped coordinates, image flags, and velocities")
   {

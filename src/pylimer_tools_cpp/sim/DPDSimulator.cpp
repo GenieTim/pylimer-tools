@@ -739,8 +739,8 @@ DPDSimulator::deformBoxImmediatelyImpl(
   const pylimer_tools::entities::Box previousBox = this->box;
   this->box = newBox;
   assert(newBox == this->box);
-  previousBox.adjustCoordinatesTo(this->bondBoxOffsets, newBox);
-  previousBox.adjustCoordinatesTo(this->coordinates, newBox);
+  previousBox.adjustVectorsTo(this->bondBoxOffsets, newBox);
+  previousBox.adjustPositionsTo(this->coordinates, newBox);
 
   // reset neighbour-list in-place to reuse buffer capacities
   this->neighbourlist.initialize(this->coordinates, this->box, 1.0);
@@ -817,7 +817,7 @@ DPDSimulator::computeForces(
   if (this->assumeBoxLargeEnough) {
     this->box.handlePBC(bondDistances);
 #ifndef NDEBUG
-    const double halfMinBoxL = 0.5 * this->box.getL().minCoeff();
+    const double halfMinBoxL = 0.5 * this->box.getMinPerpendicularThickness();
     const double halfMinBoxLSq = halfMinBoxL * halfMinBoxL;
     for (Eigen::Index i = 0; i < this->bondPartnersA.size(); ++i) {
       const double bondLenSq = bondDistances.segment(3 * i, 3).squaredNorm();
@@ -832,10 +832,11 @@ DPDSimulator::computeForces(
   } else {
 #ifndef NDEBUG
     for (Eigen::Index i = 0; i < this->bondPartnersA.size(); ++i) {
-      if (this->bondBoxOffsets.segment(3 * i, 3) !=
-          this->box.getOffset(
-            coords(this->bondPartnerCoordinatesB.segment(3 * i, 3)) -
-            coords(this->bondPartnerCoordinatesA.segment(3 * i, 3)))) {
+      if (!this->bondBoxOffsets.segment(3 * i, 3).isApprox(
+            this->box.getOffset(
+              coords(this->bondPartnerCoordinatesB.segment(3 * i, 3)) -
+              coords(this->bondPartnerCoordinatesA.segment(3 * i, 3))),
+            1e-9)) {
         std::cerr << "INFO: Bond " << i << " spans more than one image."
                   << std::endl;
       }
@@ -887,11 +888,23 @@ DPDSimulator::computeForces(
     if (this->threadLocalNeighbors.size() < maxThreadsU) {
       this->threadLocalNeighbors.resize(maxThreadsU);
     }
+    if (this->threadLocalPairDistances.size() < maxThreadsU) {
+      this->threadLocalPairDistances.resize(maxThreadsU);
+    }
+    if (this->threadLocalPairDistancesSq.size() < maxThreadsU) {
+      this->threadLocalPairDistancesSq.resize(maxThreadsU);
+    }
     const int initialNeighborCap =
       computeNeighborBufferCap(this->numAtoms, cutoff, this->box.getVolume());
     for (size_t t = 0; t < maxThreadsU; ++t) {
       if (this->threadLocalNeighbors[t].size() < initialNeighborCap) {
         this->threadLocalNeighbors[t].resize(initialNeighborCap);
+      }
+      if (this->threadLocalPairDistances[t].cols() < initialNeighborCap) {
+        this->threadLocalPairDistances[t].resize(3, initialNeighborCap);
+      }
+      if (this->threadLocalPairDistancesSq[t].size() < initialNeighborCap) {
+        this->threadLocalPairDistancesSq[t].resize(initialNeighborCap);
       }
     }
 
@@ -923,9 +936,12 @@ DPDSimulator::computeForces(
       double localPressure = 0.0;
       Eigen::ArrayXi& neighbors =
         this->threadLocalNeighbors[static_cast<size_t>(tid)];
+      Eigen::Matrix3Xd& pairDistances =
+        this->threadLocalPairDistances[static_cast<size_t>(tid)];
+      Eigen::ArrayXd& pairDistancesSq =
+        this->threadLocalPairDistancesSq[static_cast<size_t>(tid)];
 
       const double sigmaOverSqrtDt = this->sigma / std::sqrt(timeStep);
-      Eigen::Vector3d pairdistance;
       Eigen::Vector3d pairdistanceNormed;
       Eigen::Vector3d velocitydiff;
       Eigen::Vector3d pairForce;
@@ -937,18 +953,20 @@ DPDSimulator::computeForces(
            i < static_cast<Eigen::Index>(this->numAtoms - 1);
            ++i) {
         const int numNeighbors =
-          this->neighbourlist.getHigherIndicesWithinCutoff(
-            neighbors, coords, static_cast<int>(i), cutoff);
+          this->neighbourlist.getHigherIndicesWithinCutoff(neighbors,
+                                                           pairDistances,
+                                                           pairDistancesSq,
+                                                           coords,
+                                                           static_cast<int>(i),
+                                                           cutoff);
 
         // pair forces
         for (Eigen::Index neigh_idx = 0; neigh_idx < numNeighbors;
              ++neigh_idx) {
           const Eigen::Index j =
             static_cast<Eigen::Index>(neighbors[neigh_idx]);
-          pairdistance = coords.segment<3>(3 * i) - coords.segment<3>(3 * j);
-          this->box.handlePBC(pairdistance);
-          // slight performance improvement, taking the square norm here
-          const double rNorm2 = pairdistance.squaredNorm();
+          const Eigen::Vector3d pairdistance = pairDistances.col(neigh_idx);
+          const double rNorm2 = pairDistancesSq[neigh_idx];
           if (rNorm2 == 0.) {
             std::cerr << "WARNING: zero distance between atoms " << i << " and "
                       << j << "." << std::endl;

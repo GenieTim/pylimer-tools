@@ -250,6 +250,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
          py::overload_cast<const pylimer_tools::topo::entanglement_detection::
                              StrandPairEntanglements&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         "Insert merged slip-links from StrandPairEntanglements.",
          py::arg("entanglements"),
          py::arg("clamp_alpha") = false)
     .def(addName,
@@ -261,6 +262,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
                            const std::vector<double>&,
                            const std::vector<double>&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         "Insert merged slip-links at explicit fractional contour positions.",
          py::arg("strand_idx_1"),
          py::arg("strand_idx_2"),
          py::arg("x"),
@@ -276,6 +278,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
                            const Eigen::VectorXd&,
                            const Eigen::VectorXd&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         "Insert merged slip-links at strand midpoints (alpha = 0.5).",
          py::arg("strand_idx_1"),
          py::arg("strand_idx_2"),
          py::arg("x"),
@@ -284,6 +287,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
          py::arg("clamp_alpha") = false)
     .def(randomAddName,
          &mehp::MEHPSimulator::randomlyAddSlipLinks,
+         "Randomly sample and insert slip-links on the current network.",
          py::arg("nr_of_entanglements_to_sample"),
          py::arg("cutoff") = 2.0,
          py::arg("min_nr_of_entanglements") = 0,
@@ -601,7 +605,6 @@ the simulation or optimization procedure.)pbdoc")
         :param box: Simulation box.
         :param crosslinker_universe: Crosslinker & strand representation.
         :param entanglements: Optional pre-sampled strand-pair entanglements.
-        :param crosslinker_type: Atom type identifying crosslinkers.
         :param entanglement_mode: Entanglement representation mode.
         :param remove_dangling_chains: Omit dangling chains when True.
         :param include_free_chains: Include free/soluble chains when True.
@@ -615,7 +618,6 @@ the simulation or optimization procedure.)pbdoc")
         "entanglements",
         pylimer_tools::topo::entanglement_detection::StrandPairEntanglements(),
         "StrandPairEntanglements()"),
-      py::arg("crosslinker_type") = 2,
       py::arg_v("entanglement_mode",
                 mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
@@ -627,8 +629,9 @@ the simulation or optimization procedure.)pbdoc")
     .def_readwrite("nr_of_nodes", &mehp::MEHPNetwork::nrOfNodes)
     .def_readwrite("nr_of_strands", &mehp::MEHPNetwork::nrOfStrands)
     .def_readwrite("nr_of_springs", &mehp::MEHPNetwork::nrOfSprings)
-    .def_readwrite("L", &mehp::MEHPNetwork::L)
-    .def_readwrite("vol", &mehp::MEHPNetwork::vol)
+    .def_readonly("L", &mehp::MEHPNetwork::L)
+    .def_readonly("box_halfs", &mehp::MEHPNetwork::boxHalfs)
+    .def_readonly("vol", &mehp::MEHPNetwork::vol)
     .def_readonly("box", &mehp::MEHPNetwork::box)
     .def_readwrite("coordinates", &mehp::MEHPNetwork::coordinates)
     .def_readwrite("spring_contour_length",
@@ -650,8 +653,6 @@ the simulation or optimization procedure.)pbdoc")
     .def_readwrite("assume_box_large_enough",
                    &mehp::MEHPNetwork::assumeBoxLargeEnough)
     .def_readwrite("assume_complete", &mehp::MEHPNetwork::assumeComplete)
-    .def_readwrite("remove_primary_loops",
-                   &mehp::MEHPNetwork::removePrimaryLoops)
     .def_readwrite("mean_spring_contour_length",
                    &mehp::MEHPNetwork::meanSpringContourLength)
     .def_readwrite("mean_strand_contour_length",
@@ -711,6 +712,14 @@ the simulation or optimization procedure.)pbdoc")
          py::arg("u"),
          py::arg("tolerance") = 1e-3,
          py::arg("is_2d") = false)
+    .def("find_active_strands_in_dir",
+         &mehp::MEHPNetwork::findActiveStrandsInDir,
+         "Return boolean mask of strands elastically active along Cartesian "
+         "axis dir.",
+         py::arg("u"),
+         py::arg("dir"),
+         py::arg("tolerance") = 1e-3,
+         py::arg("is_2d") = false)
     .def("compute_active_weight_fraction",
          &mehp::MEHPNetwork::computeActiveWeightFraction,
          "Compute the weight fraction of active strands.",
@@ -728,6 +737,21 @@ the simulation or optimization procedure.)pbdoc")
          "Compute the weight fraction of dangling strands.",
          py::arg("u"),
          py::arg("tolerance") = 1e-3,
+         py::arg("is_2d") = false)
+    .def("get_gamma_factors",
+         &mehp::MEHPNetwork::getGammaFactors,
+         "Compute per-spring phantom/affine Gamma factors |r_i|^2 / (N_i * "
+         "b02).",
+         py::arg("u"),
+         py::arg("b02") = -1.0,
+         py::arg("is_2d") = false)
+    .def("get_gamma_factors_in_dir",
+         &mehp::MEHPNetwork::getGammaFactorsInDir,
+         "Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i * "
+         "b02) along Cartesian axis dir.",
+         py::arg("u"),
+         py::arg("b02"),
+         py::arg("dir"),
          py::arg("is_2d") = false)
     .def("get_gamma_factor",
          &mehp::MEHPNetwork::getGammaFactor,
@@ -751,6 +775,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          "Reconstruct a coarse-grained Universe of crosslinker nodes bonded by "
          "polymer strands.",
          py::arg("u") = Eigen::VectorXd())
+    .def("get_spring_indices_of_link",
+         &mehp::MEHPNetwork::getSpringIndicesOfLink,
+         "Return all active spring indices incident to link_idx.",
+         py::arg("link_idx"))
     .def(
       "simplify",
       [](mehp::MEHPNetwork& self,
@@ -1202,11 +1230,13 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
   mehpSimulatorClass
     .def(py::init<const mehp::MEHPNetwork&,
                   std::shared_ptr<mehp::MEHPForceEvaluator>,
-                  bool>(),
+                  bool,
+                  int>(),
          "Instantiate MEHPSimulator from an existing MEHPNetwork.",
          py::arg("network"),
          py::arg("force_evaluator") = nullptr,
-         py::arg("is_2d") = false)
+         py::arg("is_2d") = false,
+         py::arg("crosslinker_type") = 2)
     .def(py::init<const pe::Universe&,
                   const pylimer_tools::topo::entanglement_detection::
                     AtomPairEntanglements&,
@@ -1286,69 +1316,87 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("assume_box_large_enough") = false)
     .def(
       "__copy__",
-      [](const mehp::MEHPSimulator& self) { return mehp::MEHPSimulator(self); })
+      [](const mehp::MEHPSimulator& self) { return mehp::MEHPSimulator(self); },
+      "Create a deep copy of this MEHPSimulator.")
     // Configuration & Mutators
     .def_property("force_evaluator",
                   &mehp::MEHPSimulator::getForceEvaluator,
-                  &mehp::MEHPSimulator::setForceEvaluator)
+                  &mehp::MEHPSimulator::setForceEvaluator,
+                  "Active constitutive force evaluator.")
     .def("set_force_evaluator",
          &mehp::MEHPSimulator::setForceEvaluator,
+         "Replace the constitutive force evaluator.",
          py::arg("force_evaluator"))
-    .def("get_force_evaluator", &mehp::MEHPSimulator::getForceEvaluator)
+    .def("get_force_evaluator",
+         &mehp::MEHPSimulator::getForceEvaluator,
+         "Return the active constitutive force evaluator.")
     .def("config_mean_bond_length",
          &mehp::MEHPSimulator::configMeanBondLength,
+         "Set the default bond length b0 (> 0) and update default_r02 = b0^2.",
          py::arg("mean_bond_length"))
     .def("config_mean_squared_bond_length",
          &mehp::MEHPSimulator::configMeanSquaredBondLength,
+         "Set the default mean-squared bond length r02 (> 0) and update "
+         "default_bond_length.",
          py::arg("r02"))
     .def("config_assume_box_large_enough",
          &mehp::MEHPSimulator::configAssumeBoxLargeEnough,
+         "Configure minimum-image PBC evaluation (assume_box_large_enough).",
          py::arg("assume") = true)
     .def("config_assume_network_is_complete",
          &mehp::MEHPSimulator::configAssumeNetworkIsComplete,
+         "Configure whether the network represents the complete polymer "
+         "system.",
          py::arg("assume") = false)
-    .def("config_remove_primary_loops",
-         &mehp::MEHPSimulator::configRemovePrimaryLoops,
-         py::arg("remove") = false)
-    .def_property(
-      "is_2d", &mehp::MEHPSimulator::getIs2D, &mehp::MEHPSimulator::setIs2D)
-    .def("set_is_2d", &mehp::MEHPSimulator::setIs2D, py::arg("is_2d"))
-    .def("get_is_2d", &mehp::MEHPSimulator::getIs2D)
-    .def("deform_to", &mehp::MEHPSimulator::deformTo, py::arg("target_box"))
+    .def_property("is_2d",
+                  &mehp::MEHPSimulator::getIs2D,
+                  &mehp::MEHPSimulator::setIs2D,
+                  "Whether the simulator operates in 2D mode.")
+    .def("set_is_2d",
+         &mehp::MEHPSimulator::setIs2D,
+         "Enable or disable 2D mode (zeros z-coordinates and displacements "
+         "when enabled).",
+         py::arg("is_2d"))
+    .def("get_is_2d",
+         &mehp::MEHPSimulator::getIs2D,
+         "Return whether the simulator operates in 2D mode.")
+    .def("deform_to",
+         &mehp::MEHPSimulator::deformTo,
+         "Affinely deform the network and current displacements to target_box.",
+         py::arg("target_box"))
     // Simplification
     .def("break_too_long_strands",
          &mehp::MEHPSimulator::breakTooLongStrands,
+         "Break and remove strands exceeding breaking_length.",
          py::arg("breaking_length"))
     .def("remove_inactive_links",
          &mehp::MEHPSimulator::removeInactiveLinks,
+         "Remove inactive springs, unlink bifunctional links, and prune "
+         "zero-functional links.",
          py::arg("tolerance") = 1e-6)
     .def("unlink_bifunctional_links",
          &mehp::MEHPSimulator::unlinkBifunctionalLinks,
+         "Merge consecutive springs passing through bifunctional links.",
          py::arg("entanglements_only") = false)
     .def("simplify_network",
          &mehp::MEHPSimulator::simplifyNetwork,
+         "Run iterative topology simplification until convergence.",
          py::arg("mode"),
          py::arg("tolerance") = 1e-6,
          py::arg("breaking_length") = -1.0)
     // Unified Solver Execution
-    .def("run",
-         [](mehp::MEHPSimulator& self) {
-           const std::shared_ptr<mehp::MEHPForceEvaluator> eval =
-             self.getForceEvaluator();
-           if (eval == nullptr) {
-             return self.run();
-           }
-           const mehp::MEHPSolveCallbacks cb = makePythonInterruptCallbacks();
-           if (eval->isLinear()) {
-             return self.run(mehp::MEHPLinearSolverConfig{}, cb);
-           }
-           return self.run(mehp::MEHPNonlinearSolverConfig{}, cb);
-         })
+    .def(
+      "run",
+      [](mehp::MEHPSimulator& self) {
+        return self.run(makePythonInterruptCallbacks());
+      },
+      "Auto-select and run the default linear or nonlinear solver.")
     .def(
       "run",
       [](mehp::MEHPSimulator& self, const mehp::MEHPSolver& solver) {
         return self.run(solver, makePythonInterruptCallbacks());
       },
+      "Execute mechanical equilibrium solving using the provided MEHPSolver.",
       py::arg("solver"))
     .def(
       "run",
@@ -1356,6 +1404,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPLinearSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      "Execute LinearSystemMEHPSolver with the given configuration.",
       py::arg("config"))
     .def(
       "run",
@@ -1363,6 +1412,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPSlipLinkSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      "Execute SlipLinkRelaxationSolver with the given configuration.",
       py::arg("config"))
     .def(
       "run",
@@ -1370,58 +1420,117 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPNonlinearSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      "Execute NonlinearOptimizationSolver with the given configuration.",
       py::arg("config"))
     // Network & Diagnostic Getters
-    .def_property_readonly("network", &mehp::MEHPSimulator::getNetwork)
+    .def_property_readonly("network",
+                           &mehp::MEHPSimulator::getNetwork,
+                           "Underlying canonical MEHPNetwork.")
     .def("get_network",
          &mehp::MEHPSimulator::getNetwork,
-         py::return_value_policy::reference_internal)
+         py::return_value_policy::reference_internal,
+         "Return a reference to the underlying MEHPNetwork.")
     .def("get_current_displacements",
-         &mehp::MEHPSimulator::getCurrentDisplacements)
+         &mehp::MEHPSimulator::getCurrentDisplacements,
+         "Return the current link displacement vector (size 3 * nr_of_links).")
     .def("set_current_displacements",
          &mehp::MEHPSimulator::setCurrentDisplacements,
+         "Replace the current link displacement vector.",
          py::arg("new_displacements"))
-    .def("get_initial_coordinates", &mehp::MEHPSimulator::getInitialCoordinates)
-    .def("get_spring_vectors", &mehp::MEHPSimulator::getSpringVectors)
-    .def("get_spring_lengths", &mehp::MEHPSimulator::getSpringLengths)
+    .def("get_initial_coordinates",
+         &mehp::MEHPSimulator::getInitialCoordinates,
+         "Return the initial link coordinates vector (size 3 * nr_of_links).")
+    .def("get_spring_vectors",
+         &mehp::MEHPSimulator::getSpringVectors,
+         "Evaluate flattened spring end-to-end vectors (size 3 * "
+         "nr_of_springs).")
+    .def("get_spring_lengths",
+         &mehp::MEHPSimulator::getSpringLengths,
+         "Evaluate Euclidean lengths of all springs.")
     .def("get_average_spring_length",
-         &mehp::MEHPSimulator::getAverageSpringLength)
+         &mehp::MEHPSimulator::getAverageSpringLength,
+         "Return the mean Euclidean spring length.")
     .def("get_spring_contour_length",
-         &mehp::MEHPSimulator::getSpringContourLength)
-    .def("get_spring_partitions", &mehp::MEHPSimulator::getSpringPartitions)
+         &mehp::MEHPSimulator::getSpringContourLength,
+         "Return per-spring contour lengths.")
+    .def("get_spring_partitions",
+         &mehp::MEHPSimulator::getSpringPartitions,
+         "Return per-spring contour partitions.")
     .def("get_strand_contour_length",
-         &mehp::MEHPSimulator::getStrandContourLength)
+         &mehp::MEHPSimulator::getStrandContourLength,
+         "Return per-strand total contour lengths.")
     .def("get_average_contour_length",
-         &mehp::MEHPSimulator::getAverageContourLength)
-    .def("get_nr_of_links", &mehp::MEHPSimulator::getNrOfLinks)
-    .def("get_nr_of_nodes", &mehp::MEHPSimulator::getNrOfNodes)
-    .def("get_nr_of_strands", &mehp::MEHPSimulator::getNrOfStrands)
-    .def("get_nr_of_springs", &mehp::MEHPSimulator::getNrOfSprings)
+         &mehp::MEHPSimulator::getAverageContourLength,
+         "Return the mean spring contour length.")
+    .def("get_nr_of_links",
+         &mehp::MEHPSimulator::getNrOfLinks,
+         "Return total number of links (nodes plus interior entanglements).")
+    .def("get_nr_of_nodes",
+         &mehp::MEHPSimulator::getNrOfNodes,
+         "Return number of non-entanglement nodes.")
+    .def("get_nr_of_strands",
+         &mehp::MEHPSimulator::getNrOfStrands,
+         "Return number of polymer and coupling strands.")
+    .def("get_nr_of_springs",
+         &mehp::MEHPSimulator::getNrOfSprings,
+         "Return number of constitutive springs.")
     .def("get_nr_of_active_nodes",
          &mehp::MEHPSimulator::getNrOfActiveNodes,
+         "Count elastically active non-entanglement nodes.",
          py::arg("tolerance") = 1e-3)
     .def("get_nr_of_active_springs",
          &mehp::MEHPSimulator::getNrOfActiveSprings,
+         "Count elastically active springs.",
          py::arg("tolerance") = 1e-3)
     .def("get_nr_of_active_strands",
          &mehp::MEHPSimulator::getNrOfActiveStrands,
+         "Count elastically active strands.",
          py::arg("tolerance") = 1e-3)
-    .def("get_crosslinker_universe", &mehp::MEHPSimulator::getCrosslinkerVerse)
-    .def("get_crosslinker_verse", &mehp::MEHPSimulator::getCrosslinkerVerse)
-    .def("get_default_r0_square", &mehp::MEHPSimulator::getDefaultR0Square)
-    .def("get_default_bond_length", &mehp::MEHPSimulator::getDefaultBondLength)
-    .def("validate_network", &mehp::MEHPSimulator::validateNetwork)
+    .def("get_crosslinker_universe",
+         &mehp::MEHPSimulator::getCrosslinkerVerse,
+         "Reconstruct a coarse-grained Universe of crosslinker nodes.")
+    .def("get_crosslinker_verse",
+         &mehp::MEHPSimulator::getCrosslinkerVerse,
+         "Alias for get_crosslinker_universe.")
+    .def("get_default_r0_square",
+         &mehp::MEHPSimulator::getDefaultR0Square,
+         "Return the default mean-squared bond length b0^2.")
+    .def("get_default_bond_length",
+         &mehp::MEHPSimulator::getDefaultBondLength,
+         "Return the default bond length b0.")
+    .def("validate_network",
+         &mehp::MEHPSimulator::validateNetwork,
+         "Validate network dimensions, index mappings, and invariants.")
     .def_property_readonly("last_solve_result",
-                           &mehp::MEHPSimulator::getLastSolveResult)
-    .def("get_last_solve_result", &mehp::MEHPSimulator::getLastSolveResult)
-    .def("get_exit_reason", &mehp::MEHPSimulator::getExitReason)
-    .def("get_nr_of_iterations", &mehp::MEHPSimulator::getNrOfIterations)
-    .def("get_simulation_has_run", &mehp::MEHPSimulator::getSimulationHasRun)
+                           &mehp::MEHPSimulator::getLastSolveResult,
+                           "Diagnostic summary from the most recent solve.")
+    .def("get_last_solve_result",
+         &mehp::MEHPSimulator::getLastSolveResult,
+         "Return diagnostic summary from the most recent solve.")
+    .def("get_exit_reason",
+         &mehp::MEHPSimulator::getExitReason,
+         "Return the exit reason from the most recent solve.")
+    .def("get_nr_of_iterations",
+         &mehp::MEHPSimulator::getNrOfIterations,
+         "Return iteration count from the most recent solve.")
+    .def("get_simulation_has_run",
+         &mehp::MEHPSimulator::getSimulationHasRun,
+         "Return whether at least one solver run has completed.")
     // Physical & Topological Observables
-    .def("get_energy", &mehp::MEHPSimulator::getEnergy)
-    .def("get_residuals", &mehp::MEHPSimulator::getResiduals)
-    .def("get_residual_norm", &mehp::MEHPSimulator::getResidualNorm)
-    .def("get_pressure", &mehp::MEHPSimulator::getPressure)
+    .def("get_energy",
+         &mehp::MEHPSimulator::getEnergy,
+         "Evaluate total network elastic energy using unclamped contour "
+         "lengths.")
+    .def("get_residuals",
+         &mehp::MEHPSimulator::getResiduals,
+         "Evaluate nodal force residuals using unclamped contour lengths.")
+    .def("get_residual_norm",
+         &mehp::MEHPSimulator::getResidualNorm,
+         "Evaluate Euclidean norm of nodal force residuals (unclamped).")
+    .def("get_pressure",
+         &mehp::MEHPSimulator::getPressure,
+         "Evaluate hydrostatic pressure trace(stress) / 3 (applies solver "
+         "partition clamp for HookeanForceEvaluator).")
     .def("get_gamma_factors",
          &mehp::MEHPSimulator::getGammaFactors,
          R"pbdoc(
@@ -1438,7 +1547,7 @@ needed to compute the shear modulus :math:`G = (k_B T / V) \sum_i \Gamma_i`.
          R"pbdoc(
 Compute the per-spring directional Gamma factors :math:`\Gamma_{i,\alpha} = r_{i,\alpha}^2 / (N_i b_0^2)`.
 
-:param dir: Cartesian direction index (``0``, ``1``, or ``2``).
+:param dir: Cartesian axis (``Axis.X``, ``Axis.Y``, or ``Axis.Z``).
 :param b02: Mean-squared bond length :math:`b_0^2` (defaults to network bond length squared).
 )pbdoc",
          py::arg("dir"),
@@ -1459,78 +1568,135 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("nr_of_chains") = -1)
     .def("get_soluble_weight_fraction",
          &mehp::MEHPSimulator::getSolubleWeightFraction,
+         "Compute the soluble weight fraction.",
          py::arg("tolerance") = 1e-3)
     .def("get_dangling_weight_fraction",
          &mehp::MEHPSimulator::getDanglingWeightFraction,
+         "Compute the dangling weight fraction.",
          py::arg("tolerance") = 1e-3)
     .def("get_active_weight_fraction",
          &mehp::MEHPSimulator::getActiveWeightFraction,
+         "Compute the elastically active weight fraction.",
          py::arg("tolerance") = 1e-3)
     .def("get_effective_functionality_of_atoms",
          &mehp::MEHPSimulator::getEffectiveFunctionalityOfAtoms,
+         "Compute effective active functionality keyed by original atom ID.",
          py::arg("tolerance") = 1e-3)
     .def("count_active_clustered_atoms",
          &mehp::MEHPSimulator::countActiveClusteredAtoms,
+         "Count total atoms in clusters connected to at least one active "
+         "strand.",
          py::arg("tolerance") = 1e-3)
     .def("get_indices_of_active_nodes",
          &mehp::MEHPSimulator::getIndicesOfActiveNodes,
+         "Return link indices of active non-entanglement nodes.",
          py::arg("tolerance") = 1e-3)
     .def("get_num_intra_chain_slip_links",
-         &mehp::MEHPSimulator::getNumIntraChainSlipLinks)
+         &mehp::MEHPSimulator::getNumIntraChainSlipLinks,
+         "Count interior entanglement links appearing multiple times on a "
+         "single strand.")
     .def("get_num_intra_chain_sliplinks",
-         &mehp::MEHPSimulator::getNumIntraChainSlipLinks)
+         &mehp::MEHPSimulator::getNumIntraChainSlipLinks,
+         "Alias for get_num_intra_chain_slip_links.")
     .def("get_nr_of_intra_chain_sliplinks",
-         &mehp::MEHPSimulator::getNumIntraChainSlipLinks)
+         &mehp::MEHPSimulator::getNumIntraChainSlipLinks,
+         "Alias for get_num_intra_chain_slip_links.")
     // OutputSupportingSimulation methods & overrides
     .def("config_step_output",
          &mehp::MEHPSimulator::configStepOutput,
+         "Configure per-step output columns and destinations.",
          py::arg("output_configuration"))
     .def("config_average_output",
          &mehp::MEHPSimulator::configAverageOutput,
+         "Configure block-averaged output columns and destinations.",
          py::arg("values"))
     .def("config_auto_correlator_output",
          &mehp::MEHPSimulator::configAutoCorrelatorOutput,
+         "Configure multi-tau autocorrelator outputs.",
          py::arg("values"),
          py::arg("num_corr_in") = 32,
          py::arg("p") = 16,
          py::arg("m") = 2)
     .def("config_restart_output",
          &mehp::MEHPSimulator::configRestartOutput,
+         "Configure periodic restart file writing.",
          py::arg("file"),
          py::arg("output_every") = 50000)
-    .def("has_outputs", &mehp::MEHPSimulator::hasOutputs)
+    .def("has_outputs",
+         &mehp::MEHPSimulator::hasOutputs,
+         "Return whether any step, average, or correlator outputs are "
+         "configured.")
     .def("get_current_time",
          &mehp::MEHPSimulator::getCurrentTime,
+         "Return simulation time (current_step if >= 0, else iteration count).",
          py::arg("current_step") = 0.0)
-    .def("get_temperature", &mehp::MEHPSimulator::getTemperature)
-    .def("get_gamma", &mehp::MEHPSimulator::getGamma)
-    .def("get_timestep", &mehp::MEHPSimulator::getTimestep)
-    .def("get_volume", &mehp::MEHPSimulator::getVolume)
-    .def("get_residual", &mehp::MEHPSimulator::getResidual)
-    .def("get_stress_tensor", &mehp::MEHPSimulator::getStressTensor)
-    .def("get_bond_lengths", &mehp::MEHPSimulator::getBondLengths)
-    .def("get_coordinates", &mehp::MEHPSimulator::getCoordinates)
-    .def("get_num_relocations", &mehp::MEHPSimulator::getNumRelocations)
-    .def("get_num_shifts", &mehp::MEHPSimulator::getNumShifts)
-    .def("get_num_bonds_to_form", &mehp::MEHPSimulator::getNumBondsToForm)
-    .def("get_nr_of_atoms", &mehp::MEHPSimulator::getNumAtoms)
-    .def("get_nr_of_extra_atoms", &mehp::MEHPSimulator::getNumExtraAtoms)
-    .def("get_nr_of_bonds", &mehp::MEHPSimulator::getNumBonds)
-    .def("get_nr_of_extra_bonds", &mehp::MEHPSimulator::getNumExtraBonds)
-    .def("get_nr_of_particles", &mehp::MEHPSimulator::getNumParticles)
+    .def("get_temperature",
+         &mehp::MEHPSimulator::getTemperature,
+         "Return temperature (0.0 for static MEHP equilibrium).")
+    .def("get_gamma",
+         &mehp::MEHPSimulator::getGamma,
+         "Return mean Gamma factor using the network's configured b0^2.")
+    .def("get_timestep",
+         &mehp::MEHPSimulator::getTimestep,
+         "Return unit pseudo-timestep (1.0).")
+    .def("get_volume",
+         &mehp::MEHPSimulator::getVolume,
+         "Return simulation box volume.")
+    .def("get_residual",
+         &mehp::MEHPSimulator::getResidual,
+         "Return Euclidean norm of nodal force residuals.")
+    .def("get_stress_tensor",
+         &mehp::MEHPSimulator::getStressTensor,
+         "Evaluate the 3x3 virial stress tensor (applies solver partition "
+         "clamp for HookeanForceEvaluator).")
+    .def("get_bond_lengths",
+         &mehp::MEHPSimulator::getBondLengths,
+         "Return Euclidean lengths of all springs.")
+    .def("get_coordinates",
+         &mehp::MEHPSimulator::getCoordinates,
+         "Return current deformed link coordinates (initial + displacements).")
+    .def("get_num_relocations",
+         &mehp::MEHPSimulator::getNumRelocations,
+         "Return number of crosslink branch hops from the last solve.")
+    .def("get_num_shifts",
+         &mehp::MEHPSimulator::getNumShifts,
+         "Return number of slip-link shifts/swaps from the last solve.")
+    .def("get_num_bonds_to_form",
+         &mehp::MEHPSimulator::getNumBondsToForm,
+         "Return number of pending bonds to form (always 0 for MEHP).")
+    .def("get_nr_of_atoms",
+         &mehp::MEHPSimulator::getNumAtoms,
+         "Return number of non-entanglement nodes.")
+    .def("get_nr_of_extra_atoms",
+         &mehp::MEHPSimulator::getNumExtraAtoms,
+         "Return number of interior entanglement links.")
+    .def("get_nr_of_bonds",
+         &mehp::MEHPSimulator::getNumBonds,
+         "Return number of strands.")
+    .def("get_nr_of_extra_bonds",
+         &mehp::MEHPSimulator::getNumExtraBonds,
+         "Return number of entanglement coupling springs.")
+    .def("get_nr_of_particles",
+         &mehp::MEHPSimulator::getNumParticles,
+         "Return number of non-entanglement nodes.")
 #ifdef CEREALIZABLE
     .def("write_restart_file",
          &mehp::MEHPSimulator::writeRestartFile,
+         "Serialize simulator state to a restart file.",
          py::arg("file"))
     .def_static("read_restart_file",
                 &mehp::MEHPSimulator::readRestartFile,
+                "Restore an MEHPSimulator from a restart file.",
                 py::arg("file"))
-    .def("serialize_to_string",
-         [](const mehp::MEHPSimulator& sim) {
-           return py::bytes(sim.serializeToString());
-         })
+    .def(
+      "serialize_to_string",
+      [](const mehp::MEHPSimulator& sim) {
+        return py::bytes(sim.serializeToString());
+      },
+      "Serialize simulator state to a binary bytes buffer.")
     .def_static("construct_from_string",
                 &mehp::MEHPSimulator::constructFromString,
+                "Restore an MEHPSimulator from a serialized bytes buffer.",
                 py::arg("s"))
     .def(py::pickle(
       [](const mehp::MEHPSimulator& sim) {
@@ -2056,7 +2222,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
   py::native_enum<RouseSolverType>(
     m,
     "RouseSolverType",
-    "enum.IntEnum",
+    "enum.Enum",
     "Linear solver algorithm for implicit Rouse/Brownian time-stepping.")
     .value("DIRECT_LDLT",
            RouseSolverType::DIRECT_LDLT,
@@ -2149,6 +2315,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def(py::init<const pe::Universe&, double, double, double, double>(),
          R"pbdoc(
            Construct from a Universe's atom-bond graph and initial coordinates.
+           Initializes unwrapped coordinates when image flags are present;
+           subsequent dynamics run in free space without periodic boundary
+           conditions.
 
            :param universe: Universe instance
            :param gamma: Bead friction coefficient
@@ -2161,18 +2330,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("k") = 1.0,
          py::arg("T") = 1.0,
          py::arg("dt") = 0.01)
-    .def_static(
-      "from_matrix",
-      [](const Eigen::SparseMatrix<double>& L,
-         double gamma,
-         double k,
-         double T,
-         double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(
-            RouseBrownianSimulator::fromMatrix(L, gamma, k, T, dt)));
-      },
-      R"pbdoc(
+    .def_static("from_matrix",
+                &RouseBrownianSimulator::fromMatrix,
+                R"pbdoc(
         Create a RouseBrownianSimulator from a sparse graph Laplacian matrix L.
 
         :param L: Symmetric positive semidefinite graph Laplacian matrix
@@ -2182,24 +2342,20 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
         :param dt: Integration time step
         :return: RouseBrownianSimulator instance
       )pbdoc",
-      py::arg("L"),
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
-    .def_static(
-      "from_universe",
-      [](const pe::Universe& universe,
-         double gamma,
-         double k,
-         double T,
-         double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(
-            RouseBrownianSimulator::fromUniverse(universe, gamma, k, T, dt)));
-      },
-      R"pbdoc(
-        Create a RouseBrownianSimulator from a Universe's atom-bond graph and coordinates.
+                py::arg("L"),
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
+    .def_static("from_universe",
+                &RouseBrownianSimulator::fromUniverse,
+                R"pbdoc(
+        Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph
+        and coordinates.
+
+        Initializes unwrapped coordinates if image flags (``nx``, ``ny``, ``nz``)
+        are present; subsequent dynamics run in unbounded 3D free space without
+        periodic boundary conditions or minimum-image wrapping.
 
         :param universe: Universe instance
         :param gamma: Bead friction coefficient
@@ -2208,49 +2364,34 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
         :param dt: Integration time step
         :return: RouseBrownianSimulator instance
       )pbdoc",
-      py::arg("universe"),
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
-    .def_static(
-      "create_linear_chain",
-      [](size_t num_nodes, double gamma, double k, double T, double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(RouseBrownianSimulator::createLinearChain(
-            num_nodes, gamma, k, T, dt)));
-      },
-      R"pbdoc(
+                py::arg("universe"),
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
+    .def_static("create_linear_chain",
+                &RouseBrownianSimulator::createLinearChain,
+                R"pbdoc(
         Create a RouseBrownianSimulator for a linear chain of num_nodes beads.
       )pbdoc",
-      py::arg("num_nodes"),
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
-    .def_static(
-      "create_ring",
-      [](size_t num_nodes, double gamma, double k, double T, double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(
-            RouseBrownianSimulator::createRing(num_nodes, gamma, k, T, dt)));
-      },
-      R"pbdoc(
+                py::arg("num_nodes"),
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
+    .def_static("create_ring",
+                &RouseBrownianSimulator::createRing,
+                R"pbdoc(
         Create a RouseBrownianSimulator for a ring polymer of num_nodes beads.
       )pbdoc",
-      py::arg("num_nodes"),
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
-    .def_static(
-      "create_complete",
-      [](size_t num_nodes, double gamma, double k, double T, double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(RouseBrownianSimulator::createComplete(
-            num_nodes, gamma, k, T, dt)));
-      },
-      R"pbdoc(
+                py::arg("num_nodes"),
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
+    .def_static("create_complete",
+                &RouseBrownianSimulator::createComplete,
+                R"pbdoc(
         Create a RouseBrownianSimulator for a complete graph K_N of num_nodes beads.
 
         :param num_nodes: Number of nodes in the complete graph (at least 2)
@@ -2260,32 +2401,22 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
         :param dt: Integration time step
         :return: RouseBrownianSimulator instance
       )pbdoc",
-      py::arg("num_nodes"),
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
-    .def_static(
-      "create_star",
-      [](size_t num_arms,
-         size_t arm_length,
-         double gamma,
-         double k,
-         double T,
-         double dt) {
-        return std::unique_ptr<RouseBrownianSimulator>(
-          new RouseBrownianSimulator(RouseBrownianSimulator::createStar(
-            num_arms, arm_length, gamma, k, T, dt)));
-      },
-      R"pbdoc(
+                py::arg("num_nodes"),
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
+    .def_static("create_star",
+                &RouseBrownianSimulator::createStar,
+                R"pbdoc(
         Create a RouseBrownianSimulator for a star polymer with num_arms arms of arm_length bonds each.
       )pbdoc",
-      py::arg("num_arms"),
-      py::arg("arm_length") = 1,
-      py::arg("gamma") = 1.0,
-      py::arg("k") = 1.0,
-      py::arg("T") = 1.0,
-      py::arg("dt") = 0.01)
+                py::arg("num_arms"),
+                py::arg("arm_length") = 1,
+                py::arg("gamma") = 1.0,
+                py::arg("k") = 1.0,
+                py::arg("T") = 1.0,
+                py::arg("dt") = 0.01)
     .def("get_nr_of_nodes",
          &RouseBrownianSimulator::getNrOfNodes,
          "Get the number of nodes (beads) in the simulator.")
@@ -2310,6 +2441,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_solver_type",
          &RouseBrownianSimulator::getSolverType,
          "Get the active linear solver type.")
+    .def("get_cg_tolerance",
+         &RouseBrownianSimulator::getCGTolerance,
+         "Get the relative residual tolerance for Conjugate Gradient solves.")
+    .def("get_cg_max_iterations",
+         &RouseBrownianSimulator::getCGMaxIterations,
+         "Get the maximum iteration limit for Conjugate Gradient solves.")
     .def("set_parameters",
          &RouseBrownianSimulator::setParameters,
          "Set gamma, k, T, and dt simultaneously.",
@@ -2341,6 +2478,16 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &RouseBrownianSimulator::setSolverType,
          "Set the linear solver algorithm used for implicit time-stepping.",
          py::arg("solver_type"))
+    .def("set_cg_tolerance",
+         &RouseBrownianSimulator::setCGTolerance,
+         "Set the relative residual tolerance (> 0) for Conjugate Gradient "
+         "solves.",
+         py::arg("tol"))
+    .def(
+      "set_cg_max_iterations",
+      &RouseBrownianSimulator::setCGMaxIterations,
+      "Set the maximum iteration count (>= 1) for Conjugate Gradient solves.",
+      py::arg("max_iter"))
     .def("set_seed",
          &RouseBrownianSimulator::setSeed,
          "Set the random number generator seed for thermal noise.",
@@ -2363,9 +2510,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("interleaved") = true)
     .def("initialize_linear_positions",
          &RouseBrownianSimulator::initializeLinearPositions,
-         "Initialize bead positions spaced along a coordinate axis.",
+         "Initialize bead positions spaced along a Cartesian axis (Axis.X, "
+         "Axis.Y, or Axis.Z).",
          py::arg("bond_length") = 1.0,
-         py::arg("axis") = 0)
+         py::arg_v("axis", pe::Axis::X, "Axis.X"))
     .def("initialize_random_walk",
          &RouseBrownianSimulator::initializeRandomWalk,
          "Initialize bead positions as a 3D random walk.",
@@ -2380,21 +2528,25 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       "Get the shifted implicit stepping matrix A = I + dt * (k / gamma) * L.")
     .def("step",
          &RouseBrownianSimulator::step,
+         py::call_guard<py::gil_scoped_release>(),
          "Advance the simulation by num_steps implicit Brownian steps.",
          py::arg("num_steps") = 1)
     .def("step_with_external_forces",
          &RouseBrownianSimulator::stepWithExternalForces,
+         py::call_guard<py::gil_scoped_release>(),
          "Advance the simulation by num_steps under external forces and "
          "thermal noise.",
          py::arg("forces"),
          py::arg("num_steps") = 1)
     .def("step_deterministic",
          &RouseBrownianSimulator::stepDeterministic,
+         py::call_guard<py::gil_scoped_release>(),
          "Advance the simulation by num_steps deterministic relaxation steps "
          "(without thermal noise).",
          py::arg("num_steps") = 1)
     .def("step_deterministic_with_external_forces",
          &RouseBrownianSimulator::stepDeterministicWithExternalForces,
+         py::call_guard<py::gil_scoped_release>(),
          "Advance the simulation by num_steps deterministic steps under "
          "external forces.",
          py::arg("forces"),
@@ -2424,6 +2576,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def(
       "run",
       &RouseBrownianSimulator::run,
+      py::call_guard<py::gil_scoped_release>(),
       "Run the simulation for total_steps and record dynamical observables "
       "every sample_interval steps (end_to_end_node_b=None defaults to N - 1).",
       py::arg("total_steps"),
@@ -2433,18 +2586,21 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("end_to_end_node_b") = std::nullopt)
     .def_static("compute_msd",
                 &RouseBrownianSimulator::computeMSD,
+                py::call_guard<py::gil_scoped_release>(),
                 "Compute bead mean-squared displacement from a trajectory of "
                 "(N, 3) position matrices.",
                 py::arg("trajectory"),
                 py::arg("time_averaged") = false)
     .def_static("compute_center_of_mass_msd",
                 &RouseBrownianSimulator::computeCenterOfMassMSD,
+                py::call_guard<py::gil_scoped_release>(),
                 "Compute center-of-mass mean-squared displacement from a "
                 "trajectory of (N, 3) position matrices.",
                 py::arg("trajectory"),
                 py::arg("time_averaged") = false)
     .def_static("compute_end_to_end_autocorrelation",
                 &RouseBrownianSimulator::computeEndToEndAutocorrelation,
+                py::call_guard<py::gil_scoped_release>(),
                 "Compute normalized end-to-end vector autocorrelation from a "
                 "trajectory of (N, 3) position matrices (node_b=None defaults "
                 "to N - 1).",

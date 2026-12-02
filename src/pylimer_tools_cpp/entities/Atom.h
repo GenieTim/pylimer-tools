@@ -116,27 +116,24 @@ public:
   [[nodiscard]] double getZ() const { return this->z; }
   [[nodiscard]] double getUnwrappedX(const Box& box) const
   {
-    double val = this->x + (this->nx * box.getLx());
-    if (box.isSheared() && box.getShearDirection() == 0) {
-      val += box.getShearMagnitude() * (this->ny * box.getLy());
-    }
-    return val;
+    const Eigen::Matrix3d& cellMatrix = box.getCellMatrix();
+    return this->x + (static_cast<double>(this->nx) * cellMatrix(0, 0)) +
+           (static_cast<double>(this->ny) * cellMatrix(0, 1)) +
+           (static_cast<double>(this->nz) * cellMatrix(0, 2));
   }
   [[nodiscard]] double getUnwrappedY(const Box& box) const
   {
-    double val = this->y + (this->ny * box.getLy());
-    if (box.isSheared() && box.getShearDirection() == 1) {
-      val += box.getShearMagnitude() * (this->nz * box.getLz());
-    }
-    return val;
+    const Eigen::Matrix3d& cellMatrix = box.getCellMatrix();
+    return this->y + (static_cast<double>(this->nx) * cellMatrix(1, 0)) +
+           (static_cast<double>(this->ny) * cellMatrix(1, 1)) +
+           (static_cast<double>(this->nz) * cellMatrix(1, 2));
   }
   [[nodiscard]] double getUnwrappedZ(const Box& box) const
   {
-    double val = this->z + (this->nz * box.getLz());
-    if (box.isSheared() && box.getShearDirection() == 2) {
-      val += box.getShearMagnitude() * (this->nx * box.getLx());
-    }
-    return val;
+    const Eigen::Matrix3d& cellMatrix = box.getCellMatrix();
+    return this->z + (static_cast<double>(this->nx) * cellMatrix(2, 0)) +
+           (static_cast<double>(this->ny) * cellMatrix(2, 1)) +
+           (static_cast<double>(this->nz) * cellMatrix(2, 2));
   }
   [[nodiscard]] int getNX() const { return this->nx; }
   [[nodiscard]] int getNY() const { return this->ny; }

@@ -50,16 +50,16 @@ testGradient(const pcm::MEHPForceEvaluator& forceEvaluator)
     2.0, 0.0, 0.0,              // 3
     3.0, 0.0, 0.0;              // 4
   net.coordinates = coordinates;
-  net.springCoordinateIndexA = Eigen::ArrayXi::Zero(12);
-  net.springCoordinateIndexB = Eigen::ArrayXi::Zero(12);
+  Eigen::ArrayXi springCoordIndexA = Eigen::ArrayXi::Zero(12);
+  Eigen::ArrayXi springCoordIndexB = Eigen::ArrayXi::Zero(12);
   net.springIndexA = Eigen::ArrayXi(4);
   net.springIndexA << 0, 1, 2, 3;
   net.springIndexB = Eigen::ArrayXi(4);
   net.springIndexB << 1, 2, 3, 0;
   for (int i = 0; i < 4; ++i) {
     for (int dir = 0; dir < 3; ++dir) {
-      net.springCoordinateIndexA[i * 3 + dir] = net.springIndexA[i] * 3 + dir;
-      net.springCoordinateIndexB[i * 3 + dir] = net.springIndexB[i] * 3 + dir;
+      springCoordIndexA[i * 3 + dir] = net.springIndexA[i] * 3 + dir;
+      springCoordIndexB[i * 3 + dir] = net.springIndexB[i] * 3 + dir;
     }
   }
   net.nrOfLinks = 4;
@@ -78,16 +78,13 @@ testGradient(const pcm::MEHPForceEvaluator& forceEvaluator)
   net.springContourLength << 3.0, 4.5, 6.0, 5.0;
   net.meanSpringContourLength = net.springContourLength.mean();
   net.meanStrandContourLength = net.meanSpringContourLength;
-  net.springBoxOffset =
-    universe.getBox().getOffset(net.coordinates(net.springCoordinateIndexB) -
-                                net.coordinates(net.springCoordinateIndexA));
+  net.springBoxOffset = universe.getBox().getOffset(
+    net.coordinates(springCoordIndexB) - net.coordinates(springCoordIndexA));
 
   REQUIRE(net.coordinates.size() == 12);
   // test that Eigen does as expected
-  Eigen::VectorXd coordinatesSpringEndA =
-    net.coordinates(net.springCoordinateIndexA);
-  Eigen::VectorXd coordinatesSpringEndB =
-    net.coordinates(net.springCoordinateIndexB);
+  Eigen::VectorXd coordinatesSpringEndA = net.coordinates(springCoordIndexA);
+  Eigen::VectorXd coordinatesSpringEndB = net.coordinates(springCoordIndexB);
   std::vector<double> expectedCoordsA = {
     0.0, 0.0, 0.0, // 1
     1.0, 0.0, 0.0, // 2
@@ -311,7 +308,6 @@ TEST_CASE("MEHP Force Relaxation2 runs",
         universe2.getBox(),
         universe2.toCrosslinkerUniverse(2),
         {},
-        2,
         pcm::EntanglementMode::NONE,
         true,
         false,
@@ -531,7 +527,6 @@ TEST_CASE("MEHP Force Relaxation2 runs with non-gaussian force evaluator",
         universe2.getBox(),
         universe2.toCrosslinkerUniverse(2),
         {},
-        2,
         pcm::EntanglementMode::NONE,
         true,
         false,

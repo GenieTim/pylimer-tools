@@ -1,6 +1,7 @@
 #include "DumpFileParser.h"
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
+#include <algorithm>
 #include <cassert>
 #include <cctype>
 #include <cstring>
@@ -660,13 +661,25 @@ DumpFileParser::readDumpFileSections(
         parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loZ, hiZ, yz),
         "Could not read the expected two box coords");
 
-      if (isTriclinic && (xy != 0.0 || xz != 0.0 || yz != 0.0)) {
-        throw std::invalid_argument(
-          "Non-zero triclinic tilt factors in dump BOX BOUNDS are not "
-          "supported.");
+      double xLo = loX;
+      double xHi = hiX;
+      double yLo = loY;
+      double yHi = hiY;
+      const double zLo = loZ;
+      const double zHi = hiZ;
+      if (isTriclinic) {
+        // Convert LAMMPS dump bounding-box bounds to orthogonal sub-box bounds
+        xLo = loX - std::min({ 0.0, xy, xz, xy + xz });
+        xHi = hiX - std::max({ 0.0, xy, xz, xy + xz });
+        yLo = loY - std::min(0.0, yz);
+        yHi = hiY - std::max(0.0, yz);
       }
 
-      const pylimer_tools::entities::Box frameBox(loX, hiX, loY, hiY, loZ, hiZ);
+      const pylimer_tools::entities::Box frameBox =
+        isTriclinic
+          ? pylimer_tools::entities::Box(
+              xLo, xHi, yLo, yHi, zLo, zHi, xy, xz, yz)
+          : pylimer_tools::entities::Box(xLo, xHi, yLo, yHi, zLo, zHi);
       currentFrameBox = frameBox;
       if (readBox) {
         results.boxes.push_back(frameBox);
@@ -812,6 +825,13 @@ DumpFileParser::readDumpFileSections(
       RUNTIME_EXP_IFN(
         !readAtom || !anyScaled || activeBox != nullptr,
         "Scaled atom coordinates require BOX BOUNDS in dump file.");
+      const bool useTriclinicScaled =
+        anyScaled && activeBox != nullptr && !activeBox->isOrthogonal();
+      INVALIDARG_EXP_IFN(
+        !readAtom || !useTriclinicScaled ||
+          (isScaledX && isScaledY && isScaledZ),
+        "Scaled atom coordinates in a triclinic box require all three axes "
+        "(xs/ys/zs or xsu/ysu/zsu) to be scaled.");
       const double scaleX =
         (isScaledX && activeBox != nullptr) ? activeBox->getLx() : 1.0;
       const double scaleY =
@@ -918,14 +938,27 @@ DumpFileParser::readDumpFileSections(
                         "Failed to parse atom line '" + rawForErr + "'.");
 
         if (readAtom) {
-          localResults.emplace_back(id,
-                                    type,
-                                    offsetX + x * scaleX,
-                                    offsetY + y * scaleY,
-                                    offsetZ + z * scaleZ,
-                                    isUnwrappedX ? 0 : nx,
-                                    isUnwrappedY ? 0 : ny,
-                                    isUnwrappedZ ? 0 : nz);
+          if (useTriclinicScaled) {
+            const Eigen::Vector3d cart =
+              activeBox->fromFractional(Eigen::Vector3d(x, y, z));
+            localResults.emplace_back(id,
+                                      type,
+                                      cart[0],
+                                      cart[1],
+                                      cart[2],
+                                      isUnwrappedX ? 0 : nx,
+                                      isUnwrappedY ? 0 : ny,
+                                      isUnwrappedZ ? 0 : nz);
+          } else {
+            localResults.emplace_back(id,
+                                      type,
+                                      offsetX + x * scaleX,
+                                      offsetY + y * scaleY,
+                                      offsetZ + z * scaleZ,
+                                      isUnwrappedX ? 0 : nx,
+                                      isUnwrappedY ? 0 : ny,
+                                      isUnwrappedZ ? 0 : nz);
+          }
         }
       };
 

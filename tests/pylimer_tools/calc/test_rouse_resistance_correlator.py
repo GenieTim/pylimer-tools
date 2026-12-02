@@ -4,6 +4,7 @@ import unittest
 
 import numpy as np
 from pylimer_tools_cpp import (
+    Axis,
     Correlator,
     ResistanceDistanceAnalysis,
     RouseBrownianSimulator,
@@ -120,14 +121,14 @@ class TestRouseBrownianSimulator(unittest.TestCase):
         sim_complete = RouseBrownianSimulator.create_complete(
             4, gamma=1.0, k=2.0, T=0.0, dt=0.01
         )
-        sim_complete.initialize_linear_positions(1.0, 0)
+        sim_complete.initialize_linear_positions(1.0, Axis.X)
         self.assertAlmostEqual(sim_complete.get_potential_energy(), 20.0)
 
         # Weighted springs
         sim_weighted = RouseBrownianSimulator(
             [0], [1], gamma=1.0, k=1.0, T=0.0, dt=0.01, num_nodes=2, weights=[3.0]
         )
-        sim_weighted.initialize_linear_positions(2.0, 0)
+        sim_weighted.initialize_linear_positions(2.0, Axis.X)
         self.assertAlmostEqual(sim_weighted.get_potential_energy(), 6.0)
 
         # Stochastic run + trajectory post-processing with end_to_end_node_b=None

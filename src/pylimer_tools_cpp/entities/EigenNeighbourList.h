@@ -214,6 +214,28 @@ namespace entities {
       const double queryCutoff) const;
 
     /**
+     * @brief Get neighbour indices strictly higher than `source` whose PBC
+     * distance to `source` is strictly less than `queryCutoff`, along with
+     * their PBC-wrapped displacement vectors (`source - candidate`) and
+     * squared distances.
+     *
+     * @param result Output array to write matching indices into
+     * @param outDistances Output 3xK matrix of PBC-wrapped displacement vectors
+     * @param outDistancesSq Output array of squared distances
+     * @param coordinates Flat 3N vector of atom coordinates
+     * @param source Source atom index
+     * @param queryCutoff Positive cutoff distance
+     * @return int Number of valid entries written
+     */
+    int getHigherIndicesWithinCutoff(
+      Eigen::ArrayXi& result,
+      Eigen::Matrix3Xd& outDistances,
+      Eigen::ArrayXd& outDistancesSq,
+      const Eigen::Ref<const Eigen::VectorXd>& coordinates,
+      const int source,
+      const double queryCutoff) const;
+
+    /**
      * @brief For debugging/test purposes: The actual buckets
      *
      * @return std::vector<std::vector<coordinate_idx_t>>
@@ -302,7 +324,7 @@ namespace entities {
 
     /**
      * @brief Map physical coordinates to an unnormalized bucket triplet
-     * (accounting for box origin and simple shear)
+     * (accounting for box origin and reduced triclinic lattice)
      *
      * @param coordinates Physical 3D coordinates
      * @return Eigen::Array3li
@@ -318,9 +340,6 @@ namespace entities {
       std::array<bool, 3> fullAxis = { false, false, false };
     };
 
-    Eigen::Vector3d unshearCoordinates(
-      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
-
     Eigen::Vector3d computeQueryHalfExtents(double queryCutoff) const;
 
     BucketSpan computeBucketSpanForExtents(
@@ -329,6 +348,13 @@ namespace entities {
 
     BucketSpan computeDefaultBucketSpan(
       const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
+    template<typename SliceFn>
+    void forEachStencilSlice(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+      double upperCutoff,
+      bool isDefault,
+      SliceFn&& onSlice) const;
 
     // the width of the buckets in each dimension (double)
     Eigen::Array3d bucketWidths = Eigen::Array3d::Zero();

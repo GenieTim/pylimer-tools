@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -337,6 +337,13 @@ class AveFileReader:
                  
                  :return: Number of rows
         """
+class Axis(enum.Enum):
+    """
+    Cartesian coordinate axis.
+    """
+    X: typing.ClassVar[Axis]  # value = <Axis.X: 0>
+    Y: typing.ClassVar[Axis]  # value = <Axis.Y: 1>
+    Z: typing.ClassVar[Axis]  # value = <Axis.Z: 2>
 class BackTrackStatus(enum.Enum):
     """
     
@@ -372,57 +379,154 @@ class BondLengthStats:
 class Box:
     """
     
-            The box that the simulation is run in.
-    
-            .. note:: 
-              Currently, only rectangular boxes are supported.
+            Periodic simulation box supporting orthorhombic, LAMMPS triclinic,
+            and general 3D parallelepiped cell matrices with exact Voronoi
+            minimum-image periodic boundary conditions.
             
     """
-    def __getstate__(self) -> tuple[float, float, float, float, float, float, float, int]:
+    __hash__: typing.ClassVar[None] = None
+    @staticmethod
+    def from_cell_matrix(cell_matrix: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 3]"], origin: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"] = ...) -> Box:
+        """
+                  Construct a Box from a 3x3 column-major cell matrix H = [a, b, c]
+                  and an optional origin.
+        
+                  :param cell_matrix: Right-handed 3x3 cell matrix with positive determinant
+                  :param origin: Box origin vector (default: [0, 0, 0])
+                  :return: Constructed Box
+        """
+    @staticmethod
+    def from_lattice_vectors(a: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], b: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], c: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], origin: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"] = ...) -> Box:
+        """
+                  Construct a Box from three lattice vectors a, b, c and an optional origin.
+        
+                  :param a: First lattice vector
+                  :param b: Second lattice vector
+                  :param c: Third lattice vector
+                  :param origin: Box origin vector (default: [0, 0, 0])
+                  :return: Constructed Box
+        """
+    @staticmethod
+    def simple_shear_deformation_gradient(shear_magnitude: typing.SupportsFloat | typing.SupportsIndex, plane: ShearPlane = ...) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
+        """
+                  Build the 3x3 deformation gradient F = I + gamma * e_disp * e_grad^T
+                  for simple shear.
+        
+                  :param shear_magnitude: Engineering shear strain gamma
+                  :param plane: Shear plane (default: ShearPlane.XY)
+                  :return: 3x3 deformation gradient matrix F
+        """
+    def __eq__(self, arg0: Box) -> bool:
+        ...
+    def __getstate__(self) -> tuple[float, float, float, float, float, float, float, float, float, float, float, float]:
         ...
     @typing.overload
-    def __init__(self, arg0: typing.SupportsFloat | typing.SupportsIndex, arg1: typing.SupportsFloat | typing.SupportsIndex, arg2: typing.SupportsFloat | typing.SupportsIndex) -> None:
+    def __init__(self, lx: typing.SupportsFloat | typing.SupportsIndex, ly: typing.SupportsFloat | typing.SupportsIndex, lz: typing.SupportsFloat | typing.SupportsIndex) -> None:
         ...
     @typing.overload
-    def __init__(self, arg0: typing.SupportsFloat | typing.SupportsIndex, arg1: typing.SupportsFloat | typing.SupportsIndex, arg2: typing.SupportsFloat | typing.SupportsIndex, arg3: typing.SupportsFloat | typing.SupportsIndex, arg4: typing.SupportsFloat | typing.SupportsIndex, arg5: typing.SupportsFloat | typing.SupportsIndex) -> None:
+    def __init__(self, x_lo: typing.SupportsFloat | typing.SupportsIndex, x_hi: typing.SupportsFloat | typing.SupportsIndex, y_lo: typing.SupportsFloat | typing.SupportsIndex, y_hi: typing.SupportsFloat | typing.SupportsIndex, z_lo: typing.SupportsFloat | typing.SupportsIndex, z_hi: typing.SupportsFloat | typing.SupportsIndex) -> None:
+        ...
+    @typing.overload
+    def __init__(self, x_lo: typing.SupportsFloat | typing.SupportsIndex, x_hi: typing.SupportsFloat | typing.SupportsIndex, y_lo: typing.SupportsFloat | typing.SupportsIndex, y_hi: typing.SupportsFloat | typing.SupportsIndex, z_lo: typing.SupportsFloat | typing.SupportsIndex, z_hi: typing.SupportsFloat | typing.SupportsIndex, xy: typing.SupportsFloat | typing.SupportsIndex, xz: typing.SupportsFloat | typing.SupportsIndex, yz: typing.SupportsFloat | typing.SupportsIndex) -> None:
+        ...
+    @typing.overload
+    def __init__(self, cell_matrix: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 3]"], origin: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"] = ...) -> None:
+        ...
+    def __ne__(self, arg0: Box) -> bool:
         ...
     def __repr__(self) -> str:
         """
                  Return a string representation of the Box.
                  
-                 :return: String representation showing box dimensions and shear parameters
+                 :return: String representation showing box dimensions and triclinic parameters
         """
     def __setstate__(self, arg0: tuple) -> None:
         """
         Provides support for pickling.
         """
+    def adjust_positions_to(self, positions: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+              Affinely map flattened 3N point positions from this box to new_box.
+        
+              :param positions: Flattened 3N point positions
+              :param new_box: Target Box
+              :return: Affinely transformed positions
+        """
+    def adjust_vectors_to(self, vectors: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+              Linearly map flattened 3N displacement/offset vectors from this box to new_box.
+        
+              :param vectors: Flattened 3N displacement or offset vectors
+              :param new_box: Target Box
+              :return: Linearly transformed vectors
+        """
+    def apply_deformation_gradient(self, F: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 3]"]) -> None:
+        """
+                  Deform this box in-place by a 3x3 deformation gradient F (det(F) > 0).
+        
+                  Updates H -> F @ H and origin -> F @ origin.
+        
+                  :param F: 3x3 deformation gradient matrix with positive determinant
+        """
     def apply_pbc(self, distances: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-              Apply periodic boundary conditions (PBC): adjust the specified distances to fit into this box.
+              Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.
               
               :param distances: The distances to adjust
               :return: The adjusted distances
         """
+    @typing.overload
     def apply_simple_shear(self, shear_magnitude: typing.SupportsFloat | typing.SupportsIndex, shear_direction: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
         """
                   Apply a simple shear to the box.
         
-                  .. warning::
-                    Currently, this is not supported for all operations.
+                  For shear magnitude, you specify the shear strain :math:`\\gamma`.
         
-                  For shear magnitude, you specify the angle :math:`\\gamma`.
-        
-                  :param shear_magnitude: The shear magnitude (angle :math:`\\gamma`)
-                  :param shear_direction: Direction of shear: 0 for x, 1 for y, 2 for z. 
+                  :param shear_magnitude: The shear magnitude (:math:`\\gamma`)
+                  :param shear_direction: Direction of shear: 0 for xy, 1 for yz, 2 for zx.
                                          Use any other integer to disable shear.
+        """
+    @typing.overload
+    def apply_simple_shear(self, shear_magnitude: typing.SupportsFloat | typing.SupportsIndex, plane: ShearPlane) -> None:
+        """
+                  Apply a simple shear to the box along a specified ShearPlane.
+        
+                  :param shear_magnitude: The shear magnitude (:math:`\\gamma`)
+                  :param plane: Shear plane enum value
+        """
+    def deformed_by(self, F: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 3]"]) -> Box:
+        """
+                  Return a new Box deformed by the 3x3 deformation gradient F (det(F) > 0).
+        
+                  :param F: 3x3 deformation gradient matrix with positive determinant
+                  :return: Deformed Box
+        """
+    def from_fractional(self, frac: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Convert fractional box coordinates to a Cartesian point r0 + H * s.
         """
     def get_bounding_box(self) -> Box:
         """
-             Get an orthogonal box that encloses this box.
+             Get an orthogonal box that encloses all 8 corners of this box.
              
-             For non-sheared boxes, the resulting box is identical to the current box.
+             For orthogonal boxes, the resulting box is identical to the current box.
         
              :return: A new Box object representing the bounding box
+        """
+    def get_cell_matrix(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
+        """
+                    Get the 3x3 cell matrix H = [a, b, c].
+        """
+    def get_deformation_gradient_to(self, new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
+        """
+                  Compute the 3x3 deformation gradient F = H_new @ H_old^{-1} mapping this box to new_box.
+        
+                  :param new_box: Target Box
+                  :return: 3x3 deformation gradient matrix F
+        """
+    def get_edge_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.
         """
     def get_high_x(self) -> float:
         """
@@ -442,11 +546,30 @@ class Box:
         
                     :return: The upper z-coordinate boundary
         """
+    def get_image_offset(self, nx: typing.SupportsInt | typing.SupportsIndex, ny: typing.SupportsInt | typing.SupportsIndex, nz: typing.SupportsInt | typing.SupportsIndex) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Compute periodic lattice displacement H * [nx, ny, nz].
+        """
+    def get_inverse_cell_matrix(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
+        """
+                    Get the inverse 3x3 cell matrix H^{-1}.
+        """
     def get_l(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
-                  Get the three lengths of the box in an array/list.
+                  Get the three characteristic lengths of the box in an array/list.
         
                   :return: Array containing [Lx, Ly, Lz] box dimensions
+        """
+    def get_lammps_tilt_reduced_box(self) -> Box:
+        """
+                  Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts
+                  (|xy| <= Lx/2, |xz| <= Lx/2, |yz| <= Ly/2).
+        
+                  :return: Tilt-reduced Box
+        """
+    def get_lattice_vector(self, i: typing.SupportsInt | typing.SupportsIndex) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Get lattice vector i (0, 1, or 2) as a 3D vector.
         """
     def get_low_x(self) -> float:
         """
@@ -484,6 +607,10 @@ class Box:
         
                     :return: The z-dimension length of the box
         """
+    def get_min_perpendicular_thickness(self) -> float:
+        """
+                    Get minimum perpendicular thickness of the LLL/Minkowski-reduced cell.
+        """
     def get_offset(self, distances: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
              Compute the offset required to compensate for periodic boundary conditions.
@@ -495,21 +622,89 @@ class Box:
              :param distances: The distances to compute offset for
              :return: The computed offset
         """
+    def get_origin(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Get the origin vector r0 of the box.
+        """
+    def get_perpendicular_thicknesses(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Get perpendicular thicknesses between opposite parallel faces of H.
+        """
+    def get_reduced_cell_matrix(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
+        """
+                    Get the LLL/Minkowski-reduced 3x3 lattice basis matrix.
+        """
+    def get_shear_direction(self) -> int:
+        """
+                    Get legacy single-axis cyclic shear direction (0, 1, or 2), or -1 otherwise.
+        """
+    def get_shear_magnitude(self) -> float:
+        """
+                    Get legacy single-axis cyclic simple shear magnitude, or 0.0 otherwise.
+        """
+    def get_tilt_xy(self) -> float:
+        """
+                    Get the xy triclinic tilt entry H[0, 1].
+        """
+    def get_tilt_xz(self) -> float:
+        """
+                    Get the xz triclinic tilt entry H[0, 2].
+        """
+    def get_tilt_yz(self) -> float:
+        """
+                    Get the yz triclinic tilt entry H[1, 2].
+        """
     def get_volume(self) -> float:
         """
                     Compute the volume of the box.
         
-                    :math:`V = L_x \\cdot L_y \\cdot L_z`
+                    :math:`V = \\det(H)`
         
                     :return: The volume of the box
         """
+    def interpolate(self, other: Box, f: typing.SupportsFloat | typing.SupportsIndex) -> Box:
+        """
+                  Interpolate smoothly (with linear volume evolution) between this box and another box.
+        
+                  :param other: Target Box
+                  :param f: Interpolation factor in [0, 1]
+                  :return: Interpolated Box
+        """
+    def is_lammps_triclinic(self) -> bool:
+        """
+                    Check whether the cell matrix is upper-triangular with positive diagonal (LAMMPS convention).
+        """
+    def is_orthogonal(self) -> bool:
+        """
+                    Check whether the box is purely orthorhombic (zero off-diagonal entries).
+        """
+    def is_sheared(self) -> bool:
+        """
+                    Check whether the box is non-orthogonal (sheared or triclinic).
+        """
+    def is_triclinic(self) -> bool:
+        """
+                    Check whether the box has non-zero off-diagonal triclinic entries.
+        """
     def is_valid_offset(self, potential_offset: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], abs_precision: typing.SupportsFloat | typing.SupportsIndex = 1e-05) -> bool:
         """
-                  Check whether the passed offset is a valid one in this box.
+                  Check whether the passed offset is a valid lattice offset in this box.
                   
                   :param potential_offset: The offset to validate
                   :param abs_precision: Absolute precision for the validation
                   :return: True if the offset is valid, False otherwise
+        """
+    def to_fractional(self, point: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        """
+                    Convert a Cartesian point to fractional box coordinates H^{-1} (r - r0).
+        """
+    def with_simple_shear(self, shear_magnitude: typing.SupportsFloat | typing.SupportsIndex, plane: ShearPlane = ...) -> Box:
+        """
+                  Return a new Box obtained by composing simple shear onto this box.
+        
+                  :param shear_magnitude: Shear strain gamma
+                  :param plane: Shear plane (default: ShearPlane.XY)
+                  :return: Sheared Box
         """
 class ComputeBackend(enum.Enum):
     """
@@ -1297,6 +1492,10 @@ class DataFileReader:
                  
                  :return: Vector of bond types
         """
+    def get_box(self) -> Box:
+        """
+                 Construct a Box matching the parsed orthogonal or triclinic bounds.
+        """
     def get_dihedral_angle_from(self) -> list[int]:
         """
                  Get first atom IDs for all dihedral angles.
@@ -1447,6 +1646,22 @@ class DataFileReader:
                  
                  :return: Number of dihedral angles
         """
+    def get_tilt_xy(self) -> float:
+        """
+                 Get the triclinic xy tilt factor.
+        """
+    def get_tilt_xz(self) -> float:
+        """
+                 Get the triclinic xz tilt factor.
+        """
+    def get_tilt_yz(self) -> float:
+        """
+                 Get the triclinic yz tilt factor.
+        """
+    def is_triclinic(self) -> bool:
+        """
+                 Check whether any triclinic tilt factor is non-zero.
+        """
     @typing.overload
     def read(self, path_of_file_to_read: str, atom_style: AtomStyle = ..., atom_style_2: AtomStyle = ..., atom_style_3: AtomStyle = ..., tdpd_species_count: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
@@ -1493,6 +1708,13 @@ class DataFileWriter:
                 Set the (LAMMPS) atom style to use for writing the atoms.
         
                 :param atom_style: The LAMMPS atom style to use (default: AtomStyle.ANGLE)
+        """
+    def config_atom_styles(self, atom_styles: collections.abc.Sequence[AtomStyle]) -> None:
+        """
+                Set a list of (LAMMPS) atom styles to use for writing the atoms
+                (e.g. ``[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]``).
+        
+                :param atom_styles: The list of LAMMPS atom styles to use
         """
     def config_attempt_image_reset(self, attempt_image_reset: bool = False) -> None:
         """
@@ -1547,6 +1769,14 @@ class DataFileWriter:
         
                 :param reindex_atoms: Whether to reindex atoms (default: False)
         """
+    def config_tdpd_species_count(self, species_count: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
+        """
+                Set the number of chemical species (``cc1``, ``cc2``, ...) to write
+                when using ``AtomStyle.TDPD``. Values ``<= 0`` auto-detect consecutive
+                ``cc1``, ``cc2``, ... vertex properties from the universe.
+        
+                :param species_count: Number of tdpd species (default: 0 for auto-detect)
+        """
     def set_custom_atom_format(self, atom_format: str = '\t$atomId\t$moleculeId\t$atomType\t$x\t$y\t$z\t$nx\t$ny\t$nz') -> None:
         """
                 Specify a custom format for the atom section.
@@ -1565,7 +1795,7 @@ class DataFileWriter:
         
                 Additionally, you can use the keys used in
                 :meth:`~pylimer_tools_cpp.Universe.set_property_value`
-                as placeholders (as long as they are alphanumeric only; prefix in the format with '$' as well).
+                as placeholders (as long as they are alphanumeric or underscores only; prefix in the format with '$' as well).
                 Other placeholders are available if the universe was read from a LAMMPS data file with an
                 atom style with additional data.
         
@@ -2174,13 +2404,12 @@ class MCUniverseGenerator:
         
                   :return: The currently configured mean squared distance between beads
         """
-    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = True) -> MEHPNetwork:
+    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = True) -> MEHPNetwork:
         """
                  Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
         
                  :param entanglements: Optional pre-sampled strand-pair entanglements.
                  :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
-                 :param crosslinker_type: Atom type identifying crosslinkers (default: 2).
                  :param remove_dangling_chains: Omit dangling chains when True (default: False).
                  :param include_free_chains: Include free/soluble chains when True (default: True).
                  :return: Configured MEHPNetwork instance.
@@ -2512,16 +2741,14 @@ class MEHPNetwork:
     """
     assume_box_large_enough: bool
     assume_complete: bool
-    remove_primary_loops: bool
     @staticmethod
-    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = True, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
+    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = True, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
         """
                 Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
         
                 :param box: Simulation box.
                 :param crosslinker_universe: Crosslinker & strand representation.
                 :param entanglements: Optional pre-sampled strand-pair entanglements.
-                :param crosslinker_type: Atom type identifying crosslinkers.
                 :param entanglement_mode: Entanglement representation mode.
                 :param remove_dangling_chains: Omit dangling chains when True.
                 :param include_free_chains: Include free/soluble chains when True.
@@ -2610,6 +2837,10 @@ class MEHPNetwork:
         """
         Return boolean mask of active strands.
         """
+    def find_active_strands_in_dir(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], dir: Axis, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.bool], "[m, 1]"]:
+        """
+        Return boolean mask of strands elastically active along Cartesian axis dir.
+        """
     def get_crosslinker_verse(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"] = ...) -> Universe:
         """
         Reconstruct a coarse-grained Universe of crosslinker nodes bonded by polymer strands.
@@ -2626,6 +2857,18 @@ class MEHPNetwork:
                              sum ``get_gamma_factors``) for the unnormalized sum ``sum(gamma_factors)``.
         :param is_2d: Whether to evaluate in 2D.
         """
+    def get_gamma_factors(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], b02: typing.SupportsFloat | typing.SupportsIndex = -1.0, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+        Compute per-spring phantom/affine Gamma factors |r_i|^2 / (N_i * b02).
+        """
+    def get_gamma_factors_in_dir(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], b02: typing.SupportsFloat | typing.SupportsIndex, dir: Axis, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+        Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i * b02) along Cartesian axis dir.
+        """
+    def get_spring_indices_of_link(self, link_idx: typing.SupportsInt | typing.SupportsIndex) -> list[int]:
+        """
+        Return all active spring indices incident to link_idx.
+        """
     def simplify(self, u: typing.Any, mode: StructureSimplificationMode, tolerance: typing.SupportsFloat | typing.SupportsIndex = 1e-09, is_2d: bool = False, breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> int:
         """
         Run iterative topology simplification until convergence.
@@ -2637,11 +2880,11 @@ class MEHPNetwork:
     @property
     def L(self) -> typing.Annotated[list[float], "FixedSize(3)"]:
         ...
-    @L.setter
-    def L(self, arg0: typing.Annotated[collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex], "FixedSize(3)"]) -> None:
-        ...
     @property
     def box(self) -> Box:
+        ...
+    @property
+    def box_halfs(self) -> typing.Annotated[list[float], "FixedSize(3)"]:
         ...
     @property
     def coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
@@ -2716,10 +2959,10 @@ class MEHPNetwork:
     def nr_of_strands(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
     @property
-    def old_atom_ids(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def old_atom_ids(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int64], "[m, 1]"]:
         ...
     @old_atom_ids.setter
-    def old_atom_ids(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def old_atom_ids(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int64, "[m, 1]"]) -> None:
         ...
     @property
     def old_atom_types(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
@@ -2790,9 +3033,6 @@ class MEHPNetwork:
     @property
     def vol(self) -> float:
         ...
-    @vol.setter
-    def vol(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None:
-        ...
 class MEHPNonlinearSolverConfig:
     """
     Configuration for general nonlinear optimization MEHP equilibrium solving via NLopt.
@@ -2840,11 +3080,11 @@ class MEHPSimulator:
           and an interchangeable MEHPSolver strategy.
         
     """
-    force_evaluator: MEHPForceEvaluator
-    is_2d: bool
     @staticmethod
     def construct_from_string(s: str) -> MEHPSimulator:
-        ...
+        """
+        Restore an MEHPSimulator from a serialized bytes buffer.
+        """
     @staticmethod
     def construct_with_random_entanglements(universe: Universe, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., with_crosslinkers: bool = True, filter_dangling_and_soluble: bool = False, force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPSimulator:
         """
@@ -2852,13 +3092,17 @@ class MEHPSimulator:
         """
     @staticmethod
     def read_restart_file(file: str) -> MEHPSimulator:
-        ...
+        """
+        Restore an MEHPSimulator from a restart file.
+        """
     def __copy__(self) -> MEHPSimulator:
-        ...
+        """
+        Create a deep copy of this MEHPSimulator.
+        """
     def __getstate__(self) -> tuple[bytes]:
         ...
     @typing.overload
-    def __init__(self, network: MEHPNetwork, force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False) -> None:
+    def __init__(self, network: MEHPNetwork, force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
         Instantiate MEHPSimulator from an existing MEHPNetwork.
         """
@@ -2876,80 +3120,146 @@ class MEHPSimulator:
         ...
     @typing.overload
     def add_slip_links(self, entanglements: StrandPairEntanglements, clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links from StrandPairEntanglements.
+        """
     @typing.overload
     def add_slip_links(self, strand_idx_1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], strand_idx_2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], y: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], z: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], alpha_1: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex], alpha_2: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex], clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links at explicit fractional contour positions.
+        """
     @typing.overload
     def add_slip_links(self, strand_idx_1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], strand_idx_2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], y: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], z: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links at strand midpoints (alpha = 0.5).
+        """
     @typing.overload
     def add_sliplinks(self, entanglements: StrandPairEntanglements, clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links from StrandPairEntanglements.
+        """
     @typing.overload
     def add_sliplinks(self, strand_idx_1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], strand_idx_2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], y: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], z: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], alpha_1: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex], alpha_2: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex], clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links at explicit fractional contour positions.
+        """
     @typing.overload
     def add_sliplinks(self, strand_idx_1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], strand_idx_2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], y: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], z: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Insert merged slip-links at strand midpoints (alpha = 0.5).
+        """
     def break_too_long_strands(self, breaking_length: typing.SupportsFloat | typing.SupportsIndex) -> int:
-        ...
+        """
+        Break and remove strands exceeding breaking_length.
+        """
     def config_assume_box_large_enough(self, assume: bool = True) -> None:
-        ...
+        """
+        Configure minimum-image PBC evaluation (assume_box_large_enough).
+        """
     def config_assume_network_is_complete(self, assume: bool = False) -> None:
-        ...
+        """
+        Configure whether the network represents the complete polymer system.
+        """
     def config_auto_correlator_output(self, values: collections.abc.Sequence[OutputConfiguration], num_corr_in: typing.SupportsInt | typing.SupportsIndex = 32, p: typing.SupportsInt | typing.SupportsIndex = 16, m: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
-        ...
+        """
+        Configure multi-tau autocorrelator outputs.
+        """
     def config_average_output(self, values: collections.abc.Sequence[OutputConfiguration]) -> None:
-        ...
+        """
+        Configure block-averaged output columns and destinations.
+        """
     def config_mean_bond_length(self, mean_bond_length: typing.SupportsFloat | typing.SupportsIndex) -> None:
-        ...
+        """
+        Set the default bond length b0 (> 0) and update default_r02 = b0^2.
+        """
     def config_mean_squared_bond_length(self, r02: typing.SupportsFloat | typing.SupportsIndex) -> None:
-        ...
-    def config_remove_primary_loops(self, remove: bool = False) -> None:
-        ...
+        """
+        Set the default mean-squared bond length r02 (> 0) and update default_bond_length.
+        """
     def config_restart_output(self, file: str, output_every: typing.SupportsInt | typing.SupportsIndex = 50000) -> None:
-        ...
+        """
+        Configure periodic restart file writing.
+        """
     def config_step_output(self, output_configuration: collections.abc.Sequence[OutputConfiguration]) -> None:
-        ...
+        """
+        Configure per-step output columns and destinations.
+        """
     def count_active_clustered_atoms(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> float:
-        ...
+        """
+        Count total atoms in clusters connected to at least one active strand.
+        """
     def deform_to(self, target_box: Box) -> None:
-        ...
+        """
+        Affinely deform the network and current displacements to target_box.
+        """
     def get_active_weight_fraction(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> float:
-        ...
+        """
+        Compute the elastically active weight fraction.
+        """
     def get_average_contour_length(self) -> float:
-        ...
+        """
+        Return the mean spring contour length.
+        """
     def get_average_spring_length(self) -> float:
-        ...
+        """
+        Return the mean Euclidean spring length.
+        """
     def get_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return Euclidean lengths of all springs.
+        """
     def get_coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return current deformed link coordinates (initial + displacements).
+        """
     def get_crosslinker_universe(self) -> Universe:
-        ...
+        """
+        Reconstruct a coarse-grained Universe of crosslinker nodes.
+        """
     def get_crosslinker_verse(self) -> Universe:
-        ...
+        """
+        Alias for get_crosslinker_universe.
+        """
     def get_current_displacements(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return the current link displacement vector (size 3 * nr_of_links).
+        """
     def get_current_time(self, current_step: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> float:
-        ...
+        """
+        Return simulation time (current_step if >= 0, else iteration count).
+        """
     def get_dangling_weight_fraction(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> float:
-        ...
+        """
+        Compute the dangling weight fraction.
+        """
     def get_default_bond_length(self) -> float:
-        ...
+        """
+        Return the default bond length b0.
+        """
     def get_default_r0_square(self) -> float:
-        ...
+        """
+        Return the default mean-squared bond length b0^2.
+        """
     def get_effective_functionality_of_atoms(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> dict[int, int]:
-        ...
+        """
+        Compute effective active functionality keyed by original atom ID.
+        """
     def get_energy(self) -> float:
-        ...
+        """
+        Evaluate total network elastic energy using unclamped contour lengths.
+        """
     def get_exit_reason(self) -> ExitReason:
-        ...
+        """
+        Return the exit reason from the most recent solve.
+        """
     def get_force_evaluator(self) -> MEHPForceEvaluator:
-        ...
+        """
+        Return the active constitutive force evaluator.
+        """
     def get_gamma(self) -> float:
-        ...
+        """
+        Return mean Gamma factor using the network's configured b0^2.
+        """
     def get_gamma_factor(self, b02: typing.SupportsFloat | typing.SupportsIndex = -1.0, nr_of_chains: typing.SupportsInt | typing.SupportsIndex = -1) -> float:
         """
         Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
@@ -2970,136 +3280,268 @@ class MEHPSimulator:
         
         :param b02: Mean-squared bond length :math:`b_0^2` (defaults to network bond length squared).
         """
-    def get_gamma_factors_in_dir(self, dir: typing.SupportsInt | typing.SupportsIndex, b02: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def get_gamma_factors_in_dir(self, dir: Axis, b02: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
         Compute the per-spring directional Gamma factors :math:`\\Gamma_{i,\\alpha} = r_{i,\\alpha}^2 / (N_i b_0^2)`.
         
-        :param dir: Cartesian direction index (``0``, ``1``, or ``2``).
+        :param dir: Cartesian axis (``Axis.X``, ``Axis.Y``, or ``Axis.Z``).
         :param b02: Mean-squared bond length :math:`b_0^2` (defaults to network bond length squared).
         """
     def get_indices_of_active_nodes(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> list[int]:
-        ...
+        """
+        Return link indices of active non-entanglement nodes.
+        """
     def get_initial_coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return the initial link coordinates vector (size 3 * nr_of_links).
+        """
     def get_is_2d(self) -> bool:
-        ...
+        """
+        Return whether the simulator operates in 2D mode.
+        """
     def get_last_solve_result(self) -> MEHPSolveResult:
-        ...
+        """
+        Return diagnostic summary from the most recent solve.
+        """
     def get_network(self) -> MEHPNetwork:
-        ...
+        """
+        Return a reference to the underlying MEHPNetwork.
+        """
     def get_nr_of_active_nodes(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> int:
-        ...
+        """
+        Count elastically active non-entanglement nodes.
+        """
     def get_nr_of_active_springs(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> int:
-        ...
+        """
+        Count elastically active springs.
+        """
     def get_nr_of_active_strands(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> int:
-        ...
+        """
+        Count elastically active strands.
+        """
     def get_nr_of_atoms(self) -> int:
-        ...
+        """
+        Return number of non-entanglement nodes.
+        """
     def get_nr_of_bonds(self) -> int:
-        ...
+        """
+        Return number of strands.
+        """
     def get_nr_of_extra_atoms(self) -> int:
-        ...
+        """
+        Return number of interior entanglement links.
+        """
     def get_nr_of_extra_bonds(self) -> int:
-        ...
+        """
+        Return number of entanglement coupling springs.
+        """
     def get_nr_of_intra_chain_sliplinks(self) -> int:
-        ...
+        """
+        Alias for get_num_intra_chain_slip_links.
+        """
     def get_nr_of_iterations(self) -> int:
-        ...
+        """
+        Return iteration count from the most recent solve.
+        """
     def get_nr_of_links(self) -> int:
-        ...
+        """
+        Return total number of links (nodes plus interior entanglements).
+        """
     def get_nr_of_nodes(self) -> int:
-        ...
+        """
+        Return number of non-entanglement nodes.
+        """
     def get_nr_of_particles(self) -> int:
-        ...
+        """
+        Return number of non-entanglement nodes.
+        """
     def get_nr_of_springs(self) -> int:
-        ...
+        """
+        Return number of constitutive springs.
+        """
     def get_nr_of_strands(self) -> int:
-        ...
+        """
+        Return number of polymer and coupling strands.
+        """
     def get_num_bonds_to_form(self) -> int:
-        ...
+        """
+        Return number of pending bonds to form (always 0 for MEHP).
+        """
     def get_num_intra_chain_slip_links(self) -> int:
-        ...
+        """
+        Count interior entanglement links appearing multiple times on a single strand.
+        """
     def get_num_intra_chain_sliplinks(self) -> int:
-        ...
+        """
+        Alias for get_num_intra_chain_slip_links.
+        """
     def get_num_relocations(self) -> int:
-        ...
+        """
+        Return number of crosslink branch hops from the last solve.
+        """
     def get_num_shifts(self) -> int:
-        ...
+        """
+        Return number of slip-link shifts/swaps from the last solve.
+        """
     def get_pressure(self) -> float:
-        ...
+        """
+        Evaluate hydrostatic pressure trace(stress) / 3 (applies solver partition clamp for HookeanForceEvaluator).
+        """
     def get_residual(self) -> float:
-        ...
+        """
+        Return Euclidean norm of nodal force residuals.
+        """
     def get_residual_norm(self) -> float:
-        ...
+        """
+        Evaluate Euclidean norm of nodal force residuals (unclamped).
+        """
     def get_residuals(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Evaluate nodal force residuals using unclamped contour lengths.
+        """
     def get_simulation_has_run(self) -> bool:
-        ...
+        """
+        Return whether at least one solver run has completed.
+        """
     def get_soluble_weight_fraction(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> float:
-        ...
+        """
+        Compute the soluble weight fraction.
+        """
     def get_spring_contour_length(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return per-spring contour lengths.
+        """
     def get_spring_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Evaluate Euclidean lengths of all springs.
+        """
     def get_spring_partitions(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return per-spring contour partitions.
+        """
     def get_spring_vectors(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Evaluate flattened spring end-to-end vectors (size 3 * nr_of_springs).
+        """
     def get_strand_contour_length(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        ...
+        """
+        Return per-strand total contour lengths.
+        """
     def get_stress_tensor(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
-        ...
+        """
+        Evaluate the 3x3 virial stress tensor (applies solver partition clamp for HookeanForceEvaluator).
+        """
     def get_temperature(self) -> float:
-        ...
+        """
+        Return temperature (0.0 for static MEHP equilibrium).
+        """
     def get_timestep(self) -> float:
-        ...
+        """
+        Return unit pseudo-timestep (1.0).
+        """
     def get_volume(self) -> float:
-        ...
+        """
+        Return simulation box volume.
+        """
     def has_outputs(self) -> bool:
-        ...
+        """
+        Return whether any step, average, or correlator outputs are configured.
+        """
     def randomly_add_slip_links(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, seed: str = '', clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Randomly sample and insert slip-links on the current network.
+        """
     def randomly_add_sliplinks(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, seed: str = '', clamp_alpha: bool = False) -> int:
-        ...
+        """
+        Randomly sample and insert slip-links on the current network.
+        """
     def remove_inactive_links(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 1e-06) -> int:
-        ...
+        """
+        Remove inactive springs, unlink bifunctional links, and prune zero-functional links.
+        """
     @typing.overload
     def run(self) -> MEHPSolveResult:
-        ...
+        """
+        Auto-select and run the default linear or nonlinear solver.
+        """
     @typing.overload
     def run(self, solver: MEHPSolver) -> MEHPSolveResult:
-        ...
+        """
+        Execute mechanical equilibrium solving using the provided MEHPSolver.
+        """
     @typing.overload
     def run(self, config: MEHPLinearSolverConfig) -> MEHPSolveResult:
-        ...
+        """
+        Execute LinearSystemMEHPSolver with the given configuration.
+        """
     @typing.overload
     def run(self, config: MEHPSlipLinkSolverConfig) -> MEHPSolveResult:
-        ...
+        """
+        Execute SlipLinkRelaxationSolver with the given configuration.
+        """
     @typing.overload
     def run(self, config: MEHPNonlinearSolverConfig) -> MEHPSolveResult:
-        ...
+        """
+        Execute NonlinearOptimizationSolver with the given configuration.
+        """
     def serialize_to_string(self) -> bytes:
-        ...
+        """
+        Serialize simulator state to a binary bytes buffer.
+        """
     def set_current_displacements(self, new_displacements: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
-        ...
+        """
+        Replace the current link displacement vector.
+        """
     def set_force_evaluator(self, force_evaluator: MEHPForceEvaluator) -> None:
-        ...
+        """
+        Replace the constitutive force evaluator.
+        """
     def set_is_2d(self, is_2d: bool) -> None:
-        ...
+        """
+        Enable or disable 2D mode (zeros z-coordinates and displacements when enabled).
+        """
     def simplify_network(self, mode: StructureSimplificationMode, tolerance: typing.SupportsFloat | typing.SupportsIndex = 1e-06, breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> int:
-        ...
+        """
+        Run iterative topology simplification until convergence.
+        """
     def unlink_bifunctional_links(self, entanglements_only: bool = False) -> int:
-        ...
+        """
+        Merge consecutive springs passing through bifunctional links.
+        """
     def validate_network(self) -> None:
-        ...
+        """
+        Validate network dimensions, index mappings, and invariants.
+        """
     def write_restart_file(self, file: str) -> None:
+        """
+        Serialize simulator state to a restart file.
+        """
+    @property
+    def force_evaluator(self) -> MEHPForceEvaluator:
+        """
+        Active constitutive force evaluator.
+        """
+    @force_evaluator.setter
+    def force_evaluator(self, arg1: MEHPForceEvaluator) -> None:
+        ...
+    @property
+    def is_2d(self) -> bool:
+        """
+        Whether the simulator operates in 2D mode.
+        """
+    @is_2d.setter
+    def is_2d(self, arg1: bool) -> None:
         ...
     @property
     def last_solve_result(self) -> MEHPSolveResult:
-        ...
+        """
+        Diagnostic summary from the most recent solve.
+        """
     @property
     def network(self) -> MEHPNetwork:
-        ...
+        """
+        Underlying canonical MEHPNetwork.
+        """
 class MEHPSlipLinkSolverConfig:
     """
     Configuration for alternating coordinate/partition slip-link relaxation.
@@ -4149,7 +4591,12 @@ class RouseBrownianSimulator:
     @staticmethod
     def from_universe(universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01) -> RouseBrownianSimulator:
         """
-                Create a RouseBrownianSimulator from a Universe's atom-bond graph and coordinates.
+                Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph
+                and coordinates.
+        
+                Initializes unwrapped coordinates if image flags (``nx``, ``ny``, ``nz``)
+                are present; subsequent dynamics run in unbounded 3D free space without
+                periodic boundary conditions or minimum-image wrapping.
         
                 :param universe: Universe instance
                 :param gamma: Bead friction coefficient
@@ -4189,6 +4636,9 @@ class RouseBrownianSimulator:
     def __init__(self, universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01) -> None:
         """
                    Construct from a Universe's atom-bond graph and initial coordinates.
+                   Initializes unwrapped coordinates when image flags are present;
+                   subsequent dynamics run in free space without periodic boundary
+                   conditions.
         
                    :param universe: Universe instance
                    :param gamma: Bead friction coefficient
@@ -4199,6 +4649,14 @@ class RouseBrownianSimulator:
     def get_center_of_mass(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
         Compute the 3D center of mass of all nodes.
+        """
+    def get_cg_max_iterations(self) -> int:
+        """
+        Get the maximum iteration limit for Conjugate Gradient solves.
+        """
+    def get_cg_tolerance(self) -> float:
+        """
+        Get the relative residual tolerance for Conjugate Gradient solves.
         """
     def get_diffusion_coefficient(self) -> float:
         """
@@ -4264,9 +4722,9 @@ class RouseBrownianSimulator:
         """
         Get the temperature T.
         """
-    def initialize_linear_positions(self, bond_length: typing.SupportsFloat | typing.SupportsIndex = 1.0, axis: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
+    def initialize_linear_positions(self, bond_length: typing.SupportsFloat | typing.SupportsIndex = 1.0, axis: Axis = ...) -> None:
         """
-        Initialize bead positions spaced along a coordinate axis.
+        Initialize bead positions spaced along a Cartesian axis (Axis.X, Axis.Y, or Axis.Z).
         """
     def initialize_random_walk(self, bond_length: typing.SupportsFloat | typing.SupportsIndex = 1.0, seed: typing.SupportsInt | typing.SupportsIndex = 42) -> None:
         """
@@ -4275,6 +4733,14 @@ class RouseBrownianSimulator:
     def run(self, total_steps: typing.SupportsInt | typing.SupportsIndex, sample_interval: typing.SupportsInt | typing.SupportsIndex = 1, save_trajectory: bool = False, end_to_end_node_a: typing.SupportsInt | typing.SupportsIndex = 0, end_to_end_node_b: typing.SupportsInt | typing.SupportsIndex | None = None) -> RouseSimulationResult:
         """
         Run the simulation for total_steps and record dynamical observables every sample_interval steps (end_to_end_node_b=None defaults to N - 1).
+        """
+    def set_cg_max_iterations(self, max_iter: typing.SupportsInt | typing.SupportsIndex) -> None:
+        """
+        Set the maximum iteration count (>= 1) for Conjugate Gradient solves.
+        """
+    def set_cg_tolerance(self, tol: typing.SupportsFloat | typing.SupportsIndex) -> None:
+        """
+        Set the relative residual tolerance (> 0) for Conjugate Gradient solves.
         """
     def set_dt(self, dt: typing.SupportsFloat | typing.SupportsIndex) -> None:
         """
@@ -4363,20 +4829,13 @@ class RouseSimulationResult:
         """
         List of (N, 3) position matrices if save_trajectory was enabled.
         """
-class RouseSolverType(enum.IntEnum):
+class RouseSolverType(enum.Enum):
     """
     Linear solver algorithm for implicit Rouse/Brownian time-stepping.
     """
     CONJUGATE_GRADIENT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.CONJUGATE_GRADIENT: 2>
     DIRECT_LDLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LDLT: 0>
     DIRECT_LLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LLT: 1>
-    @classmethod
-    def __new__(cls, value):
-        ...
-    def __format__(self, format_spec):
-        """
-        Convert to a string according to format_spec.
-        """
 class SLESolver(enum.Enum):
     """
     Solver for sparse linear equation systems
@@ -4427,6 +4886,16 @@ class SLQConfig:
     @num_steps.setter
     def num_steps(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
+class ShearPlane(enum.Enum):
+    """
+    Simple shear planes specifying displaced axis followed by gradient axis.
+    """
+    XY: typing.ClassVar[ShearPlane]  # value = <ShearPlane.XY: 0>
+    XZ: typing.ClassVar[ShearPlane]  # value = <ShearPlane.XZ: 3>
+    YX: typing.ClassVar[ShearPlane]  # value = <ShearPlane.YX: 4>
+    YZ: typing.ClassVar[ShearPlane]  # value = <ShearPlane.YZ: 1>
+    ZX: typing.ClassVar[ShearPlane]  # value = <ShearPlane.ZX: 2>
+    ZY: typing.ClassVar[ShearPlane]  # value = <ShearPlane.ZY: 5>
 class SlipLinkRelaxationSolver(MEHPSolver):
     """
     Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.
@@ -4601,6 +5070,14 @@ class Universe:
         """
     def __getstate__(self) -> tuple[str]:
         ...
+    @typing.overload
+    def __init__(self, box: Box) -> None:
+        """
+                 Instantiate this Universe with a simulation Box (orthogonal or triclinic).
+        
+                 :param box: Simulation Box
+        """
+    @typing.overload
     def __init__(self, Lx: typing.SupportsFloat | typing.SupportsIndex, Ly: typing.SupportsFloat | typing.SupportsIndex, Lz: typing.SupportsFloat | typing.SupportsIndex) -> None:
         """
                  Instantiate this Universe (Collection of Molecules) providing the box lengths.

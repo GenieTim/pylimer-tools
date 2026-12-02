@@ -60,7 +60,6 @@ struct MEHPNetwork
   // Topology flags
   // ===========================================================================
   bool assumeBoxLargeEnough = false;
-  bool removePrimaryLoops = false;
   bool assumeComplete = false;
 
   // ===========================================================================
@@ -68,7 +67,8 @@ struct MEHPNetwork
   // ===========================================================================
   Eigen::VectorXd coordinates;
   Eigen::ArrayXb linkIsEntanglement;
-  Eigen::ArrayXi oldAtomIds; ///< -1 for entanglement links
+  Eigen::Array<long int, Eigen::Dynamic, 1>
+    oldAtomIds; ///< -1 for entanglement links
   Eigen::ArrayXi oldAtomTypes;
   ArrayXArrayXi strandIndicesOfLink;
   Eigen::ArrayXi
@@ -87,8 +87,6 @@ struct MEHPNetwork
   // ===========================================================================
   Eigen::ArrayXi springIndexA;
   Eigen::ArrayXi springIndexB;
-  Eigen::ArrayXi springCoordinateIndexA;
-  Eigen::ArrayXi springCoordinateIndexB;
   Eigen::VectorXd springBoxOffset;
   Eigen::VectorXd springContourLength; ///< alpha_i * N_s
   Eigen::VectorXd springPartitions;    ///< alpha_i in (0, 1]
@@ -178,11 +176,16 @@ struct MEHPNetwork
    *
    * Preserves crosslink node indices `0..cu.xlinkTypes.size()-1` in
    * `0..nrOfLinks-1` with matching `oldAtomIds(i) == i`.
+   * Crosslinker, dangling-end, and entanglement link coordinates are wrapped
+   * into the primary periodic cell via `box.handlePBC`. End-to-end strand
+   * chords and sub-spring positions along strands are unwrapped using
+   * minimum-image PBC (`box.handlePBC`), and baked periodic offsets
+   * (`springBoxOffset`) are computed consistently from those minimum-image
+   * chords.
    *
    * @param box Simulation box
    * @param cu Crosslinker & strand representation
    * @param entanglements Optional pre-sampled strand-pair entanglements
-   * @param crossLinkerType Atom type identifying crosslinkers
    * @param entanglementMode Entanglement representation mode
    * @param removeDanglingChains Omit dangling chains when true
    * @param includeFreeChains Include free/soluble chains when true
@@ -195,7 +198,6 @@ struct MEHPNetwork
     const CrosslinkerUniverse& cu,
     const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements&
       entanglements = {},
-    int crossLinkerType = 2,
     EntanglementMode entanglementMode = EntanglementMode::MERGED_LINKS,
     bool removeDanglingChains = false,
     bool includeFreeChains = true,
@@ -734,6 +736,20 @@ struct MEHPNetwork
                                                       bool is2D = false) const;
 
   /**
+   * @brief Evaluate all spring end-to-end vectors `(x_B + u_B) - (x_A + u_A) +
+   * boxOffset` into an existing buffer @p outVectors, resizing it to
+   * `3 * nrOfSprings`. Applies `box.handlePBC` when `assumeBoxLargeEnough` is
+   * true.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param is2D Zero z components when true
+   * @param outVectors Output buffer populated with spring vectors
+   */
+  void evaluateSpringVectorsInto(const Eigen::VectorXd& u,
+                                 bool is2D,
+                                 Eigen::VectorXd& outVectors) const;
+
+  /**
    * @brief Evaluate the 3D vector for a single spring. Applies `box.handlePBC`
    * when `assumeBoxLargeEnough` is true.
    *
@@ -831,19 +847,107 @@ struct MEHPNetwork
   // Topology Queries
   // ===========================================================================
 
+  /**
+   * @brief Populate @p out with all active spring indices incident to
+   * @p linkIdx.
+   *
+   * @param linkIdx Link index in `[0, nrOfLinks)`
+   * @param out Destination vector cleared and filled with incident spring
+   *        indices
+   */
+  void getSpringIndicesOfLinkInto(size_t linkIdx,
+                                  std::vector<size_t>& out) const;
+
+  /**
+   * @brief Return all active spring indices incident to @p linkIdx.
+   *
+   * @param linkIdx Link index in `[0, nrOfLinks)`
+   * @return std::vector<size_t> Incident spring indices
+   */
   [[nodiscard]] std::vector<size_t> getSpringIndicesOfLink(
     size_t linkIdx) const;
+
+  /**
+   * @brief Return the opposite-endpoint link index for every spring incident to
+   * @p linkIdx (may contain duplicates for parallel springs or @p linkIdx
+   * itself for primary-loop springs).
+   *
+   * @param linkIdx Link index in `[0, nrOfLinks)`
+   * @return std::vector<size_t> Neighbor link indices
+   */
   [[nodiscard]] std::vector<size_t> getNeighbourLinkIndices(
     size_t linkIdx) const;
+
+  /**
+   * @brief Return all entanglement coupling spring indices attached to
+   * interior entanglement links of polymer strand @p strandIdx.
+   *
+   * @param strandIdx Strand index in `[0, nrOfStrands)`
+   * @return std::vector<size_t> Attached entanglement spring indices
+   */
   [[nodiscard]] std::vector<size_t> getEntanglementSpringsAtStrand(
     size_t strandIdx) const;
+
+  /**
+   * @brief Return the endpoint of @p springIdx opposite to @p linkIdx.
+   *
+   * @param springIdx Spring index in `[0, nrOfSprings)`
+   * @param linkIdx Endpoint link index of @p springIdx
+   * @return size_t Other endpoint link index
+   * @throws std::invalid_argument if @p springIdx is out of range or @p linkIdx
+   *         is not an endpoint of @p springIdx
+   */
   [[nodiscard]] size_t getOtherLinkOfSpring(size_t springIdx,
                                             size_t linkIdx) const;
+
+  /**
+   * @brief Check whether @p linkIdx is an endpoint of @p springIdx.
+   *
+   * @param linkIdx Link index
+   * @param springIdx Spring index
+   * @return true if @p linkIdx equals `springIndexA` or `springIndexB`
+   */
   [[nodiscard]] bool isPartOfSpring(size_t linkIdx, size_t springIdx) const;
+
+  /**
+   * @brief Check whether @p springIdx starts and ends at the same active link.
+   *
+   * @param springIdx Spring index
+   * @return true if @p springIdx is an active self-loop spring
+   */
   [[nodiscard]] bool isLoopingSpring(size_t springIdx) const;
+
+  /**
+   * @brief Check whether polymer strand @p strandIdx starts and ends at the
+   * same link (primary loop).
+   *
+   * @param strandIdx Strand index
+   * @return true if `linkIndicesOfStrand` is non-empty and its front equals its
+   *         back
+   */
   [[nodiscard]] bool isLoopingStrand(size_t strandIdx) const;
+
+  /**
+   * @brief Check whether @p strandIdx is an entanglement coupling strand
+   * (`SPRING` mode).
+   *
+   * @param strandIdx Strand index
+   * @return true if @p strandIdx has a single spring flagged via
+   *         `springIsEntanglement`
+   */
   [[nodiscard]] bool isEntanglementStrand(size_t strandIdx) const;
 
+  /**
+   * @brief Check whether a spring vector length lies within the relaxation
+   * inactivity tolerance `tolerance * max(contourLengthFraction *
+   * contourLength, 1.0)`.
+   *
+   * @param dist Spring vector
+   * @param tolerance Length tolerance per unit contour length
+   * @param contourLength Spring contour length `N_i`
+   * @param contourLengthFraction Optional scaling factor for `contourLength`
+   * @return true if `dist.norm()` is within the inactivity threshold
+   */
   [[nodiscard]] static bool distanceIsWithinTolerance(
     const Eigen::Vector3d& dist,
     double tolerance = 1e-3,
@@ -854,60 +958,226 @@ struct MEHPNetwork
   // Network Observables & Topological Analysis
   // ===========================================================================
 
+  /**
+   * @brief Identify springs whose vector norm exceeds the activity tolerance.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance passed to `distanceIsWithinTolerance`
+   * @param is2D Treat system as 2D
+   * @return Eigen::ArrayXb Boolean mask sized `nrOfSprings`
+   */
   [[nodiscard]] Eigen::ArrayXb findActiveSprings(const Eigen::VectorXd& u,
                                                  double tolerance = 1e-3,
                                                  bool is2D = false) const;
+
+  /**
+   * @brief Identify elastically active strands (requiring both strand ends to
+   * carry tension and rejecting dangling ends).
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return Eigen::ArrayXb Boolean mask sized `nrOfStrands`
+   */
   [[nodiscard]] Eigen::ArrayXb findActiveStrands(const Eigen::VectorXd& u,
                                                  double tolerance = 1e-3,
                                                  bool is2D = false) const;
-  [[nodiscard]] Eigen::ArrayXb findActiveStrandsInDir(const Eigen::VectorXd& u,
-                                                      int dir,
-                                                      double tolerance = 1e-3,
-                                                      bool is2D = false) const;
+
+  /**
+   * @brief Identify strands that are elastically active along Cartesian axis
+   * @p dir using the same endpoint/dangling criteria as `findActiveStrands`.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param dir Cartesian axis (`Axis::X`, `Axis::Y`, or `Axis::Z`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return Eigen::ArrayXb Boolean mask sized `nrOfStrands`
+   */
+  [[nodiscard]] Eigen::ArrayXb findActiveStrandsInDir(
+    const Eigen::VectorXd& u,
+    pylimer_tools::entities::Axis dir,
+    double tolerance = 1e-3,
+    bool is2D = false) const;
+
+  /**
+   * @brief Identify all links (crosslink nodes and interior entanglement links)
+   * belonging to at least one active strand.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return Eigen::ArrayXb Boolean mask sized `nrOfLinks`
+   */
   [[nodiscard]] Eigen::ArrayXb findActiveLinks(const Eigen::VectorXd& u,
                                                double tolerance = 1e-3,
                                                bool is2D = false) const;
+
+  /**
+   * @brief Identify active non-entanglement nodes (`!linkIsEntanglement`),
+   * compacted to length `nrOfNodes`.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return Eigen::ArrayXb Boolean mask sized `nrOfNodes`
+   */
   [[nodiscard]] Eigen::ArrayXb findActiveNodes(const Eigen::VectorXd& u,
                                                double tolerance = 1e-3,
                                                bool is2D = false) const;
+
+  /**
+   * @brief Find all springs and links belonging to any connected component
+   * containing at least one active strand.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return std::pair<Eigen::ArrayXb, Eigen::ArrayXb> Masks `(springIsActive,
+   *         linkIsActive)`
+   */
   [[nodiscard]] std::pair<Eigen::ArrayXb, Eigen::ArrayXb>
   findSpringsAndLinksClusteredToActive(const Eigen::VectorXd& u,
                                        double tolerance = 1e-3,
                                        bool is2D = false) const;
+
+  /**
+   * @brief Find all strands and non-entanglement nodes belonging to any
+   * connected component containing at least one active strand.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return std::pair<Eigen::ArrayXb, Eigen::ArrayXb> Masks `(strandIsActive,
+   *         nodeIsActive)`
+   */
   [[nodiscard]] std::pair<Eigen::ArrayXb, Eigen::ArrayXb>
   findStrandsAndNodesClusteredToActive(const Eigen::VectorXd& u,
                                        double tolerance = 1e-3,
                                        bool is2D = false) const;
+
+  /**
+   * @brief Return link indices (`0..nrOfLinks-1`) of non-entanglement nodes
+   * incident to at least one active strand.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return std::vector<int> Active node link indices
+   */
   [[nodiscard]] std::vector<int> getIndicesOfActiveNodes(
     const Eigen::VectorXd& u,
     double tolerance = 1e-3,
     bool is2D = false) const;
 
+  /**
+   * @brief Compute the fraction of network atoms residing on elastically active
+   * polymer strands and active crosslink nodes.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return double Active weight fraction in `[0, 1]`
+   */
   [[nodiscard]] double computeActiveWeightFraction(const Eigen::VectorXd& u,
                                                    double tolerance = 1e-3,
                                                    bool is2D = false) const;
+
+  /**
+   * @brief Compute the soluble weight fraction (atoms in components
+   * disconnected from the active network).
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return double Soluble weight fraction in `[0, 1]`
+   */
   [[nodiscard]] double computeSolubleWeightFraction(const Eigen::VectorXd& u,
                                                     double tolerance = 1e-3,
                                                     bool is2D = false) const;
+
+  /**
+   * @brief Compute the dangling weight fraction `max(0, 1 - w_active - w_sol)`.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return double Dangling weight fraction in `[0, 1]`
+   */
   [[nodiscard]] double computeDanglingWeightFraction(const Eigen::VectorXd& u,
                                                      double tolerance = 1e-3,
                                                      bool is2D = false) const;
+
+  /**
+   * @brief Count total atoms belonging to connected clusters that contain at
+   * least one active strand.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return double Count of active-clustered atoms
+   */
   [[nodiscard]] double countActiveClusteredAtoms(const Eigen::VectorXd& u,
                                                  double tolerance = 1e-3,
                                                  bool is2D = false) const;
 
+  /**
+   * @brief Compute the number of active polymer strands incident to each
+   * non-entanglement node, keyed by original atom ID (or link index if `< 0`).
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param tolerance Activity tolerance
+   * @param is2D Treat system as 2D
+   * @return std::unordered_map<long int, int> Map from atom ID to effective
+   *         functionality
+   */
   [[nodiscard]] std::unordered_map<long int, int>
   getEffectiveFunctionalityOfAtoms(const Eigen::VectorXd& u,
                                    double tolerance = 1e-3,
                                    bool is2D = false) const;
 
+  /**
+   * @brief Compute per-spring phantom/affine Gamma factors `|r_i|^2 / (N_i *
+   * b02)`.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param b02 Mean squared bond length `b_0^2` (`< 0` resolves from
+   *        `defaultR02` or `defaultBondLength^2`)
+   * @param is2D Treat system as 2D
+   * @return Eigen::VectorXd Per-spring Gamma factors sized `nrOfSprings`
+   */
   [[nodiscard]] Eigen::VectorXd getGammaFactors(const Eigen::VectorXd& u,
                                                 double b02 = -1.0,
                                                 bool is2D = false) const;
-  [[nodiscard]] Eigen::VectorXd getGammaFactorsInDir(const Eigen::VectorXd& u,
-                                                     double b02,
-                                                     int dir,
-                                                     bool is2D = false) const;
+
+  /**
+   * @brief Compute per-spring directional Gamma factors `r_{i,dir}^2 / (N_i *
+   * b02)` along Cartesian axis @p dir.
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param b02 Mean squared bond length `b_0^2` (`< 0` resolves from
+   *        `defaultR02` or `defaultBondLength^2`)
+   * @param dir Cartesian axis (`Axis::X`, `Axis::Y`, or `Axis::Z`)
+   * @param is2D Treat system as 2D
+   * @return Eigen::VectorXd Per-spring directional Gamma factors sized
+   *         `nrOfSprings`
+   */
+  [[nodiscard]] Eigen::VectorXd getGammaFactorsInDir(
+    const Eigen::VectorXd& u,
+    double b02,
+    pylimer_tools::entities::Axis dir,
+    bool is2D = false) const;
+
+  /**
+   * @brief Compute the mean network Gamma factor normalized by @p nrOfChains
+   * (or `nrOfStrands` if `nrOfChains < 1`).
+   *
+   * @param u Current displacements (`3 * nrOfLinks`)
+   * @param b02 Mean squared bond length `b_0^2` (`< 0` resolves from
+   *        `defaultR02` or `defaultBondLength^2`)
+   * @param nrOfChains Denominator chain count (`< 1` uses `nrOfStrands`)
+   * @param is2D Treat system as 2D
+   * @return double Mean Gamma factor
+   */
   [[nodiscard]] double getGammaFactor(const Eigen::VectorXd& u,
                                       double b02 = -1.0,
                                       int nrOfChains = -1,
@@ -962,7 +1232,6 @@ struct MEHPNetwork
        meanStrandContourLength,
        meanSpringContourLength,
        assumeBoxLargeEnough,
-       removePrimaryLoops,
        assumeComplete,
        coordinates,
        linkIsEntanglement,
@@ -975,8 +1244,6 @@ struct MEHPNetwork
        springIndicesOfStrand,
        springIndexA,
        springIndexB,
-       springCoordinateIndexA,
-       springCoordinateIndexB,
        springBoxOffset,
        springContourLength,
        springPartitions,
@@ -989,6 +1256,10 @@ struct MEHPNetwork
        atomIdToClusterIdx);
   }
 #endif
+
+private:
+  [[nodiscard]] double resolveDefaultB02(double b02) const;
+  size_t removeLinks(const std::vector<bool>& toRemove, Eigen::VectorXd* u);
 };
 
 } // namespace pylimer_tools::sim::mehp

@@ -37,14 +37,6 @@ using namespace pylimer_tools::utils;
 void
 init_pylimer_bound_readers(py::module_& m)
 {
-
-  py::native_enum<AtomStyle>(
-    m, "AtomStyle", "enum.Enum", "An enumeration of the LAMMPS atom styles.")
-#define X(e, n) .value(#e, AtomStyle::e, "LAMMPS atom style '" n "'")
-    LAMMPS_ATOM_STYLES
-#undef X
-      .finalize();
-
   py::class_<AveFileReader, py::smart_holder>(m, "AveFileReader", R"pbdoc(
           Alternative implementation of the data file reader implemented in 
           :func:`pylimer_tools.io.read_lammps_output_file.read_averages_file`.
@@ -524,6 +516,21 @@ init_pylimer_bound_readers(py::module_& m)
          Get the upper bound of the box in z direction.
          
          :return: Upper z boundary
+         )pbdoc")
+    .def("get_tilt_xy", &DataFileParser::getTiltXY, R"pbdoc(
+         Get the triclinic xy tilt factor.
+         )pbdoc")
+    .def("get_tilt_xz", &DataFileParser::getTiltXZ, R"pbdoc(
+         Get the triclinic xz tilt factor.
+         )pbdoc")
+    .def("get_tilt_yz", &DataFileParser::getTiltYZ, R"pbdoc(
+         Get the triclinic yz tilt factor.
+         )pbdoc")
+    .def("is_triclinic", &DataFileParser::isTriclinic, R"pbdoc(
+         Check whether any triclinic tilt factor is non-zero.
+         )pbdoc")
+    .def("get_box", &DataFileParser::getBox, R"pbdoc(
+         Construct a Box matching the parsed orthogonal or triclinic bounds.
          )pbdoc");
 
   m.def("split_csv",

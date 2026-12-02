@@ -1185,9 +1185,14 @@ MCUniverseGenerator::removeSolubleFraction(const bool rescale)
       this->simplifiedUniverse.xlinkTypes.size();
     const double scalingFactor = std::cbrt(static_cast<double>(newNrOfAtoms) /
                                            static_cast<double>(nAtomsTotal));
-    this->box = pylimer_tools::entities::Box(scalingFactor * this->box.getLx(),
-                                             scalingFactor * this->box.getLy(),
-                                             scalingFactor * this->box.getLz());
+    this->box.applyDeformationGradient(scalingFactor *
+                                       Eigen::Matrix3d::Identity());
+    this->distX =
+      std::uniform_real_distribution<double>(0.0, this->box.getLx());
+    this->distY =
+      std::uniform_real_distribution<double>(0.0, this->box.getLy());
+    this->distZ =
+      std::uniform_real_distribution<double>(0.0, this->box.getLz());
     for (size_t i = 0; i < this->simplifiedUniverse.xlinkTypes.size(); ++i) {
       this->simplifiedUniverse.xlinkX[i] *= scalingFactor;
       this->simplifiedUniverse.xlinkY[i] *= scalingFactor;
@@ -1202,7 +1207,6 @@ MCUniverseGenerator::getMEHPNetwork(
   const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements&
     entanglements,
   const pylimer_tools::sim::mehp::EntanglementMode entanglementMode,
-  const int crossLinkerType,
   const bool removeDanglingChains,
   const bool includeFreeChains) const
 {
@@ -1211,7 +1215,6 @@ MCUniverseGenerator::getMEHPNetwork(
       this->box,
       this->simplifiedUniverse,
       entanglements,
-      crossLinkerType,
       entanglements.strandIdx1.empty()
         ? pylimer_tools::sim::mehp::EntanglementMode::NONE
         : entanglementMode,
@@ -1286,15 +1289,10 @@ MCUniverseGenerator::getMEHPSimulator(
   const bool removeDanglingChains,
   const bool includeFreeChains) const
 {
-  const pylimer_tools::sim::mehp::MEHPNetwork net =
-    this->getMEHPNetwork(entanglements,
-                         entanglementMode,
-                         crossLinkerType,
-                         removeDanglingChains,
-                         includeFreeChains);
-  pylimer_tools::sim::mehp::MEHPSimulator sim(net, std::move(evaluator), is2D);
-  sim.validateNetwork();
-  return sim;
+  pylimer_tools::sim::mehp::MEHPNetwork net = this->getMEHPNetwork(
+    entanglements, entanglementMode, removeDanglingChains, includeFreeChains);
+  return pylimer_tools::sim::mehp::MEHPSimulator(
+    std::move(net), std::move(evaluator), is2D, crossLinkerType);
 }
 
 pylimer_tools::sim::mehp::MEHPSimulator
@@ -1334,7 +1332,7 @@ void
 MCUniverseGenerator::relaxCrosslinks()
 {
   pylimer_tools::sim::mehp::MEHPNetwork net = this->getMEHPNetwork(
-    {}, pylimer_tools::sim::mehp::EntanglementMode::NONE, 2, false, true);
+    {}, pylimer_tools::sim::mehp::EntanglementMode::NONE, false, true);
   net.assumeBoxLargeEnough = true;
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer(net);
   pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig config;
@@ -1578,12 +1576,20 @@ MCUniverseGenerator::addXlinkAtoms(const int nrOfAtomsToAdd,
 Eigen::VectorXd
 MCUniverseGenerator::generateRandomWhitePositions(const int nSamples)
 {
-  Eigen::VectorXd coordinates = Eigen::VectorXd(3 * nSamples);
+  Eigen::VectorXd coordinates = Eigen::VectorXd::Zero(3 * nSamples);
+  const bool useBoxFractional =
+    !this->box.isOrthogonal() || !this->box.getOrigin().isZero();
+  std::uniform_real_distribution<double> unitDist(0.0, 1.0);
 
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(nSamples); ++i) {
-    coordinates(3 * i) = this->distX(this->rng);
-    coordinates(3 * i + 1) = this->distY(this->rng);
-    coordinates(3 * i + 2) = this->distZ(this->rng);
+    if (useBoxFractional) {
+      coordinates.segment<3>(3 * i) = this->box.fromFractional(Eigen::Vector3d(
+        unitDist(this->rng), unitDist(this->rng), unitDist(this->rng)));
+    } else {
+      coordinates(3 * i) = this->distX(this->rng);
+      coordinates(3 * i + 1) = this->distY(this->rng);
+      coordinates(3 * i + 2) = this->distZ(this->rng);
+    }
   }
 
   return coordinates;
@@ -1592,30 +1598,43 @@ MCUniverseGenerator::generateRandomWhitePositions(const int nSamples)
 Eigen::VectorXd
 MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
 {
-  Eigen::VectorXd coordinates = Eigen::VectorXd(3 * nSamples);
+  Eigen::VectorXd coordinates = Eigen::VectorXd::Zero(3 * nSamples);
+  const bool useBoxFractional =
+    !this->box.isOrthogonal() || !this->box.getOrigin().isZero();
+  std::uniform_real_distribution<double> unitDist(0.0, 1.0);
+
+  auto drawSample = [&]() -> Eigen::Vector3d {
+    if (useBoxFractional) {
+      return this->box.fromFractional(Eigen::Vector3d(
+        unitDist(this->rng), unitDist(this->rng), unitDist(this->rng)));
+    }
+    return Eigen::Vector3d(
+      this->distX(this->rng), this->distY(this->rng), this->distZ(this->rng));
+  };
 
   // blue noise
   // inspiration:
   // https://github.com/Atrix256/RandomCode/blob/master/Mitchell/Source.cpp
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(nSamples); ++i) {
+    if (i == 0) {
+      coordinates.segment<3>(0) = drawSample();
+      continue;
+    }
+
     const size_t numCandidates =
       std::min<size_t>(static_cast<size_t>(i) + 1,
                        500); // decrease the multiplier to speed things up
-    double bestDistance = 0.0;
-    double bestCandidateX = 0.0;
-    double bestCandidateY = 0.0;
-    double bestCandidateZ = 0.0;
+    double bestDistance = -1.0;
+    Eigen::Vector3d bestCandidate = Eigen::Vector3d::Zero();
 
     for (size_t j = 0; j < numCandidates; ++j) {
-      const double x = this->distX(this->rng);
-      const double y = this->distY(this->rng);
-      const double z = this->distZ(this->rng);
+      const Eigen::Vector3d candidate = drawSample();
 
       double minDistance = std::numeric_limits<double>::max();
-      for (Eigen::Index k = 0; k < static_cast<Eigen::Index>(nSamples); ++k) {
-        const double dist = this->getDistance(x,
-                                              y,
-                                              z,
+      for (Eigen::Index k = 0; k < i; ++k) {
+        const double dist = this->getDistance(candidate[0],
+                                              candidate[1],
+                                              candidate[2],
                                               coordinates(3 * k),
                                               coordinates(3 * k + 1),
                                               coordinates(3 * k + 2));
@@ -1626,16 +1645,11 @@ MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
 
       if (minDistance > bestDistance) {
         bestDistance = minDistance;
-
-        bestCandidateX = x;
-        bestCandidateY = y;
-        bestCandidateZ = z;
+        bestCandidate = candidate;
       }
     }
 
-    coordinates(3 * i) = bestCandidateX;
-    coordinates(3 * i + 1) = bestCandidateY;
-    coordinates(3 * i + 2) = bestCandidateZ;
+    coordinates.segment<3>(3 * i) = bestCandidate;
   }
 
   return coordinates;

@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 
+import pickle
 import unittest
 
 import numpy as np
 import pandas as pd
 
-from pylimer_tools_cpp import Box, Universe
+from pylimer_tools_cpp import Box, ShearPlane, Universe
 
 
 class TestEntityCalculations(unittest.TestCase):
@@ -153,6 +154,57 @@ class TestEntityCalculations(unittest.TestCase):
             self.assertEqual(
                 0.0, np.mean(universe.get_molecules(-1)[0].compute_bond_lengths())
             )
+
+    def test_triclinic_box_pickle_and_universe_operations(self) -> None:
+        b_ortho = Box(10.0, 10.0, 10.0)
+        b_tri = Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 2.5, -1.5, 1.0)
+        F_rot = np.array([[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]])
+        b_gen = b_tri.deformed_by(F_rot)
+
+        for box in (
+            b_ortho,
+            b_ortho.with_simple_shear(1.2, ShearPlane.XY),
+            b_tri,
+            b_gen,
+        ):
+            rt = pickle.loads(pickle.dumps(box))
+            self.assertEqual(rt, box)
+            self.assertAlmostEqual(rt.get_volume(), box.get_volume(), places=10)
+
+        u = Universe(b_ortho)
+        u.add_atoms(
+            [1, 2],
+            [1, 1],
+            [1.0, 9.0],
+            [2.0, 8.0],
+            [3.0, 3.0],
+            [0, 0],
+            [0, 0],
+            [0, 0],
+        )
+        u.add_bonds([1], [2])
+        u.set_box(b_gen, True)
+        self.assertEqual(u.get_box(), b_gen)
+        vec = u.get_atom(1).compute_vector_to(u.get_atom(2), b_gen)
+        np.testing.assert_allclose(
+            [
+                u.compute_dxs([1], [2])[0],
+                u.compute_dys([1], [2])[0],
+                u.compute_dzs([1], [2])[0],
+            ],
+            vec,
+            atol=1e-12,
+        )
+        self.assertFalse(u.has_infinite_strand(2, 5))
+        self.assertFalse(b_gen.is_valid_offset([float("nan"), 0.0, 0.0]))
+        self.assertFalse(b_gen.is_valid_offset([float("inf"), 0.0, 0.0]))
+
+        u_scale = Universe(10.0, 10.0, 10.0)
+        u_scale.add_atoms([1], [1], [2.0], [3.0], [4.0], [0], [0], [0])
+        u_scale.set_box_lengths(20.0, 30.0, 40.0, True)
+        np.testing.assert_allclose(
+            u_scale.get_atom(1).get_coordinates(), [4.0, 9.0, 16.0], atol=1e-12
+        )
 
 
 if __name__ == "__main__":

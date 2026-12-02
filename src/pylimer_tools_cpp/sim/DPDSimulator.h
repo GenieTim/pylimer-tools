@@ -146,6 +146,8 @@ namespace dpd {
     // persistent OpenMP scratch buffers (not serialized)
     std::vector<Eigen::VectorXd> threadLocalForces;
     std::vector<Eigen::ArrayXi> threadLocalNeighbors;
+    std::vector<Eigen::Matrix3Xd> threadLocalPairDistances;
+    std::vector<Eigen::ArrayXd> threadLocalPairDistancesSq;
 
   public:
     /**
@@ -1062,7 +1064,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 7);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 8);
 #endif
 
 #endif

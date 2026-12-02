@@ -1,3 +1,4 @@
+import copy
 import gc
 import math
 import os
@@ -8,7 +9,10 @@ import tempfile
 import numpy as np
 
 from pylimer_tools_cpp import (
+    Axis,
     Box,
+    ComputedDoubleValues,
+    ComputedIntValues,
     CrosslinkerUniverse,
     EntanglementFilteringMode,
     EntanglementMode,
@@ -28,6 +32,7 @@ from pylimer_tools_cpp import (
     NLoptAlgorithm,
     NonGaussianSpringForceEvaluator,
     NonlinearOptimizationSolver,
+    OutputConfiguration,
     SLESolver,
     SlipLinkRelaxationSolver,
     SlipMode,
@@ -128,6 +133,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         for net in (net_none, net_merged, net_spring, net_rand):
             net.validate()
             self.assertEqual(len(net.L), 3)
+            self.assertEqual(len(net.box_halfs), 3)
             self.assertGreater(net.vol, 0.0)
             self.assertEqual(len(net.coordinates), 3 * net.nr_of_links)
             self.assertEqual(len(net.spring_contour_length), net.nr_of_springs)
@@ -143,11 +149,29 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             self.assertEqual(len(net.old_atom_types), net.nr_of_links)
             self.assertIsInstance(net.assume_box_large_enough, bool)
             self.assertIsInstance(net.assume_complete, bool)
-            self.assertIsInstance(net.remove_primary_loops, bool)
+            self.assertFalse(hasattr(net, "remove_primary_loops"))
             self.assertGreaterEqual(net.mean_spring_contour_length, 0.0)
             self.assertGreaterEqual(net.mean_strand_contour_length, 0.0)
             self.assertGreaterEqual(net.default_bond_length, 0.0)
             self.assertGreater(net.default_r02, 0.0)
+
+        with self.assertRaises(AttributeError):
+            net_none.L = [1.0, 1.0, 1.0]  # type: ignore[misc]
+        with self.assertRaises(AttributeError):
+            net_none.box_halfs = [0.5, 0.5, 0.5]  # type: ignore[misc]
+        with self.assertRaises(AttributeError):
+            net_none.vol = 1.0  # type: ignore[misc]
+        u_zero = np.zeros(3 * net_none.nr_of_links)
+        self.assertEqual(
+            len(net_none.find_active_strands_in_dir(u_zero, Axis.X)),
+            net_none.nr_of_strands,
+        )
+        self.assertEqual(
+            len(net_none.get_gamma_factors_in_dir(u_zero, 1.0, Axis.X)),
+            net_none.nr_of_springs,
+        )
+        if net_none.nr_of_links > 0:
+            self.assertIsInstance(net_none.get_spring_indices_of_link(0), list)
 
         self.assertEqual(net_none.nr_of_links, net_none.nr_of_nodes)
         self.assertFalse(np.any(net_none.link_is_entanglement))
@@ -296,7 +320,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         self.assertAlmostEqual(sim.get_default_r0_square(), 1.44)
         sim.config_assume_box_large_enough(False)
         sim.config_assume_network_is_complete(False)
-        sim.config_remove_primary_loops(False)
+        self.assertFalse(hasattr(sim, "config_remove_primary_loops"))
         self.assertFalse(sim.get_is_2d())
 
         sim.deform_to(Box(22.0, 20.0, 20.0))
@@ -323,7 +347,9 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         self.assertGreater(sim.get_gamma(), 0.0)
         self.assertGreater(sim.get_gamma_factor(), 0.0)
         self.assertEqual(len(sim.get_gamma_factors()), sim.get_nr_of_springs())
-        self.assertEqual(len(sim.get_gamma_factors_in_dir(0)), sim.get_nr_of_springs())
+        self.assertEqual(
+            len(sim.get_gamma_factors_in_dir(Axis.X)), sim.get_nr_of_springs()
+        )
         self.assertEqual(len(sim.get_coordinates()), 3 * sim.get_nr_of_links())
         self.assertEqual(len(sim.get_spring_vectors()), 3 * sim.get_nr_of_springs())
         self.assertEqual(len(sim.get_spring_lengths()), sim.get_nr_of_springs())
@@ -438,7 +464,14 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             "parity_seed",
             filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
         )
-        base_net = gen.get_mehp_network(es, EntanglementMode.MERGED_LINKS)
+        base_net = gen.get_mehp_network(
+            es,
+            EntanglementMode.MERGED_LINKS,
+            remove_dangling_chains=False,
+            include_free_chains=True,
+        )
+        with self.assertRaises(TypeError):
+            gen.get_mehp_network(crosslinker_type=2)  # type: ignore[call-arg]
         deformed_box = Box(22.0, 19.0, 19.5)
 
         sim_linear = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), False)
@@ -974,3 +1007,228 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
                 ev.evaluate_spring_stiffness(bad_vec, n_c)
             with self.assertRaises(ValueError):
                 ev.evaluate_stress_contribution(bad_vec, 0, 1, n_c)
+
+    def test_triclinic_deformation_and_frame_objectivity(self) -> None:
+        """Verify MEHPSimulator under simple shear and general triclinic deformation."""
+        sim_eq = MEHPSimulator(self.saturatedTestUniverse)
+        sim_eq.run(MEHPLinearSolverConfig())
+        vol = self.saturatedTestUniverse.get_volume()
+        g_eq = float(np.sum(sim_eq.get_gamma_factors(1.0))) / vol
+        stress_eq = np.asarray(sim_eq.get_stress_tensor(), dtype=float)
+        self.assertAlmostEqual(float(np.trace(stress_eq)), g_eq, places=8)
+
+        F = np.array(
+            [
+                [1.12, 0.30, -0.15],
+                [0.05, 0.94, 0.22],
+                [-0.08, 0.10, 1.0],
+            ],
+            dtype=float,
+        )
+        F /= np.linalg.det(F) ** (1.0 / 3.0)
+        tri_box = self.saturatedTestUniverse.get_box().deformed_by(F)
+        sim_tri = copy.copy(sim_eq)
+        sim_tri.deform_to(tri_box)
+        sim_tri.run(MEHPLinearSolverConfig())
+        stress_tri = np.asarray(sim_tri.get_stress_tensor(), dtype=float)
+        expected = (F @ stress_eq @ F.T) / np.linalg.det(F)
+        np.testing.assert_allclose(stress_tri, expected, rtol=1e-6, atol=1e-9)
+
+        theta = 0.6
+        Q = np.array(
+            [
+                [np.cos(theta), -np.sin(theta), 0.0],
+                [np.sin(theta), np.cos(theta), 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            dtype=float,
+        )
+        rot_box = self.saturatedTestUniverse.get_box().deformed_by(Q @ F)
+        sim_rot = copy.copy(sim_eq)
+        sim_rot.deform_to(rot_box)
+        sim_rot.run(MEHPLinearSolverConfig())
+        stress_rot = np.asarray(sim_rot.get_stress_tensor(), dtype=float)
+        np.testing.assert_allclose(stress_rot, Q @ stress_tri @ Q.T, atol=1e-9)
+
+    def test_outputs_simplification_2d_gamma_and_custom_stress(self) -> None:
+        """Test step/average outputs, simplification, 2D invariants, get_gamma, and custom evaluator stress."""
+        cu = CrosslinkerUniverse()
+        cu.xlink_types = [2, 2]
+        cu.xlink_x = [1.0, 6.0]
+        cu.xlink_y = [5.0, 5.0]
+        cu.xlink_z = [5.0, 5.0]
+        cu.strand_from = [0, 0, 0]
+        cu.strand_to = [1, 1, 1]
+        cu.beads_in_strand = [19, 19, 19]
+        box = Box(10.0, 10.0, 10.0)
+
+        ent = StrandPairEntanglements()
+        ent.strand_idx_1 = [0]
+        ent.strand_idx_2 = [1]
+        ent.alpha_1 = [0.02]
+        ent.alpha_2 = [0.5]
+        ent.x = np.array([3.5])
+        ent.y = np.array([5.0])
+        ent.z = np.array([5.0])
+
+        # OutputSupportingSimulation bindings & sequential multi-solver runs
+        sim_seq = MEHPSimulator(box, cu, ent)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            step_path = os.path.join(tmpdir, "step_out.txt")
+            avg_path = os.path.join(tmpdir, "avg_out.txt")
+
+            oc_step = OutputConfiguration()
+            oc_step.int_values = [ComputedIntValues.STEP]
+            oc_step.double_values = [
+                ComputedDoubleValues.TIME,
+                ComputedDoubleValues.PRESSURE,
+                ComputedDoubleValues.STRESS_XX,
+            ]
+            oc_step.filename = step_path
+            oc_step.output_every = 1
+
+            oc_avg = OutputConfiguration()
+            oc_avg.int_values = [ComputedIntValues.STEP]
+            oc_avg.double_values = [ComputedDoubleValues.PRESSURE]
+            oc_avg.filename = avg_path
+            oc_avg.output_every = 1
+            oc_avg.use_every = 1
+
+            sim_seq.config_step_output([oc_step])
+            sim_seq.config_average_output([oc_avg])
+            self.assertTrue(sim_seq.has_outputs())
+
+            sl_cfg = MEHPSlipLinkSolverConfig()
+            sl_cfg.slip_mode = SlipMode.SLIDING
+            sl_cfg.one_over_spring_partition_upper_limit = 1.5
+            sl_cfg.max_nr_of_steps = 20
+            res_sl = sim_seq.run(sl_cfg)
+            self.assertAlmostEqual(
+                res_sl.one_over_spring_partition_upper_limit_used, 1.5
+            )
+
+            # Subsequent linear run must reset partition upper limit used to -1.0
+            res_lin = sim_seq.run(MEHPLinearSolverConfig())
+            self.assertAlmostEqual(
+                res_lin.one_over_spring_partition_upper_limit_used, -1.0
+            )
+            self.assertAlmostEqual(
+                sim_seq.get_last_solve_result().one_over_spring_partition_upper_limit_used,
+                -1.0,
+            )
+
+            self.assertTrue(os.path.exists(step_path))
+            self.assertTrue(os.path.exists(avg_path))
+            with open(step_path, "r", encoding="utf-8") as f:
+                step_lines = f.read().strip().splitlines()
+            self.assertGreaterEqual(len(step_lines), 2)
+            self.assertIn("Pressure", step_lines[0])
+
+        # Custom Python evaluate_stress_tensor must NOT be bypassed after clamped slip-link solve
+        class CustomStressEvaluator(MEHPForceEvaluator):
+            def __init__(self) -> None:
+                super().__init__()
+                self.stress_calls = 0
+
+            def is_linear(self) -> bool:
+                return True
+
+            def get_kappa(self) -> float:
+                return 1.0
+
+            def evaluate_spring_energy(
+                self, spring_vec: np.ndarray, contour_length: float
+            ) -> float:
+                return 0.5 * float(np.dot(spring_vec, spring_vec)) / contour_length
+
+            def evaluate_spring_force(
+                self, spring_vec: np.ndarray, contour_length: float
+            ) -> np.ndarray:
+                return np.asarray(spring_vec, dtype=float) / contour_length
+
+            def evaluate_stress_tensor(
+                self,
+                net: MEHPNetwork,
+                spring_vectors: np.ndarray,
+                volume: float,
+                is_2d: bool,
+            ) -> np.ndarray:
+                self.stress_calls += 1
+                return np.eye(3) * 42.0
+
+        sim_custom = MEHPSimulator(box, cu, ent)
+        sl_cfg_custom = MEHPSlipLinkSolverConfig()
+        sl_cfg_custom.slip_mode = SlipMode.SLIDING
+        sl_cfg_custom.one_over_spring_partition_upper_limit = 1.5
+        sl_cfg_custom.max_nr_of_steps = 10
+        sim_custom.run(sl_cfg_custom)
+        self.assertGreater(
+            sim_custom.get_last_solve_result().one_over_spring_partition_upper_limit_used,
+            0.0,
+        )
+        custom_eval = CustomStressEvaluator()
+        sim_custom.set_force_evaluator(custom_eval)
+        custom_stress = np.asarray(sim_custom.get_stress_tensor(), dtype=float)
+        self.assertEqual(custom_eval.stress_calls, 1)
+        np.testing.assert_allclose(custom_stress, np.eye(3) * 42.0)
+        self.assertAlmostEqual(sim_custom.get_pressure(), 42.0)
+
+        # simplify_network and unlink_bifunctional_links
+        sim_simp = MEHPSimulator(box, cu, ent)
+        n_links_before = sim_simp.get_nr_of_links()
+        unlinked = sim_simp.unlink_bifunctional_links(entanglements_only=True)
+        self.assertGreaterEqual(unlinked, 0)
+        self.assertLessEqual(sim_simp.get_nr_of_links(), n_links_before)
+
+        sim_simp2 = MEHPSimulator(self.saturatedTestUniverse)
+        sim_simp2.run()
+        simplified = sim_simp2.simplify_network(
+            StructureSimplificationMode.INACTIVE_THEN_X2F, tolerance=1e-6
+        )
+        self.assertGreaterEqual(simplified, 0)
+        sim_simp2.validate_network()
+
+        # get_gamma() respects config_mean_bond_length
+        sim_gamma = MEHPSimulator(box, cu)
+        g_unit = sim_gamma.get_gamma_factor(1.0)
+        sim_gamma.config_mean_bond_length(2.0)
+        self.assertAlmostEqual(sim_gamma.get_gamma(), 0.25 * g_unit, places=10)
+        self.assertAlmostEqual(
+            sim_gamma.get_gamma(), sim_gamma.get_gamma_factor(-1.0), places=10
+        )
+
+        # 2D invariant preserved in add_slip_links and deform_to
+        sim_2d = MEHPSimulator(box, cu, is_2d=True)
+        added = sim_2d.add_slip_links(
+            [0], [1], np.array([3.5]), np.array([5.0]), np.array([4.25])
+        )
+        self.assertEqual(added, 1)
+        np.testing.assert_allclose(
+            sim_2d.get_initial_coordinates()[2::3], 0.0, atol=1e-15
+        )
+        np.testing.assert_allclose(
+            sim_2d.get_current_displacements()[2::3], 0.0, atol=1e-15
+        )
+        sim_2d.deform_to(
+            box.deformed_by(
+                np.array([[1.1, 0.0, 0.2], [0.0, 1.0, 0.1], [0.0, 0.0, 1.2]])
+            )
+        )
+        np.testing.assert_allclose(
+            sim_2d.get_initial_coordinates()[2::3], 0.0, atol=1e-15
+        )
+        np.testing.assert_allclose(
+            sim_2d.get_current_displacements()[2::3], 0.0, atol=1e-15
+        )
+
+        # Validation rejects invalid bond lengths and NaN displacements, and Axis is required
+        with self.assertRaises(ValueError):
+            sim_gamma.config_mean_bond_length(0.0)
+        with self.assertRaises(ValueError):
+            sim_gamma.config_mean_squared_bond_length(-1.0)
+        bad_u = np.array(sim_gamma.get_current_displacements(), copy=True)
+        bad_u[0] = float("nan")
+        with self.assertRaises(ValueError):
+            sim_gamma.set_current_displacements(bad_u)
+        with self.assertRaises(TypeError):
+            sim_gamma.get_gamma_factors_in_dir(0)  # type: ignore[arg-type]

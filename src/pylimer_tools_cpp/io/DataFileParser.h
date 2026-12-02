@@ -1,6 +1,7 @@
 #ifndef DATA_FILE_PARSER_H
 #define DATA_FILE_PARSER_H
 
+#include "../entities/Box.h"
 #include "../utils/LammpsAtomStyle.h"
 #include <algorithm>
 #include <fstream>
@@ -14,60 +15,6 @@
 #include <vector>
 
 namespace pylimer_tools::utils {
-
-#define DATA_ATOM_FIELD_TYPES                                                  \
-  X(ATOM_ID, nullptr)                                                          \
-  X(MOLECULE_ID, nullptr)                                                      \
-  X(ATOM_TYPE, nullptr)                                                        \
-  X(X, nullptr)                                                                \
-  X(Y, nullptr)                                                                \
-  X(Z, nullptr)                                                                \
-  X(NX, nullptr)                                                               \
-  X(NY, nullptr)                                                               \
-  X(NZ, nullptr)                                                               \
-  X(ATOM_CHARGE, "charge")                                                     \
-  X(MASS, "mass")                                                              \
-  X(DENSITY, "density")                                                        \
-  X(VOLUME, "volume")                                                          \
-  X(DIAMETER, "diameter")                                                      \
-  X(MUX, "mux")                                                                \
-  X(MUY, "muy")                                                                \
-  X(MUZ, "muz")                                                                \
-  X(THETA, "theta")                                                            \
-  X(RHO, "rho")                                                                \
-  X(EDPD_TEMP, "edpd_temp")                                                    \
-  X(EDPD_CV, "edpd_cv")                                                        \
-  X(ESPH, "esph")                                                              \
-  X(CV, "cv")                                                                  \
-  X(ENERGY, "energy")                                                          \
-  X(BODYFLAG, "bodyflag")                                                      \
-  X(ELLIPSOIDFLAG, "ellipsoidflag")                                            \
-  X(LINEFLAG, "lineflag")                                                      \
-  X(TRIANGLEFLAG, "triangleflag")                                              \
-  X(STATUS, "status")                                                          \
-  X(KRADIUS, "kradius")                                                        \
-  X(CRADIUS, "cradius")                                                        \
-  X(ERADIUS, "eradius")                                                        \
-  X(X0, "x0")                                                                  \
-  X(Y0, "y0")                                                                  \
-  X(Z0, "z0")                                                                  \
-  X(SPX, "spx")                                                                \
-  X(SPY, "spy")                                                                \
-  X(SPZ, "spz")                                                                \
-  X(SP, "sp")                                                                  \
-  X(ESPIN, "espin")                                                            \
-  X(AREA, "area")                                                              \
-  X(ED, "ed")                                                                  \
-  X(EM, "em")                                                                  \
-  X(EPSILON, "epsilon")                                                        \
-  X(CURVATURE, "curvature")                                                    \
-  X(TEMPLATE_INDEX, "template_index")                                          \
-  X(TEMPLATE_ATOM, "template_atom")                                            \
-  X(ETAG, "etag")                                                              \
-  X(CS_RE, "cs_re")                                                            \
-  X(CS_IM, "cs_im")                                                            \
-  X(CC1, "cc1")                                                                \
-  X(CC2, "cc2")
 
 /**
  * @brief Parser for LAMMPS `write_data` / `read_data` structure files.
@@ -335,53 +282,36 @@ public:
   /// @brief Get the box length along z (`zhi - zlo`).
   [[nodiscard]] double getLz() const { return this->zHi - this->zLo; }
 
-private:
-  // Atom style parsing descriptors
-  struct AtomFieldDescriptor
+  /// @brief Get the triclinic `xy` tilt factor.
+  [[nodiscard]] double getTiltXY() const { return this->xy; }
+
+  /// @brief Get the triclinic `xz` tilt factor.
+  [[nodiscard]] double getTiltXZ() const { return this->xz; }
+
+  /// @brief Get the triclinic `yz` tilt factor.
+  [[nodiscard]] double getTiltYZ() const { return this->yz; }
+
+  /// @brief Check whether any triclinic tilt factor is non-zero.
+  [[nodiscard]] bool isTriclinic() const
   {
-    enum class FieldType
-    {
-#define X(name, key) name,
-      DATA_ATOM_FIELD_TYPES
-#undef X
-    };
+    return this->xy != 0.0 || this->xz != 0.0 || this->yz != 0.0;
+  }
 
-    static const char* getExtraFieldKey(const FieldType fieldType)
-    {
-      switch (fieldType) {
-#define X(name, key)                                                           \
-  case FieldType::name:                                                        \
-    return key;
-        DATA_ATOM_FIELD_TYPES
-#undef X
-        default:
-          throw std::invalid_argument(
-            "Unknown field type in AtomFieldDescriptor: " +
-            std::to_string(static_cast<int>(fieldType)));
-      }
-    }
-#undef DATA_ATOM_FIELD_TYPES
+  /// @brief Construct a Box matching the parsed orthogonal or triclinic bounds.
+  [[nodiscard]] pylimer_tools::entities::Box getBox() const
+  {
+    return pylimer_tools::entities::Box(this->xLo,
+                                        this->xHi,
+                                        this->yLo,
+                                        this->yHi,
+                                        this->zLo,
+                                        this->zHi,
+                                        this->xy,
+                                        this->xz,
+                                        this->yz);
+  }
 
-    std::vector<FieldType> fields;
-    bool hasMoleculeId = false;
-
-    AtomFieldDescriptor(std::initializer_list<FieldType> fieldList)
-      : fields(fieldList)
-      , hasMoleculeId(std::find(fields.begin(),
-                                fields.end(),
-                                FieldType::MOLECULE_ID) != fields.end())
-    {
-    }
-
-    explicit AtomFieldDescriptor(std::vector<FieldType> fieldList)
-      : fields(std::move(fieldList))
-      , hasMoleculeId(std::find(fields.begin(),
-                                fields.end(),
-                                FieldType::MOLECULE_ID) != fields.end())
-    {
-    }
-  };
-
+private:
   void reset();
   void readNs(std::string_view line);
   void readMass(std::string_view line);
@@ -389,10 +319,6 @@ private:
   void readAtomsSection(std::ifstream& file,
                         const std::vector<AtomStyle>& atomStyles,
                         int tdpdSpeciesCount = 2);
-
-  static const AtomFieldDescriptor& getAtomStyleDescriptor(AtomStyle style);
-  static AtomFieldDescriptor buildHybridAtomStyleDescriptor(
-    const std::vector<AtomStyle>& subStyles);
 
   // bonds, angles, etc.
   template<typename ParseFn>
@@ -440,6 +366,9 @@ private:
   double yHi = 0;
   double zLo = 0;
   double zHi = 0;
+  double xy = 0;
+  double xz = 0;
+  double yz = 0;
 
   // actual dimensional values
   std::map<int, double> masses;
