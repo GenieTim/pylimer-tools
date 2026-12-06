@@ -1,4 +1,5 @@
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
+#include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/utils/RandomWalker.h"
 #include <catch2/catch_test_macros.hpp>
@@ -663,5 +664,491 @@ TEST_CASE("randomlyFindEntanglementsV2 works in fast test",
       universe.getAtom(pair.first)
         .distanceTo(universe.getAtom(pair.second), universe.getBox());
     CHECK(dist <= upperCutoff);
+  }
+}
+
+namespace {
+pe::Universe
+buildLoopTestUniverse(
+  const pe::Box& box,
+  const std::vector<std::tuple<int, double, double, double>>& atoms,
+  const std::vector<std::pair<long int, long int>>& bonds)
+{
+  pe::Universe u(box);
+  const size_t n = atoms.size();
+  std::vector<long int> ids;
+  std::vector<int> types;
+  std::vector<double> xs;
+  std::vector<double> ys;
+  std::vector<double> zs;
+  std::vector<int> zeros(n, 0);
+  ids.reserve(n);
+  types.reserve(n);
+  xs.reserve(n);
+  ys.reserve(n);
+  zs.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    ids.push_back(static_cast<long int>(i + 1));
+    types.push_back(std::get<0>(atoms[i]));
+    xs.push_back(std::get<1>(atoms[i]));
+    ys.push_back(std::get<2>(atoms[i]));
+    zs.push_back(std::get<3>(atoms[i]));
+  }
+  u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  std::vector<long int> fromIds;
+  std::vector<long int> toIds;
+  fromIds.reserve(bonds.size());
+  toIds.reserve(bonds.size());
+  for (const std::pair<long int, long int>& b : bonds) {
+    fromIds.push_back(b.first);
+    toIds.push_back(b.second);
+  }
+  u.addBonds(fromIds, toIds);
+  return u;
+}
+
+void
+addClosedPolygonLoop(
+  std::vector<std::tuple<int, double, double, double>>& atoms,
+  std::vector<std::pair<long int, long int>>& bonds,
+  const int firstAtomType,
+  const std::vector<Eigen::Vector3d>& pts)
+{
+  const long int baseId = static_cast<long int>(atoms.size() + 1);
+  for (size_t i = 0; i < pts.size(); ++i) {
+    const int t = (i == 0) ? firstAtomType : 1;
+    atoms.emplace_back(t, pts[i].x(), pts[i].y(), pts[i].z());
+    const long int curId = baseId + static_cast<long int>(i);
+    const long int nextId =
+      baseId + static_cast<long int>((i + 1) % pts.size());
+    bonds.emplace_back(curId, nextId);
+  }
+}
+} // namespace
+
+TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
+          "[analysis][EntanglementDetector][LoopEntanglements]")
+{
+  SECTION("Validation throws and LoopCycleMode string conversion")
+  {
+    const pe::Universe emptyU(10.0, 10.0, 10.0);
+    CHECK_THROWS_AS(pt::detectLoopEntanglements(emptyU, 2, 0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pt::detectLoopEntanglements(emptyU, 2, 4, 0.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pt::detectLoopEntanglements(
+                      emptyU, 2, 4, std::numeric_limits<double>::quiet_NaN()),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pt::detectLoopEntanglements(emptyU, 2, 4, -1.0, -0.5),
+                    std::invalid_argument);
+
+    CHECK(pt::parseLoopCycleMode("minimum_cycle_basis") ==
+          pt::LoopCycleMode::MINIMUM_CYCLE_BASIS);
+    CHECK(pt::parseLoopCycleMode("MCB") ==
+          pt::LoopCycleMode::MINIMUM_CYCLE_BASIS);
+    CHECK(pt::parseLoopCycleMode("minimal_per_strand") ==
+          pt::LoopCycleMode::MINIMAL_PER_STRAND);
+    CHECK(pt::parseLoopCycleMode("per_strand") ==
+          pt::LoopCycleMode::MINIMAL_PER_STRAND);
+    CHECK_THROWS_AS(pt::parseLoopCycleMode("unknown"), std::invalid_argument);
+    CHECK(pt::to_string(pt::LoopCycleMode::MINIMUM_CYCLE_BASIS) ==
+          "minimum_cycle_basis");
+    CHECK(pt::to_string(pt::LoopCycleMode::MINIMAL_PER_STRAND) ==
+          "minimal_per_strand");
+  }
+
+  SECTION("Empty, crosslinker-only, dangling, and free linear chains give 0")
+  {
+    const pe::Universe emptyU(10.0, 10.0, 10.0);
+    const pt::LoopEntanglementResult rEmpty =
+      pt::detectLoopEntanglements(emptyU);
+    CHECK(rEmpty.size() == 0);
+    CHECK(rEmpty.nrOfCycles == 0);
+
+    // Dangling star + free linear chain (no cycles at all)
+    const pe::Universe treeU = buildLoopTestUniverse(
+      pe::Box(20.0, 20.0, 20.0),
+      { { 2, 5.0, 5.0, 5.0 },
+        { 1, 6.0, 5.0, 5.0 },
+        { 1, 7.0, 5.0, 5.0 },
+        { 1, 5.0, 6.0, 5.0 },
+        { 1, 10.0, 10.0, 10.0 },
+        { 1, 11.0, 10.0, 10.0 },
+        { 1, 12.0, 10.0, 10.0 } },
+      { { 1, 2 }, { 2, 3 }, { 1, 4 }, { 5, 6 }, { 6, 7 } });
+    const pt::LoopEntanglementResult rTree = pt::detectLoopEntanglements(treeU);
+    CHECK(rTree.size() == 0);
+    CHECK(rTree.nrOfCycles == 0);
+  }
+
+  SECTION("Hopf-linked primary loops are detected cleanly")
+  {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Loop A in z = 10 plane: crosslinker at (8,10,10)
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(8.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 8.0, 10.0),
+                           Eigen::Vector3d(12.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 12.0, 10.0) });
+    // Loop B in y = 10 plane linked through Loop A at x = 10
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(14.0, 10.0, 10.0),
+                           Eigen::Vector3d(12.0, 10.0, 12.0),
+                           Eigen::Vector3d(10.0, 10.0, 12.0),
+                           Eigen::Vector3d(10.0, 10.0, 8.0),
+                           Eigen::Vector3d(12.0, 10.0, 8.0) });
+    const pe::Universe u =
+      buildLoopTestUniverse(pe::Box(25.0, 25.0, 25.0), atoms, bonds);
+
+    const pt::LoopEntanglementResult res = pt::detectLoopEntanglements(u, 2, 6);
+    CHECK(res.nrOfCycles == 2);
+    CHECK(res.nrOfLinkedCyclePairs == 1);
+    REQUIRE(res.size() == 1);
+    CHECK(std::abs(res.linkingNumbers[0]) == 1);
+    const std::pair<size_t, size_t> pair =
+      res.atomPairEntanglements.pairsOfAtoms[0];
+    CHECK(pair.first != pair.second);
+    // Must pick interior degree-2 beads, not the crosslinkers (1 and 5)
+    CHECK(pair.first != 1);
+    CHECK(pair.first != 5);
+    CHECK(pair.second != 1);
+    CHECK(pair.second != 5);
+    const size_t v1 =
+      static_cast<size_t>(u.getIdxByAtomId(static_cast<long int>(pair.first)));
+    const size_t v2 =
+      static_cast<size_t>(u.getIdxByAtomId(static_cast<long int>(pair.second)));
+    CHECK(res.atomPairEntanglements.pairOfAtom[v1] == 0);
+    CHECK(res.atomPairEntanglements.pairOfAtom[v2] == 0);
+  }
+
+  SECTION("Reverse-wrapped poke with zero net linking number yields 0")
+  {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Loop A in z = 10 plane centered at (10, 10, 10)
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(7.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 7.0, 10.0),
+                           Eigen::Vector3d(13.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 13.0, 10.0) });
+    // Loop B passes through z = 10 twice inside Loop A (once upward at x=9.5,
+    // once downward at x=10.5), closing strictly inside the z > 10 halfspace
+    // below -> net Lk = 0
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(10.0, 10.0, 14.0),
+                           Eigen::Vector3d(10.5, 10.0, 11.5),
+                           Eigen::Vector3d(10.5, 10.0, 8.5),
+                           Eigen::Vector3d(9.5, 10.0, 8.5),
+                           Eigen::Vector3d(9.5, 10.0, 11.5) });
+    const pe::Universe u =
+      buildLoopTestUniverse(pe::Box(25.0, 25.0, 25.0), atoms, bonds);
+
+    const pt::LoopEntanglementResult res = pt::detectLoopEntanglements(u, 2, 6);
+    CHECK(res.nrOfCycles == 2);
+    CHECK(res.nrOfUnsignedIntersections >= 2);
+    CHECK(res.nrOfLinkedCyclePairs == 0);
+    CHECK(res.size() == 0);
+  }
+
+  SECTION("Double-wound (2,4) torus link yields |Lk| = 2 and two distinct "
+          "entanglement pairs")
+  {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Loop A in z = 12 plane, centered at (12, 12, 12), radius 3.5
+    std::vector<Eigen::Vector3d> ptsA;
+    for (int k = 0; k < 8; ++k) {
+      const double ang = 2.0 * M_PI * static_cast<double>(k) / 8.0;
+      ptsA.emplace_back(
+        12.0 + 3.5 * std::cos(ang), 12.0 + 3.5 * std::sin(ang), 12.0);
+    }
+    addClosedPolygonLoop(atoms, bonds, 2, ptsA);
+
+    // Loop B winds twice around Loop A torus cross-section (major R=3.5, minor
+    // r=1.5)
+    std::vector<Eigen::Vector3d> ptsB;
+    const int nB = 24;
+    for (int k = 0; k < nB; ++k) {
+      const double t = 2.0 * M_PI * static_cast<double>(k) /
+                       static_cast<double>(nB); // 1 toroidal turn
+      const double p = 2.0 * t;                 // 2 poloidal turns -> Lk = +-2
+      const double r = 3.5 + 1.5 * std::cos(p);
+      ptsB.emplace_back(12.0 + r * std::cos(t),
+                        12.0 + r * std::sin(t),
+                        12.0 + 1.5 * std::sin(p));
+    }
+    addClosedPolygonLoop(atoms, bonds, 2, ptsB);
+
+    const pe::Universe u =
+      buildLoopTestUniverse(pe::Box(25.0, 25.0, 25.0), atoms, bonds);
+    const pt::LoopEntanglementResult res = pt::detectLoopEntanglements(u, 2, 6);
+    CHECK(res.nrOfCycles == 2);
+    CHECK(res.nrOfLinkedCyclePairs == 1);
+    REQUIRE(res.size() == 2);
+    CHECK(std::abs(res.linkingNumbers[0]) == 2);
+    CHECK(std::abs(res.linkingNumbers[1]) == 2);
+    std::set<size_t> usedAtoms;
+    for (const std::pair<size_t, size_t>& p :
+         res.atomPairEntanglements.pairsOfAtoms) {
+      usedAtoms.insert(p.first);
+      usedAtoms.insert(p.second);
+    }
+    CHECK(usedAtoms.size() == 4);
+  }
+
+  SECTION("Multi-cycle duplicate suppression across shared strand crossings")
+  {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Two crosslinkers c1=(10, 10, 12) [id 1], c2=(14, 10, 12) [id 2]
+    // joined by 3 parallel 2-bead strands forming 3 distinct 2-cycles!
+    // Strand 0 passes along y=10 (top/middle arc); strands 1 and 2 bow toward
+    // -y and +y in z=12 so Strand 0 + Strand 1 and Strand 0 + Strand 2 BOTH
+    // enclose x=12, y=10, z=12.
+    atoms.emplace_back(2, 10.0, 10.0, 12.0); // id 1 (c1)
+    atoms.emplace_back(2, 14.0, 10.0, 12.0); // id 2 (c2)
+    auto add2BeadStrand = [&](const std::vector<Eigen::Vector3d>& midPts) {
+      long int prev = 1;
+      for (const Eigen::Vector3d& p : midPts) {
+        const long int bid = static_cast<long int>(atoms.size() + 1);
+        atoms.emplace_back(1, p.x(), p.y(), p.z());
+        bonds.emplace_back(prev, bid);
+        prev = bid;
+      }
+      bonds.emplace_back(prev, 2);
+    };
+    // Strand A (upper arc along z=14, y=10)
+    add2BeadStrand(
+      { Eigen::Vector3d(11.3, 10.0, 14.0), Eigen::Vector3d(12.7, 10.0, 14.0) });
+    // Strand B (lower-left arc along z=10, y=9)
+    add2BeadStrand(
+      { Eigen::Vector3d(11.3, 9.0, 10.0), Eigen::Vector3d(12.7, 9.0, 10.0) });
+    // Strand C (lower-right arc along z=10, y=11)
+    add2BeadStrand(
+      { Eigen::Vector3d(11.3, 11.0, 10.0), Eigen::Vector3d(12.7, 11.0, 10.0) });
+
+    // Primary loop linked ONLY around Strand A at (12.0, 10.0, 14.0)
+    // Inside loop spans y in [9.5, 10.5] and z in [13.0, 15.0] -> does NOT
+    // touch B or C!
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(12.0, 10.0, 16.0),
+                           Eigen::Vector3d(12.0, 9.5, 14.5),
+                           Eigen::Vector3d(12.0, 9.5, 12.8),
+                           Eigen::Vector3d(12.0, 10.5, 12.8),
+                           Eigen::Vector3d(12.0, 10.5, 14.5) });
+
+    const pe::Universe u =
+      buildLoopTestUniverse(pe::Box(25.0, 25.0, 25.0), atoms, bonds);
+
+    const pt::LoopEntanglementResult resPerStrand = pt::detectLoopEntanglements(
+      u, 2, 6, -1.0, 3.0, pt::LoopCycleMode::MINIMAL_PER_STRAND);
+    // Both cycle {A, B} and {A, C} link with the primary loop (so >= 2 linked
+    // cycle pairs before deduplication), yet they represent ONE physical hook!
+    CHECK(resPerStrand.nrOfLinkedCyclePairs >= 2);
+    CHECK(resPerStrand.size() == 1);
+
+    const pt::LoopEntanglementResult resMcb = pt::detectLoopEntanglements(
+      u, 2, 6, -1.0, 3.0, pt::LoopCycleMode::MINIMUM_CYCLE_BASIS);
+    CHECK(resMcb.size() == 1);
+  }
+
+  SECTION("PBC-straddling Hopf link (orthorhombic & triclinic) and upperCutoff")
+  {
+    // Loop A straddles x=10 boundary (at x=8.5, 10.0->0.0, 1.5), centered near
+    // (0, 5, 5) Loop B straddles x=10 / y=5 in a perpendicular plane linking
+    // Loop A
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(8.5, 5.0, 5.0),
+                           Eigen::Vector3d(0.0, 3.5, 5.0),
+                           Eigen::Vector3d(1.5, 5.0, 5.0),
+                           Eigen::Vector3d(0.0, 6.5, 5.0) });
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         2,
+                         { Eigen::Vector3d(3.0, 5.0, 5.0),
+                           Eigen::Vector3d(1.5, 5.0, 6.5),
+                           Eigen::Vector3d(0.0, 5.0, 6.5),
+                           Eigen::Vector3d(0.0, 5.0, 3.5),
+                           Eigen::Vector3d(1.5, 5.0, 3.5) });
+
+    const pe::Universe uOrtho =
+      buildLoopTestUniverse(pe::Box(10.0, 10.0, 10.0), atoms, bonds);
+    const pt::LoopEntanglementResult rOrtho =
+      pt::detectLoopEntanglements(uOrtho, 2, 6);
+    CHECK(rOrtho.nrOfCycles == 2);
+    CHECK(rOrtho.size() == 1);
+    CHECK(std::abs(rOrtho.linkingNumbers[0]) == 1);
+
+    // Distance cutoff smaller than closest bead pair distance -> 0, larger -> 1
+    const pt::LoopEntanglementResult rTight =
+      pt::detectLoopEntanglements(uOrtho, 2, 6, 0.25);
+    CHECK(rTight.size() == 0);
+    const pt::LoopEntanglementResult rLoose =
+      pt::detectLoopEntanglements(uOrtho, 2, 6, 5.0);
+    CHECK(rLoose.size() == 1);
+
+    // Triclinic sheared box
+    const pe::Box triclinic(0.0, 12.0, 0.0, 12.0, 0.0, 12.0, 2.0, 1.0, -1.5);
+    const pe::Universe uTri = buildLoopTestUniverse(triclinic, atoms, bonds);
+    const pt::LoopEntanglementResult rTri =
+      pt::detectLoopEntanglements(uTri, 2, 6);
+    CHECK(rTri.size() == 1);
+  }
+
+  SECTION("Crosslinker-less solvent rings respect EntanglementFilteringMode")
+  {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Two pure atom-type-1 Hopf-linked rings (no crosslinkers)
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         1,
+                         { Eigen::Vector3d(8.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 8.0, 10.0),
+                           Eigen::Vector3d(12.0, 10.0, 10.0),
+                           Eigen::Vector3d(10.0, 12.0, 10.0) });
+    addClosedPolygonLoop(atoms,
+                         bonds,
+                         1,
+                         { Eigen::Vector3d(14.0, 10.0, 10.0),
+                           Eigen::Vector3d(12.0, 10.0, 12.0),
+                           Eigen::Vector3d(10.0, 10.0, 12.0),
+                           Eigen::Vector3d(10.0, 10.0, 8.0),
+                           Eigen::Vector3d(12.0, 10.0, 8.0) });
+    const pe::Universe uRings =
+      buildLoopTestUniverse(pe::Box(25.0, 25.0, 25.0), atoms, bonds);
+
+    const pt::LoopEntanglementResult rOmit =
+      pt::detectLoopEntanglements(uRings,
+                                  2,
+                                  6,
+                                  -1.0,
+                                  3.0,
+                                  pt::LoopCycleMode::MINIMUM_CYCLE_BASIS,
+                                  pt::EntanglementFilteringMode::OMIT_INACTIVE);
+    CHECK(rOmit.size() == 0);
+
+    const pt::LoopEntanglementResult rKeep =
+      pt::detectLoopEntanglements(uRings,
+                                  2,
+                                  6,
+                                  -1.0,
+                                  3.0,
+                                  pt::LoopCycleMode::MINIMUM_CYCLE_BASIS,
+                                  pt::EntanglementFilteringMode::NONE);
+    CHECK(rKeep.nrOfCycles == 2);
+    CHECK(rKeep.size() == 1);
+  }
+
+  SECTION("MEHPSimulator integration activates Hopf-linked primary loops")
+  {
+    // Build a PBC-spanning 2-crosslinker backbone along x:
+    // c1 at x=2.5, c2 at x=7.5 in L=10 box, joined by two backbone chains:
+    // (2.5 -> 5.0 -> 7.5) and (7.5 -> 0.0 -> 2.5).
+    // Plus c1 has a local primary loop extending to x=6.0 in z=5 plane,
+    // and c2 has a local primary loop extending to x=4.0 in y=5 plane,
+    // Hopf-linked around x=5.0!
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    std::vector<std::pair<long int, long int>> bonds;
+    // Crosslinkers 1 and 2
+    atoms.emplace_back(2, 2.5, 5.0, 5.0); // id 1 (c1)
+    atoms.emplace_back(2, 7.5, 5.0, 5.0); // id 2 (c2)
+
+    // Backbone strand 1: 1 - 3 - 2
+    atoms.emplace_back(1, 5.0, 5.0, 7.5); // id 3
+    bonds.emplace_back(1, 3);
+    bonds.emplace_back(3, 2);
+
+    // Backbone strand 2 wrapping PBC x=10->0: 2 - 4 - 1
+    atoms.emplace_back(1, 0.0, 5.0, 5.0); // id 4
+    bonds.emplace_back(2, 4);
+    bonds.emplace_back(4, 1);
+
+    // Primary loop on c1 in z=5 plane: 1 -> 5 -> 6 -> 7 -> 1
+    atoms.emplace_back(1, 4.5, 4.0, 5.0); // id 5
+    atoms.emplace_back(1, 6.0, 5.0, 5.0); // id 6
+    atoms.emplace_back(1, 4.5, 6.0, 5.0); // id 7
+    bonds.emplace_back(1, 5);
+    bonds.emplace_back(5, 6);
+    bonds.emplace_back(6, 7);
+    bonds.emplace_back(7, 1);
+
+    // Primary loop on c2 in y=5 plane (linked through c1 loop at x=5..6):
+    // 2 -> 8 -> 9 -> 10 -> 2
+    atoms.emplace_back(1, 5.5, 5.0, 6.0); // id 8
+    atoms.emplace_back(1, 4.0, 5.0, 5.0); // id 9
+    atoms.emplace_back(1, 5.5, 5.0, 4.0); // id 10
+    bonds.emplace_back(2, 8);
+    bonds.emplace_back(8, 9);
+    bonds.emplace_back(9, 10);
+    bonds.emplace_back(10, 2);
+
+    const pe::Universe u =
+      buildLoopTestUniverse(pe::Box(10.0, 10.0, 10.0), atoms, bonds);
+    const pt::LoopEntanglementResult ents =
+      pt::detectLoopEntanglements(u, 2, 6);
+    REQUIRE(ents.size() >= 1);
+
+    // Without entanglements: only the 2 backbone strands remain active after
+    // relaxation; local primary loops collapse to 0 length.
+    pylimer_tools::sim::mehp::MEHPSimulator simPhantom(
+      u,
+      {},
+      2,
+      pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
+      nullptr,
+      false,
+      false,
+      false,
+      false);
+    simPhantom.run();
+    const size_t phantomActiveSprings = simPhantom.getNrOfActiveSprings(1e-4);
+    CHECK(phantomActiveSprings == 2);
+
+    // With MERGED_LINKS from detectLoopEntanglements: linked primary loops
+    // carry load!
+    pylimer_tools::sim::mehp::MEHPSimulator simMerged(
+      u,
+      ents.atomPairEntanglements,
+      2,
+      pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
+      nullptr,
+      false,
+      false,
+      false,
+      false);
+    REQUIRE_NOTHROW(simMerged.validateNetwork());
+    simMerged.run();
+    CHECK(simMerged.getNrOfActiveSprings(1e-4) > phantomActiveSprings);
+
+    // Also verify EntanglementMode::SPRING works seamlessly
+    pylimer_tools::sim::mehp::MEHPSimulator simSpring(
+      u,
+      ents.atomPairEntanglements,
+      2,
+      pylimer_tools::sim::mehp::EntanglementMode::SPRING,
+      nullptr,
+      false,
+      false,
+      false,
+      false);
+    REQUIRE_NOTHROW(simSpring.validateNetwork());
+    simSpring.run();
+    CHECK(simSpring.getNrOfActiveSprings(1e-4) > phantomActiveSprings);
   }
 }

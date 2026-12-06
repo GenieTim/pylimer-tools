@@ -10,12 +10,20 @@ from pylimer_tools.analyse_networks import cli as analyse_networks_cli
 from pylimer_tools.basic_lammps_structure_stats import cli as basic_stats_cli
 from pylimer_tools.displace_randomly import cli as displace_randomly_cli
 from pylimer_tools.generate_network import cli as generate_network_cli
-from pylimer_tools.generate_network import generate_structure
+from pylimer_tools.generate_network import crosslink_type, generate_structure
 from pylimer_tools.io.bead_spring_parameter_provider import (
     ParameterType,
     get_parameters_for_polymer,
 )
 from pylimer_tools.io.read_lammps_output_file import read_data_file
+from pylimer_tools_cpp import (
+    EntanglementMode,
+    HookeanForceEvaluator,
+    MEHPLinearSolverConfig,
+    MEHPSimulator,
+    SLESolver,
+    SlipMode,
+)
 
 
 class TestCliAndGenerate(unittest.TestCase):
@@ -46,6 +54,74 @@ class TestCliAndGenerate(unittest.TestCase):
         )
         self.assertAlmostEqual(bond_stats.min_bond_length, min(bond_lengths), places=6)
         self.assertAlmostEqual(bond_stats.max_bond_length, max(bond_lengths), places=6)
+
+    def test_generate_structure_target_wsol(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+
+        # Target w_sol = 0.2
+        universe = generate_structure(
+            params=params,
+            target_wsol=0.2,
+            n_chains_crosslinkers=250,
+            target_f=4,
+            n_chains_1=500,
+            n_beads_per_chain_1=10,
+        )
+        self.assertEqual(universe.get_nr_of_atoms(), 500 * 10 + 250)
+        sim = MEHPSimulator(
+            universe,
+            crosslinker_type=crosslink_type,
+            entanglement_mode=EntanglementMode.NONE,
+        )
+        sim.set_force_evaluator(HookeanForceEvaluator(1.0))
+        cfg = MEHPLinearSolverConfig()
+        cfg.solver = SLESolver.DEFAULT
+        cfg.slip_mode = SlipMode.FIXED
+        sim.run(cfg)
+        self.assertAlmostEqual(sim.get_soluble_weight_fraction(), 0.2, delta=0.05)
+
+        # Target w_sol = 0.0 (zero target handled gracefully via abs_tol)
+        universe_zero = generate_structure(
+            params=params,
+            target_wsol=0.0,
+            n_chains_crosslinkers=100,
+            target_f=4,
+            n_chains_1=200,
+            n_beads_per_chain_1=10,
+        )
+        sim_zero = MEHPSimulator(
+            universe_zero,
+            crosslinker_type=crosslink_type,
+            entanglement_mode=EntanglementMode.NONE,
+        )
+        sim_zero.set_force_evaluator(HookeanForceEvaluator(1.0))
+        sim_zero.run(cfg)
+        self.assertAlmostEqual(sim_zero.get_soluble_weight_fraction(), 0.0, delta=0.05)
+
+        # remove_wsol=True skips validation against pre-removal target_wsol
+        universe_removed = generate_structure(
+            params=params,
+            target_wsol=0.2,
+            n_chains_crosslinkers=100,
+            target_f=4,
+            n_chains_1=200,
+            n_beads_per_chain_1=10,
+            remove_wsol=True,
+        )
+        self.assertLess(universe_removed.get_nr_of_atoms(), 200 * 10 + 100)
+
+        # Excess solvent prevents reaching target_wsol -> validation raises AssertionError
+        with self.assertRaises(AssertionError):
+            generate_structure(
+                params=params,
+                target_wsol=0.05,
+                n_chains_crosslinkers=100,
+                target_f=4,
+                n_chains_1=100,
+                n_beads_per_chain_1=10,
+                n_solvent_chains=100,
+                n_beads_per_solvent_chain=10,
+            )
 
     def test_generate_network_cli(self) -> None:
         runner = CliRunner()

@@ -23,6 +23,7 @@ extern "C"
 #include <numeric>
 #include <random>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -139,6 +140,497 @@ Universe::operator=(Universe src)
   return *this;
 };
 
+namespace {
+  std::vector<std::tuple<long int, long int, long int>> getSortedBondTuples(
+    const Universe& universe)
+  {
+    const std::map<std::string, std::vector<long int>> bonds =
+      universe.getBonds();
+    const std::vector<long int>& bondFrom = bonds.at("bond_from");
+    const std::vector<long int>& bondTo = bonds.at("bond_to");
+    const std::vector<long int>& bondType = bonds.at("bond_type");
+    std::vector<std::tuple<long int, long int, long int>> sortedBonds;
+    sortedBonds.reserve(bondFrom.size());
+    for (size_t i = 0; i < bondFrom.size(); ++i) {
+      sortedBonds.emplace_back(std::min(bondFrom[i], bondTo[i]),
+                               std::max(bondFrom[i], bondTo[i]),
+                               bondType[i]);
+    }
+    std::sort(sortedBonds.begin(), sortedBonds.end());
+    return sortedBonds;
+  }
+
+  struct ComponentDecomposition
+  {
+    size_t nComponents = 0;
+    std::vector<long int> compOfVertex;
+    std::vector<igraph_integer_t> localIdxOfVertex;
+    std::vector<size_t> compSizes;
+  };
+
+  ComponentDecomposition computeConnectedComponents(
+    const igraph_t& graph,
+    const std::vector<uint8_t>* vertexIsOmitted,
+    igraph_vector_int_t* outAllEdges = nullptr)
+  {
+    ComponentDecomposition result;
+    const size_t nVertices = static_cast<size_t>(igraph_vcount(&graph));
+    if (nVertices == 0) {
+      return result;
+    }
+
+    const size_t nEdges = static_cast<size_t>(igraph_ecount(&graph));
+    igraph_vector_int_t localEdges;
+    igraph_vector_int_t* edgesPtr =
+      (outAllEdges != nullptr) ? outAllEdges : &localEdges;
+    if (outAllEdges == nullptr) {
+      igraph_vector_int_init(&localEdges,
+                             static_cast<igraph_int_t>(2 * nEdges));
+    } else {
+      igraph_vector_int_resize(outAllEdges,
+                               static_cast<igraph_int_t>(2 * nEdges));
+    }
+
+    if (nEdges > 0) {
+      const igraph_error_t err = igraph_edges(
+        &graph, igraph_ess_all(IGRAPH_EDGEORDER_ID), edgesPtr, false);
+      if (err != IGRAPH_SUCCESS) {
+        if (outAllEdges == nullptr) {
+          igraph_vector_int_destroy(&localEdges);
+        }
+        throw std::runtime_error("Failed to extract graph edges.");
+      }
+    }
+
+    std::vector<size_t> parent(nVertices);
+    std::vector<size_t> dsuSize(nVertices, 1);
+    for (size_t v = 0; v < nVertices; ++v) {
+      parent[v] = v;
+    }
+
+    const auto findRoot = [&parent](size_t x) -> size_t {
+      while (parent[x] != x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+
+    const auto isOmitted = [vertexIsOmitted](const size_t v) -> bool {
+      return vertexIsOmitted != nullptr && (*vertexIsOmitted)[v] != 0;
+    };
+
+    for (size_t e = 0; e < nEdges; ++e) {
+      const size_t u = static_cast<size_t>(
+        igraph_vector_int_get(edgesPtr, static_cast<igraph_int_t>(2 * e)));
+      const size_t v = static_cast<size_t>(
+        igraph_vector_int_get(edgesPtr, static_cast<igraph_int_t>(2 * e + 1)));
+      if (u == v || isOmitted(u) || isOmitted(v)) {
+        continue;
+      }
+      size_t ru = findRoot(u);
+      size_t rv = findRoot(v);
+      if (ru != rv) {
+        if (dsuSize[ru] < dsuSize[rv]) {
+          std::swap(ru, rv);
+        }
+        parent[rv] = ru;
+        dsuSize[ru] += dsuSize[rv];
+      }
+    }
+
+    if (outAllEdges == nullptr) {
+      igraph_vector_int_destroy(&localEdges);
+    }
+
+    result.compOfVertex.assign(nVertices, -1);
+    result.localIdxOfVertex.assign(nVertices, -1);
+    std::vector<long int> compIdOfRoot(nVertices, -1);
+    result.compSizes.reserve(nVertices);
+
+    for (size_t v = 0; v < nVertices; ++v) {
+      if (isOmitted(v)) {
+        continue;
+      }
+      const size_t r = findRoot(v);
+      long int c = compIdOfRoot[r];
+      if (c < 0) {
+        c = static_cast<long int>(result.nComponents++);
+        compIdOfRoot[r] = c;
+        result.compSizes.push_back(0);
+      }
+      const size_t cIdx = static_cast<size_t>(c);
+      result.compOfVertex[v] = c;
+      result.localIdxOfVertex[v] =
+        static_cast<igraph_integer_t>(result.compSizes[cIdx]++);
+    }
+
+    return result;
+  }
+
+  template<typename ConsumerFn>
+  ComponentDecomposition materializeGraphComponents(
+    const igraph_t& graph,
+    const std::vector<uint8_t>* vertexIsOmitted,
+    ConsumerFn&& onComponent)
+  {
+    const size_t nVertices = static_cast<size_t>(igraph_vcount(&graph));
+    if (nVertices == 0) {
+      return ComponentDecomposition{};
+    }
+
+    igraph_vector_int_t allEdges;
+    igraph_vector_int_init(&allEdges, 0);
+    ComponentDecomposition decomp;
+    try {
+      decomp = computeConnectedComponents(graph, vertexIsOmitted, &allEdges);
+    } catch (...) {
+      igraph_vector_int_destroy(&allEdges);
+      throw;
+    }
+
+    if (decomp.nComponents == 0) {
+      igraph_vector_int_destroy(&allEdges);
+      return decomp;
+    }
+
+    const size_t nComponents = decomp.nComponents;
+    const size_t nEdges = static_cast<size_t>(igraph_ecount(&graph));
+
+    // Build per-component vertex lists in deterministic ascending vertex order
+    std::vector<size_t> compVertexOffsets(nComponents + 1, 0);
+    for (size_t c = 0; c < nComponents; ++c) {
+      compVertexOffsets[c + 1] = compVertexOffsets[c] + decomp.compSizes[c];
+    }
+    const size_t totalKeptVertices = compVertexOffsets[nComponents];
+    std::vector<igraph_integer_t> flatOrigVertices(totalKeptVertices);
+    std::vector<size_t> vertexCursor(compVertexOffsets.begin(),
+                                     compVertexOffsets.end() - 1);
+    for (size_t v = 0; v < nVertices; ++v) {
+      const long int c = decomp.compOfVertex[v];
+      if (c >= 0) {
+        flatOrigVertices[vertexCursor[static_cast<size_t>(c)]++] =
+          static_cast<igraph_integer_t>(v);
+      }
+    }
+
+    // Group edges belonging to each component while preserving parent edge
+    // order
+    std::vector<size_t> compEdgeCounts(nComponents, 0);
+    size_t totalKeptEdges = 0;
+    for (size_t e = 0; e < nEdges; ++e) {
+      const size_t u = static_cast<size_t>(
+        igraph_vector_int_get(&allEdges, static_cast<igraph_int_t>(2 * e)));
+      const size_t v = static_cast<size_t>(
+        igraph_vector_int_get(&allEdges, static_cast<igraph_int_t>(2 * e + 1)));
+      const long int cu = decomp.compOfVertex[u];
+      if (cu >= 0 && cu == decomp.compOfVertex[v]) {
+        compEdgeCounts[static_cast<size_t>(cu)] += 1;
+        totalKeptEdges += 1;
+      }
+    }
+
+    std::vector<size_t> compEdgeOffsets(nComponents + 1, 0);
+    for (size_t c = 0; c < nComponents; ++c) {
+      compEdgeOffsets[c + 1] = compEdgeOffsets[c] + compEdgeCounts[c];
+    }
+    std::vector<igraph_integer_t> flatLocalEdges(2 * totalKeptEdges);
+    std::vector<size_t> flatOrigEdgeIdx(totalKeptEdges);
+    std::vector<size_t> edgeCursor(compEdgeOffsets.begin(),
+                                   compEdgeOffsets.end() - 1);
+    for (size_t e = 0; e < nEdges; ++e) {
+      const size_t u = static_cast<size_t>(
+        igraph_vector_int_get(&allEdges, static_cast<igraph_int_t>(2 * e)));
+      const size_t v = static_cast<size_t>(
+        igraph_vector_int_get(&allEdges, static_cast<igraph_int_t>(2 * e + 1)));
+      const long int cu = decomp.compOfVertex[u];
+      if (cu >= 0 && cu == decomp.compOfVertex[v]) {
+        const size_t dstIdx = edgeCursor[static_cast<size_t>(cu)]++;
+        flatOrigEdgeIdx[dstIdx] = e;
+        flatLocalEdges[2 * dstIdx] = decomp.localIdxOfVertex[u];
+        flatLocalEdges[2 * dstIdx + 1] = decomp.localIdxOfVertex[v];
+      }
+    }
+    igraph_vector_int_destroy(&allEdges);
+
+    // Bulk-read all vertex and edge attributes once
+    igraph_strvector_t vnames;
+    igraph_strvector_t enames;
+    igraph_vector_int_t vtypes;
+    igraph_vector_int_t etypes;
+    igraph_strvector_init(&vnames, 8);
+    igraph_strvector_init(&enames, 4);
+    igraph_vector_int_init(&vtypes, 8);
+    igraph_vector_int_init(&etypes, 4);
+
+    if (igraph_cattribute_list(
+          &graph, nullptr, nullptr, &vnames, &vtypes, &enames, &etypes) !=
+        IGRAPH_SUCCESS) {
+      igraph_strvector_destroy(&vnames);
+      igraph_strvector_destroy(&enames);
+      igraph_vector_int_destroy(&vtypes);
+      igraph_vector_int_destroy(&etypes);
+      throw std::runtime_error("Failed to list graph attributes.");
+    }
+
+    const size_t nVertexAttrs =
+      static_cast<size_t>(igraph_strvector_size(&vnames));
+    const size_t nEdgeAttrs =
+      static_cast<size_t>(igraph_strvector_size(&enames));
+    const bool hasCustomAttributes = nVertexAttrs > 8;
+
+    struct NumericAttrCol
+    {
+      std::string name;
+      std::vector<igraph_real_t> values;
+    };
+    struct BoolAttrCol
+    {
+      std::string name;
+      std::vector<igraph_bool_t> values;
+    };
+    struct StringAttrCol
+    {
+      std::string name;
+      std::vector<std::string> values;
+    };
+
+    std::vector<NumericAttrCol> vNumCols;
+    std::vector<BoolAttrCol> vBoolCols;
+    std::vector<StringAttrCol> vStrCols;
+    std::ptrdiff_t idColIdx = -1;
+
+    igraph_vector_t tmpNumVec;
+    igraph_vector_init(&tmpNumVec, 0);
+    igraph_vector_bool_t tmpBoolVec;
+    igraph_vector_bool_init(&tmpBoolVec, 0);
+    igraph_strvector_t tmpStrVec;
+    igraph_strvector_init(&tmpStrVec, 0);
+
+    for (size_t a = 0; a < nVertexAttrs; ++a) {
+      const char* attrName =
+        igraph_strvector_get(&vnames, static_cast<igraph_int_t>(a));
+      const igraph_attribute_type_t attrType =
+        static_cast<igraph_attribute_type_t>(
+          igraph_vector_int_get(&vtypes, static_cast<igraph_int_t>(a)));
+      if (attrType == IGRAPH_ATTRIBUTE_NUMERIC) {
+        if (igraph_cattribute_VANV(
+              &graph, attrName, igraph_vss_all(), &tmpNumVec) ==
+            IGRAPH_SUCCESS) {
+          NumericAttrCol col;
+          col.name = attrName;
+          col.values.resize(nVertices);
+          for (size_t v = 0; v < nVertices; ++v) {
+            col.values[v] = VECTOR(tmpNumVec)[static_cast<igraph_int_t>(v)];
+          }
+          if (col.name == "id") {
+            idColIdx = static_cast<std::ptrdiff_t>(vNumCols.size());
+          }
+          vNumCols.push_back(std::move(col));
+        }
+      } else if (attrType == IGRAPH_ATTRIBUTE_BOOLEAN) {
+        if (igraph_cattribute_VABV(
+              &graph, attrName, igraph_vss_all(), &tmpBoolVec) ==
+            IGRAPH_SUCCESS) {
+          BoolAttrCol col;
+          col.name = attrName;
+          col.values.resize(nVertices);
+          for (size_t v = 0; v < nVertices; ++v) {
+            col.values[v] = VECTOR(tmpBoolVec)[static_cast<igraph_int_t>(v)];
+          }
+          vBoolCols.push_back(std::move(col));
+        }
+      } else if (attrType == IGRAPH_ATTRIBUTE_STRING) {
+        if (igraph_cattribute_VASV(
+              &graph, attrName, igraph_vss_all(), &tmpStrVec) ==
+            IGRAPH_SUCCESS) {
+          StringAttrCol col;
+          col.name = attrName;
+          col.values.reserve(nVertices);
+          for (size_t v = 0; v < nVertices; ++v) {
+            col.values.emplace_back(
+              igraph_strvector_get(&tmpStrVec, static_cast<igraph_int_t>(v)));
+          }
+          vStrCols.push_back(std::move(col));
+        }
+      }
+    }
+
+    std::vector<NumericAttrCol> eNumCols;
+    std::vector<BoolAttrCol> eBoolCols;
+    std::vector<StringAttrCol> eStrCols;
+    for (size_t a = 0; a < nEdgeAttrs; ++a) {
+      const char* attrName =
+        igraph_strvector_get(&enames, static_cast<igraph_int_t>(a));
+      const igraph_attribute_type_t attrType =
+        static_cast<igraph_attribute_type_t>(
+          igraph_vector_int_get(&etypes, static_cast<igraph_int_t>(a)));
+      if (attrType == IGRAPH_ATTRIBUTE_NUMERIC) {
+        if (igraph_cattribute_EANV(&graph,
+                                   attrName,
+                                   igraph_ess_all(IGRAPH_EDGEORDER_ID),
+                                   &tmpNumVec) == IGRAPH_SUCCESS) {
+          NumericAttrCol col;
+          col.name = attrName;
+          col.values.resize(nEdges);
+          for (size_t e = 0; e < nEdges; ++e) {
+            col.values[e] = VECTOR(tmpNumVec)[static_cast<igraph_int_t>(e)];
+          }
+          eNumCols.push_back(std::move(col));
+        }
+      } else if (attrType == IGRAPH_ATTRIBUTE_BOOLEAN) {
+        if (igraph_cattribute_EABV(&graph,
+                                   attrName,
+                                   igraph_ess_all(IGRAPH_EDGEORDER_ID),
+                                   &tmpBoolVec) == IGRAPH_SUCCESS) {
+          BoolAttrCol col;
+          col.name = attrName;
+          col.values.resize(nEdges);
+          for (size_t e = 0; e < nEdges; ++e) {
+            col.values[e] = VECTOR(tmpBoolVec)[static_cast<igraph_int_t>(e)];
+          }
+          eBoolCols.push_back(std::move(col));
+        }
+      } else if (attrType == IGRAPH_ATTRIBUTE_STRING) {
+        if (igraph_cattribute_EASV(&graph,
+                                   attrName,
+                                   igraph_ess_all(IGRAPH_EDGEORDER_ID),
+                                   &tmpStrVec) == IGRAPH_SUCCESS) {
+          StringAttrCol col;
+          col.name = attrName;
+          col.values.reserve(nEdges);
+          for (size_t e = 0; e < nEdges; ++e) {
+            col.values.emplace_back(
+              igraph_strvector_get(&tmpStrVec, static_cast<igraph_int_t>(e)));
+          }
+          eStrCols.push_back(std::move(col));
+        }
+      }
+    }
+
+    igraph_strvector_destroy(&vnames);
+    igraph_strvector_destroy(&enames);
+    igraph_vector_int_destroy(&vtypes);
+    igraph_vector_int_destroy(&etypes);
+
+    if (idColIdx < 0) {
+      igraph_vector_destroy(&tmpNumVec);
+      igraph_vector_bool_destroy(&tmpBoolVec);
+      igraph_strvector_destroy(&tmpStrVec);
+      throw std::runtime_error("Graph does not have attribute id.");
+    }
+    const std::vector<igraph_real_t>& idValues =
+      vNumCols[static_cast<size_t>(idColIdx)].values;
+
+    for (size_t c = 0; c < nComponents; ++c) {
+      const size_t vStart = compVertexOffsets[c];
+      const size_t vCount = compVertexOffsets[c + 1] - vStart;
+      const size_t eStart = compEdgeOffsets[c];
+      const size_t eCount = compEdgeOffsets[c + 1] - eStart;
+
+      const igraph_vector_int_t localEdgesView =
+        (eCount > 0)
+          ? igraph_vector_int_view(&flatLocalEdges[2 * eStart],
+                                   static_cast<igraph_int_t>(2 * eCount))
+          : igraph_vector_int_view(nullptr, 0);
+
+      igraph_t compGraph;
+      REQUIRE_IGRAPH_SUCCESS(igraph_create(&compGraph,
+                                           &localEdgesView,
+                                           static_cast<igraph_int_t>(vCount),
+                                           IGRAPH_UNDIRECTED));
+
+      igraph_vector_resize(&tmpNumVec, static_cast<igraph_int_t>(vCount));
+      for (const NumericAttrCol& col : vNumCols) {
+        for (size_t k = 0; k < vCount; ++k) {
+          VECTOR(tmpNumVec)
+          [static_cast<igraph_int_t>(k)] =
+            col.values[static_cast<size_t>(flatOrigVertices[vStart + k])];
+        }
+        igraph_cattribute_VAN_setv(&compGraph, col.name.c_str(), &tmpNumVec);
+      }
+
+      if (!vBoolCols.empty()) {
+        igraph_vector_bool_resize(&tmpBoolVec,
+                                  static_cast<igraph_int_t>(vCount));
+        for (const BoolAttrCol& col : vBoolCols) {
+          for (size_t k = 0; k < vCount; ++k) {
+            VECTOR(tmpBoolVec)
+            [static_cast<igraph_int_t>(k)] =
+              col.values[static_cast<size_t>(flatOrigVertices[vStart + k])];
+          }
+          igraph_cattribute_VAB_setv(&compGraph, col.name.c_str(), &tmpBoolVec);
+        }
+      }
+
+      if (!vStrCols.empty()) {
+        igraph_strvector_resize(&tmpStrVec, static_cast<igraph_int_t>(vCount));
+        for (const StringAttrCol& col : vStrCols) {
+          for (size_t k = 0; k < vCount; ++k) {
+            igraph_strvector_set(
+              &tmpStrVec,
+              static_cast<igraph_int_t>(k),
+              col.values[static_cast<size_t>(flatOrigVertices[vStart + k])]
+                .c_str());
+          }
+          igraph_cattribute_VAS_setv(&compGraph, col.name.c_str(), &tmpStrVec);
+        }
+      }
+
+      if (!eNumCols.empty()) {
+        igraph_vector_resize(&tmpNumVec, static_cast<igraph_int_t>(eCount));
+        for (const NumericAttrCol& col : eNumCols) {
+          for (size_t k = 0; k < eCount; ++k) {
+            VECTOR(tmpNumVec)
+            [static_cast<igraph_int_t>(k)] =
+              col.values[flatOrigEdgeIdx[eStart + k]];
+          }
+          igraph_cattribute_EAN_setv(&compGraph, col.name.c_str(), &tmpNumVec);
+        }
+      }
+
+      if (!eBoolCols.empty()) {
+        igraph_vector_bool_resize(&tmpBoolVec,
+                                  static_cast<igraph_int_t>(eCount));
+        for (const BoolAttrCol& col : eBoolCols) {
+          for (size_t k = 0; k < eCount; ++k) {
+            VECTOR(tmpBoolVec)
+            [static_cast<igraph_int_t>(k)] =
+              col.values[flatOrigEdgeIdx[eStart + k]];
+          }
+          igraph_cattribute_EAB_setv(&compGraph, col.name.c_str(), &tmpBoolVec);
+        }
+      }
+
+      if (!eStrCols.empty()) {
+        igraph_strvector_resize(&tmpStrVec, static_cast<igraph_int_t>(eCount));
+        for (const StringAttrCol& col : eStrCols) {
+          for (size_t k = 0; k < eCount; ++k) {
+            igraph_strvector_set(
+              &tmpStrVec,
+              static_cast<igraph_int_t>(k),
+              col.values[flatOrigEdgeIdx[eStart + k]].c_str());
+          }
+          igraph_cattribute_EAS_setv(&compGraph, col.name.c_str(), &tmpStrVec);
+        }
+      }
+
+      onComponent(c,
+                  compGraph,
+                  flatOrigVertices.data() + vStart,
+                  vCount,
+                  idValues,
+                  hasCustomAttributes);
+      igraph_destroy(&compGraph);
+    }
+
+    igraph_vector_destroy(&tmpNumVec);
+    igraph_vector_bool_destroy(&tmpBoolVec);
+    igraph_strvector_destroy(&tmpStrVec);
+    return decomp;
+  }
+}
+
 // equality operator
 bool
 Universe::operator==(const Universe& other) const
@@ -189,8 +681,12 @@ Universe::operator==(const Universe& other) const
     }
   }
 
-  // TODO: Compare edge attributes / check whether igraph_difference
-  // should take care of it
+  // Compare bonds including their type attributes and multiplicity
+  if (this->NBonds > 0 &&
+      getSortedBondTuples(*this) != getSortedBondTuples(other)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -890,6 +1386,19 @@ Universe::getMasses()
   return this->massPerType;
 };
 
+void
+Universe::adoptComponentGraph(
+  igraph_t& graphToAdopt,
+  std::unordered_map<long int, igraph_integer_t>&& idToVertexIdx,
+  const bool hasCustomAttributes)
+{
+  this->adoptGraph(graphToAdopt);
+  this->NAtoms = static_cast<size_t>(igraph_vcount(&this->getGraph()));
+  this->NBonds = static_cast<size_t>(igraph_ecount(&this->getGraph()));
+  this->atomIdToVertexIdx = std::move(idToVertexIdx);
+  this->atomsHaveCustomAttributes = hasCustomAttributes;
+}
+
 /**
  * @brief Get the standalone components of the network
  *
@@ -903,31 +1412,141 @@ Universe::getClusters() const
     return clusters;
   }
 
-  // split the copy into the separate components
-  igraph_graph_list_t components;
-  igraph_graph_list_init(&components, 0);
-  REQUIRE_IGRAPH_SUCCESS(
-    igraph_decompose(&this->getGraph(), &components, IGRAPH_WEAK, -1, 0));
-  size_t NComponents = static_cast<size_t>(igraph_graph_list_size(&components));
-  // std::cout << NComponents << " clusters found." << std::endl;
-  clusters.reserve(NComponents);
-  for (size_t i = 0; i < NComponents; ++i) {
-    // make the molecule the owner of the graph
-    igraph_t* g =
-      igraph_graph_list_get_ptr(&components, static_cast<igraph_int_t>(i));
+  const size_t nrOfAngles = this->getNrOfAngles();
+  const size_t nrOfDihedrals = this->getNrOfDihedralAngles();
+  const ComponentDecomposition quickDecomp =
+    computeConnectedComponents(this->getGraph(), nullptr);
+  if (quickDecomp.nComponents == 1 && nrOfAngles == 0 && nrOfDihedrals == 0) {
+    clusters.reserve(1);
+    clusters.push_back(Universe(*this));
+    return clusters;
+  }
 
-    if (igraph_vcount(g)) {
-      Universe newUniverse = Universe(this->box);
-      newUniverse.initializeFromGraph(g);
-      newUniverse.setMasses(this->massPerType);
-      // TODO: add angles, dihedrals etc.
-      clusters.push_back(newUniverse);
+  clusters.reserve(quickDecomp.nComponents);
+  const ComponentDecomposition decomp = materializeGraphComponents(
+    this->getGraph(),
+    nullptr,
+    [this, &clusters](const size_t /*compIdx*/,
+                      igraph_t& compGraph,
+                      const igraph_integer_t* origVertices,
+                      const size_t vCount,
+                      const std::vector<igraph_real_t>& idValues,
+                      const bool hasCustomAttributes) {
+      std::unordered_map<long int, igraph_integer_t> idMap;
+      idMap.reserve(vCount);
+      for (size_t k = 0; k < vCount; ++k) {
+        const long int atomId = igraphRealToInt<long int>(
+          idValues[static_cast<size_t>(origVertices[k])]);
+        idMap.emplace(atomId, static_cast<igraph_integer_t>(k));
+      }
+      Universe newUniverse(this->box);
+      newUniverse.adoptComponentGraph(
+        compGraph, std::move(idMap), hasCustomAttributes);
+      newUniverse.massPerType = this->massPerType;
+      newUniverse.timestep = this->timestep;
+      clusters.push_back(std::move(newUniverse));
+    });
+
+  if (nrOfAngles > 0) {
+    std::vector<std::vector<long int>> clusterAngleFrom(clusters.size());
+    std::vector<std::vector<long int>> clusterAngleVia(clusters.size());
+    std::vector<std::vector<long int>> clusterAngleTo(clusters.size());
+    std::vector<std::vector<int>> clusterAngleType(clusters.size());
+
+    for (size_t i = 0; i < nrOfAngles; ++i) {
+      const std::optional<igraph_integer_t> vFrom =
+        this->tryGetIdxByAtomId(this->angleFrom[i]);
+      const std::optional<igraph_integer_t> vVia =
+        this->tryGetIdxByAtomId(this->angleVia[i]);
+      const std::optional<igraph_integer_t> vTo =
+        this->tryGetIdxByAtomId(this->angleTo[i]);
+      if (vFrom.has_value() && vVia.has_value() && vTo.has_value()) {
+        const long int cFrom = decomp.compOfVertex[static_cast<size_t>(*vFrom)];
+        const long int cVia = decomp.compOfVertex[static_cast<size_t>(*vVia)];
+        const long int cTo = decomp.compOfVertex[static_cast<size_t>(*vTo)];
+        if (cFrom >= 0 && cFrom == cVia && cFrom == cTo) {
+          const size_t clusterIdx = static_cast<size_t>(cFrom);
+          clusterAngleFrom[clusterIdx].push_back(this->angleFrom[i]);
+          clusterAngleVia[clusterIdx].push_back(this->angleVia[i]);
+          clusterAngleTo[clusterIdx].push_back(this->angleTo[i]);
+          clusterAngleType[clusterIdx].push_back(this->angleType[i]);
+        }
+      }
     }
 
-    igraph_destroy(g);
+    for (size_t c = 0; c < clusters.size(); ++c) {
+      if (!clusterAngleFrom[c].empty()) {
+        clusters[c].addAngles(clusterAngleFrom[c],
+                              clusterAngleVia[c],
+                              clusterAngleTo[c],
+                              clusterAngleType[c]);
+      }
+    }
   }
-  igraph_graph_list_destroy(&components);
+
+  if (nrOfDihedrals > 0) {
+    std::vector<std::vector<long int>> clusterDihedralFrom(clusters.size());
+    std::vector<std::vector<long int>> clusterDihedralVia1(clusters.size());
+    std::vector<std::vector<long int>> clusterDihedralVia2(clusters.size());
+    std::vector<std::vector<long int>> clusterDihedralTo(clusters.size());
+    std::vector<std::vector<int>> clusterDihedralType(clusters.size());
+
+    for (size_t i = 0; i < nrOfDihedrals; ++i) {
+      const std::optional<igraph_integer_t> vFrom =
+        this->tryGetIdxByAtomId(this->dihedralAngleFrom[i]);
+      const std::optional<igraph_integer_t> vVia1 =
+        this->tryGetIdxByAtomId(this->dihedralAngleVia1[i]);
+      const std::optional<igraph_integer_t> vVia2 =
+        this->tryGetIdxByAtomId(this->dihedralAngleVia2[i]);
+      const std::optional<igraph_integer_t> vTo =
+        this->tryGetIdxByAtomId(this->dihedralAngleTo[i]);
+      if (vFrom.has_value() && vVia1.has_value() && vVia2.has_value() &&
+          vTo.has_value()) {
+        const long int cFrom = decomp.compOfVertex[static_cast<size_t>(*vFrom)];
+        const long int cVia1 = decomp.compOfVertex[static_cast<size_t>(*vVia1)];
+        const long int cVia2 = decomp.compOfVertex[static_cast<size_t>(*vVia2)];
+        const long int cTo = decomp.compOfVertex[static_cast<size_t>(*vTo)];
+        if (cFrom >= 0 && cFrom == cVia1 && cFrom == cVia2 && cFrom == cTo) {
+          const size_t clusterIdx = static_cast<size_t>(cFrom);
+          clusterDihedralFrom[clusterIdx].push_back(this->dihedralAngleFrom[i]);
+          clusterDihedralVia1[clusterIdx].push_back(this->dihedralAngleVia1[i]);
+          clusterDihedralVia2[clusterIdx].push_back(this->dihedralAngleVia2[i]);
+          clusterDihedralTo[clusterIdx].push_back(this->dihedralAngleTo[i]);
+          clusterDihedralType[clusterIdx].push_back(this->dihedralAngleType[i]);
+        }
+      }
+    }
+
+    for (size_t c = 0; c < clusters.size(); ++c) {
+      if (!clusterDihedralFrom[c].empty()) {
+        clusters[c].addDihedralAngles(clusterDihedralFrom[c],
+                                      clusterDihedralVia1[c],
+                                      clusterDihedralVia2[c],
+                                      clusterDihedralTo[c],
+                                      clusterDihedralType[c]);
+      }
+    }
+  }
+
   return clusters;
+}
+
+size_t
+Universe::getNrOfClusters() const
+{
+  if (this->getNrOfAtoms() == 0) {
+    return 0;
+  }
+  return computeConnectedComponents(this->getGraph(), nullptr).nComponents;
+}
+
+std::vector<size_t>
+Universe::getClusterSizes() const
+{
+  if (this->getNrOfAtoms() == 0) {
+    return {};
+  }
+  return computeConnectedComponents(this->getGraph(), nullptr).compSizes;
 }
 
 StrandAffiliationInfo
@@ -935,79 +1554,89 @@ Universe::getStrandAffiliation(const int crosslinkerType) const
 {
   // reserve results
   StrandAffiliationInfo result;
-  result.strandIdOfVertex = pylimer_tools::utils::initializeWithValue<long int>(
-    this->getNrOfAtoms(), -1);
+  const size_t nAtoms = this->getNrOfAtoms();
+  result.strandIdOfVertex =
+    pylimer_tools::utils::initializeWithValue<long int>(nAtoms, -1);
   result.indexOfVertexInStrand =
-    pylimer_tools::utils::initializeWithValue<long int>(this->getNrOfAtoms(),
-                                                        -1);
+    pylimer_tools::utils::initializeWithValue<long int>(nAtoms, -1);
+  if (nAtoms == 0) {
+    return result;
+  }
 
-  // find possible starting points for the depth-first search
-  std::vector<int> vertexAtomTypes = this->getPropertyValues<int>("type");
-  std::vector<int> vertexDegree = this->getVertexDegrees();
+  // find possible starting points for the strand walk
+  const std::vector<int> vertexAtomTypes = this->getPropertyValues<int>("type");
+  const std::vector<int> vertexDegree = this->getVertexDegrees();
   assert(vertexAtomTypes.size() == vertexDegree.size());
-  assert(vertexAtomTypes.size() == this->getNrOfAtoms());
-  std::vector<bool> vertexIsStartingPoint =
-    pylimer_tools::utils::initializeWithValue<bool>(this->getNrOfAtoms(),
-                                                    false);
+  assert(vertexAtomTypes.size() == nAtoms);
+
   // assemble the starting points
   std::vector<size_t> startingPoints;
-  for (size_t i = 0; i < this->getNrOfAtoms(); ++i) {
+  for (size_t i = 0; i < nAtoms; ++i) {
     if (vertexAtomTypes[i] == crosslinkerType || vertexDegree[i] != 2) {
-      vertexIsStartingPoint[i] = true;
       startingPoints.push_back(i);
     }
   }
+
   // variables to count
   long int currentStrandId = 0;
-  long int currentIndexOfVertexInStrand = 0;
 
-  // do the depth-first search
   igraph_adjlist_t adjlist;
-  igraph_adjlist_init(&this->getGraph(),
-                      &adjlist,
-                      IGRAPH_ALL,
-                      IGRAPH_LOOPS_TWICE,
-                      IGRAPH_MULTIPLE);
-  std::vector<bool> visited = pylimer_tools::utils::initializeWithValue<bool>(
-    this->getNrOfAtoms(), false);
-  std::stack<size_t> verticesToVisit;
-  for (size_t idxInStartingPoints = 0;
-       idxInStartingPoints < startingPoints.size();
-       ++idxInStartingPoints) {
-    verticesToVisit.push(startingPoints[idxInStartingPoints]);
-  }
-  while (!verticesToVisit.empty()) {
-    const size_t currentVertex = verticesToVisit.top();
-    visited[currentVertex] = true;
-    // TODO: this fails for primary ends, since they will be their own strand.
-    // while we want them as starting points, they should only increase the
-    // strandId if actually used as starting points
-    if (vertexIsStartingPoint[currentVertex]) {
-      currentStrandId += 1;
-      currentIndexOfVertexInStrand = 0;
-    }
-    // by using these starting points,
-    // we can guarantee that the search will always be along a strand
-    if (vertexDegree[currentVertex] <= 2 &&
-        vertexAtomTypes[currentVertex] != crosslinkerType) {
+  REQUIRE_IGRAPH_SUCCESS(igraph_adjlist_init(&this->getGraph(),
+                                             &adjlist,
+                                             IGRAPH_ALL,
+                                             IGRAPH_LOOPS_TWICE,
+                                             IGRAPH_MULTIPLE));
+  std::vector<bool> visited =
+    pylimer_tools::utils::initializeWithValue<bool>(nAtoms, false);
+
+  const auto isJunction = [&](const size_t vertexIdx) -> bool {
+    return vertexAtomTypes[vertexIdx] == crosslinkerType ||
+           vertexDegree[vertexIdx] > 2;
+  };
+
+  const auto walkStrandFrom = [&](const size_t firstVertex) -> void {
+    currentStrandId += 1;
+    long int currentIndexOfVertexInStrand = 0;
+    size_t currentVertex = firstVertex;
+
+    while (true) {
+      visited[currentVertex] = true;
       result.strandIdOfVertex[currentVertex] = currentStrandId;
       result.indexOfVertexInStrand[currentVertex] =
         currentIndexOfVertexInStrand;
-    }
-    // add unvisited neighbours to stack to visit
-    size_t nUnvisitedNeighbours = 0;
-    const igraph_vector_int_t* neighbors = igraph_adjlist_get(
-      &adjlist, static_cast<igraph_integer_t>(currentVertex));
-    for (long int j = 0; j < igraph_vector_int_size(neighbors); ++j) {
-      const size_t neighborIdx =
-        static_cast<size_t>(igraph_vector_int_get(neighbors, j));
-      if (!visited[neighborIdx]) {
-        verticesToVisit.push(neighborIdx);
-        nUnvisitedNeighbours += 1;
+      currentIndexOfVertexInStrand += 1;
+
+      bool foundNext = false;
+      const igraph_vector_int_t* neighbors = igraph_adjlist_get(
+        &adjlist, static_cast<igraph_integer_t>(currentVertex));
+      for (igraph_int_t j = 0; j < igraph_vector_int_size(neighbors); ++j) {
+        const size_t neighborIdx =
+          static_cast<size_t>(igraph_vector_int_get(neighbors, j));
+        if (!visited[neighborIdx] && !isJunction(neighborIdx)) {
+          currentVertex = neighborIdx;
+          foundNext = true;
+          break;
+        }
+      }
+      if (!foundNext) {
+        break;
       }
     }
-    if (nUnvisitedNeighbours == 0) {
-      verticesToVisit.pop();
+  };
+
+  for (const size_t startingPoint : startingPoints) {
+    if (isJunction(startingPoint)) {
+      const igraph_vector_int_t* neighbors = igraph_adjlist_get(
+        &adjlist, static_cast<igraph_integer_t>(startingPoint));
+      for (igraph_int_t j = 0; j < igraph_vector_int_size(neighbors); ++j) {
+        const size_t neighborIdx =
+          static_cast<size_t>(igraph_vector_int_get(neighbors, j));
+        if (!visited[neighborIdx] && !isJunction(neighborIdx)) {
+          walkStrandFrom(neighborIdx);
+        }
+      }
+    } else if (!visited[startingPoint]) {
+      walkStrandFrom(startingPoint);
     }
   }
 
@@ -1032,58 +1661,150 @@ Universe::getMolecules(const int atomTypeToOmit) const
     return it->second;
   }
 
-  if (this->getNrOfAtoms() == 0) {
+  const size_t nAtoms = this->getNrOfAtoms();
+  if (nAtoms == 0) {
     return this->cachedMolecules_[atomTypeToOmit];
   }
-  std::vector<Molecule> molecules;
-  // make a copy to remove crossLinkers from
-  igraph_t graphWithoutCrosslinkers;
-  REQUIRE_IGRAPH_SUCCESS(
-    igraph_copy(&graphWithoutCrosslinkers, &this->getGraph()));
 
-  // select vertices of type
-  std::vector<igraph_integer_t> indicesToRemove =
-    this->getIndicesWithAttribute("type", atomTypeToOmit);
-  std::sort(indicesToRemove.rbegin(), indicesToRemove.rend());
-  if (indicesToRemove.size() > 0) {
-    igraph_vs_t verticesToRemove = this->getVerticesByIndices(indicesToRemove);
-
-    // remove elements of type
-    REQUIRE_IGRAPH_SUCCESS(
-      igraph_delete_vertices(&graphWithoutCrosslinkers, verticesToRemove));
-
-    igraph_vs_destroy(&verticesToRemove);
-  }
-
-  // split the copy into the separate components
-  igraph_graph_list_t components;
-  igraph_graph_list_init(&components, 1);
-  REQUIRE_IGRAPH_SUCCESS(igraph_decompose(
-    &graphWithoutCrosslinkers, &components, IGRAPH_WEAK, -1, 0));
-  size_t NComponents = static_cast<size_t>(igraph_graph_list_size(&components));
-  // std::cout << NComponents << " molecules found. Removed " <<
-  // indicesToRemove.size()
-  //           << " vertices. Size now: " <<
-  //           igraph_vcount(&graphWithoutCrosslinkers) << " atoms with " <<
-  //           igraph_ecount(&graphWithoutCrosslinkers) << " bonds." <<
-  //           std::endl;
-  molecules.reserve(NComponents);
-  for (size_t i = 0; i < NComponents; ++i) {
-    // make the molecule the owner of the graph
-    igraph_t* g =
-      igraph_graph_list_get_ptr(&components, static_cast<igraph_int_t>(i));
-
-    if (igraph_vcount(g)) {
-      molecules.push_back(
-        Molecule(this->box, g, MoleculeType::UNDEFINED, this->massPerType));
+  const std::vector<int> vertexTypes = this->getPropertyValues<int>("type");
+  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
+  size_t omittedCount = 0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    if (vertexTypes[v] == atomTypeToOmit) {
+      vertexIsOmitted[v] = 1;
+      omittedCount += 1;
     }
   }
-  igraph_graph_list_destroy(&components);
-  igraph_destroy(&graphWithoutCrosslinkers);
+
+  if (omittedCount == nAtoms) {
+    return this->cachedMolecules_[atomTypeToOmit];
+  }
+
+  std::vector<Molecule> molecules;
+  const std::vector<uint8_t>* omittedPtr =
+    (omittedCount > 0) ? &vertexIsOmitted : nullptr;
+  materializeGraphComponents(
+    this->getGraph(),
+    omittedPtr,
+    [this, &molecules](const size_t /*compIdx*/,
+                       igraph_t& compGraph,
+                       const igraph_integer_t* origVertices,
+                       const size_t vCount,
+                       const std::vector<igraph_real_t>& idValues,
+                       const bool hasCustomAttributes) {
+      std::unordered_map<long int, long int> idMap;
+      idMap.reserve(vCount);
+      for (size_t k = 0; k < vCount; ++k) {
+        const long int atomId = igraphRealToInt<long int>(
+          idValues[static_cast<size_t>(origVertices[k])]);
+        idMap.emplace(atomId, static_cast<long int>(k));
+      }
+      molecules.emplace_back(this->box,
+                             compGraph,
+                             std::move(idMap),
+                             MoleculeType::UNDEFINED,
+                             this->massPerType,
+                             hasCustomAttributes);
+    });
+
   std::vector<Molecule>& cachedMolecules =
     this->cachedMolecules_[atomTypeToOmit];
   cachedMolecules = std::move(molecules);
   return cachedMolecules;
+}
+
+std::vector<Molecule>
+Universe::getMolecules(const std::vector<int>& atomTypesToOmit) const
+{
+  if (atomTypesToOmit.empty()) {
+    return this->getMolecules(-1);
+  }
+  if (atomTypesToOmit.size() == 1) {
+    return this->getMolecules(atomTypesToOmit[0]);
+  }
+
+  const size_t nAtoms = this->getNrOfAtoms();
+  if (nAtoms == 0) {
+    return {};
+  }
+
+  const std::vector<int> vertexTypes = this->getPropertyValues<int>("type");
+  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
+  size_t omittedCount = 0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    if (std::find(atomTypesToOmit.begin(),
+                  atomTypesToOmit.end(),
+                  vertexTypes[v]) != atomTypesToOmit.end()) {
+      vertexIsOmitted[v] = 1;
+      omittedCount += 1;
+    }
+  }
+
+  if (omittedCount == nAtoms) {
+    return {};
+  }
+
+  std::vector<Molecule> molecules;
+  const std::vector<uint8_t>* omittedPtr =
+    (omittedCount > 0) ? &vertexIsOmitted : nullptr;
+  materializeGraphComponents(
+    this->getGraph(),
+    omittedPtr,
+    [this, &molecules](const size_t /*compIdx*/,
+                       igraph_t& compGraph,
+                       const igraph_integer_t* origVertices,
+                       const size_t vCount,
+                       const std::vector<igraph_real_t>& idValues,
+                       const bool hasCustomAttributes) {
+      std::unordered_map<long int, long int> idMap;
+      idMap.reserve(vCount);
+      for (size_t k = 0; k < vCount; ++k) {
+        const long int atomId = igraphRealToInt<long int>(
+          idValues[static_cast<size_t>(origVertices[k])]);
+        idMap.emplace(atomId, static_cast<long int>(k));
+      }
+      molecules.emplace_back(this->box,
+                             compGraph,
+                             std::move(idMap),
+                             MoleculeType::UNDEFINED,
+                             this->massPerType,
+                             hasCustomAttributes);
+    });
+
+  return molecules;
+}
+
+size_t
+Universe::getNrOfMolecules(const int atomTypeToOmit) const
+{
+  const std::unordered_map<int, std::vector<Molecule>>::const_iterator it =
+    this->cachedMolecules_.find(atomTypeToOmit);
+  if (it != this->cachedMolecules_.end()) {
+    return it->second.size();
+  }
+
+  const size_t nAtoms = this->getNrOfAtoms();
+  if (nAtoms == 0) {
+    return 0;
+  }
+
+  const std::vector<int> vertexTypes = this->getPropertyValues<int>("type");
+  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
+  size_t omittedCount = 0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    if (vertexTypes[v] == atomTypeToOmit) {
+      vertexIsOmitted[v] = 1;
+      omittedCount += 1;
+    }
+  }
+
+  if (omittedCount == nAtoms) {
+    return 0;
+  }
+
+  const std::vector<uint8_t>* omittedPtr =
+    (omittedCount > 0) ? &vertexIsOmitted : nullptr;
+  return computeConnectedComponents(this->getGraph(), omittedPtr).nComponents;
 }
 
 /**
@@ -1807,16 +2528,24 @@ Universe::findLoops(const int crossLinkerType,
 
   // TODO: shrink the graph by collapsing all 2-functional vertices?
 
+  if (skipSelfLoops && maxLength >= 0 && maxLength < 2) {
+    if (edges != nullptr) {
+      edges->clear();
+    }
+    return {};
+  }
+
   igraph_vector_int_list_t v_results;
   igraph_vector_int_list_init(&v_results, 0);
   igraph_vector_int_list_t e_results;
   igraph_vector_int_list_init(&e_results, 0);
 
+  const igraph_integer_t minLength = skipSelfLoops ? 2 : -1;
   REQUIRE_IGRAPH_SUCCESS(igraph_simple_cycles(&this->getGraph(),
                                               &v_results,
                                               &e_results,
                                               IGRAPH_ALL,
-                                              -1,
+                                              minLength,
                                               maxLength,
                                               IGRAPH_UNLIMITED));
 
@@ -2276,25 +3005,50 @@ double
 Universe::computeWeightFractionOfClustersAssociatedWith(
   std::vector<long int> atomIds) const
 {
-  double totalMass = 0.0;
-  double partialMass = 0.0;
+  const size_t nAtoms = this->getNrOfAtoms();
+  if (nAtoms == 0) {
+    return 0.0;
+  }
 
-  std::vector<pylimer_tools::entities::Universe> clusters = this->getClusters();
-  for (const pylimer_tools::entities::Universe& cluster : clusters) {
-    double clusterMass = cluster.computeTotalMass();
-    totalMass += clusterMass;
-    if (std::ranges::any_of(atomIds, [cluster](const long int atomId) {
-          return cluster.containsAtomWithId(atomId);
-        })) {
-      partialMass += clusterMass;
+  const ComponentDecomposition decomp =
+    computeConnectedComponents(this->getGraph(), nullptr);
+  const std::vector<int> types = this->getAtomTypes();
+
+  std::vector<double> clusterMass(decomp.nComponents, 0.0);
+  double totalMass = 0.0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    const double atomMass = this->massPerType.at(types[v]);
+    totalMass += atomMass;
+    const long int c = decomp.compOfVertex[v];
+    if (c >= 0) {
+      clusterMass[static_cast<size_t>(c)] += atomMass;
     }
   }
 
-  if (totalMass > 0.0) {
-    return partialMass / totalMass;
-  } else {
-    return totalMass;
+  if (totalMass <= 0.0) {
+    return 0.0;
   }
+
+  std::vector<uint8_t> clusterAssociated(decomp.nComponents, 0);
+  for (const long int atomId : atomIds) {
+    const std::optional<igraph_integer_t> vIdx =
+      this->tryGetIdxByAtomId(atomId);
+    if (vIdx.has_value()) {
+      const long int c = decomp.compOfVertex[static_cast<size_t>(*vIdx)];
+      if (c >= 0) {
+        clusterAssociated[static_cast<size_t>(c)] = 1;
+      }
+    }
+  }
+
+  double partialMass = 0.0;
+  for (size_t c = 0; c < decomp.nComponents; ++c) {
+    if (clusterAssociated[c] != 0) {
+      partialMass += clusterMass[c];
+    }
+  }
+
+  return partialMass / totalMass;
 }
 
 /**
@@ -2980,108 +3734,292 @@ Universe::findLoopEntanglements(
   const std::vector<igraph_integer_t>& edgeIndicesLoop1,
   const std::vector<igraph_integer_t>& edgeIndicesLoop2) const
 {
-  std::vector<LoopIntersectionInfo> results;
-  Eigen::Vector3d helperNode = Eigen::Vector3d::Zero();
-  double sizeDenominator = 1.0 / static_cast<double>(vertexIndicesLoop1.size());
   INVALIDARG_EXP_IFN(
     (edgeIndicesLoop1.size() == vertexIndicesLoop1.size()) ||
-      (edgeIndicesLoop1.size() == 0),
+      edgeIndicesLoop1.empty(),
     "Every loop must consist of equal number of edges and vertices");
   INVALIDARG_EXP_IFN(
     (edgeIndicesLoop2.size() == vertexIndicesLoop2.size()) ||
-      (edgeIndicesLoop2.size() == 0),
+      edgeIndicesLoop2.empty(),
     "Every loop must consist of equal number of edges and vertices");
-  for (size_t i = 0; i < vertexIndicesLoop1.size(); ++i) {
-    // find PBC corrected mean position
-    Eigen::Vector3d vertexIdxPos =
-      this->getPositionVectorForVertex(static_cast<int>(i));
-    Eigen::Vector3d distance = vertexIdxPos - helperNode;
-    this->box.handlePBC(distance);
-    helperNode += ((distance).array() * sizeDenominator).matrix();
+
+  std::vector<LoopIntersectionInfo> results;
+  if (vertexIndicesLoop1.size() < 3 || vertexIndicesLoop2.size() < 3) {
+    return results;
   }
-  // now that we have the helper node, we can check all edges of loop2, how
-  // often they intersect the triangles
-  for (size_t i = 0; i < vertexIndicesLoop1.size(); ++i) {
-    if (i == 0) {
-      // random estimate
-      results.reserve((vertexIndicesLoop1.size() + vertexIndicesLoop2.size()) /
-                      3);
+
+  const auto unwrapLoop = [this](const std::vector<igraph_integer_t>& vIdxs,
+                                 std::vector<Eigen::Vector3d>& outPts,
+                                 std::vector<Eigen::Vector3d>& outSegs,
+                                 Eigen::Vector3d& outNetClosure) {
+    const size_t n = vIdxs.size();
+    outPts.resize(n);
+    outSegs.resize(n);
+    outPts[0] = this->getPositionVectorForVertex(static_cast<int>(vIdxs[0]));
+    for (size_t i = 1; i < n; ++i) {
+      Eigen::Vector3d step =
+        this->getPositionVectorForVertex(static_cast<int>(vIdxs[i])) -
+        this->getPositionVectorForVertex(static_cast<int>(vIdxs[i - 1]));
+      this->box.handlePBC(step);
+      outSegs[i - 1] = step;
+      outPts[i] = outPts[i - 1] + step;
     }
-    if (i == 1) {
-      // better estimate
-      results.reserve(results.size() * (results.size() - 1));
-    }
-    Eigen::Vector3d vertex0 =
-      this->getPositionVectorForVertex(static_cast<int>(vertexIndicesLoop1[i]));
-    const size_t vertex1Index =
-      (i == 0) ? (vertexIndicesLoop1.size() - 1) : (i - 1);
-    Eigen::Vector3d vertex1 = this->getPositionVectorForVertex(
-      static_cast<int>(vertexIndicesLoop1[vertex1Index]));
-    // the triangle is now spawned by vertex0, vertex1 and the helperNode
-    for (size_t j = 0; j < vertexIndicesLoop2.size(); ++j) {
-      Eigen::Vector3d rayOrigin = this->getPositionVectorForVertex(
-        static_cast<int>(vertexIndicesLoop2[j]));
-      const size_t directionIdx =
-        (j == 0) ? (vertexIndicesLoop2.size() - 1) : (j - 1);
-      Eigen::Vector3d rayTarget = this->getPositionVectorForVertex(
-        static_cast<int>(vertexIndicesLoop2[directionIdx]));
-      Eigen::Vector3d intersectionPoint;
-      if (pylimer_tools::topo::segmentIntersectsTriangle(
-            rayOrigin,
-            rayTarget,
-            vertex0,
-            vertex1,
-            helperNode,
-            intersectionPoint,
-            [&](Eigen::Vector3d vec) {
-              this->box.handlePBC<Eigen::Vector3d>(vec);
-              return vec;
-            })) {
-        std::cout << "Intersection found at indices " << i << ", " << j
-                  << " from to " << rayOrigin[0] << ", " << rayOrigin[1] << ", "
-                  << rayOrigin[2] << "; " << rayTarget[0] << ", "
-                  << rayTarget[1] << ", " << rayTarget[2] << " in triangle "
-                  << vertex0[0] << ", " << vertex0[1] << ", " << vertex0[2]
-                  << "; " << vertex1[0] << ", " << vertex1[1] << ", "
-                  << vertex1[2] << "; " << helperNode[0] << ", "
-                  << helperNode[1] << ", " << helperNode[2] << "." << std::endl;
-        // TODO: maybe do something with the intersection point?
-        LoopIntersectionInfo result;
-        std::vector<Atom> involvedAtoms;
-        involvedAtoms.reserve(4);
-        involvedAtoms.push_back(
-          this->getAtomByVertexIdx(vertexIndicesLoop1[i]));
-        involvedAtoms.push_back(
-          this->getAtomByVertexIdx(vertexIndicesLoop1[vertex1Index]));
-        involvedAtoms.push_back(
-          this->getAtomByVertexIdx(vertexIndicesLoop2[j]));
-        involvedAtoms.push_back(
-          this->getAtomByVertexIdx(vertexIndicesLoop2[directionIdx]));
-        result.involvedAtoms = involvedAtoms;
-        if (edgeIndicesLoop1.size() > 0) {
-          result.edge1 = edgeIndicesLoop1[vertex1Index];
-        } else {
-          result.edge1 = -1;
+    Eigen::Vector3d closingStep =
+      this->getPositionVectorForVertex(static_cast<int>(vIdxs[0])) -
+      this->getPositionVectorForVertex(static_cast<int>(vIdxs[n - 1]));
+    this->box.handlePBC(closingStep);
+    outSegs[n - 1] = closingStep;
+    outNetClosure = (outPts[n - 1] + closingStep) - outPts[0];
+  };
+
+  std::vector<Eigen::Vector3d> pts1;
+  std::vector<Eigen::Vector3d> segs1;
+  Eigen::Vector3d net1 = Eigen::Vector3d::Zero();
+  unwrapLoop(vertexIndicesLoop1, pts1, segs1, net1);
+
+  std::vector<Eigen::Vector3d> pts2;
+  std::vector<Eigen::Vector3d> segs2;
+  Eigen::Vector3d net2 = Eigen::Vector3d::Zero();
+  unwrapLoop(vertexIndicesLoop2, pts2, segs2, net2);
+
+  const bool closed1 = net1.squaredNorm() <= 1e-6;
+  const bool closed2 = net2.squaredNorm() <= 1e-6;
+  if (!closed1 && !closed2) {
+    return results;
+  }
+
+  // Triangulate a contractible loop; swap roles internally if only loop2 closes
+  const bool swapped = (!closed1 && closed2);
+  const std::vector<igraph_integer_t>& diskVerts =
+    swapped ? vertexIndicesLoop2 : vertexIndicesLoop1;
+  const std::vector<igraph_integer_t>& rayVerts =
+    swapped ? vertexIndicesLoop1 : vertexIndicesLoop2;
+  const std::vector<igraph_integer_t>& diskEdges =
+    swapped ? edgeIndicesLoop2 : edgeIndicesLoop1;
+  const std::vector<igraph_integer_t>& rayEdges =
+    swapped ? edgeIndicesLoop1 : edgeIndicesLoop2;
+  const std::vector<Eigen::Vector3d>& diskPts = swapped ? pts2 : pts1;
+  const std::vector<Eigen::Vector3d>& rayPts = swapped ? pts1 : pts2;
+  const std::vector<Eigen::Vector3d>& raySegs = swapped ? segs1 : segs2;
+
+  const size_t nDisk = diskPts.size();
+  const size_t nRay = rayPts.size();
+
+  Eigen::Vector3d diskMin = diskPts[0];
+  Eigen::Vector3d diskMax = diskPts[0];
+  Eigen::Vector3d diskCentroid = Eigen::Vector3d::Zero();
+  for (size_t i = 0; i < nDisk; ++i) {
+    diskMin = diskMin.cwiseMin(diskPts[i]);
+    diskMax = diskMax.cwiseMax(diskPts[i]);
+    diskCentroid += diskPts[i];
+  }
+  diskCentroid /= static_cast<double>(nDisk);
+
+  Eigen::Vector3d rayMin = rayPts[0];
+  Eigen::Vector3d rayMax = rayPts[0];
+  for (size_t j = 0; j < nRay; ++j) {
+    rayMin = rayMin.cwiseMin(rayPts[j]);
+    rayMax = rayMax.cwiseMax(rayPts[j]);
+    rayMin = rayMin.cwiseMin(rayPts[j] + raySegs[j]);
+    rayMax = rayMax.cwiseMax(rayPts[j] + raySegs[j]);
+  }
+
+  const double shiftMag =
+    std::max(1e-5 * 0.5 * (diskMax - diskMin).norm(), 1e-5);
+  const double pad = 2.0 * shiftMag + 1e-6;
+  const Eigen::Vector3d diffMin = (diskMin - rayMax).array() - pad;
+  const Eigen::Vector3d diffMax = (diskMax - rayMin).array() + pad;
+  const Eigen::Vector3d diffCenter = 0.5 * (diffMin + diffMax);
+  const Eigen::Vector3d diffHalf = 0.5 * (diffMax - diffMin);
+
+  const Eigen::Matrix3d& H = this->box.getCellMatrix();
+  const Eigen::Matrix3d& HInv = this->box.getInverseCellMatrix();
+  const Eigen::Vector3d fracCenter = HInv * diffCenter;
+  const Eigen::Vector3d fracHalf = HInv.cwiseAbs() * diffHalf;
+
+  const long int nxMin =
+    static_cast<long int>(std::floor(fracCenter[0] - fracHalf[0] - 1e-6));
+  const long int nxMax =
+    static_cast<long int>(std::ceil(fracCenter[0] + fracHalf[0] + 1e-6));
+  const long int nyMin =
+    static_cast<long int>(std::floor(fracCenter[1] - fracHalf[1] - 1e-6));
+  const long int nyMax =
+    static_cast<long int>(std::ceil(fracCenter[1] + fracHalf[1] + 1e-6));
+  const long int nzMin =
+    static_cast<long int>(std::floor(fracCenter[2] - fracHalf[2] - 1e-6));
+  const long int nzMax =
+    static_cast<long int>(std::ceil(fracCenter[2] + fracHalf[2] + 1e-6));
+
+  struct RawHit
+  {
+    size_t diskIdx = 0;
+    size_t diskPrevIdx = 0;
+    size_t rayIdx = 0;
+    size_t rayPrevIdx = 0;
+    Eigen::Vector3d intersectionPoint = Eigen::Vector3d::Zero();
+    int sign = 0;
+    double signedDot = 0.0;
+  };
+
+  const std::array<Eigen::Vector3d, 5>& apexDirs =
+    pylimer_tools::topo::getFanApexPerturbationDirs();
+
+  for (long int nx = nxMin; nx <= nxMax; ++nx) {
+    for (long int ny = nyMin; ny <= nyMax; ++ny) {
+      for (long int nz = nzMin; nz <= nzMax; ++nz) {
+        const Eigen::Vector3d shiftVec =
+          H * Eigen::Vector3d(static_cast<double>(nx),
+                              static_cast<double>(ny),
+                              static_cast<double>(nz));
+        if ((diskMax.array() + pad < (rayMin + shiftVec).array()).any() ||
+            ((rayMax + shiftVec).array() + pad < diskMin.array()).any()) {
+          continue;
         }
-        if (edgeIndicesLoop2.size() > 0) {
-          result.edge2 = edgeIndicesLoop2[directionIdx];
-        } else {
-          result.edge2 = -1;
+
+        std::vector<RawHit> bestHits;
+        int bestNetLk = 0;
+        size_t bestGrazeCount = std::numeric_limits<size_t>::max();
+
+        for (size_t attempt = 0; attempt < apexDirs.size(); ++attempt) {
+          const Eigen::Vector3d apex =
+            diskCentroid + shiftMag * apexDirs[attempt];
+          std::vector<RawHit> hits;
+          int netLk = 0;
+          size_t grazeCount = 0;
+
+          for (size_t i = 0; i < nDisk; ++i) {
+            const size_t iPrev = (i == 0) ? (nDisk - 1) : (i - 1);
+            const Eigen::Vector3d& v0 = diskPts[iPrev];
+            const Eigen::Vector3d& v1 = diskPts[i];
+            const Eigen::Vector3d triMin = apex.cwiseMin(v0).cwiseMin(v1);
+            const Eigen::Vector3d triMax = apex.cwiseMax(v0).cwiseMax(v1);
+
+            for (size_t j = 0; j < nRay; ++j) {
+              const size_t jPrev = (j == 0) ? (nRay - 1) : (j - 1);
+              if (nx == 0 && ny == 0 && nz == 0 &&
+                  (diskVerts[iPrev] == rayVerts[jPrev] ||
+                   diskVerts[iPrev] == rayVerts[j] ||
+                   diskVerts[i] == rayVerts[jPrev] ||
+                   diskVerts[i] == rayVerts[j])) {
+                continue;
+              }
+              const Eigen::Vector3d segStart = rayPts[jPrev] + shiftVec;
+              const Eigen::Vector3d segEnd = segStart + raySegs[jPrev];
+              const Eigen::Vector3d segMin = segStart.cwiseMin(segEnd);
+              const Eigen::Vector3d segMax = segStart.cwiseMax(segEnd);
+              if ((triMax.array() + 1e-6 < segMin.array()).any() ||
+                  (segMax.array() + 1e-6 < triMin.array()).any()) {
+                continue;
+              }
+
+              Eigen::Vector3d intersectionPt;
+              int sign = 0;
+              bool grazed = false;
+              if (pylimer_tools::topo::segmentIntersectsTriangleSigned(
+                    segStart,
+                    segEnd,
+                    apex,
+                    v0,
+                    v1,
+                    intersectionPt,
+                    sign,
+                    grazed)) {
+                const Eigen::Vector3d triNormal = (v0 - apex).cross(v1 - apex);
+                const double signedDot = triNormal.dot(segEnd - segStart);
+                hits.push_back(RawHit{
+                  i, iPrev, j, jPrev, intersectionPt, sign, signedDot });
+                netLk += sign;
+              }
+              if (grazed) {
+                grazeCount += 1;
+              }
+            }
+          }
+
+          if (grazeCount == 0) {
+            bestHits = std::move(hits);
+            bestNetLk = netLk;
+            break;
+          }
+          if (grazeCount < bestGrazeCount) {
+            bestGrazeCount = grazeCount;
+            bestHits = std::move(hits);
+            bestNetLk = netLk;
+          }
         }
-        result.intersectionPoint = intersectionPoint;
-        // TODO: check that these are always in the same direction
-        Eigen::Vector3d triangleNormal =
-          (helperNode - vertex0).cross(helperNode - vertex1);
-        result.direction = triangleNormal.dot(rayTarget - rayOrigin);
-        results.push_back(result);
+
+        if (bestNetLk == 0) {
+          continue;
+        }
+
+        const int targetSign = (bestNetLk > 0) ? 1 : -1;
+        std::vector<RawHit> majorityHits;
+        std::vector<RawHit> minorityHits;
+        for (const RawHit& hit : bestHits) {
+          if (hit.sign == targetSign) {
+            majorityHits.push_back(hit);
+          } else {
+            minorityHits.push_back(hit);
+          }
+        }
+
+        for (const RawHit& minHit : minorityHits) {
+          if (majorityHits.empty()) {
+            break;
+          }
+          size_t closestIdx = 0;
+          double closestDistSq = std::numeric_limits<double>::infinity();
+          for (size_t k = 0; k < majorityHits.size(); ++k) {
+            const double dSq =
+              (majorityHits[k].intersectionPoint - minHit.intersectionPoint)
+                .squaredNorm();
+            if (dSq < closestDistSq) {
+              closestDistSq = dSq;
+              closestIdx = k;
+            }
+          }
+          majorityHits.erase(majorityHits.begin() +
+                             static_cast<std::ptrdiff_t>(closestIdx));
+        }
+
+        for (const RawHit& hit : majorityHits) {
+          LoopIntersectionInfo info;
+          info.involvedAtoms.reserve(4);
+          if (!swapped) {
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(diskVerts[hit.diskIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(diskVerts[hit.diskPrevIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(rayVerts[hit.rayIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(rayVerts[hit.rayPrevIdx]));
+            info.edge1 = diskEdges.empty() ? -1 : diskEdges[hit.diskPrevIdx];
+            info.edge2 = rayEdges.empty() ? -1 : rayEdges[hit.rayPrevIdx];
+          } else {
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(rayVerts[hit.rayIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(rayVerts[hit.rayPrevIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(diskVerts[hit.diskIdx]));
+            info.involvedAtoms.push_back(
+              this->getAtomByVertexIdx(diskVerts[hit.diskPrevIdx]));
+            info.edge1 = rayEdges.empty() ? -1 : rayEdges[hit.rayPrevIdx];
+            info.edge2 = diskEdges.empty() ? -1 : diskEdges[hit.diskPrevIdx];
+          }
+          Eigen::Vector3d wrappedPt = hit.intersectionPoint;
+          this->box.handlePBC(wrappedPt);
+          info.intersectionPoint = wrappedPt;
+          info.direction = hit.signedDot;
+          results.push_back(std::move(info));
+        }
       }
     }
   }
-  // we have an entanglement, iff the triangle spawned is crossed an odd
-  // number of times
-  // return intersections > 0 && intersections % 2 == 0;
+
   return results;
-};
+}
 
 std::vector<std::pair<size_t, size_t>>
 Universe::interpolateEdges(const int crossLinkerType,

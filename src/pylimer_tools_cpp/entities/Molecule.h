@@ -30,6 +30,12 @@ public:
            const igraph_t* graph,
            MoleculeType type,
            const std::map<int, double>& massPerType);
+  Molecule(const Box& parent,
+           igraph_t& graphToAdopt,
+           std::unordered_map<long int, long int>&& atomIdToVertexIdx,
+           MoleculeType type,
+           const std::map<int, double>& massPerType,
+           bool hasCustomAttributes);
 
   // rule of five:
   // 1. destructor
@@ -43,6 +49,8 @@ public:
 
   // other operators
   bool operator==(const Molecule& ref) const;
+
+  void clearCaches() const override;
 
   // getters
   [[nodiscard]] int getLength() const;
@@ -135,7 +143,8 @@ private:
   Box parent;
   MoleculeType typeOfThisMolecule;
   int size = 0;
-  std::string key;
+  mutable std::string key;
+  mutable bool keyInitialized = false;
   std::map<int, double> massPerType;
   std::unordered_map<long int, long int> atomIdToVertexIdx;
 

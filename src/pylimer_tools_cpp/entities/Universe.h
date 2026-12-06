@@ -157,6 +157,8 @@ public:
   [[nodiscard]] std::map<std::string, std::vector<long int>> getDihedralAngles()
     const;
   [[nodiscard]] std::vector<Universe> getClusters() const;
+  [[nodiscard]] size_t getNrOfClusters() const;
+  [[nodiscard]] std::vector<size_t> getClusterSizes() const;
   [[nodiscard]] StrandAffiliationInfo getStrandAffiliation(
     int crosslinkerType) const;
   /**
@@ -170,6 +172,13 @@ public:
    */
   [[nodiscard]] const std::vector<Molecule>& getMolecules(
     int atomTypeToOmit = -1) const;
+  /**
+   * @brief Decompose this universe into molecules by omitting any of the given
+   * atom types.
+   */
+  [[nodiscard]] std::vector<Molecule> getMolecules(
+    const std::vector<int>& atomTypesToOmit) const;
+  [[nodiscard]] size_t getNrOfMolecules(int atomTypeToOmit = -1) const;
   /**
    * @brief Decompose this universe into strands including their terminal
    * crosslinkers.
@@ -382,6 +391,10 @@ protected:
                                 const std::string& direction,
                                 double boxLimit) const;
   void resetAtomIdMapping();
+  void adoptComponentGraph(
+    igraph_t& graphToAdopt,
+    std::unordered_map<long int, igraph_integer_t>&& idToVertexIdx,
+    bool hasCustomAttributes);
 };
 }
 

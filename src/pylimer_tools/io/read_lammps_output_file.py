@@ -202,7 +202,7 @@ def read_sectioned_averages_file(
                 "Cannot read this file, as we cannot distinguish between section header and main data"
             )
 
-        current_data: List[List[str]] = []
+        current_data: list[list[str]] = []
         current_key: Optional[str] = None
         for line in f:
             split_line = line.split()
@@ -223,7 +223,7 @@ def read_sectioned_averages_file(
     if header_line1_split is None:
         raise ValueError("Did not find a useable header line.")
 
-    all_rows: List[List[str]] = []
+    all_rows: list[list[str]] = []
     for key, rows in data.items():
         split_key = key.split()
         for row in rows:
@@ -288,7 +288,7 @@ def read_correlation_file(
     data = {}
     header_line = None
     with open(filepath_str, "r") as f:
-        current_data: List[List[Union[str, int]]] = []
+        current_data: list[list[Union[str, int]]] = []
         current_key: Optional[str] = None
         header_line = f.readline()
         if header_line.startswith("#"):

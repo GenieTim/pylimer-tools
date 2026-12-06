@@ -350,6 +350,74 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg_v("filtering_mode",
               EntanglementFilteringMode::NONE,
               "EntanglementFilteringMode.NONE"));
+  py::native_enum<LoopCycleMode>(
+    m,
+    "LoopCycleMode",
+    "enum.IntEnum",
+    "Cycle basis extraction mode for network-wide loop entanglement detection.")
+    .value("MINIMUM_CYCLE_BASIS",
+           LoopCycleMode::MINIMUM_CYCLE_BASIS,
+           "Deduplicate multi-strand cycles via GF(2) minimum cycle basis")
+    .value("MINIMAL_PER_STRAND",
+           LoopCycleMode::MINIMAL_PER_STRAND,
+           "Retain minimal contractible cycle(s) per strand without GF(2) "
+           "basis pruning")
+    .finalize();
+
+  py::class_<LoopEntanglementResult, py::smart_holder>(m,
+                                                       "LoopEntanglementResult",
+                                                       py::module_local(),
+                                                       R"pbdoc(
+      Result of network-wide topological loop-catenation entanglement detection.
+    )pbdoc")
+    .def(py::init<>())
+    .def_readonly("atom_pair_entanglements",
+                  &LoopEntanglementResult::atomPairEntanglements,
+                  R"pbdoc(
+      AtomPairEntanglements ready for MEHPSimulator or MEHPNetwork.
+    )pbdoc")
+    .def_readonly("strand_idx_1", &LoopEntanglementResult::strandIdx1)
+    .def_readonly("strand_idx_2", &LoopEntanglementResult::strandIdx2)
+    .def_readonly("linking_numbers", &LoopEntanglementResult::linkingNumbers)
+    .def_readonly("min_pair_distances",
+                  &LoopEntanglementResult::minPairDistances)
+    .def_readonly("nr_of_cycles", &LoopEntanglementResult::nrOfCycles)
+    .def_readonly("nr_of_unsigned_intersections",
+                  &LoopEntanglementResult::nrOfUnsignedIntersections)
+    .def_readonly("nr_of_linked_cycle_pairs",
+                  &LoopEntanglementResult::nrOfLinkedCyclePairs)
+    .def("size", &LoopEntanglementResult::size)
+    .def("__len__", &LoopEntanglementResult::size);
+
+  m.def("detect_loop_entanglements",
+        &detectLoopEntanglements,
+        R"pbdoc(
+    Detect non-unraveling topological entanglements across a Universe by
+    extracting contractible polymer cycles, computing signed Gauss linking
+    numbers under periodic boundary conditions, and deduplicating multi-cycle
+    strand-pair hooks.
+
+    :param universe: The polymer network Universe.
+    :param crosslinker_type: Atom type ID for chemical crosslinkers (default: 2).
+    :param max_cycle_order: Maximum number of strands per cycle (default: 8).
+    :param upper_cutoff: Optional maximum 3D bead-pair distance (< 0 disables, default: -1.0).
+    :param same_strand_cutoff: Minimum bond separation between entangled beads (default: 3.0).
+    :param cycle_mode: Cycle basis extraction mode (default: LoopCycleMode.MINIMUM_CYCLE_BASIS).
+    :param filtering_mode: Filtering mode for inactive/soluble rings (default: EntanglementFilteringMode.OMIT_INACTIVE).
+    :return: LoopEntanglementResult
+  )pbdoc",
+        py::arg("universe"),
+        py::arg("crosslinker_type") = 2,
+        py::arg("max_cycle_order") = 8,
+        py::arg("upper_cutoff") = -1.0,
+        py::arg("same_strand_cutoff") = 3.0,
+        py::arg_v("cycle_mode",
+                  LoopCycleMode::MINIMUM_CYCLE_BASIS,
+                  "LoopCycleMode.MINIMUM_CYCLE_BASIS"),
+        py::arg_v("filtering_mode",
+                  EntanglementFilteringMode::OMIT_INACTIVE,
+                  "EntanglementFilteringMode.OMIT_INACTIVE"));
+
   py::class_<pylimer_tools::topo::ResistanceDistanceAnalysis, py::smart_holder>(
     m,
     "ResistanceDistanceAnalysis",

@@ -180,6 +180,7 @@ class Parameters:
         using the appropriate `b02`, which can be obtained from the parameters as such:
 
         .. code-block:: python
+
             b02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
         """
         kbt = self.get("T") * self.get("kb")

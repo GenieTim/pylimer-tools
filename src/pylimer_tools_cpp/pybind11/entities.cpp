@@ -1403,6 +1403,20 @@ init_pylimer_bound_entities(py::module_& m)
       :return: List of bond counts per matching strand.
     )pbdoc");
 
+  py::class_<LoopIntersectionInfo, py::smart_holder>(m,
+                                                     "LoopIntersectionInfo",
+                                                     R"pbdoc(
+      Information about a topologically signed loop-loop intersection detected by
+      :meth:`~pylimer_tools_cpp.Universe.find_loop_entanglements`.
+    )pbdoc",
+                                                     py::module_local())
+    .def_readonly("involved_atoms", &LoopIntersectionInfo::involvedAtoms)
+    .def_readonly("edge_1", &LoopIntersectionInfo::edge1)
+    .def_readonly("edge_2", &LoopIntersectionInfo::edge2)
+    .def_readonly("intersection_point",
+                  &LoopIntersectionInfo::intersectionPoint)
+    .def_readonly("direction", &LoopIntersectionInfo::direction);
+
   py::class_<Universe, py::smart_holder>(m,
                                          "Universe",
                                          R"pbdoc(
@@ -1719,19 +1733,54 @@ init_pylimer_bound_entities(py::module_& m)
           
           :return: List of disconnected Universe components
           )pbdoc")
+    .def("get_nr_of_clusters",
+         &Universe::getNrOfClusters,
+         R"pbdoc(
+          Count the number of disconnected components (clusters) in the universe
+          without constructing sub-Universe objects.
+
+          :return: Number of connected components
+          )pbdoc")
+    .def("get_cluster_sizes",
+         &Universe::getClusterSizes,
+         R"pbdoc(
+          Get the number of atoms in each connected component (cluster) of the universe.
+
+          :return: List of atom counts per connected component
+          )pbdoc")
     .def("get_molecules",
-         &Universe::getMolecules,
+         py::overload_cast<int>(&Universe::getMolecules, py::const_),
          R"pbdoc(
           Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.
           
           Reduces the Universe to a list of molecules. 
-          Specify the crosslinker_type to an existing type ID, 
+          Specify the atom_type_to_omit to an existing type ID, 
           then those atoms will be omitted, and this function returns chains instead.
 
           :param atom_type_to_omit: The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
           :return: List of molecules
           )pbdoc",
-         py::arg("atom_type_to_omit"))
+         py::arg("atom_type_to_omit") = -1)
+    .def("get_molecules",
+         py::overload_cast<const std::vector<int>&>(&Universe::getMolecules,
+                                                    py::const_),
+         R"pbdoc(
+          Decompose the Universe into molecules by omitting all atoms whose type is in ``atom_types_to_omit``.
+
+          :param atom_types_to_omit: List of atom types to omit (e.g., multiple crosslinker types).
+          :return: List of molecules
+          )pbdoc",
+         py::arg("atom_types_to_omit"))
+    .def("get_nr_of_molecules",
+         &Universe::getNrOfMolecules,
+         R"pbdoc(
+          Count the number of molecules obtained when omitting ``atom_type_to_omit``,
+          without materializing Molecule objects unless already cached.
+
+          :param atom_type_to_omit: The atom type to omit (default: -1, omit none).
+          :return: Number of molecules
+          )pbdoc",
+         py::arg("atom_type_to_omit") = -1)
     .def("get_atoms_connected_to_vertex",
          &Universe::getAtomsConnectedTo,
          R"pbdoc(
@@ -2370,6 +2419,23 @@ init_pylimer_bound_entities(py::module_& m)
       R"pbdoc(
        Access an atom by its vertex index.
   )pbdoc")
+    .def("find_loop_entanglements",
+         &Universe::findLoopEntanglements,
+         R"pbdoc(
+           Detect net topological intersections between two closed loops under PBC.
+
+           Cancels reverse-wrapping piercings whose net signed linking number is zero.
+
+           :param vertex_indices_loop1: Ordered vertex indices of loop 1
+           :param vertex_indices_loop2: Ordered vertex indices of loop 2
+           :param edge_indices_loop1: Optional ordered edge indices of loop 1
+           :param edge_indices_loop2: Optional ordered edge indices of loop 2
+           :return: List of LoopIntersectionInfo entries
+         )pbdoc",
+         py::arg("vertex_indices_loop1"),
+         py::arg("vertex_indices_loop2"),
+         py::arg("edge_indices_loop1") = std::vector<igraph_integer_t>{},
+         py::arg("edge_indices_loop2") = std::vector<igraph_integer_t>{})
     .def("__contains__", &Universe::containsAtom, R"pbdoc(
           Check whether a particular atom is contained in this universe.
      )pbdoc")

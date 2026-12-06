@@ -68,3 +68,21 @@ Laplacian matrix, or weighted edge list.
 See :doc:`/auto_examples/structure_analysis/plot_resistance_distance_analysis` for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks.
 
+Topological Loop-Catenation Entanglement Detection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Mutually catenated polymer loops with non-zero signed Gauss linking number
+(:math:`|\mathrm{Lk}| \ge 1`) form topologically permanent entanglements that
+cannot unravel. :meth:`~pylimer_tools_cpp.Universe.find_loop_entanglements`
+evaluates exact periodic signed crossings for explicit loop pairs, while
+:func:`~pylimer_tools_cpp.detect_loop_entanglements` extracts short contractible
+cycles across a :class:`~pylimer_tools_cpp.Universe` (via 2-core leaf peeling
+and a :math:`\mathrm{GF}(2)` minimum cycle basis), filters out reverse-wrapping
+zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
+returns :class:`~pylimer_tools_cpp.LoopEntanglementResult` ready for
+:class:`~pylimer_tools_cpp.MEHPSimulator`.
+
+See :doc:`/auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms`
+for geometric motif verification and a quantitative comparison against realistic
+PDMS entanglement densities and shear moduli.
+

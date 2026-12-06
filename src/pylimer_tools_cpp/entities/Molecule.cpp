@@ -5,8 +5,10 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cassert>
+#include <charconv>
 #include <iostream>
 #include <numeric>
+#include <utility>
 extern "C"
 {
 #include <igraph/igraph.h>
@@ -28,6 +30,30 @@ Molecule::Molecule(const Box& parentBox,
   this->massPerType = atomMassPerType;
 };
 
+Molecule::Molecule(const Box& parentBox,
+                   igraph_t& graphToAdopt,
+                   std::unordered_map<long int, long int>&& idToVertexIdx,
+                   const MoleculeType type,
+                   const std::map<int, double>& atomMassPerType,
+                   const bool hasCustomAttributes)
+  : parent(parentBox)
+  , typeOfThisMolecule(type)
+  , size(static_cast<int>(igraph_vcount(&graphToAdopt)))
+  , keyInitialized(false)
+  , massPerType(atomMassPerType)
+  , atomIdToVertexIdx(std::move(idToVertexIdx))
+{
+  this->adoptGraph(graphToAdopt);
+  this->atomsHaveCustomAttributes = hasCustomAttributes;
+}
+
+void
+Molecule::clearCaches() const
+{
+  this->keyInitialized = false;
+  this->key.clear();
+}
+
 /**
  * @brief Utility method to initialise the molecule, reading all info from the
  * graph
@@ -41,8 +67,7 @@ Molecule::initializeFromGraph(const igraph_t* inGraph)
   igraph_destroy(mutator);
   igraph_copy(mutator, inGraph);
   this->size = static_cast<int>(igraph_vcount(mutator));
-  // construct a key for this molecule: a concatenation of all ids in this
-  // molecule
+  // construct atomIdToVertexIdx map; key is computed lazily in getKey()
   if (!igraph_cattribute_has_attr(mutator, IGRAPH_ATTRIBUTE_VERTEX, "id")) {
     throw std::runtime_error("Molecule's graph does not have attribute id");
   }
@@ -65,10 +90,8 @@ Molecule::initializeFromGraph(const igraph_t* inGraph)
   for (size_t i = 0; i < ids.size(); ++i) {
     this->atomIdToVertexIdx[ids[i]] = static_cast<long int>(i);
   }
-  // TODO: possibly use the lined up atoms instead? Check performance.
-  std::sort(ids.begin(), ids.end());
-  this->key =
-    pylimer_tools::utils::join(ids.begin(), ids.end(), std::string("-"));
+  this->key.clear();
+  this->keyInitialized = false;
   // detect whether the graph has more than the standard attributes
   this->atomsHaveCustomAttributes = this->checkIfAtomsHaveCustomAttributes();
 };
@@ -83,6 +106,7 @@ Molecule::Molecule(const Molecule& src)
   , typeOfThisMolecule(src.typeOfThisMolecule)
   , size(src.size)
   , key(src.key)
+  , keyInitialized(src.keyInitialized)
   , massPerType(src.massPerType)
   , atomIdToVertexIdx(src.atomIdToVertexIdx)
 {
@@ -95,6 +119,7 @@ Molecule::Molecule(Molecule&& other) noexcept
   , typeOfThisMolecule(other.typeOfThisMolecule)
   , size(other.size)
   , key(std::move(other.key))
+  , keyInitialized(other.keyInitialized)
   , massPerType(std::move(other.massPerType))
   , atomIdToVertexIdx(std::move(other.atomIdToVertexIdx))
 {
@@ -111,6 +136,7 @@ Molecule::operator=(Molecule src)
   std::swap(this->atomsHaveCustomAttributes, src.atomsHaveCustomAttributes);
   std::swap(this->size, src.size);
   std::swap(this->key, src.key);
+  std::swap(this->keyInitialized, src.keyInitialized);
   std::swap(this->massPerType, src.massPerType);
   std::swap(this->atomIdToVertexIdx, src.atomIdToVertexIdx);
   this->swapGraph(src);
@@ -422,6 +448,27 @@ Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
 const std::string&
 Molecule::getKey() const
 {
+  if (!this->keyInitialized) {
+    std::vector<long int> ids;
+    ids.reserve(this->atomIdToVertexIdx.size());
+    for (const std::pair<const long int, long int>& entry :
+         this->atomIdToVertexIdx) {
+      ids.push_back(entry.first);
+    }
+    std::sort(ids.begin(), ids.end());
+    this->key.clear();
+    this->key.reserve(ids.size() * 8);
+    char buf[32];
+    for (size_t i = 0; i < ids.size(); ++i) {
+      if (i > 0) {
+        this->key.push_back('-');
+      }
+      const std::to_chars_result res =
+        std::to_chars(buf, buf + sizeof(buf), ids[i]);
+      this->key.append(buf, res.ptr);
+    }
+    this->keyInitialized = true;
+  }
   return this->key;
 }
 

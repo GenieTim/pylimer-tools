@@ -31,6 +31,29 @@ TEST_CASE("Radius intersection is found", "[TopologyCalc]")
   {
     CHECK_THROWS(pylimer_tools::topo::sampleIntersectionPoint(
       center, 0.1, queryPoint, 0.1, 0.0));
+    // Strictly contained non-intersecting spheres
+    CHECK_THROWS(pylimer_tools::topo::sampleIntersectionPoint(
+      Eigen::Vector3d::Zero(), 5.0, Eigen::Vector3d(0.5, 0.0, 0.0), 1.0, 0.0));
+    // Negative radius
+    CHECK_THROWS(pylimer_tools::topo::sampleIntersectionPoint(
+      center, -1.0, queryPoint, 1.0, 0.0));
+    // Concentric spheres with unequal radii
+    CHECK_THROWS(pylimer_tools::topo::sampleIntersectionPoint(
+      center, 1.0, center, 2.0, 0.0));
+  }
+
+  SECTION("Tangent spheres produce finite intersection point")
+  {
+    const Eigen::Vector3d pt = pylimer_tools::topo::sampleIntersectionPoint(
+      Eigen::Vector3d(0.0, 0.0, 0.0),
+      1.0,
+      Eigen::Vector3d(2.0, 0.0, 0.0),
+      1.0,
+      1.23);
+    CHECK(pt.allFinite());
+    CHECK_THAT(pt[0], Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK_THAT(pt[1], Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(pt[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
   }
 
   SECTION("Randomized query distances")
@@ -49,53 +72,276 @@ TEST_CASE("Radius intersection is found", "[TopologyCalc]")
 TEST_CASE("Segment Intersection is found", "[TopologyCalc]")
 {
   REQUIRE(1 == 2 - 1);
-  Eigen::Vector3d vertex1;
-  vertex1 << -1.0, -1.0, 0.0;
-  Eigen::Vector3d vertex2;
-  vertex2 << 1.0, -1.0, 0.0;
-  Eigen::Vector3d vertex3;
-  vertex3 << 1.0, 1.0, 0.0;
+  const Eigen::Vector3d vertex1(-1.0, -1.0, 0.0);
+  const Eigen::Vector3d vertex2(1.0, -1.0, 0.0);
+  const Eigen::Vector3d vertex3(1.0, 1.0, 0.0);
 
-  const auto [ox, oy, oz, tx, ty, tz, shouldIntersect] =
-    GENERATE(table<double, double, double, double, double, double, bool>(
-      { { 0.5, -0.5, -1.0, 0.5, -0.5, 1.0, true },
-        { -0.5, 0.5, -1.0, -0.5, 0.5, 1.0, false },
-        { 0.5, -0.5, -1.0, 0.5, -0.5, -2.0, false } }));
-  CAPTURE(ox, oy, oz, tx, ty, tz, shouldIntersect);
+  SECTION("Intersection without PBC")
+  {
+    const auto [ox, oy, oz, tx, ty, tz, shouldIntersect] =
+      GENERATE(table<double, double, double, double, double, double, bool>(
+        { { 0.5, -0.5, -1.0, 0.5, -0.5, 1.0, true },
+          { -0.5, 0.5, -1.0, -0.5, 0.5, 1.0, false },
+          { 0.5, -0.5, -1.0, 0.5, -0.5, -2.0, false } }));
+    CAPTURE(ox, oy, oz, tx, ty, tz, shouldIntersect);
 
-  const Eigen::Vector3d rayOrigin(ox, oy, oz);
-  const Eigen::Vector3d rayTarget(tx, ty, tz);
-  Eigen::Vector3d intersectionPoint;
+    const Eigen::Vector3d rayOrigin(ox, oy, oz);
+    const Eigen::Vector3d rayTarget(tx, ty, tz);
+    Eigen::Vector3d intersectionPoint;
 
-  REQUIRE(
-    pylimer_tools::topo::segmentIntersectsTriangle(
-      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint) ==
-    shouldIntersect);
+    REQUIRE(
+      pylimer_tools::topo::segmentIntersectsTriangle(
+        rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint) ==
+      shouldIntersect);
+  }
 
-  // SECTION("Intersection found with PBC")
-  // {
-  //   Eigen::Vector3d rayOrigin;
-  //   rayOrigin << 4.5, 3.5, 3.0;
-  //   Eigen::Vector3d rayTarget;
-  //   rayTarget << 4.5, 3.5, 5.0;
+  SECTION("Intersection found with PBC")
+  {
+    const Eigen::Vector3d rayOrigin(4.5, 3.5, 3.0);
+    const Eigen::Vector3d rayTarget(4.5, 3.5, 5.0);
+    Eigen::Vector3d intersectionPoint;
 
-  //   Eigen::Vector3d intersectionPoint;
+    // In [-2, 2]^3 (L = 4.0), Box::handlePBC uses rint(d / L), so half-box
+    // values L/2 = 2.0 (edge1, edge2, direction) remain +2.0 via round-to-even.
+    const pylimer_tools::entities::Box box(-2., 2., -2., 2., -2., 2.);
+    const std::function<Eigen::Vector3d(Eigen::Vector3d)> pbc =
+      [&](Eigen::Vector3d vec) {
+        box.handlePBC<Eigen::Vector3d>(vec);
+        return vec;
+      };
 
-  //   pylimer_tools::entities::Box box =
-  //     pylimer_tools::entities::Box(-2., 2., -2., 2., -2., 2.);
+    REQUIRE(pylimer_tools::topo::segmentIntersectsTriangle(
+      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint, pbc));
+    CHECK_THAT(intersectionPoint[0], Catch::Matchers::WithinAbs(4.5, 1e-12));
+    CHECK_THAT(intersectionPoint[1], Catch::Matchers::WithinAbs(3.5, 1e-12));
+    CHECK_THAT(intersectionPoint[2], Catch::Matchers::WithinAbs(4.0, 1e-12));
+  }
 
-  //   REQUIRE(pylimer_tools::calc::segmentIntersectsTriangle(
-  //     rayOrigin,
-  //     rayTarget,
-  //     vertex1,
-  //     vertex2,
-  //     vertex3,
-  //     intersectionPoint,
-  //     [&](Eigen::Vector3d vec) {
-  //       box.handlePBC<Eigen::Vector3d>(vec);
-  //       return vec;
-  //     }));
-  // }
+  SECTION("Segment and triangle in different periodic images intersect")
+  {
+    const pylimer_tools::entities::Box box(-3.0, 3.0, -3.0, 3.0, -3.0, 3.0);
+    const std::function<Eigen::Vector3d(Eigen::Vector3d)> pbc =
+      [&](Eigen::Vector3d vec) {
+        box.handlePBC<Eigen::Vector3d>(vec);
+        return vec;
+      };
+
+    const Eigen::Vector3d triV0(5.0, -7.0, 12.0);
+    const Eigen::Vector3d triV1(7.0, -7.0, 12.0);
+    const Eigen::Vector3d triV2(7.0, -5.0, 12.0);
+    const Eigen::Vector3d rayOrigin(-5.5, 11.5, -6.8);
+    const Eigen::Vector3d rayTarget(-5.5, 11.5, -5.2);
+    Eigen::Vector3d intersectionPoint;
+
+    REQUIRE(pylimer_tools::topo::segmentIntersectsTriangle(
+      rayOrigin, rayTarget, triV0, triV1, triV2, intersectionPoint, pbc));
+    CHECK_THAT(intersectionPoint[0], Catch::Matchers::WithinAbs(-5.5, 1e-12));
+    CHECK_THAT(intersectionPoint[1], Catch::Matchers::WithinAbs(11.5, 1e-12));
+    CHECK_THAT(intersectionPoint[2], Catch::Matchers::WithinAbs(-6.0, 1e-12));
+  }
+
+  SECTION("Triangle straddling a periodic boundary")
+  {
+    const pylimer_tools::entities::Box box(-3.0, 3.0, -3.0, 3.0, -3.0, 3.0);
+    const std::function<Eigen::Vector3d(Eigen::Vector3d)> pbc =
+      [&](Eigen::Vector3d vec) {
+        box.handlePBC<Eigen::Vector3d>(vec);
+        return vec;
+      };
+
+    // Triangle spans x in [2.5, 3.0] U [-3.0, -2.5] across the x = +-3.0 face.
+    const Eigen::Vector3d triV0(2.5, -0.5, 0.0);
+    const Eigen::Vector3d triV1(-2.5, -0.5, 0.0);
+    const Eigen::Vector3d triV2(-2.5, 1.0, 0.0);
+    Eigen::Vector3d intersectionPoint;
+
+    const Eigen::Vector3d hitOrigin(-2.8, 0.0, -1.0);
+    const Eigen::Vector3d hitTarget(-2.8, 0.0, 1.0);
+    REQUIRE(pylimer_tools::topo::segmentIntersectsTriangle(
+      hitOrigin, hitTarget, triV0, triV1, triV2, intersectionPoint, pbc));
+    CHECK_THAT(intersectionPoint[0], Catch::Matchers::WithinAbs(-2.8, 1e-12));
+    CHECK_THAT(intersectionPoint[1], Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(intersectionPoint[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+    // A segment at x = 0 would intersect the naive unwrapped triangle, but
+    // misses the PBC-wrapped triangle.
+    const Eigen::Vector3d missOrigin(0.0, 0.0, -1.0);
+    const Eigen::Vector3d missTarget(0.0, 0.0, 1.0);
+    REQUIRE_FALSE(pylimer_tools::topo::segmentIntersectsTriangle(
+      missOrigin, missTarget, triV0, triV1, triV2, intersectionPoint, pbc));
+
+    // Both triangle (across x = +-3.0) and segment (across z = +-3.0) straddle.
+    const Eigen::Vector3d triZ0(2.5, -0.5, -2.9);
+    const Eigen::Vector3d triZ1(-2.5, -0.5, -2.9);
+    const Eigen::Vector3d triZ2(-2.5, 1.0, -2.9);
+    const Eigen::Vector3d straddleOrigin(-2.8, 0.0, 2.2);
+    const Eigen::Vector3d straddleTarget(-2.8, 0.0, -2.2);
+    REQUIRE(pylimer_tools::topo::segmentIntersectsTriangle(straddleOrigin,
+                                                           straddleTarget,
+                                                           triZ0,
+                                                           triZ1,
+                                                           triZ2,
+                                                           intersectionPoint,
+                                                           pbc));
+    CHECK_THAT(intersectionPoint[0], Catch::Matchers::WithinAbs(-2.8, 1e-12));
+    CHECK_THAT(intersectionPoint[1], Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(intersectionPoint[2], Catch::Matchers::WithinAbs(3.1, 1e-12));
+  }
+
+  SECTION("Non-intersecting PBC cases")
+  {
+    const pylimer_tools::entities::Box box(-3.0, 3.0, -3.0, 3.0, -3.0, 3.0);
+    const std::function<Eigen::Vector3d(Eigen::Vector3d)> pbc =
+      [&](Eigen::Vector3d vec) {
+        box.handlePBC<Eigen::Vector3d>(vec);
+        return vec;
+      };
+    Eigen::Vector3d intersectionPoint;
+
+    // Periodic image of (-0.5, 0.5, -1.0) -> (-0.5, 0.5, 1.0): outside triangle
+    const Eigen::Vector3d outsideOrigin(5.5, 6.5, 5.0);
+    const Eigen::Vector3d outsideTarget(5.5, 6.5, 7.0);
+    REQUIRE_FALSE(
+      pylimer_tools::topo::segmentIntersectsTriangle(outsideOrigin,
+                                                     outsideTarget,
+                                                     vertex1,
+                                                     vertex2,
+                                                     vertex3,
+                                                     intersectionPoint,
+                                                     pbc));
+
+    // Periodic image of (0.5, -0.5, -1.0) -> (0.5, -0.5, -0.5): too short
+    const Eigen::Vector3d shortOrigin(6.5, 5.5, 5.0);
+    const Eigen::Vector3d shortTarget(6.5, 5.5, 5.5);
+    REQUIRE_FALSE(
+      pylimer_tools::topo::segmentIntersectsTriangle(shortOrigin,
+                                                     shortTarget,
+                                                     vertex1,
+                                                     vertex2,
+                                                     vertex3,
+                                                     intersectionPoint,
+                                                     pbc));
+  }
+
+  SECTION("Degenerate zero-length segment returns false")
+  {
+    Eigen::Vector3d intersectionPoint;
+    const Eigen::Vector3d pointOnPlane(0.5, -0.5, 0.0);
+    REQUIRE_FALSE(
+      pylimer_tools::topo::segmentIntersectsTriangle(pointOnPlane,
+                                                     pointOnPlane,
+                                                     vertex1,
+                                                     vertex2,
+                                                     vertex3,
+                                                     intersectionPoint));
+
+    const Eigen::Vector3d nearPoint(0.5, -0.5, 1e-9);
+    REQUIRE_FALSE(pylimer_tools::topo::segmentIntersectsTriangle(
+      pointOnPlane, nearPoint, vertex1, vertex2, vertex3, intersectionPoint));
+
+    const pylimer_tools::entities::Box box(-3.0, 3.0, -3.0, 3.0, -3.0, 3.0);
+    const std::function<Eigen::Vector3d(Eigen::Vector3d)> pbc =
+      [&](Eigen::Vector3d vec) {
+        box.handlePBC<Eigen::Vector3d>(vec);
+        return vec;
+      };
+    const Eigen::Vector3d imagePoint(6.5, 5.5, 6.0);
+    REQUIRE_FALSE(
+      pylimer_tools::topo::segmentIntersectsTriangle(pointOnPlane,
+                                                     imagePoint,
+                                                     vertex1,
+                                                     vertex2,
+                                                     vertex3,
+                                                     intersectionPoint,
+                                                     pbc));
+  }
+}
+
+TEST_CASE("Closed loop Gauss linking number handles topology and degeneracies",
+          "[TopologyCalc]")
+{
+  const std::vector<Eigen::Vector3d> squareXY = {
+    Eigen::Vector3d(-1.0, -1.0, 0.0),
+    Eigen::Vector3d(1.0, -1.0, 0.0),
+    Eigen::Vector3d(1.0, 1.0, 0.0),
+    Eigen::Vector3d(-1.0, 1.0, 0.0)
+  };
+
+  SECTION("Disjoint unlinked loops give 0")
+  {
+    const std::vector<Eigen::Vector3d> disjoint = {
+      Eigen::Vector3d(5.0, 0.0, -1.0),
+      Eigen::Vector3d(7.0, 0.0, -1.0),
+      Eigen::Vector3d(7.0, 0.0, 1.0),
+      Eigen::Vector3d(5.0, 0.0, 1.0)
+    };
+    CHECK(pylimer_tools::topo::computeClosedLoopLinkingNumber(squareXY,
+                                                              disjoint) == 0);
+  }
+
+  SECTION("Hopf link gives +1 and reverses sign under orientation flip")
+  {
+    const std::vector<Eigen::Vector3d> hopf = { Eigen::Vector3d(0.0, 0.0, -1.0),
+                                                Eigen::Vector3d(0.0, 0.0, 1.0),
+                                                Eigen::Vector3d(3.0, 0.0, 1.0),
+                                                Eigen::Vector3d(
+                                                  3.0, 0.0, -1.0) };
+    CHECK(pylimer_tools::topo::computeClosedLoopLinkingNumber(squareXY, hopf) ==
+          1);
+    const std::vector<Eigen::Vector3d> hopfRev(hopf.rbegin(), hopf.rend());
+    CHECK(pylimer_tools::topo::computeClosedLoopLinkingNumber(squareXY,
+                                                              hopfRev) == -1);
+  }
+
+  SECTION("Reverse-wrapped U-poke piercing disk twice in opposite directions "
+          "cancels to 0")
+  {
+    const std::vector<Eigen::Vector3d> uPoke = {
+      Eigen::Vector3d(-0.3, 0.2, -1.0),
+      Eigen::Vector3d(-0.3, 0.2, 1.0),
+      Eigen::Vector3d(0.4, 0.2, 1.0),
+      Eigen::Vector3d(0.4, 0.2, -1.0)
+    };
+    CHECK(pylimer_tools::topo::computeClosedLoopLinkingNumber(squareXY,
+                                                              uPoke) == 0);
+  }
+
+  SECTION("Double-wound (2,4) torus link gives linking number +-2")
+  {
+    std::vector<Eigen::Vector3d> wound;
+    const int nSegs = 40;
+    for (int k = 0; k < nSegs; ++k) {
+      const double t =
+        2.0 * M_PI * static_cast<double>(k) / static_cast<double>(nSegs);
+      // Loops twice around the x-segment (x=0, z=0) while progressing around y
+      const double r = 0.6;
+      const double x = 1.0 + r * std::cos(2.0 * t);
+      const double y = 0.4 * std::sin(t);
+      const double z = r * std::sin(2.0 * t);
+      wound.emplace_back(x, y, z);
+    }
+    const int lk =
+      pylimer_tools::topo::computeClosedLoopLinkingNumber(squareXY, wound);
+    CHECK(std::abs(lk) == 2);
+  }
+
+  SECTION("Segment grazing exact centroid or interior fan edge still gives +-1")
+  {
+    // (0, 0, -1) -> (0, 0, +1) passes right through centroid (0, 0, 0)
+    // and (0.5, 0.5, -1) -> (0.5, 0.5, +1) passes right through interior fan
+    // edge (0,0,0) -> (1,1,0)
+    for (const Eigen::Vector2d& pt :
+         { Eigen::Vector2d(0.0, 0.0), Eigen::Vector2d(0.5, 0.5) }) {
+      const std::vector<Eigen::Vector3d> grazingHopf = {
+        Eigen::Vector3d(pt.x(), pt.y(), -1.0),
+        Eigen::Vector3d(pt.x(), pt.y(), 1.0),
+        Eigen::Vector3d(3.0, 0.0, 1.0),
+        Eigen::Vector3d(3.0, 0.0, -1.0)
+      };
+      CHECK(std::abs(pylimer_tools::topo::computeClosedLoopLinkingNumber(
+              squareXY, grazingHopf)) == 1);
+    }
+  }
 }
 
 TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")

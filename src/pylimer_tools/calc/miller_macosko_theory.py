@@ -27,8 +27,6 @@ import pint
 from pylimer_tools.calc.structure_analysis import (
     _resolve_chain_functionality_per_type,
     compute_crosslinker_conversion,
-    compute_fraction_of_bifunctional_reactive_sites,
-    compute_stoichiometric_imbalance,
     count_strands_by_functionality,
     determine_chain_functionality_per_type,
 )

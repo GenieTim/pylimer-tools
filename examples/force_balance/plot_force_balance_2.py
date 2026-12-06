@@ -33,6 +33,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (
 )
 from pylimer_tools.io.read_lammps_output_file import read_data_file
 from pylimer_tools_cpp import (
+    Axis,
     EntanglementMode,
     MEHPLinearSolverConfig,
     MEHPSimulator,
@@ -136,17 +137,17 @@ phantom_modulus = gamma_conversion_factor * np.sum(phantom_gammas) / vol
 # Directional shear moduli to evaluate isotropy
 gx = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(0, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
     / vol
 )
 gy = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(1, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Y, r02_slope_magnitude))
     / vol
 )
 gz = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(2, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
     / vol
 )
 

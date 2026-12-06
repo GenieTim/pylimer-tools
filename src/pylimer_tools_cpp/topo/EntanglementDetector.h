@@ -453,6 +453,98 @@ randomlyFindEntanglementsV2(const pylimer_tools::entities::Universe& universe,
                                      : EntanglementFilteringMode::NONE);
 }
 
+/**
+ * @brief Cycle basis selection mode for network-wide loop entanglement
+ * detection.
+ */
+enum class LoopCycleMode
+{
+  MINIMUM_CYCLE_BASIS = 0, ///< Deduplicate multi-strand cycles using GF(2)
+                           ///< minimum cycle basis
+  MINIMAL_PER_STRAND = 1   ///< Retain minimal contractible cycle(s) per strand
+                           ///< without GF(2) basis pruning
+};
+
+inline LoopCycleMode
+parseLoopCycleMode(const std::string& str)
+{
+  std::string s = str;
+  std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+  if (s == "minimum_cycle_basis" || s == "mcb" || s == "basis") {
+    return LoopCycleMode::MINIMUM_CYCLE_BASIS;
+  }
+  if (s == "minimal_per_strand" || s == "per_strand" || s == "minimal") {
+    return LoopCycleMode::MINIMAL_PER_STRAND;
+  }
+  INVALIDARG_EXP_IFN(
+    false,
+    "Unknown loop cycle mode: '" + str +
+      "'. Expected 'minimum_cycle_basis' or 'minimal_per_strand'.");
+  return LoopCycleMode::MINIMUM_CYCLE_BASIS;
+}
+
+inline std::string
+to_string(const LoopCycleMode mode)
+{
+  switch (mode) {
+    case LoopCycleMode::MINIMAL_PER_STRAND:
+      return "minimal_per_strand";
+    case LoopCycleMode::MINIMUM_CYCLE_BASIS:
+    default:
+      return "minimum_cycle_basis";
+  }
+}
+
+/**
+ * @brief Result of network-wide topological loop-catenation entanglement
+ * detection.
+ */
+struct LoopEntanglementResult
+{
+  AtomPairEntanglements atomPairEntanglements;
+  std::vector<size_t> strandIdx1 = {};
+  std::vector<size_t> strandIdx2 = {};
+  std::vector<int> linkingNumbers = {};
+  std::vector<double> minPairDistances = {};
+  size_t nrOfCycles = 0;
+  size_t nrOfUnsignedIntersections = 0;
+  size_t nrOfLinkedCyclePairs = 0;
+
+  [[nodiscard]] size_t size() const
+  {
+    return this->atomPairEntanglements.pairsOfAtoms.size();
+  }
+};
+
+/**
+ * @brief Detect non-unraveling topological entanglements across a Universe by
+ * extracting contractible polymer cycles, computing signed Gauss linking
+ * numbers under periodic boundary conditions, and deduplicating multi-cycle
+ * strand-pair hooks.
+ *
+ * @param universe The polymer network Universe
+ * @param crossLinkerType Atom type ID for chemical crosslinkers (default: 2)
+ * @param maxCycleOrder Maximum number of strands per cycle (default: 8)
+ * @param upperCutoff Optional maximum 3D bead-pair distance (< 0 disables,
+ * default: -1.0)
+ * @param sameStrandCutoff Minimum bond separation between entangled beads on
+ * the same strand / across a shared junction (default: 3.0)
+ * @param cycleMode Cycle basis extraction mode (default: MINIMUM_CYCLE_BASIS)
+ * @param filteringMode Filtering mode for inactive/soluble rings (default:
+ * OMIT_INACTIVE)
+ * @return LoopEntanglementResult
+ */
+LoopEntanglementResult
+detectLoopEntanglements(
+  const pylimer_tools::entities::Universe& universe,
+  int crossLinkerType = 2,
+  int maxCycleOrder = 8,
+  double upperCutoff = -1.0,
+  double sameStrandCutoff = 3.0,
+  LoopCycleMode cycleMode = LoopCycleMode::MINIMUM_CYCLE_BASIS,
+  EntanglementFilteringMode filteringMode =
+    EntanglementFilteringMode::OMIT_INACTIVE);
+
 }
 
 #endif

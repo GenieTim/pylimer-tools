@@ -14,6 +14,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <set>
 #include <tuple>
 #include <vector>
 #ifdef CEREALIZABLE
@@ -306,9 +307,9 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
                      bool>({
         { {}, {}, 0, true },
         { { 1, 2, 7 }, { 0, 3, 6 }, 0, true },
-        { { 0, 1, 2 }, { 5, 7, 6 }, 2, true },
-        { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, 0, false },
-        { { 4, 5, 6, 7 }, { 0, 1, 2, 3 }, 0, false },
+        { { 0, 1, 2 }, { 5, 7, 6 }, 0, true },
+        { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, 1, true },
+        { { 4, 5, 6, 7 }, { 0, 1, 2, 3 }, 1, true },
       }));
     const std::vector<pe::LoopIntersectionInfo> entanglements =
       universe.findLoopEntanglements(loop1, loop2, empty, empty);
@@ -316,6 +317,35 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
       CHECK(entanglements.size() == expectedSize);
     } else {
       CHECK(entanglements.size() > expectedSize);
+    }
+
+    SECTION("Validation, PBC-straddling, and reverse-wrapping cancellation")
+    {
+      CHECK_THROWS_AS(universe.findLoopEntanglements(
+                        { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 0, 1 }, empty),
+                      std::invalid_argument);
+      CHECK(
+        universe.findLoopEntanglements({ 0, 1 }, { 4, 5, 6, 7 }, empty, empty)
+          .empty());
+
+      // Shifted periodic copy of loop2 straddles the box boundary and still
+      // links loop1
+      pe::Universe pbcU(10.0, 10.0, 10.0);
+      pbcU.addAtoms({ 10, 11, 12, 13, 14, 15, 16, 17 },
+                    std::vector<int>(8, 1),
+                    { -2.0, 2.0, 2.0, -2.0, 0.0, 4.0, 4.0, 0.0 },
+                    { -2.0, -2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0 },
+                    { 0.0, 0.0, 0.0, 0.0, -2.0, -2.0, 2.0, 2.0 },
+                    std::vector<int>(8, 0),
+                    std::vector<int>(8, 0),
+                    std::vector<int>(8, 0));
+      pbcU.addBonds({ 10, 11, 12, 13, 14, 15, 16, 17 },
+                    { 11, 12, 13, 10, 15, 16, 17, 14 });
+      const std::vector<pe::LoopIntersectionInfo> pbcHits =
+        pbcU.findLoopEntanglements(
+          { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, empty, empty);
+      REQUIRE(pbcHits.size() == 1);
+      CHECK(pbcHits[0].involvedAtoms.size() == 4);
     }
   }
 
@@ -1577,9 +1607,12 @@ TEST_CASE("Universe can contract vertices", "[Universe][entity]")
   pe::StrandAffiliationInfo strandAffiliationInfo =
     universe.getStrandAffiliation(2);
   CHECK(strandAffiliationInfo.strandIdOfVertex.size() == 10);
-  for (size_t vIdx = 1; vIdx < 9; ++vIdx) {
+  CHECK(strandAffiliationInfo.strandIdOfVertex[0] > 0);
+  for (size_t vIdx = 0; vIdx < 10; ++vIdx) {
     CHECK(strandAffiliationInfo.strandIdOfVertex[vIdx] ==
-          strandAffiliationInfo.strandIdOfVertex[1]);
+          strandAffiliationInfo.strandIdOfVertex[0]);
+    CHECK(strandAffiliationInfo.indexOfVertexInStrand[vIdx] ==
+          static_cast<long int>(vIdx));
   }
   pe::Universe contractedUniverse = universe.contractVerticesAlongBondType(1);
   CHECK(contractedUniverse.getNrOfAtoms() == 3);
@@ -1601,9 +1634,10 @@ TEST_CASE("Universe can contract vertices", "[Universe][entity]")
 
   strandAffiliationInfo = contractedUniverse.getStrandAffiliation(2);
   CHECK(strandAffiliationInfo.strandIdOfVertex.size() == 3);
-  // for (long int strandId : strandAffiliationInfo.strandIdOfVertex) {
-  //   CHECK(strandId == strandAffiliationInfo.strandIdOfVertex[0]);
-  // }
+  CHECK(strandAffiliationInfo.strandIdOfVertex[0] > 0);
+  for (long int strandId : strandAffiliationInfo.strandIdOfVertex) {
+    CHECK(strandId == strandAffiliationInfo.strandIdOfVertex[0]);
+  }
 }
 
 TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
@@ -1730,5 +1764,457 @@ TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
                                     pylimer_tools::utils::StrandCategory::ALL);
     CHECK(universe.computeMeanSquareEndToEndDistance(2, false, true) ==
           Catch::Approx(allStats.meanSquaredEndToEndDistance));
+  }
+}
+
+TEST_CASE("Universe operator== compares bond types, order, and multiplicity",
+          "[entity][Universe]")
+{
+  const std::vector<long int> ids = { 1, 2, 3, 4 };
+  const std::vector<int> types = { 1, 1, 1, 1 };
+  const std::vector<double> coords = { 0.0, 1.0, 2.0, 3.0 };
+  const std::vector<double> dZeros = { 0.0, 0.0, 0.0, 0.0 };
+  const std::vector<int> zeros = { 0, 0, 0, 0 };
+
+  pe::Universe u1(10.0, 10.0, 10.0);
+  u1.addAtoms(ids, types, coords, dZeros, dZeros, zeros, zeros, zeros);
+
+  pe::Universe u2(10.0, 10.0, 10.0);
+  u2.addAtoms(ids, types, coords, dZeros, dZeros, zeros, zeros, zeros);
+
+  SECTION("Same topology with different bond types compares unequal")
+  {
+    u1.addBonds({ 1, 2, 3 }, { 2, 3, 4 }, { 1, 1, 1 });
+    u2.addBonds({ 1, 2, 3 }, { 2, 3, 4 }, { 1, 2, 1 });
+
+    CHECK(u1 != u2);
+    CHECK_FALSE(u1 == u2);
+  }
+
+  SECTION("Same bond types with different insertion order and direction "
+          "compare equal")
+  {
+    u1.addBonds({ 1, 2, 3 }, { 2, 3, 4 }, { 1, 2, 3 });
+    u2.addBonds({ 4, 2, 3 }, { 3, 1, 2 }, { 3, 1, 2 });
+
+    CHECK(u1 == u2);
+    CHECK_FALSE(u1 != u2);
+  }
+
+  SECTION("Multigraph multiplicity differences compare unequal")
+  {
+    u1.addBonds({ 1, 1, 3 }, { 2, 2, 4 }, { 1, 1, 1 });
+    u2.addBonds({ 1, 3, 3 }, { 2, 4, 4 }, { 1, 1, 1 });
+
+    CHECK(u1 != u2);
+    CHECK_FALSE(u1 == u2);
+  }
+}
+
+TEST_CASE(
+  "Universe::getClusters preserves timestep, angles, and dihedral angles",
+  "[entity][Universe]")
+{
+  pe::Universe universe(10.0, 10.0, 10.0);
+  universe.setTimestep(42);
+  universe.setMasses({ { 1, 1.5 }, { 2, 3.0 } });
+
+  const std::vector<long int> ids = { 1, 2, 3, 4, 10, 11, 12, 20 };
+  const std::vector<int> types = { 1, 1, 1, 1, 2, 1, 2, 1 };
+  const std::vector<double> xs = { 0.0, 1.0, 2.0, 3.0, 5.0, 6.0, 7.0, 9.0 };
+  const std::vector<double> ys(ids.size(), 0.0);
+  const std::vector<double> zs(ids.size(), 0.0);
+  const std::vector<int> zeros(ids.size(), 0);
+
+  universe.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  // Cluster A: 1-2-3-4; Cluster B: 10-11-12; Cluster C: isolated 20
+  universe.addBonds({ 1, 2, 3, 10, 11 }, { 2, 3, 4, 11, 12 });
+  // Include an invalid cross-cluster angle (4, 10, 11) to verify filtering
+  universe.addAngles(
+    { 1, 2, 10, 4 }, { 2, 3, 11, 10 }, { 3, 4, 12, 11 }, { 10, 11, 12, 99 });
+  universe.addDihedralAngles({ 1 }, { 2 }, { 3 }, { 4 }, { 20 });
+
+  const std::vector<pe::Universe> clusters = universe.getClusters();
+  REQUIRE(clusters.size() == 3);
+
+  const pe::Universe* clusterA = nullptr;
+  const pe::Universe* clusterB = nullptr;
+  const pe::Universe* clusterC = nullptr;
+  for (const pe::Universe& cluster : clusters) {
+    CHECK(cluster.getTimestep() == 42);
+    if (cluster.containsAtomWithId(1)) {
+      clusterA = &cluster;
+    } else if (cluster.containsAtomWithId(10)) {
+      clusterB = &cluster;
+    } else if (cluster.containsAtomWithId(20)) {
+      clusterC = &cluster;
+    }
+  }
+
+  REQUIRE(clusterA != nullptr);
+  REQUIRE(clusterB != nullptr);
+  REQUIRE(clusterC != nullptr);
+
+  CHECK(clusterA->getNrOfAngles() == 2);
+  const std::map<std::string, std::vector<long int>> anglesA =
+    clusterA->getAngles();
+  CHECK(anglesA.at("angle_from") == std::vector<long int>{ 1, 2 });
+  CHECK(anglesA.at("angle_via") == std::vector<long int>{ 2, 3 });
+  CHECK(anglesA.at("angle_to") == std::vector<long int>{ 3, 4 });
+  CHECK(anglesA.at("angle_type") == std::vector<long int>{ 10, 11 });
+
+  CHECK(clusterA->getNrOfDihedralAngles() == 1);
+  const std::map<std::string, std::vector<long int>> dihedralsA =
+    clusterA->getDihedralAngles();
+  CHECK(dihedralsA.at("dihedral_angle_from") == std::vector<long int>{ 1 });
+  CHECK(dihedralsA.at("dihedral_angle_via1") == std::vector<long int>{ 2 });
+  CHECK(dihedralsA.at("dihedral_angle_via2") == std::vector<long int>{ 3 });
+  CHECK(dihedralsA.at("dihedral_angle_to") == std::vector<long int>{ 4 });
+  CHECK(dihedralsA.at("dihedral_angle_type") == std::vector<long int>{ 20 });
+
+  CHECK(clusterB->getNrOfAngles() == 1);
+  const std::map<std::string, std::vector<long int>> anglesB =
+    clusterB->getAngles();
+  CHECK(anglesB.at("angle_from") == std::vector<long int>{ 10 });
+  CHECK(anglesB.at("angle_via") == std::vector<long int>{ 11 });
+  CHECK(anglesB.at("angle_to") == std::vector<long int>{ 12 });
+  CHECK(anglesB.at("angle_type") == std::vector<long int>{ 12 });
+  CHECK(clusterB->getNrOfDihedralAngles() == 0);
+
+  CHECK(clusterC->getNrOfAngles() == 0);
+  CHECK(clusterC->getNrOfDihedralAngles() == 0);
+}
+
+TEST_CASE(
+  "Universe::getStrandAffiliation handles primary ends and complex networks",
+  "[entity][Universe]")
+{
+  SECTION("Empty universe")
+  {
+    const pe::Universe empty(10.0, 10.0, 10.0);
+    const pe::StrandAffiliationInfo info = empty.getStrandAffiliation(2);
+    CHECK(info.strandIdOfVertex.empty());
+    CHECK(info.indexOfVertexInStrand.empty());
+  }
+
+  SECTION("Linear chain with two primary ends and isolated bead")
+  {
+    pe::Universe universe(10.0, 10.0, 10.0);
+    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6 };
+    const std::vector<int> types(ids.size(), 1);
+    const std::vector<double> coords = { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 };
+    const std::vector<double> dZeros(ids.size(), 0.0);
+    const std::vector<int> zeros(ids.size(), 0);
+    universe.addAtoms(ids, types, coords, dZeros, dZeros, zeros, zeros, zeros);
+    universe.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 });
+
+    const pe::StrandAffiliationInfo info = universe.getStrandAffiliation(2);
+    REQUIRE(info.strandIdOfVertex.size() == 6);
+    CHECK(info.strandIdOfVertex[0] > 0);
+    for (size_t v = 0; v < 5; ++v) {
+      CHECK(info.strandIdOfVertex[v] == info.strandIdOfVertex[0]);
+      CHECK(info.indexOfVertexInStrand[v] == static_cast<long int>(v));
+    }
+    CHECK(info.strandIdOfVertex[5] > 0);
+    CHECK(info.strandIdOfVertex[5] != info.strandIdOfVertex[0]);
+    CHECK(info.indexOfVertexInStrand[5] == 0);
+  }
+
+  SECTION("Dangling strands attached to a crosslinker")
+  {
+    pe::Universe universe(10.0, 10.0, 10.0);
+    // Atom 1 is crosslinker (type 2); strands: 1-2-3, 1-4-5, 1-6
+    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6 };
+    const std::vector<int> types = { 2, 1, 1, 1, 1, 1 };
+    const std::vector<double> coords = { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 };
+    const std::vector<double> dZeros(ids.size(), 0.0);
+    const std::vector<int> zeros(ids.size(), 0);
+    universe.addAtoms(ids, types, coords, dZeros, dZeros, zeros, zeros, zeros);
+    universe.addBonds({ 1, 2, 1, 4, 1 }, { 2, 3, 4, 5, 6 });
+
+    const pe::StrandAffiliationInfo info = universe.getStrandAffiliation(2);
+    REQUIRE(info.strandIdOfVertex.size() == 6);
+    CHECK(info.strandIdOfVertex[0] == -1);
+    CHECK(info.indexOfVertexInStrand[0] == -1);
+
+    CHECK(info.strandIdOfVertex[1] > 0);
+    CHECK(info.strandIdOfVertex[1] == info.strandIdOfVertex[2]);
+    CHECK(info.indexOfVertexInStrand[1] == 0);
+    CHECK(info.indexOfVertexInStrand[2] == 1);
+
+    CHECK(info.strandIdOfVertex[3] > 0);
+    CHECK(info.strandIdOfVertex[3] == info.strandIdOfVertex[4]);
+    CHECK(info.indexOfVertexInStrand[3] == 0);
+    CHECK(info.indexOfVertexInStrand[4] == 1);
+
+    CHECK(info.strandIdOfVertex[5] > 0);
+    CHECK(info.indexOfVertexInStrand[5] == 0);
+
+    const std::set<long int> distinctStrands = { info.strandIdOfVertex[1],
+                                                 info.strandIdOfVertex[3],
+                                                 info.strandIdOfVertex[5] };
+    CHECK(distinctStrands.size() == 3);
+  }
+
+  SECTION(
+    "Network strands, primary loop, secondary loop, dangling, and free chain")
+  {
+    pe::Universe universe(10.0, 10.0, 10.0);
+    // Crosslinkers: 1 (v0), 2 (v1)
+    // Network strand: 1-3-4-2 (v2, v3)
+    // Secondary loop: 1-5-2 (v4)
+    // Dangling strand: 1-6-7 (v5, v6)
+    // Primary loop: 2-8-9-2 (v7, v8)
+    // Free linear chain: 10-11-12 (v9, v10, v11)
+    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    const std::vector<int> types = { 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    const std::vector<double> coords(ids.size(), 0.0);
+    const std::vector<int> zeros(ids.size(), 0);
+    universe.addAtoms(ids, types, coords, coords, coords, zeros, zeros, zeros);
+    universe.addBonds({ 1, 3, 4, 1, 5, 1, 6, 2, 8, 9, 10, 11 },
+                      { 3, 4, 2, 5, 2, 6, 7, 8, 9, 2, 11, 12 });
+
+    const pe::StrandAffiliationInfo info = universe.getStrandAffiliation(2);
+    REQUIRE(info.strandIdOfVertex.size() == 12);
+
+    // Crosslinkers do not belong to any strand
+    CHECK(info.strandIdOfVertex[0] == -1);
+    CHECK(info.indexOfVertexInStrand[0] == -1);
+    CHECK(info.strandIdOfVertex[1] == -1);
+    CHECK(info.indexOfVertexInStrand[1] == -1);
+
+    // Each strand shares a positive ID and has sequential indices
+    CHECK(info.strandIdOfVertex[2] == info.strandIdOfVertex[3]);
+    CHECK(info.indexOfVertexInStrand[2] == 0);
+    CHECK(info.indexOfVertexInStrand[3] == 1);
+
+    CHECK(info.indexOfVertexInStrand[4] == 0);
+
+    CHECK(info.strandIdOfVertex[5] == info.strandIdOfVertex[6]);
+    CHECK(info.indexOfVertexInStrand[5] == 0);
+    CHECK(info.indexOfVertexInStrand[6] == 1);
+
+    CHECK(info.strandIdOfVertex[7] == info.strandIdOfVertex[8]);
+    CHECK(info.indexOfVertexInStrand[7] == 0);
+    CHECK(info.indexOfVertexInStrand[8] == 1);
+
+    CHECK(info.strandIdOfVertex[9] == info.strandIdOfVertex[10]);
+    CHECK(info.strandIdOfVertex[9] == info.strandIdOfVertex[11]);
+    CHECK(info.indexOfVertexInStrand[9] == 0);
+    CHECK(info.indexOfVertexInStrand[10] == 1);
+    CHECK(info.indexOfVertexInStrand[11] == 2);
+
+    const std::set<long int> distinctStrands = { info.strandIdOfVertex[2],
+                                                 info.strandIdOfVertex[4],
+                                                 info.strandIdOfVertex[5],
+                                                 info.strandIdOfVertex[7],
+                                                 info.strandIdOfVertex[9] };
+    CHECK(distinctStrands.size() == 5);
+    for (const long int sid : distinctStrands) {
+      CHECK(sid > 0);
+    }
+  }
+
+  SECTION("Non-crosslinker degree > 2 hub and crosslinker-less ring")
+  {
+    pe::Universe universe(10.0, 10.0, 10.0);
+    // Atom 1 (v0) is type 1 with degree 3: arms 1-2-3, 1-4-5, 1-6
+    // Atoms 7-8-9-10-7 (v6..v9) form a crosslinker-less ring (all degree 2)
+    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+    const std::vector<int> types(ids.size(), 1);
+    const std::vector<double> coords(ids.size(), 0.0);
+    const std::vector<int> zeros(ids.size(), 0);
+    universe.addAtoms(ids, types, coords, coords, coords, zeros, zeros, zeros);
+    universe.addBonds({ 1, 2, 1, 4, 1, 7, 8, 9, 10 },
+                      { 2, 3, 4, 5, 6, 8, 9, 10, 7 });
+
+    const pe::StrandAffiliationInfo info = universe.getStrandAffiliation(2);
+    REQUIRE(info.strandIdOfVertex.size() == 10);
+
+    // Degree > 2 hub is treated as a junction (no strand affiliation)
+    CHECK(info.strandIdOfVertex[0] == -1);
+    CHECK(info.indexOfVertexInStrand[0] == -1);
+
+    CHECK(info.strandIdOfVertex[1] == info.strandIdOfVertex[2]);
+    CHECK(info.indexOfVertexInStrand[1] == 0);
+    CHECK(info.indexOfVertexInStrand[2] == 1);
+
+    CHECK(info.strandIdOfVertex[3] == info.strandIdOfVertex[4]);
+    CHECK(info.indexOfVertexInStrand[3] == 0);
+    CHECK(info.indexOfVertexInStrand[4] == 1);
+
+    CHECK(info.indexOfVertexInStrand[5] == 0);
+
+    const std::set<long int> armStrands = { info.strandIdOfVertex[1],
+                                            info.strandIdOfVertex[3],
+                                            info.strandIdOfVertex[5] };
+    CHECK(armStrands.size() == 3);
+    for (const long int sid : armStrands) {
+      CHECK(sid > 0);
+    }
+
+    // Crosslinker-less ring has no starting points, so remains -1
+    for (size_t v = 6; v < 10; ++v) {
+      CHECK(info.strandIdOfVertex[v] == -1);
+      CHECK(info.indexOfVertexInStrand[v] == -1);
+    }
+  }
+}
+
+TEST_CASE("Universe::getClusters and getMolecules edge cases and new APIs",
+          "[entity][Universe][Molecule]")
+{
+  SECTION("Empty universe")
+  {
+    const pe::Universe empty(10.0, 10.0, 10.0);
+    CHECK(empty.getNrOfClusters() == 0);
+    CHECK(empty.getClusterSizes().empty());
+    CHECK(empty.getClusters().empty());
+    CHECK(empty.getNrOfMolecules(-1) == 0);
+    CHECK(empty.getNrOfMolecules(2) == 0);
+    CHECK(empty.getMolecules(-1).empty());
+    CHECK(empty.getMolecules(std::vector<int>{ 2, 3 }).empty());
+    CHECK(empty.computeWeightFractionOfClustersAssociatedWith({ 1 }) == 0.0);
+  }
+
+  SECTION("Single cluster fast path vs stale angles/dihedrals after removal")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.setTimestep(7);
+    u.setMasses({ { 1, 2.0 } });
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 0.0, 1.0, 2.0, 3.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+    CHECK(u.getNrOfClusters() == 1);
+    CHECK(u.getClusterSizes() == std::vector<size_t>{ 4 });
+    const std::vector<pe::Universe> singleFast = u.getClusters();
+    REQUIRE(singleFast.size() == 1);
+    CHECK(singleFast[0] == u);
+
+    // Add angles/dihedrals and remove one atom so one angle/dihedral becomes
+    // stale
+    u.addAngles({ 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 });
+    u.addDihedralAngles({ 1 }, { 2 }, { 3 }, { 4 }, { 5 });
+    u.removeAtoms({ 4 });
+    CHECK(u.getNrOfClusters() == 1);
+    const std::vector<pe::Universe> filteredClusters = u.getClusters();
+    REQUIRE(filteredClusters.size() == 1);
+    CHECK(filteredClusters[0].getNrOfAngles() == 1);
+    CHECK(filteredClusters[0].getNrOfDihedralAngles() == 0);
+  }
+
+  SECTION("Self-loops, multi-edges, isolated atoms, custom attributes, and "
+          "multi-type omission")
+  {
+    pe::Universe u(20.0, 20.0, 20.0);
+    u.setMasses({ { 1, 1.0 }, { 2, 5.0 }, { 3, 7.0 } });
+    // Non-contiguous / negative atom IDs and custom vertex attribute "charge"
+    const std::vector<long int> ids = { -5, 100, 101, 200, 300, 400 };
+    const std::vector<int> types = { 2, 1, 1, 3, 1, 1 };
+    const std::vector<double> xs = { 1.0, 2.0, 3.0, 4.0, 5.0, 9.0 };
+    const std::vector<double> zerosD(ids.size(), 0.0);
+    const std::vector<int> zerosI(ids.size(), 0);
+    const std::unordered_map<std::string, std::vector<double>> extra = {
+      { "charge", { 0.5, -0.1, -0.2, 1.5, 0.3, 0.0 } }
+    };
+    u.addAtoms(ids, types, xs, zerosD, zerosD, zerosI, zerosI, zerosI, extra);
+    // Cluster 0: -5 == 100 -- 101 -- 200 -- 300, plus self-loop on 300
+    // Cluster 1: isolated atom 400
+    u.addBonds(7,
+               { -5, -5, 100, 101, 200, 300, 400 },
+               { 100, 100, 101, 200, 300, 300, 400 },
+               { 1, 2, 1, 1, 1, 3, 4 });
+    // Actually atom 400 has a direct self-loop edge (400-400)
+    CHECK(u.getNrOfClusters() == 2);
+    CHECK(u.getClusterSizes() == std::vector<size_t>{ 5, 1 });
+
+    const std::vector<pe::Universe> clusters = u.getClusters();
+    REQUIRE(clusters.size() == 2);
+    CHECK(clusters[0].getNrOfAtoms() == 5);
+    CHECK(clusters[0].getNrOfBonds() == 6);
+    CHECK(clusters[0].getAtom(100).getProperty("charge") ==
+          Catch::Approx(-0.1));
+    CHECK(clusters[1].getNrOfAtoms() == 1);
+    CHECK(clusters[1].getNrOfBonds() == 1);
+    CHECK(clusters[1].getAtom(400).getProperty("charge") == Catch::Approx(0.0));
+
+    // Weight fraction of clusters associated with atom IDs
+    const double wfIsolated =
+      u.computeWeightFractionOfClustersAssociatedWith({ 400, 999999 });
+    CHECK(wfIsolated ==
+          Catch::Approx(1.0 / (5.0 + 1.0 + 1.0 + 7.0 + 1.0 + 1.0)));
+    CHECK(u.computeWeightFractionOfClustersAssociatedWith({ 999999 }) == 0.0);
+
+    // Omitting non-existent type matches getClusters count
+    CHECK(u.getNrOfMolecules(-1) == 2);
+    CHECK(u.getNrOfMolecules(99) == 2);
+    CHECK(u.getMolecules(-1).size() == 2);
+
+    // Omitting single type 2 splits off -5, leaving {100,101,200,300} and {400}
+    CHECK(u.getNrOfMolecules(2) == 2);
+    const std::vector<pe::Molecule>& molsNo2 = u.getMolecules(2);
+    REQUIRE(molsNo2.size() == 2);
+    CHECK(molsNo2[0].getNrOfAtoms() == 4);
+    CHECK(molsNo2[0].getNrOfBonds() == 4); // includes 300-300 self-loop
+    CHECK(molsNo2[0].getKey() == "100-101-200-300");
+    // Lazy key works after copy & move too
+    pe::Molecule copiedMol = molsNo2[0];
+    CHECK(copiedMol.getKey() == "100-101-200-300");
+    pe::Molecule movedMol = std::move(copiedMol);
+    CHECK(movedMol.getKey() == "100-101-200-300");
+
+    // Multi-type omission {2, 3} removes both crosslinker types -5 and 200
+    const std::vector<pe::Molecule> molsNo23 =
+      u.getMolecules(std::vector<int>{ 2, 3 });
+    REQUIRE(molsNo23.size() == 3);
+    CHECK(molsNo23[0].getKey() == "100-101");
+    CHECK(molsNo23[1].getKey() == "300");
+    CHECK(molsNo23[2].getKey() == "400");
+
+    // Omitting all present types yields empty
+    CHECK(u.getMolecules(std::vector<int>{ 1, 2, 3 }).empty());
+  }
+
+  SECTION("Cache invalidation for getMolecules and getNrOfMolecules")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.setMasses({ { 1, 1.0 }, { 2, 1.0 } });
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 2, 1, 1 },
+               { 0.0, 1.0, 2.0, 3.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 2 }, { 2, 3 });
+
+    // Populate cache for -1 and 2
+    CHECK(u.getMolecules(-1).size() == 2);
+    CHECK(u.getNrOfMolecules(-1) == 2);
+    CHECK(u.getMolecules(2).size() == 3);
+
+    // Mutate via addBonds -> cache invalidated
+    u.addBonds({ 3 }, { 4 });
+    CHECK(u.getNrOfMolecules(-1) == 1);
+    CHECK(u.getMolecules(-1).size() == 1);
+    CHECK(u.getMolecules(2).size() == 2);
+
+    // Mutate via replaceAtomType -> cache invalidated
+    u.replaceAtomType(2, 1);
+    CHECK(u.getNrOfMolecules(2) == 1);
+    CHECK(u.getMolecules(2).size() == 1);
+
+    // Mutate via removeBonds -> cache invalidated
+    u.removeBonds({ 2 }, { 3 });
+    CHECK(u.getNrOfMolecules(-1) == 2);
+    CHECK(u.getMolecules(-1).size() == 2);
   }
 }

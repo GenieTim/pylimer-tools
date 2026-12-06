@@ -694,6 +694,7 @@ public:
 protected:
   [[nodiscard]] GraphMutator getMutableGraph();
   void swapGraph(AtomGraphParent& other) noexcept;
+  void adoptGraph(igraph_t& sourceGraph) noexcept;
 
   bool atomsHaveCustomAttributes = false;
 
@@ -766,6 +767,13 @@ AtomGraphParent::swapGraph(AtomGraphParent& other) noexcept
   std::swap(this->graph, other.graph);
   this->clearCaches();
   other.clearCaches();
+}
+
+inline void
+AtomGraphParent::adoptGraph(igraph_t& sourceGraph) noexcept
+{
+  this->clearCaches();
+  std::swap(this->graph, sourceGraph);
 }
 
 } // namespace pylimer_tools::entities

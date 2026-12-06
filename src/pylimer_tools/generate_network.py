@@ -8,7 +8,7 @@ Uses an MC procedure to generate a crosslinked polymer network.
 
 import math
 import time
-from typing import Union
+from typing import Callable, Union
 
 import click
 from termcolor import colored
@@ -196,6 +196,36 @@ def prepare_structure_generation(
     return universe_generator
 
 
+def _run_mehp_force_balance(
+    create_simulator: Callable[[], MEHPSimulator],
+    context: str,
+) -> MEHPSimulator:
+    """Run linear MEHP force balance, falling back to nonlinear relaxation on failure."""
+    sim: MEHPSimulator = create_simulator()
+    assert isinstance(sim, MEHPSimulator), f"Expected MEHPSimulator, got {type(sim)}"
+    sim.set_force_evaluator(HookeanForceEvaluator(1.0))
+
+    try:
+        linear_config: MEHPLinearSolverConfig = MEHPLinearSolverConfig()
+        linear_config.solver = SLESolver.DEFAULT
+        linear_config.slip_mode = SlipMode.FIXED
+        sim.run(linear_config)
+    except Exception as e:
+        print_with_time(
+            colored(
+                f"Error during linear MEHP solve {context}: {e}",
+                "red",
+            )
+        )
+        sim = create_simulator()
+        sim.set_force_evaluator(HookeanForceEvaluator(1.0))
+        nonlinear_config: MEHPNonlinearSolverConfig = MEHPNonlinearSolverConfig()
+        nonlinear_config.algorithm = NLoptAlgorithm.LD_MMA
+        nonlinear_config.slip_mode = SlipMode.FIXED
+        sim.run(nonlinear_config)
+    return sim
+
+
 def is_active_network(
     params: Parameters,
     target_p: Union[float, None] = None,
@@ -247,32 +277,12 @@ def is_active_network(
         print(f"Error during structure generation for network activity assessment: {e}")
         return False
 
-    sim: MEHPSimulator = universe_generator.get_mehp_simulator(
-        entanglement_mode=EntanglementMode.NONE
-    )
-    assert isinstance(sim, MEHPSimulator), f"Expected MEHPSimulator, got {type(sim)}"
-    sim.set_force_evaluator(HookeanForceEvaluator(1.0))
-
-    try:
-        linear_config: MEHPLinearSolverConfig = MEHPLinearSolverConfig()
-        linear_config.solver = SLESolver.DEFAULT
-        linear_config.slip_mode = SlipMode.FIXED
-        sim.run(linear_config)
-    except Exception as e:
-        print_with_time(
-            colored(
-                f"Error during linear MEHP solve to investigate whether network is active: {e}",
-                "red",
-            )
-        )
-        sim = universe_generator.get_mehp_simulator(
+    sim: MEHPSimulator = _run_mehp_force_balance(
+        lambda: universe_generator.get_mehp_simulator(
             entanglement_mode=EntanglementMode.NONE
-        )
-        sim.set_force_evaluator(HookeanForceEvaluator(1.0))
-        nonlinear_config: MEHPNonlinearSolverConfig = MEHPNonlinearSolverConfig()
-        nonlinear_config.algorithm = NLoptAlgorithm.LD_MMA
-        nonlinear_config.slip_mode = SlipMode.FIXED
-        sim.run(nonlinear_config)
+        ),
+        context="to investigate whether network is active",
+    )
     return sim.get_nr_of_active_springs() > 1
 
 
@@ -346,7 +356,24 @@ def generate_structure(
         ), "Wrong crosslinker conversion computed: expected {}, got {}".format(
             target_p, comp_p
         )
-    # TODO: also check for w_sol instead
+    elif target_wsol is not None and not remove_wsol:
+        sim: MEHPSimulator = _run_mehp_force_balance(
+            lambda: MEHPSimulator(
+                universe,
+                crosslinker_type=crosslink_type,
+                entanglement_mode=EntanglementMode.NONE,
+            ),
+            context="to validate soluble weight fraction",
+        )
+        comp_wsol: float = sim.get_soluble_weight_fraction()
+        assert math.isclose(
+            target_wsol,
+            comp_wsol,
+            rel_tol=0.05,
+            abs_tol=0.05,
+        ), "Wrong soluble weight fraction computed: expected {}, got {}".format(
+            target_wsol, comp_wsol
+        )
 
     bond_stats = universe.compute_bond_length_stats()
     print(

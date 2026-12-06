@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -2112,6 +2112,79 @@ class LinkSwappingMode(enum.Enum):
     ALL_MC_TRY_CYCLE: typing.ClassVar[LinkSwappingMode]  # value = <LinkSwappingMode.ALL_MC_TRY_CYCLE: 7>
     NO_SWAPPING: typing.ClassVar[LinkSwappingMode]  # value = <LinkSwappingMode.NO_SWAPPING: 0>
     SLIPLINKS_ONLY: typing.ClassVar[LinkSwappingMode]  # value = <LinkSwappingMode.SLIPLINKS_ONLY: 1>
+class LoopCycleMode(enum.IntEnum):
+    """
+    Cycle basis extraction mode for network-wide loop entanglement detection.
+    """
+    MINIMAL_PER_STRAND: typing.ClassVar[LoopCycleMode]  # value = <LoopCycleMode.MINIMAL_PER_STRAND: 1>
+    MINIMUM_CYCLE_BASIS: typing.ClassVar[LoopCycleMode]  # value = <LoopCycleMode.MINIMUM_CYCLE_BASIS: 0>
+    @classmethod
+    def __new__(cls, value):
+        ...
+    def __format__(self, format_spec):
+        """
+        Convert to a string according to format_spec.
+        """
+class LoopEntanglementResult:
+    """
+    
+          Result of network-wide topological loop-catenation entanglement detection.
+        
+    """
+    def __init__(self) -> None:
+        ...
+    def __len__(self) -> int:
+        ...
+    def size(self) -> int:
+        ...
+    @property
+    def atom_pair_entanglements(self) -> AtomPairEntanglements:
+        """
+              AtomPairEntanglements ready for MEHPSimulator or MEHPNetwork.
+        """
+    @property
+    def linking_numbers(self) -> list[int]:
+        ...
+    @property
+    def min_pair_distances(self) -> list[float]:
+        ...
+    @property
+    def nr_of_cycles(self) -> int:
+        ...
+    @property
+    def nr_of_linked_cycle_pairs(self) -> int:
+        ...
+    @property
+    def nr_of_unsigned_intersections(self) -> int:
+        ...
+    @property
+    def strand_idx_1(self) -> list[int]:
+        ...
+    @property
+    def strand_idx_2(self) -> list[int]:
+        ...
+class LoopIntersectionInfo:
+    """
+    
+          Information about a topologically signed loop-loop intersection detected by
+          :meth:`~pylimer_tools_cpp.Universe.find_loop_entanglements`.
+        
+    """
+    @property
+    def direction(self) -> float:
+        ...
+    @property
+    def edge_1(self) -> int:
+        ...
+    @property
+    def edge_2(self) -> int:
+        ...
+    @property
+    def intersection_point(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+        ...
+    @property
+    def involved_atoms(self) -> list[Atom]:
+        ...
 class MCUniverseGenerator:
     """
     
@@ -5383,6 +5456,18 @@ class Universe:
                     
                     :return: Dictionary mapping atom types to maximum functionality
         """
+    def find_loop_entanglements(self, vertex_indices_loop1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], vertex_indices_loop2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], edge_indices_loop1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = [], edge_indices_loop2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = []) -> list[LoopIntersectionInfo]:
+        """
+                   Detect net topological intersections between two closed loops under PBC.
+        
+                   Cancels reverse-wrapping piercings whose net signed linking number is zero.
+        
+                   :param vertex_indices_loop1: Ordered vertex indices of loop 1
+                   :param vertex_indices_loop2: Ordered vertex indices of loop 2
+                   :param edge_indices_loop1: Optional ordered edge indices of loop 1
+                   :param edge_indices_loop2: Optional ordered edge indices of loop 2
+                   :return: List of LoopIntersectionInfo entries
+        """
     def find_loops(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, max_length: typing.SupportsInt | typing.SupportsIndex = -1, skip_self_loops: bool = False) -> dict[int, list[list[Atom]]]:
         """
                     Decompose the Universe into loops.
@@ -5505,6 +5590,12 @@ class Universe:
                     :param crosslinker_type: The type of crosslinker atoms
                     :return: List of chains including crosslinkers
         """
+    def get_cluster_sizes(self) -> list[int]:
+        """
+                  Get the number of atoms in each connected component (cluster) of the universe.
+        
+                  :return: List of atom counts per connected component
+        """
     def get_clusters(self) -> list[Universe]:
         """
                   Get the components of the universe that are not connected to each other.
@@ -5546,15 +5637,24 @@ class Universe:
                     
                     :return: Dictionary mapping atom types to masses
         """
-    def get_molecules(self, atom_type_to_omit: typing.SupportsInt | typing.SupportsIndex) -> list[Molecule]:
+    @typing.overload
+    def get_molecules(self, atom_type_to_omit: typing.SupportsInt | typing.SupportsIndex = -1) -> list[Molecule]:
         """
                   Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.
                   
                   Reduces the Universe to a list of molecules. 
-                  Specify the crosslinker_type to an existing type ID, 
+                  Specify the atom_type_to_omit to an existing type ID, 
                   then those atoms will be omitted, and this function returns chains instead.
         
                   :param atom_type_to_omit: The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
+                  :return: List of molecules
+        """
+    @typing.overload
+    def get_molecules(self, atom_types_to_omit: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[Molecule]:
+        """
+                  Decompose the Universe into molecules by omitting all atoms whose type is in ``atom_types_to_omit``.
+        
+                  :param atom_types_to_omit: List of atom types to omit (e.g., multiple crosslinker types).
                   :return: List of molecules
         """
     def get_network_of_crosslinker(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex) -> Universe:
@@ -5597,6 +5697,13 @@ class Universe:
                :param vertex_id: The vertex ID of the atom to query
                :return: Number of bonds connected to the vertex
         """
+    def get_nr_of_clusters(self) -> int:
+        """
+                  Count the number of disconnected components (clusters) in the universe
+                  without constructing sub-Universe objects.
+        
+                  :return: Number of connected components
+        """
     def get_nr_of_dihedral_angles(self) -> int:
         """
                     Query the number of dihedral angles that have been added to this universe.
@@ -5611,6 +5718,14 @@ class Universe:
                   :param vertex_id_to: The ending vertex ID  
                   :param max_length: Maximum path length to consider (default: -1 for no limit)
                   :return: Number of edges in shortest path, or -1 if no path exists
+        """
+    def get_nr_of_molecules(self, atom_type_to_omit: typing.SupportsInt | typing.SupportsIndex = -1) -> int:
+        """
+                  Count the number of molecules obtained when omitting ``atom_type_to_omit``,
+                  without materializing Molecule objects unless already cached.
+        
+                  :param atom_type_to_omit: The atom type to omit (default: -1, omit none).
+                  :return: Number of molecules
         """
     def get_timestep(self) -> int:
         """
@@ -6006,6 +6121,22 @@ class ZScoreMaxDistanceProvider(MaxDistanceProvider):
         
                  :param N: Number of segments.
         """
+def detect_loop_entanglements(universe: Universe, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, max_cycle_order: typing.SupportsInt | typing.SupportsIndex = 8, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex = -1.0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, cycle_mode: LoopCycleMode = ..., filtering_mode: EntanglementFilteringMode = ...) -> LoopEntanglementResult:
+    """
+        Detect non-unraveling topological entanglements across a Universe by
+        extracting contractible polymer cycles, computing signed Gauss linking
+        numbers under periodic boundary conditions, and deduplicating multi-cycle
+        strand-pair hooks.
+    
+        :param universe: The polymer network Universe.
+        :param crosslinker_type: Atom type ID for chemical crosslinkers (default: 2).
+        :param max_cycle_order: Maximum number of strands per cycle (default: 8).
+        :param upper_cutoff: Optional maximum 3D bead-pair distance (< 0 disables, default: -1.0).
+        :param same_strand_cutoff: Minimum bond separation between entangled beads (default: 3.0).
+        :param cycle_mode: Cycle basis extraction mode (default: LoopCycleMode.MINIMUM_CYCLE_BASIS).
+        :param filtering_mode: Filtering mode for inactive/soluble rings (default: EntanglementFilteringMode.OMIT_INACTIVE).
+        :return: LoopEntanglementResult
+    """
 def do_linear_walk_chain_from_to(box: Box, from_coordinates: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], to_coordinates: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], chain_len: typing.SupportsInt | typing.SupportsIndex, include_ends: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
     """
                 Get coordinates linearly interpolated from one point to another (both exclusive).
