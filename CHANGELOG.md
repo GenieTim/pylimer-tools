@@ -1,6 +1,16 @@
 # Changelog
 
-## main
+## v0.8.0
+
+### Loop Entanglement Detection, Cluster/Molecule Decomposition Optimizations & Test Modularization
+- **Topological Loop Entanglement Detection (`EntanglementDetector`, `Universe`)**:
+  - Add network-wide topological loop-catenation entanglement detection (`detectLoopEntanglements` / `detect_loop_entanglements`, `LoopCycleMode`, `LoopEntanglementResult`) extracting contractible polymer cycles, computing signed Gauss linking numbers under PBC, and deduplicating multi-cycle strand-pair hooks.
+  - Add pairwise signed loop-loop intersection detection (`Universe::findLoopEntanglements` / `find_loop_entanglements`, `LoopIntersectionInfo`) under PBC.
+- **Cluster & Molecule Decomposition Optimizations (`Universe`, `Molecule`)**:
+  - Optimize cluster and molecule decomposition in `Universe` and `Molecule`, and add `Universe::getNrOfClusters` (`get_nr_of_clusters`), `Universe::getClusterSizes` (`get_cluster_sizes`), `Universe::getNrOfMolecules` (`get_nr_of_molecules`), and multi-type `Universe::getMolecules(const std::vector<int>&)` (`get_molecules(atom_types_to_omit=...)`).
+- **Examples & Test Modularization**:
+  - Add PDMS loop entanglement detection example (`examples/structure_analysis/plot_loop_entanglement_detection_pdms.py`, `examples/structure_analysis/_loop_entanglement_pdms_runner.py`, and precomputed cache `examples/structure_analysis/data/loop_entanglement_pdms_cache.npz`).
+  - Refactor C++ Catch2 tests using shared helpers (`tests/pylimer_tools_cpp/catch_helpers.h`) and separate benchmark targets (`test_force_balance_benchmark.cpp`, `test_normal_mode_analysis_benchmark.cpp`, `test_readers_writers_benchmark.cpp`, `test_vector_utils_benchmark.cpp`).
 
 ### General 3D Triclinic Boxes, Exact Voronoi Minimum-Image PBC, Descriptor-Driven `DataFileWriter` & Simulator Refinements
 - **Breaking Changes**:
