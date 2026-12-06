@@ -2,8 +2,10 @@
 #include "../../src/pylimer_tools_cpp/sim/RouseBrownianSimulator.h"
 #include "../../src/pylimer_tools_cpp/topo/ResistanceDistanceAnalysis.h"
 
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <chrono>
 #include <cmath>
@@ -20,17 +22,26 @@ namespace pt = pylimer_tools::topo;
 // PART 1: Topological & Resistance Distance Analysis Tests
 // ============================================================================
 
-TEST_CASE("ResistanceDistanceAnalysis linear chain properties",
-          "[topo][ResistanceDistanceAnalysis]")
+struct LinearChainResistanceFixture
 {
   const size_t N = 6;
-  pt::ResistanceDistanceAnalysis rda =
+  const pt::ResistanceDistanceAnalysis rda =
     pt::ResistanceDistanceAnalysis::createLinearChain(N);
+  virtual ~LinearChainResistanceFixture() = default;
+};
 
-  CHECK(rda.getNrOfNodes() == N);
-  CHECK(rda.getNrOfEdges() == N - 1);
-  CHECK(rda.isConnected());
-  CHECK(rda.getNrOfConnectedComponents() == 1);
+TEST_CASE_PERSISTENT_FIXTURE(
+  LinearChainResistanceFixture,
+  "ResistanceDistanceAnalysis linear chain properties",
+  "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Basic graph properties")
+  {
+    CHECK(rda.getNrOfNodes() == N);
+    CHECK(rda.getNrOfEdges() == N - 1);
+    CHECK(rda.isConnected());
+    CHECK(rda.getNrOfConnectedComponents() == 1);
+  }
 
   SECTION("Adjacent nodes have unit effective resistance")
   {
@@ -125,16 +136,24 @@ TEST_CASE("ResistanceDistanceAnalysis linear chain properties",
   }
 }
 
-TEST_CASE("ResistanceDistanceAnalysis ring graph properties",
-          "[topo][ResistanceDistanceAnalysis]")
+struct RingGraphResistanceFixture
 {
   const size_t N = 8;
-  pt::ResistanceDistanceAnalysis rda =
+  const pt::ResistanceDistanceAnalysis rda =
     pt::ResistanceDistanceAnalysis::createRing(N);
+  virtual ~RingGraphResistanceFixture() = default;
+};
 
-  CHECK(rda.getNrOfNodes() == N);
-  CHECK(rda.getNrOfEdges() == N);
-  CHECK(rda.isConnected());
+TEST_CASE_PERSISTENT_FIXTURE(RingGraphResistanceFixture,
+                             "ResistanceDistanceAnalysis ring graph properties",
+                             "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Basic graph properties")
+  {
+    CHECK(rda.getNrOfNodes() == N);
+    CHECK(rda.getNrOfEdges() == N);
+    CHECK(rda.isConnected());
+  }
 
   SECTION("Effective resistance matches parallel path formula d*(N-d)/N")
   {
@@ -169,15 +188,23 @@ TEST_CASE("ResistanceDistanceAnalysis ring graph properties",
   }
 }
 
-TEST_CASE("ResistanceDistanceAnalysis complete graph K_N",
-          "[topo][ResistanceDistanceAnalysis]")
+struct CompleteGraphResistanceFixture
 {
   const size_t N = 5;
-  pt::ResistanceDistanceAnalysis rda =
+  const pt::ResistanceDistanceAnalysis rda =
     pt::ResistanceDistanceAnalysis::createComplete(N);
+  virtual ~CompleteGraphResistanceFixture() = default;
+};
 
-  CHECK(rda.getNrOfNodes() == N);
-  CHECK(rda.getNrOfEdges() == (N * (N - 1)) / 2);
+TEST_CASE_PERSISTENT_FIXTURE(CompleteGraphResistanceFixture,
+                             "ResistanceDistanceAnalysis complete graph K_N",
+                             "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Basic graph properties")
+  {
+    CHECK(rda.getNrOfNodes() == N);
+    CHECK(rda.getNrOfEdges() == (N * (N - 1)) / 2);
+  }
 
   SECTION("Pairwise effective resistance is 2 / N for all distinct pairs")
   {
@@ -201,15 +228,23 @@ TEST_CASE("ResistanceDistanceAnalysis complete graph K_N",
   }
 }
 
-TEST_CASE("ResistanceDistanceAnalysis star graph properties",
-          "[topo][ResistanceDistanceAnalysis]")
+struct StarGraphResistanceFixture
 {
   const size_t numArms = 4;
-  pt::ResistanceDistanceAnalysis rda =
+  const pt::ResistanceDistanceAnalysis rda =
     pt::ResistanceDistanceAnalysis::createStar(numArms, 1);
   const size_t N = 1 + numArms; // Center node 0 + 4 leaves
+  virtual ~StarGraphResistanceFixture() = default;
+};
 
-  CHECK(rda.getNrOfNodes() == N);
+TEST_CASE_PERSISTENT_FIXTURE(StarGraphResistanceFixture,
+                             "ResistanceDistanceAnalysis star graph properties",
+                             "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Basic graph properties")
+  {
+    CHECK(rda.getNrOfNodes() == N);
+  }
 
   SECTION("Center-to-leaf resistance is 1, leaf-to-leaf is 2")
   {
@@ -255,16 +290,26 @@ TEST_CASE("ResistanceDistanceAnalysis weighted edges and parallel springs",
              Catch::Matchers::WithinAbs(0.25, 1e-9));
 }
 
-TEST_CASE("ResistanceDistanceAnalysis disconnected graph handling",
-          "[topo][ResistanceDistanceAnalysis]")
+struct DisconnectedGraphResistanceFixture
 {
   // Two disconnected components: (0-1) and (2-3-4)
-  std::vector<size_t> from = { 0, 2, 3 };
-  std::vector<size_t> to = { 1, 3, 4 };
-  pt::ResistanceDistanceAnalysis rda(from, to, {}, 5);
+  const std::vector<size_t> from = { 0, 2, 3 };
+  const std::vector<size_t> to = { 1, 3, 4 };
+  const pt::ResistanceDistanceAnalysis rda =
+    pt::ResistanceDistanceAnalysis(from, to, {}, 5);
+  virtual ~DisconnectedGraphResistanceFixture() = default;
+};
 
-  CHECK_FALSE(rda.isConnected());
-  CHECK(rda.getNrOfConnectedComponents() == 2);
+TEST_CASE_PERSISTENT_FIXTURE(
+  DisconnectedGraphResistanceFixture,
+  "ResistanceDistanceAnalysis disconnected graph handling",
+  "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Basic graph properties")
+  {
+    CHECK_FALSE(rda.isConnected());
+    CHECK(rda.getNrOfConnectedComponents() == 2);
+  }
 
   SECTION("Intra-component pairs have correct finite resistance")
   {
@@ -330,36 +375,46 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator edge cases "
 
   SECTION("Asymmetric and negative-diagonal Laplacians are rejected")
   {
-    Eigen::SparseMatrix<double> asymL(2, 2);
-    asymL.insert(0, 0) = 1.0;
-    asymL.insert(0, 1) = -1.0;
-    asymL.insert(1, 1) = 1.0;
-    asymL.makeCompressed();
+    const std::tuple<double, double, double, double> entries =
+      GENERATE(table<double, double, double, double>(
+        { { 1.0, -1.0, 0.0, 1.0 }, { -1.0, 0.0, 0.0, 1.0 } }));
 
-    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(asymL),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(asymL), std::invalid_argument);
+    Eigen::SparseMatrix<double> badL(2, 2);
+    if (std::get<0>(entries) != 0.0) {
+      badL.insert(0, 0) = std::get<0>(entries);
+    }
+    if (std::get<1>(entries) != 0.0) {
+      badL.insert(0, 1) = std::get<1>(entries);
+    }
+    if (std::get<2>(entries) != 0.0) {
+      badL.insert(1, 0) = std::get<2>(entries);
+    }
+    if (std::get<3>(entries) != 0.0) {
+      badL.insert(1, 1) = std::get<3>(entries);
+    }
+    badL.makeCompressed();
 
-    Eigen::SparseMatrix<double> negDiagL(2, 2);
-    negDiagL.insert(0, 0) = -1.0;
-    negDiagL.insert(1, 1) = 1.0;
-    negDiagL.makeCompressed();
-
-    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(negDiagL),
+    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(badL),
                     std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(negDiagL),
-                    std::invalid_argument);
+    CHECK_THROWS_AS(ps::RouseBrownianSimulator(badL), std::invalid_argument);
   }
 }
 
-TEST_CASE("ResistanceDistanceAnalysis Moore-Penrose pseudo-inverse properties",
-          "[topo][ResistanceDistanceAnalysis]")
+struct MoorePenrosePseudoInverseFixture
 {
   const size_t N = 5;
-  pt::ResistanceDistanceAnalysis rda =
+  const pt::ResistanceDistanceAnalysis rda =
     pt::ResistanceDistanceAnalysis::createLinearChain(N);
-  Eigen::MatrixXd Lplus = rda.computeMoorePenrosePseudoInverse();
-  Eigen::MatrixXd L = Eigen::MatrixXd(rda.getLaplacian());
+  const Eigen::MatrixXd Lplus = rda.computeMoorePenrosePseudoInverse();
+  const Eigen::MatrixXd L = Eigen::MatrixXd(rda.getLaplacian());
+  virtual ~MoorePenrosePseudoInverseFixture() = default;
+};
+
+TEST_CASE_PERSISTENT_FIXTURE(
+  MoorePenrosePseudoInverseFixture,
+  "ResistanceDistanceAnalysis Moore-Penrose pseudo-inverse properties",
+  "[topo][ResistanceDistanceAnalysis]")
+{
 
   SECTION("Pseudo-inverse projects out the all-ones null mode: L^+ * 1 = 0")
   {
@@ -476,27 +531,29 @@ TEST_CASE("RouseBrownianSimulator deterministic relaxation",
   SECTION(
     "Direct LDLT, Direct LLT, and Conjugate Gradient yield identical steps")
   {
+    const std::tuple<ps::RouseSolverType, double> solverCfg =
+      GENERATE(table<ps::RouseSolverType, double>(
+        { { ps::RouseSolverType::DIRECT_LLT, 1e-12 },
+          { ps::RouseSolverType::CONJUGATE_GRADIENT, 1e-5 } }));
+    const ps::RouseSolverType solverType = std::get<0>(solverCfg);
+    const double tol = std::get<1>(solverCfg);
+    CAPTURE(solverType, tol);
+
     ps::RouseBrownianSimulator simLDLT =
       ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
-    ps::RouseBrownianSimulator simLLT =
-      ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
-    ps::RouseBrownianSimulator simCG =
+    ps::RouseBrownianSimulator simOther =
       ps::RouseBrownianSimulator::createLinearChain(N, gamma, k, T, dt);
 
     simLDLT.setSolverType(ps::RouseSolverType::DIRECT_LDLT);
-    simLLT.setSolverType(ps::RouseSolverType::DIRECT_LLT);
-    simCG.setSolverType(ps::RouseSolverType::CONJUGATE_GRADIENT);
+    simOther.setSolverType(solverType);
 
     simLDLT.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
-    simLLT.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
-    simCG.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
+    simOther.initializeLinearPositions(1.0, pylimer_tools::entities::Axis::X);
 
     simLDLT.stepDeterministic(10);
-    simLLT.stepDeterministic(10);
-    simCG.stepDeterministic(10);
+    simOther.stepDeterministic(10);
 
-    CHECK((simLDLT.getPositions() - simLLT.getPositions()).norm() < 1e-12);
-    CHECK((simLDLT.getPositions() - simCG.getPositions()).norm() < 1e-5);
+    CHECK((simLDLT.getPositions() - simOther.getPositions()).norm() < tol);
   }
 }
 
@@ -609,28 +666,25 @@ TEST_CASE("RouseBrownianSimulator coordinates and parameter manipulation",
 
     sim.setPositions(pos);
 
-    // Interleaved
-    Eigen::VectorXd flatInter = sim.getPositionsFlattened(true);
-    REQUIRE(flatInter.size() == 12);
-    CHECK(flatInter(0) == 1.0);
-    CHECK(flatInter(1) == 2.0);
-    CHECK(flatInter(2) == 3.0);
-    CHECK(flatInter(11) == 12.0);
+    const bool interleaved = GENERATE(true, false);
+    CAPTURE(interleaved);
+
+    const Eigen::VectorXd flat = sim.getPositionsFlattened(interleaved);
+    REQUIRE(flat.size() == 12);
+    if (interleaved) {
+      CHECK(flat(0) == 1.0);
+      CHECK(flat(1) == 2.0);
+      CHECK(flat(2) == 3.0);
+      CHECK(flat(11) == 12.0);
+    } else {
+      CHECK(flat(0) == 1.0);
+      CHECK(flat(4) == 2.0);
+      CHECK(flat(8) == 3.0);
+    }
 
     // Reconstruct via setPositionsFlattened
     sim.initializeLinearPositions();
-    sim.setPositionsFlattened(flatInter, true);
-    CHECK((sim.getPositions() - pos).norm() < 1e-12);
-
-    // Non-interleaved
-    Eigen::VectorXd flatNonInter = sim.getPositionsFlattened(false);
-    REQUIRE(flatNonInter.size() == 12);
-    CHECK(flatNonInter(0) == 1.0);
-    CHECK(flatNonInter(4) == 2.0);
-    CHECK(flatNonInter(8) == 3.0);
-
-    sim.initializeLinearPositions();
-    sim.setPositionsFlattened(flatNonInter, false);
+    sim.setPositionsFlattened(flat, interleaved);
     CHECK((sim.getPositions() - pos).norm() < 1e-12);
   }
 
@@ -697,23 +751,18 @@ TEST_CASE("ResistanceDistanceAnalysis Level-3 BLAS Chunking for All-Pairs & "
   SECTION(
     "Chunked solves produce numerically identical results across chunk sizes")
   {
-    Eigen::MatrixXd R_chunk1 = rda.computeAllPairsEffectiveResistance(1);
-    Eigen::MatrixXd R_chunk32 = rda.computeAllPairsEffectiveResistance(32);
-    Eigen::MatrixXd R_chunk64 = rda.computeAllPairsEffectiveResistance(64);
-    Eigen::MatrixXd R_chunk128 = rda.computeAllPairsEffectiveResistance(128);
+    const Eigen::MatrixXd R_chunk1 = rda.computeAllPairsEffectiveResistance(1);
+    const size_t chunkSize =
+      GENERATE(size_t{ 2 }, size_t{ 32 }, size_t{ 64 }, size_t{ 128 });
+    CAPTURE(chunkSize);
+    const Eigen::MatrixXd R_chunk =
+      rda.computeAllPairsEffectiveResistance(chunkSize);
+    CHECK((R_chunk1 - R_chunk).cwiseAbs().maxCoeff() < 1e-12);
 
-    double diff32 = (R_chunk1 - R_chunk32).cwiseAbs().maxCoeff();
-    double diff64 = (R_chunk1 - R_chunk64).cwiseAbs().maxCoeff();
-    double diff128 = (R_chunk1 - R_chunk128).cwiseAbs().maxCoeff();
-
-    CHECK(diff32 < 1e-12);
-    CHECK(diff64 < 1e-12);
-    CHECK(diff128 < 1e-12);
-
-    Eigen::MatrixXd P_chunk1 = rda.computeMoorePenrosePseudoInverse(1);
-    Eigen::MatrixXd P_chunk128 = rda.computeMoorePenrosePseudoInverse(128);
-    double pDiff = (P_chunk1 - P_chunk128).cwiseAbs().maxCoeff();
-    CHECK(pDiff < 1e-12);
+    const Eigen::MatrixXd P_chunk1 = rda.computeMoorePenrosePseudoInverse(1);
+    const Eigen::MatrixXd P_chunk =
+      rda.computeMoorePenrosePseudoInverse(chunkSize);
+    CHECK((P_chunk1 - P_chunk).cwiseAbs().maxCoeff() < 1e-12);
   }
 }
 
@@ -814,23 +863,28 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
 
   SECTION("Reject positive off-diagonals and non-zero row/column sums")
   {
-    Eigen::SparseMatrix<double> adj(2, 2);
-    adj.insert(0, 1) = 1.0;
-    adj.insert(1, 0) = 1.0;
-    adj.makeCompressed();
-    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(adj), std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(adj), std::invalid_argument);
+    const std::tuple<double, double, double, double> entries =
+      GENERATE(table<double, double, double, double>(
+        { { 0.0, 1.0, 1.0, 0.0 }, { 2.0, -1.0, -1.0, 2.0 } }));
 
-    Eigen::SparseMatrix<double> shiftedL(2, 2);
-    shiftedL.insert(0, 0) = 2.0;
-    shiftedL.insert(0, 1) = -1.0;
-    shiftedL.insert(1, 0) = -1.0;
-    shiftedL.insert(1, 1) = 2.0;
-    shiftedL.makeCompressed();
-    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(shiftedL),
+    Eigen::SparseMatrix<double> badL(2, 2);
+    if (std::get<0>(entries) != 0.0) {
+      badL.insert(0, 0) = std::get<0>(entries);
+    }
+    if (std::get<1>(entries) != 0.0) {
+      badL.insert(0, 1) = std::get<1>(entries);
+    }
+    if (std::get<2>(entries) != 0.0) {
+      badL.insert(1, 0) = std::get<2>(entries);
+    }
+    if (std::get<3>(entries) != 0.0) {
+      badL.insert(1, 1) = std::get<3>(entries);
+    }
+    badL.makeCompressed();
+
+    CHECK_THROWS_AS(pt::ResistanceDistanceAnalysis(badL),
                     std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(shiftedL),
-                    std::invalid_argument);
+    CHECK_THROWS_AS(ps::RouseBrownianSimulator(badL), std::invalid_argument);
   }
 
   SECTION("Explicit sparse zeros are not counted as edges")
@@ -874,12 +928,12 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
   {
     const pt::ResistanceDistanceAnalysis rda =
       pt::ResistanceDistanceAnalysis::createLinearChain(20);
-    Eigen::MatrixXd allR = rda.computeAllPairsEffectiveResistance(5);
-    Eigen::VectorXd expectedRowSums = allR.rowwise().sum();
-    Eigen::VectorXd tot1 = rda.computeTotalResistancePerNode(1);
-    Eigen::VectorXd tot7 = rda.computeTotalResistancePerNode(7);
-    CHECK((tot1 - expectedRowSums).cwiseAbs().maxCoeff() < 1e-9);
-    CHECK((tot7 - expectedRowSums).cwiseAbs().maxCoeff() < 1e-9);
+    const Eigen::MatrixXd allR = rda.computeAllPairsEffectiveResistance(5);
+    const Eigen::VectorXd expectedRowSums = allR.rowwise().sum();
+    const size_t chunkSize = GENERATE(size_t{ 1 }, size_t{ 7 });
+    CAPTURE(chunkSize);
+    const Eigen::VectorXd tot = rda.computeTotalResistancePerNode(chunkSize);
+    CHECK((tot - expectedRowSums).cwiseAbs().maxCoeff() < 1e-9);
   }
 
   SECTION("RouseBrownianSimulator createComplete, weighted springs, and "
@@ -895,13 +949,15 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
     CHECK_THAT(simComplete.getPotentialEnergy(),
                Catch::Matchers::WithinAbs(20.0, 1e-10));
 
+    const double w = GENERATE(take(4, random(0.1, 10.0)));
+    CAPTURE(w);
     ps::RouseBrownianSimulator simWeighted(
-      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { 3.0 });
+      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { w });
     simWeighted.initializeLinearPositions(2.0,
                                           pylimer_tools::entities::Axis::X);
-    // U = 0.5 * k * w * r^2 = 0.5 * 1.0 * 3.0 * 4.0 = 6.0
+    // U = 0.5 * k * w * r^2 = 0.5 * 1.0 * w * 4.0 = 2.0 * w
     CHECK_THAT(simWeighted.getPotentialEnergy(),
-               Catch::Matchers::WithinAbs(6.0, 1e-10));
+               Catch::Matchers::WithinAbs(2.0 * w, 1e-10));
 
     std::vector<Eigen::MatrixXd> emptyTraj;
     CHECK_THROWS_AS(ps::RouseBrownianSimulator::computeMSD(emptyTraj),
@@ -957,7 +1013,9 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
 
   SECTION("Small-weight Laplacian preserves connectivity and resistance scale")
   {
-    const double w = 1e-15;
+    const double w = GENERATE(1e-15, 1e-10, 1e-5, 1.0, 1e5);
+    CAPTURE(w);
+    const double invW = 1.0 / w;
     const std::vector<size_t> from = { 0, 1, 2 };
     const std::vector<size_t> to = { 1, 2, 3 };
     const std::vector<double> weights = { w, w, w };
@@ -968,13 +1026,13 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
     CHECK(rda.isConnected());
     CHECK(rda.getNrOfConnectedComponents() == 1);
     CHECK_THAT(rda.computeEffectiveResistance(0, 1),
-               Catch::Matchers::WithinRel(1e15, 1e-9));
+               Catch::Matchers::WithinRel(invW, 1e-9));
     CHECK_THAT(rda.computeEffectiveResistance(0, 3),
-               Catch::Matchers::WithinRel(3e15, 1e-9));
+               Catch::Matchers::WithinRel(3.0 * invW, 1e-9));
 
     const double kirchhoff = rda.computeKirchhoffIndex();
     const double kirchhoffSpectral = rda.computeKirchhoffIndexSpectral();
-    CHECK_THAT(kirchhoff, Catch::Matchers::WithinRel(10.0 * 1e15, 1e-9));
+    CHECK_THAT(kirchhoff, Catch::Matchers::WithinRel(10.0 * invW, 1e-9));
     CHECK_THAT(kirchhoffSpectral, Catch::Matchers::WithinRel(kirchhoff, 1e-9));
   }
 
@@ -1025,44 +1083,33 @@ TEST_CASE("ResistanceDistanceAnalysis and RouseBrownianSimulator Universe, "
   {
     ps::RouseBrownianSimulator sim =
       ps::RouseBrownianSimulator::createLinearChain(3, 1.0, 1.0, 0.0, 0.01);
-    const double nanVal = std::numeric_limits<double>::quiet_NaN();
-    const double infVal = std::numeric_limits<double>::infinity();
+    const double badVal = GENERATE(std::numeric_limits<double>::quiet_NaN(),
+                                   std::numeric_limits<double>::infinity());
+    CAPTURE(badVal);
 
     Eigen::MatrixXd badPos = Eigen::MatrixXd::Zero(3, 3);
-    badPos(1, 2) = nanVal;
-    CHECK_THROWS_AS(sim.setPositions(badPos), std::invalid_argument);
-    badPos(1, 2) = infVal;
+    badPos(1, 2) = badVal;
     CHECK_THROWS_AS(sim.setPositions(badPos), std::invalid_argument);
 
     Eigen::VectorXd badFlat = Eigen::VectorXd::Zero(9);
-    badFlat(4) = nanVal;
-    CHECK_THROWS_AS(sim.setPositionsFlattened(badFlat), std::invalid_argument);
-    badFlat(4) = infVal;
+    badFlat(4) = badVal;
     CHECK_THROWS_AS(sim.setPositionsFlattened(badFlat), std::invalid_argument);
 
     Eigen::MatrixXd badForces = Eigen::MatrixXd::Zero(3, 3);
-    badForces(0, 0) = nanVal;
-    CHECK_THROWS_AS(sim.stepWithExternalForces(badForces),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(sim.stepDeterministicWithExternalForces(badForces),
-                    std::invalid_argument);
-    badForces(0, 0) = infVal;
+    badForces(0, 0) = badVal;
     CHECK_THROWS_AS(sim.stepWithExternalForces(badForces),
                     std::invalid_argument);
     CHECK_THROWS_AS(sim.stepDeterministicWithExternalForces(badForces),
                     std::invalid_argument);
 
+    const std::vector<double> badWeights = GENERATE(values<std::vector<double>>(
+      { { -1.0 },
+        { 0.0 },
+        { std::numeric_limits<double>::quiet_NaN() },
+        { 1.0, 2.0 } }));
+    CAPTURE(badWeights);
     CHECK_THROWS_AS(ps::RouseBrownianSimulator(
-                      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { -1.0 }),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(
-      ps::RouseBrownianSimulator({ 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { 0.0 }),
-      std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(
-                      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { nanVal }),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(ps::RouseBrownianSimulator(
-                      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, { 1.0, 2.0 }),
+                      { 0 }, { 1 }, 1.0, 1.0, 0.0, 0.01, 2, badWeights),
                     std::invalid_argument);
   }
 }
@@ -1237,17 +1284,19 @@ TEST_CASE("RouseBrownianSimulator topologies, solvers, and observables",
     CHECK_THAT(sim.getDiffusionCoefficient(),
                Catch::Matchers::WithinAbs(2.0, 1e-12));
 
-    sim.setKB(1.38e-23);
-    CHECK_THAT(sim.getKB(), Catch::Matchers::WithinRel(1.38e-23, 1e-12));
+    const double kb = GENERATE(1.38e-23, take(4, random(1e-25, 10.0)));
+    CAPTURE(kb);
+    sim.setKB(kb);
+    CHECK_THAT(sim.getKB(), Catch::Matchers::WithinRel(kb, 1e-12));
     CHECK_THAT(sim.getDiffusionCoefficient(),
-               Catch::Matchers::WithinRel(2.0 * 1.38e-23, 1e-12));
+               Catch::Matchers::WithinRel(2.0 * kb, 1e-12));
 
-    const double nanVal = std::numeric_limits<double>::quiet_NaN();
-    const double infVal = std::numeric_limits<double>::infinity();
-    CHECK_THROWS_AS(sim.setKB(0.0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setKB(-1.0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setKB(nanVal), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setKB(infVal), std::invalid_argument);
+    const double badKB = GENERATE(0.0,
+                                  -1.0,
+                                  std::numeric_limits<double>::quiet_NaN(),
+                                  std::numeric_limits<double>::infinity());
+    CAPTURE(badKB);
+    CHECK_THROWS_AS(sim.setKB(badKB), std::invalid_argument);
   }
 }
 
@@ -1315,14 +1364,12 @@ TEST_CASE("RouseBrownianSimulator edge cases, CG config, and move semantics",
     CHECK_THAT(resSmall.endToEndCorrelation(0),
                Catch::Matchers::WithinAbs(1.0, 1e-12));
 
-    const Eigen::VectorXd acDirect =
+    const bool timeAveraged = GENERATE(false, true);
+    CAPTURE(timeAveraged);
+    const Eigen::VectorXd ac =
       ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
-        resSmall.trajectory, 0, std::nullopt, false);
-    const Eigen::VectorXd acTimeAvg =
-      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
-        resSmall.trajectory, 0, std::nullopt, true);
-    CHECK_THAT(acDirect(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
-    CHECK_THAT(acTimeAvg(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
+        resSmall.trajectory, 0, std::nullopt, timeAveraged);
+    CHECK_THAT(ac(0), Catch::Matchers::WithinAbs(1.0, 1e-12));
 
     // Coincident endpoints (|R_ee| == 0) fall back to 0 without NaN
     std::vector<Eigen::MatrixXd> zeroTraj(3, Eigen::MatrixXd::Zero(2, 3));
@@ -1385,12 +1432,14 @@ TEST_CASE("RouseBrownianSimulator edge cases, CG config, and move semantics",
     CHECK_THAT(sim.getCGTolerance(), Catch::Matchers::WithinAbs(1e-10, 1e-15));
     CHECK(sim.getCGMaxIterations() == static_cast<Eigen::Index>(2 * N));
 
-    const double nanVal = std::numeric_limits<double>::quiet_NaN();
-    CHECK_THROWS_AS(sim.setCGTolerance(0.0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setCGTolerance(-1e-5), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setCGTolerance(nanVal), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setCGMaxIterations(0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.setCGMaxIterations(-1), std::invalid_argument);
+    const double badTol =
+      GENERATE(0.0, -1e-5, std::numeric_limits<double>::quiet_NaN());
+    CAPTURE(badTol);
+    CHECK_THROWS_AS(sim.setCGTolerance(badTol), std::invalid_argument);
+    const Eigen::Index badIter =
+      GENERATE(Eigen::Index{ 0 }, Eigen::Index{ -1 });
+    CAPTURE(badIter);
+    CHECK_THROWS_AS(sim.setCGMaxIterations(badIter), std::invalid_argument);
 
     sim.setCGTolerance(1e-12);
     CHECK_THAT(sim.getCGTolerance(), Catch::Matchers::WithinAbs(1e-12, 1e-16));

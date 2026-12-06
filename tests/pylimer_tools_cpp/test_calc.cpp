@@ -1,17 +1,17 @@
 #include "../../src/pylimer_tools_cpp/calc/Correlator.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/topo/TopologyCalc.h"
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
-#include <iostream>
 #include <limits>
 
 TEST_CASE("Radius intersection is found", "[TopologyCalc]")
 {
-  std::cout << "Running test \"Radius intersection is found\"" << std::endl;
   REQUIRE(1 == 2 - 1);
   Eigen::Vector3d center;
   center << 0.0, 0.0, -0.5;
@@ -24,7 +24,7 @@ TEST_CASE("Radius intersection is found", "[TopologyCalc]")
     Eigen::Vector3d intersectionPoint =
       pylimer_tools::topo::sampleIntersectionPoint(
         center, 1., queryPoint, 1.0, 0.0);
-    CHECK(intersectionPoint[2] == Catch::Approx(0.0));
+    CHECK_THAT(intersectionPoint[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
   }
 
   SECTION("Intersection should not be found")
@@ -32,11 +32,22 @@ TEST_CASE("Radius intersection is found", "[TopologyCalc]")
     CHECK_THROWS(pylimer_tools::topo::sampleIntersectionPoint(
       center, 0.1, queryPoint, 0.1, 0.0));
   }
+
+  SECTION("Randomized query distances")
+  {
+    const double zQuery = GENERATE(0.5, take(5, random(0.1, 1.4)));
+    CAPTURE(zQuery);
+    const Eigen::Vector3d q(0.0, 0.0, zQuery);
+    const Eigen::Vector3d intersectionPoint =
+      pylimer_tools::topo::sampleIntersectionPoint(center, 1.0, q, 1.0, 0.0);
+    CHECK_THAT((intersectionPoint - center).norm(),
+               Catch::Matchers::WithinAbs(1.0, 1e-6));
+    CHECK((intersectionPoint - q).norm() <= 1.0 + 1e-6);
+  }
 }
 
 TEST_CASE("Segment Intersection is found", "[TopologyCalc]")
 {
-  std::cout << "Running test \"Segment Intersection is found\"" << std::endl;
   REQUIRE(1 == 2 - 1);
   Eigen::Vector3d vertex1;
   vertex1 << -1.0, -1.0, 0.0;
@@ -45,44 +56,21 @@ TEST_CASE("Segment Intersection is found", "[TopologyCalc]")
   Eigen::Vector3d vertex3;
   vertex3 << 1.0, 1.0, 0.0;
 
-  SECTION("Intersection is found")
-  {
-    Eigen::Vector3d rayOrigin;
-    rayOrigin << 0.5, -0.5, -1.0;
-    Eigen::Vector3d rayTarget;
-    rayTarget << 0.5, -0.5, 1.0;
+  const auto [ox, oy, oz, tx, ty, tz, shouldIntersect] =
+    GENERATE(table<double, double, double, double, double, double, bool>(
+      { { 0.5, -0.5, -1.0, 0.5, -0.5, 1.0, true },
+        { -0.5, 0.5, -1.0, -0.5, 0.5, 1.0, false },
+        { 0.5, -0.5, -1.0, 0.5, -0.5, -2.0, false } }));
+  CAPTURE(ox, oy, oz, tx, ty, tz, shouldIntersect);
 
-    Eigen::Vector3d intersectionPoint;
+  const Eigen::Vector3d rayOrigin(ox, oy, oz);
+  const Eigen::Vector3d rayTarget(tx, ty, tz);
+  Eigen::Vector3d intersectionPoint;
 
-    REQUIRE(pylimer_tools::topo::segmentIntersectsTriangle(
-      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint));
-  }
-
-  SECTION("Intersection should not be found")
-  {
-    Eigen::Vector3d rayOrigin;
-    rayOrigin << -0.5, 0.5, -1.0;
-    Eigen::Vector3d rayTarget;
-    rayTarget << -0.5, 0.5, 1.0;
-
-    Eigen::Vector3d intersectionPoint;
-
-    REQUIRE_FALSE(pylimer_tools::topo::segmentIntersectsTriangle(
-      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint));
-  }
-
-  SECTION("Intersection should not be found in too short segment")
-  {
-    Eigen::Vector3d rayOrigin;
-    rayOrigin << 0.5, -0.5, -1.0;
-    Eigen::Vector3d rayTarget;
-    rayTarget << 0.5, -0.5, -2.0;
-
-    Eigen::Vector3d intersectionPoint;
-
-    REQUIRE_FALSE(pylimer_tools::topo::segmentIntersectsTriangle(
-      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint));
-  }
+  REQUIRE(
+    pylimer_tools::topo::segmentIntersectsTriangle(
+      rayOrigin, rayTarget, vertex1, vertex2, vertex3, intersectionPoint) ==
+    shouldIntersect);
 
   // SECTION("Intersection found with PBC")
   // {
@@ -114,17 +102,15 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
 {
   SECTION("Invalid configuration parameters are rejected")
   {
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(0, 16, 2),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(4, 0, 2),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(4, 16, 0),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(4, 16, 1),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(4, 2, 4),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(100000, 100000, 2),
+    const auto [numCorr, p, m] =
+      GENERATE(table<int, int, int>({ { 0, 16, 2 },
+                                      { 4, 0, 2 },
+                                      { 4, 16, 0 },
+                                      { 4, 16, 1 },
+                                      { 4, 2, 4 },
+                                      { 100000, 100000, 2 } }));
+    CAPTURE(numCorr, p, m);
+    CHECK_THROWS_AS(pylimer_tools::calc::Correlator(numCorr, p, m),
                     std::invalid_argument);
   }
 
@@ -206,13 +192,14 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
   SECTION("Non-finite sample inputs are rejected")
   {
     pylimer_tools::calc::Correlator corr(4, 8, 2);
-    CHECK_THROWS_AS(corr.add(std::numeric_limits<double>::quiet_NaN()),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(corr.add(std::numeric_limits<double>::infinity()),
-                    std::invalid_argument);
+    const double badVal = GENERATE(std::numeric_limits<double>::quiet_NaN(),
+                                   std::numeric_limits<double>::infinity(),
+                                   -std::numeric_limits<double>::infinity());
+    CAPTURE(badVal);
+    CHECK_THROWS_AS(corr.add(badVal), std::invalid_argument);
 
     Eigen::VectorXd batch(3);
-    batch << 1.0, std::numeric_limits<double>::quiet_NaN(), 2.0;
+    batch << 1.0, badVal, 2.0;
     CHECK_THROWS_AS(corr.addBatch(batch), std::invalid_argument);
     CHECK(corr.getNumSamples() == 0);
   }
@@ -269,7 +256,8 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
   {
     pylimer_tools::calc::Correlator corr(6, 16, 2);
     const int N = 2048;
-    const double omega = 0.25;
+    const double omega = GENERATE(0.25, take(5, random(0.15, 0.5)));
+    CAPTURE(omega);
     Eigen::VectorXd signal(N);
     for (int i = 0; i < N; ++i) {
       signal(i) = std::cos(omega * static_cast<double>(i));

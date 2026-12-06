@@ -2,11 +2,14 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <iostream>
-#include <random>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <string>
+#include <vector>
 
 #ifdef CEREALIZABLE
 #include "../../src/pylimer_tools_cpp/utils/CerealUtils.h"
@@ -15,16 +18,15 @@
 
 TEST_CASE("Eigen behaves as required", "[analysis][MEHPSimulator][Eigen]")
 {
-  std::cout << "Running test \"Eigen behaves as required\"" << std::endl;
   SECTION("Summation works with repeated indices")
   {
     Eigen::VectorXd testVec = Eigen::VectorXd::Zero(10);
     Eigen::ArrayXi testIdx = Eigen::ArrayXi::Zero(5);
     testIdx << 0, 0, 5, 5, 1;
     testVec(testIdx) += Eigen::VectorXd::Ones(5);
-    REQUIRE(testVec[5] == Catch::Approx(2.));
-    REQUIRE(testVec[0] == Catch::Approx(2.));
-    REQUIRE(testVec[1] == Catch::Approx(1.));
+    REQUIRE_THAT(testVec[5], Catch::Matchers::WithinRel(2., 1e-5));
+    REQUIRE_THAT(testVec[0], Catch::Matchers::WithinRel(2., 1e-5));
+    REQUIRE_THAT(testVec[1], Catch::Matchers::WithinRel(1., 1e-5));
     REQUIRE(testVec[2] == 0.0);
   }
 
@@ -39,24 +41,21 @@ TEST_CASE("Eigen behaves as required", "[analysis][MEHPSimulator][Eigen]")
     seq << 0, 1, 2, 3, 4, 5, 6;
     Eigen::VectorXd resultsVec = Eigen::VectorXd::Zero(5);
     resultsVec = seq(testIdx) + seq(testIdx2);
-    REQUIRE(resultsVec[0] == Catch::Approx(5.));
-    REQUIRE(resultsVec[1] == Catch::Approx(0.));
-    REQUIRE(resultsVec[2] == Catch::Approx(10.));
-    REQUIRE(resultsVec[3] == Catch::Approx(6.));
-    REQUIRE(resultsVec[4] == Catch::Approx(6.));
+    REQUIRE_THAT(resultsVec[0], Catch::Matchers::WithinRel(5., 1e-5));
+    REQUIRE_THAT(resultsVec[1], Catch::Matchers::WithinAbs(0., 1e-12));
+    REQUIRE_THAT(resultsVec[2], Catch::Matchers::WithinRel(10., 1e-5));
+    REQUIRE_THAT(resultsVec[3], Catch::Matchers::WithinRel(6., 1e-5));
+    REQUIRE_THAT(resultsVec[4], Catch::Matchers::WithinRel(6., 1e-5));
   }
 
   SECTION("Casting bool to double results in 1.0/0.0")
   {
-    auto gen = std::bind(std::uniform_int_distribution<>(0, 1),
-                         std::default_random_engine());
-    Eigen::Array<bool, 1, 100> boolArray;
-    for (int i = 0; i < 100; i++) {
-      bool b = gen();
-      boolArray[i] = b;
-    }
-    Eigen::ArrayXd castedBoolArray = boolArray.cast<double>();
-    for (int i = 0; i < 100; i++) {
+    const int bit = GENERATE(take(20, random(0, 1)));
+    Eigen::Array<bool, 1, 2> boolArray;
+    boolArray[0] = (bit == 1);
+    boolArray[1] = (bit != 1);
+    const Eigen::ArrayXd castedBoolArray = boolArray.cast<double>();
+    for (Eigen::Index i = 0; i < boolArray.size(); ++i) {
       if (boolArray[i]) {
         CHECK(castedBoolArray[i] == 1.0);
       } else {
@@ -101,40 +100,35 @@ TEST_CASE("Eigen behaves as required", "[analysis][MEHPSimulator][Eigen]")
 
 TEST_CASE("Eigen Median computation", "[Eigen]")
 {
-  std::cout << "Running test \"Eigen Median computation\"" << std::endl;
-
-  SECTION("Modifiable vector")
+  SECTION("Known medians and non-mutation")
   {
-    Eigen::VectorXd testVec(11);
-    testVec = Eigen::VectorXd::LinSpaced(11, 0, 10);
-    CHECK(Eigen::median(testVec) == 5.0);
-
-    Eigen::VectorXd testVec2(10);
-    testVec2 << 3, 4, 1, 1, 1, 3.5, 4, 1, 1, 1;
-    Eigen::VectorXd testVec2Original = testVec2;
-    CHECK(Eigen::median(testVec2) == 1.);
-    CHECK(testVec2 == testVec2Original);
-
-    Eigen::VectorXd testVec3(1);
-    testVec3 << 1;
-    CHECK(Eigen::median(testVec3) == 1);
+    const auto [values, expected] = GENERATE(table<std::vector<double>, double>(
+      { { { 0., 1., 2., 3., 4., 5., 6., 7., 8., 9., 10. }, 5.0 },
+        { { 3., 4., 1., 1., 1., 3.5, 4., 1., 1., 1. }, 1.0 },
+        { { 1.0 }, 1.0 },
+        { { 5.0, 1.0, 4.0, 2.0, 3.0 }, 3.0 },
+        { { 0.0, 0.0, 0.0 }, 0.0 } }));
+    Eigen::VectorXd vec = Eigen::Map<const Eigen::VectorXd>(
+      values.data(), static_cast<Eigen::Index>(values.size()));
+    const Eigen::VectorXd original = vec;
+    CHECK(Eigen::median(vec) == expected);
+    CHECK(vec == original);
   }
 
-  SECTION("Does not mutate input vector")
+  SECTION("Affine invariance")
   {
-    Eigen::VectorXd unsorted(5);
-    unsorted << 5.0, 1.0, 4.0, 2.0, 3.0;
-    Eigen::VectorXd original = unsorted;
-    CHECK(Eigen::median(unsorted) == 3.0);
-    CHECK(unsorted == original);
+    const double shift = GENERATE(take(5, random(-100.0, 100.0)));
+    const double scale = GENERATE(take(5, random(-100.0, 100.0)));
+    CAPTURE(shift, scale);
+    Eigen::VectorXd vec(5);
+    vec << 5.0, 1.0, 4.0, 2.0, 3.0;
+    const double m = Eigen::median(vec);
+    const Eigen::VectorXd transformed = scale * vec.array() + shift;
+    CHECK_THAT(Eigen::median(transformed),
+               Catch::Matchers::WithinRel(scale * m + shift, 1e-9) ||
+                 Catch::Matchers::WithinAbs(scale * m + shift, 1e-9));
   }
-
-  SECTION("Constant vector")
-  {
-    const Eigen::Vector3d testVec = Eigen::Vector3d::Zero();
-    CHECK(Eigen::median(testVec) == 0.);
-  }
-};
+}
 
 TEST_CASE("Self adjoint check", "[Eigen]")
 {
@@ -171,92 +165,62 @@ TEST_CASE("Self adjoint check", "[Eigen]")
 #ifdef CEREALIZABLE
 TEST_CASE("Eigen serialization with cereal", "[Eigen][serialization]")
 {
-  std::cout << "Running test \"Eigen serialization with cereal\"" << std::endl;
+  const std::string ext = GENERATE(".bin", ".json");
+  CAPTURE(ext);
 
-  SECTION("VectorXd serialization to JSON and binary")
+  SECTION("VectorXd serialization")
   {
     Eigen::VectorXd original(5);
     original << 1.5, 2.7, -3.14, 0.0, 42.42;
 
-    // Test binary serialization
-    const std::string binaryFile = "test_vector.bin";
-    pylimer_tools::utils::serializeToFile(original, binaryFile);
+    const std::string file = "test_vector" + ext;
+    pylimer_tools::utils::serializeToFile(original, file);
 
-    Eigen::VectorXd deserializedFromBinary;
-    pylimer_tools::utils::deserializeFromFile(deserializedFromBinary,
-                                              binaryFile);
+    Eigen::VectorXd deserialized;
+    pylimer_tools::utils::deserializeFromFile(deserialized, file);
 
-    REQUIRE(deserializedFromBinary.size() == original.size());
-    for (int i = 0; i < original.size(); ++i) {
-      CHECK(deserializedFromBinary[i] == Catch::Approx(original[i]));
-    }
+    CHECK_THAT(deserialized,
+               Catch::Matchers::RangeEquals(
+                 original, [](const double a, const double b) {
+                   return Catch::Matchers::WithinRel(b, 1e-5).match(a) ||
+                          Catch::Matchers::WithinAbs(b, 1e-12).match(a);
+                 }));
 
-    // Test JSON serialization
-    const std::string jsonFile = "test_vector.json";
-    pylimer_tools::utils::serializeToFile(original, jsonFile);
-
-    Eigen::VectorXd deserializedFromJson;
-    pylimer_tools::utils::deserializeFromFile(deserializedFromJson, jsonFile);
-
-    REQUIRE(deserializedFromJson.size() == original.size());
-    for (int i = 0; i < original.size(); ++i) {
-      CHECK(deserializedFromJson[i] == Catch::Approx(original[i]));
-    }
-
-    // Cleanup
-    std::filesystem::remove(jsonFile);
-    std::filesystem::remove(binaryFile);
+    std::filesystem::remove(file);
   }
 
-  SECTION("ArrayXi serialization to JSON and binary")
+  SECTION("ArrayXi serialization")
   {
     Eigen::ArrayXi original(6);
     original << 1, -5, 0, 100, -999, 42;
 
-    // Test JSON serialization
-    const std::string jsonFile = "test_array.json";
-    pylimer_tools::utils::serializeToFile(original, jsonFile);
+    const std::string file = "test_array" + ext;
+    pylimer_tools::utils::serializeToFile(original, file);
 
-    Eigen::ArrayXi deserializedFromJson;
-    pylimer_tools::utils::deserializeFromFile(deserializedFromJson, jsonFile);
+    Eigen::ArrayXi deserialized;
+    pylimer_tools::utils::deserializeFromFile(deserialized, file);
 
-    REQUIRE(deserializedFromJson.size() == original.size());
+    REQUIRE(deserialized.size() == original.size());
     for (int i = 0; i < original.size(); ++i) {
-      CHECK(deserializedFromJson[i] == original[i]);
+      CHECK(deserialized[i] == original[i]);
     }
 
-    // Test binary serialization
-    const std::string binaryFile = "test_array.bin";
-    pylimer_tools::utils::serializeToFile(original, binaryFile);
-
-    Eigen::ArrayXi deserializedFromBinary;
-    pylimer_tools::utils::deserializeFromFile(deserializedFromBinary,
-                                              binaryFile);
-
-    REQUIRE(deserializedFromBinary.size() == original.size());
-    for (int i = 0; i < original.size(); ++i) {
-      CHECK(deserializedFromBinary[i] == original[i]);
-    }
-
-    // Cleanup
-    std::filesystem::remove(jsonFile);
-    std::filesystem::remove(binaryFile);
+    std::filesystem::remove(file);
   }
 
   SECTION("Empty vector serialization")
   {
-    Eigen::VectorXd emptyVector = Eigen::VectorXd::Zero(0);
+    const Eigen::VectorXd emptyVector = Eigen::VectorXd::Zero(0);
 
-    const std::string jsonFile = "test_empty.json";
-    pylimer_tools::utils::serializeToFile(emptyVector, jsonFile);
+    const std::string file = "test_empty" + ext;
+    pylimer_tools::utils::serializeToFile(emptyVector, file);
 
     Eigen::VectorXd deserializedEmpty;
-    pylimer_tools::utils::deserializeFromFile(deserializedEmpty, jsonFile);
+    pylimer_tools::utils::deserializeFromFile(deserializedEmpty, file);
 
     CHECK(deserializedEmpty.size() == 0);
 
-    // Cleanup
-    std::filesystem::remove(jsonFile);
+    std::filesystem::remove(file);
   }
 }
 #endif
@@ -264,8 +228,6 @@ TEST_CASE("Eigen serialization with cereal", "[Eigen][serialization]")
 #ifdef OPENMP_FOUND
 TEST_CASE("OpenMP Eigen reduction works", "[Eigen][OpenMP]")
 {
-  std::cout << "Running test \"OpenMP Eigen reduction works\"" << std::endl;
-
   SECTION("VectorXd parallel reduction")
   {
     const int numElements = 100;
@@ -284,10 +246,11 @@ TEST_CASE("OpenMP Eigen reduction works", "[Eigen][OpenMP]")
       reduced += local;
     }
 
-    REQUIRE(reduced.size() == expected.size());
-    for (int i = 0; i < numElements; ++i) {
-      CHECK(reduced[i] == Catch::Approx(expected[i]));
-    }
+    CHECK_THAT(reduced,
+               Catch::Matchers::RangeEquals(
+                 expected, [](const double a, const double b) {
+                   return Catch::Matchers::WithinRel(b, 1e-5).match(a);
+                 }));
   }
 
   SECTION("Matrix3d parallel reduction")
@@ -311,7 +274,9 @@ TEST_CASE("OpenMP Eigen reduction works", "[Eigen][OpenMP]")
 
     for (int r = 0; r < 3; ++r) {
       for (int c = 0; c < 3; ++c) {
-        CHECK(reduced(r, c) == Catch::Approx(expected(r, c)));
+        CHECK_THAT(reduced(r, c),
+                   Catch::Matchers::WithinRel(expected(r, c), 1e-5) ||
+                     Catch::Matchers::WithinAbs(expected(r, c), 1e-12));
       }
     }
   }

@@ -6,11 +6,15 @@
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <tuple>
 
 extern "C"
 {
@@ -62,19 +66,16 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
     CHECK(universe.computeTemperature(2) == Catch::Approx(4.1503370363));
   }
 
-  SECTION("Empty dump files throw")
+  SECTION("Empty or broken dump files throw")
   {
+    const std::string badDumpFile =
+      GENERATE(as<std::string>{},
+               "/empty_file.txt",
+               "/lammps_dump_small_broken_box.lammpstrj");
+    CAPTURE(badDumpFile);
     universeSeq.initializeFromDumpFile(suspectedPath +
                                          "/lammps_data_file_small.out",
-                                       suspectedPath + "/empty_file.txt");
-    REQUIRE_THROWS(universeSeq.next());
-  }
-
-  SECTION("Broken box is detected")
-  {
-    universeSeq.initializeFromDumpFile(
-      suspectedPath + "/lammps_data_file_small.out",
-      suspectedPath + "/lammps_dump_small_broken_box.lammpstrj");
+                                       suspectedPath + badDumpFile);
     REQUIRE_THROWS(universeSeq.next());
   }
 
@@ -206,6 +207,19 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
     REQUIRE(fourthUniverse.getNrOfAtoms() == 32);
     REQUIRE(fourthUniverse.getAtom(1).getX() !=
             thirdUniverse.getAtom(1).getX());
+
+    SECTION("Random and boundary frame queries")
+    {
+      const size_t frameIdx =
+        static_cast<size_t>(GENERATE(0, 74321, take(5, random(0, 74321))));
+      CAPTURE(frameIdx);
+      const pe::Universe queried = universeSeq.atIndex(frameIdx);
+      REQUIRE(queried.getNrOfAtoms() == 32);
+      universeSeq.forgetAtIndex(frameIdx);
+      const pe::Universe requeried = universeSeq.atIndex(frameIdx);
+      REQUIRE(requeried.getNrOfAtoms() == 32);
+      CHECK(queried.getAtom(1).getX() == requeried.getAtom(1).getX());
+    }
   }
 
   // SECTION("Some non-commited large file reading works")
@@ -330,32 +344,26 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
       suspectedPath + "/lammps_data_file_small.out",
       suspectedPath + "/lammps_dump_small_3step.lammpstrj");
 
-    // Test with max_tau = 1 - should only compute tau = 1
-    std::unordered_map<long int, double> msdResLimited =
-      universeSeq.computeMsdForAtoms({ 90000 }, 1, true, 1);
-    CHECK(msdResLimited.size() == 1);
-    CHECK(msdResLimited.find(1) != msdResLimited.end());
-    CHECK(msdResLimited.find(2) == msdResLimited.end());
+    int maxTau = 0;
+    size_t expectedSize = 0;
+    std::tie(maxTau, expectedSize) =
+      GENERATE(table<int, size_t>({ { 1, 1 }, { -1, 2 }, { 0, 0 } }));
+    CAPTURE(maxTau);
 
-    // Test with max_tau = -1 (unlimited) - should compute all possible tau
-    // values
-    std::unordered_map<long int, double> msdResUnlimited =
-      universeSeq.computeMsdForAtoms({ 90000 }, 1, true, -1);
-    CHECK(msdResUnlimited.size() == 2);
-    CHECK(msdResUnlimited.find(1) != msdResUnlimited.end());
-    CHECK(msdResUnlimited.find(2) != msdResUnlimited.end());
-
-    // Test with max_tau = 0 - should compute no tau values
-    std::unordered_map<long int, double> msdResZero =
-      universeSeq.computeMsdForAtoms({ 90000 }, 1, true, 0);
-    CHECK(msdResZero.size() == 0);
+    const std::unordered_map<long int, double> msdRes =
+      universeSeq.computeMsdForAtoms({ 90000 }, 1, true, maxTau);
+    CHECK(msdRes.size() == expectedSize);
+    for (size_t tau = 1; tau <= expectedSize; ++tau) {
+      CHECK(msdRes.find(static_cast<long int>(tau)) != msdRes.end());
+    }
+    if (expectedSize < 2) {
+      CHECK(msdRes.find(2) == msdRes.end());
+    }
 
     // Test with computeMsdForAtomProperties as well
-    std::unordered_map<long int, double> msdPropsLimited =
+    const std::unordered_map<long int, double> msdProps =
       universeSeq.computeMsdForAtomProperties(
-        { 90000 }, "xsu", "ysu", "zsu", 1, true, 1);
-    CHECK(msdPropsLimited.size() == 1);
-    CHECK(msdPropsLimited.find(1) != msdPropsLimited.end());
-    CHECK(msdPropsLimited.find(2) == msdPropsLimited.end());
+        { 90000 }, "xsu", "ysu", "zsu", 1, true, maxTau);
+    CHECK(msdProps.size() == expectedSize);
   }
 }

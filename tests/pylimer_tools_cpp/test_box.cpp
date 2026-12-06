@@ -3,11 +3,13 @@
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/utils/CerealUtils.h"
 
-#include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
-#include <iostream>
 #include <string>
 extern "C"
 {
@@ -18,40 +20,33 @@ namespace pe = pylimer_tools::entities;
 
 TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
 {
-  std::cout << "Running test \"Box can do PBC computations\"" << std::endl;
   SECTION("Positive Box")
   {
     pe::Box testBox = pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
-    REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
+    REQUIRE_THAT(testBox.getVolume(),
+                 Catch::Matchers::WithinRel(10. * 10. * 10., 1e-5));
 
     Eigen::Vector3d distances;
     distances << 10.2, 10.2, 10.2;
     REQUIRE_NOTHROW(testBox.handlePBC(distances));
-    CHECK(distances[0] == Catch::Approx(10.2 - 10.));
-    CHECK(distances[1] == Catch::Approx(10.2 - 10.));
-    CHECK(distances[2] == Catch::Approx(10.2 - 10.));
+    CHECK_THAT(distances[0], Catch::Matchers::WithinRel(10.2 - 10., 1e-5));
+    CHECK_THAT(distances[1], Catch::Matchers::WithinRel(10.2 - 10., 1e-5));
+    CHECK_THAT(distances[2], Catch::Matchers::WithinRel(10.2 - 10., 1e-5));
 
     Eigen::VectorXd distances3(12);
     distances3 << 10.2, 10.2, 10.2, -10.2, -10.2, -10.2, 1.0, 1.0, 1.0, -4.,
       -4., -4.;
     REQUIRE_NOTHROW(testBox.handlePBC(distances3));
     for (Eigen::Index i = 0; i < 3; ++i) {
-      CHECK(distances3[i] == Catch::Approx(10.2 - 10.));
-      CHECK(distances3[3 + i] == Catch::Approx(-10.2 + 10.));
-      CHECK(distances3[6 + i] == Catch::Approx(1.));
-      CHECK(distances3[9 + i] == Catch::Approx(-4.));
+      CHECK_THAT(distances3[i], Catch::Matchers::WithinRel(10.2 - 10., 1e-5));
+      CHECK_THAT(distances3[3 + i],
+                 Catch::Matchers::WithinRel(-10.2 + 10., 1e-5));
+      CHECK_THAT(distances3[6 + i], Catch::Matchers::WithinRel(1., 1e-5));
+      CHECK_THAT(distances3[9 + i], Catch::Matchers::WithinRel(-4., 1e-5));
     }
 
-    std::vector<double> distances2;
-    REQUIRE_NOTHROW(testBox.handlePBC(distances2));
-    distances2.reserve(3);
-    distances2.push_back(10.2);
-    distances2.push_back(10.2);
-    distances2.push_back(10.2);
-    REQUIRE_NOTHROW(testBox.handlePBC(distances2));
-    CHECK(distances2[0] == Catch::Approx(10.2 - 10.));
-    CHECK(distances2[1] == Catch::Approx(10.2 - 10.));
-    CHECK(distances2[2] == Catch::Approx(10.2 - 10.));
+    std::vector<double> emptyVec;
+    REQUIRE_NOTHROW(testBox.handlePBC(emptyVec));
 
     // Eigen::Vector3d distances4;
     // distances4 << 1e100, 0., 0.;
@@ -64,25 +59,26 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
     Eigen::Vector3d distances6;
     distances6 << 5.0, 5.0, 5.0;
     REQUIRE_NOTHROW(testBox.handlePBC(distances6));
-    CHECK(distances6[0] == Catch::Approx(5.));
-    CHECK(distances6[1] == Catch::Approx(5.));
-    CHECK(distances6[2] == Catch::Approx(5.));
+    CHECK_THAT(distances6[0], Catch::Matchers::WithinRel(5., 1e-5));
+    CHECK_THAT(distances6[1], Catch::Matchers::WithinRel(5., 1e-5));
+    CHECK_THAT(distances6[2], Catch::Matchers::WithinRel(5., 1e-5));
     testBox.applySimpleShear(0.1, 2);
     REQUIRE_NOTHROW(testBox.handlePBC(distances6));
     // Under exact Voronoi minimum-image PBC, (5,5,5) wraps to (-5, +-5, 4) with
     // squared norm 66 < 75.
-    CHECK(distances6.squaredNorm() == Catch::Approx(66.));
-    CHECK(distances6[0] == Catch::Approx(-5.));
-    CHECK(std::abs(distances6[1]) == Catch::Approx(5.));
-    CHECK(distances6[2] == Catch::Approx(4.));
-    REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
+    CHECK_THAT(distances6.squaredNorm(), Catch::Matchers::WithinRel(66., 1e-5));
+    CHECK_THAT(distances6[0], Catch::Matchers::WithinRel(-5., 1e-5));
+    CHECK_THAT(std::abs(distances6[1]), Catch::Matchers::WithinRel(5., 1e-5));
+    CHECK_THAT(distances6[2], Catch::Matchers::WithinRel(4., 1e-5));
+    REQUIRE_THAT(testBox.getVolume(),
+                 Catch::Matchers::WithinRel(10. * 10. * 10., 1e-5));
 
     Eigen::Vector3d distances7;
     distances7 << 73.7435, 0.0657623, -5.26946;
     pe::Box testBox2 = pe::Box(75.8649, 75.8649, 75.8649);
     testBox2.applySimpleShear(-0.1, 2);
     REQUIRE_NOTHROW(testBox2.handlePBC(distances7));
-    CHECK(distances7[0] == Catch::Approx(-2.12143).epsilon(0.001));
+    CHECK_THAT(distances7[0], Catch::Matchers::WithinRel(-2.12143, 0.001));
     CHECK_THAT(distances7[1], Catch::Matchers::WithinRel(0.0657623, 0.001));
     CHECK_THAT(distances7[2], Catch::Matchers::WithinRel(2.31703, 0.001));
   }
@@ -90,18 +86,19 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
   SECTION("Mixed Box")
   {
     pe::Box testBox = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
-    REQUIRE(testBox.getVolume() == Catch::Approx(20. * 20. * 20.));
+    REQUIRE_THAT(testBox.getVolume(),
+                 Catch::Matchers::WithinRel(20. * 20. * 20., 1e-5));
 
     Eigen::Vector3d distances;
     distances << 10.2, 10.2, 10.2;
     REQUIRE_NOTHROW(testBox.handlePBC(distances));
-    CHECK(distances[0] == Catch::Approx(10.2 - 20.));
-    CHECK(distances[1] == Catch::Approx(10.2 - 20.));
-    CHECK(distances[2] == Catch::Approx(10.2 - 20.));
+    CHECK_THAT(distances[0], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+    CHECK_THAT(distances[1], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+    CHECK_THAT(distances[2], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
     REQUIRE_NOTHROW(testBox.minImageDistances(distances));
-    CHECK(distances[0] == Catch::Approx(10.2 - 20.));
-    CHECK(distances[1] == Catch::Approx(10.2 - 20.));
-    CHECK(distances[2] == Catch::Approx(10.2 - 20.));
+    CHECK_THAT(distances[0], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+    CHECK_THAT(distances[1], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+    CHECK_THAT(distances[2], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
 
     Eigen::VectorXd distances3(12);
     distances3 << 10.2, 10.2, 10.2, -10.2, -10.2, -10.2, 1.0, 1.0, 1.0, -4.,
@@ -110,10 +107,11 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
     {
       REQUIRE_NOTHROW(testBox.handlePBC(distances3));
       for (Eigen::Index i = 0; i < 3; ++i) {
-        CHECK(distances3[i] == Catch::Approx(10.2 - 20.));
-        CHECK(distances3[3 + i] == Catch::Approx(-10.2 + 20.));
-        CHECK(distances3[6 + i] == Catch::Approx(1.));
-        CHECK(distances3[9 + i] == Catch::Approx(-4.));
+        CHECK_THAT(distances3[i], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+        CHECK_THAT(distances3[3 + i],
+                   Catch::Matchers::WithinRel(-10.2 + 20., 1e-5));
+        CHECK_THAT(distances3[6 + i], Catch::Matchers::WithinRel(1., 1e-5));
+        CHECK_THAT(distances3[9 + i], Catch::Matchers::WithinRel(-4., 1e-5));
       }
     }
 
@@ -121,10 +119,11 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
     {
       REQUIRE_NOTHROW(testBox.minImageDistances(distances3));
       for (Eigen::Index i = 0; i < 3; ++i) {
-        CHECK(distances3[i] == Catch::Approx(10.2 - 20.));
-        CHECK(distances3[3 + i] == Catch::Approx(-10.2 + 20.));
-        CHECK(distances3[6 + i] == Catch::Approx(1.));
-        CHECK(distances3[9 + i] == Catch::Approx(-4.));
+        CHECK_THAT(distances3[i], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
+        CHECK_THAT(distances3[3 + i],
+                   Catch::Matchers::WithinRel(-10.2 + 20., 1e-5));
+        CHECK_THAT(distances3[6 + i], Catch::Matchers::WithinRel(1., 1e-5));
+        CHECK_THAT(distances3[9 + i], Catch::Matchers::WithinRel(-4., 1e-5));
       }
     }
 
@@ -133,11 +132,77 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
       pe::Box testBox2 = pe::Box(-5.0, 5.0, -5.0, 5.0, -5.0, 5.0);
       REQUIRE_NOTHROW(testBox2.handlePBC(distances3));
       for (Eigen::Index i = 0; i < 3; ++i) {
-        CHECK(distances3[i] == Catch::Approx(10.2 - 10.));
-        CHECK(distances3[3 + i] == Catch::Approx(-10.2 + 10.));
-        CHECK(distances3[6 + i] == Catch::Approx(1.));
-        CHECK(distances3[9 + i] == Catch::Approx(-4.));
+        CHECK_THAT(distances3[i], Catch::Matchers::WithinRel(10.2 - 10., 1e-5));
+        CHECK_THAT(distances3[3 + i],
+                   Catch::Matchers::WithinRel(-10.2 + 10., 1e-5));
+        CHECK_THAT(distances3[6 + i], Catch::Matchers::WithinRel(1., 1e-5));
+        CHECK_THAT(distances3[9 + i], Catch::Matchers::WithinRel(-4., 1e-5));
       }
+    }
+  }
+}
+
+TEMPLATE_TEST_CASE(
+  "Box::handlePBC wraps 3D coordinates consistently across container types",
+  "[entity][Box][header_tests]",
+  Eigen::Vector3d,
+  Eigen::VectorXd,
+  std::vector<double>)
+{
+  const pe::Box testBox = pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+
+  SECTION("Boundary values")
+  {
+    const auto [x, y, z, ex, ey, ez] =
+      GENERATE(table<double, double, double, double, double, double>(
+        { { 10.2, 10.2, 10.2, 0.2, 0.2, 0.2 },
+          { -10.2, -10.2, -10.2, -0.2, -0.2, -0.2 },
+          { 0.0, 5.0, -5.0, 0.0, 5.0, -5.0 } }));
+    CAPTURE(x, y, z);
+
+    TestType vec;
+    vec.resize(3);
+    vec[0] = x;
+    vec[1] = y;
+    vec[2] = z;
+
+    REQUIRE_NOTHROW(testBox.handlePBC(vec));
+    CHECK_THAT(vec[0],
+               Catch::Matchers::WithinRel(ex, 1e-5) ||
+                 Catch::Matchers::WithinAbs(ex, 1e-12));
+    CHECK_THAT(vec[1],
+               Catch::Matchers::WithinRel(ey, 1e-5) ||
+                 Catch::Matchers::WithinAbs(ey, 1e-12));
+    CHECK_THAT(vec[2],
+               Catch::Matchers::WithinRel(ez, 1e-5) ||
+                 Catch::Matchers::WithinAbs(ez, 1e-12));
+  }
+
+  SECTION("Random 3D coordinates")
+  {
+    const std::vector<double> coords =
+      GENERATE(take(10, chunk(3, random(-30.0, 30.0))));
+    CAPTURE(coords[0], coords[1], coords[2]);
+
+    TestType vec;
+    vec.resize(3);
+    vec[0] = coords[0];
+    vec[1] = coords[1];
+    vec[2] = coords[2];
+
+    REQUIRE_NOTHROW(testBox.handlePBC(vec));
+    for (int d = 0; d < 3; ++d) {
+      CHECK(vec[d] >= -5.0 - 1e-12);
+      CHECK(vec[d] <= 5.0 + 1e-12);
+    }
+    const Eigen::Vector3d shift(
+      vec[0] - coords[0], vec[1] - coords[1], vec[2] - coords[2]);
+    CHECK(testBox.isValidOffset(shift));
+
+    TestType vecTwice = vec;
+    REQUIRE_NOTHROW(testBox.handlePBC(vecTwice));
+    for (int d = 0; d < 3; ++d) {
+      CHECK_THAT(vecTwice[d], Catch::Matchers::WithinAbs(vec[d], 1e-12));
     }
   }
 }
@@ -146,8 +211,6 @@ TEST_CASE("Atoms compute distances PBC correctly",
           "[entity][Atoms][Box][header_tests]")
 {
   // related to test "Universe can be used" > "Local Density Computation"
-  std::cout << "Running test \"Atoms compute distances PBC correctly\""
-            << std::endl;
   pe::Box testBox = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
 
   pe::Atom atom1 = pe::Atom(1, 1, 9., 9., 9., 1, 1, 1);
@@ -160,30 +223,45 @@ TEST_CASE("Atoms compute distances PBC correctly",
 
 TEST_CASE("Box can adjust coordinates", "[entity][Box]")
 {
-  std::cout << "Running test \"Box can adjust coordinates\"" << std::endl;
   pe::Box testBox = pe::Box(10.0, 10.0, 10.0);
-  REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
+  REQUIRE_THAT(testBox.getVolume(),
+               Catch::Matchers::WithinRel(10. * 10. * 10., 1e-5));
 
   pe::Box testBox2 = pe::Box(20., 5., 5.);
 
-  Eigen::Vector3d distances;
-  distances << 1., 1., 1.;
+  SECTION("Unit vector rescaling")
+  {
+    Eigen::Vector3d distances;
+    distances << 1., 1., 1.;
 
-  testBox.adjustCoordinatesTo(distances, testBox2);
-  REQUIRE(distances[0] == Catch::Approx(2.));
-  REQUIRE(distances[1] == Catch::Approx(0.5));
-  REQUIRE(distances[2] == Catch::Approx(0.5));
+    testBox.adjustCoordinatesTo(distances, testBox2);
+    REQUIRE_THAT(distances[0], Catch::Matchers::WithinRel(2., 1e-5));
+    REQUIRE_THAT(distances[1], Catch::Matchers::WithinRel(0.5, 1e-5));
+    REQUIRE_THAT(distances[2], Catch::Matchers::WithinRel(0.5, 1e-5));
+  }
+
+  SECTION("Round-trip invertibility with random coordinates")
+  {
+    const std::vector<double> coords =
+      GENERATE(take(10, chunk(3, random(-20.0, 20.0))));
+    const Eigen::Vector3d orig(coords[0], coords[1], coords[2]);
+    Eigen::Vector3d adjusted = orig;
+
+    testBox.adjustCoordinatesTo(adjusted, testBox2);
+    testBox2.adjustCoordinatesTo(adjusted, testBox);
+    CHECK(adjusted.isApprox(orig, 1e-12));
+  }
 }
 
 TEST_CASE("Box works also after simple shear", "[entity][Box]")
 {
-  std::cout << "Running test \"Box works also after simple shear\""
-            << std::endl;
   pe::Box testBox = pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
   REQUIRE(testBox == testBox);
-  REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
+  REQUIRE_THAT(testBox.getVolume(),
+               Catch::Matchers::WithinRel(10. * 10. * 10., 1e-5));
   testBox.applySimpleShear(0.1, 0);
-  REQUIRE(testBox.getVolume() == Catch::Approx(10. * 10. * 10.));
+  REQUIRE_THAT(testBox.getVolume(),
+               Catch::Matchers::WithinRel(10. * 10. * 10., 1e-5));
 
   pe::Box undeformedBox = pe::Box(10.0, 10.0, 10.0);
 
@@ -195,30 +273,34 @@ TEST_CASE("Box works also after simple shear", "[entity][Box]")
 
   undeformedBox.adjustCoordinatesTo(testCoords, testBox);
 
-  REQUIRE(testCoords[1] == Catch::Approx(10.2));
-  REQUIRE(testCoords[0] == Catch::Approx(10.2 + 0.1 * 10.2));
+  REQUIRE_THAT(testCoords[1], Catch::Matchers::WithinRel(10.2, 1e-5));
+  REQUIRE_THAT(testCoords[0],
+               Catch::Matchers::WithinRel(10.2 + 0.1 * 10.2, 1e-5));
 
   // deform back
   testBox.adjustCoordinatesTo(testCoords, undeformedBox);
 
   pe::Box deformedBox2 = pe::Box(10.0, 10.0, 10.0);
   pe::Box largeBox = pe::Box(40., 40., 40.);
-  for (int dir = 0; dir < 3; ++dir) {
-    deformedBox2.applySimpleShear(0.2, dir);
-    // deform
-    undeformedBox.adjustCoordinatesTo(testCoords, deformedBox2);
-    CHECK(testCoords[(dir + 1) % 3] == Catch::Approx(10.2));
-    CHECK(testCoords[dir] == Catch::Approx(10.2 + 0.2 * 10.2));
-    // deform back
-    deformedBox2.adjustCoordinatesTo(testCoords, undeformedBox);
-    for (Eigen::Index i = 0; i < testCoords.size(); ++i) {
-      CHECK(testCoords[i] == Catch::Approx(testCoordCopy[i]));
-    }
-    largeBox.applySimpleShear(0.0, dir);
-    largeBox.handlePBC(testCoordCopy2);
-    for (Eigen::Index i = 0; i < testCoordCopy.size(); ++i) {
-      CHECK(testCoordCopy[i] == Catch::Approx(testCoordCopy2[i]));
-    }
+  const int dir = GENERATE(0, 1, 2);
+  CAPTURE(dir);
+  deformedBox2.applySimpleShear(0.2, dir);
+  // deform
+  undeformedBox.adjustCoordinatesTo(testCoords, deformedBox2);
+  CHECK_THAT(testCoords[(dir + 1) % 3], Catch::Matchers::WithinRel(10.2, 1e-5));
+  CHECK_THAT(testCoords[dir],
+             Catch::Matchers::WithinRel(10.2 + 0.2 * 10.2, 1e-5));
+  // deform back
+  deformedBox2.adjustCoordinatesTo(testCoords, undeformedBox);
+  for (Eigen::Index i = 0; i < testCoords.size(); ++i) {
+    CHECK_THAT(testCoords[i],
+               Catch::Matchers::WithinRel(testCoordCopy[i], 1e-5));
+  }
+  largeBox.applySimpleShear(0.0, dir);
+  largeBox.handlePBC(testCoordCopy2);
+  for (Eigen::Index i = 0; i < testCoordCopy.size(); ++i) {
+    CHECK_THAT(testCoordCopy[i],
+               Catch::Matchers::WithinRel(testCoordCopy2[i], 1e-5));
   }
 }
 
@@ -251,22 +333,22 @@ TEST_CASE("Box's offset corresponds to PBC", "[entity][Box][header_tests]")
 
 TEST_CASE("Box throws", "[entity][Box][header_tests]")
 {
-  std::cout << "Running test \"Box throws\"" << std::endl;
   REQUIRE_THROWS(pe::Box(0.0, -1.0, 0.0, -1.0, 0.0, -1.0));
 }
 
 TEST_CASE("Box can interpolate", "[entity][Box][header_tests]")
 {
-  std::cout << "Running test \"Box can interpolate\"" << std::endl;
   pe::Box box = pe::Box(10., 10., 10.);
   pe::Box target = pe::Box(20., 5., 10.);
-  CHECK(box.getVolume() == Catch::Approx(target.getVolume()));
+  CHECK_THAT(box.getVolume(),
+             Catch::Matchers::WithinRel(target.getVolume(), 1e-5));
 
   pe::Box result = box.interpolate(target, 0.5);
-  CHECK(result.getLx() == Catch::Approx(15.));
-  CHECK(result.getLy() == Catch::Approx(20. / 3.));
-  CHECK(result.getLz() == Catch::Approx(10.));
-  CHECK(result.getVolume() == Catch::Approx(box.getVolume()));
+  CHECK_THAT(result.getLx(), Catch::Matchers::WithinRel(15., 1e-5));
+  CHECK_THAT(result.getLy(), Catch::Matchers::WithinRel(20. / 3., 1e-5));
+  CHECK_THAT(result.getLz(), Catch::Matchers::WithinRel(10., 1e-5));
+  CHECK_THAT(result.getVolume(),
+             Catch::Matchers::WithinRel(box.getVolume(), 1e-5));
   CHECK(result.getShearDirection() == -1);
 
   result = box.interpolate(target, 1.0);
@@ -277,20 +359,31 @@ TEST_CASE("Box can interpolate", "[entity][Box][header_tests]")
   CHECK(result.getShearDirection() == -1);
 
   Eigen::Array3d ls = target.getL();
-  CHECK(ls[0] == Catch::Approx(20.));
-  CHECK(ls[1] == Catch::Approx(5.));
-  CHECK(ls[2] == Catch::Approx(10.));
+  CHECK_THAT(ls[0], Catch::Matchers::WithinRel(20., 1e-5));
+  CHECK_THAT(ls[1], Catch::Matchers::WithinRel(5., 1e-5));
+  CHECK_THAT(ls[2], Catch::Matchers::WithinRel(10., 1e-5));
   Eigen::ArrayXd lsLong = ls.replicate(3, 1);
   for (Eigen::Index i = 0; i < 3; ++i) {
     for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      CHECK(lsLong[i * 3 + dir] == Catch::Approx(ls[dir]));
+      CHECK_THAT(lsLong[i * 3 + dir],
+                 Catch::Matchers::WithinRel(ls[dir], 1e-5));
     }
+  }
+
+  SECTION("Parametrized interpolation")
+  {
+    const double t = GENERATE(0.0, 0.4, 0.5, 1.0, take(5, random(0.0, 1.0)));
+    CAPTURE(t);
+    const pe::Box interp = box.interpolate(target, t);
+    CHECK_THAT(interp.getVolume(),
+               Catch::Matchers::WithinRel(
+                 (1.0 - t) * box.getVolume() + t * target.getVolume(), 1e-5));
+    CHECK(interp.getShearDirection() == -1);
   }
 }
 
 TEST_CASE("Box can compute bounding box", "[entity][Box][header_tests]")
 {
-  std::cout << "Running test \"Box can compute bounding box\"" << std::endl;
   pe::Box box = pe::Box(10., 10., 10.);
   pe::Box boundingBox = box.getBoundingBox();
   CHECK(box == boundingBox);
@@ -298,7 +391,8 @@ TEST_CASE("Box can compute bounding box", "[entity][Box][header_tests]")
   boundingBox = box.getBoundingBox();
   CHECK(box.getLy() == boundingBox.getLy());
   CHECK(box.getLz() == boundingBox.getLz());
-  CHECK(box.getLx() * 1.1 == Catch::Approx(boundingBox.getLx()));
+  CHECK_THAT(box.getLx() * 1.1,
+             Catch::Matchers::WithinRel(boundingBox.getLx(), 1e-5));
 
   // Negative shear, non-cubic, non-zero origin, and general triclinic
   pe::Box negShearBox(-2.0, 8.0, 1.0, 6.0, 0.0, 4.0, -3.5, 1.2, -0.8);
@@ -356,19 +450,21 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
       Eigen::Vector3d(41.2, -17.9, 31.6)
     };
 
-    for (const pe::ShearPlane plane : { pe::ShearPlane::XY,
-                                        pe::ShearPlane::YZ,
-                                        pe::ShearPlane::ZX,
-                                        pe::ShearPlane::XZ,
-                                        pe::ShearPlane::YX,
-                                        pe::ShearPlane::ZY }) {
-      for (const double gamma : { -3.7, -1.0, 0.5, 2.5, 10.0 }) {
-        const pe::Box sheared =
-          pe::Box(8.0, 10.0, 12.0).withSimpleShear(gamma, plane);
-        CHECK(sheared.getVolume() == Catch::Approx(960.0));
-        for (const Eigen::Vector3d& p : probes) {
-          verifyBruteForceVoronoi(sheared, p);
-        }
+    SECTION("Sheared boxes across 6 ShearPlanes and large shears")
+    {
+      const pe::ShearPlane plane = GENERATE(pe::ShearPlane::XY,
+                                            pe::ShearPlane::YZ,
+                                            pe::ShearPlane::ZX,
+                                            pe::ShearPlane::XZ,
+                                            pe::ShearPlane::YX,
+                                            pe::ShearPlane::ZY);
+      const double gamma = GENERATE(-3.7, -1.0, 0.5, 2.5, 10.0);
+      CAPTURE(gamma);
+      const pe::Box sheared =
+        pe::Box(8.0, 10.0, 12.0).withSimpleShear(gamma, plane);
+      CHECK_THAT(sheared.getVolume(), Catch::Matchers::WithinRel(960.0, 1e-5));
+      for (const Eigen::Vector3d& p : probes) {
+        verifyBruteForceVoronoi(sheared, p);
       }
     }
 
@@ -393,6 +489,19 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     for (const Eigen::Vector3d& p : probes) {
       verifyBruteForceVoronoi(generalBox, p);
     }
+
+    SECTION("Randomized Voronoi PBC probes")
+    {
+      const std::vector<double> probeCoords =
+        GENERATE(take(10, chunk(3, random(-50.0, 50.0))));
+      const Eigen::Vector3d p(probeCoords[0], probeCoords[1], probeCoords[2]);
+      CAPTURE(p[0], p[1], p[2]);
+      const pe::Box sheared =
+        pe::Box(8.0, 10.0, 12.0).withSimpleShear(2.5, pe::ShearPlane::XY);
+      verifyBruteForceVoronoi(sheared, p);
+      verifyBruteForceVoronoi(triclinic, p);
+      verifyBruteForceVoronoi(generalBox, p);
+    }
   }
 
   SECTION("isValidOffset rejects non-lattice orthogonal vectors under shear")
@@ -413,7 +522,8 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
 
     const pe::Box bigTilt(-1.0, 9.0, 2.0, 10.0, 0.0, 12.0, 23.0, -19.0, 11.0);
     const pe::Box reduced = bigTilt.getLammpsTiltReducedBox();
-    CHECK(reduced.getVolume() == Catch::Approx(bigTilt.getVolume()));
+    CHECK_THAT(reduced.getVolume(),
+               Catch::Matchers::WithinRel(bigTilt.getVolume(), 1e-5));
     CHECK(std::abs(reduced.getTiltXY()) <= 0.5 * reduced.getLx() + 1e-12);
     CHECK(std::abs(reduced.getTiltXZ()) <= 0.5 * reduced.getLx() + 1e-12);
     CHECK(std::abs(reduced.getTiltYZ()) <= 0.5 * reduced.getLy() + 1e-12);
@@ -428,15 +538,34 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     CHECK(originA.interpolate(originB, 0.0) == originA);
     CHECK(originA.interpolate(originB, 1.0) == originB);
     const pe::Box midTri = originA.interpolate(originB, 0.4);
-    CHECK(midTri.getVolume() ==
-          Catch::Approx(0.6 * originA.getVolume() + 0.4 * originB.getVolume()));
+    CHECK_THAT(midTri.getVolume(),
+               Catch::Matchers::WithinRel(
+                 0.6 * originA.getVolume() + 0.4 * originB.getVolume(), 1e-5));
 
     const Eigen::Matrix3d rot90 =
       Eigen::AngleAxisd(0.6, Eigen::Vector3d(0.0, 0.0, 1.0)).toRotationMatrix();
     const pe::Box rotTarget = originA.deformedBy(rot90);
     const pe::Box midRot = originA.interpolate(rotTarget, 0.5);
-    CHECK(midRot.getVolume() == Catch::Approx(0.5 * originA.getVolume() +
-                                              0.5 * rotTarget.getVolume()));
+    CHECK_THAT(midRot.getVolume(),
+               Catch::Matchers::WithinRel(0.5 * originA.getVolume() +
+                                            0.5 * rotTarget.getVolume(),
+                                          1e-5));
+
+    SECTION("Parametrized triclinic and rotated interpolation")
+    {
+      const double t = GENERATE(0.0, 0.4, 0.5, 1.0, take(5, random(0.0, 1.0)));
+      CAPTURE(t);
+      const pe::Box interpTri = originA.interpolate(originB, t);
+      CHECK_THAT(interpTri.getVolume(),
+                 Catch::Matchers::WithinRel((1.0 - t) * originA.getVolume() +
+                                              t * originB.getVolume(),
+                                            1e-5));
+      const pe::Box interpRot = originA.interpolate(rotTarget, t);
+      CHECK_THAT(interpRot.getVolume(),
+                 Catch::Matchers::WithinRel((1.0 - t) * originA.getVolume() +
+                                              t * rotTarget.getVolume(),
+                                            1e-5));
+    }
   }
 
   SECTION("Positions vs vectors, wrapping, Atom/Universe consistency, Cereal")
@@ -490,9 +619,15 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     const std::vector<double> dzs = u.computeDzs({ 1 }, { 2 });
     const Eigen::Vector3d bondVec =
       u.getAtom(1).vectorTo(u.getAtom(2), u.getBox());
-    CHECK(dxs[0] == Catch::Approx(bondVec[0]));
-    CHECK(dys[0] == Catch::Approx(bondVec[1]));
-    CHECK(dzs[0] == Catch::Approx(bondVec[2]));
+    CHECK_THAT(dxs[0],
+               Catch::Matchers::WithinRel(bondVec[0], 1e-5) ||
+                 Catch::Matchers::WithinAbs(bondVec[0], 1e-12));
+    CHECK_THAT(dys[0],
+               Catch::Matchers::WithinRel(bondVec[1], 1e-5) ||
+                 Catch::Matchers::WithinAbs(bondVec[1], 1e-12));
+    CHECK_THAT(dzs[0],
+               Catch::Matchers::WithinRel(bondVec[2], 1e-5) ||
+                 Catch::Matchers::WithinAbs(bondVec[2], 1e-12));
     CHECK_FALSE(u.hasInfiniteStrand(2, 10));
 
     // PBC-spanning cycle detected in sheared box
@@ -515,7 +650,8 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     pe::Box deserialized;
     pylimer_tools::utils::deserializeFromString(deserialized, serialized);
     CHECK(deserialized == rotBox);
-    CHECK(deserialized.getVolume() == Catch::Approx(rotBox.getVolume()));
+    CHECK_THAT(deserialized.getVolume(),
+               Catch::Matchers::WithinRel(rotBox.getVolume(), 1e-5));
 
     // Non-finite offsets, non-positive precision, and negative dimension index
     const Eigen::Vector3d nanOffset(
@@ -541,9 +677,9 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     int nx49 = 0, ny49 = 0, nz49 = 0;
     box49.wrapCoordinatesWithImageFlags(
       49.0, 98.0, -49.0, wx49, wy49, wz49, nx49, ny49, nz49);
-    CHECK(wx49 == Catch::Approx(0.0).margin(1e-15));
-    CHECK(wy49 == Catch::Approx(0.0).margin(1e-15));
-    CHECK(wz49 == Catch::Approx(0.0).margin(1e-15));
+    CHECK_THAT(wx49, Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(wy49, Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(wz49, Catch::Matchers::WithinAbs(0.0, 1e-15));
     CHECK(nx49 == 1);
     CHECK(ny49 == 2);
     CHECK(nz49 == -1);
@@ -553,8 +689,35 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     uRescale.addAtoms(
       { 1 }, { 1 }, { 2.5 }, { 5.0 }, { 7.5 }, { 0 }, { 0 }, { 0 });
     uRescale.setBoxLengths(20.0, 30.0, 40.0, true);
-    CHECK(uRescale.getAtom(1).getX() == Catch::Approx(5.0));
-    CHECK(uRescale.getAtom(1).getY() == Catch::Approx(15.0));
-    CHECK(uRescale.getAtom(1).getZ() == Catch::Approx(30.0));
+    CHECK_THAT(uRescale.getAtom(1).getX(),
+               Catch::Matchers::WithinRel(5.0, 1e-5));
+    CHECK_THAT(uRescale.getAtom(1).getY(),
+               Catch::Matchers::WithinRel(15.0, 1e-5));
+    CHECK_THAT(uRescale.getAtom(1).getZ(),
+               Catch::Matchers::WithinRel(30.0, 1e-5));
+
+    SECTION("Randomized wrapCoordinatesWithImageFlags <-> "
+            "getUnwrappedCoordinates round-trip")
+    {
+      const std::vector<double> coords =
+        GENERATE(take(10, chunk(3, random(-50.0, 50.0))));
+      const Eigen::Vector3d randPt(coords[0], coords[1], coords[2]);
+      CAPTURE(randPt[0], randPt[1], randPt[2]);
+      double rwx = 0.0, rwy = 0.0, rwz = 0.0;
+      int rnx = 0, rny = 0, rnz = 0;
+      boxB.wrapCoordinatesWithImageFlags(
+        randPt[0], randPt[1], randPt[2], rwx, rwy, rwz, rnx, rny, rnz);
+      const Eigen::Vector3d rFrac =
+        boxB.toFractional(Eigen::Vector3d(rwx, rwy, rwz));
+      CHECK(rFrac[0] >= -1e-12);
+      CHECK(rFrac[0] < 1.0 + 1e-12);
+      CHECK(rFrac[1] >= -1e-12);
+      CHECK(rFrac[1] < 1.0 + 1e-12);
+      CHECK(rFrac[2] >= -1e-12);
+      CHECK(rFrac[2] < 1.0 + 1e-12);
+
+      const pe::Atom rAtom(1, 1, rwx, rwy, rwz, rnx, rny, rnz);
+      CHECK(rAtom.getUnwrappedCoordinates(boxB).isApprox(randPt, 1e-12));
+    }
   }
 }

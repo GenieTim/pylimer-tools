@@ -8,9 +8,11 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenTypes.h"
-#include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <chrono>
@@ -206,48 +208,53 @@ TEST_CASE("MC swap accept and reject work", "[analysis][MEHPSimulator]")
   baseNet.springContourLength = baseNet.strandContourLength;
   baseNet.recomputeMeanContourLengths();
 
-  SECTION("MC condition accepts as requested")
-  {
-    pcm::MEHPNetwork net = baseNet;
-    Eigen::VectorXd u =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
-    net.addSlipLinks({ 0, 0 },
-                     { 1, 1 },
-                     (Eigen::VectorXd(2) << 21.03, 23.01).finished(),
-                     (Eigen::VectorXd(2) << 18.02, 18.03).finished(),
-                     Eigen::VectorXd::Zero(2),
-                     { 0.505, 0.48 },
-                     { 0.49, 0.51 },
-                     &u);
-    const pcm::MEHPNetwork netBefore = net;
-    const Eigen::VectorXd uBefore = u;
-    CHECK(net.moveSlipLinkAlongStrand(
-      5, u, pcm::LinkSwappingMode::ALL_MC_TRY, 1., -1, false));
+  bool shouldAccept = false;
+  double x0 = 0.0;
+  double x1 = 0.0;
+  double y0 = 0.0;
+  double y1 = 0.0;
+  double alphaA0 = 0.0;
+  double alphaA1 = 0.0;
+  double alphaB0 = 0.0;
+  double alphaB1 = 0.0;
+  std::tie(shouldAccept, x0, x1, y0, y1, alphaA0, alphaA1, alphaB0, alphaB1) =
+    GENERATE(table<bool,
+                   double,
+                   double,
+                   double,
+                   double,
+                   double,
+                   double,
+                   double,
+                   double>({
+      { true, 21.03, 23.01, 18.02, 18.03, 0.505, 0.48, 0.49, 0.51 },
+      { false, 21., 23., 18., 18., 0.4, 0.6, 0.4, 0.6 },
+    }));
+
+  pcm::MEHPNetwork net = baseNet;
+  Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  net.addSlipLinks({ 0, 0 },
+                   { 1, 1 },
+                   (Eigen::VectorXd(2) << x0, x1).finished(),
+                   (Eigen::VectorXd(2) << y0, y1).finished(),
+                   Eigen::VectorXd::Zero(2),
+                   { alphaA0, alphaA1 },
+                   { alphaB0, alphaB1 },
+                   &u);
+  const pcm::MEHPNetwork netBefore = net;
+  const Eigen::VectorXd uBefore = u;
+  const bool moved = net.moveSlipLinkAlongStrand(
+    5, u, pcm::LinkSwappingMode::ALL_MC_TRY, 1., -1, false);
+  CHECK(moved == shouldAccept);
+  if (shouldAccept) {
     const bool netIsIdentical =
       net.springIndexA.isApprox(netBefore.springIndexA) &&
       net.springIndexB.isApprox(netBefore.springIndexB);
     CHECK_FALSE(netIsIdentical);
     CHECK_FALSE(u.isApprox(uBefore));
-  }
-
-  SECTION("MC condition rejects as requested")
-  {
-    pcm::MEHPNetwork net = baseNet;
-    Eigen::VectorXd u =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
-    net.addSlipLinks({ 0, 0 },
-                     { 1, 1 },
-                     (Eigen::VectorXd(2) << 21., 23.).finished(),
-                     (Eigen::VectorXd(2) << 18., 18.).finished(),
-                     Eigen::VectorXd::Zero(2),
-                     { 0.4, 0.6 },
-                     { 0.4, 0.6 },
-                     &u);
-    const Eigen::VectorXd partitionsBefore = net.springPartitions;
-    const Eigen::VectorXd uBefore = u;
-    CHECK_FALSE(net.moveSlipLinkAlongStrand(
-      5, u, pcm::LinkSwappingMode::ALL_MC_TRY, 1., -1, false));
-    CHECK(net.springPartitions.isApprox(partitionsBefore));
+  } else {
+    CHECK(net.springPartitions.isApprox(netBefore.springPartitions));
     CHECK(u.isApprox(uBefore));
   }
 }
@@ -1283,66 +1290,59 @@ TEST_CASE("MEHP Force Balance can run with swapping slip-links",
       pe::Box(4 * oldBox.getLx(), 0.5 * oldBox.getLy(), 0.5 * oldBox.getLz());
     forceBalancer.deformTo(newBox);
 
-    SECTION("Assuming too small box")
-    {
-      forceBalancer.configAssumeBoxLargeEnough(false);
-      pcm::MEHPSlipLinkSolverConfig cfg1;
-      cfg1.maxNrOfSteps = 100;
-      cfg1.xtol = 1e-7;
-      cfg1.simplificationMode =
-        pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-      cfg1.inactiveRemovalCutoff = 0.01;
-      cfg1.linkSwappingMode = pcm::LinkSwappingMode::ALL_MC;
-      CHECK_NOTHROW(forceBalancer.run(cfg1));
-      cfg1.xtol = 1e-8;
-      cfg1.linkSwappingMode = pcm::LinkSwappingMode::SLIPLINKS_ONLY;
-      CHECK_NOTHROW(forceBalancer.run(cfg1));
-      cfg1.xtol = 1e-9;
-      cfg1.linkSwappingMode = pcm::LinkSwappingMode::ALL;
-      CHECK_NOTHROW(forceBalancer.run(cfg1));
-    }
+    const bool assumeBoxLargeEnough = GENERATE(false, true);
+    const pcm::LinkSwappingMode swappingMode =
+      GENERATE(pcm::LinkSwappingMode::ALL_MC,
+               pcm::LinkSwappingMode::SLIPLINKS_ONLY,
+               pcm::LinkSwappingMode::ALL);
+    const double xtol = GENERATE(1e-7, 1e-8, 1e-9);
+    CAPTURE(assumeBoxLargeEnough, swappingMode, xtol);
 
-    SECTION("Assuming large enough box")
-    {
-      forceBalancer.configAssumeBoxLargeEnough(true);
-      pcm::MEHPSlipLinkSolverConfig cfg2;
-      cfg2.maxNrOfSteps = 100;
-      cfg2.xtol = 1e-7;
-      cfg2.simplificationMode =
-        pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-      cfg2.inactiveRemovalCutoff = 0.01;
-      cfg2.linkSwappingMode = pcm::LinkSwappingMode::ALL_MC;
-      CHECK_NOTHROW(forceBalancer.run(cfg2));
-      cfg2.xtol = 1e-8;
-      cfg2.linkSwappingMode = pcm::LinkSwappingMode::SLIPLINKS_ONLY;
-      CHECK_NOTHROW(forceBalancer.run(cfg2));
-      cfg2.xtol = 1e-9;
-      cfg2.linkSwappingMode = pcm::LinkSwappingMode::ALL;
-      CHECK_NOTHROW(forceBalancer.run(cfg2));
-    }
+    forceBalancer.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
+    pcm::MEHPSlipLinkSolverConfig cfg;
+    cfg.maxNrOfSteps = 100;
+    cfg.xtol = xtol;
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+    cfg.inactiveRemovalCutoff = 0.01;
+    cfg.linkSwappingMode = swappingMode;
+    CHECK_NOTHROW(forceBalancer.run(cfg));
   }
 }
 
-TEST_CASE(
-  "MEHP Force Balance can randomly add and remove slip-links with large box",
-  "[analysis][MEHPSimulator][long]")
+TEST_CASE("MEHP Force Balance can randomly add and remove slip-links",
+          "[analysis][MEHPSimulator][long]")
 {
+  bool assumeBoxLargeEnough = false;
+  int maxNrOfStepsFirst = 0;
+  size_t targetLinksSecond = 0;
+  std::tie(assumeBoxLargeEnough, maxNrOfStepsFirst, targetLinksSecond) =
+    GENERATE(table<bool, int, size_t>({
+      { true, 250, 100 },
+      { false, 50, 42 },
+    }));
+
   std::cout << "Running test \"MEHP Force Balance can randomly add and remove "
-               "slip-links with large box\""
-            << std::endl;
+               "slip-links\" (assumeBoxLargeEnough="
+            << assumeBoxLargeEnough << ")" << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   CHECK(universeSeq.getLength() == 0);
-  std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
+  const std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
 
-  std::string inputFile =
+  const std::string inputFile =
     suspectedPath + "/structure/network_100_a_46.structure.out";
   if (std::filesystem::exists(inputFile)) {
     CHECK(std::filesystem::exists(suspectedPath));
     std::cout << "Reading file " << inputFile << std::endl;
     universeSeq.initializeFromDataSequence({ { inputFile } });
     CHECK(universeSeq.getLength() == 1);
-    pe::Universe universe = universeSeq.atIndex(0);
+    const pe::Universe universe = universeSeq.atIndex(0);
     std::cout << "Read file. " << std::endl;
+    const std::string seedPrefix =
+      assumeBoxLargeEnough ? "large_box_" : "small_box_";
+    const size_t targetLinksFirst = assumeBoxLargeEnough ? 40 : 42;
+    const size_t nrOfAttemptsSecond = assumeBoxLargeEnough ? 1000 : 350;
+
     pcm::MEHPSimulator forceBalancer =
       pcm::MEHPSimulator(universe,
                          {},
@@ -1352,21 +1352,23 @@ TEST_CASE(
                          false,
                          true,
                          false,
-                         true);
-    size_t nrOfAddedLinks =
-      forceBalancer.randomlyAddSlipLinks(350, 2.0, 40, 2.0, "large_box_1");
+                         assumeBoxLargeEnough);
+    size_t nrOfAddedLinks = forceBalancer.randomlyAddSlipLinks(
+      350, 2.0, targetLinksFirst, 2.0, seedPrefix + "1");
     CHECK(nrOfAddedLinks >= 40);
 
     pcm::MEHPNetwork net = forceBalancer.getNetwork();
     Eigen::VectorXd displacements = forceBalancer.getCurrentDisplacements();
-    size_t numRemoved = net.unlinkBifunctionalLinks(displacements);
+    const size_t numRemoved = net.unlinkBifunctionalLinks(displacements);
     CHECK_NOTHROW(net.validate(displacements));
     CHECK(numRemoved > 0);
 
-    forceBalancer.setCurrentDisplacements(
-      Eigen::VectorXd::Zero(3 * forceBalancer.getNrOfLinks()));
+    if (assumeBoxLargeEnough) {
+      forceBalancer.setCurrentDisplacements(
+        Eigen::VectorXd::Zero(3 * forceBalancer.getNrOfLinks()));
+    }
     pcm::MEHPSlipLinkSolverConfig slConfig;
-    slConfig.maxNrOfSteps = 250;
+    slConfig.maxNrOfSteps = maxNrOfStepsFirst;
     forceBalancer.run(slConfig);
     net = forceBalancer.getNetwork();
     displacements = forceBalancer.getCurrentDisplacements();
@@ -1385,89 +1387,12 @@ TEST_CASE(
                                        false,
                                        false,
                                        true,
-                                       true);
-    nrOfAddedLinks =
-      forceBalancer.randomlyAddSlipLinks(1000, 2.0, 100, 2.0, "large_box_2");
-    CHECK(nrOfAddedLinks >= 100);
+                                       assumeBoxLargeEnough);
+    nrOfAddedLinks = forceBalancer.randomlyAddSlipLinks(
+      nrOfAttemptsSecond, 2.0, targetLinksSecond, 2.0, seedPrefix + "2");
+    CHECK(nrOfAddedLinks >= (assumeBoxLargeEnough ? 100 : 40));
 
     slConfig.maxNrOfSteps = 50;
-    forceBalancer.run(slConfig);
-    net = forceBalancer.getNetwork();
-    displacements = forceBalancer.getCurrentDisplacements();
-    numInactiveRemoved = net.removeInactiveLinks(displacements, 0.1, false);
-    CHECK(numInactiveRemoved > 0);
-    numInactiveRemoved = net.unlinkBifunctionalLinks(displacements);
-    // removeInactiveLinks already unlinked the resulting bifunctional links
-    CHECK(numInactiveRemoved == 0);
-    CHECK_NOTHROW(net.validate(displacements));
-  }
-}
-
-TEST_CASE(
-  "MEHP Force Balance can randomly add and remove slip-links with small box",
-  "[analysis][MEHPSimulator]")
-{
-  std::cout << "Running test \"MEHP Force Balance can randomly add and remove "
-               "slip-links with small box\""
-            << std::endl;
-  pe::UniverseSequence universeSeq = pe::UniverseSequence();
-  CHECK(universeSeq.getLength() == 0);
-  std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
-
-  std::string inputFile =
-    suspectedPath + "/structure/network_100_a_46.structure.out";
-  if (std::filesystem::exists(inputFile)) {
-    CHECK(std::filesystem::exists(suspectedPath));
-    std::cout << "Reading file " << inputFile << std::endl;
-    universeSeq.initializeFromDataSequence({ { inputFile } });
-    CHECK(universeSeq.getLength() == 1);
-    pe::Universe universe = universeSeq.atIndex(0);
-    std::cout << "Read file. " << std::endl;
-    pcm::MEHPSimulator forceBalancer =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         false,
-                         true,
-                         false,
-                         false);
-    size_t nrOfAddedLinks =
-      forceBalancer.randomlyAddSlipLinks(350, 2.0, 42, 2.0, "small_box_1");
-    CHECK(nrOfAddedLinks >= 40);
-
-    pcm::MEHPNetwork net = forceBalancer.getNetwork();
-    Eigen::VectorXd displacements = forceBalancer.getCurrentDisplacements();
-    size_t numRemoved = net.unlinkBifunctionalLinks(displacements);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-    CHECK(numRemoved > 0);
-
-    pcm::MEHPSlipLinkSolverConfig slConfig;
-    slConfig.maxNrOfSteps = 50;
-    forceBalancer.run(slConfig);
-    net = forceBalancer.getNetwork();
-    displacements = forceBalancer.getCurrentDisplacements();
-    size_t numInactiveRemoved =
-      net.removeInactiveLinks(displacements, 0.1, false);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-    CHECK(numInactiveRemoved > 0);
-    CHECK_NOTHROW(net.validate(displacements));
-
-    ////////////////////////////////////////////////////////////////
-    forceBalancer = pcm::MEHPSimulator(universe,
-                                       {},
-                                       2,
-                                       pcm::EntanglementMode::NONE,
-                                       nullptr,
-                                       false,
-                                       false,
-                                       true,
-                                       false);
-    nrOfAddedLinks =
-      forceBalancer.randomlyAddSlipLinks(350, 2.0, 42, 2.0, "small_box_2");
-    CHECK(nrOfAddedLinks >= 40);
-
     forceBalancer.run(slConfig);
     net = forceBalancer.getNetwork();
     displacements = forceBalancer.getCurrentDisplacements();
@@ -1523,14 +1448,17 @@ TEST_CASE("MEHP Force Balance handles slip-links", "[analysis][MEHPSimulator]")
     baseNet.recomputeMeanContourLengths();
     forceBalancer = pcm::MEHPSimulator(baseNet);
 
-    Eigen::VectorXd zeroX = Eigen::VectorXd::Zero(1);
+    const double alpha1 = GENERATE(0.62, take(5, random(0.05, 0.95)));
+    const double alpha2 = GENERATE(0.43, take(5, random(0.05, 0.95)));
+    const Eigen::VectorXd zeroX = Eigen::VectorXd::Zero(1);
     forceBalancer.addSlipLinks(
-      { 0 }, { 2 }, zeroX, zeroX, zeroX, { 0.62 }, { 0.43 });
+      { 0 }, { 2 }, zeroX, zeroX, zeroX, { alpha1 }, { alpha2 });
 
-    Eigen::VectorXd springPartitions = forceBalancer.getSpringPartitions();
-    CHECK(springPartitions[0] == Catch::Approx(0.62));
-    CHECK(springPartitions[2] == Catch::Approx(0.43));
-    CHECK(springPartitions[6] == Catch::Approx(1. - 0.43));
+    const Eigen::VectorXd springPartitions =
+      forceBalancer.getSpringPartitions();
+    CHECK(springPartitions[0] == Catch::Approx(alpha1));
+    CHECK(springPartitions[2] == Catch::Approx(alpha2));
+    CHECK(springPartitions[6] == Catch::Approx(1. - alpha2));
   }
 
   SECTION("Relevant slip-links behave correctly")
@@ -1803,51 +1731,32 @@ TEST_CASE("MEHP Force Balance Free chains collapse",
     forceBalancer.getNetwork().coordinates));
   CHECK(forceBalancer.getCurrentDisplacements().isZero());
 
-  SECTION("Large enough box")
-  {
-    forceBalancer.configAssumeBoxLargeEnough(true);
-    pcm::MEHPSlipLinkSolverConfig cfg;
-    cfg.maxNrOfSteps = 50000;
-    cfg.xtol = 1e-12;
-    CHECK_NOTHROW(forceBalancer.run(cfg));
+  const bool assumeBoxLargeEnough = GENERATE(true, false);
+  CAPTURE(assumeBoxLargeEnough);
+
+  forceBalancer.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
+  pcm::MEHPSlipLinkSolverConfig cfg;
+  cfg.maxNrOfSteps = 50000;
+  cfg.xtol = 1e-12;
+  CHECK_NOTHROW(forceBalancer.run(cfg));
+  if (assumeBoxLargeEnough) {
     CHECK_FALSE(forceBalancer.getCurrentDisplacements().isZero());
     CHECK(forceBalancer.getCoordinates().isApprox(
       forceBalancer.getNetwork().coordinates +
       forceBalancer.getCurrentDisplacements()));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-    CHECK(forceBalancer.getNrOfActiveSprings() == 0);
-    CHECK(forceBalancer.getActiveWeightFraction() == 0.);
-    CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
-               Catch::Matchers::WithinRel(1.));
-    CHECK_THAT(forceBalancer.getDanglingWeightFraction(),
-               Catch::Matchers::WithinAbs(0., 1e-9));
-    CHECK(forceBalancer.getAverageSpringLength() >= 0.0);
-    CHECK(forceBalancer.getAverageSpringLength() <= 3e-6);
-    CHECK(forceBalancer.getResiduals().isZero(1e-6));
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
   }
-
-  SECTION("Not large enough box")
-  {
-    forceBalancer.configAssumeBoxLargeEnough(false);
-    pcm::MEHPSlipLinkSolverConfig cfg;
-    cfg.maxNrOfSteps = 50000;
-    cfg.xtol = 1e-12;
-    CHECK_NOTHROW(forceBalancer.run(cfg));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-    CHECK(forceBalancer.getNrOfActiveSprings() == 0);
-    CHECK(forceBalancer.getActiveWeightFraction() == 0.);
-    CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
-               Catch::Matchers::WithinRel(1.));
-    CHECK_THAT(forceBalancer.getDanglingWeightFraction(),
-               Catch::Matchers::WithinAbs(0., 1e-9));
-    CHECK(forceBalancer.getAverageSpringLength() >= 0.0);
-    CHECK(forceBalancer.getAverageSpringLength() <= 3e-6);
-    CHECK(forceBalancer.getResiduals().isZero(1e-6));
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-  }
+  CHECK(forceBalancer.getNrOfIterations() > 0);
+  CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+  CHECK(forceBalancer.getNrOfActiveSprings() == 0);
+  CHECK(forceBalancer.getActiveWeightFraction() == 0.);
+  CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
+             Catch::Matchers::WithinRel(1.));
+  CHECK_THAT(forceBalancer.getDanglingWeightFraction(),
+             Catch::Matchers::WithinAbs(0., 1e-9));
+  CHECK(forceBalancer.getAverageSpringLength() >= 0.0);
+  CHECK(forceBalancer.getAverageSpringLength() <= 3e-6);
+  CHECK(forceBalancer.getResiduals().isZero(1e-6));
+  CHECK_NOTHROW(forceBalancer.validateNetwork());
 }
 
 TEST_CASE("MEHP Force Balance Entanglement Beads Are Removed",
@@ -1920,25 +1829,15 @@ TEST_CASE("MEHP Force Balance Entanglement Beads Are Removed",
   cfg.initialResidualToUse = initialResidual;
   cfg.simplificationMode = pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
 
-  SECTION("Large enough box")
-  {
-    forceBalancer.configAssumeBoxLargeEnough(true);
-    CHECK_NOTHROW(forceBalancer.run(cfg));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getNrOfActiveSprings() == 0);
-    CHECK(forceBalancer.getNrOfSprings() == 0);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-  }
+  const bool assumeBoxLargeEnough = GENERATE(true, false);
+  CAPTURE(assumeBoxLargeEnough);
 
-  SECTION("Not large enough box")
-  {
-    forceBalancer.configAssumeBoxLargeEnough(false);
-    CHECK_NOTHROW(forceBalancer.run(cfg));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getNrOfActiveSprings() == 0);
-    CHECK(forceBalancer.getNrOfSprings() == 0);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-  }
+  forceBalancer.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
+  CHECK_NOTHROW(forceBalancer.run(cfg));
+  CHECK(forceBalancer.getNrOfIterations() > 0);
+  CHECK(forceBalancer.getNrOfActiveSprings() == 0);
+  CHECK(forceBalancer.getNrOfSprings() == 0);
+  CHECK_NOTHROW(forceBalancer.validateNetwork());
 }
 
 TEST_CASE("MEHP Force Balance fully active chains are fully active",
@@ -1985,57 +1884,31 @@ TEST_CASE("MEHP Force Balance fully active chains are fully active",
                              false);
         size_t initialNSprings = forceBalancer.getNrOfSprings();
 
-        SECTION("For large enough box")
-        {
-          forceBalancer.configAssumeBoxLargeEnough(true);
-          CHECK(forceBalancer.getNrOfActiveSprings() ==
-                forceBalancer.getNrOfSprings());
-          double initialResidual = forceBalancer.getResiduals().squaredNorm();
-          CHECK(std::isfinite(initialResidual));
-          pcm::MEHPSlipLinkSolverConfig cfg;
-          cfg.maxNrOfSteps = 10000;
-          cfg.xtol = 1e-10;
-          cfg.initialResidualToUse = initialResidual;
-          cfg.simplificationMode =
-            pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-          CHECK_NOTHROW(forceBalancer.run(cfg));
-          CHECK(forceBalancer.getNrOfIterations() > 0);
-          CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-          CHECK(forceBalancer.getNrOfActiveSprings() ==
-                forceBalancer.getNrOfSprings());
-          CHECK(forceBalancer.getNrOfSprings() == initialNSprings);
-          CHECK_THAT(forceBalancer.getActiveWeightFraction(),
-                     Catch::Matchers::WithinRel(1.0));
-          CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
-                     Catch::Matchers::WithinAbs(0.0, 1e-9));
-          CHECK(initialResidual > forceBalancer.getResiduals().squaredNorm());
-        }
+        const bool assumeBoxLargeEnough = GENERATE(true, false);
+        CAPTURE(assumeBoxLargeEnough);
 
-        SECTION("For not large enough box")
-        {
-          forceBalancer.configAssumeBoxLargeEnough(false);
-          CHECK(forceBalancer.getNrOfActiveSprings() ==
-                forceBalancer.getNrOfSprings());
-          double initialResidual = forceBalancer.getResiduals().squaredNorm();
-          CHECK(std::isfinite(initialResidual));
-          pcm::MEHPSlipLinkSolverConfig cfg;
-          cfg.maxNrOfSteps = 10000;
-          cfg.xtol = 1e-10;
-          cfg.initialResidualToUse = initialResidual;
-          cfg.simplificationMode =
-            pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-          CHECK_NOTHROW(forceBalancer.run(cfg));
-          CHECK(forceBalancer.getNrOfIterations() > 0);
-          CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-          CHECK(forceBalancer.getNrOfActiveSprings() ==
-                forceBalancer.getNrOfSprings());
-          CHECK(forceBalancer.getNrOfSprings() == initialNSprings);
-          CHECK_THAT(forceBalancer.getActiveWeightFraction(),
-                     Catch::Matchers::WithinRel(1.0));
-          CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
-                     Catch::Matchers::WithinAbs(0.0, 1e-9));
-          CHECK(initialResidual > forceBalancer.getResiduals().squaredNorm());
-        }
+        forceBalancer.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
+        CHECK(forceBalancer.getNrOfActiveSprings() ==
+              forceBalancer.getNrOfSprings());
+        double initialResidual = forceBalancer.getResiduals().squaredNorm();
+        CHECK(std::isfinite(initialResidual));
+        pcm::MEHPSlipLinkSolverConfig cfg;
+        cfg.maxNrOfSteps = 10000;
+        cfg.xtol = 1e-10;
+        cfg.initialResidualToUse = initialResidual;
+        cfg.simplificationMode =
+          pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+        CHECK_NOTHROW(forceBalancer.run(cfg));
+        CHECK(forceBalancer.getNrOfIterations() > 0);
+        CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+        CHECK(forceBalancer.getNrOfActiveSprings() ==
+              forceBalancer.getNrOfSprings());
+        CHECK(forceBalancer.getNrOfSprings() == initialNSprings);
+        CHECK_THAT(forceBalancer.getActiveWeightFraction(),
+                   Catch::Matchers::WithinRel(1.0));
+        CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
+                   Catch::Matchers::WithinAbs(0.0, 1e-9));
+        CHECK(initialResidual > forceBalancer.getResiduals().squaredNorm());
       }
 
       SECTION("With entanglements")
@@ -2377,64 +2250,40 @@ TEST_CASE("MEHP Force Balance does not collapse", "[analysis][MEHPSimulator]")
   cfg.xtol = 1e-15;
   cfg.simplificationMode = pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
 
-  SECTION("Assuming large enough box")
-  {
-    pcm::MEHPSimulator forceBalanceConventional =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         true,
-                         true,
-                         false,
-                         true);
-    CHECK_NOTHROW(forceBalanceConventional.run(cfg));
-    CHECK(forceBalanceConventional.getNrOfIterations() > 0);
-    CHECK(forceBalanceConventional.getExitReason() ==
-          pcm::ExitReason::X_TOLERANCE);
-    CHECK(forceBalanceConventional.getNrOfActiveSprings() ==
-          forceBalanceConventional.getNrOfSprings());
-    CHECK(forceBalanceConventional.getNrOfActiveSprings() == 8);
-    CHECK(forceBalanceConventional.getNrOfActiveNodes() == 4);
-    CHECK_THAT(forceBalanceConventional.getSolubleWeightFraction(),
-               Catch::Matchers::WithinAbs(0.0, 1e-9));
-  }
-  SECTION("Assuming too small box")
-  {
-    pcm::MEHPSimulator forceBalanceNew =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         true,
-                         true,
-                         false,
-                         false);
-    CHECK_NOTHROW(forceBalanceNew.run(cfg));
-    CHECK(forceBalanceNew.getNrOfIterations() > 0);
-    CHECK(forceBalanceNew.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-    CHECK(forceBalanceNew.getNrOfActiveSprings() ==
-          forceBalanceNew.getNrOfSprings());
-    CHECK(forceBalanceNew.getNrOfActiveSprings() == 8);
+  const bool assumeBoxLargeEnough = GENERATE(true, false);
+  pcm::MEHPSimulator forceBalance =
+    pcm::MEHPSimulator(universe,
+                       {},
+                       2,
+                       pcm::EntanglementMode::NONE,
+                       nullptr,
+                       true,
+                       true,
+                       false,
+                       assumeBoxLargeEnough);
+  CHECK_NOTHROW(forceBalance.run(cfg));
+  CHECK(forceBalance.getNrOfIterations() > 0);
+  CHECK(forceBalance.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+  CHECK(forceBalance.getNrOfActiveSprings() == forceBalance.getNrOfSprings());
+  CHECK(forceBalance.getNrOfActiveSprings() == 8);
+  CHECK(forceBalance.getNrOfActiveNodes() == 4);
+  CHECK_THAT(forceBalance.getSolubleWeightFraction(),
+             Catch::Matchers::WithinAbs(0.0, 1e-9));
 
-    const pcm::MEHPNetwork& fbNet = forceBalanceNew.getNetwork();
-    const Eigen::VectorXd& fbU = forceBalanceNew.getCurrentDisplacements();
+  if (!assumeBoxLargeEnough) {
+    const pcm::MEHPNetwork& fbNet = forceBalance.getNetwork();
+    const Eigen::VectorXd& fbU = forceBalance.getCurrentDisplacements();
     CHECK(
-      forceBalanceNew.getNrOfActiveStrands() <=
+      forceBalance.getNrOfActiveStrands() <=
       static_cast<size_t>(
         fbNet.findActiveStrandsInDir(fbU, pe::Axis::X, 1e-3, true).count() +
         fbNet.findActiveStrandsInDir(fbU, pe::Axis::Y, 1e-3, true).count() +
         fbNet.findActiveStrandsInDir(fbU, pe::Axis::Z, 1e-3, true).count()));
-    CHECK(forceBalanceNew.getNrOfActiveNodes() == 4);
-    CHECK(forceBalanceNew.getAverageSpringLength() == Catch::Approx(5.0));
-    CHECK_THAT(forceBalanceNew.getGammaFactor(1., 100),
+    CHECK(forceBalance.getAverageSpringLength() == Catch::Approx(5.0));
+    CHECK_THAT(forceBalance.getGammaFactor(1., 100),
                Catch::Matchers::WithinAbs(1.0, 1e-2));
-    CHECK_THAT(forceBalanceNew.getPressure(),
+    CHECK_THAT(forceBalance.getPressure(),
                Catch::Matchers::WithinAbs(1. / 30., 1e-3));
-    CHECK_THAT(forceBalanceNew.getSolubleWeightFraction(),
-               Catch::Matchers::WithinAbs(0.0, 1e-9));
   }
 };
 
@@ -2535,92 +2384,92 @@ TEST_CASE("MEHP Force Balance correctly re-aligns Slip-Links to Images",
   net.strandIndexOfSpring = Eigen::ArrayXi::Zero(2);
   net.linkIsEntanglement = Eigen::ArrayXb::Constant(3, false);
 
-  SECTION("System 1")
+  SECTION("Parametrized 3-link image re-alignment")
   {
+    int idxA0 = 0;
+    int idxA1 = 0;
+    int idxB0 = 0;
+    int idxB1 = 0;
+    size_t linkArg1 = 0;
+    size_t linkArg2 = 0;
+    double slipY = 0.0;
+    double offset0 = 0.0;
+    double offset1 = 0.0;
+    double exp0 = 0.0;
+    double exp1 = 0.0;
+    std::tie(idxA0,
+             idxA1,
+             idxB0,
+             idxB1,
+             linkArg1,
+             linkArg2,
+             slipY,
+             offset0,
+             offset1,
+             exp0,
+             exp1) = GENERATE(table<int,
+                                    int,
+                                    int,
+                                    int,
+                                    size_t,
+                                    size_t,
+                                    double,
+                                    double,
+                                    double,
+                                    double,
+                                    double>({
+      { 0, 2, 2, 1, 0, 1, 5.0, 0.0, 20.0, 10.0, 10.0 },
+      { 1, 2, 2, 0, 0, 1, 7.5, 20.0, 0.0, 10.0, 10.0 },
+      { 2, 0, 1, 2, 1, 0, 2.5, 10.0, -10.0, 0.0, 0.0 },
+    }));
+
+    net.springIndexA << idxA0, idxA1;
+    net.springIndexB << idxB0, idxB1;
+    net.linkIsEntanglement[2] = true;
+
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(net.coordinates.size());
+
+    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, linkArg1, linkArg2));
+    CHECK((net.springBoxOffset.array() == (0.0)).all());
+
+    net.coordinates << 5.0, 2.5, 0.0, // crosslink 1,
+      5.0, 7.5, 0.0,                  // crosslink 2,
+      5.0, slipY, 0.0;                // slip-link
+
+    net.springBoxOffset << offset0, 0.0, 0.0, offset1, 0.0, 0.0;
+
+    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, linkArg1, linkArg2));
+    CHECK(net.coordinates.segment(3 * 2, 3)[1] == Catch::Approx(slipY));
+
+    Eigen::VectorXd expectation = Eigen::VectorXd::Zero(2 * 3);
+    expectation(0) = exp0;
+    expectation(3) = exp1;
+
+    for (Eigen::Index i = 0; i < 2 * 3; ++i) {
+      CHECK(expectation[i] == Catch::Approx(net.springBoxOffset[i]));
+    }
+  }
+
+  SECTION("Property check with random image shifts and slip-link coordinates")
+  {
+    const int nxShift = GENERATE(take(5, random(-2, 2)));
+    const double slipX = GENERATE(take(5, random(0.1, 9.9)));
+
     net.springIndexA << 0, 2;
     net.springIndexB << 2, 1;
     net.linkIsEntanglement[2] = true;
 
-    Eigen::VectorXd u = Eigen::VectorXd::Zero(net.coordinates.size());
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(net.coordinates.size());
+    net.coordinates << 5.0, 2.5, 0.0, // crosslink 1,
+      5.0, 7.5, 0.0,                  // crosslink 2,
+      slipX, 5.0, 0.0;                // slip-link
+
+    const double totalShiftX = static_cast<double>(nxShift) * 10.0;
+    net.springBoxOffset << totalShiftX, 0.0, 0.0, 0.0, 0.0, 0.0;
 
     CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 0, 1));
-    CHECK((net.springBoxOffset.array() == (0.0)).all());
-
-    net.coordinates << 5, 2.5, 0., // crosslink 1,
-      5., 7.5, 0.,                 // crosslink 2,
-      5., 5., 0.;                  // slip-link
-
-    net.springBoxOffset << 0., 0., 0., // crosslink 1 -> slip-link
-      20., 0., 0.;                     // slip-link -> crosslink 2
-
-    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 0, 1));
-    CHECK(net.coordinates.segment(3 * 2, 3)[1] == 5.);
-
-    CHECK(net.springBoxOffset[0] == Catch::Approx(10.));
-    CHECK(net.springBoxOffset[3] == Catch::Approx(10.));
-    for (Eigen::Index i = 0; i < 2 * 3; ++i) {
-      if (i % 3 != 0) {
-        CHECK(net.springBoxOffset[i] == Catch::Approx(0.));
-      }
-    }
-  }
-
-  SECTION("System 2")
-  {
-    net.springIndexA << 1, 2;
-    net.springIndexB << 2, 0;
-    net.linkIsEntanglement[2] = true;
-
-    Eigen::VectorXd u = Eigen::VectorXd::Zero(net.coordinates.size());
-
-    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 0, 1));
-    CHECK((net.springBoxOffset.array() == (0.0)).all());
-
-    net.coordinates << 5, 2.5, 0., // crosslink 1,
-      5., 7.5, 0.,                 // crosslink 2,
-      5., 7.5, 0.;                 // slip-link
-
-    net.springBoxOffset << 20., 0., 0., // crosslink 2 -> slip-link
-      0., 0., 0.;                       // slip-link -> crosslink 1
-
-    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 0, 1));
-
-    Eigen::VectorXd expectation = Eigen::VectorXd::Zero(2 * 3);
-    expectation(0) = 10.;
-    expectation(3) = 10.;
-
-    for (Eigen::Index i = 0; i < 2 * 3; ++i) {
-      CHECK(expectation[i] == Catch::Approx(net.springBoxOffset[i]));
-    }
-  }
-
-  SECTION("System 3")
-  {
-    net.springIndexA << 2, 0;
-    net.springIndexB << 1, 2;
-    net.linkIsEntanglement[2] = true;
-
-    Eigen::VectorXd u = Eigen::VectorXd::Zero(net.coordinates.size());
-
-    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 1, 0));
-    CHECK((net.springBoxOffset.array() == (0.0)).all());
-
-    net.coordinates << 5, 2.5, 0., // crosslink 1,
-      5., 7.5, 0.,                 // crosslink 2,
-      5., 2.5, 0.;                 // slip-link
-
-    net.springBoxOffset << 10., 0., 0., // slip-link -> crosslink 2
-      -10., 0., 0.;                     // slip-link -> crosslink 1
-
-    CHECK_NOTHROW(net.realignSlipLinkToImages(u, 2, 1, 0));
-
-    Eigen::VectorXd expectation = Eigen::VectorXd::Zero(2 * 3);
-    expectation(0) = 0.;
-    expectation(3) = 0.;
-
-    for (Eigen::Index i = 0; i < 2 * 3; ++i) {
-      CHECK(expectation[i] == Catch::Approx(net.springBoxOffset[i]));
-    }
+    CHECK(net.springBoxOffset[0] + net.springBoxOffset[3] ==
+          Catch::Approx(totalShiftX));
   }
 }
 
@@ -3290,78 +3139,54 @@ TEST_CASE(
   REQUIRE(getActiveAtomIds(forceBalancerEntanglementSprings) ==
           getActiveAtomIds(forceBalancerEntanglementLinks));
 
-  SECTION("With removal of inactive springs")
-  {
-    pcm::MEHPSlipLinkSolverConfig cfg;
-    cfg.maxNrOfSteps = 5000;
-    cfg.xtol = 1e-15;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+  const pcm::StructureSimplificationMode simplificationMode =
+    GENERATE(pcm::StructureSimplificationMode::INACTIVE_THEN_X2F,
+             pcm::StructureSimplificationMode::NO_SIMPLIFICATION);
+
+  pcm::MEHPSlipLinkSolverConfig cfg;
+  cfg.maxNrOfSteps = 5000;
+  cfg.xtol = 1e-15;
+  cfg.simplificationMode = simplificationMode;
+  if (simplificationMode ==
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F) {
     cfg.inactiveRemovalCutoff = 1e-3;
-    cfg.slipMode = pcm::SlipMode::FIXED;
-    forceBalancerEntanglementSprings.run(cfg);
-    forceBalancerEntanglementLinks.run(cfg);
+  }
+  cfg.slipMode = pcm::SlipMode::FIXED;
+  forceBalancerEntanglementSprings.run(cfg);
+  forceBalancerEntanglementLinks.run(cfg);
 
-    CHECK(forceBalancerEntanglementSprings.getNrOfSprings() >
-          forceBalancerEntanglementLinks.getNrOfSprings());
-    CHECK(getActiveAtomIds(forceBalancerEntanglementSprings) ==
-          getActiveAtomIds(forceBalancerEntanglementLinks));
+  CHECK(forceBalancerEntanglementSprings.getNrOfSprings() >
+        forceBalancerEntanglementLinks.getNrOfSprings());
+  CHECK(getActiveAtomIds(forceBalancerEntanglementSprings) ==
+        getActiveAtomIds(forceBalancerEntanglementLinks));
 
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getSolubleWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getSolubleWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getActiveWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getDanglingWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
+  const double solTol =
+    (simplificationMode == pcm::StructureSimplificationMode::INACTIVE_THEN_X2F)
+      ? 0.005
+      : 0.0025;
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getSolubleWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getSolubleWeightFraction(), solTol));
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getActiveWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getDanglingWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
+  if (simplificationMode ==
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F) {
     CHECK_THAT(
       forceBalancerEntanglementSprings.getStressTensor().trace(),
       Catch::Matchers::WithinRel(
         forceBalancerEntanglementLinks.getStressTensor().trace(), 0.1));
-    CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
-          forceBalancerEntanglementLinks.getStressTensor().trace());
-    CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
-          forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
   }
-
-  SECTION("Without simplification of the structure")
-  {
-    pcm::MEHPSlipLinkSolverConfig cfg;
-    cfg.maxNrOfSteps = 5000;
-    cfg.xtol = 1e-15;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.slipMode = pcm::SlipMode::FIXED;
-    forceBalancerEntanglementSprings.run(cfg);
-    forceBalancerEntanglementLinks.run(cfg);
-
-    CHECK(forceBalancerEntanglementSprings.getNrOfSprings() >
-          forceBalancerEntanglementLinks.getNrOfSprings());
-    CHECK(getActiveAtomIds(forceBalancerEntanglementSprings) ==
-          getActiveAtomIds(forceBalancerEntanglementLinks));
-
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getSolubleWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getSolubleWeightFraction(), 0.0025));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getActiveWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getDanglingWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
-    CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
-          forceBalancerEntanglementLinks.getStressTensor().trace());
-    CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
-          forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
-  }
+  CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
+        forceBalancerEntanglementLinks.getStressTensor().trace());
+  CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
+        forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
 }
 
 TEST_CASE(

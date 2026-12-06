@@ -7,6 +7,10 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #include "../../src/pylimer_tools_cpp/utils/StringUtils.h"
+#ifdef USE_METAL
+#include "../../src/pylimer_tools_cpp/sim/MetalForceBalanceSolver.h"
+#endif
+#include "../../src/pylimer_tools_cpp/utils/ExtraEigenSolvers.h"
 #include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +20,7 @@
 #include <filesystem>
 #include <iostream>
 #include <map>
+#include <numeric>
 #include <random>
 #include <vector>
 
@@ -298,3 +303,169 @@ TEST_CASE("Temporary entanglement sampling benchmark",
     }
   }
 }
+
+#ifdef USE_METAL
+TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Benchmark",
+          "[!benchmark][MEHPSimulator][Metal]")
+{
+  if (!pcm::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+
+  const int N = 6000;
+  std::vector<Eigen::Triplet<double>> triplets;
+  triplets.reserve(N * 7);
+
+  Eigen::VectorXd diag = Eigen::VectorXd::Zero(N);
+  for (int i = 0; i < N; ++i) {
+    const int n1 = (i + 1) % N;
+    const int n2 = (i + 3) % N;
+    const int n3 = (i + 17) % N;
+    triplets.push_back({ i, n1, 1.0 });
+    triplets.push_back({ n1, i, 1.0 });
+    triplets.push_back({ i, n2, 0.5 });
+    triplets.push_back({ n2, i, 0.5 });
+    triplets.push_back({ i, n3, 0.25 });
+    triplets.push_back({ n3, i, 0.25 });
+    diag[i] -= (1.0 + 0.5 + 0.25 + 0.05);
+  }
+  for (int i = 0; i < N; ++i) {
+    triplets.push_back({ i, i, diag[i] });
+  }
+
+  Eigen::SparseMatrix<double> A(N, N);
+  A.setFromTriplets(triplets.begin(), triplets.end());
+  A.makeCompressed();
+
+  Eigen::VectorXd x_exact(N);
+  for (int i = 0; i < N; ++i) {
+    x_exact[i] = std::sin(0.01 * i);
+  }
+  const Eigen::VectorXd b = A * x_exact;
+
+  BENCHMARK("CPU Conjugate Gradient (N=6000)")
+  {
+    Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
+                             Eigen::Lower | Eigen::Upper,
+                             Eigen::IdentityPreconditioner>
+      solver;
+    solver.setTolerance(1e-5);
+    solver.setMaxIterations(200);
+    solver.compute(A);
+    return solver.solve(b);
+  };
+
+  BENCHMARK("Metal GPU Conjugate Gradient (N=6000)")
+  {
+    int iters = 0;
+    return pcm::solveSLEMetalCG(A, b, 1e-5, 200, iters);
+  };
+
+  BENCHMARK("CPU Barzilai-Borwein (N=6000)")
+  {
+    int iters = 0;
+    return Eigen::gradientDescentBarzilaiBorwein(
+      A, b, 0.01, 1e-5, 500, iters, true);
+  };
+
+  BENCHMARK("Metal GPU Barzilai-Borwein (N=6000)")
+  {
+    int iters = 0;
+    return pcm::solveSLEMetalBarzilaiBorwein(
+      A, b, 0.01, 1e-5, 500, iters, true);
+  };
+}
+
+TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
+          "[!benchmark][MEHPSimulator][Metal]")
+{
+  if (!pcm::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+  const size_t nrOfBeads = 80;
+  const size_t nrOfChains = 25;
+  pe::Universe universe = pe::Universe(20.0, 20.0, 20.0);
+  for (size_t i = 0; i < nrOfChains; ++i) {
+    const long int beadOffset = static_cast<long int>(i * nrOfBeads);
+    std::vector<long int> atomIds(nrOfBeads);
+    std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
+    std::vector<double> coords(nrOfBeads);
+    std::iota(
+      coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset) * 0.5);
+    universe.addAtoms(atomIds,
+                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      coords,
+                      coords,
+                      coords,
+                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
+                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
+                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+    std::vector<long int> bondFrom(nrOfBeads - 1);
+    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
+    std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
+    universe.addBonds(bondFrom, bondTo);
+  }
+  std::vector<long int> crossFrom, crossTo;
+  for (size_t i = 0; i < nrOfChains - 1; ++i) {
+    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 10));
+    crossTo.push_back(static_cast<long int>((i + 1) * nrOfBeads + 20));
+    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 40));
+    crossTo.push_back(
+      static_cast<long int>(((i + 2) % nrOfChains) * nrOfBeads + 50));
+  }
+  universe.addBonds(crossFrom, crossTo);
+
+  BENCHMARK("CPU Conjugate Gradient Network Relaxation")
+  {
+    pcm::MEHPSimulator fb(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+    cfg.inactiveRemovalCutoff = 1e-4;
+    cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
+    fb.run(cfg);
+    return fb.getNrOfActiveSprings();
+  };
+
+  BENCHMARK("Metal GPU Conjugate Gradient Network Relaxation")
+  {
+    pcm::MEHPSimulator fb(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+    cfg.inactiveRemovalCutoff = 1e-4;
+    cfg.solver = pcm::SLESolver::METAL_CG;
+    fb.run(cfg);
+    return fb.getNrOfActiveSprings();
+  };
+
+  BENCHMARK("CPU Barzilai-Borwein Network Relaxation")
+  {
+    pcm::MEHPSimulator fb(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+    cfg.inactiveRemovalCutoff = 1e-4;
+    cfg.solver = pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT;
+    fb.run(cfg);
+    return fb.getNrOfActiveSprings();
+  };
+
+  BENCHMARK("Metal GPU Barzilai-Borwein Network Relaxation")
+  {
+    pcm::MEHPSimulator fb(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+    cfg.inactiveRemovalCutoff = 1e-4;
+    cfg.solver = pcm::SLESolver::METAL_BARZILAI_BORWEIN;
+    fb.run(cfg);
+    return fb.getNrOfActiveSprings();
+  };
+}
+#endif

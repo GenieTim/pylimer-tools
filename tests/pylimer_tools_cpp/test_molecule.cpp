@@ -3,11 +3,15 @@
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <vector>
 extern "C"
 {
@@ -18,7 +22,6 @@ namespace pe = pylimer_tools::entities;
 
 TEST_CASE("Molecules work as intended", "[entity][Molecule]")
 {
-  std::cout << "Running test \"Molecules work as intended\"" << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   REQUIRE(universeSeq.getLength() == 0);
   std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
@@ -47,47 +50,54 @@ TEST_CASE("Molecules work as intended", "[entity][Molecule]")
   {
     REQUIRE(universe.getNrOfBonds() == 5);
     REQUIRE(universe.validate());
-    REQUIRE(universe.getVolume() == Catch::Approx(64.3659 * 64.3659 * 64.3659));
+    REQUIRE_THAT(universe.getVolume(),
+                 Catch::Matchers::WithinRel(64.3659 * 64.3659 * 64.3659, 1e-5));
     REQUIRE(molecules.size() == 7);
 
     // thankfully deterministic thanks to order of vertex ids
-    std::vector<int> expectedLengths = { { 3, 2, 1, 2, 1, 2, 1 } };
-    std::vector<std::string> expectedKeys = { { "10000-20000-90000",
-                                                "30000-40000",
-                                                "50360",
-                                                "50000-60000",
-                                                "50908",
-                                                "70000-80000",
-                                                "74363" } };
-    std::vector<double> expectedEndToEndDistances = {
-      { 6.7651120738, 0.0324414569, 0.0, 0.0213056989, 0.0, 6.721720793, 0.0 }
-    };
-
-    CHECK(molecules.size() == expectedLengths.size());
+    REQUIRE(molecules.size() == 7);
     CHECK(molecules[0].getAtomsOfDegree(2).size() == 1);
     CHECK(molecules[0].getAtomsOfDegree(1).size() == 2);
 
-    size_t iteration = 0;
-    for (pe::Molecule molecule : molecules) {
-      CHECK(molecule.getKey() == expectedKeys[iteration]);
-      REQUIRE(molecule.getLength() == expectedLengths[iteration]);
-      REQUIRE(molecule.getBox().getLx() ==
-              Catch::Approx(32.182950030000001 * 2));
-      REQUIRE(molecule.getBox().getLy() ==
-              Catch::Approx(32.182950030000001 * 2));
-      REQUIRE(molecule.getBox().getLz() ==
-              Catch::Approx(32.182950030000001 * 2));
-      CHECK(molecule.computeEndToEndDistance() ==
-            Catch::Approx(expectedEndToEndDistances[iteration]));
-      ++iteration;
+    SECTION("Each molecule has expected properties")
+    {
+      size_t idx = 0;
+      int expectedLength = 0;
+      std::string expectedKey;
+      double expectedEndToEndDistance = 0.0;
+      std::tie(idx, expectedLength, expectedKey, expectedEndToEndDistance) =
+        GENERATE(table<size_t, int, std::string, double>({
+          { 0, 3, "10000-20000-90000", 6.7651120738 },
+          { 1, 2, "30000-40000", 0.0324414569 },
+          { 2, 1, "50360", 0.0 },
+          { 3, 2, "50000-60000", 0.0213056989 },
+          { 4, 1, "50908", 0.0 },
+          { 5, 2, "70000-80000", 6.721720793 },
+          { 6, 1, "74363", 0.0 },
+        }));
+      CAPTURE(idx, expectedKey);
+
+      const pe::Molecule& molecule = molecules[idx];
+      CHECK(molecule.getKey() == expectedKey);
+      REQUIRE(molecule.getLength() == expectedLength);
+      REQUIRE_THAT(molecule.getBox().getLx(),
+                   Catch::Matchers::WithinRel(32.182950030000001 * 2, 1e-5));
+      REQUIRE_THAT(molecule.getBox().getLy(),
+                   Catch::Matchers::WithinRel(32.182950030000001 * 2, 1e-5));
+      REQUIRE_THAT(molecule.getBox().getLz(),
+                   Catch::Matchers::WithinRel(32.182950030000001 * 2, 1e-5));
+      CHECK_THAT(molecule.computeEndToEndDistance(),
+                 Catch::Matchers::WithinRel(expectedEndToEndDistance, 1e-5) ||
+                   Catch::Matchers::WithinAbs(expectedEndToEndDistance, 1e-12));
     }
 
     pe::Molecule molecule1 = molecules[0];
     std::vector<double> bondLengths = molecule1.computeBondLengths();
-    REQUIRE(bondLengths[0] == Catch::Approx(0.021513));
-    REQUIRE(bondLengths[1] == Catch::Approx(6.74369));
+    REQUIRE_THAT(bondLengths[0], Catch::Matchers::WithinRel(0.021513, 1e-5));
+    REQUIRE_THAT(bondLengths[1], Catch::Matchers::WithinRel(6.74369, 1e-5));
     REQUIRE(molecule1.getNrOfAtoms() == 3);
-    REQUIRE(molecule1.computeTotalMass() == Catch::Approx(3.0));
+    REQUIRE_THAT(molecule1.computeTotalMass(),
+                 Catch::Matchers::WithinRel(3.0, 1e-5));
     REQUIRE(molecule1.getType() == pe::MoleculeType::UNDEFINED);
     // REQUIRE(molecule1.computeRadiusOfGyration() == Catch::Approx(0.0));
     REQUIRE_THROWS(molecule1.getIdxByAtomId(19234121));
@@ -102,9 +112,9 @@ TEST_CASE("Molecules work as intended", "[entity][Molecule]")
 
     Eigen::Vector3d boxDistance = molecule1.getOverallBondSum(2);
     // TODO: check
-    CHECK(boxDistance[0] == Catch::Approx(2.106517));
-    CHECK(boxDistance[1] == Catch::Approx(5.01925855));
-    CHECK(boxDistance[2] == Catch::Approx(4.01701022));
+    CHECK_THAT(boxDistance[0], Catch::Matchers::WithinRel(2.106517, 1e-5));
+    CHECK_THAT(boxDistance[1], Catch::Matchers::WithinRel(5.01925855, 1e-5));
+    CHECK_THAT(boxDistance[2], Catch::Matchers::WithinRel(4.01701022, 1e-5));
 
     pe::Atom firstAtom = molecule1.getAtomByVertexIdx(0);
     REQUIRE(firstAtom.getId() == molecule1.getAtomIdByIdx(0));
@@ -114,8 +124,6 @@ TEST_CASE("Molecules work as intended", "[entity][Molecule]")
 
 TEST_CASE("Molecules sum the bonds correctly", "[entity][Molecule]")
 {
-  std::cout << "Running test \"Molecules sum the bonds correctly\""
-            << std::endl;
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
 
   /**
@@ -154,25 +162,50 @@ TEST_CASE("Molecules sum the bonds correctly", "[entity][Molecule]")
   CHECK(partialSum[1] == 0.);
   CHECK(partialSum[2] == 0.);
 
-  CHECK(molecules[0].getNrOfBondsFromTo(1, 2, 2, false) == 1);
-  CHECK(molecules[0].getNrOfBondsFromTo(2, 4, 2, true) == 2);
-  CHECK(molecules[0].getNrOfBondsFromTo(2, 4, 2, false) == 2);
-  CHECK(molecules[0].getNrOfBondsFromTo(4, 2, 2, false) == 2);
-  CHECK(molecules[0].getNrOfBondsFromTo(1, 5) ==
-        static_cast<size_t>(molecules[0].getNrOfBonds()));
+  SECTION("getNrOfBondsFromTo counts bonds along sub-paths")
+  {
+    long int fromId = 0;
+    long int toId = 0;
+    int crosslinkerType = 0;
+    bool throwIfNotFound = true;
+    size_t expectedNrOfBonds = 0;
+    std::tie(
+      fromId, toId, crosslinkerType, throwIfNotFound, expectedNrOfBonds) =
+      GENERATE(table<long int, long int, int, bool, size_t>({
+        { 1, 2, 2, false, 1 },
+        { 2, 4, 2, true, 2 },
+        { 2, 4, 2, false, 2 },
+        { 4, 2, 2, false, 2 },
+        { 1, 5, 2, true, 4 },
+      }));
+    CAPTURE(fromId, toId, crosslinkerType, throwIfNotFound);
+    CHECK(molecules[0].getNrOfBondsFromTo(
+            fromId, toId, crosslinkerType, throwIfNotFound) ==
+          expectedNrOfBonds);
+  }
 
-  CHECK(molecules[0].getPathLength(0, 1) == 1);
-  CHECK(molecules[0].getPathLength(1, 3, 1) == 0);
-  CHECK(molecules[0].getPathLength(1, 3) == 2);
-  CHECK(molecules[0].getPathLength(3, 1) == 2);
-  CHECK(molecules[0].getPathLength(0, 4) == molecules[0].getNrOfBonds());
+  SECTION("getPathLength returns shortest path lengths")
+  {
+    long int fromIdx = 0;
+    long int toIdx = 0;
+    int maxLength = -1;
+    int expectedLength = 0;
+    std::tie(fromIdx, toIdx, maxLength, expectedLength) =
+      GENERATE(table<long int, long int, int, int>({
+        { 0, 1, -1, 1 },
+        { 1, 3, 1, 0 },
+        { 1, 3, -1, 2 },
+        { 3, 1, -1, 2 },
+        { 0, 4, -1, 4 },
+      }));
+    CAPTURE(fromIdx, toIdx, maxLength);
+    CHECK(molecules[0].getPathLength(fromIdx, toIdx, maxLength) ==
+          expectedLength);
+  }
 }
 
 TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
 {
-  std::cout << "Running test \"Molecules compute radius of gyration\""
-            << std::endl;
-
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
   /**
    * The system looks like this (in terms of bonds, not 3D placement):
@@ -228,18 +261,19 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
 
     for (Eigen::Index i = 0; i < 4; ++i) {
       pe::Atom atomI = universe.getAtom(5 + i);
-      CHECK(atomI.getUnwrappedX(box) ==
-            Catch::Approx(29. + static_cast<double>(i)));
-      CHECK(atomI.getUnwrappedY(box) ==
-            Catch::Approx(29. + static_cast<double>(i)));
-      CHECK(atomI.getUnwrappedZ(box) ==
-            Catch::Approx(29. + static_cast<double>(i)));
-      CHECK(coordinates[(4 + i) * 3] ==
-            Catch::Approx(29. + static_cast<double>(i)));
-      CHECK(coordinates[(4 + i) * 3 + 1] ==
-            Catch::Approx(29. + static_cast<double>(i)));
-      CHECK(coordinates[(4 + i) * 3 + 2] ==
-            Catch::Approx(29. + static_cast<double>(i)));
+      const double expectedCoord = 29. + static_cast<double>(i);
+      CHECK_THAT(atomI.getUnwrappedX(box),
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(atomI.getUnwrappedY(box),
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(atomI.getUnwrappedZ(box),
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(coordinates[(4 + i) * 3],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(coordinates[(4 + i) * 3 + 1],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(coordinates[(4 + i) * 3 + 2],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
     }
   }
   CHECK_THROWS(molecules[0].computeRadiusOfGyration());
@@ -260,34 +294,59 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
       molecules[1].getAssumedVertexCoordinates<Eigen::VectorXd>(
         assumedCoordinates, box, vertices);
     for (int i = 0; i < 4; ++i) {
-      CHECK(assumedCoordinates[(i) * 3] ==
-            Catch::Approx(9. + static_cast<double>(i)));
-      CHECK(assumedCoordinates[(i) * 3 + 1] ==
-            Catch::Approx(9. + static_cast<double>(i)));
-      CHECK(assumedCoordinates[(i) * 3 + 2] ==
-            Catch::Approx(9. + static_cast<double>(i)));
+      const double expectedCoord = 9. + static_cast<double>(i);
+      CHECK_THAT(assumedCoordinates[(i) * 3],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(assumedCoordinates[(i) * 3 + 1],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
+      CHECK_THAT(assumedCoordinates[(i) * 3 + 2],
+                 Catch::Matchers::WithinRel(expectedCoord, 1e-5));
     }
   }
 
   SECTION("R_g can be computed in both ways")
   {
+    const size_t molIdx = GENERATE(0, 1);
+    CAPTURE(molIdx);
     // first method
-    CHECK(molecules[0].computeRadiusOfGyration() == Catch::Approx(15. / 4.));
+    CHECK_THAT(molecules[molIdx].computeRadiusOfGyration(),
+               Catch::Matchers::WithinRel(15. / 4., 1e-5));
     // second method
-    CHECK(molecules[0].computeRadiusOfGyrationWithDerivedImageFlags() ==
-          Catch::Approx(15. / 4.));
+    CHECK_THAT(molecules[molIdx].computeRadiusOfGyrationWithDerivedImageFlags(),
+               Catch::Matchers::WithinRel(15. / 4., 1e-5));
+  }
 
-    // first method
-    CHECK(molecules[1].computeRadiusOfGyration() == Catch::Approx(15. / 4.));
-    // second method
-    CHECK(molecules[1].computeRadiusOfGyrationWithDerivedImageFlags() ==
-          Catch::Approx(15. / 4.));
+  SECTION("R_g is invariant under uniform translation and image-flag shifts")
+  {
+    const double shift = GENERATE(take(4, random(-50.0, 50.0)));
+    const int imgShift = GENERATE(take(4, random(-5, 5)));
+    CAPTURE(shift, imgShift);
+
+    for (const pe::Atom& atom : universe.getAtoms()) {
+      const pe::Atom shiftedAtom(atom.getId(),
+                                 atom.getType(),
+                                 atom.getX() + shift,
+                                 atom.getY() - 0.5 * shift,
+                                 atom.getZ() + 0.25 * shift,
+                                 atom.getNX() + imgShift,
+                                 atom.getNY() - imgShift,
+                                 atom.getNZ() + imgShift);
+      universe.replaceAtom(atom.getId(), shiftedAtom);
+    }
+    const std::vector<pe::Molecule> shiftedMolecules = universe.getMolecules();
+    REQUIRE(shiftedMolecules.size() == 2);
+    for (size_t molIdx = 0; molIdx < shiftedMolecules.size(); ++molIdx) {
+      CHECK_THAT(shiftedMolecules[molIdx].computeRadiusOfGyration(),
+                 Catch::Matchers::WithinRel(15. / 4., 1e-5));
+      CHECK_THAT(
+        shiftedMolecules[molIdx].computeRadiusOfGyrationWithDerivedImageFlags(),
+        Catch::Matchers::WithinRel(15. / 4., 1e-5));
+    }
   }
 }
 
 TEST_CASE("Strand Ends are found", "[entity][Molecule]")
 {
-  std::cout << "Running test \"Strand Ends are found\"" << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   REQUIRE(universeSeq.getLength() == 0);
   std::string suspectedPath =
@@ -315,7 +374,6 @@ TEST_CASE("Strand Ends are found", "[entity][Molecule]")
 
 TEST_CASE("Molecule equality works", "[entity][Molecule]")
 {
-  std::cout << "Running test \"Molecule equality works\"" << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   std::string suspectedPath =
     std::string(PYLIMER_TEST_FIXTURES_DIR) + "/structure/";

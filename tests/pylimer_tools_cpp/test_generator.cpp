@@ -8,6 +8,9 @@
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <iostream>
 #include <map>
@@ -233,31 +236,42 @@ TEST_CASE("MCUniverseGenerator knows about <b> vs. <b^2>",
             << std::endl;
   pu::MCUniverseGenerator generator = pu::MCUniverseGenerator(10.0, 10.0, 10.0);
 
-  generator.setBeadDistance(2.);
-  CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(2.));
-  CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
-        Catch::Approx((2. * 2.) * (3. * M_PI / 8.)));
+  SECTION("Valid bead distances")
+  {
+    const double val = GENERATE(take(5, random(0.1, 10.0)));
+    CAPTURE(val);
 
-  generator.setMeanSquaredBeadDistance(2.0);
-  CHECK(generator.getConfiguredMeanSquaredBeadDistance() == Catch::Approx(2.));
-  CHECK(generator.getConfiguredBeadDistance() ==
-        Catch::Approx(std::sqrt(2. / ((3. * M_PI) / 8.))));
+    generator.setBeadDistance(val);
+    CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(val));
+    CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
+          Catch::Approx((val * val) * (3. * M_PI / 8.)));
 
-  generator.setBeadDistance(0.5, false);
-  CHECK(generator.getConfiguredMeanSquaredBeadDistance() == Catch::Approx(2.));
-  CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(0.5));
+    generator.setMeanSquaredBeadDistance(val);
+    CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
+          Catch::Approx(val));
+    CHECK(generator.getConfiguredBeadDistance() ==
+          Catch::Approx(std::sqrt(val / ((3. * M_PI) / 8.))));
 
-  generator.setMeanSquaredBeadDistance(0.25, false);
-  CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
-        Catch::Approx(0.25));
-  CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(0.5));
+    generator.setBeadDistance(0.5, false);
+    CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
+          Catch::Approx(val));
+    CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(0.5));
 
-  CHECK_THROWS(generator.setMeanSquaredBeadDistance(-1.));
-  CHECK_THROWS(generator.setBeadDistance(-1.));
-  CHECK_THROWS(generator.setMeanSquaredBeadDistance(
-    std::numeric_limits<double>::infinity()));
-  CHECK_THROWS(
-    generator.setBeadDistance(std::numeric_limits<double>::infinity()));
+    generator.setMeanSquaredBeadDistance(0.25, false);
+    CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
+          Catch::Approx(0.25));
+    CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(0.5));
+  }
+
+  SECTION("Invalid bead distances throw")
+  {
+    const double badVal =
+      GENERATE(-1.0, std::numeric_limits<double>::infinity());
+    CAPTURE(badVal);
+
+    CHECK_THROWS(generator.setMeanSquaredBeadDistance(badVal));
+    CHECK_THROWS(generator.setBeadDistance(badVal));
+  }
 }
 
 TEST_CASE("MCUniverseGenerator can generate without primary loops",
@@ -276,52 +290,35 @@ TEST_CASE("MCUniverseGenerator can generate without primary loops",
   CHECK(generator.getCurrentCrosslinkerConversion() == 0.0);
   CHECK(generator.getCurrentStrandsConversion() == 0.0);
 
-  SECTION("Without max distance")
-  {
-    generator.linkStrandsToConversion(0.9, 1.);
+  const bool useMaxDistance = GENERATE(false, true);
+  CAPTURE(useMaxDistance);
+
+  if (useMaxDistance) {
+    generator.useLinearMaxDistance(3.);
+  }
+  generator.linkStrandsToConversion(0.9, 1.);
+  if (!useMaxDistance) {
     CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
                Catch::Matchers::WithinAbs(0.9, 1e-3));
     CHECK_THAT(generator.getCurrentStrandsConversion(),
                Catch::Matchers::WithinAbs(0.9, 1e-3));
-
-    pe::Universe universe = generator.getUniverse();
-    CHECK(universe.getAtomsOfType(2).size() == 100);
-    CHECK(universe.getMolecules(2).size() == 200);
-
-    // verify that no primary loops are present
-    // method 1: detection of molecules
-    const std::vector<pe::Molecule>& chains =
-      universe.getChainsWithCrosslinker(2);
-    for (const pe::Molecule& chain : chains) {
-      CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-    }
-
-    // method 2: detection of loops
-    std::unordered_map<int, int> loops = universe.countLoopLengths(14);
-    CHECK(loops.size() == 0);
   }
 
-  SECTION("With max distance")
-  {
-    generator.useLinearMaxDistance(3.);
-    generator.linkStrandsToConversion(0.9, 1.);
+  pe::Universe universe = generator.getUniverse();
+  CHECK(universe.getAtomsOfType(2).size() == 100);
+  CHECK(universe.getMolecules(2).size() == 200);
 
-    pe::Universe universe = generator.getUniverse();
-    CHECK(universe.getAtomsOfType(2).size() == 100);
-    CHECK(universe.getMolecules(2).size() == 200);
-
-    // verify that no primary loops are present
-    // method 1: detection of molecules
-    const std::vector<pe::Molecule>& chains =
-      universe.getChainsWithCrosslinker(2);
-    for (const pe::Molecule& chain : chains) {
-      CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-    }
-
-    // method 2: detection of loops
-    std::unordered_map<int, int> loops = universe.countLoopLengths(14);
-    CHECK(loops.size() == 0);
+  // verify that no primary loops are present
+  // method 1: detection of molecules
+  const std::vector<pe::Molecule>& chains =
+    universe.getChainsWithCrosslinker(2);
+  for (const pe::Molecule& chain : chains) {
+    CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
   }
+
+  // method 2: detection of loops
+  std::unordered_map<int, int> loops = universe.countLoopLengths(14);
+  CHECK(loops.size() == 0);
 }
 
 TEST_CASE("Universe can crosslink up to w_sol",
@@ -610,33 +607,26 @@ TEST_CASE("MCUniverseGenerator can remove w_sol",
   CHECK(universeBeforeRemoval.getAtomsOfType(2).size() == 400);
   CHECK(universeBeforeRemoval.getAtomsOfType(1).size() == 800 * 10);
 
-  SECTION("Without rescaling")
-  {
-    generator.removeSolubleFraction(false);
+  const bool rescale = GENERATE(false, true);
+  CAPTURE(rescale);
 
-    pe::Universe universeAfterRemoval = generator.getUniverse();
-    CHECK(universeAfterRemoval.getVolume() ==
-          universeBeforeRemoval.getVolume());
+  generator.removeSolubleFraction(rescale);
 
-    CHECK(universeAfterRemoval.getAtomsOfType(2).size() < 400);
-    CHECK(universeAfterRemoval.getAtomsOfType(1).size() < 800 * 10);
-  }
-
-  SECTION("With rescaling")
-  {
-    generator.removeSolubleFraction(true);
-
-    pe::Universe universeAfterRemoval = generator.getUniverse();
+  pe::Universe universeAfterRemoval = generator.getUniverse();
+  if (rescale) {
     CHECK(universeAfterRemoval.getVolume() < universeBeforeRemoval.getVolume());
     double densityAfter =
       universeAfterRemoval.getNrOfAtoms() / universeAfterRemoval.getVolume();
     double densityBefore =
       universeBeforeRemoval.getNrOfAtoms() / universeBeforeRemoval.getVolume();
     CHECK(densityAfter == Catch::Approx(densityBefore));
-
-    CHECK(universeAfterRemoval.getAtomsOfType(2).size() < 400);
-    CHECK(universeAfterRemoval.getAtomsOfType(1).size() < 800 * 10);
+  } else {
+    CHECK(universeAfterRemoval.getVolume() ==
+          universeBeforeRemoval.getVolume());
   }
+
+  CHECK(universeAfterRemoval.getAtomsOfType(2).size() < 400);
+  CHECK(universeAfterRemoval.getAtomsOfType(1).size() < 800 * 10);
 }
 
 TEST_CASE("MCUniverseGenerator uses correct force relaxation network",
@@ -901,33 +891,19 @@ TEST_CASE("Randomly functionalized chains collapse",
   };
   forceBalance.configStepOutput(outputConfigs);
 
-  SECTION("With big box")
-  {
-    forceBalance.configAssumeBoxLargeEnough(true);
-    CHECK(forceBalance.getResidual() > 0.);
-    pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig config;
-    config.maxNrOfSteps = 50000;
-    config.xtol = 1e-12;
-    forceBalance.run(config);
+  const bool assumeBoxLargeEnough = GENERATE(false, true);
+  CAPTURE(assumeBoxLargeEnough);
 
-    CHECK_THAT(forceBalance.getSolubleWeightFraction(),
-               Catch::Matchers::WithinAbs(1.0, 0.001));
-    CHECK(forceBalance.getNrOfNodes() <= 20 * 100);
-  }
+  forceBalance.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
+  CHECK(forceBalance.getResidual() > 0.);
+  pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig config;
+  config.maxNrOfSteps = 50000;
+  config.xtol = 1e-12;
+  forceBalance.run(config);
 
-  SECTION("With small box")
-  {
-    forceBalance.configAssumeBoxLargeEnough(false);
-    CHECK(forceBalance.getResidual() > 0.);
-    pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig config;
-    config.maxNrOfSteps = 50000;
-    config.xtol = 1e-12;
-    forceBalance.run(config);
-
-    CHECK_THAT(forceBalance.getSolubleWeightFraction(),
-               Catch::Matchers::WithinAbs(1.0, 0.001));
-    CHECK(forceBalance.getNrOfNodes() <= 20 * 100);
-  }
+  CHECK_THAT(forceBalance.getSolubleWeightFraction(),
+             Catch::Matchers::WithinAbs(1.0, 0.001));
+  CHECK(forceBalance.getNrOfNodes() <= 20 * 100);
 }
 
 TEST_CASE(
@@ -944,106 +920,52 @@ TEST_CASE(
   generator.setBeadDistance(0.75);
   generator.configNrOfMCSteps(0);
 
-  SECTION("No primary loops")
-  {
-    generator.addRandomlyFunctionalizedStrands(1, { 100 }, 0.8, 4, 2, 1, true);
-    double nCrosslinkSites =
-      static_cast<double>(generator.getCurrentNrOfAvailableCrosslinkSites());
-    CHECK_THAT(nCrosslinkSites,
-               Catch::Matchers::WithinRel(100 * 0.8 * 4, 0.05));
-    CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-               Catch::Matchers::WithinAbs(0.0, 1e-10));
+  const bool noSecondaryLoops = GENERATE(false, true);
+  const bool toSolubleFraction = GENERATE(false, true);
+  CAPTURE(noSecondaryLoops, toSolubleFraction);
 
-    generator.addStrands(5, { 10, 10, 10, 10, 10 }, 1);
-    generator.configPrimaryLoopProbability(0.0);
-    CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-               Catch::Matchers::WithinAbs(0.0, 1e-10));
-    SECTION("To conversion")
-    {
-      generator.linkStrandsToConversion(9. / nCrosslinkSites);
-      // we get all five dangling strands, not more
-      CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() ==
-            nCrosslinkSites - 5);
-      CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-                 Catch::Matchers::WithinRel(5. / nCrosslinkSites, 0.05));
+  const int nChains = noSecondaryLoops ? 2 : 1;
+  const std::vector<int> chainLengths =
+    noSecondaryLoops ? std::vector<int>{ 100, 100 } : std::vector<int>{ 100 };
+  generator.addRandomlyFunctionalizedStrands(
+    nChains, chainLengths, 0.8, 4, 2, 1, true);
+  double nCrosslinkSites =
+    static_cast<double>(generator.getCurrentNrOfAvailableCrosslinkSites());
+  CHECK_THAT(nCrosslinkSites,
+             Catch::Matchers::WithinRel(100 * 0.8 * 4 * nChains, 0.05));
+  CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
+             Catch::Matchers::WithinAbs(0.0, 1e-10));
 
-      std::vector<pe::Molecule> chains =
-        generator.getUniverse().getChainsWithCrosslinker(6);
-      CHECK(chains.size() == 11);
-      for (pe::Molecule& chain : chains) {
-        CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-      }
-    }
+  generator.addStrands(5, { 10, 10, 10, 10, 10 }, 1);
+  generator.configPrimaryLoopProbability(0.0);
+  if (noSecondaryLoops) {
+    generator.configSecondaryLoopProbability(0.0);
+  }
+  CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
+             Catch::Matchers::WithinAbs(0.0, 1e-10));
 
-    SECTION("To soluble fraction")
-    {
-      generator.linkStrandsToSolubleFraction(0.);
-      // we get all five dangling strands, not more
-      CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() ==
-            nCrosslinkSites - 5);
-      CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-                 Catch::Matchers::WithinRel(5. / nCrosslinkSites, 0.05));
-
-      std::vector<pe::Molecule> chains =
-        generator.getUniverse().getChainsWithCrosslinker(6);
-      CHECK(chains.size() == 11);
-      for (pe::Molecule& chain : chains) {
-        CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-      }
-    }
+  if (toSolubleFraction) {
+    generator.linkStrandsToSolubleFraction(0.);
+  } else {
+    const double targetConversion =
+      (noSecondaryLoops ? 9.1 : 9.) / nCrosslinkSites;
+    generator.linkStrandsToConversion(targetConversion);
   }
 
-  SECTION("No primary nor secondary loops")
-  {
-    generator.addRandomlyFunctionalizedStrands(
-      2, { 100, 100 }, 0.8, 4, 2, 1, true);
-    double nCrosslinkSites =
-      static_cast<double>(generator.getCurrentNrOfAvailableCrosslinkSites());
-    CHECK_THAT(nCrosslinkSites,
-               Catch::Matchers::WithinRel(100 * 0.8 * 4 * 2, 0.05));
-    CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-               Catch::Matchers::WithinAbs(0.0, 1e-10));
+  const double expectedLinked = noSecondaryLoops ? 6. : 5.;
+  CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() ==
+        nCrosslinkSites - expectedLinked);
+  CHECK_THAT(
+    generator.getCurrentCrosslinkerConversion(),
+    Catch::Matchers::WithinRel(expectedLinked / nCrosslinkSites, 0.05));
 
-    // generator.addStrands(2, { 10, 10 }, 1);
-    generator.addStrands(5, { 10, 10, 10, 10, 10 }, 1);
-    generator.configPrimaryLoopProbability(0.0);
-    generator.configSecondaryLoopProbability(0.0);
-    CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-               Catch::Matchers::WithinAbs(0.0, 1e-10));
-
-    SECTION("To soluble fraction")
-    {
-      generator.linkStrandsToSolubleFraction(0.);
-      // we get all five dangling strands and one connecting strand,
-      // afterwards, things would be primary/secondary loops
-      CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() ==
-            nCrosslinkSites - 6);
-      CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-                 Catch::Matchers::WithinRel(6. / (nCrosslinkSites), 0.05));
-
-      std::vector<pe::Molecule> chains =
-        generator.getUniverse().getChainsWithCrosslinker(6);
-      for (pe::Molecule& chain : chains) {
-        CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-      }
-    }
-
-    SECTION("To conversion")
-    {
-      generator.linkStrandsToConversion(9.1 / nCrosslinkSites);
-      // we get all five dangling strands and one connecting strand,
-      // afterwards, things would be primary/secondary loops
-      CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() ==
-            nCrosslinkSites - 6);
-      CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
-                 Catch::Matchers::WithinRel(6. / (nCrosslinkSites), 0.05));
-
-      std::vector<pe::Molecule> chains =
-        generator.getUniverse().getChainsWithCrosslinker(6);
-      for (pe::Molecule& chain : chains) {
-        CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
-      }
-    }
+  std::vector<pe::Molecule> chains =
+    generator.getUniverse().getChainsWithCrosslinker(6);
+  if (!noSecondaryLoops) {
+    CHECK(chains.size() == 11);
+  }
+  for (pe::Molecule& chain : chains) {
+    CHECK(chain.getType() != pe::MoleculeType::PRIMARY_LOOP);
   }
 }
 
@@ -1059,112 +981,79 @@ TEST_CASE("Regularly spaced functionalized strands can be generated",
   generator.setBeadDistance(0.964);
   generator.configNrOfMCSteps(10);
 
-  SECTION("Basic functionality")
+  SECTION("Valid configurations")
   {
-    // Add strands with crosslinks every 5 beads, starting at offset 2
-    std::vector<int> strandLengths = { 20, 25, 30 };
+    const std::tuple<int,
+                     std::vector<int>,
+                     int,
+                     int,
+                     int,
+                     size_t,
+                     int,
+                     int,
+                     int,
+                     int>
+      cfg = GENERATE(
+        table<int, std::vector<int>, int, int, int, size_t, int, int, int, int>(
+          { { 3, { 20, 25, 30 }, 5, 2, 4, 15, 3, 5 + 6 + 7, 75, 4 * 15 },
+            { 1, { 10 }, 3, 0, 5, 4, 1, 3, 10, 5 * 4 },
+            { 1, { 10 }, 20, 0, 4, 1, -1, -1, 10, -1 },
+            { 1, { 10 }, 3, 15, 4, 0, -1, -1, 10, -1 } }));
+
+    const int nrOfStrands = std::get<0>(cfg);
+    const std::vector<int> strandLengths = std::get<1>(cfg);
+    const int spacing = std::get<2>(cfg);
+    const int offset = std::get<3>(cfg);
+    const int functionality = std::get<4>(cfg);
+    const size_t expectedCrosslinks = std::get<5>(cfg);
+    const int expectedMols3 = std::get<6>(cfg);
+    const int expectedMols2 = std::get<7>(cfg);
+    const int expectedTotalAtoms = std::get<8>(cfg);
+    const int expectedSites = std::get<9>(cfg);
+    CAPTURE(nrOfStrands, spacing, offset, functionality);
+
     generator.addRegularlySpacedFunctionalizedStrands(
-      3, strandLengths, 5, 2, 4, 2, 1, true);
+      nrOfStrands, strandLengths, spacing, offset, functionality, 2, 1, true);
 
     pe::Universe universe = generator.getUniverse();
-
-    // Check that we have the correct number of crosslinks
-    // For strand 0 (20 beads):
-    // crosslinks at positions 2, 7, 12, 17 = 4 crosslinks, 5 chains
-    // For strand 1 (25 beads):
-    // crosslinks at positions 2, 7, 12, 17, 22 = 5 crosslinks, 6 chains
-    // For strand 2 (30 beads):
-    // crosslinks at positions 2, 7, 12, 17, 22, 27 = 6 crosslinks, 7 chains
-    // Total: 4 + 5 + 6 = 15 crosslinks
-    CHECK(universe.getAtomsOfType(2).size() == 15);
-
-    CHECK(universe.getMolecules(3).size() == 3); // only three long chains
-    CHECK(universe.getMolecules(2).size() ==
-          5 + 6 + 7); // but more short chains
-
-    // Total atoms should be 20 + 25 + 30 = 75 (each bead is either crosslink or
-    // strand atom)
-    CHECK(universe.getNrOfAtoms() == 75);
-
-    CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 4 * 15);
-  }
-
-  SECTION("Zero offset")
-  {
-    // Test with zero offset - crosslinks at positions 0, 3, 6, 9, ...
-    std::vector<int> strandLengths = { 10 };
-    generator.addRegularlySpacedFunctionalizedStrands(
-      1, strandLengths, 3, 0, 5, 2, 1, true);
-
-    pe::Universe universe = generator.getUniverse();
-
-    // For a 10-bead strand with spacing 3 and offset 0: crosslinks at 0, 3, 6,
-    // 9 = 4 crosslinks
-    CHECK(universe.getAtomsOfType(2).size() == 4);
-    CHECK(universe.getNrOfAtoms() == 10);
-    CHECK(universe.getMolecules(3).size() == 1);   // only one long chain
-    REQUIRE(universe.getMolecules(2).size() == 3); // three short chains
-
-    std::vector<pe::Molecule> chains = universe.getChainsWithCrosslinker(2);
-    CHECK(chains[0].getNrOfAtoms() == 4);
-    CHECK(chains[1].getNrOfAtoms() == 4);
-    CHECK(chains[2].getNrOfAtoms() == 4);
-
-    CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 5 * 4);
-  }
-
-  SECTION("Large spacing")
-  {
-    // Test with large spacing - should have few crosslinks
-    std::vector<int> strandLengths = { 10 };
-    generator.addRegularlySpacedFunctionalizedStrands(
-      1, strandLengths, 20, 0, 4, 2, 1, true);
-
-    pe::Universe universe = generator.getUniverse();
-
-    // For a 10-bead strand with spacing 20: only crosslink at position 0 = 1
-    // crosslink
-    CHECK(universe.getAtomsOfType(2).size() == 1);
-    CHECK(universe.getNrOfAtoms() == 10);
-  }
-
-  SECTION("Large offset")
-  {
-    // Test with offset beyond strand length - should have no crosslinks
-    std::vector<int> strandLengths = { 10 };
-    generator.addRegularlySpacedFunctionalizedStrands(
-      1, strandLengths, 3, 15, 4, 2, 1, true);
-
-    pe::Universe universe = generator.getUniverse();
-
-    // No crosslinks should be created since offset is beyond strand length
-    CHECK(universe.getAtomsOfType(2).size() == 0);
-    CHECK(universe.getNrOfAtoms() == 10);
+    CHECK(universe.getAtomsOfType(2).size() == expectedCrosslinks);
+    CHECK(universe.getNrOfAtoms() == expectedTotalAtoms);
+    if (expectedMols3 >= 0) {
+      CHECK(universe.getMolecules(3).size() ==
+            static_cast<size_t>(expectedMols3));
+    }
+    if (expectedMols2 >= 0) {
+      CHECK(universe.getMolecules(2).size() ==
+            static_cast<size_t>(expectedMols2));
+      if (spacing == 3 && offset == 0) {
+        std::vector<pe::Molecule> chains = universe.getChainsWithCrosslinker(2);
+        REQUIRE(chains.size() == 3);
+        CHECK(chains[0].getNrOfAtoms() == 4);
+        CHECK(chains[1].getNrOfAtoms() == 4);
+        CHECK(chains[2].getNrOfAtoms() == 4);
+      }
+    }
+    if (expectedSites >= 0) {
+      CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == expectedSites);
+    }
   }
 
   SECTION("Error handling")
   {
-    std::vector<int> strandLengths = { 10, 10 };
+    const std::tuple<int, std::vector<int>, int, int> badCfg = GENERATE(
+      table<int, std::vector<int>, int, int>({ { 2, { 10, 10 }, -1, 0 },
+                                               { 2, { 10, 10 }, 3, -1 },
+                                               { 2, { 10, 10 }, 0, 0 },
+                                               { 3, { 10, 10 }, 3, 0 },
+                                               { 0, {}, 3, 0 } }));
+    const int nrOfStrands = std::get<0>(badCfg);
+    const std::vector<int> strandLengths = std::get<1>(badCfg);
+    const int spacing = std::get<2>(badCfg);
+    const int offset = std::get<3>(badCfg);
+    CAPTURE(nrOfStrands, spacing, offset);
 
-    // Test negative spacing
     CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      2, strandLengths, -1, 0, 4, 2, 1, true));
-
-    // Test negative offset
-    CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      2, strandLengths, 3, -1, 4, 2, 1, true));
-
-    // Test zero spacing
-    CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      2, strandLengths, 0, 0, 4, 2, 1, true));
-
-    // Test inconsistent sizes
-    CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      3, strandLengths, 3, 0, 4, 2, 1, true));
-
-    // Test zero strands
-    CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      0, {}, 3, 0, 4, 2, 1, true));
+      nrOfStrands, strandLengths, spacing, offset, 4, 2, 1, true));
   }
 }
 
@@ -1450,34 +1339,26 @@ TEST_CASE("Linear walk chain can be generated", "[topo][RandomWalker]")
             << std::endl;
   pe::Box box = pe::Box(10., 10., 10.);
 
-  SECTION("With ends")
-  {
-    Eigen::VectorXd coordinates = pu::doLinearWalkChainFromTo(
-      box, Eigen::Vector3d(0., 0., 0.), Eigen::Vector3d(5., 5., 5.), 10, true);
-    CHECK(coordinates.size() == (10 + 2) * 3);
+  const bool includeEnds = GENERATE(false, true);
+  CAPTURE(includeEnds);
+
+  const Eigen::VectorXd coordinates =
+    pu::doLinearWalkChainFromTo(box,
+                                Eigen::Vector3d(0., 0., 0.),
+                                Eigen::Vector3d(5., 5., 5.),
+                                10,
+                                includeEnds);
+  CHECK(coordinates.size() == (includeEnds ? 12 : 10) * 3);
+  if (includeEnds) {
     CHECK(coordinates.segment(0, 3) == Eigen::Vector3d(0., 0., 0.));
     CHECK(coordinates.segment(3 * (10 + 1), 3) == Eigen::Vector3d(5., 5., 5.));
-    Eigen::Vector3d prevDistance =
-      coordinates.segment(0, 3) - coordinates.segment(3, 3);
-    for (Eigen::Index i = 3; i < coordinates.size(); i += 3) {
-      Eigen::Vector3d currentDistance =
-        coordinates.segment(i, 3) - coordinates.segment(i - 3, 3);
-      CHECK(currentDistance.norm() == Catch::Approx(prevDistance.norm()));
-    }
   }
-
-  SECTION("Without ends")
-  {
-    Eigen::VectorXd coordinates = pu::doLinearWalkChainFromTo(
-      box, Eigen::Vector3d(0., 0., 0.), Eigen::Vector3d(5., 5., 5.), 10, false);
-    CHECK(coordinates.size() == (10) * 3);
-    Eigen::Vector3d prevDistance =
-      coordinates.segment(0, 3) - coordinates.segment(3, 3);
-    for (Eigen::Index i = 3; i < coordinates.size(); i += 3) {
-      Eigen::Vector3d currentDistance =
-        coordinates.segment(i, 3) - coordinates.segment(i - 3, 3);
-      CHECK(currentDistance.norm() == Catch::Approx(prevDistance.norm()));
-    }
+  const Eigen::Vector3d prevDistance =
+    coordinates.segment(0, 3) - coordinates.segment(3, 3);
+  for (Eigen::Index i = 3; i < coordinates.size(); i += 3) {
+    const Eigen::Vector3d currentDistance =
+      coordinates.segment(i, 3) - coordinates.segment(i - 3, 3);
+    CHECK(currentDistance.norm() == Catch::Approx(prevDistance.norm()));
   }
 }
 
@@ -1602,69 +1483,58 @@ TEST_CASE("addStarCrosslinkers generates star-like crosslinkers with "
   generator.setBeadDistance(0.964);
   generator.configNrOfMCSteps(0);
 
-  SECTION("Basic star crosslinker generation")
+  SECTION("Valid star crosslinker generation")
   {
-    // Add star crosslinkers with f=6 functionality and strand length 10
-    generator.addStarCrosslinkers(50, 6, 10, 2, 1);
+    const std::tuple<int, int, int, int, int> cfg =
+      GENERATE(table<int, int, int, int, int>(
+        { { 50, 6, 10, 2, 1 }, { 25, 8, 15, 3, 2 } }));
+    const int nrOfStars = std::get<0>(cfg);
+    const int functionality = std::get<1>(cfg);
+    const int strandLength = std::get<2>(cfg);
+    const int crosslinkerType = std::get<3>(cfg);
+    const int strandType = std::get<4>(cfg);
+    CAPTURE(
+      nrOfStars, functionality, strandLength, crosslinkerType, strandType);
+
+    generator.addStarCrosslinkers(
+      nrOfStars, functionality, strandLength, crosslinkerType, strandType);
 
     pe::Universe universe = generator.getUniverse();
 
-    // Check total number of atoms: 50 crosslinkers + 50*6*10 strand atoms
-    CHECK(universe.getNrOfAtoms() == 50 + 50 * 6 * 10);
-    CHECK(universe.getAtomsOfType(2).size() == 50);          // crosslinkers
-    CHECK(universe.getAtomsOfType(1).size() == 50 * 6 * 10); // strand atoms
+    CHECK(universe.getNrOfAtoms() ==
+          nrOfStars + nrOfStars * functionality * strandLength);
+    CHECK(universe.getAtomsOfType(crosslinkerType).size() ==
+          static_cast<size_t>(nrOfStars));
+    CHECK(universe.getAtomsOfType(strandType).size() ==
+          static_cast<size_t>(nrOfStars * functionality * strandLength));
+    CHECK(universe.getNrOfBonds() == nrOfStars * functionality * strandLength);
 
-    // Check number of bonds: 50*6*9 bonds in strands + 50*6 crosslinker-strand
-    // bonds
-    CHECK(universe.getNrOfBonds() == 50 * 6 * 10);
-
-    // Check that we have exactly 50*6 molecules (6 per star)
-    const std::vector<pe::Molecule>& molecules = universe.getMolecules(2);
-    CHECK(molecules.size() == 50 * 6);
-
-    // Check that each molecule has the correct number of atoms
+    const std::vector<pe::Molecule>& molecules =
+      universe.getMolecules(crosslinkerType);
+    CHECK(molecules.size() == static_cast<size_t>(nrOfStars * functionality));
     for (const pe::Molecule& molecule : molecules) {
-      CHECK(molecule.getNrOfAtoms() == 10); // 10 atoms per strand
+      CHECK(molecule.getNrOfAtoms() == strandLength);
     }
 
-    // then, check that we have a cross-link for each strand
     const std::vector<pe::Molecule>& chains =
-      universe.getChainsWithCrosslinker(2);
-    CHECK(chains.size() == 50 * 6);
-
+      universe.getChainsWithCrosslinker(crosslinkerType);
+    CHECK(chains.size() == static_cast<size_t>(nrOfStars * functionality));
     for (const pe::Molecule& chain : chains) {
-      CHECK(chain.getNrOfAtoms() == 11); // 10 atoms per strand + 1 crosslinker
-    }
-  }
-
-  SECTION("Star crosslinkers with different functionality")
-  {
-    // Add star crosslinkers with f=8 functionality
-    generator.addStarCrosslinkers(25, 8, 15, 3, 2);
-
-    pe::Universe universe = generator.getUniverse();
-
-    CHECK(universe.getNrOfAtoms() == 25 + 25 * 8 * 15);
-    CHECK(universe.getAtomsOfType(3).size() == 25);          // crosslinkers
-    CHECK(universe.getAtomsOfType(2).size() == 25 * 8 * 15); // strand atoms
-
-    const std::vector<pe::Molecule>& molecules = universe.getMolecules(3);
-    CHECK(molecules.size() == 25 * 8);
-
-    for (const pe::Molecule& molecule : molecules) {
-      CHECK(molecule.getNrOfAtoms() == 15); // 15 atoms per strand
+      CHECK(chain.getNrOfAtoms() == strandLength + 1);
     }
   }
 
   SECTION("Error handling for invalid parameters")
   {
-    // Test error cases
-    CHECK_THROWS(
-      generator.addStarCrosslinkers(-1, 4, 10, 2, 1)); // negative number
-    CHECK_THROWS(
-      generator.addStarCrosslinkers(10, 1, 10, 2, 1)); // functionality < 2
-    CHECK_THROWS(
-      generator.addStarCrosslinkers(10, 4, 0, 2, 1)); // zero strand length
+    const std::tuple<int, int, int> badCfg = GENERATE(
+      table<int, int, int>({ { -1, 4, 10 }, { 10, 1, 10 }, { 10, 4, 0 } }));
+    const int nrOfStars = std::get<0>(badCfg);
+    const int functionality = std::get<1>(badCfg);
+    const int strandLength = std::get<2>(badCfg);
+    CAPTURE(nrOfStars, functionality, strandLength);
+
+    CHECK_THROWS(generator.addStarCrosslinkers(
+      nrOfStars, functionality, strandLength, 2, 1));
   }
 }
 
@@ -1831,35 +1701,24 @@ TEST_CASE("linkStrandsToStrandsToConversion also works with free strands",
                "with free strands\""
             << std::endl;
 
-  SECTION("Star crosslinkers added before free strands")
-  {
-    pu::MCUniverseGenerator generator =
-      pu::MCUniverseGenerator(80.0, 80.0, 80.0);
-    generator.setSeed(12345);
-    generator.setBeadDistance(1.0);
-    generator.configNrOfMCSteps(0);
+  const bool starCrosslinkersFirst = GENERATE(false, true);
+  CAPTURE(starCrosslinkersFirst);
+
+  pu::MCUniverseGenerator generator = pu::MCUniverseGenerator(80.0, 80.0, 80.0);
+  generator.setSeed(12345);
+  generator.setBeadDistance(1.0);
+  generator.configNrOfMCSteps(0);
+  if (starCrosslinkersFirst) {
     generator.addStarCrosslinkers(150, 4, 20, 2, 1);
     generator.addStrands(50, 15, 1);
-
-    CHECK_NOTHROW(generator.linkStrandsToStrandsToConversion(0.9));
-    CHECK_NOTHROW(generator.validateInternalState());
-    CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 0);
-  }
-
-  SECTION("Free strands added before star crosslinkers")
-  {
-    pu::MCUniverseGenerator generator =
-      pu::MCUniverseGenerator(80.0, 80.0, 80.0);
-    generator.setSeed(12345);
-    generator.setBeadDistance(1.0);
-    generator.configNrOfMCSteps(0);
+  } else {
     generator.addStrands(50, 15, 1);
     generator.addStarCrosslinkers(150, 4, 20, 2, 1);
-
-    CHECK_NOTHROW(generator.linkStrandsToStrandsToConversion(0.9));
-    CHECK_NOTHROW(generator.validateInternalState());
-    CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 0);
   }
+
+  CHECK_NOTHROW(generator.linkStrandsToStrandsToConversion(0.9));
+  CHECK_NOTHROW(generator.validateInternalState());
+  CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 0);
 }
 
 TEST_CASE(
@@ -2124,31 +1983,39 @@ TEST_CASE(
 
   SECTION("LinearMaxDistanceProvider")
   {
-    pu::LinearMaxDistanceProvider original = pu::LinearMaxDistanceProvider(2.5);
-    CHECK(original.getMaxDistance(10.0) == Catch::Approx(25.0));
+    const double factor = GENERATE(take(3, random(0.5, 5.0)));
+    CAPTURE(factor);
+
+    pu::LinearMaxDistanceProvider original =
+      pu::LinearMaxDistanceProvider(factor);
+    CHECK(original.getMaxDistance(10.0) == Catch::Approx(10.0 * factor));
 
     std::string serialized = pu::serializeToString(original);
     pu::LinearMaxDistanceProvider deserialized;
     pu::deserializeFromString(deserialized, serialized);
 
-    CHECK(deserialized.getMaxDistance(10.0) == Catch::Approx(25.0));
+    CHECK(deserialized.getMaxDistance(10.0) == Catch::Approx(10.0 * factor));
   }
 
   SECTION("ZScoreMaxDistanceProvider")
   {
+    const double stdMult = GENERATE(take(3, random(0.5, 5.0)));
+    const double innerMult = GENERATE(take(3, random(0.5, 5.0)));
+    CAPTURE(stdMult, innerMult);
+
     pu::ZScoreMaxDistanceProvider original =
-      pu::ZScoreMaxDistanceProvider(3.0, 1.5);
-    CHECK(original.getStdMultiplier() == Catch::Approx(3.0));
-    CHECK(original.getInnerMultiplier() == Catch::Approx(1.5));
+      pu::ZScoreMaxDistanceProvider(stdMult, innerMult);
+    CHECK(original.getStdMultiplier() == Catch::Approx(stdMult));
+    CHECK(original.getInnerMultiplier() == Catch::Approx(innerMult));
     CHECK(original.getMaxDistance(16.0) ==
-          Catch::Approx(3.0 * std::sqrt(16.0 * 1.5)));
+          Catch::Approx(stdMult * std::sqrt(16.0 * innerMult)));
 
     std::string serialized = pu::serializeToString(original);
     pu::ZScoreMaxDistanceProvider deserialized;
     pu::deserializeFromString(deserialized, serialized);
 
     CHECK(deserialized.getMaxDistance(16.0) ==
-          Catch::Approx(3.0 * std::sqrt(16.0 * 1.5)));
+          Catch::Approx(stdMult * std::sqrt(16.0 * innerMult)));
   }
 
   SECTION("NoMaxDistanceProvider")

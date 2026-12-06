@@ -1,10 +1,14 @@
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/utils/RandomWalker.h"
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <iostream>
+#include <tuple>
 
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;
@@ -58,19 +62,15 @@ TEST_CASE("Entanglement Detector can ignore soluble chains",
   universe.addBonds(bondFrom, bondTo);
   CHECK(universe.getNrOfAtoms() == nrOfBeads);
 
-  SECTION("Ignoring soluble & dangling chains")
-  {
-    pt::AtomPairEntanglements es = pt::randomlyFindEntanglements(
-      universe, 10, 10.0, 0., 0, 0, "seed123987", 2, true, true);
-    CHECK(es.pairsOfAtoms.size() == 0);
-  }
+  bool ignoreSoluble = true;
+  size_t expectedCount = 0;
+  std::tie(ignoreSoluble, expectedCount) =
+    GENERATE(table<bool, size_t>({ { true, 0 }, { false, 10 } }));
+  CAPTURE(ignoreSoluble);
 
-  SECTION("Allowing soluble & dangling chains")
-  {
-    pt::AtomPairEntanglements es = pt::randomlyFindEntanglements(
-      universe, 10, 10.0, 0., 0, 0, "seed123987", 2, true, false);
-    CHECK(es.pairsOfAtoms.size() == 10);
-  }
+  const pt::AtomPairEntanglements es = pt::randomlyFindEntanglements(
+    universe, 10, 10.0, 0., 0, 0, "seed123987", 2, true, ignoreSoluble);
+  CHECK(es.pairsOfAtoms.size() == expectedCount);
 }
 
 TEST_CASE("Entanglement Detector throws", "[analysis][EntanglementDetector]")
@@ -80,10 +80,22 @@ TEST_CASE("Entanglement Detector throws", "[analysis][EntanglementDetector]")
 
   pylimer_tools::sim::mehp::CrosslinkerUniverse crosslinkerUniverse;
   pe::Box box(15.0, 15.0, 15.0);
-  CHECK_THROWS(pt::randomlyFindEntanglementsOnDemand(
-    box, crosslinkerUniverse, 10, 1.0, 2.0));
-  CHECK_THROWS(pt::randomlyFindEntanglementsOnDemand(
-    box, crosslinkerUniverse, 5, 2.0, 0.0, 10));
+  size_t nrOfEntanglements = 0;
+  double upperCutoff = 0.0;
+  double lowerCutoff = 0.0;
+  size_t minNrOfEntanglements = 0;
+  std::tie(nrOfEntanglements, upperCutoff, lowerCutoff, minNrOfEntanglements) =
+    GENERATE(table<size_t, double, double, size_t>({
+      { 10, 1.0, 2.0, 0 },
+      { 5, 2.0, 0.0, 10 },
+    }));
+  CAPTURE(nrOfEntanglements, upperCutoff, lowerCutoff, minNrOfEntanglements);
+  CHECK_THROWS(pt::randomlyFindEntanglementsOnDemand(box,
+                                                     crosslinkerUniverse,
+                                                     nrOfEntanglements,
+                                                     upperCutoff,
+                                                     lowerCutoff,
+                                                     minNrOfEntanglements));
 }
 
 TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
@@ -100,21 +112,37 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
     universe.addAtoms(ids, types, coords, coords, coords, zeros, zeros, zeros);
     universe.addBonds({ 1, 2, 3, 4, 5, 6 }, { 2, 3, 4, 5, 6, 1 });
 
-    // Max distance on a 6-ring is 3 bonds
-    pt::AtomPairEntanglements es3 = pt::randomlyFindEntanglements(
-      universe, 1, 5.0, 0.0, 1, 3.0, "ring_seed", 2, true, false);
-    REQUIRE(es3.pairsOfAtoms.size() == 1);
-    const igraph_integer_t v1 =
-      universe.getIdxByAtomId(static_cast<long int>(es3.pairsOfAtoms[0].first));
-    const igraph_integer_t v2 = universe.getIdxByAtomId(
-      static_cast<long int>(es3.pairsOfAtoms[0].second));
-    CHECK(universe.getPathLength(static_cast<long int>(v1),
-                                 static_cast<long int>(v2)) >= 3);
+    size_t minNrOfEntanglements = 0;
+    double sameStrandCutoff = 0.0;
+    size_t expectedCount = 0;
+    // Max distance on a 6-ring is 3 bonds; no pair has distance >= 4
+    std::tie(minNrOfEntanglements, sameStrandCutoff, expectedCount) =
+      GENERATE(table<size_t, double, size_t>({
+        { 1, 3.0, 1 },
+        { 0, 4.0, 0 },
+      }));
+    CAPTURE(minNrOfEntanglements, sameStrandCutoff);
 
-    // No pair has distance >= 4 on a 6-ring
-    pt::AtomPairEntanglements es4 = pt::randomlyFindEntanglements(
-      universe, 1, 5.0, 0.0, 0, 4.0, "ring_seed", 2, true, false);
-    CHECK(es4.pairsOfAtoms.empty());
+    const pt::AtomPairEntanglements es =
+      pt::randomlyFindEntanglements(universe,
+                                    1,
+                                    5.0,
+                                    0.0,
+                                    minNrOfEntanglements,
+                                    sameStrandCutoff,
+                                    "ring_seed",
+                                    2,
+                                    true,
+                                    false);
+    REQUIRE(es.pairsOfAtoms.size() == expectedCount);
+    if (expectedCount > 0) {
+      const igraph_integer_t v1 = universe.getIdxByAtomId(
+        static_cast<long int>(es.pairsOfAtoms[0].first));
+      const igraph_integer_t v2 = universe.getIdxByAtomId(
+        static_cast<long int>(es.pairsOfAtoms[0].second));
+      CHECK(universe.getPathLength(static_cast<long int>(v1),
+                                   static_cast<long int>(v2)) >= 3);
+    }
   }
 
   SECTION("Crosslinker-adjacent beads across a primary loop / junction")
@@ -132,18 +160,33 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
     universe.addAtoms(ids, types, coords, coords, coords, zeros, zeros, zeros);
     universe.addBonds({ 1, 2, 3, 1, 4, 5 }, { 2, 3, 1, 4, 5, 1 });
 
-    // All pairs among {2, 3, 4, 5} have path length <= 2 through atom 1
-    pt::AtomPairEntanglements es3 = pt::randomlyFindEntanglements(
-      universe, 1, 5.0, 0.0, 0, 3.0, "loop_seed", 2, true, false);
-    CHECK(es3.pairsOfAtoms.empty());
-
+    // All pairs among {2, 3, 4, 5} have path length <= 2 through atom 1.
     // With sameStrandCutoff = 2.0, pairs across different loops (e.g. 2 and 4)
     // have path length 2 >= 2.0 and can pair, while same-loop pairs (2 and 3)
     // have path length 1 < 2.0 and cannot.
-    pt::AtomPairEntanglements es2 = pt::randomlyFindEntanglements(
-      universe, 1, 5.0, 0.0, 1, 2.0, "loop_seed", 2, true, false);
-    REQUIRE(es2.pairsOfAtoms.size() == 1);
-    for (const std::pair<size_t, size_t>& pair : es2.pairsOfAtoms) {
+    size_t minNrOfEntanglements = 0;
+    double sameStrandCutoff = 0.0;
+    size_t expectedCount = 0;
+    std::tie(minNrOfEntanglements, sameStrandCutoff, expectedCount) =
+      GENERATE(table<size_t, double, size_t>({
+        { 0, 3.0, 0 },
+        { 1, 2.0, 1 },
+      }));
+    CAPTURE(minNrOfEntanglements, sameStrandCutoff);
+
+    const pt::AtomPairEntanglements es =
+      pt::randomlyFindEntanglements(universe,
+                                    1,
+                                    5.0,
+                                    0.0,
+                                    minNrOfEntanglements,
+                                    sameStrandCutoff,
+                                    "loop_seed",
+                                    2,
+                                    true,
+                                    false);
+    REQUIRE(es.pairsOfAtoms.size() == expectedCount);
+    for (const std::pair<size_t, size_t>& pair : es.pairsOfAtoms) {
       const long int v1 = static_cast<long int>(
         universe.getIdxByAtomId(static_cast<long int>(pair.first)));
       const long int v2 = static_cast<long int>(
@@ -213,9 +256,10 @@ TEST_CASE("On-Demand Entanglement Detector samples valid entanglements on "
 
   SECTION("Respects topological filtering, cutoffs, and determinism")
   {
-    const double lowerCutoff = 0.5;
-    const double upperCutoff = 2.5;
+    const double lowerCutoff = GENERATE(take(3, random(0.0, 1.0)));
+    const double upperCutoff = GENERATE(1.5, 2.5, 4.0);
     const double sameStrandCutoff = 4.0;
+    CAPTURE(lowerCutoff, upperCutoff, sameStrandCutoff);
 
     pt::StrandPairEntanglements es1 =
       pt::randomlyFindEntanglementsOnDemand(box,
@@ -326,24 +370,28 @@ TEST_CASE("On-Demand Entanglement Detector samples valid entanglements on "
           // Crosslinked strand: all nBeads beads are internal, nBonds = nBeads
           // + 1
           CHECK(k < static_cast<size_t>(nBeads));
-          CHECK(alpha == Catch::Approx(static_cast<double>(k + 1) /
-                                       static_cast<double>(nBeads + 1))
-                           .margin(1e-12));
+          CHECK_THAT(
+            alpha,
+            Catch::Matchers::WithinAbs(static_cast<double>(k + 1) /
+                                         static_cast<double>(nBeads + 1),
+                                       1e-12));
         } else if (s == 1) {
           // Dangling strand: last bead (nBeads - 1) is degree-1 end, nBonds =
           // nBeads
           CHECK(k + 1 < static_cast<size_t>(nBeads));
-          CHECK(alpha == Catch::Approx(static_cast<double>(k + 1) /
-                                       static_cast<double>(nBeads))
-                           .margin(1e-12));
+          CHECK_THAT(alpha,
+                     Catch::Matchers::WithinAbs(static_cast<double>(k + 1) /
+                                                  static_cast<double>(nBeads),
+                                                1e-12));
         } else {
           // Free strand: beads 0 and nBeads - 1 are degree-1 ends, nBonds =
           // nBeads - 1
           CHECK(k >= 1);
           CHECK(k + 1 < static_cast<size_t>(nBeads));
-          CHECK(alpha == Catch::Approx(static_cast<double>(k) /
-                                       static_cast<double>(nBeads - 1))
-                           .margin(1e-12));
+          CHECK_THAT(
+            alpha,
+            Catch::Matchers::WithinAbs(
+              static_cast<double>(k) / static_cast<double>(nBeads - 1), 1e-12));
         }
       }
     }
@@ -495,12 +543,20 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
       CHECK(activeAtoms[v2] == true);
     }
 
-    CHECK(pt::parseEntanglementFilteringMode("NONE") ==
-          pt::EntanglementFilteringMode::NONE);
-    CHECK(pt::parseEntanglementFilteringMode("Omit_Inactive") ==
-          pt::EntanglementFilteringMode::OMIT_INACTIVE);
-    CHECK(pt::parseEntanglementFilteringMode("PRUNE_UPFRONT") ==
-          pt::EntanglementFilteringMode::PRUNE_UPFRONT);
+    SECTION("parseEntanglementFilteringMode parses valid modes")
+    {
+      std::string modeStr;
+      pt::EntanglementFilteringMode expectedMode =
+        pt::EntanglementFilteringMode::NONE;
+      std::tie(modeStr, expectedMode) =
+        GENERATE(table<std::string, pt::EntanglementFilteringMode>({
+          { "NONE", pt::EntanglementFilteringMode::NONE },
+          { "Omit_Inactive", pt::EntanglementFilteringMode::OMIT_INACTIVE },
+          { "PRUNE_UPFRONT", pt::EntanglementFilteringMode::PRUNE_UPFRONT },
+        }));
+      CAPTURE(modeStr);
+      CHECK(pt::parseEntanglementFilteringMode(modeStr) == expectedMode);
+    }
     CHECK_THROWS_AS(pt::parseEntanglementFilteringMode("invalid_mode"),
                     std::invalid_argument);
 
@@ -523,86 +579,53 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
 TEST_CASE("Entanglement Detector respects distance cut-off",
           "[analysis][EntanglementDetector][long]")
 {
-  std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
-  std::vector<std::string> files = {
-    "3d-diamond-lattice_10x10x10_a_3_d_0.85_imperfect.structure.out",
-    "crosslinked_M10000_N39_p_0.9.out",
-    "crosslinked_p_0.98_melt_100_a_38_50_xlinks_v_22.structure.out-"
-    "equilibration_do_crosslink.structure.out",
-    "xlinked_0.90005_pdms_1e4_a_78_bs_t_775036.structure.out"
-  };
+  const std::string suspectedPath = PYLIMER_TEST_FIXTURES_DIR;
+  const std::string file =
+    GENERATE("3d-diamond-lattice_10x10x10_a_3_d_0.85_imperfect.structure.out",
+             "crosslinked_M10000_N39_p_0.9.out",
+             "crosslinked_p_0.98_melt_100_a_38_50_xlinks_v_22.structure.out-"
+             "equilibration_do_crosslink.structure.out",
+             "xlinked_0.90005_pdms_1e4_a_78_bs_t_775036.structure.out");
 
-  for (const std::string& file : files) {
-    pe::UniverseSequence universeSeq = pe::UniverseSequence();
-    REQUIRE(universeSeq.getLength() == 0);
-    std::string inputFile = suspectedPath + "/structure/" + file;
-    if (!std::filesystem::exists(inputFile)) {
-      std::cerr << "File not found: " << inputFile << std::endl;
-      continue;
-    }
+  pe::UniverseSequence universeSeq = pe::UniverseSequence();
+  REQUIRE(universeSeq.getLength() == 0);
+  const std::string inputFile = suspectedPath + "/structure/" + file;
+  if (!std::filesystem::exists(inputFile)) {
+    WARN("File not found: " << inputFile);
+    return;
+  }
 
-    std::cout << "Processing file: " << file << std::endl;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  pe::Universe universe = universeSeq.atIndex(0);
 
-    universeSeq.initializeFromDataSequence({ { inputFile } });
-    pe::Universe universe = universeSeq.atIndex(0);
+  const bool filtered = GENERATE(true, false);
+  const double lowerCutoff = GENERATE(0., 1.);
+  const double upperCutoff = GENERATE(2., 5.);
+  const double sameStrandCutoff = GENERATE(-1., 2., 5.);
+  CAPTURE(file, filtered, lowerCutoff, upperCutoff, sameStrandCutoff);
 
-    for (const bool filtered : { true, false }) {
-      std::cout << "Filtering: " << (filtered ? "true" : "false") << std::endl;
-      for (const double lowerCutoff : {
-             0.,
-             1.,
-           }) {
-        std::cout << "\tLower cutoff: " << lowerCutoff << std::endl;
-        for (const double upperCutoff : {
-               2.,
-               5.,
-             }) {
-          std::cout << "\t\tUpper cutoff: " << upperCutoff << std::endl;
-          for (const double sameStrandCutoff : { -1., 2., 5. }) {
-            INFO("Processing file: "
-                 << inputFile << " with lowerCutoff: " << lowerCutoff
-                 << ", upperCutoff: " << upperCutoff << ", sameStrandCutoff: "
-                 << sameStrandCutoff << ", filtered: " << filtered);
-            std::cout << "\t\t\tSame strand cutoff: " << sameStrandCutoff;
-            auto start_ref = std::chrono::high_resolution_clock::now();
+  const pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
+    entanglements =
+      pylimer_tools::topo::entanglement_detection::randomlyFindEntanglementsV2(
+        universe,
+        0.1 * universe.getNrOfAtoms(),
+        upperCutoff,
+        lowerCutoff,
+        0,
+        sameStrandCutoff,
+        "",
+        2,
+        true,
+        filtered);
 
-            pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
-              entanglements = pylimer_tools::topo::entanglement_detection::
-                randomlyFindEntanglementsV2(universe,
-                                            0.1 * universe.getNrOfAtoms(),
-                                            upperCutoff,
-                                            lowerCutoff,
-                                            0,
-                                            sameStrandCutoff,
-                                            "",
-                                            2,
-                                            true,
-                                            filtered);
+  CHECK(entanglements.pairsOfAtoms.size() >= 0.05 * universe.getNrOfAtoms());
+  CHECK(entanglements.pairsOfAtoms.size() <= 0.11 * universe.getNrOfAtoms());
 
-            auto end_ref = std::chrono::high_resolution_clock::now();
-            auto duration_ref =
-              std::chrono::duration_cast<std::chrono::microseconds>(end_ref -
-                                                                    start_ref);
-            std::cout << "\tEntanglements v1: "
-                      << pu::duration_to_string(duration_ref) << " "
-                      << std::endl;
-
-            CHECK(entanglements.pairsOfAtoms.size() >=
-                  0.05 * universe.getNrOfAtoms());
-            CHECK(entanglements.pairsOfAtoms.size() <=
-                  0.11 * universe.getNrOfAtoms());
-
-            for (const std::pair<size_t, size_t>& pair :
-                 entanglements.pairsOfAtoms) {
-              pe::Atom a1 = universe.getAtom(pair.first);
-              pe::Atom a2 = universe.getAtom(pair.second);
-              CHECK(a1.distanceTo(a2, universe.getBox()) <= upperCutoff);
-              CHECK(a1.distanceTo(a2, universe.getBox()) >= lowerCutoff);
-            }
-          }
-        }
-      }
-    }
+  for (const std::pair<size_t, size_t>& pair : entanglements.pairsOfAtoms) {
+    pe::Atom a1 = universe.getAtom(pair.first);
+    pe::Atom a2 = universe.getAtom(pair.second);
+    CHECK(a1.distanceTo(a2, universe.getBox()) <= upperCutoff);
+    CHECK(a1.distanceTo(a2, universe.getBox()) >= lowerCutoff);
   }
 }
 
@@ -618,9 +641,27 @@ TEST_CASE("randomlyFindEntanglementsV2 works in fast test",
   universeSequence.initializeFromDataSequence({ { inputFile } });
   const pe::Universe universe = universeSequence.atIndex(0);
 
-  for (const bool filter : { false, true }) {
-    const pt::AtomPairEntanglements ents = pt::randomlyFindEntanglementsV2(
-      universe, 10, 3.0, 0.0, 0, 2.0, "v2_seed", 2, true, filter);
-    CHECK(ents.pairsOfAtoms.size() <= 10);
+  const bool filter = GENERATE(false, true);
+  const double upperCutoff = GENERATE(2.0, 3.0, 5.0);
+  const double sameStrandCutoff = GENERATE(-1.0, 2.0);
+  CAPTURE(filter, upperCutoff, sameStrandCutoff);
+
+  const pt::AtomPairEntanglements ents =
+    pt::randomlyFindEntanglementsV2(universe,
+                                    10,
+                                    upperCutoff,
+                                    0.0,
+                                    0,
+                                    sameStrandCutoff,
+                                    "v2_seed",
+                                    2,
+                                    true,
+                                    filter);
+  CHECK(ents.pairsOfAtoms.size() <= 10);
+  for (const std::pair<size_t, size_t>& pair : ents.pairsOfAtoms) {
+    const double dist =
+      universe.getAtom(pair.first)
+        .distanceTo(universe.getAtom(pair.second), universe.getBox());
+    CHECK(dist <= upperCutoff);
   }
 }

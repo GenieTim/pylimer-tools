@@ -3,12 +3,13 @@
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenTypes.h"
 #include "../../src/pylimer_tools_cpp/utils/StringUtils.h"
 #include "../../src/pylimer_tools_cpp/utils/VectorUtils.h"
-#include <catch2/benchmark/catch_benchmark_all.hpp>
-#include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <filesystem>
-#include <iostream>
 #include <random>
 #include <string>
 
@@ -21,65 +22,32 @@ extern "C"
 
 namespace pu = pylimer_tools::utils;
 
+TEMPLATE_TEST_CASE("Eigen vector rows can be removed",
+                   "[Eigen][header_tests][utils]",
+                   Eigen::VectorXi,
+                   Eigen::VectorXd,
+                   Eigen::ArrayXi)
+{
+  using Scalar = typename TestType::Scalar;
+  TestType testVec(11);
+  testVec =
+    TestType::LinSpaced(11, static_cast<Scalar>(0), static_cast<Scalar>(10));
+  CHECK(testVec[4] == static_cast<Scalar>(4));
+  pu::removeRow(testVec, 2);
+  CHECK(testVec[4] == static_cast<Scalar>(5));
+  CHECK(testVec.size() == 11 - 1);
+  pu::removeRow(testVec, 8);
+  CHECK(testVec.size() == 11 - 2);
+  CHECK(testVec[4] == static_cast<Scalar>(5));
+  CHECK_THROWS(pu::removeRow(testVec, 10));
+
+  pu::removeRows(testVec, 0, 2);
+  CHECK(testVec.size() == 11 - 2 - 2);
+  CHECK(testVec[4] == static_cast<Scalar>(7));
+}
+
 TEST_CASE("Vector Rows can be removed", "[Eigen][header_tests][utils]")
 {
-  std::cout << "Running test \"Vector Rows can be removed\"" << std::endl;
-  SECTION("VectorXi")
-  {
-    Eigen::VectorXi testVec(11);
-    testVec = Eigen::VectorXi::LinSpaced(11, 0, 10);
-    CHECK(testVec[4] == 4);
-    pu::removeRow(testVec, 2);
-    CHECK(testVec[4] == 5);
-    CHECK(testVec.size() == 11 - 1);
-    pu::removeRow(testVec, 8);
-    CHECK(testVec.size() == 11 - 2);
-    CHECK(testVec[4] == 5);
-    CHECK_THROWS(pu::removeRow(testVec, 10));
-
-    pu::removeRows(testVec, 0, 2);
-    CHECK(testVec.size() == 11 - 2 - 2);
-    CHECK(testVec[4] == 7);
-  }
-
-  // same for VectorXd
-  SECTION("VectorXd")
-  {
-    Eigen::VectorXd testVec(11);
-    testVec = Eigen::VectorXd::LinSpaced(11, 0, 10);
-    CHECK(testVec[4] == 4.);
-    pu::removeRow(testVec, 2);
-    CHECK(testVec[4] == 5.);
-    CHECK(testVec.size() == 11 - 1);
-    pu::removeRow(testVec, 8);
-    CHECK(testVec.size() == 11 - 2);
-    CHECK(testVec[4] == 5.);
-    CHECK_THROWS(pu::removeRow(testVec, 10));
-
-    pu::removeRows(testVec, 0, 2);
-    CHECK(testVec.size() == 11 - 2 - 2);
-    CHECK(testVec[4] == 7.);
-  }
-
-  // and for array xi
-  SECTION("ArrayXi")
-  {
-    Eigen::ArrayXi testVec(11);
-    testVec = Eigen::VectorXi::LinSpaced(11, 0, 10);
-    CHECK(testVec[4] == 4);
-    pu::removeRow(testVec, 2);
-    CHECK(testVec[4] == 5);
-    CHECK(testVec.size() == 11 - 1);
-    pu::removeRow(testVec, 8);
-    CHECK(testVec.size() == 11 - 2);
-    CHECK(testVec[4] == 5);
-    CHECK_THROWS(pu::removeRow(testVec, 10));
-
-    pu::removeRows(testVec, 0, 2);
-    CHECK(testVec.size() == 11 - 2 - 2);
-    CHECK(testVec[4] == 7);
-  }
-
   SECTION("std::vector")
   {
     std::vector<int> testVec = { 1, 124, 12, 42, 41, 132, 12, 123, 5, 12, 412 };
@@ -118,22 +86,22 @@ TEST_CASE("Vector Rows can be removed", "[Eigen][header_tests][utils]")
 
 TEST_CASE("First occurrence is found", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"First occurrence is found\"" << std::endl;
-  std::vector<int> testVec = { 1, 2, 3, 4, 4, 5, 5, 5, 6, 7, 8, 9, 10 };
-  CHECK(pu::first_occuring_index(testVec, 5) == 5);
-  CHECK(pu::first_occuring_index(testVec, 5, 6) == 5);
-  CHECK(pu::first_occuring_index(testVec, 5, 7) == 5);
-  CHECK(pu::first_occuring_index(testVec, 5, 2) == 5);
-  CHECK(pu::first_occuring_index(testVec, 1, 0) == 0);
-  CHECK(pu::first_occuring_index(testVec, 5, 8) == testVec.size());
-  CHECK(pu::first_occuring_index(testVec, 11) == testVec.size());
+  const std::vector<int> testVec = { 1, 2, 3, 4, 4, 5, 5, 5, 6, 7, 8, 9, 10 };
+  const auto [value, startIdx, expectedIdx] =
+    GENERATE(table<int, size_t, size_t>({ { 5, 0, 5 },
+                                          { 5, 6, 5 },
+                                          { 5, 7, 5 },
+                                          { 5, 2, 5 },
+                                          { 1, 0, 0 },
+                                          { 5, 8, 13 },
+                                          { 11, 0, 13 } }));
+  CAPTURE(value, startIdx, expectedIdx);
+  CHECK(pu::first_occuring_index(testVec, value, startIdx) == expectedIdx);
 }
 
 TEST_CASE("Elements can be found and conditionally added",
           "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Elements can be found and conditionally added\""
-            << std::endl;
   std::vector<int> testVec;
   CHECK_THROWS(pu::last(testVec));
   testVec.push_back(1);
@@ -173,8 +141,6 @@ TEST_CASE("Elements are inserted to a sorted vector",
 
 TEST_CASE("Row removal works", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Row removal works\"" << std::endl;
-
   SECTION("For 1D vector")
   {
     std::vector<size_t> vec = { 1, 7, 23, 4, 1, 4, 2, 5, 1,
@@ -226,7 +192,6 @@ TEST_CASE("Row removal works", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Index renumbering works", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Index renumbering works\"" << std::endl;
   std::vector<size_t> testVecWithIndices = {
     15, 1, 2, 3, 4, 5, 7, 9, 10, 13, 14
   };
@@ -254,7 +219,6 @@ TEST_CASE("Index renumbering works", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Append and Prepend works", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Append and Prepend works\"" << std::endl;
   std::vector<size_t> vec = { 1, 2, 3, 4, 5 };
   size_t sizeBefore = vec.size();
 
@@ -342,7 +306,6 @@ TEST_CASE("Append and Prepend works", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Duplicates are removed", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Duplicates are removed\"" << std::endl;
   std::vector<size_t> vec = { 1, 7, 77, 7, 3, 3, 3, 4, 4, 2, 2, 4, 4, 5 };
   size_t sizeBefore = vec.size();
 
@@ -358,7 +321,6 @@ TEST_CASE("Duplicates are removed", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Maximum value is found", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Maximum value is found\"" << std::endl;
   std::vector<size_t> vec = { 1, 7, 77, 7, 3, 3, 3, 4, 4, 2, 2, 4, 4, 5 };
   size_t maxValue = pylimer_tools::utils::max_element<size_t>(vec, 0);
   CHECK(maxValue == 77);
@@ -374,7 +336,6 @@ TEST_CASE("Maximum value is found", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Index of element is found", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Index of element is found\"" << std::endl;
   std::vector<size_t> vec = { 1, 7, 77, 7, 3, 3, 3, 4, 4, 2, 2, 4, 4, 5 };
   size_t index = pylimer_tools::utils::index_of<size_t>(vec, 7);
   CHECK(index == 1);
@@ -394,7 +355,6 @@ TEST_CASE("Index of element is found", "[VectorUtils][header_tests][utils]")
 
 TEST_CASE("Vector equality is checked", "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Vector equality is checked\"" << std::endl;
   std::vector<size_t> vec1 = { 1, 2, 3, 4, 5 };
   std::vector<size_t> vec2 = { 1, 2, 3, 4, 5 };
   std::vector<size_t> vec3 = { 1, 2, 3, 4, 6 };
@@ -415,9 +375,6 @@ TEST_CASE("Vector equality is checked", "[VectorUtils][header_tests][utils]")
 TEST_CASE("Eigen and std::vector equality is checked",
           "[Eigen][VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Eigen and std::vector equality is checked\""
-            << std::endl;
-
   SECTION("Integer vectors")
   {
     std::vector<int> stdVec = { 1, 2, 3, 4, 5 };
@@ -507,96 +464,75 @@ TEST_CASE("Eigen and std::vector equality is checked",
 TEST_CASE("Segment-wise norm is calculated",
           "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Segment-wise norm is calculated\"" << std::endl;
-  Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
+  const Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
 
-  CHECK(pu::segmentwise_norm(vec1, 1) == vec1);
-  const std::vector<double> res6 = pu::segmentwise_norm(vec1, 6);
-  CHECK(res6.size() == 1);
-  CHECK(res6[0] == std::sqrt(vec1.array().square().sum()));
+  SECTION("Valid segment sizes")
+  {
+    CHECK(pu::segmentwise_norm(vec1, 1) == vec1);
+    const std::vector<double> res6 = pu::segmentwise_norm(vec1, 6);
+    CHECK(res6.size() == 1);
+    CHECK(res6[0] == std::sqrt(vec1.array().square().sum()));
+    CHECK(pu::segmentwise_norm_max(vec1, 1) == 6);
+    CHECK(pu::segmentwise_norm_max(vec1, 6) ==
+          std::sqrt(vec1.array().square().sum()));
 
-  CHECK_THROWS(pu::segmentwise_norm(vec1, 0));
-  CHECK_THROWS(pu::segmentwise_norm(vec1, 5));
+    const auto [segSize, expectedMean] = GENERATE(table<Eigen::Index, double>(
+      { { 1, 3.5 }, { 6, std::sqrt(1. + 4. + 9. + 16. + 25. + 36.) } }));
+    CAPTURE(segSize, expectedMean);
+    CHECK_THAT(pu::segmentwise_norm_mean(vec1, segSize),
+               Catch::Matchers::WithinRel(expectedMean, 1e-12));
+  }
 
-  const Eigen::VectorXd emptyVec;
-  CHECK(pu::segmentwise_norm(emptyVec, 3).empty());
-  CHECK(pu::segmentwise_norm_max(emptyVec, 3) == 0.0);
-  CHECK(pu::segmentwise_norm_mean(emptyVec, 3) == 0.0);
-  CHECK_THAT(pu::segmentwise_norm_mean(vec1, 1),
-             Catch::Matchers::WithinRel(3.5, 1e-12));
-  CHECK_THAT(
-    pu::segmentwise_norm_mean(vec1, 6),
-    Catch::Matchers::WithinRel(std::sqrt(vec1.array().square().sum()), 1e-12));
-}
+  SECTION("Invalid segment sizes throw")
+  {
+    const Eigen::Index badSeg = GENERATE(0, 5);
+    CAPTURE(badSeg);
+    CHECK_THROWS(pu::segmentwise_norm(vec1, badSeg));
+    CHECK_THROWS(pu::segmentwise_norm_max(vec1, badSeg));
+  }
 
-TEST_CASE("Segment-wise norm maximum is calculated",
-          "[VectorUtils][header_tests][utils]")
-{
-  std::cout << "Running test \"Segment-wise norm is calculated\"" << std::endl;
-  Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
+  SECTION("Empty vector")
+  {
+    const Eigen::VectorXd emptyVec;
+    CHECK(pu::segmentwise_norm(emptyVec, 3).empty());
+    CHECK(pu::segmentwise_norm_max(emptyVec, 3) == 0.0);
+    CHECK(pu::segmentwise_norm_mean(emptyVec, 3) == 0.0);
+  }
 
-  CHECK(pu::segmentwise_norm_max(vec1, 1) == 6);
-  const double res6 = pu::segmentwise_norm_max(vec1, 6);
-  CHECK(res6 == std::sqrt(vec1.array().square().sum()));
-
-  CHECK_THROWS(pu::segmentwise_norm(vec1, 0));
-  CHECK_THROWS(pu::segmentwise_norm(vec1, 5));
-
-  const Eigen::VectorXd emptyVec;
-  CHECK(pu::segmentwise_norm(emptyVec, 3).empty());
-  CHECK(pu::segmentwise_norm_max(emptyVec, 3) == 0.0);
-  CHECK(pu::segmentwise_norm_mean(emptyVec, 3) == 0.0);
-  CHECK_THAT(pu::segmentwise_norm_mean(vec1, 1),
-             Catch::Matchers::WithinRel(3.5, 1e-12));
-  CHECK_THAT(
-    pu::segmentwise_norm_mean(vec1, 6),
-    Catch::Matchers::WithinRel(std::sqrt(vec1.array().square().sum()), 1e-12));
+  SECTION("Scale homogeneity")
+  {
+    const double scale = GENERATE(take(5, random(-10.0, 10.0)));
+    const Eigen::Index segSize = GENERATE(1, 2, 3, 6);
+    CAPTURE(scale, segSize);
+    const std::vector<double> baseNorms = pu::segmentwise_norm(vec1, segSize);
+    const std::vector<double> scaledNorms =
+      pu::segmentwise_norm(scale * vec1, segSize);
+    REQUIRE(scaledNorms.size() == baseNorms.size());
+    for (size_t i = 0; i < baseNorms.size(); ++i) {
+      CHECK_THAT(
+        scaledNorms[i],
+        Catch::Matchers::WithinRel(std::abs(scale) * baseNorms[i], 1e-12) ||
+          Catch::Matchers::WithinAbs(std::abs(scale) * baseNorms[i], 1e-12));
+    }
+    const double baseMax = pu::segmentwise_norm_max(vec1, segSize);
+    CHECK_THAT(pu::segmentwise_norm_max(scale * vec1, segSize),
+               Catch::Matchers::WithinRel(std::abs(scale) * baseMax, 1e-12) ||
+                 Catch::Matchers::WithinAbs(std::abs(scale) * baseMax, 1e-12));
+  }
 }
 
 TEST_CASE("Finite component check is performed",
           "[VectorUtils][header_tests][utils]")
 {
-  std::cout << "Running test \"Finite component check is performed\""
-            << std::endl;
-  Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
-  Eigen::VectorXd vec2 = vec1.array() * std::numeric_limits<double>::infinity();
-
+  const Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
   CHECK(pu::all_components_finite(vec1));
-  CHECK_FALSE(pu::all_components_finite(vec2));
 
-  Eigen::VectorXd vec3 =
-    vec1.array() * std::numeric_limits<double>::quiet_NaN();
-  CHECK_FALSE(pu::all_components_finite(vec3));
-
-  Eigen::VectorXd vec4 =
-    vec1.array() * std::numeric_limits<double>::signaling_NaN();
-  CHECK_FALSE(pu::all_components_finite(vec4));
-}
-
-TEST_CASE("VectorUtils Eigen operations benchmark",
-          "[!benchmark][VectorUtils][EigenBenchmark]")
-{
-  const Eigen::Index nSegments = 100000;
-  const Eigen::VectorXd vec =
-    Eigen::VectorXd::LinSpaced(3 * nSegments, -10.0, 10.0);
-
-  BENCHMARK("segmentwise_norm (N=100k x 3)")
-  {
-    return pu::segmentwise_norm(vec, 3);
-  };
-
-  BENCHMARK("segmentwise_norm_max (N=100k x 3)")
-  {
-    return pu::segmentwise_norm_max(vec, 3);
-  };
-
-  BENCHMARK("segmentwise_norm_mean (N=100k x 3)")
-  {
-    return pu::segmentwise_norm_mean(vec, 3);
-  };
-
-  BENCHMARK("all_components_finite (N=300k)")
-  {
-    return pu::all_components_finite(vec);
-  };
+  const double nonFinite =
+    GENERATE(std::numeric_limits<double>::infinity(),
+             -std::numeric_limits<double>::infinity(),
+             std::numeric_limits<double>::quiet_NaN(),
+             std::numeric_limits<double>::signaling_NaN());
+  CAPTURE(nonFinite);
+  const Eigen::VectorXd badVec = vec1.array() * nonFinite;
+  CHECK_FALSE(pu::all_components_finite(badVec));
 }

@@ -6,10 +6,15 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
+#include <cmath>
 #include <iostream>
 #include <map>
+#include <tuple>
 #include <vector>
 #ifdef CEREALIZABLE
 #include "../../src/pylimer_tools_cpp/utils/CerealUtils.h"
@@ -235,6 +240,15 @@ TEST_CASE("Universe can be resized", "[entity][Universe]")
     universe.setBox(pe::Box(-1.0, 1.0, 0.0, 1.0, 0.0, 2.0));
     REQUIRE(universe.getVolume() == 4.0);
   }
+
+  SECTION("resizing to random box lengths updates volume")
+  {
+    const double scale = GENERATE(take(5, random(0.5, 10.0)));
+    CAPTURE(scale);
+    universe.setBox(pe::Box(scale, 2.0 * scale, 0.5 * scale));
+    REQUIRE(universe.getVolume() ==
+            Catch::Approx(scale * (2.0 * scale) * (0.5 * scale)));
+  }
 }
 
 TEST_CASE("Universe can be used", "[entity][Universe]")
@@ -281,24 +295,28 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
                       false);
     REQUIRE(universe.getNrOfBonds() == 8);
     const std::vector<igraph_integer_t> empty;
-    CHECK(universe.findLoopEntanglements(empty, empty, empty, empty).size() ==
-          0);
-    CHECK(
-      universe
-        .findLoopEntanglements({ { 1, 2, 7 } }, { { 0, 3, 6 } }, empty, empty)
-        .size() == 0);
-    CHECK(
-      universe
-        .findLoopEntanglements({ { 0, 1, 2 } }, { { 5, 7, 6 } }, empty, empty)
-        .size() == 2);
-    CHECK(universe
-            .findLoopEntanglements(
-              { { 0, 1, 2, 3 } }, { { 4, 5, 6, 7 } }, empty, empty)
-            .size() > 0);
-    CHECK(universe
-            .findLoopEntanglements(
-              { { 4, 5, 6, 7 } }, { { 0, 1, 2, 3 } }, empty, empty)
-            .size() > 0);
+    std::vector<igraph_integer_t> loop1;
+    std::vector<igraph_integer_t> loop2;
+    size_t expectedSize = 0;
+    bool exactMatch = true;
+    std::tie(loop1, loop2, expectedSize, exactMatch) =
+      GENERATE(table<std::vector<igraph_integer_t>,
+                     std::vector<igraph_integer_t>,
+                     size_t,
+                     bool>({
+        { {}, {}, 0, true },
+        { { 1, 2, 7 }, { 0, 3, 6 }, 0, true },
+        { { 0, 1, 2 }, { 5, 7, 6 }, 2, true },
+        { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, 0, false },
+        { { 4, 5, 6, 7 }, { 0, 1, 2, 3 }, 0, false },
+      }));
+    const std::vector<pe::LoopIntersectionInfo> entanglements =
+      universe.findLoopEntanglements(loop1, loop2, empty, empty);
+    if (exactMatch) {
+      CHECK(entanglements.size() == expectedSize);
+    } else {
+      CHECK(entanglements.size() > expectedSize);
+    }
   }
 
   SECTION("Molecules with crossLinkers are found")
@@ -429,9 +447,15 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
       CHECK(universe.getEdgePropertyValue<int>("type", 5) == 1);
       CHECK(bonds["bond_type"][6] == 11);
       // get atoms with type returns
-      CHECK(universe.getAtomsOfType(2).size() == 3);
-      CHECK(universe.getAtomsOfType(1).size() == 5);
-      CHECK(universe.getAtomsOfType(0).size() == 0);
+      SECTION("getAtomsOfType returns expected counts")
+      {
+        int atomType = 0;
+        size_t expectedCount = 0;
+        std::tie(atomType, expectedCount) =
+          GENERATE(table<int, size_t>({ { 2, 3 }, { 1, 5 }, { 0, 0 } }));
+        CAPTURE(atomType);
+        CHECK(universe.getAtomsOfType(atomType).size() == expectedCount);
+      }
     }
 
     SECTION("internal lengths are computed correctly")
@@ -516,9 +540,15 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
       REQUIRE(molecules[1].getAtomsOfType(1)[0].getId() == 5);
       REQUIRE(molecules[2].getAtomsOfType(1)[0].getType() == 1);
       // get molecules allows to fetch atoms with degree
-      REQUIRE(molecules[0].getAtomsOfDegree(2).size() == 1);
-      REQUIRE(molecules[0].getAtomsOfDegree(1).size() == 2);
-      REQUIRE(molecules[0].getAtomsOfDegree(0).size() == 0);
+      SECTION("getAtomsOfDegree returns expected counts")
+      {
+        int degree = 0;
+        size_t expectedCount = 0;
+        std::tie(degree, expectedCount) =
+          GENERATE(table<int, size_t>({ { 2, 1 }, { 1, 2 }, { 0, 0 } }));
+        CAPTURE(degree);
+        REQUIRE(molecules[0].getAtomsOfDegree(degree).size() == expectedCount);
+      }
       //
       REQUIRE_THROWS(universe.getAtomByVertexIdx(999));
     }
@@ -541,9 +571,15 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
       REQUIRE(functionalityPerType[2] == 3);
       REQUIRE(functionalityPerType.size() == 2);
       //
-      REQUIRE(chains[0].getAtomsOfDegree(2).size() == 3);
-      REQUIRE(chains[0].getAtomsOfDegree(1).size() == 2);
-      REQUIRE(chains[0].getAtomsOfDegree(0).size() == 0);
+      SECTION("chains[0] getAtomsOfDegree returns expected counts")
+      {
+        int degree = 0;
+        size_t expectedCount = 0;
+        std::tie(degree, expectedCount) =
+          GENERATE(table<int, size_t>({ { 2, 3 }, { 1, 2 }, { 0, 0 } }));
+        CAPTURE(degree);
+        REQUIRE(chains[0].getAtomsOfDegree(degree).size() == expectedCount);
+      }
     }
 
     SECTION("Loops are found")
@@ -660,30 +696,33 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
                 .getEdgeIdsFromTo(reducedUniverse.getIdxByAtomId(6),
                                   reducedUniverse.getIdxByAtomId(7))
                 .size() == 2);
-      std::vector<pe::Atom> minimalLoop2 =
-        reducedUniverse.findMinimalOrderLoopFrom(6, 7, -1, false);
-      REQUIRE(minimalLoop2.size() == 2);
-      std::vector<pe::Atom> minimalLoop4 =
-        universe.findMinimalOrderLoopFrom(6, 5, -1, false);
-      REQUIRE(minimalLoop4.size() == 6);
-      // self-loop
-      std::vector<pe::Atom> minimalLoop3 =
-        reducedUniverse.findMinimalOrderLoopFrom(4, 4, -1, false);
-      REQUIRE(minimalLoop3.size() == 1);
-
-      // second-order loop
+      // second-order loop in full universe
       REQUIRE(universe
                 .getEdgeIdsFromTo(universe.getIdxByAtomId(4),
                                   universe.getIdxByAtomId(9))
                 .size() == 2);
-      std::vector<pe::Atom> minimalLoop1 =
-        universe.findMinimalOrderLoopFrom(4, 9, -1, false);
-      REQUIRE(minimalLoop1.size() == 2);
       REQUIRE_THROWS(reducedUniverse.findMinimalOrderLoopFrom(4, 9, -1, false));
 
-      std::vector<pe::Atom> minimalLoop5 =
-        reducedUniverse.findMinimalOrderLoopFrom(6, 7, -1, false);
-      REQUIRE(minimalLoop5.size() == 2);
+      SECTION("findMinimalOrderLoopFrom finds minimal loops")
+      {
+        bool useReduced = true;
+        long int fromId = 0;
+        long int toId = 0;
+        size_t expectedLoopSize = 0;
+        std::tie(useReduced, fromId, toId, expectedLoopSize) =
+          GENERATE(table<bool, long int, long int, size_t>({
+            { true, 6, 7, 2 },
+            { false, 6, 5, 6 },
+            { true, 4, 4, 1 },
+            { false, 4, 9, 2 },
+          }));
+        CAPTURE(useReduced, fromId, toId);
+        const pe::Universe& targetUniverse =
+          useReduced ? reducedUniverse : universe;
+        const std::vector<pe::Atom> minimalLoop =
+          targetUniverse.findMinimalOrderLoopFrom(fromId, toId, -1, false);
+        REQUIRE(minimalLoop.size() == expectedLoopSize);
+      }
     }
 
     SECTION("Infinite Strands are found")
@@ -1026,25 +1065,20 @@ TEST_CASE("Universe can be decomposed", "[Universe][entity]")
 
   CHECK(universe.getChainsWithCrosslinker(2).size() == 10);
 
-  SECTION("Also with secondary loop")
+  SECTION("Also with secondary, primary, or multiple loops")
   {
-    // add a secondary loop to check that it is returned as well
-    universe.addBonds({ 0 }, { static_cast<long>(nrOfBeadsPerChain) });
-    CHECK(universe.getChainsWithCrosslinker(2).size() == 11);
-  }
-
-  SECTION("Also with primary loop")
-  {
-    // add a primary loop to check that it is returned as well
-    universe.addBonds({ 0 }, { 0 });
-    CHECK(universe.getChainsWithCrosslinker(2).size() == 11);
-  }
-
-  SECTION("Also with more loops")
-  {
-    // add a primary loop to check that it is returned as well
-    universe.addBonds({ 0, 0 }, { static_cast<long>(nrOfBeadsPerChain), 0 });
-    CHECK(universe.getChainsWithCrosslinker(2).size() == 12);
+    std::vector<long int> extraFrom;
+    std::vector<long int> extraTo;
+    size_t expectedChains = 0;
+    std::tie(extraFrom, extraTo, expectedChains) =
+      GENERATE(table<std::vector<long int>, std::vector<long int>, size_t>({
+        { { 0 }, { 3 }, 11 },
+        { { 0 }, { 0 }, 11 },
+        { { 0, 0 }, { 3, 0 }, 12 },
+      }));
+    CAPTURE(extraFrom, extraTo);
+    universe.addBonds(extraFrom, extraTo);
+    CHECK(universe.getChainsWithCrosslinker(2).size() == expectedChains);
   }
 }
 
@@ -1182,13 +1216,20 @@ TEST_CASE("Large universe can be used", "[Universe][entity]")
   SECTION("Edges can be interpolated")
   {
     std::map<std::string, std::vector<long int>> edges = universe.getEdges();
-    std::vector<std::pair<size_t, size_t>> interpolatedEdges1 =
+    const std::vector<std::pair<size_t, size_t>> interpolatedEdges1 =
       universe.interpolateEdges(2, 1);
     CHECK(interpolatedEdges1.size() == edges["edge_from"].size());
-    std::vector<std::pair<size_t, size_t>> interpolatedEdges2 =
-      universe.interpolateEdges(2, 2.);
-    CHECK(interpolatedEdges2.size() ==
-          Catch::Approx(2. * edges["edge_from"].size()));
+
+    const double factor = GENERATE(take(4, random(1.0, 5.0)));
+    CAPTURE(factor);
+    const std::vector<std::pair<size_t, size_t>> interpolatedEdges =
+      universe.interpolateEdges(2, factor);
+    size_t expectedSize = 0;
+    for (const pe::Molecule& chain : universe.getChainsWithCrosslinker(2)) {
+      expectedSize += static_cast<size_t>(
+        std::round(static_cast<double>(chain.getNrOfBonds()) * factor));
+    }
+    CHECK(interpolatedEdges.size() == expectedSize);
   }
 
   SECTION("Dangling structures can be inferred")
@@ -1256,21 +1297,20 @@ TEST_CASE("Free & Dangling Chains are identified", "[Universe][entity]")
       11,
     });
 
-  SECTION("Free chains are identified")
+  SECTION("Free chains are identified with or without dangling-chain fallback")
   {
-    std::vector<pe::MoleculeType> mTypes =
-      universe.identifyObviouslyDanglingAtoms(true);
-    for (pe::MoleculeType type : mTypes) {
-      CHECK(type == pe::MoleculeType::FREE_CHAIN);
-    }
-  }
-
-  SECTION("Free chains are secretly dangling chains")
-  {
-    std::vector<pe::MoleculeType> mTypes =
-      universe.identifyObviouslyDanglingAtoms(false);
-    for (pe::MoleculeType type : mTypes) {
-      CHECK(type == pe::MoleculeType::DANGLING_CHAIN);
+    bool distinguishFree = true;
+    pe::MoleculeType expectedType = pe::MoleculeType::FREE_CHAIN;
+    std::tie(distinguishFree, expectedType) =
+      GENERATE(table<bool, pe::MoleculeType>({
+        { true, pe::MoleculeType::FREE_CHAIN },
+        { false, pe::MoleculeType::DANGLING_CHAIN },
+      }));
+    CAPTURE(distinguishFree);
+    const std::vector<pe::MoleculeType> mTypes =
+      universe.identifyObviouslyDanglingAtoms(distinguishFree);
+    for (const pe::MoleculeType type : mTypes) {
+      CHECK(type == expectedType);
     }
   }
 
@@ -1639,32 +1679,55 @@ TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
     CHECK(nWindingLoop == 1);
 
     // NETWORK_STRAND: only 1-3-2 (distance 3.0)
-    const pylimer_tools::utils::EndToEndStats netStats =
-      universe.computeEndToEndStats(
-        2, pylimer_tools::utils::StrandCategory::NETWORK_STRAND);
-    CHECK(netStats.nrOfStrands == 1);
-    CHECK(netStats.nrOfExcludedZeroLength == 0);
-    CHECK(netStats.meanEndToEndDistance == Catch::Approx(3.0));
-    CHECK(netStats.meanSquaredEndToEndDistance == Catch::Approx(9.0));
-
     // PRIMARY_LOOP: 1 non-winding (excluded), 1 box-winding (distance 10.0)
-    const pylimer_tools::utils::EndToEndStats loopStats =
-      universe.computeEndToEndStats(
-        2, pylimer_tools::utils::StrandCategory::PRIMARY_LOOP);
-    CHECK(loopStats.nrOfStrands == 1);
-    CHECK(loopStats.nrOfExcludedZeroLength == 1);
-    CHECK(loopStats.meanEndToEndDistance == Catch::Approx(10.0));
-    CHECK(loopStats.meanSquaredEndToEndDistance == Catch::Approx(100.0));
-
     // ALL: network (3.0), winding loop (10.0), dangling (1.0);
     // excluded: non-winding loop (0.0) and 1-bead free chain (0.0)
+    SECTION("EndToEndStats per StrandCategory")
+    {
+      pylimer_tools::utils::StrandCategory category =
+        pylimer_tools::utils::StrandCategory::ALL;
+      size_t expectedStrands = 0;
+      size_t expectedExcluded = 0;
+      double expectedMean = 0.0;
+      double expectedMeanSq = 0.0;
+      std::tie(category,
+               expectedStrands,
+               expectedExcluded,
+               expectedMean,
+               expectedMeanSq) =
+        GENERATE(table<pylimer_tools::utils::StrandCategory,
+                       size_t,
+                       size_t,
+                       double,
+                       double>({
+          { pylimer_tools::utils::StrandCategory::NETWORK_STRAND,
+            1,
+            0,
+            3.0,
+            9.0 },
+          { pylimer_tools::utils::StrandCategory::PRIMARY_LOOP,
+            1,
+            1,
+            10.0,
+            100.0 },
+          { pylimer_tools::utils::StrandCategory::ALL,
+            3,
+            2,
+            (3.0 + 10.0 + 1.0) / 3.0,
+            (9.0 + 100.0 + 1.0) / 3.0 },
+        }));
+
+      const pylimer_tools::utils::EndToEndStats stats =
+        universe.computeEndToEndStats(2, category);
+      CHECK(stats.nrOfStrands == expectedStrands);
+      CHECK(stats.nrOfExcludedZeroLength == expectedExcluded);
+      CHECK(stats.meanEndToEndDistance == Catch::Approx(expectedMean));
+      CHECK(stats.meanSquaredEndToEndDistance == Catch::Approx(expectedMeanSq));
+    }
+
     const pylimer_tools::utils::EndToEndStats allStats =
       universe.computeEndToEndStats(2,
                                     pylimer_tools::utils::StrandCategory::ALL);
-    CHECK(allStats.nrOfStrands == 3);
-    CHECK(allStats.nrOfExcludedZeroLength == 2);
-    CHECK(allStats.meanSquaredEndToEndDistance ==
-          Catch::Approx((9.0 + 100.0 + 1.0) / 3.0));
     CHECK(universe.computeMeanSquareEndToEndDistance(2, false, true) ==
           Catch::Approx(allStats.meanSquaredEndToEndDistance));
   }

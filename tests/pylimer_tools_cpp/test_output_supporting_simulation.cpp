@@ -1,6 +1,9 @@
 #include "../../src/pylimer_tools_cpp/sim/OutputSupportingSimulation.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -349,16 +352,22 @@ TEST_CASE("OutputSupportingSimulation autocorrelation rejects MSD and scales "
   CHECK_THROWS_AS(sim.configAutoCorrelatorOutput({ badAc }),
                   std::invalid_argument);
 
+  const std::tuple<int, int> acConfig =
+    GENERATE(table<int, int>({ { 1, 3 }, { 2, 6 }, { 3, 9 } }));
+  const int useEvery = std::get<0>(acConfig);
+  const int outputEvery = std::get<1>(acConfig);
+  CAPTURE(useEvery, outputEvery);
+
   ps::OutputConfiguration goodAc;
   goodAc.filename = fAc;
-  goodAc.useEvery = 3;
-  goodAc.outputEvery = 9;
+  goodAc.useEvery = useEvery;
+  goodAc.outputEvery = outputEvery;
   goodAc.doubleValues = { ps::ComputedDoubleValues::TEMPERATURE };
 
   REQUIRE_NOTHROW(sim.configAutoCorrelatorOutput({ goodAc }, 4, 8, 2));
   REQUIRE_NOTHROW(sim.exposePrepareAllOutputs());
 
-  for (long int step = 1; step <= 9; ++step) {
+  for (long int step = 1; step <= outputEvery; ++step) {
     sim.temperature = static_cast<double>(step);
     sim.exposeHandleOutput(step);
   }
@@ -373,11 +382,12 @@ TEST_CASE("OutputSupportingSimulation autocorrelation rejects MSD and scales "
       lags.push_back(std::stod(cols[0]));
     }
   }
-  // 3 samples at steps 3, 6, 9 -> lags in simulation steps: 0, 3, 6
+  // 3 samples at steps useEvery, 2*useEvery, 3*useEvery -> lags: 0, useEvery,
+  // 2*useEvery
   REQUIRE(lags.size() == 3);
   CHECK(lags[0] == Catch::Approx(0.0));
-  CHECK(lags[1] == Catch::Approx(3.0));
-  CHECK(lags[2] == Catch::Approx(6.0));
+  CHECK(lags[1] == Catch::Approx(static_cast<double>(useEvery)));
+  CHECK(lags[2] == Catch::Approx(static_cast<double>(2 * useEvery)));
 }
 
 TEST_CASE("OutputSupportingSimulation reconfiguring outputs resets required "
@@ -470,7 +480,12 @@ TEST_CASE("OutputSupportingSimulation preserves high precision for small "
   const TempFileGuard cleanup({ fPrec });
 
   MockOutputSimulation sim;
-  const double smallVal = 1.234567890123e-9;
+  const double smallVal = GENERATE(1.234567890123e-9,
+                                   9.876543210987e-12,
+                                   1.0e-15,
+                                   -4.567890123456e-10,
+                                   take(5, random(1e-15, 1e-6)));
+  CAPTURE(smallVal);
   sim.residual = smallVal;
 
   ps::OutputConfiguration cfg;

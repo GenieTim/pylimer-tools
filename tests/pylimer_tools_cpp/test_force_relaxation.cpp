@@ -7,9 +7,11 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
 #include <array>
-#include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <chrono>
 #include <cmath>
@@ -231,55 +233,31 @@ TEST_CASE("MEHP Force Relaxation does not collapse",
     { { 1, 1, 1, 1, 3, 3, 3, 3, 5, 5, 5, 5, 7, 7, 7, 7 } },
     { { 2, 9, 4, 11, 2, 4, 10, 12, 9, 11, 6, 8, 6, 8, 10, 12 } });
 
-  SECTION("Running conventional MEHP")
-  {
-    pcm::MEHPSimulator forceRelaxerConventional =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         true,
-                         true,
-                         false,
-                         true);
-    const pcm::MEHPNonlinearSolverConfig nlConfig;
-    REQUIRE_NOTHROW(forceRelaxerConventional.run(nlConfig));
-    REQUIRE(forceRelaxerConventional.getNrOfIterations() > 0);
-    CHECK(forceRelaxerConventional.getExitReason() ==
-          pcm::ExitReason::F_TOLERANCE);
-    CHECK(forceRelaxerConventional.getNrOfActiveSprings() ==
-          forceRelaxerConventional.getNrOfSprings());
-    // compare to what we expect
-    CHECK(forceRelaxerConventional.getNrOfActiveSprings() == 8);
-    CHECK(forceRelaxerConventional.getNrOfActiveNodes() == 4);
-  }
-  SECTION("Running new MEHP")
-  {
-    pcm::MEHPSimulator forceRelaxerNew =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         true,
-                         true,
-                         false,
-                         false);
-    const pcm::MEHPNonlinearSolverConfig nlConfig;
-    REQUIRE_NOTHROW(forceRelaxerNew.run(nlConfig));
-    REQUIRE(forceRelaxerNew.getNrOfIterations() > 0);
-    CHECK(forceRelaxerNew.getExitReason() == pcm::ExitReason::F_TOLERANCE);
-    CHECK(forceRelaxerNew.getNrOfActiveSprings() ==
-          forceRelaxerNew.getNrOfSprings());
+  const bool assumeBoxLargeEnough = GENERATE(true, false);
+  pcm::MEHPSimulator forceRelaxer =
+    pcm::MEHPSimulator(universe,
+                       {},
+                       2,
+                       pcm::EntanglementMode::NONE,
+                       nullptr,
+                       true,
+                       true,
+                       false,
+                       assumeBoxLargeEnough);
+  const pcm::MEHPNonlinearSolverConfig nlConfig;
+  REQUIRE_NOTHROW(forceRelaxer.run(nlConfig));
+  REQUIRE(forceRelaxer.getNrOfIterations() > 0);
+  CHECK(forceRelaxer.getExitReason() == pcm::ExitReason::F_TOLERANCE);
+  CHECK(forceRelaxer.getNrOfActiveSprings() == forceRelaxer.getNrOfSprings());
 
-    // compare to what we expect
-    CHECK(forceRelaxerNew.getNrOfActiveSprings() == 8);
-    CHECK(forceRelaxerNew.getNrOfActiveNodes() == 4);
-    CHECK(forceRelaxerNew.getAverageSpringLength() == Catch::Approx(5.0));
-    CHECK_THAT(forceRelaxerNew.getGammaFactor(5.),
+  // compare to what we expect
+  CHECK(forceRelaxer.getNrOfActiveSprings() == 8);
+  CHECK(forceRelaxer.getNrOfActiveNodes() == 4);
+  if (!assumeBoxLargeEnough) {
+    CHECK(forceRelaxer.getAverageSpringLength() == Catch::Approx(5.0));
+    CHECK_THAT(forceRelaxer.getGammaFactor(5.),
                Catch::Matchers::WithinAbs(2.5, 1e-2));
-    CHECK_THAT(forceRelaxerNew.getGammaFactors(5.).mean(),
+    CHECK_THAT(forceRelaxer.getGammaFactors(5.).mean(),
                Catch::Matchers::WithinAbs(2.5, 1e-2));
   }
 };
@@ -766,20 +744,31 @@ TEST_CASE("Inverse Langevin test",
           "[analysis][MEHPSimulator][NonGaussianSpringForceEvaluator]")
 {
   std::cout << "Running test \"Inverse Langevin test\"" << std::endl;
-  // simple test to make sure the inverse langevin approximation is fine
-  CHECK_THAT(pcm::langevin_inv(0.01),
-             Catch::Matchers::WithinRel(0.0300018, 0.02));
-  CHECK_THAT(pcm::langevin_inv(0.1),
-             Catch::Matchers::WithinRel(0.301817, 0.02));
-  CHECK_THAT(pcm::langevin_inv(0.25),
-             Catch::Matchers::WithinRel(0.779897, 0.02));
-  CHECK_THAT(pcm::langevin_inv(0.5), Catch::Matchers::WithinRel(1.79676, 0.02));
-  CHECK_THAT(pcm::langevin_inv(0.9999),
-             Catch::Matchers::WithinRel(10000, 0.02));
-  CHECK_THAT(pcm::langevin_inv(1. / 3.),
-             Catch::Matchers::WithinRel(1.07456, 0.02));
-  CHECK_THAT(pcm::langevin_inv(1.03078 / 3.),
-             Catch::Matchers::WithinRel(1.11306, 0.02));
+
+  SECTION("Known values")
+  {
+    double x = 0.0;
+    double expected = 0.0;
+    std::tie(x, expected) = GENERATE(table<double, double>({
+      { 0.01, 0.0300018 },
+      { 0.1, 0.301817 },
+      { 0.25, 0.779897 },
+      { 0.5, 1.79676 },
+      { 0.9999, 10000.0 },
+      { 1.0 / 3.0, 1.07456 },
+      { 1.03078 / 3.0, 1.11306 },
+    }));
+    CHECK_THAT(pcm::langevin_inv(x),
+               Catch::Matchers::WithinRel(expected, 0.02));
+  }
+
+  SECTION("Inverse identity on random interior values")
+  {
+    const double x = GENERATE(take(10, random(0.01, 0.99)));
+    const double y = pcm::langevin_inv(x);
+    CHECK_THAT(1.0 / std::tanh(y) - 1.0 / y,
+               Catch::Matchers::WithinRel(x, 0.02));
+  }
 }
 
 TEST_CASE("Manual NonGaussianSpringForceEvaluator gradient test",
@@ -808,53 +797,60 @@ TEST_CASE("Manual NonGaussianSpringForceEvaluator gradient test",
   Eigen::VectorXd springDistances =
     Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfSprings));
   std::array<double, 6> r{};
-  // first, zero spring vector
-  CHECK(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
-          net, springDistances, false, r.data()) == 0.0);
-  for (size_t i = 0; i < r.size(); ++i) {
-    CHECK(r[i] == 0.0);
-  }
-  // sign convention: springVec = r_B - r_A + offset, F = +dE/d(springVec),
-  // grad[3*a + d] -= F[d], grad[3*b + d] += F[d]
-  springDistances[0] = 1.0;
-  CHECK_THAT(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
-               net, springDistances, false, r.data()),
-             Catch::Matchers::WithinRel(0.517942, 0.02));
-  const Eigen::Vector3d f1 = forceEvaluatorInstance.evaluateSpringForce(
-    Eigen::Vector3d(1.0, 0.0, 0.0), 3.0);
-  CHECK_THAT(f1[0], Catch::Matchers::WithinRel(1.07456, 0.02));
-  CHECK(r[0] == Catch::Approx(-f1[0]));
-  CHECK_THAT(-r[0], Catch::Matchers::WithinRel(1.07456, 0.02));
-  CHECK(r[1] == 0.0);
-  CHECK(r[2] == 0.0);
-  CHECK(r[3] == Catch::Approx(-r[0]));
-  CHECK(r[4] == Catch::Approx(-r[1]));
-  CHECK(r[5] == Catch::Approx(-r[2]));
 
-  // and again with non-zero x and y
-  springDistances[1] = -1.0;
-  const double rDist = std::sqrt(2.0);
-  CHECK_THAT(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
-               net, springDistances, false, r.data()),
-             Catch::Matchers::WithinRel(1.07797, 0.02));
-  CHECK(r[0] == Catch::Approx(-1.6542 * 1.0 / rDist).epsilon(0.02));
-  CHECK(r[1] == Catch::Approx(1.6542 * 1.0 / rDist).epsilon(0.02));
-  CHECK(r[2] == 0.0);
-  CHECK(r[3] == Catch::Approx(-r[0]));
-  CHECK(r[4] == Catch::Approx(-r[1]));
-  CHECK(r[5] == Catch::Approx(-r[2]));
-  // and a 3D stretched spring
-  springDistances[2] = 0.25;
-  CHECK_THAT(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
-               net, springDistances, false, r.data()),
-             Catch::Matchers::WithinRel(1.11463, 0.02));
-  const double oneOverRDist = 1.0 / std::sqrt(2.0 + 0.25 * 0.25);
-  CHECK(r[0] == Catch::Approx(-1.68968 * oneOverRDist).epsilon(0.02));
-  CHECK(r[1] == Catch::Approx(1.68968 * oneOverRDist).epsilon(0.02));
-  CHECK(r[2] == Catch::Approx(-1.68968 * 0.25 * oneOverRDist).epsilon(0.02));
-  CHECK(r[3] == Catch::Approx(-r[0]));
-  CHECK(r[4] == Catch::Approx(-r[1]));
-  CHECK(r[5] == Catch::Approx(-r[2]));
+  SECTION("Zero spring vector")
+  {
+    CHECK(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
+            net, springDistances, false, r.data()) == 0.0);
+    for (size_t i = 0; i < r.size(); ++i) {
+      CHECK(r[i] == 0.0);
+    }
+  }
+
+  SECTION("Parametrized 3D spring vectors")
+  {
+    // sign convention: springVec = r_B - r_A + offset, F = +dE/d(springVec),
+    // grad[3*a + d] -= F[d], grad[3*b + d] += F[d]
+    const double rDist2D = std::sqrt(2.0);
+    const double oneOverRDist3D = 1.0 / std::sqrt(2.0 + 0.25 * 0.25);
+
+    double sx = 0.0;
+    double sy = 0.0;
+    double sz = 0.0;
+    double expectedEnergy = 0.0;
+    double expectedGx = 0.0;
+    double expectedGy = 0.0;
+    double expectedGz = 0.0;
+    std::tie(sx, sy, sz, expectedEnergy, expectedGx, expectedGy, expectedGz) =
+      GENERATE_COPY(
+        table<double, double, double, double, double, double, double>({
+          { 1.0, 0.0, 0.0, 0.517942, -1.07456, 0.0, 0.0 },
+          { 1.0, -1.0, 0.0, 1.07797, -1.6542 / rDist2D, 1.6542 / rDist2D, 0.0 },
+          { 1.0,
+            -1.0,
+            0.25,
+            1.11463,
+            -1.68968 * oneOverRDist3D,
+            1.68968 * oneOverRDist3D,
+            -1.68968 * 0.25 * oneOverRDist3D },
+        }));
+
+    springDistances << sx, sy, sz;
+    CHECK_THAT(forceEvaluatorInstance.evaluateNetworkEnergyAndGradient(
+                 net, springDistances, false, r.data()),
+               Catch::Matchers::WithinRel(expectedEnergy, 0.02));
+    const Eigen::Vector3d f = forceEvaluatorInstance.evaluateSpringForce(
+      Eigen::Vector3d(sx, sy, sz), 3.0);
+    CHECK(r[0] == Catch::Approx(-f[0]));
+    CHECK(r[1] == Catch::Approx(-f[1]));
+    CHECK(r[2] == Catch::Approx(-f[2]));
+    CHECK(r[0] == Catch::Approx(expectedGx).epsilon(0.02));
+    CHECK(r[1] == Catch::Approx(expectedGy).epsilon(0.02));
+    CHECK(r[2] == Catch::Approx(expectedGz).epsilon(0.02));
+    CHECK(r[3] == Catch::Approx(-r[0]));
+    CHECK(r[4] == Catch::Approx(-r[1]));
+    CHECK(r[5] == Catch::Approx(-r[2]));
+  }
 }
 
 TEST_CASE("Force Relaxation free chains collapse",
@@ -988,17 +984,14 @@ TEST_CASE("MEHP Bugfixes and Regression Tests",
 {
   SECTION("1. Test langevin_inv symmetry and restorative force")
   {
-    const std::vector<double> testValues = {
-      0.0, 0.01, 0.1, 0.5, 0.8, 0.99, 1.5
-    };
-    for (const double val : testValues) {
-      const double pos = pcm::langevin_inv(val);
-      const double neg = pcm::langevin_inv(-val);
-      CHECK(neg == Catch::Approx(-pos));
-      if (val > 0.0) {
-        CHECK(pos > 0.0);
-        CHECK(neg < 0.0);
-      }
+    const double val = GENERATE(
+      0.0, 0.01, 0.1, 0.5, 0.8, 0.99, 1.5, take(5, random(0.01, 0.99)));
+    const double pos = pcm::langevin_inv(val);
+    const double neg = pcm::langevin_inv(-val);
+    CHECK(neg == Catch::Approx(-pos));
+    if (val > 0.0) {
+      CHECK(pos > 0.0);
+      CHECK(neg < 0.0);
     }
   }
 
@@ -1073,8 +1066,8 @@ TEST_CASE("MEHP Bugfixes and Regression Tests",
 
   SECTION("5. NonGaussianSpringForceEvaluator honors kappa scaling and l != 1")
   {
-    const double kappa = 2.5;
-    const double l = 1.7;
+    const double kappa = GENERATE(take(4, random(0.5, 5.0)));
+    const double l = GENERATE(take(4, random(0.5, 5.0)));
     const pcm::NonGaussianSpringForceEvaluator evalZero(0.0, l);
     const pcm::NonGaussianSpringForceEvaluator evalUnit(1.0, l);
     const pcm::NonGaussianSpringForceEvaluator evalScaled(kappa, l);
@@ -1171,54 +1164,60 @@ TEST_CASE("MEHP Bugfixes and Regression Tests",
     const pcm::MEHPForceEvaluator& baseRef = evaluator;
     const Eigen::Vector3d dir = Eigen::Vector3d(2.0, -1.0, 0.5).normalized();
 
-    const std::vector<double> xValues = { 0.0,      1e-10, 0.05,     0.3,
-                                          0.7,      0.99,  0.999985, 0.99999,
-                                          1.000015, 1.05 };
-    for (const double x : xValues) {
-      const double r = x * contourLength * l;
-      const Eigen::Vector3d springVec = r * dir;
-      const Eigen::Vector3d force =
-        evaluator.evaluateSpringForce(springVec, contourLength);
-      const Eigen::Matrix3d analyticalStiffness =
-        evaluator.evaluateSpringStiffness(springVec, contourLength);
+    const double x = GENERATE(0.0,
+                              1e-10,
+                              0.05,
+                              0.3,
+                              0.7,
+                              0.99,
+                              0.999985,
+                              0.99999,
+                              1.000015,
+                              1.05,
+                              take(5, random(0.01, 0.99)));
+    const double r = x * contourLength * l;
+    const Eigen::Vector3d springVec = r * dir;
+    const Eigen::Vector3d force =
+      evaluator.evaluateSpringForce(springVec, contourLength);
+    const Eigen::Matrix3d analyticalStiffness =
+      evaluator.evaluateSpringStiffness(springVec, contourLength);
 
-      // Default baseRef uses h = 1e-6 * max(1, r), which is too large when
-      // 1 - x ~ 1e-5 or when straddling the C1 knot at X_C = 0.99999.
-      if (x < 0.999 || x > 1.00001) {
-        const Eigen::Matrix3d fdStiffness =
-          baseRef.MEHPForceEvaluator::evaluateSpringStiffness(springVec,
-                                                              contourLength);
-        CHECK(analyticalStiffness.isApprox(fdStiffness, 1e-4));
-      } else if (x != 0.99999) {
-        const double hK = 1e-9 * std::max(1.0, r);
-        Eigen::Matrix3d fineFdStiffness = Eigen::Matrix3d::Zero();
-        for (Eigen::Index col = 0; col < 3; ++col) {
-          Eigen::Vector3d drPlus = springVec;
-          Eigen::Vector3d drMinus = springVec;
-          drPlus[col] += hK;
-          drMinus[col] -= hK;
-          fineFdStiffness.col(col) =
-            (evaluator.evaluateSpringForce(drPlus, contourLength) -
-             evaluator.evaluateSpringForce(drMinus, contourLength)) /
-            (2.0 * hK);
-        }
-        CHECK(analyticalStiffness.isApprox(fineFdStiffness, 1e-4));
+    // Default baseRef uses h = 1e-6 * max(1, r), which is too large when
+    // 1 - x ~ 1e-5 or when straddling the C1 knot at X_C = 0.99999.
+    if (x < 0.999 || x > 1.00001) {
+      const Eigen::Matrix3d fdStiffness =
+        baseRef.MEHPForceEvaluator::evaluateSpringStiffness(springVec,
+                                                            contourLength);
+      CHECK(analyticalStiffness.isApprox(fdStiffness, 1e-4));
+    } else if (x != 0.99999) {
+      const double hK = 1e-9 * std::max(1.0, r);
+      Eigen::Matrix3d fineFdStiffness = Eigen::Matrix3d::Zero();
+      for (Eigen::Index col = 0; col < 3; ++col) {
+        Eigen::Vector3d drPlus = springVec;
+        Eigen::Vector3d drMinus = springVec;
+        drPlus[col] += hK;
+        drMinus[col] -= hK;
+        fineFdStiffness.col(col) =
+          (evaluator.evaluateSpringForce(drPlus, contourLength) -
+           evaluator.evaluateSpringForce(drMinus, contourLength)) /
+          (2.0 * hK);
       }
+      CHECK(analyticalStiffness.isApprox(fineFdStiffness, 1e-4));
+    }
 
-      if (x > 0.0) {
-        const double h = 1e-9 * std::max(1.0, r);
-        for (Eigen::Index d = 0; d < 3; ++d) {
-          Eigen::Vector3d drPlus = springVec;
-          Eigen::Vector3d drMinus = springVec;
-          drPlus[d] += h;
-          drMinus[d] -= h;
-          const double ePlus =
-            evaluator.evaluateSpringEnergy(drPlus, contourLength);
-          const double eMinus =
-            evaluator.evaluateSpringEnergy(drMinus, contourLength);
-          const double fdForce = (ePlus - eMinus) / (2.0 * h);
-          CHECK(force[d] == Catch::Approx(fdForce).epsilon(1e-5).margin(1e-9));
-        }
+    if (x > 0.0) {
+      const double h = 1e-9 * std::max(1.0, r);
+      for (Eigen::Index d = 0; d < 3; ++d) {
+        Eigen::Vector3d drPlus = springVec;
+        Eigen::Vector3d drMinus = springVec;
+        drPlus[d] += h;
+        drMinus[d] -= h;
+        const double ePlus =
+          evaluator.evaluateSpringEnergy(drPlus, contourLength);
+        const double eMinus =
+          evaluator.evaluateSpringEnergy(drMinus, contourLength);
+        const double fdForce = (ePlus - eMinus) / (2.0 * h);
+        CHECK(force[d] == Catch::Approx(fdForce).epsilon(1e-5).margin(1e-9));
       }
     }
   }
@@ -1245,28 +1244,28 @@ TEST_CASE("MEHP Bugfixes and Regression Tests",
 
   SECTION("8. Non-finite springVec rejected by force evaluators")
   {
-    const double nanVal = std::numeric_limits<double>::quiet_NaN();
-    const double infVal = std::numeric_limits<double>::infinity();
-    const Eigen::Vector3d nanVec(1.0, nanVal, 0.0);
-    const Eigen::Vector3d infVec(1.0, infVal, 0.0);
+    const double badVal = GENERATE(std::numeric_limits<double>::quiet_NaN(),
+                                   std::numeric_limits<double>::infinity(),
+                                   -std::numeric_limits<double>::infinity());
+    const size_t evIdx = GENERATE(size_t{ 0 }, size_t{ 1 });
+    CAPTURE(evIdx, badVal);
 
+    const Eigen::Vector3d badVec(1.0, badVal, 0.0);
     const pcm::HookeanForceEvaluator hookean(1.5);
     const pcm::NonGaussianSpringForceEvaluator nonGaussian(1.5, 1.2);
-    const pcm::MEHPForceEvaluator* const evaluators[2] = { &hookean,
-                                                           &nonGaussian };
+    const std::array<const pcm::MEHPForceEvaluator*, 2> evaluators = {
+      &hookean, &nonGaussian
+    };
+    const pcm::MEHPForceEvaluator* const ev = evaluators[evIdx];
 
-    for (const pcm::MEHPForceEvaluator* const ev : evaluators) {
-      for (const Eigen::Vector3d& badVec : { nanVec, infVec }) {
-        CHECK_THROWS_AS(ev->evaluateSpringEnergy(badVec, 2.0),
-                        std::invalid_argument);
-        CHECK_THROWS_AS(ev->evaluateSpringForce(badVec, 2.0),
-                        std::invalid_argument);
-        CHECK_THROWS_AS(ev->evaluateSpringStiffness(badVec, 2.0),
-                        std::invalid_argument);
-        CHECK_THROWS_AS(ev->evaluateStressContribution(badVec, 0, 1, 2.0),
-                        std::invalid_argument);
-      }
-    }
+    CHECK_THROWS_AS(ev->evaluateSpringEnergy(badVec, 2.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(ev->evaluateSpringForce(badVec, 2.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(ev->evaluateSpringStiffness(badVec, 2.0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(ev->evaluateStressContribution(badVec, 0, 1, 2.0),
+                    std::invalid_argument);
   }
 }
 
@@ -1305,101 +1304,100 @@ TEST_CASE("MEHPSimulator step, average, and autocorrelation outputs work "
   SECTION("Linear, SlipLink, and Nonlinear solvers flush outputs without "
           "duplicate final rows")
   {
-    for (int solverIdx = 0; solverIdx < 3; ++solverIdx) {
-      const std::filesystem::path stepPath =
-        tmpDir / ("pylimer_mehp_step_" + std::to_string(solverIdx) + ".txt");
-      const std::filesystem::path avgPath =
-        tmpDir / ("pylimer_mehp_avg_" + std::to_string(solverIdx) + ".txt");
-      const std::filesystem::path corrPath =
-        tmpDir / ("pylimer_mehp_corr_" + std::to_string(solverIdx) + ".txt");
-      std::filesystem::remove(stepPath);
-      std::filesystem::remove(avgPath);
-      std::filesystem::remove(corrPath);
+    const int solverIdx = GENERATE(0, 1, 2);
+    CAPTURE(solverIdx);
 
-      pcm::MEHPNetwork net =
-        pcm::MEHPNetwork::fromUniverse(u, {}, 2, pcm::EntanglementMode::NONE);
-      net.strandContourLength.setConstant(12.0);
-      net.springContourLength.setConstant(12.0);
-      // Make one spring span the periodic boundary so equilibrium is non-zero
-      net.springBoxOffset.segment<3>(static_cast<Eigen::Index>(
-        3 * (net.nrOfSprings - 1))) = Eigen::Vector3d(10.0, 0.0, 0.0);
+    const std::filesystem::path stepPath =
+      tmpDir / ("pylimer_mehp_step_" + std::to_string(solverIdx) + ".txt");
+    const std::filesystem::path avgPath =
+      tmpDir / ("pylimer_mehp_avg_" + std::to_string(solverIdx) + ".txt");
+    const std::filesystem::path corrPath =
+      tmpDir / ("pylimer_mehp_corr_" + std::to_string(solverIdx) + ".txt");
+    std::filesystem::remove(stepPath);
+    std::filesystem::remove(avgPath);
+    std::filesystem::remove(corrPath);
 
-      std::shared_ptr<pcm::MEHPForceEvaluator> evaluator;
-      if (solverIdx == 2) {
-        evaluator =
-          std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.0, 1.0);
-      } else {
-        evaluator = std::make_shared<pcm::HookeanForceEvaluator>(1.0);
-      }
+    pcm::MEHPNetwork net =
+      pcm::MEHPNetwork::fromUniverse(u, {}, 2, pcm::EntanglementMode::NONE);
+    net.strandContourLength.setConstant(12.0);
+    net.springContourLength.setConstant(12.0);
+    // Make one spring span the periodic boundary so equilibrium is non-zero
+    net.springBoxOffset.segment<3>(static_cast<Eigen::Index>(
+      3 * (net.nrOfSprings - 1))) = Eigen::Vector3d(10.0, 0.0, 0.0);
 
-      pcm::MEHPSimulator sim(net, evaluator);
-      pylimer_tools::sim::OutputConfiguration stepCfg;
-      stepCfg.filename = stepPath.string();
-      stepCfg.outputEvery = 1;
-      stepCfg.intValues = { pylimer_tools::sim::ComputedIntValues::STEP };
-      stepCfg.doubleValues = {
-        pylimer_tools::sim::ComputedDoubleValues::GAMMA,
-        pylimer_tools::sim::ComputedDoubleValues::RESIDUAL,
-      };
-      sim.configStepOutput({ stepCfg });
-
-      pylimer_tools::sim::OutputConfiguration avgCfg = stepCfg;
-      avgCfg.filename = avgPath.string();
-      avgCfg.useEvery = 1;
-      avgCfg.outputEvery = 1;
-      sim.configAverageOutput({ avgCfg });
-
-      pylimer_tools::sim::OutputConfiguration corrCfg;
-      corrCfg.filename = corrPath.string();
-      corrCfg.useEvery = 1;
-      corrCfg.outputEvery = 2;
-      corrCfg.doubleValues = {
-        pylimer_tools::sim::ComputedDoubleValues::GAMMA
-      };
-      sim.configAutoCorrelatorOutput({ corrCfg });
-
-      if (solverIdx == 0) {
-        pcm::MEHPLinearSolverConfig cfg;
-        sim.run(cfg);
-      } else if (solverIdx == 1) {
-        pcm::MEHPSlipLinkSolverConfig cfg;
-        cfg.maxNrOfSteps = 10;
-        sim.run(cfg);
-      } else {
-        pcm::MEHPNonlinearSolverConfig cfg;
-        cfg.maxNrOfSteps = 30;
-        sim.run(cfg);
-      }
-
-      const std::vector<std::string> stepLines = countDataLines(stepPath);
-      REQUIRE(stepLines.size() >= 2); // header + at least 1 step row
-      // Ensure no two consecutive rows share the exact same step index
-      long int prevStep = -1;
-      double firstGamma = -1.0;
-      double lastGamma = -1.0;
-      for (size_t lineIdx = 1; lineIdx < stepLines.size(); ++lineIdx) {
-        std::istringstream iss(stepLines[lineIdx]);
-        long int stepVal = -1;
-        double gammaVal = 0.0;
-        REQUIRE(static_cast<bool>(iss >> stepVal >> gammaVal));
-        CHECK(stepVal > prevStep);
-        prevStep = stepVal;
-        if (lineIdx == 1) {
-          firstGamma = gammaVal;
-        }
-        lastGamma = gammaVal;
-      }
-      if (solverIdx == 2 && stepLines.size() >= 3) {
-        // Live displacements in NonlinearOptimizationSolver must evolve across
-        // steps
-        CHECK(firstGamma != Catch::Approx(lastGamma));
-      }
-      CHECK(std::filesystem::exists(avgPath));
-      CHECK(!countDataLines(avgPath).empty());
-
-      std::filesystem::remove(stepPath);
-      std::filesystem::remove(avgPath);
-      std::filesystem::remove(corrPath);
+    std::shared_ptr<pcm::MEHPForceEvaluator> evaluator;
+    if (solverIdx == 2) {
+      evaluator =
+        std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.0, 1.0);
+    } else {
+      evaluator = std::make_shared<pcm::HookeanForceEvaluator>(1.0);
     }
+
+    pcm::MEHPSimulator sim(net, evaluator);
+    pylimer_tools::sim::OutputConfiguration stepCfg;
+    stepCfg.filename = stepPath.string();
+    stepCfg.outputEvery = 1;
+    stepCfg.intValues = { pylimer_tools::sim::ComputedIntValues::STEP };
+    stepCfg.doubleValues = {
+      pylimer_tools::sim::ComputedDoubleValues::GAMMA,
+      pylimer_tools::sim::ComputedDoubleValues::RESIDUAL,
+    };
+    sim.configStepOutput({ stepCfg });
+
+    pylimer_tools::sim::OutputConfiguration avgCfg = stepCfg;
+    avgCfg.filename = avgPath.string();
+    avgCfg.useEvery = 1;
+    avgCfg.outputEvery = 1;
+    sim.configAverageOutput({ avgCfg });
+
+    pylimer_tools::sim::OutputConfiguration corrCfg;
+    corrCfg.filename = corrPath.string();
+    corrCfg.useEvery = 1;
+    corrCfg.outputEvery = 2;
+    corrCfg.doubleValues = { pylimer_tools::sim::ComputedDoubleValues::GAMMA };
+    sim.configAutoCorrelatorOutput({ corrCfg });
+
+    if (solverIdx == 0) {
+      pcm::MEHPLinearSolverConfig cfg;
+      sim.run(cfg);
+    } else if (solverIdx == 1) {
+      pcm::MEHPSlipLinkSolverConfig cfg;
+      cfg.maxNrOfSteps = 10;
+      sim.run(cfg);
+    } else {
+      pcm::MEHPNonlinearSolverConfig cfg;
+      cfg.maxNrOfSteps = 30;
+      sim.run(cfg);
+    }
+
+    const std::vector<std::string> stepLines = countDataLines(stepPath);
+    REQUIRE(stepLines.size() >= 2); // header + at least 1 step row
+    // Ensure no two consecutive rows share the exact same step index
+    long int prevStep = -1;
+    double firstGamma = -1.0;
+    double lastGamma = -1.0;
+    for (size_t lineIdx = 1; lineIdx < stepLines.size(); ++lineIdx) {
+      std::istringstream iss(stepLines[lineIdx]);
+      long int stepVal = -1;
+      double gammaVal = 0.0;
+      REQUIRE(static_cast<bool>(iss >> stepVal >> gammaVal));
+      CHECK(stepVal > prevStep);
+      prevStep = stepVal;
+      if (lineIdx == 1) {
+        firstGamma = gammaVal;
+      }
+      lastGamma = gammaVal;
+    }
+    if (solverIdx == 2 && stepLines.size() >= 3) {
+      // Live displacements in NonlinearOptimizationSolver must evolve across
+      // steps
+      CHECK(firstGamma != Catch::Approx(lastGamma));
+    }
+    CHECK(std::filesystem::exists(avgPath));
+    CHECK(!countDataLines(avgPath).empty());
+
+    std::filesystem::remove(stepPath);
+    std::filesystem::remove(avgPath);
+    std::filesystem::remove(corrPath);
   }
 }

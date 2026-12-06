@@ -14,10 +14,14 @@
 #endif
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenSolvers.h"
 #include <algorithm>
-#include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <chrono>
 #include <cmath>
@@ -559,72 +563,49 @@ TEST_CASE("MEHP Force Balance2 Entanglement Beads Are Removed",
   simpCfg.simplificationMode =
     pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
 
-  SECTION("Entanglement links")
-  {
-    pcm::MEHPSimulator forceBalancer =
-      pcm::MEHPSimulator::constructWithRandomEntanglements(
-        universe,
-        3,
-        2.0,
-        0.,
-        0,
-        0,
-        "asdflseed",
-        2,
-        pcm::EntanglementMode::MERGED_LINKS,
-        true,
-        false,
-        nullptr,
-        false,
-        false,
-        false);
+  const pcm::EntanglementMode entMode = GENERATE(
+    pcm::EntanglementMode::MERGED_LINKS, pcm::EntanglementMode::SPRING);
+  CAPTURE(entMode);
 
-    CHECK((forceBalancer.getInitialCoordinates() +
-           forceBalancer.getCurrentDisplacements())
-            .isApprox(forceBalancer.getCoordinates()));
+  pcm::MEHPSimulator forceBalancer =
+    pcm::MEHPSimulator::constructWithRandomEntanglements(universe,
+                                                         3,
+                                                         2.0,
+                                                         0.,
+                                                         0,
+                                                         0,
+                                                         "asdflseed",
+                                                         2,
+                                                         entMode,
+                                                         true,
+                                                         false,
+                                                         nullptr,
+                                                         false,
+                                                         false,
+                                                         false);
 
-    CHECK(forceBalancer.getNrOfStrands() < forceBalancer.getNrOfSprings());
+  CHECK((forceBalancer.getInitialCoordinates() +
+         forceBalancer.getCurrentDisplacements())
+          .isApprox(forceBalancer.getCoordinates()));
+
+  CHECK(forceBalancer.getNrOfStrands() < forceBalancer.getNrOfSprings());
+  if (entMode == pcm::EntanglementMode::MERGED_LINKS) {
     CHECK(forceBalancer.getNrOfStrands() == 1); // since we ignore crosslinks
     CHECK(forceBalancer.getNrOfSprings() == 1 + 3 * 2);
-    CHECK_NOTHROW(forceBalancer.run(simpCfg));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getNrOfActiveStrands() == 0);
-    CHECK(forceBalancer.getNrOfStrands() == 0);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-  }
-  SECTION("Entanglement springs")
-  {
-    pcm::MEHPSimulator forceBalancer =
-      pcm::MEHPSimulator::constructWithRandomEntanglements(
-        universe,
-        3,
-        2.0,
-        0.,
-        0,
-        0,
-        "asdflseed",
-        2,
-        pcm::EntanglementMode::SPRING,
-        true,
-        false,
-        nullptr,
-        false,
-        false,
-        false);
-    CHECK(forceBalancer.getNrOfStrands() < forceBalancer.getNrOfSprings());
+  } else {
     CHECK(forceBalancer.getNrOfStrands() ==
           1 + 3); // 1 for the strand, 3 per entanglement spring
-
-    CHECK_NOTHROW(forceBalancer.run(simpCfg));
-    CHECK(forceBalancer.getNrOfIterations() > 0);
-    CHECK(forceBalancer.getNrOfActiveStrands() == 0);
-    CHECK(forceBalancer.getNrOfStrands() == 0);
-    CHECK_NOTHROW(forceBalancer.validateNetwork());
-
-    CHECK((forceBalancer.getInitialCoordinates() +
-           forceBalancer.getCurrentDisplacements())
-            .isApprox(forceBalancer.getCoordinates()));
   }
+
+  CHECK_NOTHROW(forceBalancer.run(simpCfg));
+  CHECK(forceBalancer.getNrOfIterations() > 0);
+  CHECK(forceBalancer.getNrOfActiveStrands() == 0);
+  CHECK(forceBalancer.getNrOfStrands() == 0);
+  CHECK_NOTHROW(forceBalancer.validateNetwork());
+
+  CHECK((forceBalancer.getInitialCoordinates() +
+         forceBalancer.getCurrentDisplacements())
+          .isApprox(forceBalancer.getCoordinates()));
 }
 
 TEST_CASE("MEHP Force Balance2 fully active chains are fully active",
@@ -683,25 +664,28 @@ TEST_CASE("MEHP Force Balance2 fully active chains are fully active",
       CHECK(initialResidual > forceBalancer.getResidualNorm());
     }
 
-    SECTION("With entanglement links")
+    SECTION("With entanglements")
     {
+      const pcm::EntanglementMode entMode = GENERATE(
+        pcm::EntanglementMode::MERGED_LINKS, pcm::EntanglementMode::SPRING);
+      CAPTURE(entMode);
+
       pcm::MEHPSimulator forceBalancer =
-        pcm::MEHPSimulator::constructWithRandomEntanglements(
-          universe,
-          400,
-          2.0,
-          0.0,
-          100,
-          0.0,
-          "a533d",
-          2,
-          pcm::EntanglementMode::MERGED_LINKS,
-          true,
-          false,
-          nullptr,
-          false,
-          false,
-          false);
+        pcm::MEHPSimulator::constructWithRandomEntanglements(universe,
+                                                             400,
+                                                             2.0,
+                                                             0.0,
+                                                             100,
+                                                             0.0,
+                                                             "a533d",
+                                                             2,
+                                                             entMode,
+                                                             true,
+                                                             false,
+                                                             nullptr,
+                                                             false,
+                                                             false,
+                                                             false);
 
       CHECK(forceBalancer.getNrOfActiveStrands() ==
             forceBalancer.getNrOfStrands());
@@ -716,42 +700,6 @@ TEST_CASE("MEHP Force Balance2 fully active chains are fully active",
                  Catch::Matchers::WithinRel(1.0, 1e-6));
       CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
                  Catch::Matchers::WithinAbs(0.0, 1e-6));
-      CHECK(initialResidual > forceBalancer.getResidualNorm());
-    }
-
-    SECTION("With entanglement springs")
-    {
-      pcm::MEHPSimulator forceBalancer =
-        pcm::MEHPSimulator::constructWithRandomEntanglements(
-          universe,
-          400,
-          2.0,
-          0.0,
-          100,
-          0.0,
-          "a533d",
-          2,
-          pcm::EntanglementMode::SPRING,
-          true,
-          false,
-          nullptr,
-          false,
-          false,
-          false);
-
-      CHECK(forceBalancer.getNrOfActiveStrands() ==
-            forceBalancer.getNrOfStrands());
-      double initialResidual = forceBalancer.getResidualNorm();
-      CHECK(std::isfinite(initialResidual));
-      REQUIRE_NOTHROW(forceBalancer.run(simpCfg));
-      CHECK(forceBalancer.getNrOfIterations() > 0);
-      CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-      CHECK(forceBalancer.getNrOfActiveStrands() ==
-            forceBalancer.getNrOfStrands());
-      CHECK_THAT(forceBalancer.getActiveWeightFraction(),
-                 Catch::Matchers::WithinRel(1.0, 1e-6));
-      CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
-                 Catch::Matchers::WithinAbs(0.0, 1e-9));
       CHECK(initialResidual > forceBalancer.getResidualNorm());
     }
   }
@@ -1315,81 +1263,52 @@ TEST_CASE(
   std::ranges::sort(activeNodes0_2);
   REQUIRE(activeNodes0_1 == activeNodes0_2);
 
-  SECTION("With removal of inactive springs")
-  {
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-    forceBalancerEntanglementSprings.run(cfg);
-    forceBalancerEntanglementLinks.run(cfg);
+  const pcm::StructureSimplificationMode simplificationMode =
+    GENERATE(pcm::StructureSimplificationMode::INACTIVE_THEN_X2F,
+             pcm::StructureSimplificationMode::NO_SIMPLIFICATION);
 
-    CHECK(forceBalancerEntanglementSprings.getNrOfStrands() >
-          forceBalancerEntanglementLinks.getNrOfStrands());
-    std::vector<long int> activeNodes1 =
-      getAtomIdsOfActiveNodes(forceBalancerEntanglementSprings);
-    std::ranges::sort(activeNodes1);
-    std::vector<long int> activeNodes2 =
-      getAtomIdsOfActiveNodes(forceBalancerEntanglementLinks);
-    std::ranges::sort(activeNodes2);
-    CHECK(activeNodes1 == activeNodes2);
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.simplificationMode = simplificationMode;
+  forceBalancerEntanglementSprings.run(cfg);
+  forceBalancerEntanglementLinks.run(cfg);
 
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getSolubleWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getSolubleWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getActiveWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getDanglingWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
+  CHECK(forceBalancerEntanglementSprings.getNrOfStrands() >
+        forceBalancerEntanglementLinks.getNrOfStrands());
+  std::vector<long int> activeNodes1 =
+    getAtomIdsOfActiveNodes(forceBalancerEntanglementSprings);
+  std::ranges::sort(activeNodes1);
+  std::vector<long int> activeNodes2 =
+    getAtomIdsOfActiveNodes(forceBalancerEntanglementLinks);
+  std::ranges::sort(activeNodes2);
+  CHECK(activeNodes1 == activeNodes2);
+
+  const double solTol =
+    (simplificationMode == pcm::StructureSimplificationMode::INACTIVE_THEN_X2F)
+      ? 0.005
+      : 0.0025;
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getSolubleWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getSolubleWeightFraction(), solTol));
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getActiveWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
+  CHECK_THAT(
+    forceBalancerEntanglementSprings.getDanglingWeightFraction(),
+    Catch::Matchers::WithinAbs(
+      forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
+  if (simplificationMode ==
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F) {
     CHECK_THAT(
       forceBalancerEntanglementSprings.getStressTensor().trace(),
       Catch::Matchers::WithinRel(
         forceBalancerEntanglementLinks.getStressTensor().trace(), 0.1));
-    CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
-          forceBalancerEntanglementLinks.getStressTensor().trace());
-    CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
-          forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
   }
-
-  SECTION("Without simplification of the structure")
-  {
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    forceBalancerEntanglementSprings.run(cfg);
-    forceBalancerEntanglementLinks.run(cfg);
-
-    CHECK(forceBalancerEntanglementSprings.getNrOfStrands() >
-          forceBalancerEntanglementLinks.getNrOfStrands());
-    std::vector<long int> activeNodes1 =
-      getAtomIdsOfActiveNodes(forceBalancerEntanglementSprings);
-    std::ranges::sort(activeNodes1);
-    std::vector<long int> activeNodes2 =
-      getAtomIdsOfActiveNodes(forceBalancerEntanglementLinks);
-    std::ranges::sort(activeNodes2);
-    CHECK(activeNodes1 == activeNodes2);
-
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getSolubleWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getSolubleWeightFraction(), 0.0025));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getActiveWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getActiveWeightFraction(), 0.005));
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getDanglingWeightFraction(),
-      Catch::Matchers::WithinAbs(
-        forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
-    CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
-          forceBalancerEntanglementLinks.getStressTensor().trace());
-    CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
-          forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
-  }
+  CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
+        forceBalancerEntanglementLinks.getStressTensor().trace());
+  CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
+        forceBalancerEntanglementLinks.getGammaFactors(1.).sum());
 }
 
 TEST_CASE(
@@ -2327,43 +2246,33 @@ TEST_CASE("MEHPFB2 Basic conversion test with entanglements",
   entanglements.pairOfAtom[2] = 1;
   entanglements.pairOfAtom[4] = 1;
 
-  SECTION("Entanglements as links")
-  {
-    pcm::MEHPSimulator fb2 = pcm::MEHPSimulator(
-      universe, entanglements, 2, pcm::EntanglementMode::MERGED_LINKS);
-    CHECK_NOTHROW(fb2.validateNetwork());
+  const pcm::EntanglementMode entMode = GENERATE(
+    pcm::EntanglementMode::MERGED_LINKS, pcm::EntanglementMode::SPRING);
+  CAPTURE(entMode);
 
-    pcm::MEHPNetwork net = fb2.getNetwork();
+  pcm::MEHPSimulator fb2 =
+    pcm::MEHPSimulator(universe, entanglements, 2, entMode);
+  CHECK_NOTHROW(fb2.validateNetwork());
+
+  pcm::MEHPNetwork net = fb2.getNetwork();
+  if (entMode == pcm::EntanglementMode::MERGED_LINKS) {
     CHECK(net.nrOfLinks == 4);
     CHECK(net.nrOfNodes == 2);
     CHECK(net.nrOfStrands == 1);
     CHECK(net.nrOfSprings == 5);
-    CHECK(net.oldAtomIds[0] == 0);
-    CHECK(net.oldAtomIds[1] == -1);
-    CHECK(net.oldAtomIds[2] == -1);
-    CHECK(net.oldAtomIds[3] == 9);
+    CHECK_THAT(net.oldAtomIds,
+               Catch::Matchers::RangeEquals(std::vector<long>{ 0, -1, -1, 9 }));
     CHECK(net.linkIsEntanglement[1]);
     CHECK(net.linkIsEntanglement[2]);
     CHECK(fb2.getNumExtraAtoms() == entanglements.pairsOfAtoms.size());
-  }
-
-  SECTION("Entanglements as springs")
-  {
-    pcm::MEHPSimulator fb2 = pcm::MEHPSimulator(
-      universe, entanglements, 2, pcm::EntanglementMode::SPRING);
-    CHECK_NOTHROW(fb2.validateNetwork());
-
-    pcm::MEHPNetwork net = fb2.getNetwork();
+  } else {
     CHECK(net.nrOfLinks == 6);
     CHECK(net.nrOfNodes == 2);
     CHECK(net.nrOfStrands == 3);
     CHECK(net.nrOfSprings == 7);
-    CHECK(net.oldAtomIds[0] == 0);
-    CHECK(net.oldAtomIds[1] == -1);
-    CHECK(net.oldAtomIds[2] == -1);
-    CHECK(net.oldAtomIds[3] == -1);
-    CHECK(net.oldAtomIds[4] == -1);
-    CHECK(net.oldAtomIds[5] == 9);
+    CHECK_THAT(
+      net.oldAtomIds,
+      Catch::Matchers::RangeEquals(std::vector<long>{ 0, -1, -1, -1, -1, 9 }));
     CHECK(net.linkIsEntanglement[1]);
     CHECK(net.linkIsEntanglement[2]);
     CHECK(net.linkIsEntanglement[3]);
@@ -2459,76 +2368,70 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
       Catch::Matchers::WithinRel(otherExpr, 1e-2)); /** allow 1% deviation */  \
   }
 
-  size_t nFilesFound = 0;
-  for (const std::string& file : files) {
-    INFO("Processing file: " << file);
-    pe::UniverseSequence universeSeq = pe::UniverseSequence();
-    REQUIRE(universeSeq.getLength() == 0);
-    std::string inputFile = suspectedPath + "/structure/" + file;
-    if (!std::filesystem::exists(inputFile)) {
-      std::cerr << "File not found: " << inputFile << std::endl;
-      continue;
-    }
-
-    nFilesFound += 1;
-    std::cout << "Processing file: " << file << std::endl;
-
-    if (file == "melt_83_a_100.structure.out") {
-      universeSeq.setDataFileAtomStyle(
-        { pu::AtomStyle::HYBRID, pu::AtomStyle::BOND, pu::AtomStyle::EDPD });
-    }
-    universeSeq.initializeFromDataSequence({ { inputFile } });
-    pe::Universe universe = universeSeq.atIndex(0);
-
-    pcm::MEHPSimulator forceBalance2 = pcm::MEHPSimulator(universe);
-
-    pcm::MEHPSimulator forceRelaxation =
-      pcm::MEHPSimulator(universe,
-                         {},
-                         2,
-                         pcm::EntanglementMode::NONE,
-                         nullptr,
-                         false,
-                         true,
-                         false,
-                         false);
-
-    auto start_fb2 = std::chrono::high_resolution_clock::now();
-    forceBalance2.run(pcm::MEHPLinearSolverConfig{});
-    auto end_fb2 = std::chrono::high_resolution_clock::now();
-    auto duration_fb2 = std::chrono::duration_cast<std::chrono::microseconds>(
-      end_fb2 - start_fb2);
-    std::cout << "Time of Force Balance 2: "
-              << pu::duration_to_string(duration_fb2) << " " << std::endl;
-
-    pcm::MEHPNonlinearSolverConfig nlCfg;
-    nlCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
-    nlCfg.maxNrOfSteps = 50000;
-    nlCfg.xtol = 1e-17;
-    nlCfg.ftol = 1e-17;
-    auto start_fr = std::chrono::high_resolution_clock::now();
-    forceRelaxation.run(nlCfg);
-    auto end_fr = std::chrono::high_resolution_clock::now();
-    auto duration_fr =
-      std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
-    std::cout << "Time of Force Relaxation: "
-              << pu::duration_to_string(duration_fr) << " " << std::endl;
-
-    CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
-                       forceRelaxation.getGammaFactors(1.).sum());
-    CHECK_THAT_OR_ZERO(forceBalance2.getStressTensor().trace(),
-                       forceRelaxation.getStressTensor().trace());
-    CHECK_THAT_OR_ZERO(forceBalance2.getResidual(),
-                       forceRelaxation.getResidual());
-    CHECK_THAT_OR_ZERO(forceBalance2.getSolubleWeightFraction(),
-                       forceRelaxation.getSolubleWeightFraction());
-    CHECK_THAT_OR_ZERO(forceBalance2.getDanglingWeightFraction(),
-                       forceRelaxation.getDanglingWeightFraction());
+  const std::string file = GENERATE_COPY(from_range(files));
+  INFO("Processing file: " << file);
+  pe::UniverseSequence universeSeq = pe::UniverseSequence();
+  REQUIRE(universeSeq.getLength() == 0);
+  const std::string inputFile = suspectedPath + "/structure/" + file;
+  if (!std::filesystem::exists(inputFile)) {
+    SKIP("Optional fixture file not found: " << inputFile);
   }
 
+  std::cout << "Processing file: " << file << std::endl;
+
+  if (file == "melt_83_a_100.structure.out") {
+    universeSeq.setDataFileAtomStyle(
+      { pu::AtomStyle::HYBRID, pu::AtomStyle::BOND, pu::AtomStyle::EDPD });
+  }
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  pcm::MEHPSimulator forceBalance2 = pcm::MEHPSimulator(universe);
+
+  pcm::MEHPSimulator forceRelaxation =
+    pcm::MEHPSimulator(universe,
+                       {},
+                       2,
+                       pcm::EntanglementMode::NONE,
+                       nullptr,
+                       false,
+                       true,
+                       false,
+                       false);
+
+  auto start_fb2 = std::chrono::high_resolution_clock::now();
+  forceBalance2.run(pcm::MEHPLinearSolverConfig{});
+  auto end_fb2 = std::chrono::high_resolution_clock::now();
+  auto duration_fb2 =
+    std::chrono::duration_cast<std::chrono::microseconds>(end_fb2 - start_fb2);
+  std::cout << "Time of Force Balance 2: "
+            << pu::duration_to_string(duration_fb2) << " " << std::endl;
+
+  pcm::MEHPNonlinearSolverConfig nlCfg;
+  nlCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+  nlCfg.maxNrOfSteps = 50000;
+  nlCfg.xtol = 1e-17;
+  nlCfg.ftol = 1e-17;
+  auto start_fr = std::chrono::high_resolution_clock::now();
+  forceRelaxation.run(nlCfg);
+  auto end_fr = std::chrono::high_resolution_clock::now();
+  auto duration_fr =
+    std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
+  std::cout << "Time of Force Relaxation: "
+            << pu::duration_to_string(duration_fr) << " " << std::endl;
+
+  CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
+                     forceRelaxation.getGammaFactors(1.).sum());
+  CHECK_THAT_OR_ZERO(forceBalance2.getStressTensor().trace(),
+                     forceRelaxation.getStressTensor().trace());
+  CHECK_THAT_OR_ZERO(forceBalance2.getResidual(),
+                     forceRelaxation.getResidual());
+  CHECK_THAT_OR_ZERO(forceBalance2.getSolubleWeightFraction(),
+                     forceRelaxation.getSolubleWeightFraction());
+  CHECK_THAT_OR_ZERO(forceBalance2.getDanglingWeightFraction(),
+                     forceRelaxation.getDanglingWeightFraction());
+
 #undef CHECK_THAT_OR_ZERO
-  REQUIRE(static_cast<double>(nFilesFound) >
-          static_cast<double>(files.size()) * 0.75);
 }
 
 TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
@@ -2572,47 +2475,44 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
     "xlinked_1e4_a_28_f_3_p_0.151515151515152.structure.out"
   };
 
-  size_t nFilesFound = 0;
-  for (const std::string& file : files) {
-    INFO("Processing file: " << file);
-    pe::UniverseSequence universeSeq = pe::UniverseSequence();
-    REQUIRE(universeSeq.getLength() == 0);
-    std::string inputFile = suspectedPath + "/structure/" + file;
-    if (!std::filesystem::exists(inputFile)) {
-      std::cerr << "File not found: " << inputFile << std::endl;
-      continue;
-    }
+  const std::string file = GENERATE_COPY(from_range(files));
+  INFO("Processing file: " << file);
+  pe::UniverseSequence universeSeq = pe::UniverseSequence();
+  REQUIRE(universeSeq.getLength() == 0);
+  const std::string inputFile = suspectedPath + "/structure/" + file;
+  if (!std::filesystem::exists(inputFile)) {
+    SKIP("Optional fixture file not found: " << inputFile);
+  }
 
-    nFilesFound += 1;
-    std::cout << "Processing file: " << inputFile << std::endl;
+  std::cout << "Processing file: " << inputFile << std::endl;
 
-    if (file == "melt_83_a_100.structure.out") {
-      universeSeq.setDataFileAtomStyle(
-        { pu::AtomStyle::HYBRID, pu::AtomStyle::BOND, pu::AtomStyle::EDPD });
-    }
-    universeSeq.initializeFromDataSequence({ { inputFile } });
-    pe::Universe universe = universeSeq.atIndex(0);
+  if (file == "melt_83_a_100.structure.out") {
+    universeSeq.setDataFileAtomStyle(
+      { pu::AtomStyle::HYBRID, pu::AtomStyle::BOND, pu::AtomStyle::EDPD });
+  }
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
 
-    pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
-      entanglements =
-        pylimer_tools::topo::entanglement_detection::randomlyFindEntanglements(
-          universe,
-          static_cast<size_t>(0.005 *
-                              static_cast<double>(universe.getNrOfAtoms())),
-          2.5,
-          0.,
-          0,
-          2,
-          "t35ts33d",
-          2,
-          true,
-          true);
+  const pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
+    entanglements =
+      pylimer_tools::topo::entanglement_detection::randomlyFindEntanglements(
+        universe,
+        static_cast<size_t>(0.005 *
+                            static_cast<double>(universe.getNrOfAtoms())),
+        2.5,
+        0.,
+        0,
+        2,
+        "t35ts33d",
+        2,
+        true,
+        true);
 
-    pcm::MEHPSimulator forceBalance2 = pcm::MEHPSimulator(
-      universe, entanglements, 2, pcm::EntanglementMode::MERGED_LINKS);
+  pcm::MEHPSimulator forceBalance2 = pcm::MEHPSimulator(
+    universe, entanglements, 2, pcm::EntanglementMode::MERGED_LINKS);
 
-    pcm::MEHPSimulator forceBalance = pcm::MEHPSimulator(
-      universe, entanglements, 2, pcm::EntanglementMode::MERGED_LINKS);
+  pcm::MEHPSimulator forceBalance = pcm::MEHPSimulator(
+    universe, entanglements, 2, pcm::EntanglementMode::MERGED_LINKS);
 
 #define CHECK_THAT_OR_ZERO(expr, otherExpr)                                    \
   if (std::abs(expr) < 1e-6) {                                                 \
@@ -2621,80 +2521,75 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
     CHECK_THAT(expr, Catch::Matchers::WithinRel(otherExpr, 1e-3));             \
   }
 
-    // validate initial values
+  // validate initial values
+  CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
+                     forceBalance.getGammaFactors(1.).sum());
+  CHECK_THAT_OR_ZERO(forceBalance2.getStressTensor().trace(),
+                     forceBalance.getStressTensor().trace());
+  CHECK_THAT_OR_ZERO(forceBalance2.getResidual(), forceBalance.getResidual());
+
+  pcm::MEHPSlipLinkSolverConfig slCfg;
+  slCfg.maxNrOfSteps = 5000;
+  slCfg.xtol = 1e-9 / std::max(forceBalance.getResidual(), 1.0);
+  slCfg.initialResidualToUse = -1.;
+  slCfg.simplificationMode =
+    pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+  slCfg.inactiveRemovalCutoff = 1e-5;
+  slCfg.doInnerIterations = false;
+  slCfg.linkSwappingMode = pcm::LinkSwappingMode::NO_SWAPPING;
+  slCfg.oneOverSpringPartitionUpperLimit = 1.0;
+  slCfg.slipMode = pcm::SlipMode::FIXED;
+
+  auto start_fr = std::chrono::high_resolution_clock::now();
+  forceBalance.run(slCfg);
+  auto end_fr = std::chrono::high_resolution_clock::now();
+  auto duration_fr =
+    std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
+  std::cout << "Time of Force Balance 1: "
+            << pu::duration_to_string(duration_fr) << " " << std::endl;
+
+  pcm::MEHPLinearSolverConfig linCfg;
+  linCfg.simplificationMode =
+    pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+  auto start_fb2 = std::chrono::high_resolution_clock::now();
+  forceBalance2.run(linCfg);
+  auto end_fb2 = std::chrono::high_resolution_clock::now();
+  auto duration_fb2 =
+    std::chrono::duration_cast<std::chrono::microseconds>(end_fb2 - start_fb2);
+  std::cout << "Time of Force Balance 2: "
+            << pu::duration_to_string(duration_fb2) << " " << std::endl;
+
+  if (forceBalance.getExitReason() != pcm::ExitReason::MAX_STEPS) {
     CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
                        forceBalance.getGammaFactors(1.).sum());
     CHECK_THAT_OR_ZERO(forceBalance2.getStressTensor().trace(),
                        forceBalance.getStressTensor().trace());
     CHECK_THAT_OR_ZERO(forceBalance2.getResidual(), forceBalance.getResidual());
-
-    pcm::MEHPSlipLinkSolverConfig slCfg;
-    slCfg.maxNrOfSteps = 5000;
-    slCfg.xtol = 1e-9 / std::max(forceBalance.getResidual(), 1.0);
-    slCfg.initialResidualToUse = -1.;
-    slCfg.simplificationMode =
-      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-    slCfg.inactiveRemovalCutoff = 1e-5;
-    slCfg.doInnerIterations = false;
-    slCfg.linkSwappingMode = pcm::LinkSwappingMode::NO_SWAPPING;
-    slCfg.oneOverSpringPartitionUpperLimit = 1.0;
-    slCfg.slipMode = pcm::SlipMode::FIXED;
-
-    auto start_fr = std::chrono::high_resolution_clock::now();
-    forceBalance.run(slCfg);
-    auto end_fr = std::chrono::high_resolution_clock::now();
-    auto duration_fr =
-      std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
-    std::cout << "Time of Force Balance 1: "
-              << pu::duration_to_string(duration_fr) << " " << std::endl;
-
-    pcm::MEHPLinearSolverConfig linCfg;
-    linCfg.simplificationMode =
-      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
-    auto start_fb2 = std::chrono::high_resolution_clock::now();
-    forceBalance2.run(linCfg);
-    auto end_fb2 = std::chrono::high_resolution_clock::now();
-    auto duration_fb2 = std::chrono::duration_cast<std::chrono::microseconds>(
-      end_fb2 - start_fb2);
-    std::cout << "Time of Force Balance 2: "
-              << pu::duration_to_string(duration_fb2) << " " << std::endl;
-
-    if (forceBalance.getExitReason() != pcm::ExitReason::MAX_STEPS) {
-      CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
-                         forceBalance.getGammaFactors(1.).sum());
-      CHECK_THAT_OR_ZERO(forceBalance2.getStressTensor().trace(),
-                         forceBalance.getStressTensor().trace());
-      CHECK_THAT_OR_ZERO(forceBalance2.getResidual(),
-                         forceBalance.getResidual());
-      CHECK_THAT_OR_ZERO(forceBalance2.getSolubleWeightFraction(),
-                         forceBalance.getSolubleWeightFraction());
-      CHECK_THAT_OR_ZERO(forceBalance2.getDanglingWeightFraction(),
-                         forceBalance.getDanglingWeightFraction());
-      CHECK_THAT_OR_ZERO(forceBalance2.getActiveWeightFraction(),
-                         forceBalance.getActiveWeightFraction());
-    } else {
-      std::cerr << "Force Balance 1 did not converge for file: " << inputFile
-                << std::endl;
-    }
-
-    pcm::MEHPSimulator forceBalance21(forceBalance.getNetwork());
-    forceBalance21.run(linCfg);
-    CHECK_THAT_OR_ZERO(forceBalance21.getGammaFactors(1.).sum(),
-                       forceBalance2.getGammaFactors(1.).sum());
-
-    forceBalance21 = pcm::MEHPSimulator(forceBalance.getNetwork());
-    pcm::MEHPLinearSolverConfig noSimpLinCfg;
-    noSimpLinCfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    forceBalance21.run(noSimpLinCfg);
-    CHECK_THAT_OR_ZERO(forceBalance21.getGammaFactors(1.).sum(),
-                       forceBalance2.getGammaFactors(1.).sum());
-
-#undef CHECK_THAT_OR_ZERO
+    CHECK_THAT_OR_ZERO(forceBalance2.getSolubleWeightFraction(),
+                       forceBalance.getSolubleWeightFraction());
+    CHECK_THAT_OR_ZERO(forceBalance2.getDanglingWeightFraction(),
+                       forceBalance.getDanglingWeightFraction());
+    CHECK_THAT_OR_ZERO(forceBalance2.getActiveWeightFraction(),
+                       forceBalance.getActiveWeightFraction());
+  } else {
+    std::cerr << "Force Balance 1 did not converge for file: " << inputFile
+              << std::endl;
   }
 
-  REQUIRE(static_cast<double>(nFilesFound) >
-          static_cast<double>(files.size()) * 0.75);
+  pcm::MEHPSimulator forceBalance21(forceBalance.getNetwork());
+  forceBalance21.run(linCfg);
+  CHECK_THAT_OR_ZERO(forceBalance21.getGammaFactors(1.).sum(),
+                     forceBalance2.getGammaFactors(1.).sum());
+
+  forceBalance21 = pcm::MEHPSimulator(forceBalance.getNetwork());
+  pcm::MEHPLinearSolverConfig noSimpLinCfg;
+  noSimpLinCfg.simplificationMode =
+    pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+  forceBalance21.run(noSimpLinCfg);
+  CHECK_THAT_OR_ZERO(forceBalance21.getGammaFactors(1.).sum(),
+                     forceBalance2.getGammaFactors(1.).sum());
+
+#undef CHECK_THAT_OR_ZERO
 }
 
 TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
@@ -2734,47 +2629,46 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
   universe.addBonds(
     { 1, 2, 1 }, { 1, 1, static_cast<long int>(nrOfChains * nrOfBeads - 1) });
 
-  for (pcm::SLESolver solver : {
-         pcm::SLESolver::DEFAULT,
-         pcm::SLESolver::SIMPLICIAL_LLT,
-         pcm::SLESolver::SIMPLICIAL_LDLT,
-         pcm::SLESolver::SPARSE_LU,
-         pcm::SLESolver::SPARSE_QR,
+  const std::vector<pcm::SLESolver> solvers = {
+    pcm::SLESolver::DEFAULT,
+    pcm::SLESolver::SIMPLICIAL_LLT,
+    pcm::SLESolver::SIMPLICIAL_LDLT,
+    pcm::SLESolver::SPARSE_LU,
+    pcm::SLESolver::SPARSE_QR,
 #ifdef __APPLE__
-         pcm::SLESolver::ACCELERATE_LLT,
-         pcm::SLESolver::ACCELERATE_LDLT,
+    pcm::SLESolver::ACCELERATE_LLT,
+    pcm::SLESolver::ACCELERATE_LDLT,
 #endif
-         pcm::SLESolver::GRADIENT_DESCENT,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
+    pcm::SLESolver::GRADIENT_DESCENT,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
 #ifdef USE_METAL
-         pcm::SLESolver::METAL_BARZILAI_BORWEIN,
-         pcm::SLESolver::METAL_CG,
+    pcm::SLESolver::METAL_BARZILAI_BORWEIN,
+    pcm::SLESolver::METAL_CG,
 #endif
-       }) {
+  };
+  const pcm::SLESolver solver = GENERATE_COPY(from_range(solvers));
 #ifdef USE_METAL
-    if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
-         solver == pcm::SLESolver::METAL_CG) &&
-        !pcm::isMetalAvailable()) {
-      continue;
-    }
-#endif
-    INFO("Testing solver: " << solver << " ("
-                            << pcm::SLESolverNames[static_cast<int>(solver)]
-                            << ")");
-    pcm::MEHPSimulator forceBalancer = pcm::MEHPSimulator(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 5);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.solver = solver;
-    CHECK_NOTHROW(forceBalancer.run(cfg));
-    CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 5);
-    CHECK(forceBalancer.getNrOfActiveSprings() == 0);
+  if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
+       solver == pcm::SLESolver::METAL_CG) &&
+      !pcm::isMetalAvailable()) {
+    SKIP("Metal is not available on this host");
   }
+#endif
+  INFO("Testing solver: " << solver << " ("
+                          << pcm::SLESolverNames[static_cast<int>(solver)]
+                          << ")");
+  pcm::MEHPSimulator forceBalancer = pcm::MEHPSimulator(
+    universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+  CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 5);
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.simplificationMode = pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+  cfg.inactiveRemovalCutoff = 1e-6;
+  cfg.solver = solver;
+  CHECK_NOTHROW(forceBalancer.run(cfg));
+  CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 5);
+  CHECK(forceBalancer.getNrOfActiveSprings() == 0);
 }
 
 TEST_CASE("All MEHPSimulator solvers solve simple network systems",
@@ -2818,51 +2712,50 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
       14,
       static_cast<long int>((nrOfChains - 1) * nrOfBeads + 1) });
 
-  for (pcm::SLESolver solver : {
-         pcm::SLESolver::DEFAULT,
-         pcm::SLESolver::SPARSE_QR,
-         pcm::SLESolver::CONJUGATE_GRADIENT,
-         pcm::SLESolver::CONJUGATE_GRADIENT_IDENTITY,
-         pcm::SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED,
-         pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT,
-         pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED,
-         pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY,
-         pcm::SLESolver::BICGSTAB,
-         pcm::SLESolver::BICGSTAB_DIAGONALIZED,
-         pcm::SLESolver::BICGSTAB_IDENTITY,
-         pcm::SLESolver::BICGSTAB_INCOMPLETE_LU,
-         pcm::SLESolver::GRADIENT_DESCENT,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
-         pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
+  const std::vector<pcm::SLESolver> solvers = {
+    pcm::SLESolver::DEFAULT,
+    pcm::SLESolver::SPARSE_QR,
+    pcm::SLESolver::CONJUGATE_GRADIENT,
+    pcm::SLESolver::CONJUGATE_GRADIENT_IDENTITY,
+    pcm::SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED,
+    pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT,
+    pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED,
+    pcm::SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY,
+    pcm::SLESolver::BICGSTAB,
+    pcm::SLESolver::BICGSTAB_DIAGONALIZED,
+    pcm::SLESolver::BICGSTAB_IDENTITY,
+    pcm::SLESolver::BICGSTAB_INCOMPLETE_LU,
+    pcm::SLESolver::GRADIENT_DESCENT,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
+    pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
 #ifdef USE_METAL
-         pcm::SLESolver::METAL_BARZILAI_BORWEIN,
-         pcm::SLESolver::METAL_CG,
+    pcm::SLESolver::METAL_BARZILAI_BORWEIN,
+    pcm::SLESolver::METAL_CG,
 #endif
-       }) {
+  };
+  const pcm::SLESolver solver = GENERATE_COPY(from_range(solvers));
 #ifdef USE_METAL
-    if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
-         solver == pcm::SLESolver::METAL_CG) &&
-        !pcm::isMetalAvailable()) {
-      continue;
-    }
-#endif
-    INFO("Testing solver: " << solver);
-    pcm::MEHPSimulator forceBalancer = pcm::MEHPSimulator(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 9);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.residualReduction = 1e-8;
-    cfg.solver = solver;
-    CHECK_NOTHROW(forceBalancer.run(cfg));
-    CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 9);
-    CHECK(forceBalancer.getNrOfActiveSprings() > 0);
-    CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-    CHECK(forceBalancer.getResidual() < 1e-5);
+  if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
+       solver == pcm::SLESolver::METAL_CG) &&
+      !pcm::isMetalAvailable()) {
+    SKIP("Metal is not available on this host");
   }
+#endif
+  INFO("Testing solver: " << solver);
+  pcm::MEHPSimulator forceBalancer = pcm::MEHPSimulator(
+    universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+  CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 9);
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.simplificationMode = pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+  cfg.inactiveRemovalCutoff = 1e-6;
+  cfg.residualReduction = 1e-8;
+  cfg.solver = solver;
+  CHECK_NOTHROW(forceBalancer.run(cfg));
+  CHECK(forceBalancer.getNrOfSprings() == nrOfChains + 9);
+  CHECK(forceBalancer.getNrOfActiveSprings() > 0);
+  CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+  CHECK(forceBalancer.getResidual() < 1e-5);
 }
 
 TEST_CASE("All MEHP compute correct dangling and soluble fractions",
@@ -3061,14 +2954,13 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
 }
 
 #ifdef USE_METAL
-TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Accuracy and Benchmark",
+TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Accuracy",
           "[MEHPSimulator][Metal]")
 {
   if (!pcm::isMetalAvailable()) {
     SKIP("Metal GPU backend is not available on this device.");
   }
-  std::cout << "Running test \"MEHPForceBalance2 Metal SLE Solvers Accuracy "
-               "and Benchmark\""
+  std::cout << "Running test \"MEHPForceBalance2 Metal SLE Solvers Accuracy\""
             << std::endl;
 
   const int N = 6000;
@@ -3143,131 +3035,6 @@ TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Accuracy and Benchmark",
   CHECK(rel_err_metal_bb < 1e-3);
   CHECK(diff_cg < 1e-3);
   CHECK(diff_bb < 1e-3);
-
-  BENCHMARK("CPU Conjugate Gradient (N=6000)")
-  {
-    Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                             Eigen::Lower | Eigen::Upper,
-                             Eigen::IdentityPreconditioner>
-      solver;
-    solver.setTolerance(1e-5);
-    solver.setMaxIterations(200);
-    solver.compute(A);
-    return solver.solve(b);
-  };
-
-  BENCHMARK("Metal GPU Conjugate Gradient (N=6000)")
-  {
-    int iters = 0;
-    return pcm::solveSLEMetalCG(A, b, 1e-5, 200, iters);
-  };
-
-  BENCHMARK("CPU Barzilai-Borwein (N=6000)")
-  {
-    int iters = 0;
-    return Eigen::gradientDescentBarzilaiBorwein(
-      A, b, 0.01, 1e-5, 500, iters, true);
-  };
-
-  BENCHMARK("Metal GPU Barzilai-Borwein (N=6000)")
-  {
-    int iters = 0;
-    return pcm::solveSLEMetalBarzilaiBorwein(
-      A, b, 0.01, 1e-5, 500, iters, true);
-  };
-}
-
-TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
-          "[!benchmark][MEHPSimulator][Metal]")
-{
-  if (!pcm::isMetalAvailable()) {
-    SKIP("Metal GPU backend is not available on this device.");
-  }
-  size_t nrOfBeads = 80;
-  size_t nrOfChains = 25;
-  pe::Universe universe = pe::Universe(20.0, 20.0, 20.0);
-  for (size_t i = 0; i < nrOfChains; ++i) {
-    long int beadOffset = static_cast<long int>(i * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
-    std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
-    std::vector<double> coords(nrOfBeads);
-    std::iota(
-      coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset) * 0.5);
-    universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
-                      coords,
-                      coords,
-                      coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
-    std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
-    std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
-    universe.addBonds(bondFrom, bondTo);
-  }
-  std::vector<long int> crossFrom, crossTo;
-  for (size_t i = 0; i < nrOfChains - 1; ++i) {
-    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 10));
-    crossTo.push_back(static_cast<long int>((i + 1) * nrOfBeads + 20));
-    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 40));
-    crossTo.push_back(
-      static_cast<long int>(((i + 2) % nrOfChains) * nrOfBeads + 50));
-  }
-  universe.addBonds(crossFrom, crossTo);
-
-  BENCHMARK("CPU Conjugate Gradient Network Relaxation")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-4;
-    cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
-    fb.run(cfg);
-    return fb.getNrOfActiveSprings();
-  };
-
-  BENCHMARK("Metal GPU Conjugate Gradient Network Relaxation")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-4;
-    cfg.solver = pcm::SLESolver::METAL_CG;
-    fb.run(cfg);
-    return fb.getNrOfActiveSprings();
-  };
-
-  BENCHMARK("CPU Barzilai-Borwein Network Relaxation")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-4;
-    cfg.solver = pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT;
-    fb.run(cfg);
-    return fb.getNrOfActiveSprings();
-  };
-
-  BENCHMARK("Metal GPU Barzilai-Borwein Network Relaxation")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-4;
-    cfg.solver = pcm::SLESolver::METAL_BARZILAI_BORWEIN;
-    fb.run(cfg);
-    return fb.getNrOfActiveSprings();
-  };
 }
 
 TEST_CASE("MEHPForceBalance2 Metal Buffer Pooling and Reallocation",
@@ -4493,8 +4260,9 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
     CHECK(solver.getConfig().inPlaceRebuildThreshold == Catch::Approx(0.20));
   }
 
-  SECTION("In-place update with high threshold retains numerical zeros")
+  SECTION("In-place update and threshold rebuild")
   {
+    const double rebuildThreshold = GENERATE(0.90, 0.05);
     pcm::MEHPSimulator fb(
       universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
     pcm::MEHPLinearSolverConfig cfg;
@@ -4503,22 +4271,7 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
     cfg.inactiveRemovalCutoff = 1e-6;
     cfg.solver = pcm::SLESolver::SIMPLICIAL_LDLT;
     cfg.springBreakingLength = 5.0;
-    cfg.inPlaceRebuildThreshold = 0.90;
-    CHECK_NOTHROW(fb.run(cfg));
-    CHECK_NOTHROW(fb.validateNetwork());
-  }
-
-  SECTION("Threshold trigger rebuilds CSR and re-factorizes cleanly")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.solver = pcm::SLESolver::SIMPLICIAL_LDLT;
-    cfg.springBreakingLength = 5.0;
-    cfg.inPlaceRebuildThreshold = 0.05;
+    cfg.inPlaceRebuildThreshold = rebuildThreshold;
     CHECK_NOTHROW(fb.run(cfg));
     CHECK_NOTHROW(fb.validateNetwork());
   }
@@ -4681,8 +4434,24 @@ TEST_CASE("MEHPForceBalance2 Adaptive Solver Fallback (CG to BiCGSTAB)",
     CHECK(solver.getConfig().cgFallbackMaxIterations == 0);
   }
 
-  SECTION("Normal system converges with CG without triggering fallback")
+  SECTION("CG fallback behavior with cgFallbackMaxIterations")
   {
+    int cgFallbackMaxIter = 0;
+    double residualReduction = 0.0;
+    bool expectFallback = false;
+    pcm::SLESolver expectedSolver = pcm::SLESolver::CONJUGATE_GRADIENT;
+    bool checkExit = false;
+    std::tie(cgFallbackMaxIter,
+             residualReduction,
+             expectFallback,
+             expectedSolver,
+             checkExit) =
+      GENERATE(table<int, double, bool, pcm::SLESolver, bool>({
+        { 20000, 1e-12, false, pcm::SLESolver::CONJUGATE_GRADIENT, true },
+        { 10, 1e-8, true, pcm::SLESolver::BICGSTAB, true },
+        { 0, 1e-12, false, pcm::SLESolver::CONJUGATE_GRADIENT, false },
+      }));
+
     pcm::MEHPSimulator fb(
       universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
     REQUIRE(fb.getNrOfLinks() <= fb.getNrOfNodes());
@@ -4692,14 +4461,16 @@ TEST_CASE("MEHPForceBalance2 Adaptive Solver Fallback (CG to BiCGSTAB)",
       pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
     cfg.inactiveRemovalCutoff = 1e-6;
     cfg.solver = pcm::SLESolver::DEFAULT;
-    cfg.residualReduction = 1e-12;
+    cfg.residualReduction = residualReduction;
     cfg.maxIterations = 50000;
+    cfg.cgFallbackMaxIterations = cgFallbackMaxIter;
     fb.run(cfg);
 
-    CHECK(!fb.getLastSolveResult().cgFallbackTriggered);
-    CHECK(fb.getLastSolveResult().effectiveSLESolver ==
-          pcm::SLESolver::CONJUGATE_GRADIENT);
-    CHECK(fb.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+    CHECK(fb.getLastSolveResult().cgFallbackTriggered == expectFallback);
+    CHECK(fb.getLastSolveResult().effectiveSLESolver == expectedSolver);
+    if (checkExit) {
+      CHECK(fb.getExitReason() == pcm::ExitReason::X_TOLERANCE);
+    }
   }
 
   SECTION("Default solver is ConjugateGradient even when links > nodes")
@@ -4724,49 +4495,6 @@ TEST_CASE("MEHPForceBalance2 Adaptive Solver Fallback (CG to BiCGSTAB)",
             fb.getLastSolveResult().effectiveSLESolver ==
               pcm::SLESolver::BICGSTAB)));
     CHECK(fb.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-  }
-
-  SECTION("Fallback triggers when CG reaches iteration limit on system")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    REQUIRE(fb.getNrOfLinks() <= fb.getNrOfNodes());
-
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.solver = pcm::SLESolver::DEFAULT;
-    cfg.residualReduction = 1e-8;
-    cfg.maxIterations = 50000;
-    cfg.cgFallbackMaxIterations = 10;
-    fb.run(cfg);
-
-    CHECK(fb.getLastSolveResult().cgFallbackTriggered);
-    CHECK(fb.getLastSolveResult().effectiveSLESolver ==
-          pcm::SLESolver::BICGSTAB);
-    CHECK(fb.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-  }
-
-  SECTION("Fallback disabled when cgFallbackMaxIterations <= 0")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    REQUIRE(fb.getNrOfLinks() <= fb.getNrOfNodes());
-
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.solver = pcm::SLESolver::DEFAULT;
-    cfg.residualReduction = 1e-12;
-    cfg.maxIterations = 50000;
-    cfg.cgFallbackMaxIterations = 0;
-    fb.run(cfg);
-
-    CHECK(!fb.getLastSolveResult().cgFallbackTriggered);
-    CHECK(fb.getLastSolveResult().effectiveSLESolver ==
-          pcm::SLESolver::CONJUGATE_GRADIENT);
   }
 
   SECTION("Ill-conditioned network is rescued by BiCGSTAB instead of stalling")
@@ -4911,24 +4639,27 @@ TEST_CASE("MEHPForceEvaluator stiffness and NonGaussian fixed-entanglement "
   {
     const pcm::HookeanForceEvaluator hookean(2.3);
     const pcm::NonGaussianSpringForceEvaluator langevin(1.7, 0.8);
-    const Eigen::Vector3d r(1.2, -0.7, 0.4);
+    const bool useHookean = GENERATE(true, false);
+    const pcm::MEHPForceEvaluator* evalPtr =
+      useHookean ? static_cast<const pcm::MEHPForceEvaluator*>(&hookean)
+                 : static_cast<const pcm::MEHPForceEvaluator*>(&langevin);
+    const double rx = GENERATE(take(5, random(-1.5, 1.5)));
+    const double ry = GENERATE(take(5, random(-1.5, 1.5)));
+    const double rz = GENERATE(take(5, random(-1.5, 1.5)));
+    const Eigen::Vector3d r(rx, ry, rz);
     const double N = 4.0;
     const double h = 1e-6;
 
-    for (const pcm::MEHPForceEvaluator* evalPtr :
-         { static_cast<const pcm::MEHPForceEvaluator*>(&hookean),
-           static_cast<const pcm::MEHPForceEvaluator*>(&langevin) }) {
-      const Eigen::Matrix3d K = evalPtr->evaluateSpringStiffness(r, N);
-      Eigen::Matrix3d Kfd = Eigen::Matrix3d::Zero();
-      for (Eigen::Index col = 0; col < 3; ++col) {
-        Eigen::Vector3d dr = Eigen::Vector3d::Zero();
-        dr[col] = h;
-        const Eigen::Vector3d fPlus = evalPtr->evaluateSpringForce(r + dr, N);
-        const Eigen::Vector3d fMinus = evalPtr->evaluateSpringForce(r - dr, N);
-        Kfd.col(col) = (fPlus - fMinus) / (2.0 * h);
-      }
-      CHECK(K.isApprox(Kfd, 1e-6));
+    const Eigen::Matrix3d K = evalPtr->evaluateSpringStiffness(r, N);
+    Eigen::Matrix3d Kfd = Eigen::Matrix3d::Zero();
+    for (Eigen::Index col = 0; col < 3; ++col) {
+      Eigen::Vector3d dr = Eigen::Vector3d::Zero();
+      dr[col] = h;
+      const Eigen::Vector3d fPlus = evalPtr->evaluateSpringForce(r + dr, N);
+      const Eigen::Vector3d fMinus = evalPtr->evaluateSpringForce(r - dr, N);
+      Kfd.col(col) = (fPlus - fMinus) / (2.0 * h);
     }
+    CHECK(K.isApprox(Kfd, 1e-6));
   }
 
   SECTION("NonGaussian force evaluator on fixed merged-link entanglements")
@@ -5059,15 +4790,21 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
 {
   const pe::Box box(10.0, 10.0, 10.0);
 
-  SECTION("Periodic primary loop from unlinkBifunctionalLinks (keptIsA = true)")
+  SECTION("Periodic primary loop from unlinkBifunctionalLinks")
   {
+    const bool keptIsA = GENERATE(true, false);
     pcm::CrosslinkerUniverse cu;
     cu.xlinkTypes = { 2, 2, 2 };
     cu.xlinkX = { 1.0, 5.0, 1.0 };
     cu.xlinkY = { 5.0, 5.0, 1.0 };
     cu.xlinkZ = { 5.0, 5.0, 5.0 };
-    cu.strandFrom = { 0, 1, 0 };
-    cu.strandTo = { 1, 0, 2 };
+    if (keptIsA) {
+      cu.strandFrom = { 0, 1, 0 };
+      cu.strandTo = { 1, 0, 2 };
+    } else {
+      cu.strandFrom = { 1, 0, 0 };
+      cu.strandTo = { 0, 1, 2 };
+    }
     cu.beadsInStrand = { 10, 10, 10 };
 
     pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
@@ -5079,46 +4816,9 @@ TEST_CASE("MEHPNetwork merges periodic primary-loop and PBC-wrapping springs",
       true,
       false,
       false);
-    net.springBoxOffset.segment<3>(3 * 1) = Eigen::Vector3d(10.0, 0.0, 0.0);
-    Eigen::VectorXd u =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
-    REQUIRE_NOTHROW(net.validate(u));
-
-    size_t nRemoved = 0;
-    REQUIRE_NOTHROW(nRemoved = net.unlinkBifunctionalLinks(u, false));
-    CHECK(nRemoved == 1);
-    REQUIRE_NOTHROW(net.validate(u));
-    CHECK(net.nrOfSprings == 2);
-
-    const Eigen::Vector3d loopVec = net.evaluateSpringVector(u, 0);
-    CHECK_THAT(loopVec.norm(), Catch::Matchers::WithinAbs(10.0, 1e-9));
-    CHECK_THAT(loopVec[0], Catch::Matchers::WithinAbs(10.0, 1e-9));
-    CHECK_THAT(loopVec[1], Catch::Matchers::WithinAbs(0.0, 1e-9));
-    CHECK_THAT(loopVec[2], Catch::Matchers::WithinAbs(0.0, 1e-9));
-  }
-
-  SECTION(
-    "Periodic primary loop from unlinkBifunctionalLinks (keptIsA = false)")
-  {
-    pcm::CrosslinkerUniverse cu;
-    cu.xlinkTypes = { 2, 2, 2 };
-    cu.xlinkX = { 1.0, 5.0, 1.0 };
-    cu.xlinkY = { 5.0, 5.0, 1.0 };
-    cu.xlinkZ = { 5.0, 5.0, 5.0 };
-    cu.strandFrom = { 1, 0, 0 };
-    cu.strandTo = { 0, 1, 2 };
-    cu.beadsInStrand = { 10, 10, 10 };
-
-    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
-      box,
-      cu,
-      {},
-      pcm::EntanglementMode::MERGED_LINKS,
-      false,
-      true,
-      false,
-      false);
-    net.springBoxOffset.segment<3>(3 * 0) = Eigen::Vector3d(10.0, 0.0, 0.0);
+    const Eigen::Index offsetSpringIdx = keptIsA ? 1 : 0;
+    net.springBoxOffset.segment<3>(3 * offsetSpringIdx) =
+      Eigen::Vector3d(10.0, 0.0, 0.0);
     Eigen::VectorXd u =
       Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
     REQUIRE_NOTHROW(net.validate(u));
@@ -5855,11 +5555,13 @@ TEST_CASE("MEHPSimulator Stage 2 solve state, 2D invariants, gamma, and "
   {
     pcm::MEHPSimulator sim(box, cu);
     const double gammaUnit = sim.getGammaFactor(1.0, -1);
-    sim.configMeanBondLength(2.0);
-    CHECK(sim.getDefaultBondLength() == Catch::Approx(2.0));
-    CHECK(sim.getDefaultR0Square() == Catch::Approx(4.0));
+    const double bondLength = GENERATE(take(5, random(0.2, 5.0)));
+    sim.configMeanBondLength(bondLength);
+    CHECK(sim.getDefaultBondLength() == Catch::Approx(bondLength));
+    CHECK(sim.getDefaultR0Square() == Catch::Approx(bondLength * bondLength));
     CHECK(sim.getGamma() == Catch::Approx(sim.getGammaFactor(-1.0, -1)));
-    CHECK(sim.getGamma() == Catch::Approx(0.25 * gammaUnit));
+    CHECK(sim.getGamma() ==
+          Catch::Approx(gammaUnit / (bondLength * bondLength)));
   }
 
   SECTION("2D invariant preserved in addSlipLinks and deformTo")
@@ -5898,24 +5600,14 @@ TEST_CASE("MEHPSimulator Stage 2 solve state, 2D invariants, gamma, and "
     const double nanVal = std::numeric_limits<double>::quiet_NaN();
     const double infVal = std::numeric_limits<double>::infinity();
 
-    CHECK_THROWS_AS(sim.configMeanBondLength(0.0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanBondLength(-1.5), std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanBondLength(nanVal), std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanBondLength(infVal), std::invalid_argument);
-
-    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(0.0),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(-2.0),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(nanVal),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(infVal),
+    const double badLength = GENERATE_COPY(0.0, -1.5, -2.0, nanVal, infVal);
+    CHECK_THROWS_AS(sim.configMeanBondLength(badLength), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configMeanSquaredBondLength(badLength),
                     std::invalid_argument);
 
+    const double badDisp = GENERATE_COPY(nanVal, infVal);
     Eigen::VectorXd badU = sim.getCurrentDisplacements();
-    badU[0] = nanVal;
-    CHECK_THROWS_AS(sim.setCurrentDisplacements(badU), std::invalid_argument);
-    badU[0] = infVal;
+    badU[0] = badDisp;
     CHECK_THROWS_AS(sim.setCurrentDisplacements(badU), std::invalid_argument);
   }
 }

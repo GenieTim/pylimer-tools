@@ -1,6 +1,10 @@
 #include "../../src/pylimer_tools_cpp/utils/GraphUtils.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <cmath>
 
 extern "C"
 {
@@ -12,18 +16,35 @@ namespace pu = pylimer_tools::utils;
 
 TEST_CASE("igraph real casting works", "[GraphUtils][utils][header_tests]")
 {
-  SECTION("castToIgraphInt")
+  SECTION("Known values")
   {
-    CHECK(castToIgraphInt(0.9) == 1);
-    CHECK(castToIgraphInt(1.1) == 1);
-    CHECK(castToIgraphInt(5.0) == 5);
+    const auto [input, expected] =
+      GENERATE(std::pair<double, long int>{ 0.0, 0 },
+               std::pair<double, long int>{ 0.9, 1 },
+               std::pair<double, long int>{ 1.1, 1 },
+               std::pair<double, long int>{ 5.0, 5 },
+               std::pair<double, long int>{ 42.49, 42 },
+               std::pair<double, long int>{ 42.51, 43 });
+    CAPTURE(input, expected);
+
+    SECTION("castToIgraphInt")
+    {
+      CHECK(castToIgraphInt(input) == expected);
+    }
+
+    SECTION("igraphRealToInt")
+    {
+      CHECK(igraphRealToInt<long int>(input) == expected);
+      CHECK(igraphRealToInt<size_t>(input) == static_cast<size_t>(expected));
+      CHECK(igraphRealToInt<int>(input) == static_cast<int>(expected));
+    }
   }
 
-  SECTION("igraphRealToInt")
+  SECTION("Randomized values match std::lround")
   {
-    CHECK(igraphRealToInt<long int>(0.9) == 1);
-    CHECK(igraphRealToInt<size_t>(1.1) == 1);
-    CHECK(igraphRealToInt<int>(5.0) == 5);
+    const double x = GENERATE(take(10, random(0.0, 100.0)));
+    CAPTURE(x);
+    CHECK(igraphRealToInt<long int>(x) == std::lround(x));
   }
 }
 

@@ -2,11 +2,13 @@
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/utils/GraphUtils.h"
 #include "../../src/pylimer_tools_cpp/utils/StringUtils.h"
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <filesystem>
-#include <iostream>
 #include <string>
 extern "C"
 {
@@ -18,7 +20,6 @@ namespace pu = pylimer_tools::utils;
 
 TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
 {
-  std::cout << "Running test \"CsvTokenizer works\"" << std::endl;
   pu::CsvTokenizer tk1 = pu::CsvTokenizer("test, test2");
   REQUIRE(tk1.getLength() == 2);
   REQUIRE(tk1.get<std::string>(1) == "test2");
@@ -31,8 +32,8 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
   REQUIRE(tk2.get<long int>(1) == 12);
   REQUIRE(tk2.get<float>(2) == 0.001f);
   REQUIRE(tk2.get<double>(2) == static_cast<double>(0.001));
-  REQUIRE(tk2.get<long double>(2) ==
-          Catch::Approx(static_cast<long double>(0.001)));
+  REQUIRE_THAT(tk2.get<long double>(2),
+               Catch::Matchers::WithinRel(0.001, 1e-6));
 
   std::vector<std::string> split;
   split.reserve(2);
@@ -58,7 +59,7 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
     REQUIRE(pu::parseNumericToken(p, iVal));
     CHECK(iVal == 42);
     REQUIRE(pu::parseNumericToken(p, dVal));
-    CHECK(dVal == Catch::Approx(-35.0));
+    CHECK_THAT(dVal, Catch::Matchers::WithinRel(-35.0, 1e-6));
 
     // Leading '+' support and boundary cases
     const char* plusStr = " +42 +0.5 +.25 +1.5e+2 +7";
@@ -70,57 +71,56 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
     REQUIRE(pu::parseNumericToken(plusStr, plusInt));
     CHECK(plusInt == 42);
     REQUIRE(pu::parseNumericToken(plusStr, plusD1));
-    CHECK(plusD1 == Catch::Approx(0.5));
+    CHECK_THAT(plusD1, Catch::Matchers::WithinRel(0.5, 1e-6));
     REQUIRE(pu::parseNumericToken(plusStr, plusD2));
-    CHECK(plusD2 == Catch::Approx(0.25));
+    CHECK_THAT(plusD2, Catch::Matchers::WithinRel(0.25, 1e-6));
     REQUIRE(pu::parseNumericToken(plusStr, plusD3));
-    CHECK(plusD3 == Catch::Approx(150.0));
+    CHECK_THAT(plusD3, Catch::Matchers::WithinRel(150.0, 1e-6));
     REQUIRE(pu::parseNumericToken(plusStr, plusU));
     CHECK(plusU == 7U);
 
-    // Invalid leading '+' combinations must fail without mutating out
-    iVal = 123;
-    const char* plusMinus = "+-5";
-    CHECK_FALSE(pu::parseNumericToken(plusMinus, iVal));
-    CHECK(iVal == 123);
-    const char* doublePlus = "++5";
-    CHECK_FALSE(pu::parseNumericToken(doublePlus, iVal));
-    const char* plusSpace = "+ 5";
-    CHECK_FALSE(pu::parseNumericToken(plusSpace, iVal));
-    const char* barePlus = "+";
-    CHECK_FALSE(pu::parseNumericToken(barePlus, iVal));
-    CHECK_FALSE(pu::parseNumericToken(barePlus, dVal));
+    // Invalid leading '+' and integer overflow/partial tokens must fail without
+    // mutating out
+    SECTION("Invalid integer tokens fail without mutating out")
+    {
+      const auto [token, expectedFail] =
+        GENERATE(table<const char*, bool>({ { "+-5", true },
+                                            { "++5", true },
+                                            { "+ 5", true },
+                                            { "+", true },
+                                            { "1.5 2", true },
+                                            { "12abc", true },
+                                            { "999999999999999", true } }));
+      CAPTURE(token, expectedFail);
+      iVal = 123;
+      const char* cursor = token;
+      CHECK(pu::parseNumericToken(cursor, iVal) == !expectedFail);
+      CHECK(iVal == 123);
+    }
 
-    const char* floatForInt = "1.5 2";
-    CHECK_FALSE(pu::parseNumericToken(floatForInt, iVal));
-    CHECK(iVal == 123);
-    const char* trailingChars = "12abc";
-    CHECK_FALSE(pu::parseNumericToken(trailingChars, iVal));
-    CHECK(iVal == 123);
+    const char* barePlus = "+";
+    CHECK_FALSE(pu::parseNumericToken(barePlus, dVal));
     const char* negUnsigned = "-5";
     unsigned int uVal = 99U;
     CHECK_FALSE(pu::parseNumericToken(negUnsigned, uVal));
     CHECK(uVal == 99U);
-    const char* hugeInt = "999999999999999";
-    CHECK_FALSE(pu::parseNumericToken(hugeInt, iVal));
-    CHECK(iVal == 123);
     const char* hugeDouble = "1e500";
     dVal = 7.0;
     CHECK_FALSE(pu::parseNumericToken(hugeDouble, dVal));
     CHECK(dVal == 7.0);
 
     // Subnormal underflow flushes cleanly to signed 0.0 instead of failing
-    const char* tinyPos = "1e-400";
-    dVal = 7.0;
-    REQUIRE(pu::parseNumericToken(tinyPos, dVal));
-    CHECK(dVal == 0.0);
-    CHECK_FALSE(std::signbit(dVal));
-
-    const char* tinyNeg = "-1.25e-350";
-    dVal = 7.0;
-    REQUIRE(pu::parseNumericToken(tinyNeg, dVal));
-    CHECK(dVal == 0.0);
-    CHECK(std::signbit(dVal));
+    SECTION("Subnormal underflow flushes to signed zero")
+    {
+      const auto [token, expectNegative] = GENERATE(table<const char*, bool>(
+        { { "1e-400", false }, { "-1.25e-350", true } }));
+      CAPTURE(token, expectNegative);
+      const char* cursor = token;
+      dVal = 7.0;
+      REQUIRE(pu::parseNumericToken(cursor, dVal));
+      CHECK(dVal == 0.0);
+      CHECK(std::signbit(dVal) == expectNegative);
+    }
 
     const char* tinyFloat = "1e-50";
     float fVal = 3.0f;
@@ -128,19 +128,34 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
     CHECK(fVal == 0.0f);
 
     // Non-finite tokens (nan / inf) are rejected without mutating out
-    dVal = 5.5;
-    for (const char* badFloat :
-         { "nan", "-nan", "inf", "+inf", "-inf", "infinity", "0.0001e405" }) {
+    SECTION("Non-finite tokens are rejected without mutating out")
+    {
+      const char* badFloat = GENERATE(
+        "nan", "-nan", "inf", "+inf", "-inf", "infinity", "0.0001e405");
+      CAPTURE(badFloat);
+      dVal = 5.5;
       const char* cursor = badFloat;
       CHECK_FALSE(pu::parseNumericToken(cursor, dVal));
       CHECK(dVal == 5.5);
+    }
+
+    SECTION("Random integer round-trip through std::to_string and "
+            "parseNumericToken")
+    {
+      const int val = GENERATE(take(10, random(-1000000, 1000000)));
+      CAPTURE(val);
+      const std::string str = std::to_string(val);
+      const char* cursor = str.c_str();
+      int parsed = 0;
+      REQUIRE(pu::parseNumericToken(cursor, parsed));
+      CHECK(parsed == val);
     }
 
     // CsvTokenizer strict numeric parsing (rejects partial/wrapping tokens)
     const pu::CsvTokenizer strictTk("1.5 12abc -5 1e500 1e-400");
     REQUIRE(strictTk.getLength() == 5);
     CHECK_THROWS_AS(strictTk.get<int>(0), std::runtime_error);
-    CHECK(strictTk.get<double>(0) == Catch::Approx(1.5));
+    CHECK_THAT(strictTk.get<double>(0), Catch::Matchers::WithinRel(1.5, 1e-6));
     CHECK_THROWS_AS(strictTk.get<int>(1), std::runtime_error);
     CHECK_THROWS_AS(strictTk.get<unsigned int>(2), std::runtime_error);
     CHECK(strictTk.get<int>(2) == -5);
@@ -157,7 +172,7 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
     CHECK(svInt1 == 12);
     CHECK(pu::hasRemainingTokens(sv));
     REQUIRE(pu::parseNumericToken(sv, svDouble));
-    CHECK(svDouble == Catch::Approx(-0.25));
+    CHECK_THAT(svDouble, Catch::Matchers::WithinRel(-0.25, 1e-6));
     CHECK(pu::hasRemainingTokens(sv));
     REQUIRE(pu::parseNumericToken(sv, svInt2));
     CHECK(svInt2 == 42);
@@ -180,7 +195,6 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
 
 TEST_CASE("String utility functions work", "[utils][StringUtil]")
 {
-  std::cout << "Running test \"String utility functions work\"" << std::endl;
   REQUIRE(pu::to_string("test") == "test");
   REQUIRE(pu::isUpper("TEST"));
   REQUIRE_FALSE(pu::isUpper("TeST"));
@@ -194,13 +208,17 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   // REQUIRE(pu::lstrip("__test__", "_") == "test__");
   REQUIRE(pu::startsWith("test", "te"));
   REQUIRE_FALSE(pu::startsWith("test", "es"));
-  std::string testCommentString = "#  test  ";
-  REQUIRE(pu::trimLineOmitComment("  test  ") == "test  ");
-  REQUIRE(pu::trimLineOmitComment("  ITEM: TIMESTEP # comment\r\n") ==
-          "ITEM: TIMESTEP ");
-  REQUIRE(pu::trimLineOmitComment("  ITEM: TIMESTEP\r\n") == "ITEM: TIMESTEP");
-  REQUIRE(pu::trimLineOmitComment(testCommentString) == "");
-  REQUIRE(pu::trimLineOmitComment(testCommentString.c_str()) == "");
+  SECTION("trimLineOmitComment")
+  {
+    const auto [input, expected] = GENERATE(table<const char*, const char*>(
+      { { "  test  ", "test  " },
+        { "  ITEM: TIMESTEP # comment\r\n", "ITEM: TIMESTEP " },
+        { "  ITEM: TIMESTEP\r\n", "ITEM: TIMESTEP" },
+        { "#  test  ", "" } }));
+    CAPTURE(input, expected);
+    REQUIRE(pu::trimLineOmitComment(std::string(input)) == expected);
+    REQUIRE(pu::trimLineOmitComment(input) == expected);
+  }
   const std::string vecStr = pu::to_string(Eigen::Vector3d(1.0, 2.0, 3.0));
   CHECK(vecStr.find("1.0") != std::string::npos);
   CHECK(vecStr.find("2.0") != std::string::npos);

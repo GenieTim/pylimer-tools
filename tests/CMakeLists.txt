@@ -87,8 +87,10 @@ add_library(test_sources
         pylimer_tools_cpp/test_molecule.cpp
         pylimer_tools_cpp/test_neighbourlist.cpp
         pylimer_tools_cpp/test_normal_mode_analysis.cpp
+        pylimer_tools_cpp/test_normal_mode_analysis_benchmark.cpp
         pylimer_tools_cpp/test_output_supporting_simulation.cpp
         pylimer_tools_cpp/test_readers_writers.cpp
+        pylimer_tools_cpp/test_readers_writers_benchmark.cpp
         pylimer_tools_cpp/test_rouse_resistance.cpp
         pylimer_tools_cpp/test_topo.cpp
         pylimer_tools_cpp/test_universe.cpp
@@ -102,6 +104,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_string_utils.cpp
         pylimer_tools_cpp/test_graph_utils.cpp
         pylimer_tools_cpp/test_vector_utils.cpp
+        pylimer_tools_cpp/test_vector_utils_benchmark.cpp
         pylimer_tools_cpp/test_counter.cpp
 )
 
@@ -161,6 +164,7 @@ include(Catch)
 catch_discover_tests(pylimer_tests
         TEST_SPEC "~[long]"
         EXTRA_ARGS --skip-benchmarks
+        DISCOVERY_MODE PRE_TEST
 )
 
 # code coverage setup in the end

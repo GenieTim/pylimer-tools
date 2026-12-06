@@ -7,14 +7,17 @@
 #include "catch2/matchers/catch_matchers_container_properties.hpp"
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
-#include <random>
 #include <string>
+#include <tuple>
 extern "C"
 {
 #include <igraph/igraph.h>
@@ -330,95 +333,95 @@ TEST_CASE("All atom types are supported",
     };
 
   // Test each atom style
-  for (const auto& [atomStyle, properties] : atomPropertiesPerType) {
-    SECTION("Testing atom style: " + pu::getAtomStyleString(atomStyle))
-    {
-      pe::Universe universe = pe::Universe(10., 10., 10.);
+  const std::pair<const pu::AtomStyle, std::vector<std::string>> styleEntry =
+    GENERATE_COPY(from_range(atomPropertiesPerType));
+  const pu::AtomStyle atomStyle = styleEntry.first;
+  const std::vector<std::string>& properties = styleEntry.second;
+  const double baseDoubleVal = GENERATE(take(1, random(0.1, 10.0)));
+  const int baseIntVal = GENERATE(take(1, random(0, 5)));
+  CAPTURE(pu::getAtomStyleString(atomStyle), baseDoubleVal, baseIntVal);
 
-      // Add basic atoms
-      universe.addAtoms({ 1, 2, 3, 4, 5 },
-                        { 0, 1, 0, 2, 0 },
-                        { 1., 2., 3., 4., 5. },
-                        { 0., 0., 0., 0., 0. },
-                        { 0., 1., 2., 3., 4. },
-                        { 0, 0, 0, 1, 1 },
-                        { 0, 0, 0, 0, 0 },
-                        { 0, 0, 0, 0, 0 });
+  pe::Universe universe = pe::Universe(10., 10., 10.);
 
-      // Add bonds for testing
-      universe.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 }, { 1, 1, 1, 1 });
+  // Add basic atoms
+  universe.addAtoms({ 1, 2, 3, 4, 5 },
+                    { 0, 1, 0, 2, 0 },
+                    { 1., 2., 3., 4., 5. },
+                    { 0., 0., 0., 0., 0. },
+                    { 0., 1., 2., 3., 4. },
+                    { 0, 0, 0, 1, 1 },
+                    { 0, 0, 0, 0, 0 },
+                    { 0, 0, 0, 0, 0 });
 
-      // Add required properties for this atom style
-      std::random_device rd;
-      std::mt19937 gen(rd());
-      std::uniform_real_distribution<double> realDist(0.1, 10.0);
-      std::uniform_int_distribution<int> intDist(0, 5);
+  // Add bonds for testing
+  universe.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 }, { 1, 1, 1, 1 });
 
-      for (const std::string& property : properties) {
-        for (int atomId = 1; atomId <= 5; ++atomId) {
-          if (property.find("flag") != std::string::npos ||
-              property == "status" || property == "template_index" ||
-              property == "template_atom" || property == "etag") {
-            // Integer properties
-            int intVal = intDist(gen);
-            universe.setPropertyValue(atomId - 1, property.c_str(), intVal);
-            CHECK_THAT(universe.getAtom(atomId).getExtraData().at(property),
-                       Catch::Matchers::WithinAbs(intVal, 1e-9));
-          } else {
-            // Double properties
-            const double doubleVal = realDist(gen);
-            universe.setPropertyValue(atomId - 1, property.c_str(), doubleVal);
-            CHECK_THAT(universe.getAtom(atomId).getExtraData().at(property),
-                       Catch::Matchers::WithinRel(doubleVal, 1e-9));
-          }
-        }
+  // Add required properties for this atom style
+  size_t propIdx = 0;
+  for (const std::string& property : properties) {
+    for (int atomId = 1; atomId <= 5; ++atomId) {
+      if (property.find("flag") != std::string::npos || property == "status" ||
+          property == "template_index" || property == "template_atom" ||
+          property == "etag") {
+        // Integer properties
+        const int intVal =
+          (baseIntVal + atomId + static_cast<int>(propIdx)) % 6;
+        universe.setPropertyValue(atomId - 1, property.c_str(), intVal);
+        CHECK_THAT(universe.getAtom(atomId).getExtraData().at(property),
+                   Catch::Matchers::WithinAbs(intVal, 1e-9));
+      } else {
+        // Double properties
+        const double doubleVal = baseDoubleVal +
+                                 0.1 * static_cast<double>(atomId) +
+                                 0.01 * static_cast<double>(propIdx);
+        universe.setPropertyValue(atomId - 1, property.c_str(), doubleVal);
+        CHECK_THAT(universe.getAtom(atomId).getExtraData().at(property),
+                   Catch::Matchers::WithinRel(doubleVal, 1e-9));
       }
+    }
+    ++propIdx;
+  }
 
-      // Special handling for molecule-based atom styles
-      if (atomStyle == pu::AtomStyle::ANGLE ||
-          atomStyle == pu::AtomStyle::BOND ||
-          atomStyle == pu::AtomStyle::BPM_SPHERE ||
-          atomStyle == pu::AtomStyle::FULL ||
-          atomStyle == pu::AtomStyle::LINE ||
-          atomStyle == pu::AtomStyle::MOLECULAR ||
-          atomStyle == pu::AtomStyle::TEMPLATE ||
-          atomStyle == pu::AtomStyle::TRI) {
-        // These styles include molecule-ID which is handled separately
-        for (int atomId = 1; atomId <= 5; ++atomId) {
-          universe.setPropertyValue(atomId - 1, "molecule_id", atomId % 3);
-        }
-      }
-
-      // Write data file
-      pu::DataFileWriter writer = pu::DataFileWriter(universe);
-      writer.configAtomStyle(atomStyle);
-
-      std::string atomStyleString = pu::getAtomStyleString(atomStyle);
-      std::ranges::replace(atomStyleString, '/', '_');
-      std::string fileToWrite =
-        suspectedPath + "/tmp_data_file_" + atomStyleString + ".structure.out";
-
-      writer.writeToFile(fileToWrite);
-
-      // Read it back
-      pe::UniverseSequence seq = pe::UniverseSequence();
-      seq.setDataFileAtomStyle({ atomStyle });
-      seq.initializeFromDataSequence({ { fileToWrite } });
-
-      pe::Universe readUniverse = seq.atIndex(0);
-
-      // Verify properties were preserved
-      for (size_t i = 1; i <= 5; ++i) {
-        pe::Atom prevAtom = universe.getAtom(i);
-        pe::Atom readAtom = readUniverse.getAtom(i);
-
-        CHECK(prevAtom == readAtom);
-      }
-
-      // Clean up
-      std::filesystem::remove(fileToWrite);
+  // Special handling for molecule-based atom styles
+  if (atomStyle == pu::AtomStyle::ANGLE || atomStyle == pu::AtomStyle::BOND ||
+      atomStyle == pu::AtomStyle::BPM_SPHERE ||
+      atomStyle == pu::AtomStyle::FULL || atomStyle == pu::AtomStyle::LINE ||
+      atomStyle == pu::AtomStyle::MOLECULAR ||
+      atomStyle == pu::AtomStyle::TEMPLATE || atomStyle == pu::AtomStyle::TRI) {
+    // These styles include molecule-ID which is handled separately
+    for (int atomId = 1; atomId <= 5; ++atomId) {
+      universe.setPropertyValue(atomId - 1, "molecule_id", atomId % 3);
     }
   }
+
+  // Write data file
+  pu::DataFileWriter writer = pu::DataFileWriter(universe);
+  writer.configAtomStyle(atomStyle);
+
+  std::string atomStyleString = pu::getAtomStyleString(atomStyle);
+  std::ranges::replace(atomStyleString, '/', '_');
+  const std::string fileToWrite =
+    suspectedPath + "/tmp_data_file_" + atomStyleString + ".structure.out";
+
+  writer.writeToFile(fileToWrite);
+
+  // Read it back
+  pe::UniverseSequence seq = pe::UniverseSequence();
+  seq.setDataFileAtomStyle({ atomStyle });
+  seq.initializeFromDataSequence({ { fileToWrite } });
+
+  pe::Universe readUniverse = seq.atIndex(0);
+
+  // Verify properties were preserved
+  for (size_t i = 1; i <= 5; ++i) {
+    pe::Atom prevAtom = universe.getAtom(i);
+    pe::Atom readAtom = readUniverse.getAtom(i);
+
+    CHECK(prevAtom == readAtom);
+  }
+
+  // Clean up
+  std::filesystem::remove(fileToWrite);
 }
 
 TEST_CASE("Data-files can be written with velocities",
@@ -1065,24 +1068,6 @@ TEST_CASE("DumpFileParser handles boundary cases",
 
   SECTION("Truncated and closed-file error handling")
   {
-    TempFileGuard truncatedTimestep("pylimer_test_dump_trunc_ts.lammpstrj");
-    truncatedTimestep.writeBinary("ITEM: TIMESTEP\r\n");
-    pu::DumpFileParser p1(truncatedTimestep.path.string());
-    CHECK_THROWS_AS(p1.readTimeSteps(), std::runtime_error);
-
-    TempFileGuard truncatedBox("pylimer_test_dump_trunc_box.lammpstrj");
-    truncatedBox.writeBinary(
-      "ITEM: TIMESTEP\n0\nITEM: BOX BOUNDS pp pp pp\n0 1\n");
-    pu::DumpFileParser p2(truncatedBox.path.string());
-    CHECK_THROWS_AS(p2.readBoxes(), std::runtime_error);
-
-    TempFileGuard truncatedAtoms("pylimer_test_dump_trunc_atoms.lammpstrj");
-    truncatedAtoms.writeBinary("ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n2\n"
-                               "ITEM: BOX BOUNDS pp pp pp\n0 1\n0 1\n0 1\n"
-                               "ITEM: ATOMS id type x y z\n1 1 0.1 0.2 0.3\n");
-    pu::DumpFileParser p3(truncatedAtoms.path.string());
-    CHECK_THROWS_AS(p3.readAtoms(), std::runtime_error);
-
     pu::DumpFileParser pClosed;
     CHECK_THROWS_AS(pClosed.readGroupByIdx(0), std::runtime_error);
 
@@ -1093,13 +1078,41 @@ TEST_CASE("DumpFileParser handles boundary cases",
     CHECK(pEmpty.readTimeSteps().empty());
     CHECK_NOTHROW(pEmpty.read());
 
-    TempFileGuard malformedAtom("pylimer_test_dump_bad_atom.lammpstrj");
-    malformedAtom.writeBinary("ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n1\n"
-                              "ITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n0 10\n"
-                              "ITEM: ATOMS id type x y z ix iy iz\n"
-                              "1 1 0.5 0.5\n");
-    pu::DumpFileParser pBadAtom(malformedAtom.path.string());
-    CHECK_THROWS_AS(pBadAtom.readAtoms(), std::runtime_error);
+    SECTION("Truncated or malformed dump files throw std::runtime_error")
+    {
+      std::string filename;
+      std::string content;
+      int readMode = 0; // 0 = readTimeSteps, 1 = readBoxes, 2 = readAtoms
+      std::tie(filename, content, readMode) =
+        GENERATE(table<std::string, std::string, int>({
+          { "pylimer_test_dump_trunc_ts.lammpstrj", "ITEM: TIMESTEP\r\n", 0 },
+          { "pylimer_test_dump_trunc_box.lammpstrj",
+            "ITEM: TIMESTEP\n0\nITEM: BOX BOUNDS pp pp pp\n0 1\n",
+            1 },
+          { "pylimer_test_dump_trunc_atoms.lammpstrj",
+            "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n2\n"
+            "ITEM: BOX BOUNDS pp pp pp\n0 1\n0 1\n0 1\n"
+            "ITEM: ATOMS id type x y z\n1 1 0.1 0.2 0.3\n",
+            2 },
+          { "pylimer_test_dump_bad_atom.lammpstrj",
+            "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n1\n"
+            "ITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n0 10\n"
+            "ITEM: ATOMS id type x y z ix iy iz\n1 1 0.5 0.5\n",
+            2 },
+        }));
+      CAPTURE(filename, readMode);
+
+      TempFileGuard tmp(filename);
+      tmp.writeBinary(content);
+      pu::DumpFileParser parser(tmp.path.string());
+      if (readMode == 0) {
+        CHECK_THROWS_AS(parser.readTimeSteps(), std::runtime_error);
+      } else if (readMode == 1) {
+        CHECK_THROWS_AS(parser.readBoxes(), std::runtime_error);
+      } else {
+        CHECK_THROWS_AS(parser.readAtoms(), std::runtime_error);
+      }
+    }
   }
 
   SECTION("Scaled coordinates respect non-zero lower box bounds and 64-bit IDs")
@@ -1356,12 +1369,18 @@ TEST_CASE("DumpFileParser handles boundary cases",
     const pu::ReadDumpFileSections zeroRange = lazyParser.readDumpFileSections(
       pu::ReadableDumpFileSections::TIMESTEP, 1, 0);
     CHECK(zeroRange.timesteps.empty());
-    CHECK_THROWS_AS(lazyParser.readDumpFileSections(
-                      pu::ReadableDumpFileSections::TIMESTEP, 3, 1),
-                    std::invalid_argument);
-    CHECK_THROWS_AS(lazyParser.readDumpFileSections(
-                      pu::ReadableDumpFileSections::TIMESTEP, 2, 2),
-                    std::invalid_argument);
+    SECTION("Invalid frame ranges throw")
+    {
+      size_t startIdx = 0;
+      size_t count = 0;
+      std::tie(startIdx, count) =
+        GENERATE(table<size_t, size_t>({ { 3, 1 }, { 2, 2 } }));
+      CAPTURE(startIdx, count);
+      CHECK_THROWS_AS(
+        lazyParser.readDumpFileSections(
+          pu::ReadableDumpFileSections::TIMESTEP, startIdx, count),
+        std::invalid_argument);
+    }
 
     // Move construction, move assignment, copy construction, copy assignment
     pu::DumpFileParser movedConstructed(std::move(lazyParser));
@@ -1512,29 +1531,29 @@ TEST_CASE("DataFileParser handles boundary cases",
 
   SECTION("Malformed and truncated data files throw descriptive errors")
   {
-    TempFileGuard badMass("pylimer_test_data_bad_mass.out");
-    badMass.writeBinary("Header\n1 atoms\n1 atom types\n"
-                        "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-                        "Masses\n\n1 1.0 2.0\n\nAtoms\n\n1 1 1 0 0 0 0 0 0\n");
-    pu::DataFileParser p1;
-    CHECK_THROWS_AS(p1.read(badMass.path.string()), std::runtime_error);
+    std::string filename;
+    std::string content;
+    std::tie(filename, content) = GENERATE(table<std::string, std::string>({
+      { "pylimer_test_data_bad_mass.out",
+        "Header\n1 atoms\n1 atom types\n"
+        "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+        "Masses\n\n1 1.0 2.0\n\nAtoms\n\n1 1 1 0 0 0 0 0 0\n" },
+      { "pylimer_test_data_trunc_atoms.out",
+        "Header\n2 atoms\n1 atom types\n"
+        "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+        "Masses\n\n1 1.0\n\nAtoms # atomic\n\n1 1 0 0 0 0 0 0\n" },
+      { "pylimer_test_data_trunc_bonds.out",
+        "Header\n2 atoms\n2 bonds\n1 atom types\n1 bond types\n"
+        "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+        "Masses\n\n1 1.0\n\nAtoms # atomic\n\n"
+        "1 1 0 0 0 0 0 0\n2 1 0 0 0 0 0 0\n\nBonds\n\n1 1 1 2\n" },
+    }));
+    CAPTURE(filename);
 
-    TempFileGuard truncAtoms("pylimer_test_data_trunc_atoms.out");
-    truncAtoms.writeBinary(
-      "Header\n2 atoms\n1 atom types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Masses\n\n1 1.0\n\nAtoms # atomic\n\n1 1 0 0 0 0 0 0\n");
-    pu::DataFileParser p2;
-    CHECK_THROWS_AS(p2.read(truncAtoms.path.string()), std::runtime_error);
-
-    TempFileGuard truncBonds("pylimer_test_data_trunc_bonds.out");
-    truncBonds.writeBinary(
-      "Header\n2 atoms\n2 bonds\n1 atom types\n1 bond types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Masses\n\n1 1.0\n\nAtoms # atomic\n\n"
-      "1 1 0 0 0 0 0 0\n2 1 0 0 0 0 0 0\n\nBonds\n\n1 1 1 2\n");
-    pu::DataFileParser p3;
-    CHECK_THROWS_AS(p3.read(truncBonds.path.string()), std::runtime_error);
+    TempFileGuard tmp(filename);
+    tmp.writeBinary(content);
+    pu::DataFileParser p;
+    CHECK_THROWS_AS(p.read(tmp.path.string()), std::runtime_error);
   }
 
   SECTION("Auto-detected Atoms # style, optional Masses, section order, and "
@@ -1631,40 +1650,43 @@ TEST_CASE("DataFileParser handles boundary cases",
     CHECK(parser.getAtomNz() == std::vector<int>{ 2, 0 });
 
     // 2. Deduplication of overlapping fields: dipole + full vs full + dipole
-    TempFileGuard dipoleFullTmp("pylimer_test_hybrid_dipole_full.out");
-    dipoleFullTmp.writeBinary("Hybrid dipole full\n"
-                              "1 atoms\n"
-                              "1 atom types\n"
-                              "0 10 xlo xhi\n0 10 ylo yhi\n0 10 zlo zhi\n\n"
-                              "Atoms # hybrid dipole full\n\n"
-                              "10 2 0.1 0.2 0.3 -0.75 1.1 2.2 3.3 99\n");
-    parser.read(dipoleFullTmp.path.string());
-    REQUIRE(parser.getNrOfAtoms() == 1);
-    CHECK(parser.getAtomIds() == std::vector<long int>{ 10 });
-    CHECK(parser.getAtomTypes() == std::vector<int>{ 2 });
-    CHECK(parser.getMoleculeIds() == std::vector<int>{ 99 });
-    CHECK(parser.getAdditionalAtomData().at("charge") ==
-          std::vector<double>{ -0.75 });
-    CHECK(parser.getAdditionalAtomData().at("mux") ==
-          std::vector<double>{ 1.1 });
-    CHECK(parser.getAdditionalAtomData().at("muy") ==
-          std::vector<double>{ 2.2 });
-    CHECK(parser.getAdditionalAtomData().at("muz") ==
-          std::vector<double>{ 3.3 });
+    SECTION("Deduplication of overlapping fields: dipole + full vs full + "
+            "dipole")
+    {
+      std::string filename;
+      std::string styleLine;
+      std::string atomLine;
+      std::tie(filename, styleLine, atomLine) =
+        GENERATE(table<std::string, std::string, std::string>({
+          { "pylimer_test_hybrid_dipole_full.out",
+            "Atoms # hybrid dipole full\n\n",
+            "10 2 0.1 0.2 0.3 -0.75 1.1 2.2 3.3 99\n" },
+          { "pylimer_test_hybrid_full_dipole.out",
+            "Atoms # hybrid full dipole\n\n",
+            "10 2 0.1 0.2 0.3 99 -0.75 1.1 2.2 3.3\n" },
+        }));
+      CAPTURE(filename);
 
-    TempFileGuard fullDipoleTmp("pylimer_test_hybrid_full_dipole.out");
-    fullDipoleTmp.writeBinary("Hybrid full dipole\n"
-                              "1 atoms\n"
-                              "1 atom types\n"
-                              "0 10 xlo xhi\n0 10 ylo yhi\n0 10 zlo zhi\n\n"
-                              "Atoms # hybrid full dipole\n\n"
-                              "10 2 0.1 0.2 0.3 99 -0.75 1.1 2.2 3.3\n");
-    parser.read(fullDipoleTmp.path.string());
-    CHECK(parser.getMoleculeIds() == std::vector<int>{ 99 });
-    CHECK(parser.getAdditionalAtomData().at("charge") ==
-          std::vector<double>{ -0.75 });
-    CHECK(parser.getAdditionalAtomData().at("mux") ==
-          std::vector<double>{ 1.1 });
+      TempFileGuard tmp(filename);
+      tmp.writeBinary("Hybrid dipole/full\n"
+                      "1 atoms\n"
+                      "1 atom types\n"
+                      "0 10 xlo xhi\n0 10 ylo yhi\n0 10 zlo zhi\n\n" +
+                      styleLine + atomLine);
+      parser.read(tmp.path.string());
+      REQUIRE(parser.getNrOfAtoms() == 1);
+      CHECK(parser.getAtomIds() == std::vector<long int>{ 10 });
+      CHECK(parser.getAtomTypes() == std::vector<int>{ 2 });
+      CHECK(parser.getMoleculeIds() == std::vector<int>{ 99 });
+      CHECK(parser.getAdditionalAtomData().at("charge") ==
+            std::vector<double>{ -0.75 });
+      CHECK(parser.getAdditionalAtomData().at("mux") ==
+            std::vector<double>{ 1.1 });
+      CHECK(parser.getAdditionalAtomData().at("muy") ==
+            std::vector<double>{ 2.2 });
+      CHECK(parser.getAdditionalAtomData().at("muz") ==
+            std::vector<double>{ 3.3 });
+    }
 
     // 3. 4 sub-styles (more than 2!), deduplicating charge, with Velocities
     TempFileGuard multiHybridTmp("pylimer_test_hybrid_4styles.out");
@@ -1937,79 +1959,64 @@ TEST_CASE("DataFileParser handles boundary cases",
                                 0),
                     std::invalid_argument);
 
-    // 3. Missing Bonds, Angles, Dihedrals sections when header declares > 0
-    TempFileGuard missingBondsTmp("pylimer_test_missing_bonds.out");
-    missingBondsTmp.writeBinary("Missing bonds section\n"
-                                "2 atoms\n1 bonds\n1 atom types\n1 bond types\n"
-                                "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-                                "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n");
-    CHECK_THROWS_AS(parser.read(missingBondsTmp.path.string()),
-                    std::runtime_error);
+    // 3 & 4. Missing sections when header declares > 0, and trailing extra
+    // tokens on Bonds, Angles, Dihedrals, Velocities, bounds
+    SECTION("Missing sections and trailing tokens throw std::runtime_error")
+    {
+      std::string filename;
+      std::string content;
+      std::tie(filename, content) = GENERATE(table<std::string, std::string>({
+        { "pylimer_test_missing_bonds.out",
+          "Missing bonds section\n"
+          "2 atoms\n1 bonds\n1 atom types\n1 bond types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n" },
+        { "pylimer_test_missing_angles.out",
+          "Missing angles section\n"
+          "3 atoms\n1 angles\n1 atom types\n1 angle types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n" },
+        { "pylimer_test_missing_dihedrals.out",
+          "Missing dihedrals section\n"
+          "4 atoms\n1 dihedrals\n1 atom types\n1 dihedral types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n4 1 0 0 0\n" },
+        { "pylimer_test_extra_bond_tok.out",
+          "Extra token on bond\n"
+          "2 atoms\n1 bonds\n1 atom types\n1 bond types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n\n"
+          "Bonds\n\n1 1 1 2 99\n" },
+        { "pylimer_test_extra_angle_tok.out",
+          "Extra token on angle\n"
+          "3 atoms\n1 angles\n1 atom types\n1 angle types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n\n"
+          "Angles\n\n1 1 1 2 3 99\n" },
+        { "pylimer_test_extra_dihedral_tok.out",
+          "Extra token on dihedral\n"
+          "4 atoms\n1 dihedrals\n1 atom types\n1 dihedral types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n4 1 0 0 0\n\n"
+          "Dihedrals\n\n1 1 1 2 3 4 99\n" },
+        { "pylimer_test_extra_vel_tok.out",
+          "Extra token on velocity\n"
+          "1 atoms\n1 atom types\n"
+          "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n\n"
+          "Velocities\n\n1 0.1 0.2 0.3 0.4\n" },
+        { "pylimer_test_extra_bounds_tok.out",
+          "Extra token on bounds\n"
+          "1 atoms\n1 atom types\n"
+          "0 1 2 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
+          "Atoms # atomic\n\n1 1 0 0 0\n" },
+      }));
+      CAPTURE(filename);
 
-    TempFileGuard missingAnglesTmp("pylimer_test_missing_angles.out");
-    missingAnglesTmp.writeBinary(
-      "Missing angles section\n"
-      "3 atoms\n1 angles\n1 atom types\n1 angle types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n");
-    CHECK_THROWS_AS(parser.read(missingAnglesTmp.path.string()),
-                    std::runtime_error);
-
-    TempFileGuard missingDihedralsTmp("pylimer_test_missing_dihedrals.out");
-    missingDihedralsTmp.writeBinary(
-      "Missing dihedrals section\n"
-      "4 atoms\n1 dihedrals\n1 atom types\n1 dihedral types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n4 1 0 0 0\n");
-    CHECK_THROWS_AS(parser.read(missingDihedralsTmp.path.string()),
-                    std::runtime_error);
-
-    // 4. Trailing extra tokens on Bonds, Angles, Dihedrals, Velocities, bounds
-    TempFileGuard extraBondTokTmp("pylimer_test_extra_bond_tok.out");
-    extraBondTokTmp.writeBinary("Extra token on bond\n"
-                                "2 atoms\n1 bonds\n1 atom types\n1 bond types\n"
-                                "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-                                "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n\n"
-                                "Bonds\n\n1 1 1 2 99\n");
-    CHECK_THROWS_AS(parser.read(extraBondTokTmp.path.string()),
-                    std::runtime_error);
-
-    TempFileGuard extraAngleTokTmp("pylimer_test_extra_angle_tok.out");
-    extraAngleTokTmp.writeBinary(
-      "Extra token on angle\n"
-      "3 atoms\n1 angles\n1 atom types\n1 angle types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n\n"
-      "Angles\n\n1 1 1 2 3 99\n");
-    CHECK_THROWS_AS(parser.read(extraAngleTokTmp.path.string()),
-                    std::runtime_error);
-
-    TempFileGuard extraDihedralTokTmp("pylimer_test_extra_dihedral_tok.out");
-    extraDihedralTokTmp.writeBinary(
-      "Extra token on dihedral\n"
-      "4 atoms\n1 dihedrals\n1 atom types\n1 dihedral types\n"
-      "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-      "Atoms # atomic\n\n1 1 0 0 0\n2 1 0 0 0\n3 1 0 0 0\n4 1 0 0 0\n\n"
-      "Dihedrals\n\n1 1 1 2 3 4 99\n");
-    CHECK_THROWS_AS(parser.read(extraDihedralTokTmp.path.string()),
-                    std::runtime_error);
-
-    TempFileGuard extraVelTokTmp("pylimer_test_extra_vel_tok.out");
-    extraVelTokTmp.writeBinary("Extra token on velocity\n"
-                               "1 atoms\n1 atom types\n"
-                               "0 1 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-                               "Atoms # atomic\n\n1 1 0 0 0\n\n"
-                               "Velocities\n\n1 0.1 0.2 0.3 0.4\n");
-    CHECK_THROWS_AS(parser.read(extraVelTokTmp.path.string()),
-                    std::runtime_error);
-
-    TempFileGuard extraBoundsTokTmp("pylimer_test_extra_bounds_tok.out");
-    extraBoundsTokTmp.writeBinary("Extra token on bounds\n"
-                                  "1 atoms\n1 atom types\n"
-                                  "0 1 2 xlo xhi\n0 1 ylo yhi\n0 1 zlo zhi\n\n"
-                                  "Atoms # atomic\n\n1 1 0 0 0\n");
-    CHECK_THROWS_AS(parser.read(extraBoundsTokTmp.path.string()),
-                    std::runtime_error);
+      TempFileGuard tmp(filename);
+      tmp.writeBinary(content);
+      CHECK_THROWS_AS(parser.read(tmp.path.string()), std::runtime_error);
+    }
 
     // 5. Triclinic xy xz yz headers
     TempFileGuard zeroTiltTmp("pylimer_test_triclinic_zero.out");
@@ -2036,36 +2043,49 @@ TEST_CASE("DataFileParser handles boundary cases",
           pe::Box(0.0, 5.0, 0.0, 5.0, 0.0, 5.0, 0.5, -0.25, 0.75));
 
     // DataFileWriter -> DataFileParser triclinic round-trip with moveIntoBox
-    pe::Universe triUniverse(
-      pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 2.5, -1.5, 1.0));
-    triUniverse.addAtoms({ 1, 2 },
-                         { 1, 2 },
-                         { 1.0, 14.0 },
-                         { 2.0, 13.0 },
-                         { 3.0, 12.0 },
-                         { 0, 1 },
-                         { 0, -1 },
-                         { 0, 0 });
-    triUniverse.addBonds({ 1 }, { 2 });
-    TempFileGuard triWriteTmp("pylimer_test_triclinic_writer_rt.structure.out");
-    pu::DataFileWriter triWriter(triUniverse);
-    triWriter.configAtomStyle(pu::AtomStyle::ANGLE);
-    triWriter.configMoveIntoBox(true);
-    triWriter.writeToFile(triWriteTmp.path.string());
-    pe::UniverseSequence triSeq;
-    triSeq.initializeFromDataSequence({ { triWriteTmp.path.string() } });
-    const pe::Universe triRead = triSeq.atIndex(0);
-    CHECK(triRead.getBox() == triUniverse.getBox());
-    CHECK(triRead.getAtom(1)
-            .getUnwrappedCoordinates(triRead.getBox())
-            .isApprox(triUniverse.getAtom(1).getUnwrappedCoordinates(
-                        triUniverse.getBox()),
-                      1e-9));
-    CHECK(triRead.getAtom(2)
-            .getUnwrappedCoordinates(triRead.getBox())
-            .isApprox(triUniverse.getAtom(2).getUnwrappedCoordinates(
-                        triUniverse.getBox()),
-                      1e-9));
+    SECTION("DataFileWriter -> DataFileParser triclinic round-trip")
+    {
+      const double tilt = GENERATE(take(3, random(-3.0, 3.0)));
+      CAPTURE(tilt);
+      pe::Universe triUniverse(pe::Box(
+        0.0, 10.0, 0.0, 10.0, 0.0, 10.0, tilt, -0.5 * tilt, 0.25 * tilt));
+      triUniverse.addAtoms({ 1, 2 },
+                           { 1, 2 },
+                           { 1.0, 14.0 },
+                           { 2.0, 13.0 },
+                           { 3.0, 12.0 },
+                           { 0, 1 },
+                           { 0, -1 },
+                           { 0, 0 });
+      triUniverse.addBonds({ 1 }, { 2 });
+      TempFileGuard triWriteTmp(
+        "pylimer_test_triclinic_writer_rt.structure.out");
+      pu::DataFileWriter triWriter(triUniverse);
+      triWriter.configAtomStyle(pu::AtomStyle::ANGLE);
+      triWriter.configMoveIntoBox(true);
+      triWriter.writeToFile(triWriteTmp.path.string());
+      pe::UniverseSequence triSeq;
+      triSeq.initializeFromDataSequence({ { triWriteTmp.path.string() } });
+      const pe::Universe triRead = triSeq.atIndex(0);
+      CHECK(triRead.getBox().getCellMatrix().isApprox(
+        triUniverse.getBox().getCellMatrix(), 1e-9));
+      CHECK(triRead.getBox().getLowX() ==
+            Catch::Approx(triUniverse.getBox().getLowX()));
+      CHECK(triRead.getBox().getLowY() ==
+            Catch::Approx(triUniverse.getBox().getLowY()));
+      CHECK(triRead.getBox().getLowZ() ==
+            Catch::Approx(triUniverse.getBox().getLowZ()));
+      CHECK(triRead.getAtom(1)
+              .getUnwrappedCoordinates(triRead.getBox())
+              .isApprox(triUniverse.getAtom(1).getUnwrappedCoordinates(
+                          triUniverse.getBox()),
+                        1e-9));
+      CHECK(triRead.getAtom(2)
+              .getUnwrappedCoordinates(triRead.getBox())
+              .isApprox(triUniverse.getAtom(2).getUnwrappedCoordinates(
+                          triUniverse.getBox()),
+                        1e-9));
+    }
 
     // 6. Inverted box bounds rejected
     TempFileGuard invertedBoundsTmp("pylimer_test_inverted_bounds.out");
@@ -2247,123 +2267,4 @@ TEST_CASE("DataFileParser handles boundary cases",
       seq.computeDistanceAutocorrelationFromToAtoms({ 1 }, { 2 }, 2, false);
     CHECK(acf.at(10) == Catch::Approx(2.0));
   }
-}
-
-TEST_CASE("IO readers benchmark", "[benchmark][io_benchmark][.benchmark]")
-{
-  const size_t nDataAtoms = 50000;
-  TempFileGuard dataTmp("pylimer_bench_data.out");
-  {
-    std::string buf;
-    buf.reserve(nDataAtoms * 120);
-    buf += "LAMMPS data file\n\n";
-    buf += std::to_string(nDataAtoms) + " atoms\n";
-    buf += std::to_string(nDataAtoms - 1) + " bonds\n";
-    buf += "1 atom types\n1 bond types\n";
-    buf += "0.0 100.0 xlo xhi\n0.0 100.0 ylo yhi\n0.0 100.0 zlo zhi\n\n";
-    buf += "Masses\n\n1 1.0\n\nAtoms # full\n\n";
-    for (size_t i = 1; i <= nDataAtoms; ++i) {
-      buf += std::to_string(i) + " 1 1 0.1 1.25 2.5 3.75 0 0 0\n";
-    }
-    buf += "\nBonds\n\n";
-    for (size_t i = 1; i < nDataAtoms; ++i) {
-      buf += std::to_string(i) + " 1 " + std::to_string(i) + " " +
-             std::to_string(i + 1) + "\n";
-    }
-    buf += "\nVelocities\n\n";
-    for (size_t i = 1; i <= nDataAtoms; ++i) {
-      buf += std::to_string(i) + " 0.01 -0.02 0.03\n";
-    }
-    dataTmp.writeBinary(buf);
-  }
-
-  const size_t nFrames = 5;
-  const size_t nDumpAtoms = 20000;
-  TempFileGuard dumpStdTmp("pylimer_bench_dump_std.lammpstrj");
-  TempFileGuard dumpExtraTmp("pylimer_bench_dump_extra.lammpstrj");
-  {
-    std::string bufStd;
-    std::string bufExtra;
-    bufStd.reserve(nFrames * nDumpAtoms * 45);
-    bufExtra.reserve(nFrames * nDumpAtoms * 50);
-    for (size_t f = 0; f < nFrames; ++f) {
-      const std::string hdr = "ITEM: TIMESTEP\n" + std::to_string(f * 1000) +
-                              "\nITEM: NUMBER OF ATOMS\n" +
-                              std::to_string(nDumpAtoms) +
-                              "\nITEM: BOX BOUNDS pp pp pp\n"
-                              "0.0 100.0\n0.0 100.0\n0.0 100.0\n";
-      bufStd += hdr + "ITEM: ATOMS id type x y z ix iy iz\n";
-      bufExtra += hdr + "ITEM: ATOMS id type xu yu zu vx vy vz\n";
-      for (size_t i = 1; i <= nDumpAtoms; ++i) {
-        bufStd += std::to_string(i) + " 1 1.25 2.5 3.75 0 1 -1\n";
-        bufExtra += std::to_string(i) + " 1 1.25 2.5 3.75 0.1 -0.2 0.3\n";
-      }
-    }
-    dumpStdTmp.writeBinary(bufStd);
-    dumpExtraTmp.writeBinary(bufExtra);
-  }
-
-  TempFileGuard dumpSingleTmp("pylimer_bench_dump_single.lammpstrj");
-  {
-    std::string bufSingle;
-    bufSingle.reserve(nDumpAtoms * 45);
-    bufSingle += "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n" +
-                 std::to_string(nDumpAtoms) +
-                 "\nITEM: BOX BOUNDS pp pp pp\n"
-                 "0.0 100.0\n0.0 100.0\n0.0 100.0\n"
-                 "ITEM: ATOMS id type x y z ix iy iz\n";
-    for (size_t i = 1; i <= nDumpAtoms; ++i) {
-      bufSingle += std::to_string(i) + " 1 1.25 2.5 3.75 0 1 -1\n";
-    }
-    dumpSingleTmp.writeBinary(bufSingle);
-  }
-
-  const size_t nAveRows = 20000;
-  TempFileGuard aveTmp("pylimer_bench_ave.txt");
-  {
-    std::string bufAve;
-    bufAve.reserve(nAveRows * 45);
-    bufAve += "# Time-averaged data\n# TimeStep c1 c2 c3 c4 c5\n";
-    for (size_t i = 0; i < nAveRows; ++i) {
-      bufAve += std::to_string(i * 10) + " 1.1 2.2 3.3 4.4 5.5\n";
-    }
-    aveTmp.writeBinary(bufAve);
-  }
-
-  BENCHMARK("DataFileParser::read (50k atoms full + bonds + velocities)")
-  {
-    pu::DataFileParser p;
-    p.read(dataTmp.path.string(), pu::AtomStyle::FULL);
-    return p.getNrOfAtoms();
-  };
-
-  BENCHMARK("DumpFileParser::readAtoms (5x20k standard format)")
-  {
-    pu::DumpFileParser p(dumpStdTmp.path.string());
-    return p.readAtoms().size();
-  };
-
-  BENCHMARK("DumpFileParser::readDumpFileSections (5x20k extra cols)")
-  {
-    pu::DumpFileParser p(dumpExtraTmp.path.string());
-    return p
-      .readDumpFileSections(pu::ReadableDumpFileSections::TIMESTEP |
-                            pu::ReadableDumpFileSections::BOX |
-                            pu::ReadableDumpFileSections::ATOM |
-                            pu::ReadableDumpFileSections::EXTRA_ATOM)
-      .atoms.size();
-  };
-
-  BENCHMARK("DumpFileParser::read + getValuesForAt (20k atoms)")
-  {
-    pu::DumpFileParser p(dumpSingleTmp.path.string());
-    p.read();
-    return p.getValuesForAt<double>(0, "ATOMS", "x").size();
-  };
-
-  BENCHMARK("AveFileReader::getData (20k rows x 6 cols)")
-  {
-    pu::AveFileReader r(aveTmp.path.string());
-    return r.getData()[0].size();
-  };
 }

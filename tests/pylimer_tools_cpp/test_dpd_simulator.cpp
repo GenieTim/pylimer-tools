@@ -3,6 +3,9 @@
 #include "../../src/pylimer_tools_cpp/sim/DPDSimulator.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <cstdio>
@@ -553,22 +556,21 @@ TEST_CASE("DPD can deform box", "[analysis][DPDSimulator][long]")
 
     CHECK(secondBox.getVolume() == Catch::Approx(simulator.getVolume()));
 
-    SECTION("Deform slowly")
-    {
+    const bool immediateDeform = GENERATE(false, true);
+    CAPTURE(immediateDeform);
+
+    if (immediateDeform) {
+      simulator.deformBoxImmediately(secondBox);
+
+      REQUIRE_NOTHROW(simulator.runSimulation(200));
+      REQUIRE_NOTHROW(simulator.validateState());
+    } else {
       simulator.configBoxDeformation(secondBox);
 
       REQUIRE_NOTHROW(simulator.runSimulation(200));
       REQUIRE_NOTHROW(simulator.validateState());
 
       REQUIRE_NOTHROW(simulator.runSimulation(50));
-      REQUIRE_NOTHROW(simulator.validateState());
-    }
-
-    SECTION("Deform immediately")
-    {
-      simulator.deformBoxImmediately(secondBox);
-
-      REQUIRE_NOTHROW(simulator.runSimulation(200));
       REQUIRE_NOTHROW(simulator.validateState());
     }
   }
@@ -823,10 +825,11 @@ TEST_CASE("DPD Simulator can be serialized",
   const std::string suspectedPath = std::string(PYLIMER_TEST_FIXTURES_DIR);
   REQUIRE(std::filesystem::exists(suspectedPath));
 
-  for (std::string inputFile :
-       { // suspectedPath +
-         // "/structure/melt_213_a_47_106_xlinks_v_1.structure.out",
-         suspectedPath + "/structure/network_100_a_46.structure.out" }) {
+  const std::string inputFile = GENERATE_COPY(values<std::string>(
+    { // suspectedPath +
+      // "/structure/melt_213_a_47_106_xlinks_v_1.structure.out",
+      suspectedPath + "/structure/network_100_a_46.structure.out" }));
+  {
     INFO("Using structure file " << inputFile);
     REQUIRE(std::filesystem::exists(inputFile));
     pe::UniverseSequence universeSequence = pe::UniverseSequence();
@@ -1341,37 +1344,39 @@ TEST_CASE("DPD Simulator slip-spring MC physics and edge cases",
     // Compare tracked-offset PBC (default false) vs minimum-image PBC (true)
     // across both 2-end and 1-end shifts and relocations with identical RNG
     // seeds
-    for (const bool oneAtATime : { false, true }) {
-      pcd::DPDSimulator simTracked(u, 2, 9, false, "pbc_mc_seed", false);
-      pcd::DPDSimulator simMic(u, 2, 9, false, "pbc_mc_seed", true);
-      CHECK_FALSE(simTracked.assumesBoxLargeEnough());
-      CHECK(simMic.assumesBoxLargeEnough());
+    const bool oneAtATime = GENERATE(false, true);
+    const double slTemp = GENERATE(1.0, 1.5);
+    CAPTURE(oneAtATime, slTemp);
 
-      simTracked.configSlipspringLowCutoff(0.3);
-      simTracked.configSlipspringHighCutoff(2.5);
-      simTracked.configShiftOneAtATime(oneAtATime);
-      simMic.configSlipspringLowCutoff(0.3);
-      simMic.configSlipspringHighCutoff(2.5);
-      simMic.configShiftOneAtATime(oneAtATime);
+    pcd::DPDSimulator simTracked(u, 2, 9, false, "pbc_mc_seed", false);
+    pcd::DPDSimulator simMic(u, 2, 9, false, "pbc_mc_seed", true);
+    CHECK_FALSE(simTracked.assumesBoxLargeEnough());
+    CHECK(simMic.assumesBoxLargeEnough());
 
-      REQUIRE(simTracked.getBondLengths().isApprox(simMic.getBondLengths()));
+    simTracked.configSlipspringLowCutoff(0.3);
+    simTracked.configSlipspringHighCutoff(2.5);
+    simTracked.configShiftOneAtATime(oneAtATime);
+    simMic.configSlipspringLowCutoff(0.3);
+    simMic.configSlipspringHighCutoff(2.5);
+    simMic.configShiftOneAtATime(oneAtATime);
 
-      for (int step = 0; step < 40; ++step) {
-        const int sTracked = simTracked.shiftSlipSprings(1.5);
-        const int sMic = simMic.shiftSlipSprings(1.5);
-        CHECK(sTracked == sMic);
-        REQUIRE_NOTHROW(simTracked.validateState());
-        REQUIRE(
-          simTracked.getBondLengths().isApprox(simMic.getBondLengths(), 1e-10));
-        CHECK(simTracked.getBondLengths().maxCoeff() < 5.0);
+    REQUIRE(simTracked.getBondLengths().isApprox(simMic.getBondLengths()));
 
-        const int rTracked = simTracked.relocateSlipSprings(1.5);
-        const int rMic = simMic.relocateSlipSprings(1.5);
-        CHECK(rTracked == rMic);
-        REQUIRE_NOTHROW(simTracked.validateState());
-        REQUIRE(
-          simTracked.getBondLengths().isApprox(simMic.getBondLengths(), 1e-10));
-      }
+    for (int step = 0; step < 40; ++step) {
+      const int sTracked = simTracked.shiftSlipSprings(slTemp);
+      const int sMic = simMic.shiftSlipSprings(slTemp);
+      CHECK(sTracked == sMic);
+      REQUIRE_NOTHROW(simTracked.validateState());
+      REQUIRE(
+        simTracked.getBondLengths().isApprox(simMic.getBondLengths(), 1e-10));
+      CHECK(simTracked.getBondLengths().maxCoeff() < 5.0);
+
+      const int rTracked = simTracked.relocateSlipSprings(slTemp);
+      const int rMic = simMic.relocateSlipSprings(slTemp);
+      CHECK(rTracked == rMic);
+      REQUIRE_NOTHROW(simTracked.validateState());
+      REQUIRE(
+        simTracked.getBondLengths().isApprox(simMic.getBondLengths(), 1e-10));
     }
 
     // Intra-chain PBC-crossing slip-spring where 2-end shift can swap A <-> B
@@ -1456,10 +1461,13 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
 {
   SECTION("computeForces uses cutoff in DPD weight function")
   {
+    const double r = GENERATE(1.5, take(5, random(0.1, 1.9)), 2.0, 2.5);
+    CAPTURE(r);
+
     pe::Universe u(10.0, 10.0, 10.0);
     u.addAtoms({ 1, 2 },
                { 1, 1 },
-               { 1.0, 2.5 },
+               { 1.0, 1.0 + r },
                { 1.0, 1.0 },
                { 1.0, 1.0 },
                { 0, 0 },
@@ -1476,17 +1484,20 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
       pcd::DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>
       timer;
 
+    const double cutoff = 2.0;
     const double pressure = sim.computeForces(forces,
                                               stress,
                                               sim.getCoordinates(),
                                               sim.getVelocities(),
                                               timer,
                                               0.06,
-                                              2.0);
-    // r = 1.5, cutoff = 2.0 => w = 1 - 1.5 / 2.0 = 0.25 => F = 25 * 0.25 = 6.25
-    CHECK(forces[0] == Catch::Approx(-6.25));
-    CHECK(forces[3] == Catch::Approx(6.25));
-    CHECK(pressure == Catch::Approx(6.25 * 1.5 / (3.0 * 1000.0)));
+                                              cutoff);
+    // w = max(0, 1 - r / cutoff) => F = 25 * w
+    const double expectedForce =
+      (r < cutoff) ? (25.0 * (1.0 - r / cutoff)) : 0.0;
+    CHECK(forces[0] == Catch::Approx(-expectedForce));
+    CHECK(forces[3] == Catch::Approx(expectedForce));
+    CHECK(pressure == Catch::Approx(expectedForce * r / (3.0 * 1000.0)));
     CHECK_THROWS_AS(sim.computeForces(forces,
                                       stress,
                                       sim.getCoordinates(),
@@ -1495,6 +1506,28 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
                                       0.06,
                                       0.0),
                     std::invalid_argument);
+  }
+
+  SECTION("getTargetKbT matches sigma^2 / (2 * gamma)")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 2.0 },
+               { 1.0, 1.0 },
+               { 1.0, 1.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "kbt_test_seed");
+
+    const double sigma = GENERATE(take(5, random(0.5, 5.0)));
+    const double gamma = GENERATE(take(5, random(0.5, 5.0)));
+    CAPTURE(sigma, gamma);
+
+    sim.configSigma(sigma);
+    sim.configGamma(gamma);
+    CHECK(sim.getTargetKbT() == Catch::Approx((sigma * sigma) / (2.0 * gamma)));
   }
 
   SECTION("OpenMP random RNG seeding uniqueness and serialization")
@@ -1679,16 +1712,23 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
   SECTION(
     "getUniverse exports wrapped coordinates, image flags, and velocities")
   {
+    const int nx = GENERATE(-2, 0, 1, 3);
+    const int ny = -nx;
+    const int nz = nx + 1;
+    const double x = GENERATE(take(4, random(0.5, 9.5)));
+    const double vx = GENERATE(take(4, random(-2.0, 2.0)));
+    CAPTURE(nx, ny, nz, x, vx);
+
     pe::Universe u(10.0, 10.0, 10.0);
     u.addAtoms({ 1, 2 },
                { 1, 1 },
-               { 2.5, 7.0 },
+               { x, 7.0 },
                { 7.0, 3.0 },
                { 5.2, 1.0 },
-               { 1, 0 },
-               { -1, 0 },
-               { 2, 0 },
-               { { "vx", { 1.25, -1.25 } },
+               { nx, 0 },
+               { ny, 0 },
+               { nz, 0 },
+               { { "vx", { vx, -vx } },
                  { "vy", { -0.5, 0.5 } },
                  { "vz", { 0.75, -0.75 } } });
     u.addBonds({ 1 }, { 2 });
@@ -1703,12 +1743,12 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     const std::vector<int> nys = exported.getPropertyValues<int>("ny");
     const std::vector<int> nzs = exported.getPropertyValues<int>("nz");
 
-    CHECK(xs[0] == Catch::Approx(2.5));
+    CHECK(xs[0] == Catch::Approx(x));
     CHECK(ys[0] == Catch::Approx(7.0));
     CHECK(zs[0] == Catch::Approx(5.2));
-    CHECK(nxs[0] == 1);
-    CHECK(nys[0] == -1);
-    CHECK(nzs[0] == 2);
+    CHECK(nxs[0] == nx);
+    CHECK(nys[0] == ny);
+    CHECK(nzs[0] == nz);
 
     const Eigen::VectorXd unwrapped =
       exported.getUnwrappedVertexCoordinates(exported.getBox());
@@ -1717,7 +1757,7 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     const std::vector<double> vxs = exported.getPropertyValues<double>("vx");
     const std::vector<double> vys = exported.getPropertyValues<double>("vy");
     const std::vector<double> vzs = exported.getPropertyValues<double>("vz");
-    CHECK(vxs[0] == Catch::Approx(1.25));
+    CHECK(vxs[0] == Catch::Approx(vx));
     CHECK(vys[0] == Catch::Approx(-0.5));
     CHECK(vzs[0] == Catch::Approx(0.75));
   }
@@ -1795,11 +1835,16 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     pcd::DPDSimulator sim(u, 2, 9, false, "val_seed");
     CHECK_THROWS_AS(sim.configNumStepsDPD(0), std::invalid_argument);
     CHECK_THROWS_AS(sim.configNumStepsMC(-1), std::invalid_argument);
-    CHECK_THROWS_AS(sim.configTimeStep(0.0), std::invalid_argument);
-    CHECK_THROWS_AS(sim.configTimeStep(-0.05), std::invalid_argument);
+    const double badTimeStep = GENERATE(0.0, -0.05);
+    CAPTURE(badTimeStep);
+    CHECK_THROWS_AS(sim.configTimeStep(badTimeStep), std::invalid_argument);
     CHECK_THROWS_AS(sim.runSimulation(-1, false), std::invalid_argument);
     CHECK_THROWS_AS(sim.addBond(0, 0, 1), std::invalid_argument);
-    CHECK_THROWS_AS(sim.addBond(-1, 1, 1), std::out_of_range);
-    CHECK_THROWS_AS(sim.addBond(0, 5, 1), std::out_of_range);
+    const std::tuple<int, int> outOfRangeBond =
+      GENERATE(table<int, int>({ { -1, 1 }, { 0, 5 } }));
+    CAPTURE(outOfRangeBond);
+    CHECK_THROWS_AS(
+      sim.addBond(std::get<0>(outOfRangeBond), std::get<1>(outOfRangeBond), 1),
+      std::out_of_range);
   }
 }

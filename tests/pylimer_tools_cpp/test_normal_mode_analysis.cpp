@@ -4,10 +4,14 @@
 #include "../../src/pylimer_tools_cpp/calc/MetalNormalModeSolver.h"
 #endif
 
-#include <catch2/benchmark/catch_benchmark_all.hpp>
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
+#include <cmath>
 
 namespace pc = pylimer_tools::calc;
 namespace pe = pylimer_tools::entities;
@@ -47,12 +51,15 @@ TEST_CASE("NormalModeAnalyzer constructor supports explicit nrOfNodes for "
 TEST_CASE("NormalModeAnalyzer fromMatrix, fromUniverse, and weighted springs",
           "[analysis][NormalModeAnalyzer]")
 {
-  // Weighted springs: 2-node system with spring constant 2.5 -> evals {0, 5.0}
-  pc::NormalModeAnalyzer weighted({ 0 }, { 1 }, 2, std::vector<double>{ 2.5 });
+  // Weighted springs: 2-node system with spring constant k -> evals {0, 2*k}
+  const double k = GENERATE(take(5, random(0.1, 10.0)));
+  CAPTURE(k);
+  pc::NormalModeAnalyzer weighted({ 0 }, { 1 }, 2, std::vector<double>{ k });
   pc::NormalModeSpectrum wSpec = weighted.solveExact();
   REQUIRE(wSpec.getNumModes() == 2);
   CHECK_THAT(wSpec.getEigenvalues()[0], Catch::Matchers::WithinAbs(0.0, 1e-9));
-  CHECK_THAT(wSpec.getEigenvalues()[1], Catch::Matchers::WithinAbs(5.0, 1e-9));
+  CHECK_THAT(wSpec.getEigenvalues()[1],
+             Catch::Matchers::WithinAbs(2.0 * k, 1e-9));
 
   // fromMatrix round-trip
   pc::NormalModeAnalyzer fromMat =
@@ -244,12 +251,12 @@ TEST_CASE("NormalModeAnalyzer ignores self-loops and validates spectrum inputs",
     cleanChain.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false)
       .getEigenvalues();
 
-  CHECK(loopChain.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false)
-          .getEigenvalues()
-          .isApprox(expectedEvals, 1e-9));
-  CHECK(loopChain.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, true)
-          .getEigenvalues()
-          .isApprox(expectedEvals, 1e-9));
+  const bool withDecomp = GENERATE(false, true);
+  CAPTURE(withDecomp);
+  CHECK(
+    loopChain.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, withDecomp)
+      .getEigenvalues()
+      .isApprox(expectedEvals, 1e-9));
 
   // Validate NormalModeSpectrum dimension checks
   REQUIRE_THROWS_AS(
@@ -309,31 +316,20 @@ TEST_CASE("NormalModeAnalyzer solvers give consistent eigenvalues",
     nma.solveExact(pc::NormalModeSolver::DENSE_LAPACK, false, false)
       .getEigenvalues();
 
-  for (const pc::NormalModeSolver solver : pc::allNormalModeSolvers) {
-    DYNAMIC_SECTION("Solver: "
-                    << pc::NormalModeSolverNames[static_cast<int>(solver)]
-                    << " (without decomposition)")
-    {
-      Eigen::VectorXd actual =
-        nma.solveExact(solver, false, false).getEigenvalues();
-      REQUIRE(actual.size() == expected.size());
-      for (Eigen::Index i = 0; i < actual.size(); ++i) {
-        CHECK_THAT(actual[i], Catch::Matchers::WithinAbs(expected[i], 1e-4));
-      }
-    }
+  const pc::NormalModeSolver solver =
+    GENERATE(from_range(pc::allNormalModeSolvers));
+  const bool withDecomposition = GENERATE(false, true);
+  const std::string& solverName =
+    pc::NormalModeSolverNames[static_cast<int>(solver)];
+  CAPTURE(solverName, withDecomposition);
 
-    DYNAMIC_SECTION("Solver: "
-                    << pc::NormalModeSolverNames[static_cast<int>(solver)]
-                    << " (with decomposition)")
-    {
-      Eigen::VectorXd actual =
-        nma.solveExact(solver, false, true).getEigenvalues();
-      REQUIRE(actual.size() == expected.size());
-      for (Eigen::Index i = 0; i < actual.size(); ++i) {
-        CHECK_THAT(actual[i], Catch::Matchers::WithinAbs(expected[i], 1e-4));
-      }
-    }
-  }
+  const Eigen::VectorXd actual =
+    nma.solveExact(solver, false, withDecomposition).getEigenvalues();
+  CHECK_THAT(
+    actual,
+    Catch::Matchers::RangeEquals(expected, [](const double a, const double b) {
+      return std::abs(a - b) < 1e-4;
+    }));
 }
 
 TEST_CASE("NormalModeAnalyzer KPM computes continuous spectra and moduli",
@@ -513,38 +509,11 @@ TEST_CASE("NormalModeAnalyzer edge cases and multigraphs",
     largeSystem.solveExact(pc::NormalModeSolver::SPARSE_SLICING, false, true)
       .getEigenvalues();
 
-  REQUIRE(slicingEvals.size() == refEvals.size());
-  for (Eigen::Index i = 0; i < slicingEvals.size(); ++i) {
-    CHECK_THAT(slicingEvals[i], Catch::Matchers::WithinAbs(refEvals[i], 1e-4));
-  }
-}
-
-TEST_CASE("NormalModeAnalyzer benchmark", "[!benchmark][NormalModeAnalyzer]")
-{
-  std::vector<size_t> springFrom;
-  std::vector<size_t> springTo;
-  size_t n = 1000;
-  for (size_t i = 0; i < n; ++i) {
-    springFrom.push_back(i);
-    springTo.push_back((i + 1) % n);
-    size_t cross = (i * 37 + 17) % n;
-    if (cross != i) {
-      springFrom.push_back(i);
-      springTo.push_back(cross);
-    }
-  }
-
-  pc::NormalModeAnalyzer nma(springFrom, springTo);
-
-  BENCHMARK("solveExact (eigenvalues only)")
-  {
-    return nma.solveExact(pc::NormalModeSolver::AUTO, false).getNumModes();
-  };
-
-  BENCHMARK("solveExact (with eigenvectors)")
-  {
-    return nma.solveExact(pc::NormalModeSolver::AUTO, true).getNumModes();
-  };
+  CHECK_THAT(
+    slicingEvals,
+    Catch::Matchers::RangeEquals(refEvals, [](const double a, const double b) {
+      return std::abs(a - b) < 1e-4;
+    }));
 }
 
 TEST_CASE("NormalModeAnalyzer Metal GPU solver computes accurate eigenvalues "
@@ -563,11 +532,11 @@ TEST_CASE("NormalModeAnalyzer Metal GPU solver computes accurate eigenvalues "
     pc::NormalModeSpectrum specGPU =
       nma.solveExact(pc::NormalModeSolver::METAL, true, false);
 
-    REQUIRE(specGPU.getNumModes() == 3);
-    for (Eigen::Index i = 0; i < 3; ++i) {
-      CHECK_THAT(specGPU.getEigenvalues()[i],
-                 Catch::Matchers::WithinAbs(specCPU.getEigenvalues()[i], 1e-4));
-    }
+    CHECK_THAT(specGPU.getEigenvalues(),
+               Catch::Matchers::RangeEquals(specCPU.getEigenvalues(),
+                                            [](const double a, const double b) {
+                                              return std::abs(a - b) < 1e-4;
+                                            }));
 
     REQUIRE(specGPU.getEigenvectors().has_value());
     const Eigen::MatrixXd V = *specGPU.getEigenvectors();
@@ -599,11 +568,11 @@ TEST_CASE("NormalModeAnalyzer Metal GPU solver computes accurate eigenvalues "
     pc::NormalModeSpectrum specGPU =
       nma.solveExact(pc::NormalModeSolver::METAL, false);
 
-    REQUIRE(specGPU.getNumModes() == n);
-    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(n); ++i) {
-      CHECK_THAT(specGPU.getEigenvalues()[i],
-                 Catch::Matchers::WithinAbs(specCPU.getEigenvalues()[i], 1e-3));
-    }
+    CHECK_THAT(specGPU.getEigenvalues(),
+               Catch::Matchers::RangeEquals(specCPU.getEigenvalues(),
+                                            [](const double a, const double b) {
+                                              return std::abs(a - b) < 1e-3;
+                                            }));
   }
 }
 
@@ -632,88 +601,29 @@ TEST_CASE("NormalModeAnalyzer Metal KPM computes accurate Chebyshev moments",
   const size_t numMoments = 128;
   const size_t numRandomVectors = 10;
 
+  const size_t batchSize = GENERATE(size_t{ 1 }, size_t{ 4 }, size_t{ 8 });
+  CAPTURE(batchSize);
+
   pc::KPMConfig cpuCfg{
     numMoments, numRandomVectors, 2048, 4, pc::ComputeBackend::CPU
-  };
-  pc::KPMConfig b4Cfg{
-    numMoments, numRandomVectors, 2048, 4, pc::ComputeBackend::METAL
-  };
-  pc::KPMConfig b8Cfg{
-    numMoments, numRandomVectors, 2048, 8, pc::ComputeBackend::METAL
   };
   pc::KPMConfig b1Cfg{
     numMoments, numRandomVectors, 2048, 1, pc::ComputeBackend::METAL
   };
-
-  Eigen::VectorXd cpuMoments = nma.chebyshevMoments(cpuCfg);
-  Eigen::VectorXd gpuMomentsB4 = nma.chebyshevMoments(b4Cfg);
-  Eigen::VectorXd gpuMomentsB8 = nma.chebyshevMoments(b8Cfg);
-  Eigen::VectorXd gpuMomentsB1 = nma.chebyshevMoments(b1Cfg);
-
-  REQUIRE(gpuMomentsB4.size() == static_cast<Eigen::Index>(numMoments));
-  REQUIRE(gpuMomentsB8.size() == static_cast<Eigen::Index>(numMoments));
-  REQUIRE(gpuMomentsB1.size() == static_cast<Eigen::Index>(numMoments));
-
-  for (size_t m = 0; m < numMoments; ++m) {
-    CHECK_THAT(gpuMomentsB4[static_cast<Eigen::Index>(m)],
-               Catch::Matchers::WithinAbs(
-                 cpuMoments[static_cast<Eigen::Index>(m)], 1e-3));
-    CHECK_THAT(gpuMomentsB8[static_cast<Eigen::Index>(m)],
-               Catch::Matchers::WithinAbs(
-                 cpuMoments[static_cast<Eigen::Index>(m)], 1e-3));
-    CHECK_THAT(gpuMomentsB1[static_cast<Eigen::Index>(m)],
-               Catch::Matchers::WithinAbs(
-                 cpuMoments[static_cast<Eigen::Index>(m)], 1e-3));
-    CHECK_THAT(gpuMomentsB4[static_cast<Eigen::Index>(m)],
-               Catch::Matchers::WithinAbs(
-                 gpuMomentsB1[static_cast<Eigen::Index>(m)], 1e-4));
-    CHECK_THAT(gpuMomentsB8[static_cast<Eigen::Index>(m)],
-               Catch::Matchers::WithinAbs(
-                 gpuMomentsB1[static_cast<Eigen::Index>(m)], 1e-4));
-  }
-}
-
-TEST_CASE("NormalModeAnalyzer Metal vs CPU KPM benchmark",
-          "[!benchmark][NormalModeAnalyzer][Metal]")
-{
-#ifdef USE_METAL
-  if (!pc::isMetalAvailable()) {
-    SKIP("Metal GPU backend is not available on this device.");
-  }
-#endif
-  std::vector<size_t> springFrom;
-  std::vector<size_t> springTo;
-  size_t n = 2000;
-  for (size_t i = 0; i < n; ++i) {
-    springFrom.push_back(i);
-    springTo.push_back((i + 1) % n);
-    size_t cross = (i * 37 + 17) % n;
-    if (cross != i) {
-      springFrom.push_back(i);
-      springTo.push_back(cross);
-    }
-  }
-
-  pc::NormalModeAnalyzer nma(springFrom, springTo);
-
-  BENCHMARK(
-    "Metal GPU KPM Sequential (B=1, 2000 nodes, 256 moments, 16 vectors)")
-  {
-    pc::KPMConfig cfg{ 256, 16, 2048, 1, pc::ComputeBackend::METAL };
-    return nma.chebyshevMoments(cfg).size();
+  pc::KPMConfig gpuCfg{
+    numMoments, numRandomVectors, 2048, batchSize, pc::ComputeBackend::METAL
   };
 
-  BENCHMARK("Metal GPU KPM Multi-RHS Block-SpMM (B=4, 2000 nodes, 256 moments, "
-            "16 vectors)")
-  {
-    pc::KPMConfig cfg{ 256, 16, 2048, 4, pc::ComputeBackend::METAL };
-    return nma.chebyshevMoments(cfg).size();
-  };
+  const Eigen::VectorXd cpuMoments = nma.chebyshevMoments(cpuCfg);
+  const Eigen::VectorXd gpuMomentsB1 = nma.chebyshevMoments(b1Cfg);
+  const Eigen::VectorXd gpuMoments = nma.chebyshevMoments(gpuCfg);
 
-  BENCHMARK("Metal GPU KPM Multi-RHS Block-SpMM (B=8, 2000 nodes, 256 moments, "
-            "16 vectors)")
-  {
-    pc::KPMConfig cfg{ 256, 16, 2048, 8, pc::ComputeBackend::METAL };
-    return nma.chebyshevMoments(cfg).size();
+  const auto within1e3 = [](const double a, const double b) {
+    return std::abs(a - b) < 1e-3;
   };
+  const auto within1e4 = [](const double a, const double b) {
+    return std::abs(a - b) < 1e-4;
+  };
+  CHECK_THAT(gpuMoments, Catch::Matchers::RangeEquals(cpuMoments, within1e3));
+  CHECK_THAT(gpuMoments, Catch::Matchers::RangeEquals(gpuMomentsB1, within1e4));
 }

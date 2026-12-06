@@ -1,11 +1,12 @@
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/utils/LammpsAtomStyle.h"
 
-#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <filesystem>
-#include <iostream>
 #include <string>
 
 namespace pe = pylimer_tools::entities;
@@ -13,7 +14,6 @@ namespace pu = pylimer_tools::utils;
 
 TEST_CASE("Atoms persist state", "[entity][Atom][header_tests]")
 {
-  std::cout << "Running test \"Atoms persist state\"" << std::endl;
   pe::Atom atom1 = pe::Atom(0, 0, 0.0, 0.0, 0.0, 0, 0, 0);
   pe::Atom atom2 = pe::Atom(0, 0, 0.0, 0.0, 0.0, 0, 0, 0);
   REQUIRE(atom1 == atom2);
@@ -33,7 +33,6 @@ TEST_CASE("Atoms persist state", "[entity][Atom][header_tests]")
 
 TEST_CASE("Atoms can calculate distances", "[entity][Atom][header_tests]")
 {
-  std::cout << "Running test \"Atoms can calculate distances\"" << std::endl;
   pe::Atom atom1 = pe::Atom(0, 0, 0.0, 0.0, 0.0, 0, 0, 0);
   pe::Box unitBox = pe::Box(1.0, 1.0, 1.0);
 
@@ -59,69 +58,122 @@ TEST_CASE("Atoms can calculate distances", "[entity][Atom][header_tests]")
 
   SECTION("Different box image distance")
   {
-    pe::Atom atom1_right = pe::Atom(0, 0, -1.0, 0.0, 0.0, 1, 0, 0);
-    CHECK(atom1.distanceTo(atom1_right, unitBox) == 0.0);
-    CHECK(atom1_right.distanceTo(atom1, unitBox) == 0.0);
+    SECTION("Known zero-distance periodic images")
+    {
+      const auto [x, y, z, nx, ny, nz] =
+        GENERATE(table<double, double, double, int, int, int>(
+          { { -1.0, 0.0, 0.0, 1, 0, 0 },
+            { 0.0, -1.0, 0.0, 0, 1, 0 },
+            { 0.0, 0.0, -1.0, 0, 0, 1 },
+            { 1.0, 1.0, 1.0, -1, -1, -1 } }));
+      CAPTURE(x, y, z, nx, ny, nz);
 
-    pe::Atom atom1_below = pe::Atom(0, 0, 0.0, -1.0, 0.0, 0, 1, 0);
-    CHECK(atom1.distanceTo(atom1_below, unitBox) == 0.0);
-    CHECK(atom1_below.distanceTo(atom1, unitBox) == 0.0);
+      const pe::Atom other = pe::Atom(0, 0, x, y, z, nx, ny, nz);
+      CHECK(atom1.distanceTo(other, unitBox) == 0.0);
+      CHECK(other.distanceTo(atom1, unitBox) == 0.0);
+    }
 
-    pe::Atom atom1_front = pe::Atom(0, 0, 0.0, 0.0, -1.0, 0, 0, 1);
-    REQUIRE(atom1.distanceTo(atom1_front, unitBox) == 0.0);
-    REQUIRE(atom1_front.distanceTo(atom1, unitBox) == 0.0);
+    SECTION("Randomized periodic-image invariance")
+    {
+      const std::vector<double> coords =
+        GENERATE(take(10, chunk(3, random(-5.0, 5.0))));
+      const std::vector<int> imgs = GENERATE(take(10, chunk(3, random(-3, 3))));
+      const double x = coords[0];
+      const double y = coords[1];
+      const double z = coords[2];
+      const int nx = imgs[0];
+      const int ny = imgs[1];
+      const int nz = imgs[2];
+      CAPTURE(x, y, z, nx, ny, nz);
 
-    pe::Atom atom1_lefttopback = pe::Atom(0, 0, 1.0, 1.0, 1.0, -1, -1, -1);
-    REQUIRE(atom1_lefttopback.distanceTo(atom1, unitBox) == 0.0);
+      const pe::Atom a = pe::Atom(0, 0, x, y, z, 0, 0, 0);
+      const pe::Atom aShifted = pe::Atom(0, 0, x, y, z, nx, ny, nz);
+      CHECK(atom1.distanceTo(a, unitBox) ==
+            atom1.distanceTo(aShifted, unitBox));
+
+      const pe::Atom aImage = pe::Atom(0,
+                                       0,
+                                       x - static_cast<double>(nx),
+                                       y - static_cast<double>(ny),
+                                       z - static_cast<double>(nz),
+                                       nx,
+                                       ny,
+                                       nz);
+      CHECK_THAT(a.distanceTo(aImage, unitBox),
+                 Catch::Matchers::WithinAbs(0.0, 1e-12));
+    }
   }
 
   SECTION("Move to the mean position in box")
   {
-    pe::Atom a1 = pe::Atom(0, 0, 0.0, 0.0, 0.0, 0, 0, 0);
-    pe::Atom a2 = pe::Atom(0, 0, 1.0, 1.0, 1.0, 0, 0, 0);
-    Eigen::Vector3d meanPosition_12 = a1.meanPositionWith(a2, unitBox);
-    CHECK(meanPosition_12[0] == 0.0);
-    CHECK(meanPosition_12[1] == 0.0);
-    CHECK(meanPosition_12[2] == 0.0);
+    SECTION("Known mean positions")
+    {
+      const auto [boxLow, boxHigh, x1, y1, z1, x2, y2, z2, ex, ey, ez] =
+        GENERATE(table<double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double,
+                       double>(
+          { { 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 },
+            { 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25 },
+            { -10.0, 10.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25 },
+            { -10.0, 10.0, 1.0, 1.0, 1.0, -2.0, 0.0, 0.0, -0.5, 0.5, 0.5 } }));
+      CAPTURE(boxLow, boxHigh, x1, y1, z1, x2, y2, z2);
 
-    pe::Atom a3 = pe::Atom(0, 0, 0.5, 0.5, 0.5, 0, 0, 0);
-    Eigen::Vector3d meanPosition_13 = a1.meanPositionWith(a3, unitBox);
-    CHECK(meanPosition_13[0] == 0.25);
-    CHECK(meanPosition_13[1] == 0.25);
-    CHECK(meanPosition_13[2] == 0.25);
+      const pe::Box box =
+        pe::Box(boxLow, boxHigh, boxLow, boxHigh, boxLow, boxHigh);
+      const pe::Atom a1 = pe::Atom(0, 0, x1, y1, z1, 0, 0, 0);
+      const pe::Atom a2 = pe::Atom(0, 0, x2, y2, z2, 0, 0, 0);
+      const Eigen::Vector3d meanPos = a1.meanPositionWith(a2, box);
+      CHECK(meanPos[0] == ex);
+      CHECK(meanPos[1] == ey);
+      CHECK(meanPos[2] == ez);
+    }
 
-    pe::Box unitNegBox = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
-    Eigen::Vector3d meanPosition_13n = a1.meanPositionWith(a3, unitNegBox);
-    CHECK(meanPosition_13n[0] == 0.25);
-    CHECK(meanPosition_13n[1] == 0.25);
-    CHECK(meanPosition_13n[2] == 0.25);
+    SECTION("Unwrapped mean position")
+    {
+      const pe::Atom a2 = pe::Atom(0, 0, 1.0, 1.0, 1.0, 0, 0, 0);
+      const pe::Box unitNegBox = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
+      const pe::Atom negAtom5 = pe::Atom(0, 0, -2.0, -5.0, 1.0, 1, 1, 1);
+      const Eigen::Vector3d meanPosition_25 =
+        a2.meanPositionWithUnwrapped(negAtom5, unitNegBox);
+      CHECK(meanPosition_25[0] == ((20. - 2.) + 1.) / 2.);
+      CHECK(meanPosition_25[1] == ((20. - 5.) + 1.) / 2.);
+      CHECK(meanPosition_25[2] == (((20. + 1.) + 1.) / 2.) - 20.);
+    }
 
-    pe::Atom negAtom4 = pe::Atom(0, 0, -2.0, 0.0, 0.0, 0, 0, 0);
-    Eigen::Vector3d meanPosition_24 = a2.meanPositionWith(negAtom4, unitNegBox);
-    CHECK(meanPosition_24[0] == -0.5);
-    CHECK(meanPosition_24[1] == 0.5);
-    CHECK(meanPosition_24[2] == 0.5);
-
-    pe::Atom negAtom5 = pe::Atom(0, 0, -2.0, -5.0, 1.0, 1, 1, 1);
-    Eigen::Vector3d meanPosition_25 =
-      a2.meanPositionWithUnwrapped(negAtom5, unitNegBox);
-    CHECK(meanPosition_25[0] == ((20. - 2.) + 1.) / 2.);
-    CHECK(meanPosition_25[1] == ((20. - 5.) + 1.) / 2.);
-    CHECK(meanPosition_25[2] == (((20. + 1.) + 1.) / 2.) - 20.);
-
-    meanPosition_25 = a2.meanPositionWithUnwrapped(negAtom5, unitNegBox);
-    CHECK(meanPosition_25[0] == ((20. - 2.) + 1.) / 2.);
-    CHECK(meanPosition_25[1] == ((20. - 5.) + 1.) / 2.);
-    CHECK(meanPosition_25[2] == (((20. + 1.) + 1.) / 2.) - 20.);
+    SECTION("Randomized in-box and equidistant property")
+    {
+      const pe::Box unitNegBox = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
+      const std::vector<double> coords =
+        GENERATE(take(10, chunk(6, random(-9.0, 9.0))));
+      const pe::Atom a =
+        pe::Atom(0, 0, coords[0], coords[1], coords[2], 0, 0, 0);
+      const pe::Atom b =
+        pe::Atom(0, 0, coords[3], coords[4], coords[5], 0, 0, 0);
+      const Eigen::Vector3d meanPos = a.meanPositionWith(b, unitNegBox);
+      for (int d = 0; d < 3; ++d) {
+        CHECK(meanPos[d] >= -10.0 - 1e-12);
+        CHECK(meanPos[d] <= 10.0 + 1e-12);
+      }
+      const pe::Atom meanAtom =
+        pe::Atom(0, 0, meanPos[0], meanPos[1], meanPos[2], 0, 0, 0);
+      CHECK_THAT(
+        meanAtom.distanceTo(a, unitNegBox),
+        Catch::Matchers::WithinAbs(meanAtom.distanceTo(b, unitNegBox), 1e-12));
+    }
   }
 }
 
 TEST_CASE("LAMMPS Atom styles resolve to correct name",
           "[entity][Atom][header_tests]")
 {
-  std::cout << "Running test \"LAMMPS Atom styles resolve to correct name\""
-            << std::endl;
-
 #define X(e, n)                                                                \
   CHECK(pu::getAtomStyleString(pu::AtomStyle::e) == std::string(n));
   LAMMPS_ATOM_STYLES
@@ -133,9 +185,6 @@ TEST_CASE("LAMMPS Atom styles resolve to correct name",
 
 TEST_CASE("LAMMPS Atom styles resolve correctly from name", "[entity][Atom]")
 {
-  std::cout << "Running test \"LAMMPS Atom styles resolve correctly from name\""
-            << std::endl;
-
 #define X(e, n)                                                                \
   CHECK(pu::getAtomStyleFromString(std::string(n)) == pu::AtomStyle::e);
   LAMMPS_ATOM_STYLES
