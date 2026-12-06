@@ -38,6 +38,10 @@ Only enable the large-box assumption if you are confident that your simulation b
 
 .. note::
 
+   **Triclinic and Generally Deformed Boxes**: :class:`~pylimer_tools_cpp.Box` supports orthorhombic, LAMMPS upper-triangular triclinic (``xy``, ``xz``, ``yz``), and arbitrary right-handed :math:`3\times 3` cell matrices :math:`H = [\mathbf{a}, \mathbf{b}, \mathbf{c}]` (via :meth:`~pylimer_tools_cpp.Box.deformed_by`, :meth:`~pylimer_tools_cpp.Box.with_simple_shear`, and :meth:`~pylimer_tools_cpp.Box.from_cell_matrix`). Minimum-image PBC (:meth:`~pylimer_tools_cpp.Box.apply_pbc` / :meth:`~pylimer_tools_cpp.Box.get_offset`) uses 3D LLL/Minkowski lattice reduction and exact Voronoi cell refinement, remaining exact even for large shear strains (:math:`|\gamma| > 0.5`). Keep in mind that LAMMPS data-file export (:class:`~pylimer_tools_cpp.DataFileWriter`) requires an upper-triangular LAMMPS triclinic cell matrix.
+
+.. note::
+
    Purely topological utilities such as :meth:`pylimer_tools_cpp.Universe.peel_topological_leaves`,
    :meth:`pylimer_tools_cpp.Universe.identify_active_atoms`, and
    :func:`pylimer_tools_cpp.peel_topological_leaves` do not use coordinates or PBC at all:
@@ -46,3 +50,30 @@ Only enable the large-box assumption if you are confident that your simulation b
    crosslinker-less rings (even PBC-spanning ones). See
    :doc:`/auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc` for an
    example comparing topological leaf pruning with PBC-aware MEHP force balance.
+
+
+RouseBrownianSimulator (Free-Space Dynamics)
+--------------------------------------------
+
+Unlike :class:`~pylimer_tools_cpp.DPDSimulator` and :class:`~pylimer_tools_cpp.MEHPSimulator`,
+:class:`~pylimer_tools_cpp.RouseBrownianSimulator` evolves bead coordinates in unbounded
+3D free space (:math:`\mathbb{R}^3`) with **no periodic boundary conditions**:
+
+- **No PBC wrapping**: Spring forces, end-to-end vectors, radii of gyration, and bead
+  displacements are evaluated directly in Cartesian free space without minimum-image wrapping
+  or tracked periodic box offsets.
+- **Universe initialization**: When constructing from a :class:`~pylimer_tools_cpp.Universe`
+  (via constructor or ``from_universe``), unwrapped vertex coordinates are extracted whenever
+  periodic image flags (``nx``, ``ny``, ``nz``) are present; otherwise, wrapped vertex
+  coordinates are used directly as free-space positions.
+- **0-based vertex indexing**: Edge lists, node queries (such as ``end_to_end_node_a`` /
+  ``end_to_end_node_b``), and ``Universe`` bond extraction use contiguous 0-based graph
+  vertex indices :math:`[0, N - 1]` (not 1-based LAMMPS atom IDs).
+- **Self-loops**: Self-loops (:math:`u = v`) contribute zero spring force and are omitted from
+  the assembled graph Laplacian :math:`L` (though any supplied edge weights are still validated
+  to be finite and strictly positive).
+- **Units & finite-timestep damping**: The simulator defaults to reduced units with
+  :math:`k_B = 1.0`, edge weights :math:`w_e` scaling spring stiffnesses as
+  :math:`k_{\mathrm{eff},e} = k w_e`, and Backward Euler time-stepping damping each normal
+  mode's stationary variance by :math:`(1 + \Delta t k \lambda_p / (2\gamma))^{-1}`
+  (exact equipartition is recovered as :math:`\Delta t \to 0`).

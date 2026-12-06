@@ -1,6 +1,6 @@
 # Universe
 
-### *class* pylimer_tools_cpp.Universe(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), Lx: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), Ly: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), Lz: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex))
+### *class* pylimer_tools_cpp.Universe(\*args, \*\*kwargs)
 
 Bases: `pybind11_object`
 
@@ -9,12 +9,20 @@ Represents a full Polymer Network structure, a collection of molecules.
 This is the main class for representing molecular systems, containing
 atoms, bonds, angles, and the simulation box.
 
-Instantiate this Universe (Collection of Molecules) providing the box lengths.
+Overloaded function.
 
-* **Parameters:**
-  * **Lx** – Box length in x direction
-  * **Ly** – Box length in y direction
-  * **Lz** – Box length in z direction
+1. \_\_init_\_(self: pylimer_tools_cpp.Universe, box: pylimer_tools_cpp.Box) -> None
+   > Instantiate this Universe with a simulation Box (orthogonal or triclinic).
+   > * **param box:**
+   >   Simulation Box
+2. \_\_init_\_(self: pylimer_tools_cpp.Universe, Lx: typing.SupportsFloat | typing.SupportsIndex, Ly: typing.SupportsFloat | typing.SupportsIndex, Lz: typing.SupportsFloat | typing.SupportsIndex) -> None
+   > Instantiate this Universe (Collection of Molecules) providing the box lengths.
+   > * **param Lx:**
+   >   Box length in x direction
+   > * **param Ly:**
+   >   Box length in y direction
+   > * **param Lz:**
+   >   Box length in z direction
 
 ### Methods Summary
 
@@ -51,6 +59,7 @@ Instantiate this Universe (Collection of Molecules) providing the box lengths.
 | [`detect_dihedral_angles`](#pylimer_tools_cpp.Universe.detect_dihedral_angles)(self)                      | Detect dihedral angles in the network based on the current bonds.                                                                                                                                                |
 | [`determine_effective_functionality_per_type`](#pylimer_tools_cpp.Universe.determine_effective_functionality_per_type)(self)  | Find the average functionality of each atom type in the network.                                                                                                                                                 |
 | [`determine_functionality_per_type`](#pylimer_tools_cpp.Universe.determine_functionality_per_type)(self)            | Find the maximum functionality of each atom type in the network.                                                                                                                                                 |
+| [`find_loop_entanglements`](#pylimer_tools_cpp.Universe.find_loop_entanglements)(self, ...[, ...])         | Detect net topological intersections between two closed loops under PBC.                                                                                                                                         |
 | [`find_loops`](#pylimer_tools_cpp.Universe.find_loops)(self, crosslinker_type[, ...])         | Decompose the Universe into loops.                                                                                                                                                                               |
 | [`find_minimal_order_loop_from`](#pylimer_tools_cpp.Universe.find_minimal_order_loop_from)(self, ...[, ...])    | Find the loops in the network starting with one connection.                                                                                                                                                      |
 | [`get_angles`](#pylimer_tools_cpp.Universe.get_angles)(self)                                  | Get all angles added to this network.                                                                                                                                                                            |
@@ -66,20 +75,23 @@ Instantiate this Universe (Collection of Molecules) providing the box lengths.
 | [`get_bonds`](#pylimer_tools_cpp.Universe.get_bonds)(self)                                   | Get all bonds.                                                                                                                                                                                                   |
 | [`get_box`](#pylimer_tools_cpp.Universe.get_box)(self)                                     | Get the underlying bounding box object.                                                                                                                                                                          |
 | [`get_chains_with_crosslinker`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker)(self, ...)            | Decompose the Universe into strands (molecules, which could be either chains, or even lonely atoms), without omitting the crosslinkers (as in [`get_molecules()`](#pylimer_tools_cpp.Universe.get_molecules)). |
+| [`get_cluster_sizes`](#pylimer_tools_cpp.Universe.get_cluster_sizes)(self)                           | Get the number of atoms in each connected component (cluster) of the universe.                                                                                                                                   |
 | [`get_clusters`](#pylimer_tools_cpp.Universe.get_clusters)(self)                                | Get the components of the universe that are not connected to each other.                                                                                                                                         |
 | [`get_edge_ids_from`](#pylimer_tools_cpp.Universe.get_edge_ids_from)(self, vertex_id)                | Get the edge IDs incident to a specific vertex.                                                                                                                                                                  |
 | [`get_edge_ids_from_to`](#pylimer_tools_cpp.Universe.get_edge_ids_from_to)(self, vertex_id_from, ...)   | Get the edge IDs of all edges between two specific vertices.                                                                                                                                                     |
 | [`get_edges`](#pylimer_tools_cpp.Universe.get_edges)(self)                                   | Get all edges.                                                                                                                                                                                                   |
 | [`get_masses`](#pylimer_tools_cpp.Universe.get_masses)(self)                                  | Get the mass of one atom per type.                                                                                                                                                                               |
-| [`get_molecules`](#pylimer_tools_cpp.Universe.get_molecules)(self, atom_type_to_omit)            | Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.                                                                                                             |
+| [`get_molecules`](#pylimer_tools_cpp.Universe.get_molecules)(\*args, \*\*kwargs)                 | Overloaded function.                                                                                                                                                                                             |
 | [`get_network_of_crosslinker`](#pylimer_tools_cpp.Universe.get_network_of_crosslinker)(self, ...)             | Reduce the network to contain only crosslinkers, replacing all the strands with a single bond.                                                                                                                   |
 | [`get_nr_of_angles`](#pylimer_tools_cpp.Universe.get_nr_of_angles)(self)                            | Query the number of angles that have been added to this universe.                                                                                                                                                |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.Universe.get_nr_of_atoms)(self)                             | Query the number of atoms in this universe.                                                                                                                                                                      |
 | [`get_nr_of_bonds`](#pylimer_tools_cpp.Universe.get_nr_of_bonds)(self)                             | Query the number of bonds associated with this universe.                                                                                                                                                         |
 | [`get_nr_of_bonds_of_atom`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_atom)(self, arg0)               | Count the number of immediate neighbors of an atom, specified by its ID.                                                                                                                                         |
 | [`get_nr_of_bonds_of_vertex`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_vertex)(self, arg0)             | Count the number of immediate neighbors of an atom, specified by its vertex ID.                                                                                                                                  |
+| [`get_nr_of_clusters`](#pylimer_tools_cpp.Universe.get_nr_of_clusters)(self)                          | Count the number of disconnected components (clusters) in the universe without constructing sub-Universe objects.                                                                                                |
 | [`get_nr_of_dihedral_angles`](#pylimer_tools_cpp.Universe.get_nr_of_dihedral_angles)(self)                   | Query the number of dihedral angles that have been added to this universe.                                                                                                                                       |
 | [`get_nr_of_edges_from_to`](#pylimer_tools_cpp.Universe.get_nr_of_edges_from_to)(self, ...[, max_length])  | Get the number of edges in the shortest path between two specific vertices.                                                                                                                                      |
+| [`get_nr_of_molecules`](#pylimer_tools_cpp.Universe.get_nr_of_molecules)(self[, atom_type_to_omit])    | Count the number of molecules obtained when omitting `atom_type_to_omit`, without materializing Molecule objects unless already cached.                                                                          |
 | [`get_timestep`](#pylimer_tools_cpp.Universe.get_timestep)(self)                                | Query the timestep when this universe was captured.                                                                                                                                                              |
 | [`get_vertex_degrees`](#pylimer_tools_cpp.Universe.get_vertex_degrees)(self)                          | Get the degree (functionality) of each vertex.                                                                                                                                                                   |
 | [`get_vertex_idx_by_atom_id`](#pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id)(self, atom_id)          | Get the vertex ID of the underlying graph for an atom with a specified ID.                                                                                                                                       |
@@ -445,6 +457,20 @@ Find the maximum functionality of each atom type in the network.
 * **Returns:**
   Dictionary mapping atom types to maximum functionality
 
+#### find_loop_entanglements(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), vertex_indices_loop1: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], vertex_indices_loop2: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], edge_indices_loop1: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] = [], edge_indices_loop2: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] = []) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.LoopIntersectionInfo](pylimer_tools_cpp.LoopIntersectionInfo.html.md#pylimer_tools_cpp.LoopIntersectionInfo)]
+
+Detect net topological intersections between two closed loops under PBC.
+
+Cancels reverse-wrapping piercings whose net signed linking number is zero.
+
+* **Parameters:**
+  * **vertex_indices_loop1** – Ordered vertex indices of loop 1
+  * **vertex_indices_loop2** – Ordered vertex indices of loop 2
+  * **edge_indices_loop1** – Optional ordered edge indices of loop 1
+  * **edge_indices_loop2** – Optional ordered edge indices of loop 2
+* **Returns:**
+  List of LoopIntersectionInfo entries
+
 #### find_loops(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_length: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1, skip_self_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.Atom](pylimer_tools_cpp.Atom.html.md#pylimer_tools_cpp.Atom)]]]
 
 Decompose the Universe into loops.
@@ -586,6 +612,13 @@ Crosslinkers without bonds to non-crosslinkers are not returned
 * **Returns:**
   List of chains including crosslinkers
 
+#### get_cluster_sizes(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+
+Get the number of atoms in each connected component (cluster) of the universe.
+
+* **Returns:**
+  List of atom counts per connected component
+
 #### get_clusters(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)]
 
 Get the components of the universe that are not connected to each other.
@@ -634,18 +667,26 @@ Get the mass of one atom per type.
 * **Returns:**
   Dictionary mapping atom types to masses
 
-#### get_molecules(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_type_to_omit: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.Molecule](pylimer_tools_cpp.Molecule.html.md#pylimer_tools_cpp.Molecule)]
+#### get_molecules(\*args, \*\*kwargs)
 
-Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.
+Overloaded function.
 
-Reduces the Universe to a list of molecules.
-Specify the crosslinker_type to an existing type ID,
-then those atoms will be omitted, and this function returns chains instead.
+1. get_molecules(self: pylimer_tools_cpp.Universe, atom_type_to_omit: typing.SupportsInt | typing.SupportsIndex = -1) -> list[pylimer_tools_cpp.Molecule]
+   > Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.
 
-* **Parameters:**
-  **atom_type_to_omit** – The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
-* **Returns:**
-  List of molecules
+   > Reduces the Universe to a list of molecules.
+   > Specify the atom_type_to_omit to an existing type ID,
+   > then those atoms will be omitted, and this function returns chains instead.
+   > * **param atom_type_to_omit:**
+   >   The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
+   > * **return:**
+   >   List of molecules
+2. get_molecules(self: pylimer_tools_cpp.Universe, atom_types_to_omit: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[pylimer_tools_cpp.Molecule]
+   > Decompose the Universe into molecules by omitting all atoms whose type is in `atom_types_to_omit`.
+   > * **param atom_types_to_omit:**
+   >   List of atom types to omit (e.g., multiple crosslinker types).
+   > * **return:**
+   >   List of molecules
 
 #### get_network_of_crosslinker(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)
 
@@ -694,6 +735,14 @@ Count the number of immediate neighbors of an atom, specified by its vertex ID.
 * **Returns:**
   Number of bonds connected to the vertex
 
+#### get_nr_of_clusters(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+
+Count the number of disconnected components (clusters) in the universe
+without constructing sub-Universe objects.
+
+* **Returns:**
+  Number of connected components
+
 #### get_nr_of_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Query the number of dihedral angles that have been added to this universe.
@@ -710,6 +759,16 @@ If max_length is provided and positive, it will only consider paths up to that l
   * **max_length** – Maximum path length to consider (default: -1 for no limit)
 * **Returns:**
   Number of edges in shortest path, or -1 if no path exists
+
+#### get_nr_of_molecules(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_type_to_omit: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1) → [int](https://docs.python.org/3/builtins/functions.html#int)
+
+Count the number of molecules obtained when omitting `atom_type_to_omit`,
+without materializing Molecule objects unless already cached.
+
+* **Parameters:**
+  **atom_type_to_omit** – The atom type to omit (default: -1, omit none).
+* **Returns:**
+  Number of molecules
 
 #### get_timestep(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 

@@ -3,7 +3,7 @@
 Data File Reader
 ================
 
-The :class:`~pylimer_tools_cpp.DataFileParser` handles LAMMPS data files containing complete system definitions.
+The :class:`~pylimer_tools_cpp.DataFileReader` handles LAMMPS data files containing complete system definitions.
 The :class:`~pylimer_tools_cpp.UniverseSequence` provides a convenient way to have these data files read
 into the :class:`~pylimer_tools_cpp.Universe` objects.
 """
@@ -88,8 +88,6 @@ plt.tight_layout()
 plt.show()
 
 # %%
-# Please note that the ``hybrid`` and ``tdpd`` atom styles are not fully supported.
-#
 # If your data files don't hint the atom style in the line that starts with "Atom",
 # you should specify it manually, see :meth:`~pylimer_tools_cpp.DataFileReader.read`
 # and :func:`~pylimer_tools_cpp.UniverseSequence.set_data_file_atom_style()`.

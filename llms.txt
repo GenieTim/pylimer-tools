@@ -16,6 +16,7 @@
 - [Examples](auto_examples/index.html.md): The following gallery contains example scripts demonstrating the usage of various features in pylime...
 - [Dissipative Particle Dynamics (DPD) Simulations](auto_examples/dpd_simulations/index.html.md): pylimer-tools provides a powerful framework for simulating coarse-grained polymer systems using Diss...
 - [NOTE](auto_examples/dpd_simulations/plot_dpd_simulation.html.md): Go to the end
+- [NOTE](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md): Go to the end
 - [NOTE](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md): Go to the end
 - [NOTE](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Go to the end
 - [Force Balance, Maximum Entropy Homogenization Procedures](auto_examples/force_balance/index.html.md): pylimer-tools provides a unified implementation of the Force Balance &#91;BG25&#93;, Maximum Entropy Homogen...
@@ -30,6 +31,7 @@
 - [NOTE](auto_examples/force_balance/plot_force_balance.html.md): Go to the end
 - [NOTE](auto_examples/force_balance/plot_force_relaxation.html.md): Go to the end
 - [NOTE](auto_examples/force_balance/plot_force_balance_2.html.md): Go to the end
+- [NOTE](auto_examples/force_balance/plot_general_deformation_modes.html.md): Go to the end
 - [NOTE](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Go to the end
 - [NOTE](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md): Go to the end
 - [NOTE](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md): Go to the end
@@ -71,6 +73,7 @@
 - [NOTE](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md): Go to the end
 - [NOTE](auto_examples/structure_analysis/plot_structure_analysis.html.md): Go to the end
 - [NOTE](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): Go to the end
+- [NOTE](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md): Go to the end
 - [NOTE](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md): Go to the end
 - [NOTE](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md): Go to the end
 - [Trajectory Analysis](auto_examples/trajectory_analysis/index.html.md): pylimer-tools provides advanced tools for analyzing molecular dynamics trajectories, particularly fo...
@@ -82,6 +85,7 @@
 - [pylimer_tools.io package](pylimer_tools.io.html.md): Bases: &#96;Enum&#96;
 - [pylimer_tools.utils package](pylimer_tools.utils.html.md): Store the object in the cache.
 - [pylimer_tools_cpp package](pylimer_tools_cpp.html.md): A collection of utility python functions for handling LAMMPS output and polymers in Python.
+- [detect_loop_entanglements](api/pylimer_tools_cpp.detect_loop_entanglements.html.md): Detect non-unraveling topological entanglements across a Universe by
 - [do_linear_walk_chain_from_to](api/pylimer_tools_cpp.do_linear_walk_chain_from_to.html.md): Get coordinates linearly interpolated from one point to another (both exclusive).
 - [do_random_walk](api/pylimer_tools_cpp.do_random_walk.html.md): Do a random walk, return the coordinates of each point visited.
 - [do_random_walk_chain_from_to](api/pylimer_tools_cpp.do_random_walk_chain_from_to.html.md): Do a random walk from one point to another.
@@ -98,6 +102,7 @@
 - [AtomPairEntanglements](api/pylimer_tools_cpp.AtomPairEntanglements.html.md): Bases: &#96;pybind11_object&#96;
 - [AtomStyle](api/pylimer_tools_cpp.AtomStyle.html.md): Bases: &#96;Enum&#96;
 - [AveFileReader](api/pylimer_tools_cpp.AveFileReader.html.md): Bases: &#96;pybind11_object&#96;
+- [Axis](api/pylimer_tools_cpp.Axis.html.md): Bases: &#96;Enum&#96;
 - [BackTrackStatus](api/pylimer_tools_cpp.BackTrackStatus.html.md): Bases: &#96;Enum&#96;
 - [BondLengthStats](api/pylimer_tools_cpp.BondLengthStats.html.md): Bases: &#96;pybind11_object&#96;
 - [Box](api/pylimer_tools_cpp.Box.html.md): Bases: &#96;pybind11_object&#96;
@@ -121,6 +126,9 @@
 - [LinearMaxDistanceProvider](api/pylimer_tools_cpp.LinearMaxDistanceProvider.html.md): Bases: &#96;MaxDistanceProvider&#96;
 - [LinearSystemMEHPSolver](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md): Bases: &#96;MEHPSolver&#96;
 - [LinkSwappingMode](api/pylimer_tools_cpp.LinkSwappingMode.html.md): Bases: &#96;Enum&#96;
+- [LoopCycleMode](api/pylimer_tools_cpp.LoopCycleMode.html.md): Bases: &#96;IntEnum&#96;
+- [LoopEntanglementResult](api/pylimer_tools_cpp.LoopEntanglementResult.html.md): Bases: &#96;pybind11_object&#96;
+- [LoopIntersectionInfo](api/pylimer_tools_cpp.LoopIntersectionInfo.html.md): Bases: &#96;pybind11_object&#96;
 - [MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md): Bases: &#96;pybind11_object&#96;
 - [MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md): Bases: &#96;pybind11_object&#96;
 - [MEHPLinearSolverConfig](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md): Bases: &#96;pybind11_object&#96;
@@ -145,9 +153,10 @@
 - [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: &#96;pybind11_object&#96;
 - [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: &#96;pybind11_object&#96;
 - [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: &#96;pybind11_object&#96;
-- [RouseSolverType](api/pylimer_tools_cpp.RouseSolverType.html.md): Bases: &#96;IntEnum&#96;
+- [RouseSolverType](api/pylimer_tools_cpp.RouseSolverType.html.md): Bases: &#96;Enum&#96;
 - [SLESolver](api/pylimer_tools_cpp.SLESolver.html.md): Bases: &#96;Enum&#96;
 - [SLQConfig](api/pylimer_tools_cpp.SLQConfig.html.md): Bases: &#96;pybind11_object&#96;
+- [ShearPlane](api/pylimer_tools_cpp.ShearPlane.html.md): Bases: &#96;Enum&#96;
 - [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: &#96;MEHPSolver&#96;
 - [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: &#96;Enum&#96;
 - [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: &#96;IntEnum&#96;
@@ -159,15 +168,15 @@
 - [STOP](api/pylimer_tools_cpp.STOP.html.md): Stop the linking process
 - [TRACK_BACKWARD](api/pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
 - [TRACK_FORWARD](api/pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): &#42;&#42;00:04.377&#42;&#42; total execution time for 3 files &#42;&#42;from auto_examples/dpd_simulations&#42;&#42;:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): &#42;&#42;00:08.144&#42;&#42; total execution time for 14 files &#42;&#42;from auto_examples/force_balance&#42;&#42;:
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): &#42;&#42;00:41.521&#42;&#42; total execution time for 10 files &#42;&#42;from auto_examples/network_generator&#42;&#42;:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): &#42;&#42;00:21.751&#42;&#42; total execution time for 3 files &#42;&#42;from auto_examples/normal_mode_analysis&#42;&#42;:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): &#42;&#42;00:01.734&#42;&#42; total execution time for 13 files &#42;&#42;from auto_examples/readers_writers&#42;&#42;:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): &#42;&#42;00:02.715&#42;&#42; total execution time for 2 files &#42;&#42;from auto_examples/rouse_simulations&#42;&#42;:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): &#42;&#42;00:06.017&#42;&#42; total execution time for 4 files &#42;&#42;from auto_examples/dpd_simulations&#42;&#42;:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): &#42;&#42;00:10.719&#42;&#42; total execution time for 15 files &#42;&#42;from auto_examples/force_balance&#42;&#42;:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): &#42;&#42;00:50.069&#42;&#42; total execution time for 10 files &#42;&#42;from auto_examples/network_generator&#42;&#42;:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): &#42;&#42;00:23.164&#42;&#42; total execution time for 3 files &#42;&#42;from auto_examples/normal_mode_analysis&#42;&#42;:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): &#42;&#42;00:01.530&#42;&#42; total execution time for 13 files &#42;&#42;from auto_examples/readers_writers&#42;&#42;:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): &#42;&#42;00:03.136&#42;&#42; total execution time for 2 files &#42;&#42;from auto_examples/rouse_simulations&#42;&#42;:
 - [Computation times](auto_examples/sg_execution_times.html.md): &#42;&#42;00:00.000&#42;&#42; total execution time for 0 files &#42;&#42;from auto_examples&#42;&#42;:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): &#42;&#42;00:02.048&#42;&#42; total execution time for 7 files &#42;&#42;from auto_examples/structure_analysis&#42;&#42;:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): &#42;&#42;01:00.666&#42;&#42; total execution time for 1 file &#42;&#42;from auto_examples/trajectory_analysis&#42;&#42;:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): &#42;&#42;00:03.908&#42;&#42; total execution time for 8 files &#42;&#42;from auto_examples/structure_analysis&#42;&#42;:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): &#42;&#42;01:07.878&#42;&#42; total execution time for 1 file &#42;&#42;from auto_examples/trajectory_analysis&#42;&#42;:
 
 ## Optional
 

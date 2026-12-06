@@ -1,0 +1,27 @@
+ShearPlane
+==========
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: ShearPlane
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~ShearPlane.XY
+      ~ShearPlane.XZ
+      ~ShearPlane.YX
+      ~ShearPlane.YZ
+      ~ShearPlane.ZX
+      ~ShearPlane.ZY
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: XY
+   .. autoattribute:: XZ
+   .. autoattribute:: YX
+   .. autoattribute:: YZ
+   .. autoattribute:: ZX
+   .. autoattribute:: ZY

@@ -12,7 +12,7 @@ to download the full example code.
 
 # Data File Reader
 
-The `DataFileParser` handles LAMMPS data files containing complete system definitions.
+The [`DataFileReader`](../../api/pylimer_tools_cpp.DataFileReader.md#pylimer_tools_cpp.DataFileReader) handles LAMMPS data files containing complete system definitions.
 The [`UniverseSequence`](../../api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence) provides a convenient way to have these data files read
 into the [`Universe`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe) objects.
 
@@ -107,15 +107,13 @@ plt.tight_layout()
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 91-96 -->
-
-Please note that the `hybrid` and `tdpd` atom styles are not fully supported.
+<!-- GENERATED FROM PYTHON SOURCE LINES 91-94 -->
 
 If your data files don’t hint the atom style in the line that starts with “Atom”,
 you should specify it manually, see [`read()`](../../api/pylimer_tools_cpp.DataFileReader.md#pylimer_tools_cpp.DataFileReader.read)
 and [`set_data_file_atom_style()`](../../api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence.set_data_file_atom_style).
 
-**Total running time of the script:** (0 minutes 0.162 seconds)
+**Total running time of the script:** (0 minutes 0.145 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-reader-py"></a>
 

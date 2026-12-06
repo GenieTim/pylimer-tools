@@ -1,0 +1,41 @@
+LoopEntanglementResult
+======================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: LoopEntanglementResult
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~LoopEntanglementResult.atom_pair_entanglements
+      ~LoopEntanglementResult.linking_numbers
+      ~LoopEntanglementResult.min_pair_distances
+      ~LoopEntanglementResult.nr_of_cycles
+      ~LoopEntanglementResult.nr_of_linked_cycle_pairs
+      ~LoopEntanglementResult.nr_of_unsigned_intersections
+      ~LoopEntanglementResult.strand_idx_1
+      ~LoopEntanglementResult.strand_idx_2
+
+   .. rubric:: Methods Summary
+
+   .. autosummary::
+
+      ~LoopEntanglementResult.size
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: atom_pair_entanglements
+   .. autoattribute:: linking_numbers
+   .. autoattribute:: min_pair_distances
+   .. autoattribute:: nr_of_cycles
+   .. autoattribute:: nr_of_linked_cycle_pairs
+   .. autoattribute:: nr_of_unsigned_intersections
+   .. autoattribute:: strand_idx_1
+   .. autoattribute:: strand_idx_2
+
+   .. rubric:: Methods Documentation
+
+   .. automethod:: size

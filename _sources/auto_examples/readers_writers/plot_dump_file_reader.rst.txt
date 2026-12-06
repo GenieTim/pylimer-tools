@@ -22,7 +22,7 @@ Dump File Reader
 ================
 
 The :class:`~pylimer_tools_cpp.DumpFileReader` processes LAMMPS trajectory files.
-Is has a practical interface to read frames from a trajectory file
+It has a practical interface to read frames from a trajectory file
 and access them as :class:`~pylimer_tools_cpp.Universe` objects
 in the :class:`~pylimer_tools_cpp.UniverseSequence` class.
 
@@ -120,7 +120,7 @@ Visualizing Box Dimensions Across Trajectory Frames
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.046 seconds)
+   **Total running time of the script:** (0 minutes 0.059 seconds)
 
 
 .. _sphx_glr_download_auto_examples_readers_writers_plot_dump_file_reader.py:

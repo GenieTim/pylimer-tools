@@ -10,6 +10,12 @@ DataFileReader
 
    .. autosummary::
 
+      ~DataFileReader.get_additional_atom_data
+      ~DataFileReader.get_angle_from
+      ~DataFileReader.get_angle_ids
+      ~DataFileReader.get_angle_to
+      ~DataFileReader.get_angle_types
+      ~DataFileReader.get_angle_via
       ~DataFileReader.get_atom_ids
       ~DataFileReader.get_atom_nx
       ~DataFileReader.get_atom_ny
@@ -19,8 +25,16 @@ DataFileReader
       ~DataFileReader.get_atom_y
       ~DataFileReader.get_atom_z
       ~DataFileReader.get_bond_from
+      ~DataFileReader.get_bond_ids
       ~DataFileReader.get_bond_to
       ~DataFileReader.get_bond_types
+      ~DataFileReader.get_box
+      ~DataFileReader.get_dihedral_angle_from
+      ~DataFileReader.get_dihedral_angle_ids
+      ~DataFileReader.get_dihedral_angle_to
+      ~DataFileReader.get_dihedral_angle_types
+      ~DataFileReader.get_dihedral_angle_via1
+      ~DataFileReader.get_dihedral_angle_via2
       ~DataFileReader.get_high_x
       ~DataFileReader.get_high_y
       ~DataFileReader.get_high_z
@@ -32,14 +46,28 @@ DataFileReader
       ~DataFileReader.get_lz
       ~DataFileReader.get_masses
       ~DataFileReader.get_molecule_ids
+      ~DataFileReader.get_nr_of_angle_types
+      ~DataFileReader.get_nr_of_angles
       ~DataFileReader.get_nr_of_atom_types
       ~DataFileReader.get_nr_of_atoms
       ~DataFileReader.get_nr_of_bond_types
       ~DataFileReader.get_nr_of_bonds
+      ~DataFileReader.get_nr_of_dihedral_angle_types
+      ~DataFileReader.get_nr_of_dihedral_angles
+      ~DataFileReader.get_tilt_xy
+      ~DataFileReader.get_tilt_xz
+      ~DataFileReader.get_tilt_yz
+      ~DataFileReader.is_triclinic
       ~DataFileReader.read
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: get_additional_atom_data
+   .. automethod:: get_angle_from
+   .. automethod:: get_angle_ids
+   .. automethod:: get_angle_to
+   .. automethod:: get_angle_types
+   .. automethod:: get_angle_via
    .. automethod:: get_atom_ids
    .. automethod:: get_atom_nx
    .. automethod:: get_atom_ny
@@ -49,8 +77,16 @@ DataFileReader
    .. automethod:: get_atom_y
    .. automethod:: get_atom_z
    .. automethod:: get_bond_from
+   .. automethod:: get_bond_ids
    .. automethod:: get_bond_to
    .. automethod:: get_bond_types
+   .. automethod:: get_box
+   .. automethod:: get_dihedral_angle_from
+   .. automethod:: get_dihedral_angle_ids
+   .. automethod:: get_dihedral_angle_to
+   .. automethod:: get_dihedral_angle_types
+   .. automethod:: get_dihedral_angle_via1
+   .. automethod:: get_dihedral_angle_via2
    .. automethod:: get_high_x
    .. automethod:: get_high_y
    .. automethod:: get_high_z
@@ -62,8 +98,16 @@ DataFileReader
    .. automethod:: get_lz
    .. automethod:: get_masses
    .. automethod:: get_molecule_ids
+   .. automethod:: get_nr_of_angle_types
+   .. automethod:: get_nr_of_angles
    .. automethod:: get_nr_of_atom_types
    .. automethod:: get_nr_of_atoms
    .. automethod:: get_nr_of_bond_types
    .. automethod:: get_nr_of_bonds
+   .. automethod:: get_nr_of_dihedral_angle_types
+   .. automethod:: get_nr_of_dihedral_angles
+   .. automethod:: get_tilt_xy
+   .. automethod:: get_tilt_xz
+   .. automethod:: get_tilt_yz
+   .. automethod:: is_triclinic
    .. automethod:: read

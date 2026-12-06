@@ -34,9 +34,12 @@ Get an instance of this class
 | [`config_slipspring_low_cutoff`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff)(self[, cutoff])      | Configure the lower cut-off of how far a pair may be distanced for a slip-spring to be created.                           |
 | [`config_spring_constant`](#pylimer_tools_cpp.DPDSimulator.config_spring_constant)(self[, k])                 | Configure the force-field (bond-style) parameter k, the spring constant.                                                  |
 | [`config_step_output`](#pylimer_tools_cpp.DPDSimulator.config_step_output)(self, values)                  | Set which values to log.                                                                                                  |
+| [`config_time_step`](#pylimer_tools_cpp.DPDSimulator.config_time_step)(self[, dt])                      | Configure the integration time step `dt` (must be finite and positive).                                                   |
+| [`config_timestep`](#pylimer_tools_cpp.DPDSimulator.config_timestep)(self[, dt])                       | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`create_slip_springs`](#pylimer_tools_cpp.DPDSimulator.create_slip_springs)(self, num[, bond_type])       | Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.            |
 | [`get_bond_lengths`](#pylimer_tools_cpp.DPDSimulator.get_bond_lengths)(self)                            | Get the lengths of all bonds in the system.                                                                               |
 | [`get_coordinates`](#pylimer_tools_cpp.DPDSimulator.get_coordinates)(self)                             | Get the current particle coordinates.                                                                                     |
+| [`get_current_time`](#pylimer_tools_cpp.DPDSimulator.get_current_time)(self[, current_step])            | Get the current accumulated simulation time.                                                                              |
 | [`get_current_timestep`](#pylimer_tools_cpp.DPDSimulator.get_current_timestep)(self)                        | Get the current timestep number.                                                                                          |
 | [`get_dpd_gamma`](#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma)(self)                               | Get the configured DPD dissipative friction coefficient gamma.                                                            |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms)(self)                             | Get the total number of atoms in the system.                                                                              |
@@ -111,9 +114,9 @@ If you use this, you should cite Ramírez *et al.* [[RamirezSVL10](../acknowledg
 
 * **Parameters:**
   * **values** – a list of OutputConfiguration structs
-  * **num_corr_in** – Number of correlations in
-  * **p** – Parameter p for the autocorrelator
-  * **m** – Parameter m for the autocorrelator
+  * **num_corr_in** – Maximum number of correlation levels (cascaded coarse-graining blocks)
+  * **p** – Number of storage slots per correlation level
+  * **m** – Coarse-graining / decimation factor between consecutive levels
 
 #### config_average_output(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), values: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[pylimer_tools_cpp.OutputConfiguration](pylimer_tools_cpp.OutputConfiguration.html.md#pylimer_tools_cpp.OutputConfiguration)]) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -122,13 +125,13 @@ Set which values to compute averages for.
 * **Parameters:**
   **values** – A list of OutputConfiguration structs specifying what to average
 
-#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure how to do bond formation during the run.
 
 * **Parameters:**
   * **config_bond_formation.****(****int****)** (*atom_type_form_to*) – The nr of bonds to form in total. Use 0 to stop bond formation.
-  * **config_bond_formation.****(****dict****)** (*num_bonds_per_atom_type*) – The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinkers)
+  * **config_bond_formation.****(****dict****)** (*max_bonds_per_atom_type*) – The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
   * **config_bond_formation.****(****float****)** (*bond_formation_dist*) – The maximum distance allowed to form bonds
   * **config_bond_formation.****(****int****)** – attempt to form bonds every this many steps during the simulation run
   * **config_bond_formation.****(****int****)** – The atom type to start forming bonds from.
@@ -211,6 +214,20 @@ Set which values to log.
 * **Parameters:**
   **values** – a list of OutputConfiguration structs
 
+#### config_time_step(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.06) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the integration time step `dt` (must be finite and positive).
+
+* **Parameters:**
+  **dt** – Simulation time step
+
+#### config_timestep(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.06) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the integration time step `dt` (must be finite and positive).
+
+* **Parameters:**
+  **dt** – Simulation time step
+
 #### create_slip_springs(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), bond_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.
@@ -234,6 +251,15 @@ Get the current particle coordinates.
 
 * **Returns:**
   Vector of particle coordinates (x1,y1,z1,x2,y2,z2,…)
+
+#### get_current_time(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), current_step: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.0) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the current accumulated simulation time.
+
+* **Parameters:**
+  **current_step** – Unused step parameter (for OutputSupportingSimulation interface compatibility)
+* **Returns:**
+  Current simulation time
 
 #### get_current_timestep(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
@@ -409,7 +435,7 @@ Perform one sweep of Monte Carlo slip-spring chain-end relocation moves.
 * **Returns:**
   Number of accepted relocation moves
 
-#### run_simulation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), n_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.06, with_MC: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### run_simulation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), n_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, with_MC: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 #### shift_slip_springs(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), kbt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0) → [int](https://docs.python.org/3/builtins/functions.html#int)
 

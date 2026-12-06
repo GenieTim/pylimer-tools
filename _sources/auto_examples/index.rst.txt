@@ -49,6 +49,8 @@ The implementation is based on :cite:t:`langeloth_recovering_2013`, :cite:t:`sch
 
 Refer to the full documentation of the DPD simulator in the :class:`~pylimer_tools_cpp.DPDSimulator` class for more details.
 
+See :doc:`/auto_examples/dpd_simulations/plot_dpd_shear_deformation` for an example study of simple shear and combined triclinic box deformations beyond half-box tilt.
+
 
 .. raw:: html
 
@@ -75,6 +77,23 @@ Refer to the full documentation of the DPD simulator in the :class:`~pylimer_too
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates simple shear and combined triclinic box deformations with DPDSimulator using exact Voronoi minimum-image PBC and LLL-reduced neighbour lists:">
+
+.. only:: html
+
+  .. image:: /auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_shear_deformation_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/dpd_simulations/plot_dpd_shear_deformation`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">DPD Simple Shear & Triclinic Deformation Rheology</div>
     </div>
 
 
@@ -147,8 +166,9 @@ See:
 - :doc:`/auto_examples/force_balance/plot_slipping_vs_fixed_links` for a comparison of dynamic contour slipping (:attr:`~pylimer_tools_cpp.SlipMode.SLIDING`) versus fixed entanglement links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`) using :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver`,
 - :doc:`/auto_examples/force_balance/plot_inactive_removal_and_sampling` for the removal of inactive strands/entanglements via :class:`~pylimer_tools_cpp.StructureSimplificationMode` and the impact of pre-filtering dangling chains during entanglement sampling,
 - :doc:`/auto_examples/force_balance/plot_polydispersity_study` for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
-- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`, and
-- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count.
+- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`,
+- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count, and
+- :doc:`/auto_examples/force_balance/plot_general_deformation_modes` for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and :math:`SO(3)` material frame objectivity.
 
 
 .. raw:: html
@@ -346,6 +366,23 @@ See:
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Force Balance 2</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:">
+
+.. only:: html
+
+  .. image:: /auto_examples/force_balance/images/thumb/sphx_glr_plot_general_deformation_modes_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/force_balance/plot_general_deformation_modes`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
     </div>
 
 
@@ -842,7 +879,7 @@ The library supports four main file I/O operations:
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. Is has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">
+    <div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. It has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">
 
 .. only:: html
 
@@ -910,7 +947,7 @@ The library supports four main file I/O operations:
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="The DataFileParser handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">
+    <div class="sphx-glr-thumbcontainer" tooltip="The DataFileReader handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">
 
 .. only:: html
 
@@ -1106,6 +1143,24 @@ Laplacian matrix, or weighted edge list.
 See :doc:`/auto_examples/structure_analysis/plot_resistance_distance_analysis` for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks.
 
+Topological Loop-Catenation Entanglement Detection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Mutually catenated polymer loops with non-zero signed Gauss linking number
+(:math:`|\mathrm{Lk}| \ge 1`) form topologically permanent entanglements that
+cannot unravel. :meth:`~pylimer_tools_cpp.Universe.find_loop_entanglements`
+evaluates exact periodic signed crossings for explicit loop pairs, while
+:func:`~pylimer_tools_cpp.detect_loop_entanglements` extracts short contractible
+cycles across a :class:`~pylimer_tools_cpp.Universe` (via 2-core leaf peeling
+and a :math:`\mathrm{GF}(2)` minimum cycle basis), filters out reverse-wrapping
+zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
+returns :class:`~pylimer_tools_cpp.LoopEntanglementResult` ready for
+:class:`~pylimer_tools_cpp.MEHPSimulator`.
+
+See :doc:`/auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms`
+for geometric motif verification and a quantitative comparison against realistic
+PDMS entanglement densities and shear moduli.
+
 
 
 .. raw:: html
@@ -1201,6 +1256,23 @@ analytical verifications, matrix diagnostics, and performance benchmarks on cros
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="An entanglement that cannot unravel without chain scission or end-slippage must involve mutually linked polymer loops (nonzero topological Gauss linking number |\mathrm{Lk}| \ge 1). Earlier rough prototypes suffered from three issues:">
+
+.. only:: html
+
+  .. image:: /auto_examples/structure_analysis/images/thumb/sphx_glr_plot_loop_entanglement_detection_pdms_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
     </div>
 
 

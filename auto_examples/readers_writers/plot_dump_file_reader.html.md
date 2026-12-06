@@ -13,7 +13,7 @@ to download the full example code.
 # Dump File Reader
 
 The [`DumpFileReader`](../../api/pylimer_tools_cpp.DumpFileReader.html.md#pylimer_tools_cpp.DumpFileReader) processes LAMMPS trajectory files.
-Is has a practical interface to read frames from a trajectory file
+It has a practical interface to read frames from a trajectory file
 and access them as [`Universe`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) objects
 in the [`UniverseSequence`](../../api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence) class.
 
@@ -84,7 +84,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.046 seconds)
+**Total running time of the script:** (0 minutes 0.059 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-dump-file-reader-py"></a>
 

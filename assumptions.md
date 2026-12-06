@@ -34,6 +34,9 @@ Only enable the large-box assumption if you are confident that your simulation b
 - [`pylimer_tools_cpp.DPDSimulator.config_assume_box_large_enough()`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_assume_box_large_enough) (also aliased as [`assume_box_large_enough()`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.assume_box_large_enough)) and [`pylimer_tools_cpp.MEHPSimulator.config_assume_box_large_enough()`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator.config_assume_box_large_enough) accept a boolean flag (default `True` when called explicitly; pass `False` to re-enable tracked periodic box offsets).
 
 #### NOTE
+**Triclinic and Generally Deformed Boxes**: [`Box`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box) supports orthorhombic, LAMMPS upper-triangular triclinic (`xy`, `xz`, `yz`), and arbitrary right-handed $3\times 3$ cell matrices $H = [\mathbf{a}, \mathbf{b}, \mathbf{c}]$ (via [`deformed_by()`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box.deformed_by), [`with_simple_shear()`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box.with_simple_shear), and [`from_cell_matrix()`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box.from_cell_matrix)). Minimum-image PBC ([`apply_pbc()`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box.apply_pbc) / [`get_offset()`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box.get_offset)) uses 3D LLL/Minkowski lattice reduction and exact Voronoi cell refinement, remaining exact even for large shear strains ($|\gamma| > 0.5$). Keep in mind that LAMMPS data-file export ([`DataFileWriter`](api/pylimer_tools_cpp.DataFileWriter.md#pylimer_tools_cpp.DataFileWriter)) requires an upper-triangular LAMMPS triclinic cell matrix.
+
+#### NOTE
 Purely topological utilities such as [`pylimer_tools_cpp.Universe.peel_topological_leaves()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.peel_topological_leaves),
 [`pylimer_tools_cpp.Universe.identify_active_atoms()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.identify_active_atoms), and
 [`pylimer_tools_cpp.peel_topological_leaves()`](api/pylimer_tools_cpp.peel_topological_leaves.md#pylimer_tools_cpp.peel_topological_leaves) do not use coordinates or PBC at all:
@@ -42,3 +45,28 @@ elastically active when an entanglement or slip-link is associated with them) an
 crosslinker-less rings (even PBC-spanning ones). See
 [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.md) for an
 example comparing topological leaf pruning with PBC-aware MEHP force balance.
+
+## RouseBrownianSimulator (Free-Space Dynamics)
+
+Unlike [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator),
+[`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator) evolves bead coordinates in unbounded
+3D free space ($\mathbb{R}^3$) with **no periodic boundary conditions**:
+
+- **No PBC wrapping**: Spring forces, end-to-end vectors, radii of gyration, and bead
+  displacements are evaluated directly in Cartesian free space without minimum-image wrapping
+  or tracked periodic box offsets.
+- **Universe initialization**: When constructing from a [`Universe`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe)
+  (via constructor or `from_universe`), unwrapped vertex coordinates are extracted whenever
+  periodic image flags (`nx`, `ny`, `nz`) are present; otherwise, wrapped vertex
+  coordinates are used directly as free-space positions.
+- **0-based vertex indexing**: Edge lists, node queries (such as `end_to_end_node_a` /
+  `end_to_end_node_b`), and `Universe` bond extraction use contiguous 0-based graph
+  vertex indices $[0, N - 1]$ (not 1-based LAMMPS atom IDs).
+- **Self-loops**: Self-loops ($u = v$) contribute zero spring force and are omitted from
+  the assembled graph Laplacian $L$ (though any supplied edge weights are still validated
+  to be finite and strictly positive).
+- **Units & finite-timestep damping**: The simulator defaults to reduced units with
+  $k_B = 1.0$, edge weights $w_e$ scaling spring stiffnesses as
+  $k_{\mathrm{eff},e} = k w_e$, and Backward Euler time-stepping damping each normal
+  mode’s stationary variance by $(1 + \Delta t k \lambda_p / (2\gamma))^{-1}$
+  (exact equipartition is recovered as $\Delta t \to 0$).

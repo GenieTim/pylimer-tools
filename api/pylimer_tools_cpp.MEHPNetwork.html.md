@@ -16,6 +16,7 @@ Construct an empty MEHPNetwork.
 | [`assume_box_large_enough`](#pylimer_tools_cpp.MEHPNetwork.assume_box_large_enough)       |    |
 | [`assume_complete`](#pylimer_tools_cpp.MEHPNetwork.assume_complete)               |    |
 | [`box`](#pylimer_tools_cpp.MEHPNetwork.box)                           |    |
+| [`box_halfs`](#pylimer_tools_cpp.MEHPNetwork.box_halfs)                     |    |
 | [`coordinates`](#pylimer_tools_cpp.MEHPNetwork.coordinates)                   |    |
 | [`default_bond_length`](#pylimer_tools_cpp.MEHPNetwork.default_bond_length)           |    |
 | [`default_r02`](#pylimer_tools_cpp.MEHPNetwork.default_r02)                   |    |
@@ -30,7 +31,6 @@ Construct an empty MEHPNetwork.
 | [`nr_of_strands`](#pylimer_tools_cpp.MEHPNetwork.nr_of_strands)                 |    |
 | [`old_atom_ids`](#pylimer_tools_cpp.MEHPNetwork.old_atom_ids)                  |    |
 | [`old_atom_types`](#pylimer_tools_cpp.MEHPNetwork.old_atom_types)                |    |
-| [`remove_primary_loops`](#pylimer_tools_cpp.MEHPNetwork.remove_primary_loops)          |    |
 | [`spring_box_offset`](#pylimer_tools_cpp.MEHPNetwork.spring_box_offset)             |    |
 | [`spring_contour_length`](#pylimer_tools_cpp.MEHPNetwork.spring_contour_length)         |    |
 | [`spring_index_a`](#pylimer_tools_cpp.MEHPNetwork.spring_index_a)                |    |
@@ -54,11 +54,15 @@ Construct an empty MEHPNetwork.
 | [`evaluate_spring_vectors`](#pylimer_tools_cpp.MEHPNetwork.evaluate_spring_vectors)(self, u[, is_2d])        | Evaluate all flattened spring end-to-end vectors (size 3 \* nr_of_springs).                                   |
 | [`find_active_springs`](#pylimer_tools_cpp.MEHPNetwork.find_active_springs)(self, u[, tolerance, is_2d]) | Return boolean mask of active springs.                                                                        |
 | [`find_active_strands`](#pylimer_tools_cpp.MEHPNetwork.find_active_strands)(self, u[, tolerance, is_2d]) | Return boolean mask of active strands.                                                                        |
+| [`find_active_strands_in_dir`](#pylimer_tools_cpp.MEHPNetwork.find_active_strands_in_dir)(self, u, dir[, ...])  | Return boolean mask of strands elastically active along Cartesian axis dir.                                   |
 | [`from_crosslinker_universe`](#pylimer_tools_cpp.MEHPNetwork.from_crosslinker_universe)(box, ...[, ...])       | Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements. |
 | [`from_universe`](#pylimer_tools_cpp.MEHPNetwork.from_universe)(universe[, entanglements, ...])    | Build a canonical MEHPNetwork from an atomistic Universe using DFS strand contraction.                        |
 | [`from_universe_with_random_entanglements`](#pylimer_tools_cpp.MEHPNetwork.from_universe_with_random_entanglements)(...)     | Sample random entanglements from an atomistic Universe and build a canonical MEHPNetwork.                     |
 | [`get_crosslinker_verse`](#pylimer_tools_cpp.MEHPNetwork.get_crosslinker_verse)(self[, u])                 | Reconstruct a coarse-grained Universe of crosslinker nodes bonded by polymer strands.                         |
 | [`get_gamma_factor`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factor)(self, u[, b02, ...])            | Compute the average topological Gamma factor `sum(gamma_factors) / denom`.                                    |
+| [`get_gamma_factors`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors)(self, u[, b02, is_2d])         | Compute per-spring phantom/affine Gamma factors <br/><br/>```<br/>|<br/>```<br/><br/>r_i|^2 / (N_i \* b02).   |
+| [`get_gamma_factors_in_dir`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors_in_dir)(self, u, b02, dir)      | Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i \* b02) along Cartesian axis dir.             |
+| [`get_spring_indices_of_link`](#pylimer_tools_cpp.MEHPNetwork.get_spring_indices_of_link)(self, link_idx)       | Return all active spring indices incident to link_idx.                                                        |
 | [`simplify`](#pylimer_tools_cpp.MEHPNetwork.simplify)(self, u, mode[, tolerance, is_2d, ...]) | Run iterative topology simplification until convergence.                                                      |
 | [`validate`](#pylimer_tools_cpp.MEHPNetwork.validate)(self[, u])                              | Validate network dimensions, index mappings, and contour invariants.                                          |
 
@@ -71,6 +75,8 @@ Construct an empty MEHPNetwork.
 #### assume_complete
 
 #### box
+
+#### box_halfs
 
 #### coordinates
 
@@ -99,8 +105,6 @@ Construct an empty MEHPNetwork.
 #### old_atom_ids
 
 #### old_atom_types
-
-#### remove_primary_loops
 
 #### spring_box_offset
 
@@ -166,7 +170,11 @@ Return boolean mask of active springs.
 
 Return boolean mask of active strands.
 
-#### *static* from_crosslinker_universe(box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box), crosslinker_universe: [pylimer_tools_cpp.CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.html.md#pylimer_tools_cpp.CrosslinkerUniverse), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, remove_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork)
+#### find_active_strands_in_dir(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], dir: [pylimer_tools_cpp.Axis](pylimer_tools_cpp.Axis.html.md#pylimer_tools_cpp.Axis), tolerance: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.001, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[[numpy.bool](https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.bool)], '[m, 1]']
+
+Return boolean mask of strands elastically active along Cartesian axis dir.
+
+#### *static* from_crosslinker_universe(box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box), crosslinker_universe: [pylimer_tools_cpp.CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.html.md#pylimer_tools_cpp.CrosslinkerUniverse), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, remove_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork)
 
 Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
 
@@ -174,7 +182,6 @@ Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and opti
   * **box** – Simulation box.
   * **crosslinker_universe** – Crosslinker & strand representation.
   * **entanglements** – Optional pre-sampled strand-pair entanglements.
-  * **crosslinker_type** – Atom type identifying crosslinkers.
   * **entanglement_mode** – Entanglement representation mode.
   * **remove_dangling_chains** – Omit dangling chains when True.
   * **include_free_chains** – Include free/soluble chains when True.
@@ -236,6 +243,24 @@ Compute the average topological Gamma factor `sum(gamma_factors) / denom`.
     `nr_of_strands` includes entanglement coupling springs. Pass `1` (or
     sum `get_gamma_factors`) for the unnormalized sum `sum(gamma_factors)`.
   * **is_2d** – Whether to evaluate in 2D.
+
+#### get_gamma_factors(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], b02: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Compute per-spring phantom/affine Gamma factors 
+
+```
+|
+```
+
+r_i|^2 / (N_i \* b02).
+
+#### get_gamma_factors_in_dir(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], b02: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), dir: [pylimer_tools_cpp.Axis](pylimer_tools_cpp.Axis.html.md#pylimer_tools_cpp.Axis), is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i \* b02) along Cartesian axis dir.
+
+#### get_spring_indices_of_link(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), link_idx: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+
+Return all active spring indices incident to link_idx.
 
 #### simplify(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [object](https://docs.python.org/3/builtins/functions.html#object), mode: [pylimer_tools_cpp.StructureSimplificationMode](pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode), tolerance: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-09, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0) → [int](https://docs.python.org/3/builtins/functions.html#int)
 

@@ -31,8 +31,9 @@ See:
 - :doc:`/auto_examples/force_balance/plot_slipping_vs_fixed_links` for a comparison of dynamic contour slipping (:attr:`~pylimer_tools_cpp.SlipMode.SLIDING`) versus fixed entanglement links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`) using :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver`,
 - :doc:`/auto_examples/force_balance/plot_inactive_removal_and_sampling` for the removal of inactive strands/entanglements via :class:`~pylimer_tools_cpp.StructureSimplificationMode` and the impact of pre-filtering dangling chains during entanglement sampling,
 - :doc:`/auto_examples/force_balance/plot_polydispersity_study` for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
-- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`, and
-- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count.
+- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`,
+- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count, and
+- :doc:`/auto_examples/force_balance/plot_general_deformation_modes` for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and :math:`SO(3)` material frame objectivity.
 
 
 .. raw:: html
@@ -235,6 +236,23 @@ See:
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:">
+
+.. only:: html
+
+  .. image:: /auto_examples/force_balance/images/thumb/sphx_glr_plot_general_deformation_modes_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/force_balance/plot_general_deformation_modes`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="Miller--Macosko recursive probability theory (MMT, macosko_new_1976, miller_new_1976a, miller_calculation_1979) provides closed-form mean-field predictions for the gelation threshold, soluble/dangling/active weight fractions, and equilibrium shear modulus of end-linked polymer networks (gusev_molecular_2022, tsimouri_comparison_2024). Because MMT treats the network as an infinite, loop-free Bethe tree, comparing its predictions against explicit 3D spatial networks generated with MCUniverseGenerator and evaluated with MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025) reveals both where mean-field theory excels and where spatial loops, dilution, and monofunctional dilution cause systematic deviations.">
 
 .. only:: html
@@ -305,6 +323,7 @@ See:
    /auto_examples/force_balance/plot_force_balance
    /auto_examples/force_balance/plot_force_relaxation
    /auto_examples/force_balance/plot_force_balance_2
+   /auto_examples/force_balance/plot_general_deformation_modes
    /auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops
    /auto_examples/force_balance/plot_finite_extensibility_deformation
    /auto_examples/force_balance/plot_multichemistry_and_coarse_graining

@@ -14,6 +14,7 @@ MEHPNetwork
       ~MEHPNetwork.assume_box_large_enough
       ~MEHPNetwork.assume_complete
       ~MEHPNetwork.box
+      ~MEHPNetwork.box_halfs
       ~MEHPNetwork.coordinates
       ~MEHPNetwork.default_bond_length
       ~MEHPNetwork.default_r02
@@ -28,7 +29,6 @@ MEHPNetwork
       ~MEHPNetwork.nr_of_strands
       ~MEHPNetwork.old_atom_ids
       ~MEHPNetwork.old_atom_types
-      ~MEHPNetwork.remove_primary_loops
       ~MEHPNetwork.spring_box_offset
       ~MEHPNetwork.spring_contour_length
       ~MEHPNetwork.spring_index_a
@@ -53,11 +53,15 @@ MEHPNetwork
       ~MEHPNetwork.evaluate_spring_vectors
       ~MEHPNetwork.find_active_springs
       ~MEHPNetwork.find_active_strands
+      ~MEHPNetwork.find_active_strands_in_dir
       ~MEHPNetwork.from_crosslinker_universe
       ~MEHPNetwork.from_universe
       ~MEHPNetwork.from_universe_with_random_entanglements
       ~MEHPNetwork.get_crosslinker_verse
       ~MEHPNetwork.get_gamma_factor
+      ~MEHPNetwork.get_gamma_factors
+      ~MEHPNetwork.get_gamma_factors_in_dir
+      ~MEHPNetwork.get_spring_indices_of_link
       ~MEHPNetwork.simplify
       ~MEHPNetwork.validate
 
@@ -67,6 +71,7 @@ MEHPNetwork
    .. autoattribute:: assume_box_large_enough
    .. autoattribute:: assume_complete
    .. autoattribute:: box
+   .. autoattribute:: box_halfs
    .. autoattribute:: coordinates
    .. autoattribute:: default_bond_length
    .. autoattribute:: default_r02
@@ -81,7 +86,6 @@ MEHPNetwork
    .. autoattribute:: nr_of_strands
    .. autoattribute:: old_atom_ids
    .. autoattribute:: old_atom_types
-   .. autoattribute:: remove_primary_loops
    .. autoattribute:: spring_box_offset
    .. autoattribute:: spring_contour_length
    .. autoattribute:: spring_index_a
@@ -104,10 +108,14 @@ MEHPNetwork
    .. automethod:: evaluate_spring_vectors
    .. automethod:: find_active_springs
    .. automethod:: find_active_strands
+   .. automethod:: find_active_strands_in_dir
    .. automethod:: from_crosslinker_universe
    .. automethod:: from_universe
    .. automethod:: from_universe_with_random_entanglements
    .. automethod:: get_crosslinker_verse
    .. automethod:: get_gamma_factor
+   .. automethod:: get_gamma_factors
+   .. automethod:: get_gamma_factors_in_dir
+   .. automethod:: get_spring_indices_of_link
    .. automethod:: simplify
    .. automethod:: validate

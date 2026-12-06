@@ -27,8 +27,9 @@ See:
 - [Slipping vs. Fixed Entanglement Links](plot_slipping_vs_fixed_links.md) for a comparison of dynamic contour slipping ([`SLIDING`](../../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](../../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
 - [Inactive Removal & Sampling](plot_inactive_removal_and_sampling.md) for the removal of inactive strands/entanglements via [`StructureSimplificationMode`](../../api/pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode) and the impact of pre-filtering dangling chains during entanglement sampling,
 - [Polydispersity Study](plot_polydispersity_study.md) for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
-- [Sampling Cut-Off Effect](plot_sampling_cutoff_effect.md) for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$, and
-- [Representative Volume Study for PDMS Networks](plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count.
+- [Sampling Cut-Off Effect](plot_sampling_cutoff_effect.md) for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$,
+- [Representative Volume Study for PDMS Networks](plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count, and
+- [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](plot_general_deformation_modes.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
 
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="In MEHPSimulator with LinearSystemMEHPSolver (gusev_numerical_2019, bernhard_phantom_2025), users can choose between two representations for sampled entanglements via entanglement_mode:">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_entanglement_link_vs_spring_thumb.png)
@@ -86,6 +87,11 @@ See:
 [Force Balance 2](plot_force_balance_2.md)
 
   <div class="sphx-glr-thumbnail-title">Force Balance 2</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_general_deformation_modes_thumb.png)
+
+[General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](plot_general_deformation_modes.md)
+
+  <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Miller--Macosko recursive probability theory (MMT, macosko_new_1976, miller_new_1976a, miller_calculation_1979) provides closed-form mean-field predictions for the gelation threshold, soluble/dangling/active weight fractions, and equilibrium shear modulus of end-linked polymer networks (gusev_molecular_2022, tsimouri_comparison_2024). Because MMT treats the network as an infinite, loop-free Bethe tree, comparing its predictions against explicit 3D spatial networks generated with MCUniverseGenerator and evaluated with MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025) reveals both where mean-field theory excels and where spatial loops, dilution, and monofunctional dilution cause systematic deviations.">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_mmt_vs_mehp_gelation_and_loops_thumb.png)
 
 [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](plot_mmt_vs_mehp_gelation_and_loops.md)

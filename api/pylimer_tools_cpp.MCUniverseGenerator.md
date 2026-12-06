@@ -366,14 +366,13 @@ Get the currently configured mean squared bead distance.
 * **Returns:**
   The currently configured mean squared distance between beads
 
-#### get_mehp_network(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [pylimer_tools_cpp.MEHPNetwork](pylimer_tools_cpp.MEHPNetwork.md#pylimer_tools_cpp.MEHPNetwork)
+#### get_mehp_network(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [pylimer_tools_cpp.MEHPNetwork](pylimer_tools_cpp.MEHPNetwork.md#pylimer_tools_cpp.MEHPNetwork)
 
 Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
 
 * **Parameters:**
   * **entanglements** – Optional pre-sampled strand-pair entanglements.
   * **entanglement_mode** – Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
-  * **crosslinker_type** – Atom type identifying crosslinkers (default: 2).
   * **remove_dangling_chains** – Omit dangling chains when True (default: False).
   * **include_free_chains** – Include free/soluble chains when True (default: True).
 * **Returns:**

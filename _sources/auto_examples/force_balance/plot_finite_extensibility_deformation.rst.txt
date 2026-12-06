@@ -32,21 +32,22 @@ Constitutive Formulation & Parameter Consistency
 ------------------------------------------------
 
 For a polymer strand with contour segment count :math:`N_s`
-(``spring_contour_length``) and Kuhn segment length :math:`l`,
+(``spring_contour_length``), stiffness prefactor :math:`\kappa` (default ``1.0``),
+and Kuhn segment length :math:`l`,
 :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` evaluates the fractional
 extension :math:`x = \|\Delta\mathbf{r}_s\| / (N_s l)` and radial force using
 Cohen's Padé approximation to the inverse Langevin function:
 
 .. math::
 
-   \mathbf{F}_s = \frac{1}{l}\,\mathcal{L}^{-1}_{\text{Padé}}(x)\,
+   \mathbf{F}_s = \frac{\kappa}{l}\,\mathcal{L}^{-1}_{\text{Padé}}(x)\,
    \frac{\Delta\mathbf{r}_s}{\|\Delta\mathbf{r}_s\|}, \qquad
    \mathcal{L}^{-1}_{\text{Padé}}(x) = \frac{3x}{(1 - x^2)(1 + \frac{1}{2}x^2)}.
 
 In the small-strain limit (:math:`x \ll 1`),
-:math:`\mathbf{F}_s \to \frac{3}{N_s l^2}\Delta\mathbf{r}_s`. Choosing PDMS Kuhn
+:math:`\mathbf{F}_s \to \frac{3\kappa}{N_s l^2}\Delta\mathbf{r}_s`. Choosing PDMS Kuhn
 parameters (:attr:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN`,
-:math:`b = l_K = 1.142\,\text{nm}`) with ``l = b`` and pairing with
+:math:`b = l_K = 1.142\,\text{nm}`) with ``kappa = 1.0``, ``l = b`` and pairing with
 ``HookeanForceEvaluator(kappa=3.0 / l**2)`` ensures that both models share the exact
 same Gaussian small-strain stiffness and stress scale (:math:`k_B T / \text{nm}^3`).
 
@@ -77,7 +78,7 @@ engineering stress and Mooney–Rivlin reduced stress :math:`f^*` are:
    \sigma_{\text{eng}}^{\text{biax}} = \frac{\frac{1}{2}(\sigma_{xx} + \sigma_{yy}) - \sigma_{zz}}{\lambda},
    \qquad f^*_{\text{biax}} = \frac{\sigma_{\text{eng}}^{\text{biax}}}{\lambda - \lambda^{-5}}.
 
-.. GENERATED FROM PYTHON SOURCE LINES 62-94
+.. GENERATED FROM PYTHON SOURCE LINES 63-95
 
 .. code-block:: Python
 
@@ -120,7 +121,7 @@ engineering stress and Mooney–Rivlin reduced stress :math:`f^*` are:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 95-102
+.. GENERATED FROM PYTHON SOURCE LINES 96-103
 
 Quick Live API Walkthrough & ``SlipMode.FIXED`` Constraint
 ----------------------------------------------------------
@@ -130,7 +131,7 @@ and verify that :class:`~pylimer_tools_cpp.NonlinearOptimizationSolver`
 enforces :attr:`~pylimer_tools_cpp.SlipMode.FIXED` (meaning coupled non-Gaussian
 finite extensibility and sliding slip-links are not simultaneously supported).
 
-.. GENERATED FROM PYTHON SOURCE LINES 102-174
+.. GENERATED FROM PYTHON SOURCE LINES 103-175
 
 .. code-block:: Python
 
@@ -215,7 +216,7 @@ finite extensibility and sliding slip-links are not simultaneously supported).
  .. code-block:: none
 
     Hookean                    | sigma_eng(lam=2)=0.1148 MPa | exit=X_TOLERANCE
-    NonGaussian (Pade)         | sigma_eng(lam=2)=0.1179 MPa | exit=FAILURE
+    NonGaussian (Pade)         | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
     SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
     Loading cached example data from finite_extensibility_deformation_cache.npz...
     SlipMode check — default FIXED: True, FIXED converged: True, SLIDING rejected: True (NonlinearOptimizationSolver only supports SlipMode::FIXED.)
@@ -223,7 +224,7 @@ finite extensibility and sliding slip-links are not simultaneously supported).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 175-189
+.. GENERATED FROM PYTHON SOURCE LINES 176-190
 
 Uniaxial & Equibiaxial Stress–Stretch Response (Gaussian vs. Inverse-Langevin)
 ------------------------------------------------------------------------------
@@ -240,7 +241,7 @@ per network, shaded 95% Student's :math:`t` confidence intervals) reveal:
   **unimodal** network (:math:`\lambda \approx 4.8\text{--}5.2`) because the 72%
   short-strand fraction (:math:`N_{\text{short}} = 9`) forms a percolating stiff backbone.
 
-.. GENERATED FROM PYTHON SOURCE LINES 189-279
+.. GENERATED FROM PYTHON SOURCE LINES 190-280
 
 .. code-block:: Python
 
@@ -346,7 +347,7 @@ per network, shaded 95% Student's :math:`t` confidence intervals) reveal:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 280-294
+.. GENERATED FROM PYTHON SOURCE LINES 281-295
 
 Mooney–Rivlin Reduced Stress Analysis
 -------------------------------------
@@ -363,7 +364,7 @@ from ideal neo-Hookean elasticity:
   :math:`I_1 = 2\lambda^2 + \lambda^{-4}` at smaller :math:`\lambda`, driving a
   stronger upturn at comparable inverse stretch.
 
-.. GENERATED FROM PYTHON SOURCE LINES 294-376
+.. GENERATED FROM PYTHON SOURCE LINES 295-377
 
 .. code-block:: Python
 
@@ -461,7 +462,7 @@ from ideal neo-Hookean elasticity:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 377-397
+.. GENERATED FROM PYTHON SOURCE LINES 378-399
 
 Limitations Exposed: Lock-Up Divergence & Solver Tolerance Sensitivity
 ----------------------------------------------------------------------
@@ -471,10 +472,11 @@ numerical and physical limitations of the unregularized Padé evaluator:
 1. **Short strands lock up first**: :math:`\max_{s \in \text{short}} r_s / (N_s l)`
    reaches :math:`0.99` at :math:`\lambda = 4.5` and crosses :math:`1.0` at
    :math:`\lambda = 4.75`, whereas long strands remain below :math:`0.74`.
-2. **Overflow cap & stress explosion**: Above :math:`x = 0.99999`, C++
-   ``langevin_inv`` switches to a quadratic cap (:math:`10^5 (1 + x^2)`), causing
-   stress to jump by :math:`10^3\times` (to :math:`>2000\,\text{MPa}`) without bond
-   scission.
+2. **Lock-up stiffness & stress explosion**: Above :math:`x_c = 0.99999`, C++
+   ``langevin_inv`` transitions via a :math:`C^1`-continuous linear continuation
+   (:math:`\beta_c + \beta'_c (x - x_c)` with :math:`\beta_c \approx 1\times 10^5`,
+   :math:`\beta'_c \approx 1\times 10^{10}`), causing stress to rise by
+   :math:`10^3\times` (to :math:`>2000\,\text{MPa}`) without bond scission.
 3. **Algorithm & tolerance sensitivity**: ``LD_LBFGS`` with tight tolerances
    (``xtol=1e-12``, ``ftol=1e-9``) achieves 10–100x lower force residuals than
    ``LD_MMA`` in fewer evaluations, whereas loose tolerances (``xtol=1e-5``,
@@ -484,7 +486,7 @@ numerical and physical limitations of the unregularized Padé evaluator:
    ``SlipMode.FIXED``; entanglement links cannot slide to relieve short-segment
    overstretching.
 
-.. GENERATED FROM PYTHON SOURCE LINES 397-512
+.. GENERATED FROM PYTHON SOURCE LINES 399-514
 
 .. code-block:: Python
 
@@ -615,7 +617,7 @@ numerical and physical limitations of the unregularized Padé evaluator:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 513-528
+.. GENERATED FROM PYTHON SOURCE LINES 515-530
 
 Regularization via Custom ``SoftenedLangevinForceEvaluator``
 -------------------------------------------------------------
@@ -633,7 +635,7 @@ Both regularized evaluators converge cleanly (``ExitReason.F_TOLERANCE`` across 
 6 seeds) all the way to :math:`\lambda = 7.5`, well past the :math:`\lambda \approx 4.75\text{--}6.5`
 regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow up.
 
-.. GENERATED FROM PYTHON SOURCE LINES 528-658
+.. GENERATED FROM PYTHON SOURCE LINES 530-660
 
 .. code-block:: Python
 
@@ -782,7 +784,7 @@ regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.945 seconds)
+   **Total running time of the script:** (0 minutes 1.292 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_finite_extensibility_deformation.py:

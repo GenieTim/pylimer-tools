@@ -10,6 +10,7 @@ DumpFileReader
 
    .. autosummary::
 
+      ~DumpFileReader.forget_at
       ~DumpFileReader.get_length
       ~DumpFileReader.get_numeric_values_for_at
       ~DumpFileReader.get_string_values_for_at
@@ -20,6 +21,7 @@ DumpFileReader
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: forget_at
    .. automethod:: get_length
    .. automethod:: get_numeric_values_for_at
    .. automethod:: get_string_values_for_at

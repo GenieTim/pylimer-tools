@@ -24,6 +24,7 @@ Initialize the writer with the universe to write.
 
 | [`config_atom_style`](#pylimer_tools_cpp.DataFileWriter.config_atom_style)(self[, atom_style])             | Set the (LAMMPS) atom style to use for writing the atoms.                                                                                    |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`config_atom_styles`](#pylimer_tools_cpp.DataFileWriter.config_atom_styles)(self, atom_styles)             | Set a list of (LAMMPS) atom styles to use for writing the atoms (e.g. `[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]`).               |
 | [`config_attempt_image_reset`](#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset)(self[, ...])           | Set whether to attempt to reset image flags so that output coordinates lie in the box.                                                       |
 | [`config_crosslinker_type`](#pylimer_tools_cpp.DataFileWriter.config_crosslinker_type)(self[, crosslinker_type]) | Set which atom type represents crosslinkers.                                                                                                 |
 | [`config_include_angles`](#pylimer_tools_cpp.DataFileWriter.config_include_angles)(self[, include_angles])     | Set whether to include the angles from the universe in the file or not.                                                                      |
@@ -32,6 +33,7 @@ Initialize the writer with the universe to write.
 | [`config_molecule_idx_for_swap`](#pylimer_tools_cpp.DataFileWriter.config_molecule_idx_for_swap)(self[, ...])         | Swappable chains implies that their moleculeIdx in the LAMMPS data file is not identical per chain, but identical per position in the chain. |
 | [`config_move_into_box`](#pylimer_tools_cpp.DataFileWriter.config_move_into_box)(self[, move_into_box])       | Set whether to change the output coordinates to lie in the box or not.                                                                       |
 | [`config_reindex_atoms`](#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms)(self[, reindex_atoms])       | Set whether to reindex the atoms or not.                                                                                                     |
+| [`config_tdpd_species_count`](#pylimer_tools_cpp.DataFileWriter.config_tdpd_species_count)(self[, species_count])  | Set the number of chemical species (`cc1`, `cc2`, ...) to write when using `AtomStyle.TDPD`.                                                 |
 | [`set_custom_atom_format`](#pylimer_tools_cpp.DataFileWriter.set_custom_atom_format)(self[, atom_format])       | Specify a custom format for the atom section.                                                                                                |
 | [`set_universe_to_write`](#pylimer_tools_cpp.DataFileWriter.set_universe_to_write)(self, universe)             | Re-set the universe to write.                                                                                                                |
 | [`write_to_file`](#pylimer_tools_cpp.DataFileWriter.write_to_file)(self, file)                         | Actually do the writing to the disk.                                                                                                         |
@@ -44,6 +46,14 @@ Set the (LAMMPS) atom style to use for writing the atoms.
 
 * **Parameters:**
   **atom_style** – The LAMMPS atom style to use (default: AtomStyle.ANGLE)
+
+#### config_atom_styles(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), atom_styles: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[pylimer_tools_cpp.AtomStyle](pylimer_tools_cpp.AtomStyle.html.md#pylimer_tools_cpp.AtomStyle)]) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Set a list of (LAMMPS) atom styles to use for writing the atoms
+(e.g. `[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]`).
+
+* **Parameters:**
+  **atom_styles** – The list of LAMMPS atom styles to use
 
 #### config_attempt_image_reset(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), attempt_image_reset: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -106,6 +116,15 @@ Re-indexing leads to atom IDs being in the range of 1 to the number of atoms.
 * **Parameters:**
   **reindex_atoms** – Whether to reindex atoms (default: False)
 
+#### config_tdpd_species_count(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), species_count: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Set the number of chemical species (`cc1`, `cc2`, …) to write
+when using `AtomStyle.TDPD`. Values `<= 0` auto-detect consecutive
+`cc1`, `cc2`, … vertex properties from the universe.
+
+* **Parameters:**
+  **species_count** – Number of tdpd species (default: 0 for auto-detect)
+
 #### set_custom_atom_format(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), atom_format: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '\\t$atomId\\t$moleculeId\\t$atomType\\t$x\\t$y\\t$z\\t$nx\\t$ny\\t$nz') → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Specify a custom format for the atom section.
@@ -124,7 +143,7 @@ Placeholder options are:
 
 Additionally, you can use the keys used in
 `set_property_value()`
-as placeholders (as long as they are alphanumeric only; prefix in the format with ‘$’ as well).
+as placeholders (as long as they are alphanumeric or underscores only; prefix in the format with ‘$’ as well).
 Other placeholders are available if the universe was read from a LAMMPS data file with an
 atom style with additional data.
 

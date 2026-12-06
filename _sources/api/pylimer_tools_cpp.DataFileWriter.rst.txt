@@ -11,6 +11,7 @@ DataFileWriter
    .. autosummary::
 
       ~DataFileWriter.config_atom_style
+      ~DataFileWriter.config_atom_styles
       ~DataFileWriter.config_attempt_image_reset
       ~DataFileWriter.config_crosslinker_type
       ~DataFileWriter.config_include_angles
@@ -19,6 +20,7 @@ DataFileWriter
       ~DataFileWriter.config_molecule_idx_for_swap
       ~DataFileWriter.config_move_into_box
       ~DataFileWriter.config_reindex_atoms
+      ~DataFileWriter.config_tdpd_species_count
       ~DataFileWriter.set_custom_atom_format
       ~DataFileWriter.set_universe_to_write
       ~DataFileWriter.write_to_file
@@ -26,6 +28,7 @@ DataFileWriter
    .. rubric:: Methods Documentation
 
    .. automethod:: config_atom_style
+   .. automethod:: config_atom_styles
    .. automethod:: config_attempt_image_reset
    .. automethod:: config_crosslinker_type
    .. automethod:: config_include_angles
@@ -34,6 +37,7 @@ DataFileWriter
    .. automethod:: config_molecule_idx_for_swap
    .. automethod:: config_move_into_box
    .. automethod:: config_reindex_atoms
+   .. automethod:: config_tdpd_species_count
    .. automethod:: set_custom_atom_format
    .. automethod:: set_universe_to_write
    .. automethod:: write_to_file

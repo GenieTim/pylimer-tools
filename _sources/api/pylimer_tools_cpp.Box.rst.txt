@@ -10,38 +10,100 @@ Box
 
    .. autosummary::
 
+      ~Box.adjust_positions_to
+      ~Box.adjust_vectors_to
+      ~Box.apply_deformation_gradient
       ~Box.apply_pbc
       ~Box.apply_simple_shear
+      ~Box.deformed_by
+      ~Box.from_cell_matrix
+      ~Box.from_fractional
+      ~Box.from_lattice_vectors
       ~Box.get_bounding_box
+      ~Box.get_cell_matrix
+      ~Box.get_deformation_gradient_to
+      ~Box.get_edge_lengths
       ~Box.get_high_x
       ~Box.get_high_y
       ~Box.get_high_z
+      ~Box.get_image_offset
+      ~Box.get_inverse_cell_matrix
       ~Box.get_l
+      ~Box.get_lammps_tilt_reduced_box
+      ~Box.get_lattice_vector
       ~Box.get_low_x
       ~Box.get_low_y
       ~Box.get_low_z
       ~Box.get_lx
       ~Box.get_ly
       ~Box.get_lz
+      ~Box.get_min_perpendicular_thickness
       ~Box.get_offset
+      ~Box.get_origin
+      ~Box.get_perpendicular_thicknesses
+      ~Box.get_reduced_cell_matrix
+      ~Box.get_shear_direction
+      ~Box.get_shear_magnitude
+      ~Box.get_tilt_xy
+      ~Box.get_tilt_xz
+      ~Box.get_tilt_yz
       ~Box.get_volume
+      ~Box.interpolate
+      ~Box.is_lammps_triclinic
+      ~Box.is_orthogonal
+      ~Box.is_sheared
+      ~Box.is_triclinic
       ~Box.is_valid_offset
+      ~Box.simple_shear_deformation_gradient
+      ~Box.to_fractional
+      ~Box.with_simple_shear
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: adjust_positions_to
+   .. automethod:: adjust_vectors_to
+   .. automethod:: apply_deformation_gradient
    .. automethod:: apply_pbc
    .. automethod:: apply_simple_shear
+   .. automethod:: deformed_by
+   .. automethod:: from_cell_matrix
+   .. automethod:: from_fractional
+   .. automethod:: from_lattice_vectors
    .. automethod:: get_bounding_box
+   .. automethod:: get_cell_matrix
+   .. automethod:: get_deformation_gradient_to
+   .. automethod:: get_edge_lengths
    .. automethod:: get_high_x
    .. automethod:: get_high_y
    .. automethod:: get_high_z
+   .. automethod:: get_image_offset
+   .. automethod:: get_inverse_cell_matrix
    .. automethod:: get_l
+   .. automethod:: get_lammps_tilt_reduced_box
+   .. automethod:: get_lattice_vector
    .. automethod:: get_low_x
    .. automethod:: get_low_y
    .. automethod:: get_low_z
    .. automethod:: get_lx
    .. automethod:: get_ly
    .. automethod:: get_lz
+   .. automethod:: get_min_perpendicular_thickness
    .. automethod:: get_offset
+   .. automethod:: get_origin
+   .. automethod:: get_perpendicular_thicknesses
+   .. automethod:: get_reduced_cell_matrix
+   .. automethod:: get_shear_direction
+   .. automethod:: get_shear_magnitude
+   .. automethod:: get_tilt_xy
+   .. automethod:: get_tilt_xz
+   .. automethod:: get_tilt_yz
    .. automethod:: get_volume
+   .. automethod:: interpolate
+   .. automethod:: is_lammps_triclinic
+   .. automethod:: is_orthogonal
+   .. automethod:: is_sheared
+   .. automethod:: is_triclinic
    .. automethod:: is_valid_offset
+   .. automethod:: simple_shear_deformation_gradient
+   .. automethod:: to_fractional
+   .. automethod:: with_simple_shear

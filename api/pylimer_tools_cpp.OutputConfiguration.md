@@ -41,7 +41,7 @@ should be computed and written to output.
 #### filename
 
 The path and name of the file to write to.
-An empty string (“”) means standard output (console).
+An empty string (`""`) or `"stdio"` writes to standard output (console).
 
 #### int_values
 

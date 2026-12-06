@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from pylimer_tools_cpp import (
+    Axis,
     Correlator,
     RouseBrownianSimulator,
     RouseSolverType,
@@ -68,7 +69,7 @@ assert np.isclose(sim.get_kb(), 1.0)
 assert np.isclose(sim.get_diffusion_coefficient(), (sim.get_kb() * temp_0) / gamma_0)
 
 # Exercise coordinate setters/getters and system matrices
-sim.initialize_linear_positions(bond_length=1.0, axis=0)
+sim.initialize_linear_positions(bond_length=1.0, axis=Axis.X)
 flat_inter = sim.get_positions_flattened(interleaved=True)
 sim.set_positions_flattened(flat_inter, interleaved=True)
 L_mat = sim.get_laplacian().toarray()
@@ -233,7 +234,7 @@ gamma_d, k_d, dt_d = 1.5, 1.0, 0.4
 drift_sim = RouseBrownianSimulator.create_linear_chain(
     n_drive, gamma=gamma_d, k=k_d, T=0.0, dt=dt_d
 )
-drift_sim.initialize_linear_positions(bond_length=0.5, axis=0)
+drift_sim.initialize_linear_positions(bond_length=0.5, axis=Axis.X)
 f_drift = np.zeros((n_drive, 3))
 f_pull = 6.0
 f_drift[0, 0] = f_pull
@@ -251,7 +252,7 @@ cm_x_exact = cm_x_det[0] + v_cm_exact * t_drift
 drift_therm = RouseBrownianSimulator.create_linear_chain(
     n_drive, gamma=gamma_d, k=k_d, T=1.0, dt=dt_d
 )
-drift_therm.initialize_linear_positions(bond_length=0.5, axis=0)
+drift_therm.initialize_linear_positions(bond_length=0.5, axis=Axis.X)
 drift_therm.set_seed(77)
 cm_x_therm = [float(drift_therm.get_center_of_mass()[0])]
 for _ in range(n_drift_steps):

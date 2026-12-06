@@ -226,11 +226,11 @@ print(pd.DataFrame(summary_rows).to_string(index=False))
 
 ```none
          Architecture   K(G) <Rg^2> [Sim] <Rg^2> [Theory] <Ree^2> [Sim] <Ree^2> [Theory] <U> [Sim] <U> [Equipart.]
-         Linear chain 364.00        5.886           6.462        32.576           36.000     17.72           18.00
-         Ring polymer 182.00        3.221           3.231         9.741            9.692     17.88           18.00
-           Star (4x3) 256.00        4.513           4.544        16.998           18.000     17.82           18.00
-         Complete K_N  12.00        0.200           0.213         0.438            0.462     16.88           18.00
-Weighted bridged ring  97.42        1.732           1.729         1.036            1.067     17.82           18.00
+         Linear chain 364.00        6.495           6.462        37.344           36.000     17.74           18.00
+         Ring polymer 182.00        3.187           3.231         9.524            9.692     17.70           18.00
+           Star (4x3) 256.00        4.458           4.544        17.074           18.000     17.68           18.00
+         Complete K_N  12.00        0.200           0.213         0.431            0.462     16.86           18.00
+Weighted bridged ring  97.42        1.725           1.729         1.042            1.067     17.72           18.00
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 209-227 -->
@@ -457,10 +457,10 @@ plt.show()
 ```
 
 ```none
-Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.63%
+Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 1.812 seconds)
+**Total running time of the script:** (0 minutes 2.045 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 

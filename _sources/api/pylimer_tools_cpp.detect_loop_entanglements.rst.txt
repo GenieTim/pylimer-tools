@@ -1,0 +1,6 @@
+detect_loop_entanglements
+=========================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autofunction:: detect_loop_entanglements

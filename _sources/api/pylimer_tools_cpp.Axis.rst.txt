@@ -1,0 +1,21 @@
+Axis
+====
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: Axis
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~Axis.X
+      ~Axis.Y
+      ~Axis.Z
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: X
+   .. autoattribute:: Y
+   .. autoattribute:: Z

@@ -42,6 +42,7 @@ Universe
       ~Universe.detect_dihedral_angles
       ~Universe.determine_effective_functionality_per_type
       ~Universe.determine_functionality_per_type
+      ~Universe.find_loop_entanglements
       ~Universe.find_loops
       ~Universe.find_minimal_order_loop_from
       ~Universe.get_angles
@@ -57,6 +58,7 @@ Universe
       ~Universe.get_bonds
       ~Universe.get_box
       ~Universe.get_chains_with_crosslinker
+      ~Universe.get_cluster_sizes
       ~Universe.get_clusters
       ~Universe.get_edge_ids_from
       ~Universe.get_edge_ids_from_to
@@ -69,8 +71,10 @@ Universe
       ~Universe.get_nr_of_bonds
       ~Universe.get_nr_of_bonds_of_atom
       ~Universe.get_nr_of_bonds_of_vertex
+      ~Universe.get_nr_of_clusters
       ~Universe.get_nr_of_dihedral_angles
       ~Universe.get_nr_of_edges_from_to
+      ~Universe.get_nr_of_molecules
       ~Universe.get_timestep
       ~Universe.get_vertex_degrees
       ~Universe.get_vertex_idx_by_atom_id
@@ -133,6 +137,7 @@ Universe
    .. automethod:: detect_dihedral_angles
    .. automethod:: determine_effective_functionality_per_type
    .. automethod:: determine_functionality_per_type
+   .. automethod:: find_loop_entanglements
    .. automethod:: find_loops
    .. automethod:: find_minimal_order_loop_from
    .. automethod:: get_angles
@@ -148,6 +153,7 @@ Universe
    .. automethod:: get_bonds
    .. automethod:: get_box
    .. automethod:: get_chains_with_crosslinker
+   .. automethod:: get_cluster_sizes
    .. automethod:: get_clusters
    .. automethod:: get_edge_ids_from
    .. automethod:: get_edge_ids_from_to
@@ -160,8 +166,10 @@ Universe
    .. automethod:: get_nr_of_bonds
    .. automethod:: get_nr_of_bonds_of_atom
    .. automethod:: get_nr_of_bonds_of_vertex
+   .. automethod:: get_nr_of_clusters
    .. automethod:: get_nr_of_dihedral_angles
    .. automethod:: get_nr_of_edges_from_to
+   .. automethod:: get_nr_of_molecules
    .. automethod:: get_timestep
    .. automethod:: get_vertex_degrees
    .. automethod:: get_vertex_idx_by_atom_id

@@ -29,7 +29,7 @@ This example demonstrates how to:
 4. Evaluate the macroscopic elastic shear modulus $G$ from strand-level $\Gamma$ factors.
 5. Compare the entangled network modulus against the bare phantom network baseline.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 23-42 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-43 -->
 ```Python
 from pathlib import Path
 
@@ -43,6 +43,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (
 )
 from pylimer_tools.io.read_lammps_output_file import read_data_file
 from pylimer_tools_cpp import (
+    Axis,
     EntanglementMode,
     MEHPLinearSolverConfig,
     MEHPSimulator,
@@ -50,7 +51,7 @@ from pylimer_tools_cpp import (
 )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 43-48 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 44-49 -->
 
 ## Polymer Parameters & Conversion Factors
 
@@ -58,7 +59,7 @@ We load Gaussian bead-spring parameters for PDMS (polydimethylsiloxane),
 providing the mean-squared bond distance $\langle R_0^2 \rangle$,
 melt entanglement density, and unit conversions.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 48-60 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 49-61 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -71,13 +72,13 @@ gamma_conversion_factor = (
 )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 61-64 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 62-65 -->
 
 ## Network Structure Loading
 
 Load a pre-equilibrated test network structure:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 64-84 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 65-85 -->
 ```Python
 def _find_fixtures_dir() -> Path:
     for cur in (
@@ -98,7 +99,7 @@ assert isinstance(universe, Universe)
 vol = universe.get_volume()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 85-93 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 86-94 -->
 
 ## Force Balance Relaxation (Entangled vs. Phantom)
 
@@ -109,7 +110,7 @@ We configure two simulations:
 2. **Phantom Network**: Zero entanglements, providing the baseline elasticity
    governed solely by permanent chemical crosslinks.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 93-120 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 94-121 -->
 ```Python
 # 1. Entangled network simulation
 n_entanglements = int(params.get_entanglement_density() * vol)
@@ -139,12 +140,12 @@ mehp_phantom.run(MEHPLinearSolverConfig())
 ```
 
 ```none
-Entangled final residual norm: 2.924e-04 (iterations: 176)
+Entangled final residual norm: 2.930e-04 (iterations: 211)
 
-<pylimer_tools_cpp.MEHPSolveResult object at 0x7811c4d431b0>
+<pylimer_tools_cpp.MEHPSolveResult object at 0x7a2881a55370>
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 121-129 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
 
 ## Elastic Modulus & Directional Decomposition
 
@@ -155,7 +156,7 @@ $$
 G = \frac{k_B T}{V} \sum_{i} \Gamma_i
 $$
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 129-161 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 130-162 -->
 ```Python
 gamma_factors = mehp_fb.get_gamma_factors(r02_slope_magnitude)
 shear_modulus = gamma_conversion_factor * np.sum(gamma_factors) / vol
@@ -166,17 +167,17 @@ phantom_modulus = gamma_conversion_factor * np.sum(phantom_gammas) / vol
 # Directional shear moduli to evaluate isotropy
 gx = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(0, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
     / vol
 )
 gy = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(1, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Y, r02_slope_magnitude))
     / vol
 )
 gz = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(2, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
     / vol
 )
 
@@ -190,13 +191,13 @@ print(f"Active weight fraction   : {mehp_fb.get_active_weight_fraction():.3f}")
 ```
 
 ```none
-Shear Modulus (Entangled): 0.2805 MPa
+Shear Modulus (Entangled): 0.2704 MPa
 Shear Modulus (Phantom)  : 0.0061 MPa
-Directional Moduli       : Gx=0.1023, Gy=0.0842, Gz=0.0939 MPa (sum=0.2805)
-Active weight fraction   : 0.615
+Directional Moduli       : Gx=0.0971, Gy=0.0763, Gz=0.0970 MPa (sum=0.2704)
+Active weight fraction   : 0.589
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 162-171 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 163-172 -->
 
 ## Visualization of Elastic Contributions & Isotropy
 
@@ -208,7 +209,7 @@ We visualize:
 - **Second figure**: Modulus comparison between phantom and entangled states, alongside
   Cartesian components $G_x, G_y, G_z$, showing mechanical isotropy.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 171-241 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 172-242 -->
 ```Python
 active_gammas = gamma_factors[gamma_factors > 1e-4]
 
@@ -281,7 +282,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.225 seconds)
+**Total running time of the script:** (0 minutes 0.272 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-2-py"></a>
 

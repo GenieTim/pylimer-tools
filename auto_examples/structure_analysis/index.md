@@ -63,6 +63,23 @@ Laplacian matrix, or weighted edge list.
 See [Topological Resistance Distance & Commute Time Analysis](plot_resistance_distance_analysis.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks.
 
+## Topological Loop-Catenation Entanglement Detection
+
+Mutually catenated polymer loops with non-zero signed Gauss linking number
+($|\mathrm{Lk}| \ge 1$) form topologically permanent entanglements that
+cannot unravel. [`find_loop_entanglements()`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.find_loop_entanglements)
+evaluates exact periodic signed crossings for explicit loop pairs, while
+[`detect_loop_entanglements()`](../../api/pylimer_tools_cpp.detect_loop_entanglements.md#pylimer_tools_cpp.detect_loop_entanglements) extracts short contractible
+cycles across a [`Universe`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe) (via 2-core leaf peeling
+and a $\mathrm{GF}(2)$ minimum cycle basis), filters out reverse-wrapping
+zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
+returns [`LoopEntanglementResult`](../../api/pylimer_tools_cpp.LoopEntanglementResult.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
+[`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator).
+
+See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.md)
+for geometric motif verification and a quantitative comparison against realistic
+PDMS entanglement densities and shear moduli.
+
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to decompose a crosslinked polymer network into chains and analyze its structure using pylimer-tools.">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_decompose_structure_thumb.png)
 
@@ -89,6 +106,11 @@ analytical verifications, matrix diagnostics, and performance benchmarks on cros
 [Topological Leaf Pruning vs. PBC-Aware Force Balance](plot_topological_leaf_pruning_vs_pbc.md)
 
   <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="An entanglement that cannot unravel without chain scission or end-slippage must involve mutually linked polymer loops (nonzero topological Gauss linking number |\\mathrm{Lk}| \\ge 1). Earlier rough prototypes suffered from three issues:">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_loop_entanglement_detection_pdms_thumb.png)
+
+[Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.md)
+
+  <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use ResistanceDistanceAnalysis to analyze the connectivity, effective resistances, Kirchhoff index, random-walk commute times, and node resistance centrality of polymer architectures and crosslinked networks.">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_resistance_distance_analysis_thumb.png)
 
 [Topological Resistance Distance & Commute Time Analysis](plot_resistance_distance_analysis.md)

@@ -47,7 +47,7 @@ The library supports four main file I/O operations:
 [Unit Conversion](plot_unit_conversion.html.md)
 
   <div class="sphx-glr-thumbnail-title">Unit Conversion</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. Is has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png)
+</div><div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. It has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png)
 
 [Dump File Reader](plot_dump_file_reader.html.md)
 
@@ -67,7 +67,7 @@ The library supports four main file I/O operations:
 [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.html.md)
 
   <div class="sphx-glr-thumbnail-title">Streaming Dump File Reader</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="The DataFileParser handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_data_file_reader_thumb.png)
+</div><div class="sphx-glr-thumbcontainer" tooltip="The DataFileReader handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_data_file_reader_thumb.png)
 
 [Data File Reader](plot_data_file_reader.html.md)
 

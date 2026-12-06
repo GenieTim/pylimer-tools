@@ -1,0 +1,49 @@
+LoopCycleMode
+=============
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: LoopCycleMode
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~LoopCycleMode.MINIMAL_PER_STRAND
+      ~LoopCycleMode.MINIMUM_CYCLE_BASIS
+      ~LoopCycleMode.denominator
+      ~LoopCycleMode.imag
+      ~LoopCycleMode.numerator
+      ~LoopCycleMode.real
+
+   .. rubric:: Methods Summary
+
+   .. autosummary::
+
+      ~LoopCycleMode.as_integer_ratio
+      ~LoopCycleMode.bit_count
+      ~LoopCycleMode.bit_length
+      ~LoopCycleMode.conjugate
+      ~LoopCycleMode.from_bytes
+      ~LoopCycleMode.is_integer
+      ~LoopCycleMode.to_bytes
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: MINIMAL_PER_STRAND
+   .. autoattribute:: MINIMUM_CYCLE_BASIS
+   .. autoattribute:: denominator
+   .. autoattribute:: imag
+   .. autoattribute:: numerator
+   .. autoattribute:: real
+
+   .. rubric:: Methods Documentation
+
+   .. automethod:: as_integer_ratio
+   .. automethod:: bit_count
+   .. automethod:: bit_length
+   .. automethod:: conjugate
+   .. automethod:: from_bytes
+   .. automethod:: is_integer
+   .. automethod:: to_bytes

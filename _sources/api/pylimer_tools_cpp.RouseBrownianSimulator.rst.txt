@@ -20,6 +20,8 @@ RouseBrownianSimulator
       ~RouseBrownianSimulator.from_matrix
       ~RouseBrownianSimulator.from_universe
       ~RouseBrownianSimulator.get_center_of_mass
+      ~RouseBrownianSimulator.get_cg_max_iterations
+      ~RouseBrownianSimulator.get_cg_tolerance
       ~RouseBrownianSimulator.get_diffusion_coefficient
       ~RouseBrownianSimulator.get_dt
       ~RouseBrownianSimulator.get_end_to_end_distance
@@ -39,6 +41,8 @@ RouseBrownianSimulator
       ~RouseBrownianSimulator.initialize_linear_positions
       ~RouseBrownianSimulator.initialize_random_walk
       ~RouseBrownianSimulator.run
+      ~RouseBrownianSimulator.set_cg_max_iterations
+      ~RouseBrownianSimulator.set_cg_tolerance
       ~RouseBrownianSimulator.set_dt
       ~RouseBrownianSimulator.set_gamma
       ~RouseBrownianSimulator.set_k
@@ -66,6 +70,8 @@ RouseBrownianSimulator
    .. automethod:: from_matrix
    .. automethod:: from_universe
    .. automethod:: get_center_of_mass
+   .. automethod:: get_cg_max_iterations
+   .. automethod:: get_cg_tolerance
    .. automethod:: get_diffusion_coefficient
    .. automethod:: get_dt
    .. automethod:: get_end_to_end_distance
@@ -85,6 +91,8 @@ RouseBrownianSimulator
    .. automethod:: initialize_linear_positions
    .. automethod:: initialize_random_walk
    .. automethod:: run
+   .. automethod:: set_cg_max_iterations
+   .. automethod:: set_cg_tolerance
    .. automethod:: set_dt
    .. automethod:: set_gamma
    .. automethod:: set_k

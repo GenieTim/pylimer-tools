@@ -7,6 +7,7 @@
 
 ## Pages in this subsection
 
+- [detect_loop_entanglements](pylimer_tools_cpp.detect_loop_entanglements.html.md): Detect non-unraveling topological entanglements across a Universe by
 - [do_linear_walk_chain_from_to](pylimer_tools_cpp.do_linear_walk_chain_from_to.html.md): Get coordinates linearly interpolated from one point to another (both exclusive).
 - [do_random_walk](pylimer_tools_cpp.do_random_walk.html.md): Do a random walk, return the coordinates of each point visited.
 - [do_random_walk_chain_from_to](pylimer_tools_cpp.do_random_walk_chain_from_to.html.md): Do a random walk from one point to another.
@@ -23,6 +24,7 @@
 - [AtomPairEntanglements](pylimer_tools_cpp.AtomPairEntanglements.html.md): Bases: &#96;pybind11_object&#96;
 - [AtomStyle](pylimer_tools_cpp.AtomStyle.html.md): Bases: &#96;Enum&#96;
 - [AveFileReader](pylimer_tools_cpp.AveFileReader.html.md): Bases: &#96;pybind11_object&#96;
+- [Axis](pylimer_tools_cpp.Axis.html.md): Bases: &#96;Enum&#96;
 - [BackTrackStatus](pylimer_tools_cpp.BackTrackStatus.html.md): Bases: &#96;Enum&#96;
 - [BondLengthStats](pylimer_tools_cpp.BondLengthStats.html.md): Bases: &#96;pybind11_object&#96;
 - [Box](pylimer_tools_cpp.Box.html.md): Bases: &#96;pybind11_object&#96;
@@ -46,6 +48,9 @@
 - [LinearMaxDistanceProvider](pylimer_tools_cpp.LinearMaxDistanceProvider.html.md): Bases: &#96;MaxDistanceProvider&#96;
 - [LinearSystemMEHPSolver](pylimer_tools_cpp.LinearSystemMEHPSolver.html.md): Bases: &#96;MEHPSolver&#96;
 - [LinkSwappingMode](pylimer_tools_cpp.LinkSwappingMode.html.md): Bases: &#96;Enum&#96;
+- [LoopCycleMode](pylimer_tools_cpp.LoopCycleMode.html.md): Bases: &#96;IntEnum&#96;
+- [LoopEntanglementResult](pylimer_tools_cpp.LoopEntanglementResult.html.md): Bases: &#96;pybind11_object&#96;
+- [LoopIntersectionInfo](pylimer_tools_cpp.LoopIntersectionInfo.html.md): Bases: &#96;pybind11_object&#96;
 - [MCUniverseGenerator](pylimer_tools_cpp.MCUniverseGenerator.html.md): Bases: &#96;pybind11_object&#96;
 - [MEHPForceEvaluator](pylimer_tools_cpp.MEHPForceEvaluator.html.md): Bases: &#96;pybind11_object&#96;
 - [MEHPLinearSolverConfig](pylimer_tools_cpp.MEHPLinearSolverConfig.html.md): Bases: &#96;pybind11_object&#96;
@@ -70,9 +75,10 @@
 - [ResistanceDistanceAnalysis](pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: &#96;pybind11_object&#96;
 - [RouseBrownianSimulator](pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: &#96;pybind11_object&#96;
 - [RouseSimulationResult](pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: &#96;pybind11_object&#96;
-- [RouseSolverType](pylimer_tools_cpp.RouseSolverType.html.md): Bases: &#96;IntEnum&#96;
+- [RouseSolverType](pylimer_tools_cpp.RouseSolverType.html.md): Bases: &#96;Enum&#96;
 - [SLESolver](pylimer_tools_cpp.SLESolver.html.md): Bases: &#96;Enum&#96;
 - [SLQConfig](pylimer_tools_cpp.SLQConfig.html.md): Bases: &#96;pybind11_object&#96;
+- [ShearPlane](pylimer_tools_cpp.ShearPlane.html.md): Bases: &#96;Enum&#96;
 - [SlipLinkRelaxationSolver](pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: &#96;MEHPSolver&#96;
 - [SlipMode](pylimer_tools_cpp.SlipMode.html.md): Bases: &#96;Enum&#96;
 - [StrandCategory](pylimer_tools_cpp.StrandCategory.html.md): Bases: &#96;IntEnum&#96;

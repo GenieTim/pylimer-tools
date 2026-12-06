@@ -33,20 +33,21 @@ Gaussian white noise. We demonstrate:
    and end-to-end vector autocorrelation (both full-trajectory and multi-tau
    [`Correlator`](../../api/pylimer_tools_cpp.Correlator.md#pylimer_tools_cpp.Correlator)) against exact analytical Rouse theory.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 27-38 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 27-39 -->
 ```Python
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from pylimer_tools_cpp import (
+    Axis,
     Correlator,
     RouseBrownianSimulator,
     RouseSolverType,
 )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 39-46 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 40-47 -->
 
 ## Deterministic Normal-Mode Relaxation & Solver Comparison
 
@@ -56,7 +57,7 @@ acts diagonally in the normal-mode basis, an initial perturbation along mode
 $p$ (eigenvalue $\lambda_p$) decays by exact factor
 $\mu_p = (1 + \Delta t (k / \gamma) \lambda_p)^{-1}$ per step.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 46-214 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 47-215 -->
 ```Python
 n_beads = 24
 gamma_0, k_0, temp_0, dt_0 = 1.0, 2.0, 0.0, 0.02
@@ -82,7 +83,7 @@ assert np.isclose(sim.get_kb(), 1.0)
 assert np.isclose(sim.get_diffusion_coefficient(), (sim.get_kb() * temp_0) / gamma_0)
 
 # Exercise coordinate setters/getters and system matrices
-sim.initialize_linear_positions(bond_length=1.0, axis=0)
+sim.initialize_linear_positions(bond_length=1.0, axis=Axis.X)
 flat_inter = sim.get_positions_flattened(interleaved=True)
 sim.set_positions_flattened(flat_inter, interleaved=True)
 L_mat = sim.get_laplacian().toarray()
@@ -236,7 +237,7 @@ Solver equivalence on deterministic coil collapse:
 Conjugate Gradient 1.936542  1.335431         4.52e-09
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 215-228 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 216-229 -->
 
 ## Driven Dynamics Under External Forces (Drift & Creep Extension)
 
@@ -252,7 +253,7 @@ and [`step_with_external_forces()`](../../api/pylimer_tools_cpp.RouseBrownianSim
    $\Delta L_\infty = (N - 1) F_0 / k$, followed by free recoil when the
    force is removed.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 228-365 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 229-366 -->
 ```Python
 n_drive = 16
 gamma_d, k_d, dt_d = 1.5, 1.0, 0.4
@@ -261,7 +262,7 @@ gamma_d, k_d, dt_d = 1.5, 1.0, 0.4
 drift_sim = RouseBrownianSimulator.create_linear_chain(
     n_drive, gamma=gamma_d, k=k_d, T=0.0, dt=dt_d
 )
-drift_sim.initialize_linear_positions(bond_length=0.5, axis=0)
+drift_sim.initialize_linear_positions(bond_length=0.5, axis=Axis.X)
 f_drift = np.zeros((n_drive, 3))
 f_pull = 6.0
 f_drift[0, 0] = f_pull
@@ -279,7 +280,7 @@ cm_x_exact = cm_x_det[0] + v_cm_exact * t_drift
 drift_therm = RouseBrownianSimulator.create_linear_chain(
     n_drive, gamma=gamma_d, k=k_d, T=1.0, dt=dt_d
 )
-drift_therm.initialize_linear_positions(bond_length=0.5, axis=0)
+drift_therm.initialize_linear_positions(bond_length=0.5, axis=Axis.X)
 drift_therm.set_seed(77)
 cm_x_therm = [float(drift_therm.get_center_of_mass()[0])]
 for _ in range(n_drift_steps):
@@ -391,7 +392,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 366-385 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 367-386 -->
 
 ## Stochastic Rouse Dynamics: MSD Regimes, Autocorrelation & Correlator
 
@@ -413,7 +414,7 @@ C_{\mathrm{ee}}(\tau) = \frac{\sum_{p\,\mathrm{odd}} \cot^2(\frac{\pi p}{2N}) e^
 {\sum_{p\,\mathrm{odd}} \cot^2(\frac{\pi p}{2N})}.
 $$
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 385-585 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 386-586 -->
 ```Python
 n_rouse = 16
 gamma_r, k_r, temp_r, dt_r = 1.0, 1.0, 1.0, 0.02
@@ -619,10 +620,10 @@ plt.show()
 ```none
 Stochastic Rouse chain (N=16, tau_1=26.02):
   Single-run result length: 1201 frames, t_max = 240.0
-  CM MSD at t=tau_1: 8.900 (exact 6*D_CM*tau_1 = 9.758)
+  CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 0.903 seconds)
+**Total running time of the script:** (0 minutes 1.091 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 

@@ -134,7 +134,7 @@ Naming Conventions
     - Class names: ``CapitalizedWords``
 
 **Function Patterns**
-    - Configuration functions: ``config_...()`` - can be called with empty arguments to reset to defaults
+    - Configuration functions: ``config_...()`` - configure simulator, generator, or writer options (flag setters with defaults can be called with no arguments, while value setters such as ``config_mean_bond_length(...)`` require explicit arguments; construction-time options such as ``remove_primary_loops`` are passed to constructors/factories)
     - Query functions: ``get_..._by_...`` - retrieve subsets based on properties
     - Computation functions: ``compute_...`` - perform calculations and return results
 
@@ -142,7 +142,7 @@ Parameter Conventions
 ---------------------
 
 **Default Values**
-    Configuration parameters can be reset to default values by calling the corresponding ``config_...()`` function with no arguments.
+    Configuration methods that expose a default argument (such as ``config_assume_network_is_complete()`` or ``DPDSimulator.config_*()``) apply that default when called with no arguments. Note that ``config_assume_box_large_enough()`` defaults its ``assume`` argument to ``True`` even though constructors default ``assume_box_large_enough`` to ``False``.
 
 **Index Conventions**
     - Atom indices: Based on LAMMPS atom IDs (typically 1-based, but can be arbitrary integers, not necessarily contiguous)

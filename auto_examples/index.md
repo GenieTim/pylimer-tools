@@ -30,12 +30,19 @@ The implementation is based on Langeloth *et al.* [[LMBohmMullerPlathe13](../ack
 
 Refer to the full documentation of the DPD simulator in the [`DPDSimulator`](../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) class for more details.
 
+See [DPD Simple Shear & Triclinic Deformation Rheology](dpd_simulations/plot_dpd_shear_deformation.md) for an example study of simple shear and combined triclinic box deformations beyond half-box tilt.
+
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools.">![](auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_simulation_thumb.png)
 
 [DPD Simulations](dpd_simulations/plot_dpd_simulation.md)
 
   <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates simple shear and combined triclinic box deformations with DPDSimulator using exact Voronoi minimum-image PBC and LLL-reduced neighbour lists:">![](auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_shear_deformation_thumb.png)
+
+[DPD Simple Shear & Triclinic Deformation Rheology](dpd_simulations/plot_dpd_shear_deformation.md)
+
+  <div class="sphx-glr-thumbnail-title">DPD Simple Shear & Triclinic Deformation Rheology</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core mesoscopic dynamics and entangled polymer rheology (langeloth_recovering_2013, schneider_simulation_2021). Here we perform a cross-scale comparison of the shear stress relaxation modulus G(t) across three methods in pylimer-tools:">![](auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_slipspring_rheology_thumb.png)
 
 [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](dpd_simulations/plot_dpd_slipspring_rheology.md)
@@ -76,8 +83,9 @@ See:
 - [Slipping vs. Fixed Entanglement Links](force_balance/plot_slipping_vs_fixed_links.md) for a comparison of dynamic contour slipping ([`SLIDING`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
 - [Inactive Removal & Sampling](force_balance/plot_inactive_removal_and_sampling.md) for the removal of inactive strands/entanglements via [`StructureSimplificationMode`](../api/pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode) and the impact of pre-filtering dangling chains during entanglement sampling,
 - [Polydispersity Study](force_balance/plot_polydispersity_study.md) for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
-- [Sampling Cut-Off Effect](force_balance/plot_sampling_cutoff_effect.md) for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$, and
-- [Representative Volume Study for PDMS Networks](force_balance/plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count.
+- [Sampling Cut-Off Effect](force_balance/plot_sampling_cutoff_effect.md) for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$,
+- [Representative Volume Study for PDMS Networks](force_balance/plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count, and
+- [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](force_balance/plot_general_deformation_modes.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
 
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="In MEHPSimulator with LinearSystemMEHPSolver (gusev_numerical_2019, bernhard_phantom_2025), users can choose between two representations for sampled entanglements via entanglement_mode:">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_entanglement_link_vs_spring_thumb.png)
@@ -135,6 +143,11 @@ See:
 [Force Balance 2](force_balance/plot_force_balance_2.md)
 
   <div class="sphx-glr-thumbnail-title">Force Balance 2</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_general_deformation_modes_thumb.png)
+
+[General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](force_balance/plot_general_deformation_modes.md)
+
+  <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Miller--Macosko recursive probability theory (MMT, macosko_new_1976, miller_new_1976a, miller_calculation_1979) provides closed-form mean-field predictions for the gelation threshold, soluble/dangling/active weight fractions, and equilibrium shear modulus of end-linked polymer networks (gusev_molecular_2022, tsimouri_comparison_2024). Because MMT treats the network as an infinite, loop-free Bethe tree, comparing its predictions against explicit 3D spatial networks generated with MCUniverseGenerator and evaluated with MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025) reveals both where mean-field theory excels and where spatial loops, dilution, and monofunctional dilution cause systematic deviations.">![](auto_examples/force_balance/images/thumb/sphx_glr_plot_mmt_vs_mehp_gelation_and_loops_thumb.png)
 
 [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](force_balance/plot_mmt_vs_mehp_gelation_and_loops.md)
@@ -305,7 +318,7 @@ The library supports four main file I/O operations:
 [Unit Conversion](readers_writers/plot_unit_conversion.md)
 
   <div class="sphx-glr-thumbnail-title">Unit Conversion</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. Is has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png)
+</div><div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. It has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png)
 
 [Dump File Reader](readers_writers/plot_dump_file_reader.md)
 
@@ -325,7 +338,7 @@ The library supports four main file I/O operations:
 [Streaming Dump File Reader](readers_writers/plot_memory_efficient_dump_file_reading.md)
 
   <div class="sphx-glr-thumbnail-title">Streaming Dump File Reader</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="The DataFileParser handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_data_file_reader_thumb.png)
+</div><div class="sphx-glr-thumbcontainer" tooltip="The DataFileReader handles LAMMPS data files containing complete system definitions. The UniverseSequence provides a convenient way to have these data files read into the Universe objects.">![](auto_examples/readers_writers/images/thumb/sphx_glr_plot_data_file_reader_thumb.png)
 
 [Data File Reader](readers_writers/plot_data_file_reader.md)
 
@@ -450,6 +463,23 @@ Laplacian matrix, or weighted edge list.
 See [Topological Resistance Distance & Commute Time Analysis](structure_analysis/plot_resistance_distance_analysis.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks.
 
+### Topological Loop-Catenation Entanglement Detection
+
+Mutually catenated polymer loops with non-zero signed Gauss linking number
+($|\mathrm{Lk}| \ge 1$) form topologically permanent entanglements that
+cannot unravel. [`find_loop_entanglements()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.find_loop_entanglements)
+evaluates exact periodic signed crossings for explicit loop pairs, while
+[`detect_loop_entanglements()`](../api/pylimer_tools_cpp.detect_loop_entanglements.md#pylimer_tools_cpp.detect_loop_entanglements) extracts short contractible
+cycles across a [`Universe`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe) (via 2-core leaf peeling
+and a $\mathrm{GF}(2)$ minimum cycle basis), filters out reverse-wrapping
+zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
+returns [`LoopEntanglementResult`](../api/pylimer_tools_cpp.LoopEntanglementResult.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
+[`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator).
+
+See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](structure_analysis/plot_loop_entanglement_detection_pdms.md)
+for geometric motif verification and a quantitative comparison against realistic
+PDMS entanglement densities and shear moduli.
+
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to decompose a crosslinked polymer network into chains and analyze its structure using pylimer-tools.">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_decompose_structure_thumb.png)
 
@@ -476,6 +506,11 @@ analytical verifications, matrix diagnostics, and performance benchmarks on cros
 [Topological Leaf Pruning vs. PBC-Aware Force Balance](structure_analysis/plot_topological_leaf_pruning_vs_pbc.md)
 
   <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="An entanglement that cannot unravel without chain scission or end-slippage must involve mutually linked polymer loops (nonzero topological Gauss linking number |\\mathrm{Lk}| \\ge 1). Earlier rough prototypes suffered from three issues:">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_loop_entanglement_detection_pdms_thumb.png)
+
+[Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](structure_analysis/plot_loop_entanglement_detection_pdms.md)
+
+  <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use ResistanceDistanceAnalysis to analyze the connectivity, effective resistances, Kirchhoff index, random-walk commute times, and node resistance centrality of polymer architectures and crosslinked networks.">![](auto_examples/structure_analysis/images/thumb/sphx_glr_plot_resistance_distance_analysis_thumb.png)
 
 [Topological Resistance Distance & Commute Time Analysis](structure_analysis/plot_resistance_distance_analysis.md)

@@ -11,6 +11,8 @@ The implementation is based on :cite:t:`langeloth_recovering_2013`, :cite:t:`sch
 
 Refer to the full documentation of the DPD simulator in the :class:`~pylimer_tools_cpp.DPDSimulator` class for more details.
 
+See :doc:`/auto_examples/dpd_simulations/plot_dpd_shear_deformation` for an example study of simple shear and combined triclinic box deformations beyond half-box tilt.
+
 
 .. raw:: html
 
@@ -37,6 +39,23 @@ Refer to the full documentation of the DPD simulator in the :class:`~pylimer_too
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates simple shear and combined triclinic box deformations with DPDSimulator using exact Voronoi minimum-image PBC and LLL-reduced neighbour lists:">
+
+.. only:: html
+
+  .. image:: /auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_shear_deformation_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/dpd_simulations/plot_dpd_shear_deformation`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">DPD Simple Shear & Triclinic Deformation Rheology</div>
     </div>
 
 
@@ -85,6 +104,7 @@ Refer to the full documentation of the DPD simulator in the :class:`~pylimer_too
    :hidden:
 
    /auto_examples/dpd_simulations/plot_dpd_simulation
+   /auto_examples/dpd_simulations/plot_dpd_shear_deformation
    /auto_examples/dpd_simulations/plot_dpd_slipspring_rheology
    /auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc
 

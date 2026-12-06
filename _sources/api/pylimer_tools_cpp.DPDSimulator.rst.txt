@@ -31,9 +31,12 @@ DPDSimulator
       ~DPDSimulator.config_slipspring_low_cutoff
       ~DPDSimulator.config_spring_constant
       ~DPDSimulator.config_step_output
+      ~DPDSimulator.config_time_step
+      ~DPDSimulator.config_timestep
       ~DPDSimulator.create_slip_springs
       ~DPDSimulator.get_bond_lengths
       ~DPDSimulator.get_coordinates
+      ~DPDSimulator.get_current_time
       ~DPDSimulator.get_current_timestep
       ~DPDSimulator.get_dpd_gamma
       ~DPDSimulator.get_nr_of_atoms
@@ -91,9 +94,12 @@ DPDSimulator
    .. automethod:: config_slipspring_low_cutoff
    .. automethod:: config_spring_constant
    .. automethod:: config_step_output
+   .. automethod:: config_time_step
+   .. automethod:: config_timestep
    .. automethod:: create_slip_springs
    .. automethod:: get_bond_lengths
    .. automethod:: get_coordinates
+   .. automethod:: get_current_time
    .. automethod:: get_current_timestep
    .. automethod:: get_dpd_gamma
    .. automethod:: get_nr_of_atoms

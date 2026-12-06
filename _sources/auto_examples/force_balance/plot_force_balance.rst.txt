@@ -25,7 +25,7 @@ This example demonstrates how to use the Maximum Entropy Homogenization Procedur
 (:cite:t:`gusev_numerical_2019`) with slip-links to homogenize a polymer network and predict
 its equilibrium shear modulus.
 
-.. GENERATED FROM PYTHON SOURCE LINES 10-95
+.. GENERATED FROM PYTHON SOURCE LINES 10-96
 
 .. code-block:: Python
 
@@ -42,6 +42,7 @@ its equilibrium shear modulus.
     )
     from pylimer_tools.io.read_lammps_output_file import read_data_file
     from pylimer_tools_cpp import (
+        Axis,
         MEHPSimulator,
         MEHPSlipLinkSolverConfig,
         SlipMode,
@@ -100,17 +101,17 @@ its equilibrium shear modulus.
     # Directional shear moduli
     gx = (
         gamma_conversion_factor
-        * np.sum(mehp_fb.get_gamma_factors_in_dir(0, r02_slope_magnitude))
+        * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
         / vol
     )
     gy = (
         gamma_conversion_factor
-        * np.sum(mehp_fb.get_gamma_factors_in_dir(1, r02_slope_magnitude))
+        * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Y, r02_slope_magnitude))
         / vol
     )
     gz = (
         gamma_conversion_factor
-        * np.sum(mehp_fb.get_gamma_factors_in_dir(2, r02_slope_magnitude))
+        * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
         / vol
     )
 
@@ -122,13 +123,13 @@ its equilibrium shear modulus.
 
  .. code-block:: none
 
-    Final residual (should be close to 0): 0.0002987519324003357
-    Shear Modulus [MPa]: 0.1444
+    Final residual (should be close to 0): 0.0016809311323646584
+    Shear Modulus [MPa]: 0.1565
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 96-101
+.. GENERATED FROM PYTHON SOURCE LINES 97-102
 
 Visualization
 -------------
@@ -136,7 +137,7 @@ We plot the distribution of strand elastic factors :math:`\Gamma` and the direct
 shear moduli :math:`G_x, G_y, G_z` compared to the total shear modulus
 :math:`G`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 101-169
+.. GENERATED FROM PYTHON SOURCE LINES 102-170
 
 .. code-block:: Python
 
@@ -235,7 +236,7 @@ shear moduli :math:`G_x, G_y, G_z` compared to the total shear modulus
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.275 seconds)
+   **Total running time of the script:** (0 minutes 0.365 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_force_balance.py:

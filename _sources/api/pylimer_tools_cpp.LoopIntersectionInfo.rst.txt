@@ -1,0 +1,25 @@
+LoopIntersectionInfo
+====================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: LoopIntersectionInfo
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~LoopIntersectionInfo.direction
+      ~LoopIntersectionInfo.edge_1
+      ~LoopIntersectionInfo.edge_2
+      ~LoopIntersectionInfo.intersection_point
+      ~LoopIntersectionInfo.involved_atoms
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: direction
+   .. autoattribute:: edge_1
+   .. autoattribute:: edge_2
+   .. autoattribute:: intersection_point
+   .. autoattribute:: involved_atoms

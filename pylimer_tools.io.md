@@ -93,6 +93,10 @@ shear_modulus = gamma_conversion_factor * sum(gamma_factors) / universe.get_volu
 where gamma_factors are the gamma factors calculated from the force balance method,
 using the appropriate b02, which can be obtained from the parameters as such:
 
+```python
+b02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
+```
+
 #### get_kappa() → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
 #### get_name() → [str](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -451,13 +455,13 @@ Read a file written by a fix ave/correlate{/long} command.
 * **Raises:**
   [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – If the correlation file does not exist
 
-### pylimer_tools.io.read_lammps_output_file.read_data_file(structure_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [List](https://docs.python.org/3/library/typing.html#typing.List)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Universe](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe)
+### pylimer_tools.io.read_lammps_output_file.read_data_file(structure_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Universe](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe)
 
 Read a file with LAMMPS’ data type of structure into a Universe.
 
 * **Parameters:**
   * **structure_file** (*PathLike*) – Path to the structure file
-  * **atom_style** (*Optional* *[**List* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) in the structure file (defaults to AtomStyle.Molecule if None)
+  * **atom_style** (*Optional* *[**Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)
 * **Returns:**
   Universe object representing the molecular structure
 * **Return type:**
@@ -465,14 +469,14 @@ Read a file with LAMMPS’ data type of structure into a Universe.
 * **Raises:**
   [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – If the structure file does not exist
 
-### pylimer_tools.io.read_lammps_output_file.read_dump_file(data_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], dump_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [List](https://docs.python.org/3/library/typing.html#typing.List)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence)
+### pylimer_tools.io.read_lammps_output_file.read_dump_file(data_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], dump_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence)
 
 Read a file with LAMMPS’ dump of snapshots of structures into a Universe.
 
 * **Parameters:**
   * **data_file** (*PathLike*) – Path to the LAMMPS data file containing structure information
   * **dump_file** (*PathLike*) – Path to the LAMMPS dump file containing trajectory information
-  * **atom_style** (*Optional* *[**List* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) used in the data file
+  * **atom_style** (*Optional* *[**Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) used in the data file
 * **Returns:**
   Sequence of Universe objects representing the trajectory
 * **Return type:**

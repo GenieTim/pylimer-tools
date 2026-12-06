@@ -16,7 +16,7 @@ This example demonstrates how to use the Maximum Entropy Homogenization Procedur
 (Gusev [[Gus19](../../acknowledgements.html.md#id8)]) with slip-links to homogenize a polymer network and predict
 its equilibrium shear modulus.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 10-95 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 10-96 -->
 ```Python
 from pathlib import Path
 
@@ -30,6 +30,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (
 )
 from pylimer_tools.io.read_lammps_output_file import read_data_file
 from pylimer_tools_cpp import (
+    Axis,
     MEHPSimulator,
     MEHPSlipLinkSolverConfig,
     SlipMode,
@@ -88,27 +89,27 @@ print(f"Shear Modulus [MPa]: {shear_modulus:.4f}")
 # Directional shear moduli
 gx = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(0, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
     / vol
 )
 gy = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(1, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Y, r02_slope_magnitude))
     / vol
 )
 gz = (
     gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(2, r02_slope_magnitude))
+    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
     / vol
 )
 ```
 
 ```none
-Final residual (should be close to 0): 0.0002987519324003357
-Shear Modulus [MPa]: 0.1444
+Final residual (should be close to 0): 0.0016809311323646584
+Shear Modulus [MPa]: 0.1565
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 96-101 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 97-102 -->
 
 ## Visualization
 
@@ -116,7 +117,7 @@ We plot the distribution of strand elastic factors $\Gamma$ and the directional
 shear moduli $G_x, G_y, G_z$ compared to the total shear modulus
 $G$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 101-169 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 102-170 -->
 ```Python
 active_gammas = gamma_factors[gamma_factors > 1e-4]
 
@@ -187,7 +188,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.275 seconds)
+**Total running time of the script:** (0 minutes 0.365 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 
