@@ -12,6 +12,7 @@
 #include <array>
 #include <cassert>
 #ifdef CEREALIZABLE
+#include "../entities/UniverseSerialization.h"
 #include <cereal/access.hpp>
 #include <cereal/types/base_class.hpp>
 #include <cereal/types/polymorphic.hpp>

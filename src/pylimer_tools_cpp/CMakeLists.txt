@@ -13,18 +13,25 @@ project(pylimer_tools_core VERSION ${CMAKE_PROJECT_VERSION} LANGUAGES CXX)
 # Create the main library target
 add_library(pylimer_tools 
     # Implementation files
-    entities/AtomGraphParent.cpp
+    entities/Box.cpp
     entities/Molecule.cpp
     entities/Universe.cpp
     entities/UniverseSequence.cpp
+    entities/UniverseState.cpp
     entities/EigenNeighbourList.cpp
     io/AveFileReader.cpp
     io/DataFileParser.cpp
     io/DataFileWriter.cpp
     io/DumpFileParser.cpp
     calc/Correlator.cpp
+    calc/InternalCoordinates.cpp
     calc/NormalModeAnalyzer.cpp
+    calc/UniverseStats.cpp
+    topo/ActiveNetwork.cpp
+    topo/CycleFinder.cpp
+    topo/Decomposition.cpp
     topo/EntanglementDetector.cpp
+    topo/LoopAnalysis.cpp
     topo/ResistanceDistanceAnalysis.cpp
     sim/OutputSupportingSimulation.cpp
     sim/MEHPForceEvaluator.cpp
@@ -62,13 +69,6 @@ target_link_libraries(pylimer_tools
 )
 
 # Add explicit dependencies to ensure proper build order
-if (TARGET igraph::igraph)
-    add_dependencies(pylimer_tools igraph::igraph)
-    target_link_libraries(pylimer_tools PUBLIC igraph::igraph)
-else ()
-    # Fallback to variable-based linking if target doesn't exist
-    target_link_libraries(pylimer_tools PUBLIC ${igraph_LIBRARIES})
-endif ()
 if (TARGET nlopt)
     add_dependencies(pylimer_tools nlopt)
     target_link_libraries(pylimer_tools PUBLIC nlopt)
@@ -85,7 +85,6 @@ endif ()
 # Include directories for dependencies
 target_include_directories(pylimer_tools 
     SYSTEM PUBLIC
-        ${igraph_INCLUDE_DIRS}
         ${nlopt_INCLUDE_DIRS}
         ${cereal_INCLUDE_DIRS}
         ${Spectra_INCLUDE_DIRS}
@@ -159,6 +158,10 @@ endif()
 if (APPLE)
     find_library(ACCELERATE_FRAMEWORK Accelerate REQUIRED)
     target_link_libraries(pylimer_tools PUBLIC ${ACCELERATE_FRAMEWORK})
+    set_source_files_properties(
+        sim/MEHPLinearSystemSolver.cpp
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+    )
     message(STATUS "Accelerate framework linked on Apple")
 endif()
 
@@ -173,8 +176,25 @@ if (APPLE AND USE_METAL)
         calc/MetalNormalModeSolver.mm
         sim/MetalForceBalanceSolver.mm
     )
+    set_source_files_properties(
+        calc/MetalNormalModeSolver.mm
+        sim/MetalForceBalanceSolver.mm
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+    )
     message(STATUS "Metal acceleration enabled on Apple Silicon")
 endif()
+
+if (NOT BUILDING_WITH_PYODIDE)
+    target_precompile_headers(pylimer_tools PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:<Eigen/Core>>
+        $<$<COMPILE_LANGUAGE:CXX>:<vector>>
+        $<$<COMPILE_LANGUAGE:CXX>:<string>>
+        $<$<COMPILE_LANGUAGE:CXX>:<unordered_map>>
+        $<$<COMPILE_LANGUAGE:CXX>:<map>>
+        $<$<COMPILE_LANGUAGE:CXX>:<memory>>
+        $<$<COMPILE_LANGUAGE:CXX>:<span>>
+    )
+endif ()
 
 # Code coverage option
 if (NOT DEFINED CODE_COVERAGE)
@@ -238,7 +258,7 @@ if (COMMAND OUTPUT_FLAGS)
 endif ()
 
 message(STATUS "Pylimer tools core library configured")
-message(STATUS "Dependencies: igraph, nlopt, Eigen3, cereal, Spectra")
+message(STATUS "Dependencies: nlopt, Eigen3, cereal, Spectra")
 if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)
     message(STATUS "OpenMP: enabled")
 else ()

@@ -1,3 +1,5 @@
+#include "../../src/pylimer_tools_cpp/calc/InternalCoordinates.h"
+#include "../../src/pylimer_tools_cpp/calc/UniverseStats.h"
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
@@ -5,6 +7,9 @@
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
+#include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
+#include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
+#include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -15,14 +20,11 @@
 #include <iostream>
 #include <map>
 #include <vector>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;
 namespace pc = pylimer_tools::calc;
+namespace pt = pylimer_tools::topo;
 
 /**
  * Utility functions to validate the resulting distributions
@@ -135,14 +137,13 @@ TEST_CASE("Universe can be generated", "[generator][MCUniverseGenerator]")
   universe.setMasses(weights);
   REQUIRE(universe.getVolume() == 10.0 * 10.0 * 10.0);
 
-  std::map<std::string, std::vector<long int>> angles = universe.detectAngles();
+  const pe::AngleList angles = pc::detectAngles(universe);
   std::vector<int> angleTypes;
-  angleTypes.reserve(angles["angle_from"].size());
-  for (size_t i = 0; i < angles["angle_from"].size(); i++) {
+  angleTypes.reserve(angles.size());
+  for (size_t i = 0; i < angles.size(); i++) {
     angleTypes.push_back(1);
   }
-  universe.addAngles(
-    angles["angle_from"], angles["angle_via"], angles["angle_to"], angleTypes);
+  universe.addAngles(angles.from, angles.via, angles.to, angleTypes);
   REQUIRE(universe.getNrOfAngles() > 0);
 
   SECTION("Nrs of chains is correct")
@@ -177,7 +178,7 @@ TEST_CASE("Universe can be generated", "[generator][MCUniverseGenerator]")
       CHECK(molecule.getNrOfAtoms() == 16);
     }
 
-    std::vector<double> bondLengths = universe.computeBondLengths();
+    std::vector<double> bondLengths = pc::computeBondLengths(universe);
     for (const double bondLength : bondLengths) {
       CHECK(bondLength > 0.0);
       CHECK(bondLength < 3.5);
@@ -317,7 +318,7 @@ TEST_CASE("MCUniverseGenerator can generate without primary loops",
   }
 
   // method 2: detection of loops
-  std::unordered_map<int, int> loops = universe.countLoopLengths(14);
+  std::unordered_map<int, int> loops = pt::countLoopLengths(universe, 14);
   CHECK(loops.size() == 0);
 }
 
@@ -349,7 +350,7 @@ TEST_CASE("Universe can crosslink up to w_sol",
     nFreeStrands += mol.getType() == pe::MoleculeType::FREE_CHAIN;
   }
 
-  std::vector<pe::Universe> clusters = universe.getClusters();
+  std::vector<pe::Universe> clusters = pt::getClusters(universe);
   CHECK(clusters.size() < 20);
 
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer =
@@ -485,7 +486,7 @@ TEST_CASE("Universe can crosslink up to w_sol",
   }
 
   CHECK(static_cast<size_t>(clusterIndicesPerLink.maxCoeff() + 1) ==
-        universe.getClusters().size());
+        pt::getClusters(universe).size());
   CHECK(clusterIndicesPerLink.maxCoeff() + 1 == currentClusterIdx);
   // output cluster sizes
   std::map<int, int> clusterSizes;
@@ -806,7 +807,7 @@ TEST_CASE("MCUniverseGenerator can generate with monofunctional chains",
   CHECK_THROWS(generator.linkStrandsToConversion(0.));
   pe::Universe universe = generator.getUniverse();
   std::vector<pe::MoleculeType> moleculeTypes =
-    universe.identifyObviouslyDanglingAtoms(true);
+    pt::identifyObviouslyDanglingAtoms(universe, true);
   CHECK(std::ranges::all_of(moleculeTypes, [](pe::MoleculeType type) {
     return type == pe::MoleculeType::FREE_CHAIN;
   }));
@@ -1171,7 +1172,7 @@ TEST_CASE("Universe generator with randomly functionalized chains use "
     REQUIRE_NOTHROW(generator.validateInternalState());
 
     const pe::Universe universe = generator.getUniverse();
-    std::vector<double> bondLengths = universe.computeBondLengths();
+    std::vector<double> bondLengths = pc::computeBondLengths(universe);
     const double maxBondLength = *std::ranges::max_element(bondLengths);
     CHECK(maxBondLength < 5. * meanSquaredB);
   }
@@ -1183,7 +1184,7 @@ TEST_CASE("Universe generator with randomly functionalized chains use "
     REQUIRE_NOTHROW(generator.validateInternalState());
 
     const pe::Universe universe = generator.getUniverse();
-    std::vector<double> bondLengths = universe.computeBondLengths();
+    std::vector<double> bondLengths = pc::computeBondLengths(universe);
     const double maxBondLength = *std::ranges::max_element(bondLengths);
     CHECK(maxBondLength < 5. * meanSquaredB);
   }
@@ -2070,7 +2071,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
 
   // 1. Bond length stats
   const pu::BondLengthStats bondStats = gen.computeBondLengthStats();
-  const pu::BondLengthStats uBondStats = u.computeBondLengthStats();
+  const pu::BondLengthStats uBondStats = pc::computeBondLengthStats(u);
   CHECK(bondStats.nrOfBonds == uBondStats.nrOfBonds);
   CHECK_THAT(bondStats.meanBondLength,
              Catch::Matchers::WithinRel(uBondStats.meanBondLength, 1e-12));
@@ -2081,7 +2082,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
              Catch::Matchers::WithinRel(uBondStats.minBondLength, 1e-12));
   CHECK_THAT(bondStats.maxBondLength,
              Catch::Matchers::WithinRel(uBondStats.maxBondLength, 1e-12));
-  const std::vector<double> uBondLens = u.computeBondLengths();
+  const std::vector<double> uBondLens = pc::computeBondLengths(u);
   REQUIRE(bondStats.nrOfBonds == uBondLens.size());
   double uSumB = 0.0;
   double uSumB2 = 0.0;
@@ -2097,7 +2098,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
                uSumB2 / static_cast<double>(uBondLens.size()), 1e-12));
 
   // 2. Atom type counts, degree counts, effective functionality
-  CHECK(gen.countAtomTypes() == u.countAtomTypes());
+  CHECK(gen.countAtomTypes() == pc::countAtomTypes(u));
 
   const std::map<int, size_t> degCounts = gen.countAtomsByDegree();
   for (const auto& [deg, count] : degCounts) {
@@ -2107,7 +2108,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
   const std::map<int, double> effFunc =
     gen.determineEffectiveFunctionalityPerType();
   const std::map<int, double> uEffFunc =
-    u.determineEffectiveFunctionalityPerType();
+    pc::determineEffectiveFunctionalityPerType(u);
   REQUIRE(effFunc.size() == uEffFunc.size());
   for (const auto& [type, val] : uEffFunc) {
     CHECK_THAT(effFunc.at(type), Catch::Matchers::WithinRel(val, 1e-12));
@@ -2122,7 +2123,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
          pu::StrandCategory::FREE_CHAIN,
          pu::StrandCategory::PRIMARY_LOOP }) {
     const pu::EndToEndStats genCatStats = gen.computeEndToEndStats(cat);
-    const pu::EndToEndStats uCatStats = u.computeEndToEndStats(2, cat);
+    const pu::EndToEndStats uCatStats = pc::computeEndToEndStats(u, 2, cat);
     CHECK(genCatStats.nrOfStrands == uCatStats.nrOfStrands);
     CHECK(genCatStats.nrOfExcludedZeroLength ==
           uCatStats.nrOfExcludedZeroLength);
@@ -2142,7 +2143,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
   const pu::EndToEndStats netStats =
     gen.computeEndToEndStats(pu::StrandCategory::NETWORK_STRAND);
   const double uR2TwoXlinks =
-    u.computeMeanSquareEndToEndDistance(2, true, true);
+    pc::computeMeanSquareEndToEndDistance(u, 2, true, true);
   CHECK_THAT(netStats.meanSquaredEndToEndDistance,
              Catch::Matchers::WithinRel(uR2TwoXlinks, 1e-12));
 
@@ -2153,7 +2154,8 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
 
   const pu::EndToEndStats allStats =
     gen.computeEndToEndStats(pu::StrandCategory::ALL);
-  const double uR2All = u.computeMeanSquareEndToEndDistance(2, false, true);
+  const double uR2All =
+    pc::computeMeanSquareEndToEndDistance(u, 2, false, true);
   CHECK_THAT(allStats.meanSquaredEndToEndDistance,
              Catch::Matchers::WithinRel(uR2All, 1e-12));
 
@@ -2201,17 +2203,17 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
   gen.removeSolubleFraction(true);
   const pe::Universe uActive = gen.getUniverse();
   const pu::BondLengthStats activeBondStats = gen.computeBondLengthStats();
-  const std::vector<double> uActiveBonds = uActive.computeBondLengths();
+  const std::vector<double> uActiveBonds = pc::computeBondLengths(uActive);
   CHECK(activeBondStats.nrOfBonds == uActiveBonds.size());
   CHECK_THAT(
     gen.computeEndToEndStats(pu::StrandCategory::NETWORK_STRAND)
       .meanSquaredEndToEndDistance,
     Catch::Matchers::WithinRel(
-      uActive.computeMeanSquareEndToEndDistance(2, true, true), 1e-12));
+      pc::computeMeanSquareEndToEndDistance(uActive, 2, true, true), 1e-12));
 
   // 7. CrosslinkerUniverse-based MEHP constructors match generator builders
   const pylimer_tools::sim::mehp::CrosslinkerUniverse uCu =
-    u.toCrosslinkerUniverse(2);
+    pt::toCrosslinkerUniverse(u, 2);
   CHECK(uCu.strandFrom.size() == cu.strandFrom.size());
   const pylimer_tools::sim::mehp::CrosslinkerUniverse cuActive =
     gen.getCrosslinkerUniverse();

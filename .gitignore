@@ -131,7 +131,6 @@ dmypy.json
 .pyre/
 
 # dependencies
-vendor/igraph
 vendor/nlopt
 vendor/cereal
 vendor/*-skbuild*

@@ -480,7 +480,7 @@ def compute_end_to_end_vectors(network: Universe, crosslinker_type: int = 2) -> 
         ):
             # dangling, free chains and loops are irrelevant for our purposes
             continue
-        # igraph.VertexSeq is not sortable -> use a list
+        # Sort crosslinkers by atom ID
         crosslinkers = [crosslinkers[0], crosslinkers[1]]
         # sort crosslinkers by name as a way to keep the vector directions
         # consistent between timesteps

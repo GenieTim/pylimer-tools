@@ -13,11 +13,6 @@
 #include <random>
 #include <string>
 
-extern "C"
-{
-#include <igraph/igraph.h>
-}
-
 #include <Eigen/Dense>
 
 namespace pu = pylimer_tools::utils;

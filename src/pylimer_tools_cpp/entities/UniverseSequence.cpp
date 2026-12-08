@@ -17,6 +17,11 @@
 namespace pylimer_tools::entities {
 
 namespace {
+  std::vector<AtomId> toAtomIds(const std::vector<long int>& ids)
+  {
+    return std::vector<AtomId>(ids.begin(), ids.end());
+  }
+
   size_t computeStepSize(const size_t nFrames, const int nrOfOrigins)
   {
     if (nrOfOrigins <= 0) {
@@ -297,7 +302,7 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     }
   }
 
-  std::vector<long int> atomIds;
+  std::vector<AtomId> atomIds;
   std::vector<int> atomTypes;
   std::vector<double> positionsX;
   std::vector<double> positionsY;
@@ -331,7 +336,7 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
       atomType = it->second;
     }
 
-    atomIds.push_back(atomId);
+    atomIds.push_back(static_cast<AtomId>(atomId));
     atomTypes.push_back(atomType);
     positionsX.push_back(atom.getX());
     positionsY.push_back(atom.getY());
@@ -341,8 +346,8 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     nz.push_back(atom.getNZ());
   }
 
-  // Release temporary Atom vector before building igraph storage to halve peak
-  // memory on multi-million-atom frames.
+  // Release temporary Atom vector before building bond graph storage to halve
+  // peak memory on multi-million-atom frames.
   sections.atoms.clear();
   sections.atoms.shrink_to_fit();
 
@@ -351,8 +356,8 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
   // ignore it if the bond atoms do not exist, as we want to be compatible for
   // dumps of only certain atom groups
   newUniverse.addBonds(static_cast<size_t>(this->dataFileParser.getNrOfBonds()),
-                       this->dataFileParser.getBondFrom(),
-                       this->dataFileParser.getBondTo(),
+                       toAtomIds(this->dataFileParser.getBondFrom()),
+                       toAtomIds(this->dataFileParser.getBondTo()),
                        this->dataFileParser.getBondTypes(),
                        true,
                        false);
@@ -367,7 +372,7 @@ UniverseSequence::readDataFile(const std::string& filePath) const
     pylimer_tools::utils::DataFileParser();
   fileParser.read(filePath, this->dataFileAtomStyle);
   Universe universe = Universe(fileParser.getBox());
-  universe.addAtoms(fileParser.getAtomIds(),
+  universe.addAtoms(toAtomIds(fileParser.getAtomIds()),
                     fileParser.getAtomTypes(),
                     fileParser.getAtomX(),
                     fileParser.getAtomY(),
@@ -377,23 +382,23 @@ UniverseSequence::readDataFile(const std::string& filePath) const
                     fileParser.getAtomNz(),
                     fileParser.getAdditionalAtomData());
   universe.addBonds(static_cast<size_t>(fileParser.getNrOfBonds()),
-                    fileParser.getBondFrom(),
-                    fileParser.getBondTo(),
+                    toAtomIds(fileParser.getBondFrom()),
+                    toAtomIds(fileParser.getBondTo()),
                     fileParser.getBondTypes(),
                     false,
                     false);
   universe.setMasses(fileParser.getMasses());
   if (fileParser.getNrOfAngles() > 0) {
-    universe.addAngles(fileParser.getAngleFrom(),
-                       fileParser.getAngleVia(),
-                       fileParser.getAngleTo(),
+    universe.addAngles(toAtomIds(fileParser.getAngleFrom()),
+                       toAtomIds(fileParser.getAngleVia()),
+                       toAtomIds(fileParser.getAngleTo()),
                        fileParser.getAngleTypes());
   }
   if (fileParser.getNrOfDihedralAngles() > 0) {
-    universe.addDihedralAngles(fileParser.getDihedralAngleFrom(),
-                               fileParser.getDihedralAngleVia1(),
-                               fileParser.getDihedralAngleVia2(),
-                               fileParser.getDihedralAngleTo(),
+    universe.addDihedralAngles(toAtomIds(fileParser.getDihedralAngleFrom()),
+                               toAtomIds(fileParser.getDihedralAngleVia1()),
+                               toAtomIds(fileParser.getDihedralAngleVia2()),
+                               toAtomIds(fileParser.getDihedralAngleTo()),
                                fileParser.getDihedralAngleTypes());
   }
 
@@ -780,8 +785,7 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
     return {};
   }
 
-  igraph_vector_int_t vertexIds;
-  igraph_vector_int_init(&vertexIds, static_cast<igraph_int_t>(atomIds.size()));
+  std::vector<VertexIdx> vertexIds(atomIds.size());
   const pylimer_tools::entities::Universe initialUniverse = this->atIndex(0);
   const pylimer_tools::entities::Box box = initialUniverse.getBox();
   std::vector<Eigen::VectorXd> coordinates;
@@ -789,31 +793,23 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
   std::vector<long int> timeSteps;
   timeSteps.reserve(this->getLength());
 
-  try {
-    for (size_t universeIdx = 0; universeIdx < this->getLength();
-         ++universeIdx) {
-      const pylimer_tools::entities::Universe currentUniverse =
-        this->atIndex(universeIdx);
-      RUNTIME_EXP_IFN(currentUniverse.getBox() == box,
-                      "Boxes must be the same for all universes.");
-      for (size_t i = 0; i < atomIds.size(); ++i) {
-        igraph_vector_int_set(&vertexIds,
-                              static_cast<igraph_int_t>(i),
-                              currentUniverse.getIdxByAtomId(atomIds[i]));
-      }
-      coordinates.push_back(
-        currentUniverse.getUnwrappedVertexCoordinates(vertexIds, box));
-      timeSteps.push_back(currentUniverse.getTimestep());
-
-      if (reduceMemory) {
-        this->forgetAtIndex(universeIdx);
-      }
+  for (size_t universeIdx = 0; universeIdx < this->getLength(); ++universeIdx) {
+    const pylimer_tools::entities::Universe currentUniverse =
+      this->atIndex(universeIdx);
+    RUNTIME_EXP_IFN(currentUniverse.getBox() == box,
+                    "Boxes must be the same for all universes.");
+    for (size_t i = 0; i < atomIds.size(); ++i) {
+      vertexIds[i] =
+        currentUniverse.getIdxByAtomId(static_cast<AtomId>(atomIds[i]));
     }
-  } catch (...) {
-    igraph_vector_int_destroy(&vertexIds);
-    throw;
+    coordinates.push_back(
+      currentUniverse.getUnwrappedVertexCoordinates(vertexIds, box));
+    timeSteps.push_back(currentUniverse.getTimestep());
+
+    if (reduceMemory) {
+      this->forgetAtIndex(universeIdx);
+    }
   }
-  igraph_vector_int_destroy(&vertexIds);
 
   // LAMMPS data files do not store explicit timesteps (all default to 0);
   // fall back to sequential frame indices when all timesteps are identical.

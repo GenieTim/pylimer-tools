@@ -40,7 +40,6 @@ class TestEntities(UniverseUsingTestCase):
 
     def test_universe(self):
         self.assertIsInstance(self.emptyUniverse, Universe)
-        # self.assertIsInstance(universe.getUnderlyingGraph(), igraph.Graph)
         # check that the except paths work too: non-existant atom ids & type
         self.assertEqual([], self.emptyUniverse.get_atoms_by_type(1))
         self.assertRaises(IndexError, lambda: self.emptyUniverse.get_atom(1))

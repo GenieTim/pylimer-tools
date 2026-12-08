@@ -1,0 +1,113 @@
+{
+    "version": 8,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 15,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "default",
+            "displayName": "Default Release Configuration",
+            "description": "Default configuration optimized for performance",
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "HIGH_PERFORMANCE": "OFF",
+                "BUILD_TESTING": "OFF"
+            }
+        },
+        {
+            "name": "debug",
+            "displayName": "Debug Configuration",
+            "description": "Debug build with full warnings and optimizations disabled",
+            "binaryDir": "${sourceDir}/build-debug",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CODE_COVERAGE": "OFF",
+                "LEAK_ANALYSIS": "OFF",
+                "BUILD_TESTING": "ON"
+            }
+        },
+        {
+            "name": "high-performance",
+            "displayName": "High-Performance Release",
+            "description": "Release build with aggressive optimizations enabled",
+            "binaryDir": "${sourceDir}/build-release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "HIGH_PERFORMANCE": "ON",
+                "BUILD_TESTING": "OFF"
+            }
+        },
+        {
+            "name": "testing",
+            "displayName": "Testing Configuration",
+            "description": "Debug build with code coverage and leak analysis for comprehensive testing",
+            "binaryDir": "${sourceDir}/build-testing",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CODE_COVERAGE": "ON",
+                "LEAK_ANALYSIS": "ON",
+                "BUILD_TESTING": "ON"
+            }
+        },
+        {
+            "name": "tests",
+            "displayName": "Legacy Test Configuration (Clang)",
+            "description": "Legacy configuration - prefer 'testing' preset for new development",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/install/${presetName}",
+                "CMAKE_C_COMPILER": "/usr/bin/clang",
+                "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BUILD_TESTING": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "default",
+            "configurePreset": "default",
+            "displayName": "Build Default (Release)",
+            "jobs": 0
+        },
+        {
+            "name": "debug",
+            "configurePreset": "debug", 
+            "displayName": "Build Debug",
+            "jobs": 0
+        },
+        {
+            "name": "high-performance",
+            "configurePreset": "high-performance",
+            "displayName": "Build High-Performance Release",
+            "jobs": 0
+        },
+        {
+            "name": "testing",
+            "configurePreset": "testing",
+            "displayName": "Build for Testing",
+            "jobs": 0
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "default",
+            "configurePreset": "testing",
+            "displayName": "Run All Tests",
+            "output": {
+                "outputOnFailure": true,
+                "verbosity": "default"
+            },
+            "execution": {
+                "jobs": 0
+            }
+        }
+    ]
+}

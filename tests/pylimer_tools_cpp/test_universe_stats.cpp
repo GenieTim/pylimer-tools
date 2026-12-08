@@ -1,0 +1,812 @@
+#include "../../src/pylimer_tools_cpp/calc/InternalCoordinates.h"
+#include "../../src/pylimer_tools_cpp/calc/UniverseStats.h"
+#include "../../src/pylimer_tools_cpp/entities/Atom.h"
+#include "../../src/pylimer_tools_cpp/entities/Box.h"
+#include "../../src/pylimer_tools_cpp/entities/EntityTypes.h"
+#include "../../src/pylimer_tools_cpp/entities/Universe.h"
+#include "../../src/pylimer_tools_cpp/utils/CrosslinkerUniverseStats.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <numbers>
+#include <set>
+#include <stdexcept>
+#include <tuple>
+#include <vector>
+
+namespace pe = pylimer_tools::entities;
+namespace pc = pylimer_tools::calc;
+namespace pu = pylimer_tools::utils;
+
+namespace {
+
+void
+verifyBondDisplacementsMatchAtomVectorTo(
+  const pe::Box& box,
+  const std::vector<pe::AtomId>& ids,
+  const std::vector<double>& x,
+  const std::vector<double>& y,
+  const std::vector<double>& z,
+  const std::vector<pe::AtomId>& bondFrom,
+  const std::vector<pe::AtomId>& bondTo)
+{
+  pe::Universe u(box);
+  const std::vector<int> types(ids.size(), 1);
+  const std::vector<int> zeros(ids.size(), 0);
+  u.addAtoms(ids, types, x, y, z, zeros, zeros, zeros);
+  u.addBonds(bondFrom, bondTo);
+
+  const Eigen::MatrixX3d disp =
+    pc::computeBondDisplacements(u, bondFrom, bondTo);
+  REQUIRE(disp.rows() == static_cast<Eigen::Index>(bondFrom.size()));
+  REQUIRE(disp.cols() == 3);
+
+  const std::vector<double> dxs = pc::computeDxs(u, bondFrom, bondTo);
+  const std::vector<double> dys = pc::computeDys(u, bondFrom, bondTo);
+  const std::vector<double> dzs = pc::computeDzs(u, bondFrom, bondTo);
+  REQUIRE(dxs.size() == bondFrom.size());
+  REQUIRE(dys.size() == bondFrom.size());
+  REQUIRE(dzs.size() == bondFrom.size());
+
+  for (size_t i = 0; i < bondFrom.size(); ++i) {
+    const pe::Atom aFrom = u.getAtom(bondFrom[i]);
+    const pe::Atom aTo = u.getAtom(bondTo[i]);
+    const Eigen::Vector3d expected = aFrom.vectorTo(aTo, box);
+    const Eigen::Index row = static_cast<Eigen::Index>(i);
+    CHECK_THAT(disp(row, 0), Catch::Matchers::WithinAbs(expected[0], 1e-12));
+    CHECK_THAT(disp(row, 1), Catch::Matchers::WithinAbs(expected[1], 1e-12));
+    CHECK_THAT(disp(row, 2), Catch::Matchers::WithinAbs(expected[2], 1e-12));
+    CHECK_THAT(dxs[i], Catch::Matchers::WithinAbs(expected[0], 1e-12));
+    CHECK_THAT(dys[i], Catch::Matchers::WithinAbs(expected[1], 1e-12));
+    CHECK_THAT(dzs[i], Catch::Matchers::WithinAbs(expected[2], 1e-12));
+  }
+}
+
+using UnorderedAngleKey = std::tuple<pe::AtomId, pe::AtomId, pe::AtomId>;
+
+UnorderedAngleKey
+makeUnorderedAngleKey(const pe::AtomId from,
+                      const pe::AtomId via,
+                      const pe::AtomId to)
+{
+  return { std::min(from, to), via, std::max(from, to) };
+}
+
+using CanonicalDihedralKey =
+  std::tuple<pe::AtomId, pe::AtomId, pe::AtomId, pe::AtomId>;
+
+CanonicalDihedralKey
+makeCanonicalDihedralKey(const pe::AtomId a,
+                         const pe::AtomId b,
+                         const pe::AtomId c,
+                         const pe::AtomId d)
+{
+  if (a <= d) {
+    return { a, b, c, d };
+  }
+  return { d, c, b, a };
+}
+
+} // namespace
+
+TEST_CASE("computeBondDisplacements matches Atom::vectorTo across box types",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  const std::vector<pe::AtomId> ids = { 1, 2, 3, 4, 5, 6 };
+  const std::vector<double> x = { 0.5, 9.6, 1.2, 8.9, -2.0, 14.3 };
+  const std::vector<double> y = { 0.8, 11.4, 2.3, 10.7, 13.5, -1.2 };
+  const std::vector<double> z = { 1.1, 14.2, 0.4, 13.8, -0.5, 16.9 };
+  const std::vector<pe::AtomId> bondFrom = { 1, 2, 3, 4, 5, 1 };
+  const std::vector<pe::AtomId> bondTo = { 2, 3, 4, 5, 6, 6 };
+
+  SECTION("Orthorhombic box")
+  {
+    const pe::Box orthoBox(0.0, 10.0, 0.0, 12.0, 0.0, 15.0);
+    verifyBondDisplacementsMatchAtomVectorTo(
+      orthoBox, ids, x, y, z, bondFrom, bondTo);
+  }
+
+  SECTION("Sheared LAMMPS triclinic box")
+  {
+    const pe::Box triclinicBox(
+      0.0, 10.0, 0.0, 12.0, 0.0, 15.0, 2.5, -1.75, 3.0);
+    REQUIRE(triclinicBox.isLammpsTriclinic());
+    verifyBondDisplacementsMatchAtomVectorTo(
+      triclinicBox, ids, x, y, z, bondFrom, bondTo);
+  }
+
+  SECTION("General non-upper-triangular cell matrix box")
+  {
+    Eigen::Matrix3d cellMatrix;
+    cellMatrix << 10.0, 1.5, 0.8, 1.2, 11.0, -0.7, -0.5, 1.1, 12.0;
+    REQUIRE(cellMatrix.determinant() > 0.0);
+    const pe::Box generalBox =
+      pe::Box::fromCellMatrix(cellMatrix, Eigen::Vector3d(-1.0, 0.5, 0.25));
+    REQUIRE_FALSE(generalBox.isLammpsTriclinic());
+    verifyBondDisplacementsMatchAtomVectorTo(
+      generalBox, ids, x, y, z, bondFrom, bondTo);
+  }
+
+  SECTION("Empty and mismatched bond lists")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 0.0, 1.0 },
+               { 0.0, 0.0 },
+               { 0.0, 0.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    const std::vector<pe::AtomId> emptyFrom;
+    const std::vector<pe::AtomId> emptyTo;
+    const Eigen::MatrixX3d emptyDisp =
+      pc::computeBondDisplacements(u, emptyFrom, emptyTo);
+    CHECK(emptyDisp.rows() == 0);
+    CHECK(emptyDisp.cols() == 3);
+    CHECK(pc::computeDxs(u, emptyFrom, emptyTo).empty());
+    CHECK(pc::computeDys(u, emptyFrom, emptyTo).empty());
+    CHECK(pc::computeDzs(u, emptyFrom, emptyTo).empty());
+
+    const std::vector<pe::AtomId> oneFrom = { 1 };
+    CHECK_THROWS_AS(pc::computeBondDisplacements(u, oneFrom, emptyTo),
+                    std::invalid_argument);
+  }
+}
+
+TEST_CASE("detectAngles handles linear, branched, self-loops, and multi-edges",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  SECTION("Linear chain of 4 beads yields 2 angles")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 2, 3, 1 },
+               { 0.0, 1.0, 2.0, 3.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+    const pe::AngleList angles = pc::detectAngles(u);
+    REQUIRE(angles.size() == 2);
+    std::set<UnorderedAngleKey> keys;
+    for (size_t i = 0; i < angles.size(); ++i) {
+      CHECK(angles.from[i] != angles.to[i]);
+      CHECK(angles.from[i] != angles.via[i]);
+      CHECK(angles.to[i] != angles.via[i]);
+      keys.insert(
+        makeUnorderedAngleKey(angles.from[i], angles.via[i], angles.to[i]));
+      CHECK(angles.type[i] ==
+            pe::Universe::hashAngleType(u.getAtom(angles.from[i]).getType(),
+                                        u.getAtom(angles.via[i]).getType(),
+                                        u.getAtom(angles.to[i]).getType()));
+    }
+    CHECK(keys == std::set<UnorderedAngleKey>{ { 1, 2, 3 }, { 2, 3, 4 } });
+  }
+
+  SECTION("Branched 4-functional hub yields 6 unique angles")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4, 5 },
+               { 2, 1, 1, 1, 1 },
+               { 0.0, 1.0, -1.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 1.0, -1.0 },
+               { 0.0, 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 1, 1, 1 }, { 2, 3, 4, 5 });
+
+    const pe::AngleList angles = pc::detectAngles(u);
+    REQUIRE(angles.size() == 6);
+    std::set<UnorderedAngleKey> keys;
+    for (size_t i = 0; i < angles.size(); ++i) {
+      CHECK(angles.via[i] == 1);
+      keys.insert(
+        makeUnorderedAngleKey(angles.from[i], angles.via[i], angles.to[i]));
+    }
+    CHECK(keys.size() == 6);
+  }
+
+  SECTION("Self-loops and parallel multi-edges produce no degenerate or "
+          "duplicate angles")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3 },
+               { 1, 1, 1 },
+               { 0.0, 1.0, 0.0 },
+               { 0.0, 0.0, 1.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    // Self-loop on 1, triple bond 1-2, double bond 1-3, self-loop on 2
+    u.addBonds({ 1, 1, 1, 1, 1, 1, 2 }, { 1, 2, 2, 2, 3, 3, 2 });
+
+    const pe::AngleList angles = pc::detectAngles(u);
+    REQUIRE(angles.size() == 1);
+    CHECK(angles.via[0] == 1);
+    CHECK(makeUnorderedAngleKey(angles.from[0], angles.via[0], angles.to[0]) ==
+          UnorderedAngleKey{ 2, 1, 3 });
+
+    // Vertex with only a self-loop and one neighbor has 0 angles
+    pe::Universe u2(10.0, 10.0, 10.0);
+    u2.addAtoms({ 1, 2 },
+                { 1, 1 },
+                { 0.0, 1.0 },
+                { 0.0, 0.0 },
+                { 0.0, 0.0 },
+                { 0, 0 },
+                { 0, 0 },
+                { 0, 0 });
+    u2.addBonds({ 1, 1, 1 }, { 1, 2, 2 });
+    CHECK(pc::detectAngles(u2).empty());
+  }
+}
+
+TEST_CASE("detectDihedralAngles handles chains, hubs, rings, self-loops, and "
+          "multi-edges",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  SECTION("Linear 4-bead and 5-bead chains")
+  {
+    pe::Universe u4(10.0, 10.0, 10.0);
+    u4.addAtoms({ 1, 2, 3, 4 },
+                { 1, 2, 3, 4 },
+                { 0.0, 1.0, 2.0, 3.0 },
+                { 0.0, 1.0, 0.0, 1.0 },
+                { 0.0, 0.0, 1.0, 1.0 },
+                { 0, 0, 0, 0 },
+                { 0, 0, 0, 0 },
+                { 0, 0, 0, 0 });
+    u4.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+    const pe::DihedralList d4 = pc::detectDihedralAngles(u4);
+    REQUIRE(d4.size() == 1);
+    CHECK(
+      makeCanonicalDihedralKey(d4.from[0], d4.via1[0], d4.via2[0], d4.to[0]) ==
+      CanonicalDihedralKey{ 1, 2, 3, 4 });
+    CHECK(d4.type[0] == pe::Universe::hashDihedralAngleType(1, 2, 3, 4));
+
+    pe::Universe u5(10.0, 10.0, 10.0);
+    u5.addAtoms({ 1, 2, 3, 4, 5 },
+                { 1, 1, 1, 1, 1 },
+                { 0.0, 1.0, 2.0, 3.0, 4.0 },
+                { 0.0, 1.0, 0.0, 1.0, 0.0 },
+                { 0.0, 0.0, 1.0, 1.0, 0.0 },
+                { 0, 0, 0, 0, 0 },
+                { 0, 0, 0, 0, 0 },
+                { 0, 0, 0, 0, 0 });
+    u5.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 });
+
+    const pe::DihedralList d5 = pc::detectDihedralAngles(u5);
+    REQUIRE(d5.size() == 2);
+    const std::set<CanonicalDihedralKey> keys5 = {
+      makeCanonicalDihedralKey(d5.from[0], d5.via1[0], d5.via2[0], d5.to[0]),
+      makeCanonicalDihedralKey(d5.from[1], d5.via1[1], d5.via2[1], d5.to[1])
+    };
+    CHECK(keys5 ==
+          std::set<CanonicalDihedralKey>{ { 1, 2, 3, 4 }, { 2, 3, 4, 5 } });
+  }
+
+  SECTION("Branched hub across central bond")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+               { 1, 2, 2, 1, 1, 1 },
+               { 0.0, 1.0, 2.0, 1.0, 3.0, 2.0 },
+               { 0.0, 0.0, 0.0, 1.0, 0.0, -1.0 },
+               { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 });
+    // Central bond 2-3, leaves {1, 4} on 2 and {5, 6} on 3 => 2 * 2 = 4
+    u.addBonds({ 1, 4, 2, 3, 3 }, { 2, 2, 3, 5, 6 });
+
+    const pe::DihedralList dihedrals = pc::detectDihedralAngles(u);
+    REQUIRE(dihedrals.size() == 4);
+    std::set<CanonicalDihedralKey> keys;
+    for (size_t i = 0; i < dihedrals.size(); ++i) {
+      keys.insert(makeCanonicalDihedralKey(dihedrals.from[i],
+                                           dihedrals.via1[i],
+                                           dihedrals.via2[i],
+                                           dihedrals.to[i]));
+    }
+    CHECK(keys ==
+          std::set<CanonicalDihedralKey>{
+            { 1, 2, 3, 5 }, { 1, 2, 3, 6 }, { 4, 2, 3, 5 }, { 4, 2, 3, 6 } });
+  }
+
+  SECTION("Triangle yields 0 dihedrals")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3 },
+               { 1, 1, 1 },
+               { 0.0, 1.0, 0.5 },
+               { 0.0, 0.0, 1.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    u.addBonds({ 1, 2, 3 }, { 2, 3, 1 });
+    CHECK(pc::detectDihedralAngles(u).empty());
+  }
+
+  SECTION("4-ring yields 4 unique dihedrals without reversed duplicates")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 0.0, 1.0, 1.0, 0.0 },
+               { 0.0, 0.0, 1.0, 1.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 1 });
+
+    const pe::DihedralList dihedrals = pc::detectDihedralAngles(u);
+    REQUIRE(dihedrals.size() == 4);
+    std::set<CanonicalDihedralKey> keys;
+    for (size_t i = 0; i < dihedrals.size(); ++i) {
+      CHECK(dihedrals.from[i] < dihedrals.to[i]);
+      keys.insert(makeCanonicalDihedralKey(dihedrals.from[i],
+                                           dihedrals.via1[i],
+                                           dihedrals.via2[i],
+                                           dihedrals.to[i]));
+    }
+    CHECK(keys ==
+          std::set<CanonicalDihedralKey>{
+            { 1, 2, 3, 4 }, { 1, 4, 3, 2 }, { 2, 1, 4, 3 }, { 3, 2, 1, 4 } });
+  }
+
+  SECTION("Parallel multi-edges and self-loops produce no extra dihedrals")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 0.0, 1.0, 2.0, 3.0 },
+               { 0.0, 0.0, 1.0, 1.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    // Duplicate edges and self-loops on central vertices 2 and 3
+    u.addBonds({ 1, 1, 2, 2, 3, 3, 2, 3 }, { 2, 2, 3, 3, 4, 4, 2, 3 });
+
+    const pe::DihedralList dihedrals = pc::detectDihedralAngles(u);
+    REQUIRE(dihedrals.size() == 1);
+    CHECK(makeCanonicalDihedralKey(dihedrals.from[0],
+                                   dihedrals.via1[0],
+                                   dihedrals.via2[0],
+                                   dihedrals.to[0]) ==
+          CanonicalDihedralKey{ 1, 2, 3, 4 });
+  }
+}
+
+TEST_CASE("computeAngles handles right, 60-degree, collinear, PBC, and "
+          "degenerate angles",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  const double sqrt3 = std::sqrt(3.0);
+  // 1: origin (0,0,0)
+  // 2: (1,0,0) -> 90 deg with 3
+  // 3: (0,1,0)
+  // 4: (0.5, sqrt(3)/2, 0) -> 60 deg with 2 around 1
+  // 5: collinear same direction as 2 from 1, non-axis-aligned via 6 & 7
+  // 6: (1/3, 2/3, 3/3)
+  // 7: (5/6, 5/3, 2.5) -> 0 deg around 1 with 6 (within PBC box)
+  // 8: (-2/3, -4/3, -2) -> 180 deg around 1 with 6
+  // 9: across PBC from 10: (9.5, 0.5, 0.5)
+  // 10: central at (0.5, 0.5, 0.5)
+  // 11: at (0.5, 9.5, 0.5) for PBC 90 deg at 10
+  // 12: coincident with 1 for zero-length fallback
+  u.addAtoms({ 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12 },
+             { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+             { 0.0,
+               1.0,
+               0.0,
+               0.5,
+               1.0 / 3.0,
+               5.0 / 6.0 + 1e-16,
+               -2.0 / 3.0 - 1e-16,
+               9.5,
+               0.5,
+               0.5,
+               0.0 },
+             { 0.0,
+               0.0,
+               1.0,
+               0.5 * sqrt3,
+               2.0 / 3.0,
+               5.0 / 3.0,
+               -4.0 / 3.0,
+               0.5,
+               0.5,
+               9.5,
+               0.0 },
+             { 0.0, 0.0, 0.0, 0.0, 1.0, 2.5, -2.0, 0.5, 0.5, 0.5, 0.0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+
+  u.addAngles({ 2, 2, 6, 6, 9, 12 },
+              { 1, 1, 1, 1, 10, 1 },
+              { 3, 4, 7, 8, 11, 2 },
+              { 1, 1, 1, 1, 1, 1 });
+
+  const std::vector<double> angles = pc::computeAngles(u);
+  REQUIRE(angles.size() == 6);
+  for (const double angle : angles) {
+    CHECK_FALSE(std::isnan(angle));
+    CHECK(std::isfinite(angle));
+  }
+
+  CHECK_THAT(angles[0],
+             Catch::Matchers::WithinAbs(std::numbers::pi / 2.0, 1e-12));
+  CHECK_THAT(angles[1],
+             Catch::Matchers::WithinAbs(std::numbers::pi / 3.0, 1e-12));
+  CHECK_THAT(angles[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
+  CHECK_THAT(angles[3], Catch::Matchers::WithinAbs(std::numbers::pi, 1e-12));
+  CHECK_THAT(angles[4],
+             Catch::Matchers::WithinAbs(std::numbers::pi / 2.0, 1e-12));
+  CHECK_THAT(angles[5], Catch::Matchers::WithinAbs(0.0, 1e-12));
+}
+
+TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
+          "StrandCategories and PBC image modes",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  // Crosslinkers (type 2):
+  //   1 at (1, 0, 0)
+  //   2 at (0, 0, 0) with nx=0 (so vectorToUnwrapped from 1 is (-1, 0, 0),
+  //     while contour step-by-step across PBC 1 -> 3(4,0,0) -> 4(7,0,0) -> 2
+  //     has unwrapped end-to-end (+9, 0, 0)!)
+  // Strand 1 (NETWORK_STRAND): 1 - 3 - 4 - 2
+  // Strand 2 (local PRIMARY_LOOP on 1): 1 - 5(2,0,0) - 6(2,1,0) - 1
+  // Strand 3 (PBC-spanning PRIMARY_LOOP on 2): 2(0,0,0) - 7(0,3.5,0) -
+  //   8(0,7.0,0) - 2(0,0,0), net contour step (0, 10, 0)
+  // Strand 4 (DANGLING_CHAIN from 1): 1(1,0,0) - 9(1,0,3) - 10(1,0,6)
+  // Strand 5 (FREE_CHAIN): 11(0,0,1) - 12(0,4,1)
+  u.addAtoms({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 },
+             { 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+             { 1.0, 0.0, 4.0, 7.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 3.5, 7.0, 0.0, 0.0, 0.0, 4.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 6.0, 1.0, 1.0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+  u.addBonds({ 1, 3, 4, 1, 5, 6, 2, 7, 8, 1, 9, 11 },
+             { 3, 4, 2, 5, 6, 1, 7, 8, 2, 9, 10, 12 });
+
+  SECTION("NETWORK_STRAND")
+  {
+    const Eigen::MatrixX3d vecFalse = pc::computeEndToEndVectors(
+      u, 2, pu::StrandCategory::NETWORK_STRAND, false);
+    REQUIRE(vecFalse.rows() == 1);
+    CHECK_THAT(vecFalse(0, 0), Catch::Matchers::WithinAbs(-1.0, 1e-12));
+    CHECK_THAT(vecFalse(0, 1), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(vecFalse(0, 2), Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+    const Eigen::MatrixX3d vecTrue = pc::computeEndToEndVectors(
+      u, 2, pu::StrandCategory::NETWORK_STRAND, true);
+    REQUIRE(vecTrue.rows() == 1);
+    CHECK_THAT(vecTrue(0, 0), Catch::Matchers::WithinAbs(9.0, 1e-12));
+    CHECK_THAT(vecTrue(0, 1), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(vecTrue(0, 2), Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+    const pu::EndToEndStats statsFalse =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::NETWORK_STRAND, false);
+    CHECK(statsFalse.nrOfStrands == 1);
+    CHECK(statsFalse.nrOfExcludedZeroLength == 0);
+    CHECK_THAT(statsFalse.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK_THAT(statsFalse.meanSquaredEndToEndDistance,
+               Catch::Matchers::WithinAbs(1.0, 1e-12));
+
+    const pu::EndToEndStats statsTrue =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::NETWORK_STRAND, true);
+    CHECK(statsTrue.nrOfStrands == 1);
+    CHECK(statsTrue.nrOfExcludedZeroLength == 0);
+    CHECK_THAT(statsTrue.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs(9.0, 1e-12));
+    CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
+               Catch::Matchers::WithinAbs(81.0, 1e-12));
+  }
+
+  SECTION("PRIMARY_LOOP distinguishes local zero-length vs PBC-spanning loop")
+  {
+    const Eigen::MatrixX3d vecFalse =
+      pc::computeEndToEndVectors(u, 2, pu::StrandCategory::PRIMARY_LOOP, false);
+    REQUIRE(vecFalse.rows() == 2);
+    CHECK_THAT(vecFalse.row(0).norm(), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    CHECK_THAT(vecFalse.row(1).norm(), Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+    const pu::EndToEndStats statsFalse =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::PRIMARY_LOOP, false);
+    CHECK(statsFalse.nrOfStrands == 0);
+    CHECK(statsFalse.nrOfExcludedZeroLength == 2);
+    CHECK_THAT(statsFalse.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+    const Eigen::MatrixX3d vecTrue =
+      pc::computeEndToEndVectors(u, 2, pu::StrandCategory::PRIMARY_LOOP, true);
+    REQUIRE(vecTrue.rows() == 2);
+    const pu::EndToEndStats statsTrue =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::PRIMARY_LOOP, true);
+    CHECK(statsTrue.nrOfStrands == 1);
+    CHECK(statsTrue.nrOfExcludedZeroLength == 1);
+    CHECK_THAT(statsTrue.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs(10.0, 1e-12));
+    CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
+               Catch::Matchers::WithinAbs(100.0, 1e-12));
+  }
+
+  SECTION("TWO_CROSSLINKERS_INCLUDING_LOOPS")
+  {
+    const pu::EndToEndStats statsFalse = pc::computeEndToEndStats(
+      u, 2, pu::StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS, false);
+    CHECK(statsFalse.nrOfStrands == 1);
+    CHECK(statsFalse.nrOfExcludedZeroLength == 2);
+    CHECK_THAT(statsFalse.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs(1.0, 1e-12));
+
+    const pu::EndToEndStats statsTrue = pc::computeEndToEndStats(
+      u, 2, pu::StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS, true);
+    CHECK(statsTrue.nrOfStrands == 2);
+    CHECK(statsTrue.nrOfExcludedZeroLength == 1);
+    CHECK_THAT(statsTrue.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs((9.0 + 10.0) / 2.0, 1e-12));
+    CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
+               Catch::Matchers::WithinAbs((81.0 + 100.0) / 2.0, 1e-12));
+  }
+
+  SECTION("DANGLING_CHAIN and FREE_CHAIN")
+  {
+    for (const bool implyFlags : { false, true }) {
+      const Eigen::MatrixX3d danglingVecs = pc::computeEndToEndVectors(
+        u, 2, pu::StrandCategory::DANGLING_CHAIN, implyFlags);
+      REQUIRE(danglingVecs.rows() == 1);
+      CHECK_THAT(danglingVecs.row(0).norm(),
+                 Catch::Matchers::WithinAbs(6.0, 1e-12));
+
+      const pu::EndToEndStats danglingStats = pc::computeEndToEndStats(
+        u, 2, pu::StrandCategory::DANGLING_CHAIN, implyFlags);
+      CHECK(danglingStats.nrOfStrands == 1);
+      CHECK(danglingStats.nrOfExcludedZeroLength == 0);
+      CHECK_THAT(danglingStats.meanEndToEndDistance,
+                 Catch::Matchers::WithinAbs(6.0, 1e-12));
+
+      const Eigen::MatrixX3d freeVecs = pc::computeEndToEndVectors(
+        u, 2, pu::StrandCategory::FREE_CHAIN, implyFlags);
+      REQUIRE(freeVecs.rows() == 1);
+      CHECK_THAT(freeVecs.row(0).norm(),
+                 Catch::Matchers::WithinAbs(4.0, 1e-12));
+
+      const pu::EndToEndStats freeStats = pc::computeEndToEndStats(
+        u, 2, pu::StrandCategory::FREE_CHAIN, implyFlags);
+      CHECK(freeStats.nrOfStrands == 1);
+      CHECK(freeStats.nrOfExcludedZeroLength == 0);
+      CHECK_THAT(freeStats.meanEndToEndDistance,
+                 Catch::Matchers::WithinAbs(4.0, 1e-12));
+    }
+  }
+
+  SECTION("ALL")
+  {
+    const Eigen::MatrixX3d allVecs =
+      pc::computeEndToEndVectors(u, 2, pu::StrandCategory::ALL, true);
+    CHECK(allVecs.rows() == 5);
+
+    const pu::EndToEndStats allFalse =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::ALL, false);
+    CHECK(allFalse.nrOfStrands == 3);
+    CHECK(allFalse.nrOfExcludedZeroLength == 2);
+    CHECK_THAT(allFalse.meanEndToEndDistance,
+               Catch::Matchers::WithinAbs((1.0 + 6.0 + 4.0) / 3.0, 1e-12));
+
+    const pu::EndToEndStats allTrue =
+      pc::computeEndToEndStats(u, 2, pu::StrandCategory::ALL, true);
+    CHECK(allTrue.nrOfStrands == 4);
+    CHECK(allTrue.nrOfExcludedZeroLength == 1);
+    CHECK_THAT(
+      allTrue.meanEndToEndDistance,
+      Catch::Matchers::WithinAbs((9.0 + 10.0 + 6.0 + 4.0) / 4.0, 1e-12));
+    CHECK_THAT(
+      allTrue.meanSquaredEndToEndDistance,
+      Catch::Matchers::WithinAbs((81.0 + 100.0 + 36.0 + 16.0) / 4.0, 1e-12));
+  }
+}
+
+TEST_CASE("computeTemperature covers 2D, 3D, empty universe, and invalid "
+          "dimensions",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  SECTION("Empty universe returns 0.0 and validates dimensions")
+  {
+    const pe::Universe empty(5.0, 5.0, 5.0);
+    CHECK(pc::computeTemperature(empty, 2) == 0.0);
+    CHECK(pc::computeTemperature(empty, 3) == 0.0);
+    CHECK_THROWS_AS(pc::computeTemperature(empty, 1), std::invalid_argument);
+    CHECK_THROWS_AS(pc::computeTemperature(empty, 4), std::invalid_argument);
+  }
+
+  SECTION("2D velocities without vz")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 2, 2 },
+               { 0.0, 1.0, 2.0, 3.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.setMasses({ { 1, 1.5 }, { 2, 2.5 } });
+    u.resampleVelocities(0.0, 1.5, "seed2d", true);
+    REQUIRE_FALSE(u.vertexPropertyExists("vz"));
+    CHECK_THROWS_AS(pc::computeTemperature(u, 3), std::invalid_argument);
+
+    const std::vector<double> vx = u.getPropertyValues<double>("vx");
+    const std::vector<double> vy = u.getPropertyValues<double>("vy");
+    const std::vector<int> types = u.getPropertyValues<int>("type");
+    const std::map<int, double>& masses = u.getMasses();
+    double ke = 0.0;
+    for (size_t i = 0; i < 4; ++i) {
+      ke += 0.5 * masses.at(types[i]) * (vx[i] * vx[i] + vy[i] * vy[i]);
+    }
+    const double kb = 0.5;
+    const double expectedT = ke / (1.0 * 4.0 * kb);
+    CHECK_THAT(pc::computeTemperature(u, 2, kb),
+               Catch::Matchers::WithinAbs(expectedT, 1e-12));
+  }
+
+  SECTION("3D velocities")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3 },
+               { 1, 2, 1 },
+               { 0.0, 1.0, 2.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    u.setMasses({ { 1, 1.0 }, { 2, 3.0 } });
+    u.resampleVelocities(0.0, 2.0, "seed3d", false);
+    REQUIRE(u.vertexPropertyExists("vz"));
+
+    const std::vector<double> vx = u.getPropertyValues<double>("vx");
+    const std::vector<double> vy = u.getPropertyValues<double>("vy");
+    const std::vector<double> vz = u.getPropertyValues<double>("vz");
+    const std::vector<int> types = u.getPropertyValues<int>("type");
+    const std::map<int, double>& masses = u.getMasses();
+    double ke = 0.0;
+    for (size_t i = 0; i < 3; ++i) {
+      ke += 0.5 * masses.at(types[i]) *
+            (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]);
+    }
+    const double kb = 1.38;
+    const double expectedT = ke / (1.5 * 3.0 * kb);
+    CHECK_THAT(pc::computeTemperature(u, 3, kb),
+               Catch::Matchers::WithinAbs(expectedT, 1e-12));
+  }
+}
+
+TEST_CASE("determineFunctionalityPerType vs "
+          "determineEffectiveFunctionalityPerType",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  // Present types: 1 (beads), 2 (crosslinkers). Extra mass-only type: 99.
+  u.addAtoms({ 1, 2, 3, 4, 5 },
+             { 2, 2, 1, 1, 1 },
+             { 0.0, 1.0, 2.0, 3.0, 4.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0 },
+             { 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0 });
+  u.setMasses({ { 1, 1.0 }, { 2, 2.0 }, { 99, 5.0 } });
+  // Atom 1 (type 2): 3 non-loop neighbors (3, 4, 5) + 1 self-loop (1-1) ->
+  // degreeNoLoops = 3
+  // Atom 2 (type 2): 1 non-loop neighbor (3) -> degreeNoLoops = 1
+  // Atoms 3, 4, 5 (type 1): degrees 2, 1, 1 -> mean 4/3, max 2
+  u.addBonds({ 1, 1, 1, 1, 2 }, { 1, 3, 4, 5, 3 });
+
+  const std::map<int, int> maxFunc = pc::determineFunctionalityPerType(u);
+  REQUIRE(maxFunc.size() == 3);
+  CHECK(maxFunc.at(1) == 2);
+  CHECK(maxFunc.at(2) == 3);
+  CHECK(maxFunc.at(99) == 0);
+
+  const std::map<int, double> effFunc =
+    pc::determineEffectiveFunctionalityPerType(u);
+  REQUIRE(effFunc.size() == 2);
+  CHECK(effFunc.find(99) == effFunc.end());
+  CHECK_THAT(effFunc.at(1), Catch::Matchers::WithinAbs(4.0 / 3.0, 1e-12));
+  CHECK_THAT(effFunc.at(2), Catch::Matchers::WithinAbs(2.0, 1e-12));
+}
+
+TEST_CASE("inferCoordinates and interpolateEdges",
+          "[calc][UniverseStats][InternalCoordinates]")
+{
+  SECTION("inferCoordinates unwraps PBC-split strand beads")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    // Crosslinker 1 at (6.5, 1.0, 1.0), strand beads 2..5 split across x=10
+    u.addAtoms({ 1, 2, 3, 4, 5 },
+               { 2, 1, 1, 1, 1 },
+               { 6.5, 8.0, 9.5, 1.0, 2.5 },
+               { 1.0, 1.0, 1.0, 1.0, 1.0 },
+               { 1.0, 1.0, 1.0, 1.0, 1.0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 });
+
+    pc::inferCoordinates(u, 2);
+
+    const std::vector<pe::AtomId> strandIds = { 2, 3, 4, 5 };
+    for (size_t i = 0; i + 1 < strandIds.size(); ++i) {
+      const pe::Atom a = u.getAtom(strandIds[i]);
+      const pe::Atom b = u.getAtom(strandIds[i + 1]);
+      const Eigen::Vector3d rawDiff = b.getCoordinates() - a.getCoordinates();
+      CHECK_THAT(rawDiff[0], Catch::Matchers::WithinAbs(1.5, 1e-12));
+      CHECK_THAT(rawDiff[1], Catch::Matchers::WithinAbs(0.0, 1e-12));
+      CHECK_THAT(rawDiff[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
+    }
+    CHECK_THAT(u.getAtom(5).getX() - u.getAtom(2).getX(),
+               Catch::Matchers::WithinAbs(4.5, 1e-12));
+  }
+
+  SECTION("interpolateEdges subdivides strands and throws on invalid inputs")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    // Network strand with 4 bonds: 1(xl) - 2 - 3 - 4 - 5(xl)
+    u.addAtoms({ 1, 2, 3, 4, 5 },
+               { 2, 1, 1, 1, 2 },
+               { 0.0, 1.0, 2.0, 3.0, 4.0 },
+               { 0.0, 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 5 });
+
+    CHECK(pc::interpolateEdges(u, 2, 1.0).size() == 4);
+    CHECK(pc::interpolateEdges(u, 2, 2.5).size() == 10);
+    CHECK(pc::interpolateEdges(u, 2, 0.5).size() == 2);
+    CHECK_THROWS_AS(pc::interpolateEdges(u, 2, -0.5), std::invalid_argument);
+
+    // Pure crosslinker-less loop has 0 chain ends -> throws
+    pe::Universe pureRing(10.0, 10.0, 10.0);
+    pureRing.addAtoms({ 1, 2, 3, 4 },
+                      { 1, 1, 1, 1 },
+                      { 0.0, 1.0, 1.0, 0.0 },
+                      { 0.0, 0.0, 1.0, 1.0 },
+                      { 0.0, 0.0, 0.0, 0.0 },
+                      { 0, 0, 0, 0 },
+                      { 0, 0, 0, 0 },
+                      { 0, 0, 0, 0 });
+    pureRing.addBonds({ 1, 2, 3, 4 }, { 2, 3, 4, 1 });
+    CHECK_THROWS_AS(pc::interpolateEdges(pureRing, 2, 1.0), std::runtime_error);
+
+    // 1-bead isolated chain has 1 chain end -> throws
+    pe::Universe singleBead(10.0, 10.0, 10.0);
+    singleBead.addAtoms(
+      { 1 }, { 1 }, { 0.0 }, { 0.0 }, { 0.0 }, { 0 }, { 0 }, { 0 });
+    CHECK_THROWS_AS(pc::interpolateEdges(singleBead, 2, 1.0),
+                    std::runtime_error);
+  }
+}

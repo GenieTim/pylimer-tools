@@ -8,7 +8,6 @@ mkdir -p "$ROOT_DIR/test-reports"
 cd "$ROOT_DIR/tests" || exit 2
 
 # first, run cpp tests
-# rm -rf build; rm -rf vendor/igraph;
 mkdir -p build
 cd build || exit 5
 

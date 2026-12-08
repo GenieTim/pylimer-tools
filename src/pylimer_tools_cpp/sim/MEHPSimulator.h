@@ -18,6 +18,7 @@
 #include <vector>
 
 #ifdef CEREALIZABLE
+#include "../entities/UniverseSerialization.h"
 #include "../utils/CerealUtils.h"
 #include <cereal/access.hpp>
 #include <cereal/types/base_class.hpp>

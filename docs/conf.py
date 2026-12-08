@@ -66,7 +66,6 @@ nitpick_ignore = [
     ("py:class", "pd.DataFrame"),
     ("py:class", "pd.Series"),
     ("py:class", "pandas.core.frame.DataFrame"),
-    ("py:class", "igraph_t"),
     ("py:class", "UnitRegistry"),
     ("py:obj", "pd.DataFrame"),
     ("py:obj", "pd.Series"),
@@ -76,7 +75,6 @@ nitpick_ignore = [
 nitpick_ignore_regex = [
     (r"py:.*", r"numpy\..*"),
     (r"py:.*", r"pybind11_builtins\..*"),
-    (r".*", r"igraph_t"),
 ]
 
 autodoc_mock_imports = ["termcolor"]

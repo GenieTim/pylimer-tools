@@ -1,6 +1,9 @@
+#include "../../src/pylimer_tools_cpp/calc/InternalCoordinates.h"
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
+#include "../../src/pylimer_tools_cpp/entities/UniverseSerialization.h"
+#include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
 #include "../../src/pylimer_tools_cpp/utils/CerealUtils.h"
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -11,10 +14,6 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <string>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 
@@ -614,9 +613,14 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
       Eigen::AngleAxisd(0.3, Eigen::Vector3d::UnitZ()).toRotationMatrix());
     u.setBox(rotBox, true);
     CHECK(u.getBox() == rotBox);
-    const std::vector<double> dxs = u.computeDxs({ 1 }, { 2 });
-    const std::vector<double> dys = u.computeDys({ 1 }, { 2 });
-    const std::vector<double> dzs = u.computeDzs({ 1 }, { 2 });
+    const std::array<pe::AtomId, 1> fromIds = { 1 };
+    const std::array<pe::AtomId, 1> toIds = { 2 };
+    const std::vector<double> dxs =
+      pylimer_tools::calc::computeDxs(u, fromIds, toIds);
+    const std::vector<double> dys =
+      pylimer_tools::calc::computeDys(u, fromIds, toIds);
+    const std::vector<double> dzs =
+      pylimer_tools::calc::computeDzs(u, fromIds, toIds);
     const Eigen::Vector3d bondVec =
       u.getAtom(1).vectorTo(u.getAtom(2), u.getBox());
     CHECK_THAT(dxs[0],
@@ -628,7 +632,7 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     CHECK_THAT(dzs[0],
                Catch::Matchers::WithinRel(bondVec[2], 1e-5) ||
                  Catch::Matchers::WithinAbs(bondVec[2], 1e-12));
-    CHECK_FALSE(u.hasInfiniteStrand(2, 10));
+    CHECK_FALSE(pylimer_tools::topo::hasInfiniteStrand(u, 2, 10));
 
     // PBC-spanning cycle detected in sheared box
     pe::Box shearedRingBox(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 5.0, 0.0, 0.0);
@@ -642,7 +646,7 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
                    { 0, 0, 0 },
                    { 0, 0, 0 });
     uLoop.addBonds({ 1, 2, 3 }, { 2, 3, 1 });
-    CHECK(uLoop.hasInfiniteStrand(2, 5));
+    CHECK(pylimer_tools::topo::hasInfiniteStrand(uLoop, 2, 5));
 
     // Cereal round-trip
     const std::string serialized =

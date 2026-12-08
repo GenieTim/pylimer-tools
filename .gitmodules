@@ -1,6 +1,3 @@
-[submodule "lib/igraph"]
-	path = lib/igraph
-	url = git@github.com:igraph/igraph.git
 [submodule "vendor/cmake-modules"]
 	path = vendor/cmake-modules
 	url = git@github.com:bilke/cmake-modules.git

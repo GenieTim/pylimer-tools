@@ -1,8 +1,8 @@
 #include "EntanglementDetector.h"
 
 #include "../entities/EigenNeighbourList.h"
-#include "../entities/Molecule.h"
 #include "../entities/Universe.h"
+#include "../topo/ActiveNetwork.h"
 #include "../topo/TopologyCalc.h"
 #include "../utils/RandomWalker.h"
 #include "../utils/StringUtils.h"
@@ -80,8 +80,9 @@ namespace {
    * @brief Label every degree-2 bead with its strand ID, position along the
    * strand, and distance to the nearest non-degree-2 vertex in O(N_atoms).
    */
-  StrandTopology buildStrandTopology(const igraph_t& graph,
-                                     const std::vector<int>& vertexDegrees)
+  StrandTopology buildStrandTopology(
+    const pylimer_tools::entities::BondGraph& graph,
+    const std::vector<int>& vertexDegrees)
   {
     const size_t nAtoms = vertexDegrees.size();
     StrandTopology topo;
@@ -89,26 +90,15 @@ namespace {
     topo.posInStrand.assign(nAtoms, 0);
     topo.distToEnd.assign(nAtoms, 0);
 
-    igraph_vector_int_t neighbors;
-    igraph_vector_int_init(&neighbors, 8);
-    igraph_vector_int_t deg2Neighbors;
-    igraph_vector_int_init(&deg2Neighbors, 2);
-
     // 1. Walk linear strands starting from non-degree-2 vertices
     for (size_t v = 0; v < nAtoms; ++v) {
       if (vertexDegrees[v] == 2) {
         continue;
       }
-      REQUIRE_IGRAPH_SUCCESS(igraph_neighbors(&graph,
-                                              &neighbors,
-                                              static_cast<igraph_integer_t>(v),
-                                              IGRAPH_ALL,
-                                              IGRAPH_LOOPS_TWICE,
-                                              true));
-      const igraph_integer_t nDeg = igraph_vector_int_size(&neighbors);
-      for (igraph_integer_t k = 0; k < nDeg; ++k) {
-        const size_t startNb =
-          static_cast<size_t>(igraph_vector_int_get(&neighbors, k));
+      const std::span<const pylimer_tools::entities::VertexIdx> neighbors =
+        graph.neighbors(static_cast<pylimer_tools::entities::VertexIdx>(v));
+      for (const pylimer_tools::entities::VertexIdx startNbIdx : neighbors) {
+        const size_t startNb = static_cast<size_t>(startNbIdx);
         if (vertexDegrees[startNb] != 2 || topo.strandId[startNb] != -1) {
           continue;
         }
@@ -119,17 +109,14 @@ namespace {
         while (vertexDegrees[curr] == 2 && topo.strandId[curr] == -1) {
           topo.strandId[curr] = sid;
           topo.posInStrand[curr] = pos++;
-          REQUIRE_IGRAPH_SUCCESS(
-            igraph_neighbors(&graph,
-                             &deg2Neighbors,
-                             static_cast<igraph_integer_t>(curr),
-                             IGRAPH_ALL,
-                             IGRAPH_LOOPS_TWICE,
-                             true));
-          const size_t n0 =
-            static_cast<size_t>(igraph_vector_int_get(&deg2Neighbors, 0));
-          const size_t n1 =
-            static_cast<size_t>(igraph_vector_int_get(&deg2Neighbors, 1));
+          const std::span<const pylimer_tools::entities::VertexIdx>
+            deg2Neighbors = graph.neighbors(
+              static_cast<pylimer_tools::entities::VertexIdx>(curr));
+          if (deg2Neighbors.size() < 2) {
+            break;
+          }
+          const size_t n0 = static_cast<size_t>(deg2Neighbors[0]);
+          const size_t n1 = static_cast<size_t>(deg2Neighbors[1]);
           const size_t next = (n0 != prev) ? n0 : n1;
           prev = curr;
           curr = next;
@@ -152,17 +139,15 @@ namespace {
       while (topo.strandId[curr] == -1) {
         topo.strandId[curr] = sid;
         topo.posInStrand[curr] = pos++;
-        REQUIRE_IGRAPH_SUCCESS(
-          igraph_neighbors(&graph,
-                           &deg2Neighbors,
-                           static_cast<igraph_integer_t>(curr),
-                           IGRAPH_ALL,
-                           IGRAPH_LOOPS_TWICE,
-                           true));
-        const size_t n0 =
-          static_cast<size_t>(igraph_vector_int_get(&deg2Neighbors, 0));
-        const size_t n1 =
-          static_cast<size_t>(igraph_vector_int_get(&deg2Neighbors, 1));
+        const std::span<const pylimer_tools::entities::VertexIdx>
+          deg2Neighbors = graph.neighbors(
+            static_cast<pylimer_tools::entities::VertexIdx>(curr));
+        if (deg2Neighbors.size() < 2) {
+          // 1-bead self-loop ring has degree == 2 but neighbors.size() == 1
+          break;
+        }
+        const size_t n0 = static_cast<size_t>(deg2Neighbors[0]);
+        const size_t n1 = static_cast<size_t>(deg2Neighbors[1]);
         const size_t next =
           (pos == 1) ? ((n0 != curr) ? n0 : n1) : ((n0 != prev) ? n0 : n1);
         prev = curr;
@@ -171,9 +156,6 @@ namespace {
       topo.strandLength.push_back(pos);
       topo.strandIsRing.push_back(1);
     }
-
-    igraph_vector_int_destroy(&deg2Neighbors);
-    igraph_vector_int_destroy(&neighbors);
 
     // 3. Populate distToEnd for every degree-2 vertex
     constexpr uint32_t kRingDist = std::numeric_limits<uint32_t>::max() / 2;
@@ -198,13 +180,12 @@ namespace {
    * @brief Stamp all vertices within <= maxDepth bonds of source using an
    * epoch counter to avoid clearing bfsVisited between queries.
    */
-  void runBoundedBfs(const igraph_t& graph,
+  void runBoundedBfs(const pylimer_tools::entities::BondGraph& graph,
                      const size_t source,
                      const size_t maxDepth,
                      std::vector<uint32_t>& bfsVisited,
                      uint32_t& bfsEpoch,
-                     std::vector<std::pair<size_t, size_t>>& bfsQueue,
-                     igraph_vector_int_t& neighbors)
+                     std::vector<std::pair<size_t, size_t>>& bfsQueue)
   {
     ++bfsEpoch;
     if (bfsEpoch == 0) {
@@ -223,17 +204,10 @@ namespace {
       if (depth >= maxDepth) {
         continue;
       }
-      REQUIRE_IGRAPH_SUCCESS(
-        igraph_neighbors(&graph,
-                         &neighbors,
-                         static_cast<igraph_integer_t>(curr),
-                         IGRAPH_ALL,
-                         IGRAPH_LOOPS_TWICE,
-                         true));
-      const igraph_integer_t nDeg = igraph_vector_int_size(&neighbors);
-      for (igraph_integer_t k = 0; k < nDeg; ++k) {
-        const size_t nb =
-          static_cast<size_t>(igraph_vector_int_get(&neighbors, k));
+      const std::span<const pylimer_tools::entities::VertexIdx> neighbors =
+        graph.neighbors(static_cast<pylimer_tools::entities::VertexIdx>(curr));
+      for (const pylimer_tools::entities::VertexIdx nbIdx : neighbors) {
+        const size_t nb = static_cast<size_t>(nbIdx);
         if (bfsVisited[nb] != bfsEpoch) {
           bfsVisited[nb] = bfsEpoch;
           bfsQueue.emplace_back(nb, depth + 1);
@@ -287,17 +261,15 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
   std::vector<uint32_t> bfsVisited;
   uint32_t bfsEpoch = 0;
   std::vector<std::pair<size_t, size_t>> bfsQueue;
-  igraph_vector_int_t bfsNeighbors;
   if (cutoffCeil > 0) {
-    strandTopo = buildStrandTopology(universe.getGraph(), vertexDegrees);
+    strandTopo = buildStrandTopology(universe.graph(), vertexDegrees);
     bfsVisited.assign(universe.getNrOfAtoms(), 0);
-    igraph_vector_int_init(&bfsNeighbors, 8);
   }
 
   std::vector<uint8_t> activeAtoms;
   if (filteringMode != EntanglementFilteringMode::NONE) {
     const std::vector<bool> activeAtomsBool =
-      universe.identifyActiveAtoms(crossLinkerType);
+      pylimer_tools::topo::identifyActiveAtoms(universe, crossLinkerType);
     activeAtoms.resize(activeAtomsBool.size());
     for (size_t i = 0; i < activeAtomsBool.size(); ++i) {
       activeAtoms[i] = activeAtomsBool[i] ? 1 : 0;
@@ -393,13 +365,12 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
                          static_cast<uint64_t>(strandTopo.distToEnd[v]) <
                        cutoffCeil) {
               if (!hasBfsForSource) {
-                runBoundedBfs(universe.getGraph(),
+                runBoundedBfs(universe.graph(),
                               u,
                               cutoffCeil - 1,
                               bfsVisited,
                               bfsEpoch,
-                              bfsQueue,
-                              bfsNeighbors);
+                              bfsQueue);
                 hasBfsForSource = true;
               }
               pathValid = (bfsVisited[v] != bfsEpoch);
@@ -408,13 +379,12 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
                        static_cast<uint64_t>(strandTopo.distToEnd[v]) <
                      cutoffCeil) {
             if (!hasBfsForSource) {
-              runBoundedBfs(universe.getGraph(),
+              runBoundedBfs(universe.graph(),
                             u,
                             cutoffCeil - 1,
                             bfsVisited,
                             bfsEpoch,
-                            bfsQueue,
-                            bfsNeighbors);
+                            bfsQueue);
               hasBfsForSource = true;
             }
             pathValid = (bfsVisited[v] != bfsEpoch);
@@ -437,15 +407,22 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
       if (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT) {
         pairOfAtom[atomIdx2] = static_cast<long int>(pairsOfAtoms.size());
         pairOfAtom[atomIdx1] = static_cast<long int>(pairsOfAtoms.size());
-        pairsOfAtoms.emplace_back(universe.getAtomIdByIdx(atomVertexIdx1),
-                                  universe.getAtomIdByIdx(atomVertexIdx2));
+        pairsOfAtoms.emplace_back(
+          static_cast<size_t>(universe.getAtomIdByIdx(
+            static_cast<pylimer_tools::entities::VertexIdx>(atomVertexIdx1))),
+          static_cast<size_t>(universe.getAtomIdByIdx(
+            static_cast<pylimer_tools::entities::VertexIdx>(atomVertexIdx2))));
       } else if (filteringMode == EntanglementFilteringMode::OMIT_INACTIVE) {
         if (activeAtoms.empty() ||
             (activeAtoms[atomIdx1] != 0 && activeAtoms[atomIdx2] != 0)) {
           pairOfAtom[atomIdx2] = static_cast<long int>(pairsOfAtoms.size());
           pairOfAtom[atomIdx1] = static_cast<long int>(pairsOfAtoms.size());
-          pairsOfAtoms.emplace_back(universe.getAtomIdByIdx(atomVertexIdx1),
-                                    universe.getAtomIdByIdx(atomVertexIdx2));
+          pairsOfAtoms.emplace_back(
+            static_cast<size_t>(universe.getAtomIdByIdx(
+              static_cast<pylimer_tools::entities::VertexIdx>(atomVertexIdx1))),
+            static_cast<size_t>(universe.getAtomIdByIdx(
+              static_cast<pylimer_tools::entities::VertexIdx>(
+                atomVertexIdx2))));
         } else {
           pairOfAtom[atomIdx2] = -2;
           pairOfAtom[atomIdx1] = -2;
@@ -453,8 +430,11 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
       } else { // NONE
         pairOfAtom[atomIdx2] = static_cast<long int>(pairsOfAtoms.size());
         pairOfAtom[atomIdx1] = static_cast<long int>(pairsOfAtoms.size());
-        pairsOfAtoms.emplace_back(universe.getAtomIdByIdx(atomVertexIdx1),
-                                  universe.getAtomIdByIdx(atomVertexIdx2));
+        pairsOfAtoms.emplace_back(
+          static_cast<size_t>(universe.getAtomIdByIdx(
+            static_cast<pylimer_tools::entities::VertexIdx>(atomVertexIdx1))),
+          static_cast<size_t>(universe.getAtomIdByIdx(
+            static_cast<pylimer_tools::entities::VertexIdx>(atomVertexIdx2))));
       }
 
       vertexIsEligible[atomIdx2] = 0;
@@ -486,10 +466,6 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
     if (i == -2) {
       i = -1;
     }
-  }
-
-  if (cutoffCeil > 0) {
-    igraph_vector_int_destroy(&bfsNeighbors);
   }
 
   AtomPairEntanglements result;
@@ -669,7 +645,8 @@ namespace {
     template<typename Generator>
     const Eigen::VectorXd& get(const size_t strandIdx, Generator&& gen)
     {
-      const auto it = indexMap_.find(strandIdx);
+      const std::unordered_map<size_t, std::list<Entry>::iterator>::iterator
+        it = indexMap_.find(strandIdx);
       if (it != indexMap_.end()) {
         if (it->second != entries_.begin()) {
           entries_.splice(entries_.begin(), entries_, it->second);
@@ -1736,7 +1713,7 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   const Eigen::VectorXd coords = universe.getVertexCoordinates();
   const std::vector<int> vertexTypes = universe.getPropertyValues<int>("type");
   const std::vector<int> vertexDegrees = universe.getVertexDegrees();
-  const igraph_t& graph = universe.getGraph();
+  const pylimer_tools::entities::BondGraph& graph = universe.graph();
 
   std::vector<uint8_t> isJunction(nAtoms, 0);
   std::vector<long int> vertexToJunc(nAtoms, -1);
@@ -1751,10 +1728,6 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   }
   const size_t nJuncs = juncToVertex.size();
 
-  igraph_inclist_t inclist;
-  REQUIRE_IGRAPH_SUCCESS(
-    igraph_inclist_init(&graph, &inclist, IGRAPH_ALL, IGRAPH_LOOPS_TWICE));
-
   std::vector<uint8_t> edgeVisited(nBonds, 0);
   std::vector<ReducedStrand> strands;
   strands.reserve(juncToVertex.size() * 2 + 16);
@@ -1766,21 +1739,19 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   // Phase 1a: Walk strands incident to junctions
   for (size_t jIdx = 0; jIdx < nJuncs; ++jIdx) {
     const size_t startV = juncToVertex[jIdx];
-    const igraph_vector_int_t* incEdges =
-      igraph_inclist_get(&inclist, static_cast<igraph_integer_t>(startV));
-    const igraph_integer_t deg = igraph_vector_int_size(incEdges);
+    const std::span<const pylimer_tools::entities::EdgeIdx> incEdges =
+      graph.incidentEdges(
+        static_cast<pylimer_tools::entities::VertexIdx>(startV));
 
-    for (igraph_integer_t k = 0; k < deg; ++k) {
-      const igraph_integer_t eId = igraph_vector_int_get(incEdges, k);
+    for (const pylimer_tools::entities::EdgeIdx eId : incEdges) {
       if (edgeVisited[static_cast<size_t>(eId)] != 0) {
         continue;
       }
       edgeVisited[static_cast<size_t>(eId)] = 1;
 
-      const size_t eFrom = static_cast<size_t>(IGRAPH_FROM(&graph, eId));
-      const size_t eTo = static_cast<size_t>(IGRAPH_TO(&graph, eId));
       size_t prevV = startV;
-      size_t currV = (eFrom == startV) ? eTo : eFrom;
+      size_t currV = static_cast<size_t>(graph.otherEndpoint(
+        eId, static_cast<pylimer_tools::entities::VertexIdx>(startV)));
 
       ReducedStrand s;
       s.fromJunc = static_cast<long int>(jIdx);
@@ -1795,25 +1766,24 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
         s.internalVertices.push_back(currV);
         s.unwrappedInternalCoords.push_back(currPos);
 
-        const igraph_vector_int_t* currEdges =
-          igraph_inclist_get(&inclist, static_cast<igraph_integer_t>(currV));
-        const igraph_integer_t currDeg = igraph_vector_int_size(currEdges);
-        igraph_integer_t nextEdge = -1;
-        for (igraph_integer_t m = 0; m < currDeg; ++m) {
-          const igraph_integer_t candE = igraph_vector_int_get(currEdges, m);
+        const std::span<const pylimer_tools::entities::EdgeIdx> currEdges =
+          graph.incidentEdges(
+            static_cast<pylimer_tools::entities::VertexIdx>(currV));
+        pylimer_tools::entities::EdgeIdx nextEdge =
+          pylimer_tools::entities::kInvalidEdgeIdx;
+        for (const pylimer_tools::entities::EdgeIdx candE : currEdges) {
           if (edgeVisited[static_cast<size_t>(candE)] == 0) {
             nextEdge = candE;
             break;
           }
         }
-        if (nextEdge < 0) {
+        if (nextEdge == pylimer_tools::entities::kInvalidEdgeIdx) {
           // Dangling end (degree 1)
           break;
         }
         edgeVisited[static_cast<size_t>(nextEdge)] = 1;
-        const size_t nFrom = static_cast<size_t>(IGRAPH_FROM(&graph, nextEdge));
-        const size_t nTo = static_cast<size_t>(IGRAPH_TO(&graph, nextEdge));
-        const size_t nextV = (nFrom == currV) ? nTo : nFrom;
+        const size_t nextV = static_cast<size_t>(graph.otherEndpoint(
+          nextEdge, static_cast<pylimer_tools::entities::VertexIdx>(currV)));
         Eigen::Vector3d step = posOf(nextV) - posOf(currV);
         box.handlePBC(step);
         currPos += step;
@@ -1840,17 +1810,17 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     if (isJunction[v] != 0 || vertexDegrees[v] != 2) {
       continue;
     }
-    const igraph_vector_int_t* startEdges =
-      igraph_inclist_get(&inclist, static_cast<igraph_integer_t>(v));
-    igraph_integer_t firstEdge = -1;
-    for (igraph_integer_t k = 0; k < igraph_vector_int_size(startEdges); ++k) {
-      const igraph_integer_t candE = igraph_vector_int_get(startEdges, k);
+    const std::span<const pylimer_tools::entities::EdgeIdx> startEdges =
+      graph.incidentEdges(static_cast<pylimer_tools::entities::VertexIdx>(v));
+    pylimer_tools::entities::EdgeIdx firstEdge =
+      pylimer_tools::entities::kInvalidEdgeIdx;
+    for (const pylimer_tools::entities::EdgeIdx candE : startEdges) {
       if (edgeVisited[static_cast<size_t>(candE)] == 0) {
         firstEdge = candE;
         break;
       }
     }
-    if (firstEdge < 0) {
+    if (firstEdge == pylimer_tools::entities::kInvalidEdgeIdx) {
       continue;
     }
 
@@ -1858,24 +1828,24 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     std::vector<size_t> ringVerts;
     bool isPureRing = true;
     size_t currV = v;
-    igraph_integer_t currEdge = firstEdge;
-    while (currEdge >= 0) {
+    pylimer_tools::entities::EdgeIdx currEdge = firstEdge;
+    while (currEdge != pylimer_tools::entities::kInvalidEdgeIdx) {
       edgeVisited[static_cast<size_t>(currEdge)] = 1;
       ringVerts.push_back(currV);
-      const size_t eFrom = static_cast<size_t>(IGRAPH_FROM(&graph, currEdge));
-      const size_t eTo = static_cast<size_t>(IGRAPH_TO(&graph, currEdge));
-      const size_t nextV = (eFrom == currV) ? eTo : eFrom;
+      const size_t nextV = static_cast<size_t>(graph.otherEndpoint(
+        currEdge, static_cast<pylimer_tools::entities::VertexIdx>(currV)));
       if (vertexDegrees[nextV] != 2) {
         isPureRing = false;
       }
       if (nextV == v) {
         break;
       }
-      const igraph_vector_int_t* nextEdges =
-        igraph_inclist_get(&inclist, static_cast<igraph_integer_t>(nextV));
-      igraph_integer_t foundNext = -1;
-      for (igraph_integer_t k = 0; k < igraph_vector_int_size(nextEdges); ++k) {
-        const igraph_integer_t candE = igraph_vector_int_get(nextEdges, k);
+      const std::span<const pylimer_tools::entities::EdgeIdx> nextEdges =
+        graph.incidentEdges(
+          static_cast<pylimer_tools::entities::VertexIdx>(nextV));
+      pylimer_tools::entities::EdgeIdx foundNext =
+        pylimer_tools::entities::kInvalidEdgeIdx;
+      for (const pylimer_tools::entities::EdgeIdx candE : nextEdges) {
         if (edgeVisited[static_cast<size_t>(candE)] == 0) {
           foundNext = candE;
           break;
@@ -1886,13 +1856,13 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     }
     // Check if it walked into a degree-1 endpoint (non-closed linear chain)
     if (isPureRing && ringVerts.size() >= 3) {
-      const igraph_vector_int_t* lastEdges = igraph_inclist_get(
-        &inclist, static_cast<igraph_integer_t>(ringVerts.back()));
+      const std::span<const pylimer_tools::entities::EdgeIdx> lastEdges =
+        graph.incidentEdges(
+          static_cast<pylimer_tools::entities::VertexIdx>(ringVerts.back()));
       bool closedToStart = false;
-      for (igraph_integer_t k = 0; k < igraph_vector_int_size(lastEdges); ++k) {
-        const igraph_integer_t candE = igraph_vector_int_get(lastEdges, k);
-        const size_t eFrom = static_cast<size_t>(IGRAPH_FROM(&graph, candE));
-        const size_t eTo = static_cast<size_t>(IGRAPH_TO(&graph, candE));
+      for (const pylimer_tools::entities::EdgeIdx candE : lastEdges) {
+        const size_t eFrom = static_cast<size_t>(graph.edgeFrom[candE]);
+        const size_t eTo = static_cast<size_t>(graph.edgeTo[candE]);
         if (eFrom == v || eTo == v) {
           closedToStart = true;
           break;
@@ -1921,8 +1891,6 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
       }
     }
   }
-
-  igraph_inclist_destroy(&inclist);
 
   const size_t nStrands = strands.size();
   if (nStrands == 0) {
@@ -2523,8 +2491,6 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   std::vector<uint32_t> bfsVisited(nAtoms, 0);
   uint32_t bfsEpoch = 0;
   std::vector<std::pair<size_t, size_t>> bfsQueue;
-  igraph_vector_int_t bfsNeighbors;
-  igraph_vector_int_init(&bfsNeighbors, 8);
 
   const auto checkVertexPairGraphSep = [&](const size_t u,
                                            const size_t v) -> bool {
@@ -2534,8 +2500,7 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     if (u == v) {
       return false;
     }
-    runBoundedBfs(
-      graph, u, cutoffCeil - 1, bfsVisited, bfsEpoch, bfsQueue, bfsNeighbors);
+    runBoundedBfs(graph, u, cutoffCeil - 1, bfsVisited, bfsEpoch, bfsQueue);
     return bfsVisited[v] != bfsEpoch;
   };
 
@@ -2822,17 +2787,16 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     result.atomPairEntanglements.pairOfAtom[v1] = pairIdx;
     result.atomPairEntanglements.pairOfAtom[v2] = pairIdx;
     result.atomPairEntanglements.pairsOfAtoms.emplace_back(
-      static_cast<size_t>(
-        universe.getAtomIdByIdx(static_cast<igraph_integer_t>(v1))),
-      static_cast<size_t>(
-        universe.getAtomIdByIdx(static_cast<igraph_integer_t>(v2))));
+      static_cast<size_t>(universe.getAtomIdByIdx(
+        static_cast<pylimer_tools::entities::VertexIdx>(v1))),
+      static_cast<size_t>(universe.getAtomIdByIdx(
+        static_cast<pylimer_tools::entities::VertexIdx>(v2))));
     result.strandIdx1.push_back(s1);
     result.strandIdx2.push_back(s2);
     result.linkingNumbers.push_back(rh.hc.lk);
     result.minPairDistances.push_back(finalDist);
   }
 
-  igraph_vector_int_destroy(&bfsNeighbors);
   return result;
 }
 }

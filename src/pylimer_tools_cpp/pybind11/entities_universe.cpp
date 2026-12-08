@@ -1,0 +1,1222 @@
+#include "../calc/InternalCoordinates.h"
+#include "../calc/UniverseStats.h"
+#include "../entities/Atom.h"
+#include "../entities/Box.h"
+#include "../entities/EntityTypes.h"
+#include "../entities/Molecule.h"
+#include "../entities/Universe.h"
+#include "../entities/UniverseSerialization.h"
+#include "../sim/MEHPUtilityStructures.h"
+#include "../topo/ActiveNetwork.h"
+#include "../topo/Decomposition.h"
+#include "../topo/LoopAnalysis.h"
+#include "../utils/CerealUtils.h"
+#include "../utils/CrosslinkerUniverseStats.h"
+
+#include <map>
+#include <pybind11/eigen.h>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+#include <string>
+#include <vector>
+
+namespace py = pybind11;
+using namespace pylimer_tools::entities;
+
+namespace {
+
+[[nodiscard]] std::map<std::string, std::vector<long int>>
+edgeListToDict(const EdgeList& edges)
+{
+  std::map<std::string, std::vector<long int>> result;
+  const size_t n = edges.size();
+  std::vector<long int>& edgeFrom = result["edge_from"];
+  std::vector<long int>& edgeTo = result["edge_to"];
+  std::vector<long int>& edgeType = result["edge_type"];
+  edgeFrom.reserve(n);
+  edgeTo.reserve(n);
+  edgeType.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    edgeFrom.push_back(static_cast<long int>(edges.from[i]));
+    edgeTo.push_back(static_cast<long int>(edges.to[i]));
+    edgeType.push_back(static_cast<long int>(edges.type[i]));
+  }
+  return result;
+}
+
+[[nodiscard]] std::map<std::string, std::vector<long int>>
+bondListToDict(const BondList& bonds)
+{
+  std::map<std::string, std::vector<long int>> result;
+  const size_t n = bonds.size();
+  std::vector<long int>& bondFrom = result["bond_from"];
+  std::vector<long int>& bondTo = result["bond_to"];
+  std::vector<long int>& bondType = result["bond_type"];
+  bondFrom.reserve(n);
+  bondTo.reserve(n);
+  bondType.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    bondFrom.push_back(static_cast<long int>(bonds.from[i]));
+    bondTo.push_back(static_cast<long int>(bonds.to[i]));
+    bondType.push_back(static_cast<long int>(bonds.type[i]));
+  }
+  return result;
+}
+
+[[nodiscard]] std::map<std::string, std::vector<long int>>
+angleListToDict(const AngleList& angles)
+{
+  std::map<std::string, std::vector<long int>> result;
+  const size_t n = angles.size();
+  std::vector<long int>& angleFrom = result["angle_from"];
+  std::vector<long int>& angleVia = result["angle_via"];
+  std::vector<long int>& angleTo = result["angle_to"];
+  std::vector<long int>& angleType = result["angle_type"];
+  angleFrom.reserve(n);
+  angleVia.reserve(n);
+  angleTo.reserve(n);
+  angleType.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    angleFrom.push_back(static_cast<long int>(angles.from[i]));
+    angleVia.push_back(static_cast<long int>(angles.via[i]));
+    angleTo.push_back(static_cast<long int>(angles.to[i]));
+    angleType.push_back(static_cast<long int>(angles.type[i]));
+  }
+  return result;
+}
+
+[[nodiscard]] std::map<std::string, std::vector<long int>>
+dihedralListToDict(const DihedralList& dihedrals)
+{
+  std::map<std::string, std::vector<long int>> result;
+  const size_t n = dihedrals.size();
+  std::vector<long int>& dihedralFrom = result["dihedral_angle_from"];
+  std::vector<long int>& dihedralVia1 = result["dihedral_angle_via1"];
+  std::vector<long int>& dihedralVia2 = result["dihedral_angle_via2"];
+  std::vector<long int>& dihedralTo = result["dihedral_angle_to"];
+  std::vector<long int>& dihedralType = result["dihedral_angle_type"];
+  dihedralFrom.reserve(n);
+  dihedralVia1.reserve(n);
+  dihedralVia2.reserve(n);
+  dihedralTo.reserve(n);
+  dihedralType.reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    dihedralFrom.push_back(static_cast<long int>(dihedrals.from[i]));
+    dihedralVia1.push_back(static_cast<long int>(dihedrals.via1[i]));
+    dihedralVia2.push_back(static_cast<long int>(dihedrals.via2[i]));
+    dihedralTo.push_back(static_cast<long int>(dihedrals.to[i]));
+    dihedralType.push_back(static_cast<long int>(dihedrals.type[i]));
+  }
+  return result;
+}
+
+} // namespace
+
+void
+init_pylimer_bound_universe(py::module_& m)
+{
+  py::class_<Universe, py::smart_holder>(m,
+                                         "Universe",
+                                         R"pbdoc(
+    Represents a full Polymer Network structure, a collection of molecules.
+    
+    This is the main class for representing molecular systems, containing
+    atoms, bonds, angles, and the simulation box.
+    )pbdoc",
+                                         py::module_local())
+    .def(py::init<const Box&>(),
+         R"pbdoc(
+         Instantiate this Universe with a simulation Box (orthogonal or triclinic).
+
+         :param box: Simulation Box
+         )pbdoc",
+         py::arg("box"))
+    .def(py::init<const double, const double, const double>(),
+         R"pbdoc(
+         Instantiate this Universe (Collection of Molecules) providing the box lengths.
+         
+         :param Lx: Box length in x direction
+         :param Ly: Box length in y direction
+         :param Lz: Box length in z direction
+         )pbdoc",
+         py::arg("Lx"),
+         py::arg("Ly"),
+         py::arg("Lz"))
+    // setters
+    .def("add_atoms",
+         py::overload_cast<const std::vector<AtomId>&,
+                           const std::vector<int>&,
+                           const std::vector<double>&,
+                           const std::vector<double>&,
+                           const std::vector<double>&,
+                           const std::vector<int>&,
+                           const std::vector<int>&,
+                           const std::vector<int>&>(&Universe::addAtoms),
+         R"pbdoc(
+         Add atoms to the Universe, vertices to the underlying graph.
+         
+         :param ids: Vector of atom IDs
+         :param types: Vector of atom types
+         :param x: Vector of x coordinates
+         :param y: Vector of y coordinates
+         :param z: Vector of z coordinates
+         :param nx: Vector of periodic image flags in x direction
+         :param ny: Vector of periodic image flags in y direction
+         :param nz: Vector of periodic image flags in z direction
+         )pbdoc",
+         py::arg("ids"),
+         py::arg("types"),
+         py::arg("x"),
+         py::arg("y"),
+         py::arg("z"),
+         py::arg("nx"),
+         py::arg("ny"),
+         py::arg("nz"))
+    .def("remove_atoms",
+         &Universe::removeAtoms,
+         R"pbdoc(
+          Remove atoms and all associated bonds by their atom IDs. 
+          
+          :param atom_ids: Vector of atom IDs to remove
+          )pbdoc",
+         py::arg("atom_ids"))
+    .def("replace_atom",
+         &Universe::replaceAtom,
+         R"pbdoc(
+          Replace the properties of an atom with the properties of another given atom.
+          
+          :param atom_id: ID of the atom to replace
+          :param replacement_atom: The atom with new properties
+          )pbdoc",
+         py::arg("atom_id"),
+         py::arg("replacement_atom"))
+    .def("replace_atom_type",
+         &Universe::replaceAtomType,
+         R"pbdoc(
+          Replace the type of an atom with another type.
+          
+          :param atom_id: ID of the atom to modify
+          :param new_type: The new atom type
+          )pbdoc",
+         py::arg("atom_id"),
+         py::arg("new_type"))
+    .def("resample_velocities",
+         &Universe::resampleVelocities,
+         R"pbdoc(
+         Resample velocities for atoms in the universe.
+         
+         :param mean: Mean velocity
+         :param variance: Velocity variance
+         :param seed: Random seed for velocity generation
+         :param is_2d: Whether to omit sampling the z direction
+         )pbdoc",
+         py::arg("mean"),
+         py::arg("variance"),
+         py::arg("seed") = "",
+         py::arg("is_2d") = false)
+    .def("clear_caches",
+         &Universe::clearCaches,
+         R"pbdoc(
+         Clear internal caches of decomposed molecules and chains with crosslinkers to reclaim memory.
+         )pbdoc")
+    .def(
+      "add_bonds",
+      py::overload_cast<const std::vector<AtomId>&, const std::vector<AtomId>&>(
+        &Universe::addBonds),
+      R"pbdoc(
+         Add bonds to the underlying atoms, edges to the underlying graph. 
+         If the connected atoms are not found, the bonds are silently skipped.
+         
+         :param bonds_from: Vector of atom IDs for bond start points
+         :param bonds_to: Vector of atom IDs for bond end points
+         )pbdoc",
+      py::arg("bonds_from"),
+      py::arg("bonds_to"))
+    .def("add_bonds",
+         py::overload_cast<const size_t,
+                           const std::vector<AtomId>&,
+                           const std::vector<AtomId>&,
+                           const std::vector<int>&,
+                           const bool,
+                           const bool>(&Universe::addBonds),
+         R"pbdoc(
+         Add bonds to the underlying atoms, edges to the underlying graph.
+         
+         :param nr_of_bonds: Number of bonds to add
+         :param bonds_from: Vector of atom IDs for bond start points
+         :param bonds_to: Vector of atom IDs for bond end points
+         :param bond_types: Vector of bond types
+         :param ignore_non_existent_atoms: Whether to skip bonds to non-existent atoms
+         :param simplify_universe: Whether to simplify the universe after adding bonds
+         )pbdoc",
+         py::arg("nr_of_bonds"),
+         py::arg("bonds_from"),
+         py::arg("bonds_to"),
+         py::arg("bond_types"),
+         py::arg("ignore_non_existent_atoms") = false,
+         py::arg("simplify_universe") = true)
+    .def("add_bonds_with_types",
+         py::overload_cast<const std::vector<AtomId>&,
+                           const std::vector<AtomId>&,
+                           const std::vector<int>&>(&Universe::addBonds),
+         R"pbdoc(
+         Add bonds to the underlying atoms, edges to the underlying graph. 
+         If the connected atoms are not found, the bonds are silently skipped.
+         
+         :param bonds_from: Vector of atom IDs for bond start points
+         :param bonds_to: Vector of atom IDs for bond end points
+         :param bond_types: Vector of bond types
+         )pbdoc",
+         py::arg("bonds_from"),
+         py::arg("bonds_to"),
+         py::arg("bond_types"))
+    .def("remove_bonds",
+         &Universe::removeBonds,
+         R"pbdoc(
+          Remove bonds by their connected atom IDs. 
+          
+          :param bonds_from: Vector of starting atom IDs
+          :param bonds_to: Vector of ending atom IDs
+          )pbdoc",
+         py::arg("bonds_from"),
+         py::arg("bonds_to"))
+    .def("remove_bonds_by_type",
+         &Universe::removeBondsOfType,
+         R"pbdoc(
+          Remove bonds with a specific type. 
+          
+          :param bond_type: The bond type to remove
+          )pbdoc",
+         py::arg("bond_type"))
+    .def("add_angles",
+         &Universe::addAngles,
+         R"pbdoc(
+         Add angles to the Universe. No relation to the underlying graph, 
+         just a method to preserve read & write capabilities.
+         
+         :param angles_from: Vector of atom IDs for angle start points
+         :param angles_via: Vector of atom IDs for angle middle points
+         :param angles_to: Vector of atom IDs for angle end points
+         :param angle_types: Vector of angle types
+         )pbdoc",
+         py::arg("angles_from"),
+         py::arg("angles_via"),
+         py::arg("angles_to"),
+         py::arg("angle_types"))
+    .def("add_dihedral_angles",
+         &Universe::addDihedralAngles,
+         R"pbdoc(
+         Add dihedral angles to the Universe. No relation to the underlying graph, 
+         just a method to preserve read & write capabilities.
+         
+         :param angles_from: Vector of atom IDs for dihedral start points
+         :param angles_via1: Vector of atom IDs for first middle points
+         :param angles_via2: Vector of atom IDs for second middle points
+         :param angles_to: Vector of atom IDs for dihedral end points
+         :param angle_types: Vector of dihedral angle types
+         )pbdoc",
+         py::arg("angles_from"),
+         py::arg("angles_via1"),
+         py::arg("angles_via2"),
+         py::arg("angles_to"),
+         py::arg("angle_types"))
+    .def("remove_all_angles", &Universe::removeAllAngles, R"pbdoc(
+          Remove all angles from the Universe. 
+          This will not remove the atoms or bonds, just the angles.
+          
+          .. warning::
+            This will not remove dihedral angles, use :meth:`~pylimer_tools_cpp.Universe.remove_all_dihedral_angles` for that.
+     )pbdoc")
+    .def(
+      "remove_all_dihedral_angles", &Universe::removeAllDihedralAngles, R"pbdoc(
+          Remove all dihedral angles from the Universe. 
+          This will not remove the atoms or bonds, just the stored dihedral angles.
+     )pbdoc")
+    .def(
+      "hash_angle_type",
+      [](const Universe&,
+         const int angleFrom,
+         const int angleVia,
+         const int angleTo) {
+        return Universe::hashAngleType(angleFrom, angleVia, angleTo);
+      },
+      R"pbdoc(
+          Convert the three integers to one long number/hash.
+          Used internally for duplicate detection.
+          
+          :param angle_from: First atom ID in the angle
+          :param angle_via: Middle atom ID in the angle
+          :param angle_to: Last atom ID in the angle
+          :return: Hash value for the angle type
+     )pbdoc",
+      py::arg("angle_from"),
+      py::arg("angle_via"),
+      py::arg("angle_to"))
+    .def(
+      "hash_dihedral_angle_type",
+      [](const Universe&,
+         const int angleFrom,
+         const int angleVia1,
+         const int angleVia2,
+         const int angleTo) {
+        return Universe::hashDihedralAngleType(
+          angleFrom, angleVia1, angleVia2, angleTo);
+      },
+      R"pbdoc(
+          Convert the four integers to one long number/hash.
+          Used internally for duplicate detection.
+          
+          :param angle_from: First atom ID in the dihedral
+          :param angle_via1: Second atom ID in the dihedral
+          :param angle_via2: Third atom ID in the dihedral
+          :param angle_to: Fourth atom ID in the dihedral
+          :return: Hash value for the dihedral angle type
+     )pbdoc",
+      py::arg("angle_from"),
+      py::arg("angle_via1"),
+      py::arg("angle_via2"),
+      py::arg("angle_to"))
+    .def("set_masses",
+         &Universe::setMasses,
+         R"pbdoc(
+         Set the mass per type of atom.
+         
+         :param mass_per_type: Map of atom types to their masses
+         )pbdoc",
+         py::arg("mass_per_type"))
+    .def("set_mass",
+         &Universe::setMassForType,
+         R"pbdoc(
+         Set the mass for a specific atom type.
+         
+         :param atom_type: The atom type to set mass for
+         :param mass: The mass value to assign
+         )pbdoc",
+         py::arg("atom_type"),
+         py::arg("mass"))
+    .def("set_timestep",
+         &Universe::setTimestep,
+         R"pbdoc(
+         Set the timestep when this Universe was captured.
+         
+         :param timestep: The timestep value
+         )pbdoc",
+         py::arg("timestep"))
+    .def("set_box_lengths",
+         &Universe::setBoxLengths,
+         R"pbdoc(
+          Override the currently assigned box with one with the side lengths specified.
+          
+          :param lx: Length in x direction
+          :param ly: Length in y direction
+          :param lz: Length in z direction
+          :param rescale_atoms: Whether to rescale atom positions
+          )pbdoc",
+         py::arg("lx"),
+         py::arg("ly"),
+         py::arg("lz"),
+         py::arg("rescale_atoms") = false)
+    .def("set_box",
+         &Universe::setBox,
+         R"pbdoc(
+          Override the currently assigned box with the one specified.
+          
+          :param box: The new box to assign
+          :param rescale_atoms: Whether to rescale atom positions
+          )pbdoc",
+         py::arg("box"),
+         py::arg("rescale_atoms") = false)
+    .def("set_vertex_property",
+         &Universe::setPropertyValue,
+         R"pbdoc(
+          Set a specific property for a specific vertex.
+          
+          :param vertex_id: The vertex ID to modify
+          :param property_name: Name of the property to set
+          :param value: Value to assign to the property
+          )pbdoc",
+         py::arg("vertex_id"),
+         py::arg("property_name"),
+         py::arg("value"))
+    // getters
+    .def("get_clusters", &pylimer_tools::topo::getClusters, R"pbdoc(
+          Get the components of the universe that are not connected to each other.
+          Returns a list of :class:`~pylimer_tools_cpp.Universe` objects.
+          Unconnected, free atoms/beads become their own :class:`~pylimer_tools_cpp.Universe`.
+          
+          :return: List of disconnected Universe components
+          )pbdoc")
+    .def("get_nr_of_clusters",
+         &pylimer_tools::topo::getNrOfClusters,
+         R"pbdoc(
+          Count the number of disconnected components (clusters) in the universe
+          without constructing sub-Universe objects.
+
+          :return: Number of connected components
+          )pbdoc")
+    .def("get_cluster_sizes",
+         &pylimer_tools::topo::getClusterSizes,
+         R"pbdoc(
+          Get the number of atoms in each connected component (cluster) of the universe.
+
+          :return: List of atom counts per connected component
+          )pbdoc")
+    .def("get_molecules",
+         py::overload_cast<int>(&Universe::getMolecules, py::const_),
+         R"pbdoc(
+          Decompose the Universe into molecules, which could be either chains, networks, or even lonely atoms.
+          
+          Reduces the Universe to a list of molecules. 
+          Specify the atom_type_to_omit to an existing type ID, 
+          then those atoms will be omitted, and this function returns chains instead.
+
+          :param atom_type_to_omit: The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
+          :return: List of molecules
+          )pbdoc",
+         py::arg("atom_type_to_omit") = -1)
+    .def("get_molecules",
+         py::overload_cast<const std::vector<int>&>(&Universe::getMolecules,
+                                                    py::const_),
+         R"pbdoc(
+          Decompose the Universe into molecules by omitting all atoms whose type is in ``atom_types_to_omit``.
+
+          :param atom_types_to_omit: List of atom types to omit (e.g., multiple crosslinker types).
+          :return: List of molecules
+          )pbdoc",
+         py::arg("atom_types_to_omit"))
+    .def("get_nr_of_molecules",
+         &pylimer_tools::topo::getNrOfMolecules,
+         R"pbdoc(
+          Count the number of molecules obtained when omitting ``atom_type_to_omit``,
+          without materializing Molecule objects unless already cached.
+
+          :param atom_type_to_omit: The atom type to omit (default: -1, omit none).
+          :return: Number of molecules
+          )pbdoc",
+         py::arg("atom_type_to_omit") = -1)
+    .def(
+      "get_atoms_connected_to_vertex",
+      [](const Universe& u, const VertexIdx vertexIdx) {
+        return u.getAtomsConnectedTo(u.getAtomIdByIdx(vertexIdx));
+      },
+      R"pbdoc(
+            Get the atoms connected to a specified vertex ID.
+            
+            :param vertex_idx: The vertex index to query
+            :return: List of connected atoms
+            )pbdoc",
+      py::arg("vertex_idx"))
+    .def("get_atoms_connected_to",
+         &Universe::getConnectedAtoms,
+         R"pbdoc(
+            Get the atoms connected to a specified atom.
+
+            Internally uses :meth:`~pylimer_tools_cpp.Universe.get_atoms_connected_to`.
+            
+            :param atom: The atom to query connections for
+            :return: List of connected atoms
+            )pbdoc",
+         py::arg("atom"))
+    .def("get_atoms_by_degree",
+         &Universe::getAtomsOfDegree,
+         R"pbdoc(
+            Get the atoms that have the specified number of bonds.
+            )pbdoc",
+         py::arg("functionality"))
+    .def("get_vertex_degrees", &Universe::getVertexDegrees, R"pbdoc(
+          Get the degree (functionality) of each vertex.
+     )pbdoc")
+    .def("count_loop_lengths",
+         &pylimer_tools::topo::countLoopLengths,
+         R"pbdoc(
+          Find all loops (below a specific length) and count the number of atoms involved in them.
+          Returns the count, how many loops per length are found.
+         )pbdoc",
+         py::arg("max_length") = -1)
+    .def("find_loops",
+         &pylimer_tools::topo::findLoopsOfAtoms,
+         R"pbdoc(
+            Decompose the Universe into loops.
+            The primary index specifies the degree of the loop.
+
+            CAUTION:
+               There are exponentially many paths between two crosslinkers of a network,
+               and you may run out of memory when using this function, if your Universe/Network is lattice-like. 
+               You can use the `max_length` parameter to restrict the algorithm to only search for loops up to a certain length.
+               Use a negative value to find all loops and paths.
+            )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("max_length") = -1,
+         py::arg("skip_self_loops") = false)
+    .def("find_minimal_order_loop_from",
+         &pylimer_tools::topo::findMinimalOrderLoopFrom,
+         R"pbdoc(
+            Find the loops in the network starting with one connection.
+
+            .. warning::
+               There are exponentially many paths between two crosslinkers of a network,
+               and you may run out of memory when using this function, if your Universe/Network is lattice-like. 
+               You can use the `max_length` parameter to restrict the algorithm to only search for loops up to a certain length.
+               Use a negative value to find all loops and paths.
+
+            :param loop_start: The atom ID to start the search from
+            :param loop_step1: The first step to take, i.e., the first bond to follow
+            :param max_length: The maximum length of the loop to find, or -1 for no limit
+            :param skip_self_loops: Whether to skip self-loops (i.e., loops that start and end at the same atom; only relevant if `loop_start` is equal to `loop_step1`)
+            :return: List of loops found
+            )pbdoc",
+         py::arg("loop_start"),
+         py::arg("loop_step1"),
+         py::arg("max_length") = -1,
+         py::arg("skip_self_loops") = false)
+    .def("count_atom_types",
+         &pylimer_tools::calc::countAtomTypes,
+         R"pbdoc(
+          Count how often each atom type is present.
+          
+          :return: Dictionary mapping atom types to their counts
+     )pbdoc")
+    .def("count_atoms_in_skin_distance",
+         &pylimer_tools::calc::countAtomsInSkinDistance,
+         R"pbdoc(
+          This is a function that may help you to compute the radial distribution function.
+          It loops through all atoms and counts neighbors within specified distance ranges.
+
+          :param distances: The edges of the bins for distance counting
+          :param unwrapped: Whether to measure the distance in unwrapped coordinates or as PBC-corrected distance
+          :return: Array of counts for each distance bin
+     )pbdoc",
+         py::arg("distances"),
+         py::arg("unwrapped") = false)
+    .def("get_chains_with_crosslinker",
+         &Universe::getChainsWithCrosslinker,
+         R"pbdoc(
+            Decompose the Universe into strands (molecules, which could be either chains, or even lonely atoms), without omitting the crosslinkers
+            (as in :meth:`~pylimer_tools_cpp.Universe.get_molecules`).
+            In turn, e.g. for a tetrafunctional crosslinker, it will be 4 times in the resulting molecules.
+            
+            .. note::
+               Crosslinkers without bonds to non-crosslinkers are not returned 
+               (i.e., single crosslinkers, are not counted as strands).
+               
+            :param crosslinker_type: The type of crosslinker atoms
+            :return: List of chains including crosslinkers
+           )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("get_network_of_crosslinker",
+         &pylimer_tools::topo::getNetworkOfCrosslinker,
+         R"pbdoc(
+            Reduce the network to contain only crosslinkers, replacing all the strands with a single bond.
+            Useful e.g. to reduce the memory usage and runtime of 
+            :meth:`~pylimer_tools_cpp.Universe.find_loops` or 
+            :meth:`~pylimer_tools_cpp.Universe.has_infinite_strand`.
+            
+            Further use :meth:`~pylimer_tools_cpp.Universe.simplify` to remove primary loops.
+            
+            :param crosslinker_type: The type of crosslinker atoms
+            :return: Reduced network containing only crosslinkers
+          )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("to_crosslinker_universe",
+         &pylimer_tools::topo::toCrosslinkerUniverse,
+         R"pbdoc(
+            Convert this Universe into a CrosslinkerUniverse representation.
+
+            Extracts all crosslinkers and strands, lining up beads deterministically.
+
+            :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
+            :return: CrosslinkerUniverse struct
+         )pbdoc",
+         py::arg("crosslinker_type") = 2)
+    .def("peel_topological_leaves",
+         &pylimer_tools::topo::peelTopologicalLeaves,
+         R"pbdoc(
+            Peel 1-core dangling trees and subgraphs from the network topology.
+
+            Returns a boolean vector indicating for each strand whether it is ignored (pruned).
+
+            .. note::
+               Purely topological (2-core peeling on crosslinker connectivity); it does not
+               inspect coordinates or periodic boundary conditions (PBC). Crosslinker-less
+               solvent rings are always pruned (even if PBC-spanning), whereas primary loops
+               and multi-crosslinker cycles are always kept (even if local / non-PBC, since
+               a primary loop can still become elastically active when an entanglement or
+               slip-link is associated with it).
+               Use :class:`~pylimer_tools_cpp.MEHPSimulator` with
+               ``assume_box_large_enough=False`` to separate PBC-spanning (or entangled)
+               active loops from local zero-tension loops.
+
+            :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
+            :return: Vector of booleans where true means the strand is pruned/ignored
+         )pbdoc",
+         py::arg("crosslinker_type") = 2)
+    .def("identify_active_atoms",
+         &pylimer_tools::topo::identifyActiveAtoms,
+         R"pbdoc(
+            Identify which atoms belong to the topologically active 2-core of the network.
+
+            Atoms on pruned leaves, dangling branches, and soluble components will have false.
+
+            .. note::
+               Uses :func:`peel_topological_leaves` and is therefore purely topological
+               (ignores coordinates and PBC). Local (non-PBC) primary loops and isolated
+               multi-crosslinker cycles are still marked ``True``, while crosslinker-less
+               PBC-spanning rings are marked ``False``.
+
+            :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
+            :return: Boolean vector of length get_nr_of_atoms() (indexed by vertex index)
+         )pbdoc",
+         py::arg("crosslinker_type") = 2)
+    .def("contract_vertices_along_bond_type",
+         &pylimer_tools::topo::contractVerticesAlongBondType,
+         R"pbdoc(
+          Merge vertices along a specific bond type.
+
+          May result in new self-loops; use :meth:`~pylimer_tools_cpp.Universe.simplify` to remove them.
+          
+          :param bond_type: The bond type to contract along
+         )pbdoc",
+         py::arg("bond_type"))
+    .def("get_atom_types",
+         &Universe::getAtomTypes,
+         R"pbdoc(
+          Get all types (each one for each atom) ordered by atom vertex ID.
+          
+          :return: Vector of atom types in vertex order
+          )pbdoc")
+    .def("get_atom",
+         &Universe::getAtom,
+         R"pbdoc(
+         Find an atom by its ID.
+         
+         :param atom_id: The ID of the atom to find
+         :return: The atom with the specified ID
+         )pbdoc",
+         py::arg("atom_id"))
+    .def("get_atom_by_vertex_id",
+         &Universe::getAtomByVertexIdx,
+         R"pbdoc(
+      Find an atom by the ID of the vertex of the underlying graph.
+      
+      :param vertex_id: The vertex ID to query
+      :return: The atom at the specified vertex
+      )pbdoc",
+         py::arg("vertex_id"))
+    .def("get_atoms", &Universe::getAtoms, R"pbdoc(
+            Get all atoms in the universe.
+            
+            :return: List of all atoms
+            )pbdoc")
+    .def("get_atoms_by_type",
+         &Universe::getAtomsOfType,
+         R"pbdoc(
+            Query all atoms by their type.
+            )pbdoc",
+         py::arg("atom_type"))
+    .def("get_atom_id_by_vertex_idx",
+         &Universe::getAtomIdByIdx,
+         R"pbdoc(
+         Get the ID of the atom by the vertex ID of the underlying graph.
+         
+         :param vertex_id: The vertex index in the underlying graph
+         :return: The atom ID corresponding to the vertex
+         )pbdoc",
+         py::arg("vertex_id"))
+    .def("get_vertex_idx_by_atom_id",
+         &Universe::getIdxByAtomId,
+         R"pbdoc(
+         Get the vertex ID of the underlying graph for an atom with a specified ID.
+         
+         :param atom_id: The atom ID to look up
+         :return: The vertex index corresponding to the atom
+         )pbdoc",
+         py::arg("atom_id"))
+    .def(
+      "get_edges",
+      [](const Universe& u) { return edgeListToDict(u.getEdges()); },
+      R"pbdoc(
+            Get all edges. Returns a dict with three properties: 'edge_from', 'edge_to' and 'edge_type'.
+            The order is not necessarily related to any structural characteristic.
+            
+            .. note::
+               The integer values returned refer to the vertex IDs, not the atom IDs.
+               Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_idx` to translate them to atom IDs, or
+               :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
+               
+            :return: Dictionary with edge information
+            )pbdoc")
+    .def("interpolate_edges",
+         &pylimer_tools::calc::interpolateEdges,
+         R"pbdoc(
+          Get more or less edges than currently present, interpolating between junctions.
+          
+          :param crosslinker_type: The type of crosslinker atoms
+          :param interpolation_factor: Factor for edge interpolation
+          :return: Interpolated edge structure
+         )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("interpolation_factor"))
+    .def(
+      "get_bonds",
+      [](const Universe& u) { return bondListToDict(u.getBonds()); },
+      R"pbdoc(
+            Get all bonds. Returns a dict with three properties: 'bond_from', 'bond_to' and 'bond_type'.
+            The order is not necessarily related to any structural characteristic.
+            
+            :return: Dictionary with bond information
+            )pbdoc")
+    .def(
+      "get_angles",
+      [](const Universe& u) { return angleListToDict(u.getAngles()); },
+      R"pbdoc(
+           Get all angles added to this network.
+
+           Returns a dict with three properties: 'angle_from', 'angle_via' and 'angle_to'.
+
+           .. note::
+               The integer values returned refer to the atom IDs, not the vertex IDs.
+               Use :meth:`~pylimer_tools_cpp.Universe.get_idx_by_atom_id` to translate them to vertex IDs.
+               
+           :return: Dictionary with angle information
+           )pbdoc")
+    .def("get_box", &Universe::getBox, R"pbdoc(
+            Get the underlying bounding box object.
+            
+            :return: The simulation box
+            )pbdoc")
+    .def("get_masses", &Universe::getMasses, R"pbdoc(
+            Get the mass of one atom per type.
+            
+            :return: Dictionary mapping atom types to masses
+            )pbdoc")
+    .def("get_volume", &Universe::getVolume, R"pbdoc(
+            Query the volume of the underlying bounding box.
+            
+            :return: The volume of the simulation box
+            )pbdoc")
+    .def("get_nr_of_atoms", &Universe::getNrOfAtoms, R"pbdoc(
+            Query the number of atoms in this universe.
+            
+            :return: Number of atoms
+            )pbdoc")
+    .def("get_nr_of_bonds", &Universe::getNrOfBonds, R"pbdoc(
+            Query the number of bonds associated with this universe.
+            )pbdoc")
+    .def("get_nr_of_angles", &Universe::getNrOfAngles, R"pbdoc(
+            Query the number of angles that have been added to this universe.
+            )pbdoc")
+    .def("get_nr_of_dihedral_angles", &Universe::getNrOfDihedralAngles, R"pbdoc(
+            Query the number of dihedral angles that have been added to this universe.
+            )pbdoc")
+    .def("get_timestep", &Universe::getTimestep, R"pbdoc(
+            Query the timestep when this universe was captured.
+            )pbdoc")
+    .def("get_nr_of_bonds_of_atom",
+         &Universe::computeFunctionalityForAtom,
+         R"pbdoc(
+       Count the number of immediate neighbors of an atom, specified by its ID.
+
+       :param atom_id: The ID of the atom to query
+       :return: Number of bonds connected to the atom
+      )pbdoc")
+    .def("get_nr_of_bonds_of_vertex",
+         &Universe::computeFunctionalityForVertex,
+         R"pbdoc(
+       Count the number of immediate neighbors of an atom, specified by its vertex ID.
+
+       :param vertex_id: The vertex ID of the atom to query
+       :return: Number of bonds connected to the vertex
+      )pbdoc")
+    .def("get_edge_ids_from",
+         &Universe::getIncidentEdgeIds,
+         R"pbdoc(
+          Get the edge IDs incident to a specific vertex.
+
+          :param vertex_id: The ID of the vertex to query
+          :return: List of edge IDs connected to the vertex
+         )pbdoc",
+         py::arg("vertex_id"))
+    .def("get_edge_ids_from_to",
+         &Universe::getEdgeIdsFromTo,
+         R"pbdoc(
+          Get the edge IDs of all edges between two specific vertices.
+
+          :param vertex_id_from: The starting vertex ID
+          :param vertex_id_to: The ending vertex ID
+          :return: List of edge IDs connecting the two vertices
+         )pbdoc",
+         py::arg("vertex_id_from"),
+         py::arg("vertex_id_to"))
+    .def("get_nr_of_edges_from_to",
+         &Universe::getPathLength,
+         R"pbdoc(
+          Get the number of edges in the shortest path between two specific vertices.
+
+          If `max_length` is provided and positive, it will only consider paths up to that length.
+
+          :param vertex_id_from: The starting vertex ID
+          :param vertex_id_to: The ending vertex ID  
+          :param max_length: Maximum path length to consider (default: -1 for no limit)
+          :return: Number of edges in shortest path, or -1 if no path exists
+         )pbdoc",
+         py::arg("vertex_id_from"),
+         py::arg("vertex_id_to"),
+         py::arg("max_length") = -1)
+    // computations
+    .def("compute_bond_vectors",
+         &pylimer_tools::calc::computeBondVectors,
+         R"pbdoc(
+         Compute the vectors of each bond in the molecule, respecting periodic boundaries.
+         
+         :return: A list of bond vectors
+         )pbdoc")
+    .def("compute_bond_lengths",
+         &pylimer_tools::calc::computeBondLengths,
+         R"pbdoc(
+         Compute the length of each bond in the molecule, respecting periodic boundaries.
+         
+         :return: A list of bond lengths
+         )pbdoc")
+    .def("compute_angles",
+         &pylimer_tools::calc::computeAngles,
+         R"pbdoc(
+         Compute the angle of each angle in the molecule, respecting periodic boundaries.
+         
+         :return: A list of angle values in radians
+         )pbdoc")
+    .def(
+      "detect_angles",
+      [](const Universe& u) {
+        return angleListToDict(pylimer_tools::calc::detectAngles(u));
+      },
+      R"pbdoc(
+          Detect angles in the network based on the current bonds.
+          Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_angles`, 
+          but all angles that are detected in the network, rather than the ones already set.
+          Note that the angle types are determined by 
+          :meth:`~pylimer_tools_cpp.Universe.hash_angle_type`,
+          which serves angle types that should be mapped by you back to smaller numbers, 
+          before serving them again to :meth:`~pylimer_tools_cpp.Universe.add_angles`,
+          if you want to have them written e.g. for LAMMPS.
+          
+          :return: Dictionary with detected angle information
+         )pbdoc")
+    .def(
+      "detect_dihedral_angles",
+      [](const Universe& u) {
+        return dihedralListToDict(pylimer_tools::calc::detectDihedralAngles(u));
+      },
+      R"pbdoc(
+          Detect dihedral angles in the network based on the current bonds.
+          Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_dihedral_angles`, 
+          but all dihedral angles that are detected in the network, rather than the ones already set.
+          Note that the angle types are determined by 
+          :meth:`~pylimer_tools_cpp.Universe.hash_dihedral_angle_type`,
+          which serves angle types that should be mapped by you back to smaller numbers, 
+          before serving them to :meth:`~pylimer_tools_cpp.Universe.add_dihedral_angles`,
+          if you want to have them written e.g. for LAMMPS.
+
+          :return: Dictionary with detected dihedral angle information
+         )pbdoc")
+    .def("has_infinite_strand",
+         &pylimer_tools::topo::hasInfiniteStrand,
+         R"pbdoc(
+           Check whether there is a strand (with crosslinker) in the universe that loops through periodic images without coming back.
+           
+            .. warning::
+               There are exponentially many paths between two crosslinkers of a network,
+               and you may run out of memory when using this function, if your Universe/Network is lattice-like. 
+               
+           :return: True if infinite strands are detected, False otherwise
+           )pbdoc")
+    .def("determine_functionality_per_type",
+         &pylimer_tools::calc::determineFunctionalityPerType,
+         R"pbdoc(
+            Find the maximum functionality of each atom type in the network.
+            
+            :return: Dictionary mapping atom types to maximum functionality
+            )pbdoc")
+    .def("determine_effective_functionality_per_type",
+         &pylimer_tools::calc::determineEffectiveFunctionalityPerType,
+         R"pbdoc(
+            Find the average functionality of each atom type in the network.
+            
+            :return: Dictionary mapping atom types to average functionality
+            )pbdoc")
+    .def("compute_mean_strand_length",
+         &pylimer_tools::calc::getMeanStrandLength,
+         R"pbdoc(
+              Compute the mean number of beads per strand.
+              
+              :param crosslinker_type: The type of crosslinker atoms
+              :return: Mean strand length
+              )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("compute_total_mass", &pylimer_tools::calc::computeTotalMass, R"pbdoc(
+          Compute the total mass of this network/universe in whatever mass unit was used when 
+          :meth:`~pylimer_tools_cpp.Universe.set_masses` was called.
+          
+          :return: Total mass of the universe
+     )pbdoc")
+    .def("compute_number_average_molecular_weight",
+         &pylimer_tools::calc::computeNumberAverageMolecularWeight,
+         R"pbdoc(
+              Compute the number average molecular weight.
+
+              .. note:: 
+                    Crosslinkers are ignored completely.
+                    
+              :param crosslinker_type: The type of crosslinker atoms
+              :return: Number average molecular weight
+              )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("compute_weight_average_molecular_weight",
+         &pylimer_tools::calc::computeWeightAverageMolecularWeight,
+         R"pbdoc(
+              Compute the weight average molecular weight.
+
+              .. note:: 
+                    Crosslinkers are ignored completely.
+                    
+              :param crosslinker_type: The type of crosslinker atoms
+              :return: Weight average molecular weight
+              )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("compute_polydispersity_index",
+         &pylimer_tools::calc::computePolydispersityIndex,
+         R"pbdoc(
+              Compute the polydispersity index: 
+              the weight average molecular weight over the number average molecular weight.
+              )pbdoc",
+         py::arg("crosslinker_type"))
+    .def("compute_weight_fractions",
+         &pylimer_tools::calc::computeWeightFractions,
+         R"pbdoc(
+            Compute the weight fractions of each atom type in the network.
+
+            If no masses are stored, assumes a mass of 1 for each atom.
+
+            If the total mass is 0., returns the total mass per atom type.
+            )pbdoc")
+    .def("compute_end_to_end_distances",
+         &pylimer_tools::calc::computeEndToEndDistances,
+         R"pbdoc(
+          Compute the end-to-end distance of each strand in the network.
+
+          .. note::
+               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
+               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
+               depending on `derive_image_flags`.
+               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
+               
+          :param crosslinker_type: The type of crosslinker atoms
+          :param derive_image_flags: Whether to derive image flags from connectivity
+          :return: List of end-to-end distances
+     )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("derive_image_flags") = false)
+    .def("compute_mean_end_to_end_distance",
+         &pylimer_tools::calc::computeMeanEndToEndDistance,
+         R"pbdoc(
+          Compute the mean of the end-to-end distances of each strand in the network.
+
+          .. note::
+               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
+               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
+               depending on `derive_image_flags`.
+               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
+               
+          :param crosslinker_type: The type of crosslinker atoms
+          :param derive_image_flags: Whether to derive image flags from connectivity
+          :return: Mean end-to-end distance
+     )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("derive_image_flags") = false)
+    .def("compute_mean_squared_end_to_end_distance",
+         &pylimer_tools::calc::computeMeanSquareEndToEndDistance,
+         R"pbdoc(
+          Compute the mean square of the end-to-end distances of each strand (incl. crosslinks) in the network.
+
+          .. note::
+               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
+               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
+               depending on `derive_image_flags`.
+               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
+               
+          :param crosslinker_type: The type of crosslinker atoms
+          :param only_those_with_two_crosslinkers: Whether to only consider strands with two crosslinkers
+          :param derive_image_flags: Whether to derive image flags from connectivity
+          :return: Mean squared end-to-end distance
+     )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("only_those_with_two_crosslinkers") = false,
+         py::arg("derive_image_flags") = false)
+    .def("compute_bond_length_stats",
+         &pylimer_tools::calc::computeBondLengthStats,
+         R"pbdoc(
+          Compute summary bond length statistics (count, mean, mean squared, min, max)
+          from the Universe's actual bond coordinates.
+
+          :return: BondLengthStats object.
+     )pbdoc")
+    .def("compute_end_to_end_stats",
+         &pylimer_tools::calc::computeEndToEndStats,
+         R"pbdoc(
+          Compute summary end-to-end distance statistics (count, excluded zero-length count,
+          mean, mean squared) for strands matching ``category`` from the Universe's actual coordinates.
+
+          :param crosslinker_type: The type of crosslinker atoms (default: 2)
+          :param category: StrandCategory filter (default: NETWORK_STRAND)
+          :param derive_image_flags: Whether to derive image flags from connectivity (default: True)
+          :return: EndToEndStats object.
+     )pbdoc",
+         py::arg("crosslinker_type") = 2,
+         py::arg_v("category",
+                   pylimer_tools::utils::StrandCategory::NETWORK_STRAND,
+                   "StrandCategory.NETWORK_STRAND"),
+         py::arg("derive_image_flags") = true)
+    .def(
+      "compute_dxs",
+      [](const Universe& u,
+         const std::vector<AtomId>& atomIdsTo,
+         const std::vector<AtomId>& atomIdsFrom) {
+        return pylimer_tools::calc::computeDxs(u, atomIdsTo, atomIdsFrom);
+      },
+      R"pbdoc(
+         Compute the dx distance for certain bonds (length in x direction).
+         
+         :param atom_ids_to: Vector of destination atom IDs
+         :param atom_ids_from: Vector of source atom IDs
+         :return: Vector of x-direction distances
+         )pbdoc",
+      py::arg("atom_ids_to"),
+      py::arg("atom_ids_from"))
+    .def(
+      "compute_dys",
+      [](const Universe& u,
+         const std::vector<AtomId>& atomIdsTo,
+         const std::vector<AtomId>& atomIdsFrom) {
+        return pylimer_tools::calc::computeDys(u, atomIdsTo, atomIdsFrom);
+      },
+      R"pbdoc(
+         Compute the dy distance for certain bonds (length in y direction).
+         
+         :param atom_ids_to: Vector of destination atom IDs
+         :param atom_ids_from: Vector of source atom IDs
+         :return: Vector of y-direction distances
+         )pbdoc",
+      py::arg("atom_ids_to"),
+      py::arg("atom_ids_from"))
+    .def(
+      "compute_dzs",
+      [](const Universe& u,
+         const std::vector<AtomId>& atomIdsTo,
+         const std::vector<AtomId>& atomIdsFrom) {
+        return pylimer_tools::calc::computeDzs(u, atomIdsTo, atomIdsFrom);
+      },
+      R"pbdoc(
+         Compute the dz distance for certain bonds (length in z direction).
+         
+         :param atom_ids_to: Vector of destination atom IDs
+         :param atom_ids_from: Vector of source atom IDs
+         :return: Vector of z-direction distances
+         )pbdoc",
+      py::arg("atom_ids_to"),
+      py::arg("atom_ids_from"))
+    .def("compute_temperature",
+         &pylimer_tools::calc::computeTemperature,
+         R"pbdoc(
+      Use the velocities per atom to compute the temperature from the kinetic energy of the system.
+      
+      :param dimensions: Number of dimensions (typically 3)
+      :param k_b: Boltzmann constant value
+      :return: Computed temperature
+      )pbdoc",
+         py::arg("dimensions") = 3,
+         py::arg("k_b") = 1.)
+    .def("simplify",
+         &Universe::simplify,
+         R"pbdoc(
+         Remove self links and double bonds. This function is called 
+         automatically after adding bonds.
+         
+         This operation cleans up the graph structure by removing
+         redundant connections.
+         )pbdoc")
+    //
+    .def("has_atom_with_id",
+         &Universe::containsAtomWithId,
+         R"pbdoc(
+         Check whether this universe contains an atom with the specified ID.
+
+         :param atom_id: The atom ID to check
+         :return: True if the atom exists in this universe, False otherwise
+         )pbdoc",
+         py::arg("atom_id"))
+    // operators
+    .def(
+      "__getitem__",
+      [](const Universe& u, const size_t index) {
+        if (index >= u.getNrOfAtoms()) {
+          throw py::index_error();
+        }
+        return u.getAtomByVertexIdx(static_cast<VertexIdx>(index));
+      },
+      R"pbdoc(
+       Access an atom by its vertex index.
+  )pbdoc")
+    .def(
+      "find_loop_entanglements",
+      [](const Universe& u,
+         const std::vector<VertexIdx>& vertexIndicesLoop1,
+         const std::vector<VertexIdx>& vertexIndicesLoop2,
+         const std::vector<EdgeIdx>& edgeIndicesLoop1,
+         const std::vector<EdgeIdx>& edgeIndicesLoop2) {
+        return pylimer_tools::topo::findLoopEntanglements(u,
+                                                          vertexIndicesLoop1,
+                                                          vertexIndicesLoop2,
+                                                          edgeIndicesLoop1,
+                                                          edgeIndicesLoop2);
+      },
+      R"pbdoc(
+           Detect net topological intersections between two closed loops under PBC.
+
+           Cancels reverse-wrapping piercings whose net signed linking number is zero.
+
+           :param vertex_indices_loop1: Ordered vertex indices of loop 1
+           :param vertex_indices_loop2: Ordered vertex indices of loop 2
+           :param edge_indices_loop1: Optional ordered edge indices of loop 1
+           :param edge_indices_loop2: Optional ordered edge indices of loop 2
+           :return: List of LoopIntersectionInfo entries
+         )pbdoc",
+      py::arg("vertex_indices_loop1"),
+      py::arg("vertex_indices_loop2"),
+      py::arg("edge_indices_loop1") = std::vector<EdgeIdx>{},
+      py::arg("edge_indices_loop2") = std::vector<EdgeIdx>{})
+    .def("__contains__", &Universe::containsAtom, R"pbdoc(
+          Check whether a particular atom is contained in this universe.
+     )pbdoc")
+    .def("__len__", &Universe::getNrOfAtoms, R"pbdoc(
+       Get the number of atoms in this universe.
+  )pbdoc")
+#ifdef CEREALIZABLE
+    .def(py::pickle(
+      [](const Universe& u) {
+        return py::make_tuple(pylimer_tools::utils::serializeToString(u));
+      },
+      [](py::tuple t) {
+        std::string in = t[0].cast<std::string>();
+        Universe u;
+        pylimer_tools::utils::deserializeFromString(u, in);
+        return u;
+      }))
+#endif
+    .def(
+      "__copy__",
+      [](const Universe& universe) { return Universe(universe); },
+      R"pbdoc(
+         Create a copy of this universe.
+         
+         :return: A new Universe instance that is a copy of this one
+         )pbdoc");
+}

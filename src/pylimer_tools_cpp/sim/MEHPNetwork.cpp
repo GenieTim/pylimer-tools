@@ -1,6 +1,8 @@
 #include "MEHPNetwork.h"
 
+#include "../calc/UniverseStats.h"
 #include "../entities/Atom.h"
+#include "../topo/Decomposition.h"
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
 #include <algorithm>
@@ -777,10 +779,12 @@ MEHPNetwork::fromUniverse(
         INVALIDARG_EXP_IFN(
           pairsOfAtoms[pairIdx].first != pairsOfAtoms[pairIdx].second,
           "Entanglement atom pairs cannot pair an atom with itself.");
-        const size_t fstV = static_cast<size_t>(universe.getIdxByAtomId(
-          static_cast<long int>(pairsOfAtoms[pairIdx].first)));
-        const size_t sndV = static_cast<size_t>(universe.getIdxByAtomId(
-          static_cast<long int>(pairsOfAtoms[pairIdx].second)));
+        const size_t fstV = static_cast<size_t>(
+          universe.getIdxByAtomId(static_cast<pylimer_tools::entities::AtomId>(
+            pairsOfAtoms[pairIdx].first)));
+        const size_t sndV = static_cast<size_t>(
+          universe.getIdxByAtomId(static_cast<pylimer_tools::entities::AtomId>(
+            pairsOfAtoms[pairIdx].second)));
         INVALIDARG_EXP_IFN(pairOfAtom[fstV] < 0 && pairOfAtom[sndV] < 0,
                            "Duplicate atom in entanglement pairsOfAtoms.");
         pairOfAtom[fstV] = static_cast<long int>(pairIdx);
@@ -794,11 +798,11 @@ MEHPNetwork::fromUniverse(
     }
   }
 
-  const igraph_t& graph = universe.getGraph();
+  const pylimer_tools::entities::BondGraph& graph = universe.graph();
   const std::vector<int> vertexDegrees = universe.getVertexDegrees();
   const std::vector<int> atomTypes = universe.getPropertyValues<int>("type");
-  const std::vector<long int> atomIds =
-    universe.getPropertyValues<long int>("id");
+  const std::vector<pylimer_tools::entities::AtomId> atomIds =
+    universe.getPropertyValues<pylimer_tools::entities::AtomId>("id");
   assert(vertexDegrees.size() == nAtoms);
   assert(atomTypes.size() == nAtoms);
   assert(atomIds.size() == nAtoms);
@@ -810,10 +814,12 @@ MEHPNetwork::fromUniverse(
     INVALIDARG_EXP_IFN(
       pairsOfAtoms[pairIdx].first != pairsOfAtoms[pairIdx].second,
       "Entanglement atom pairs cannot pair an atom with itself.");
-    const size_t fstV = static_cast<size_t>(universe.getIdxByAtomId(
-      static_cast<long int>(pairsOfAtoms[pairIdx].first)));
-    const size_t sndV = static_cast<size_t>(universe.getIdxByAtomId(
-      static_cast<long int>(pairsOfAtoms[pairIdx].second)));
+    const size_t fstV = static_cast<size_t>(
+      universe.getIdxByAtomId(static_cast<pylimer_tools::entities::AtomId>(
+        pairsOfAtoms[pairIdx].first)));
+    const size_t sndV = static_cast<size_t>(
+      universe.getIdxByAtomId(static_cast<pylimer_tools::entities::AtomId>(
+        pairsOfAtoms[pairIdx].second)));
     pairVertices.emplace_back(fstV, sndV);
   }
 
@@ -840,12 +846,13 @@ MEHPNetwork::fromUniverse(
   // 4) remaining unentangled degree == 2 vertices (handles isolated cycles)
   // 5) remaining entangled degree == 2 vertices (handles isolated all-entangled
   //    rings)
-  std::vector<igraph_integer_t> startingVertices;
+  std::vector<pylimer_tools::entities::VertexIdx> startingVertices;
   startingVertices.reserve(nAtoms);
   size_t nJunctionsAndEnds = 0;
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] > 2) {
-      startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      startingVertices.push_back(
+        static_cast<pylimer_tools::entities::VertexIdx>(vIdx));
       nJunctionsAndEnds += 1;
     }
   }
@@ -853,26 +860,30 @@ MEHPNetwork::fromUniverse(
     for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
       if (vertexDegrees[vIdx] == 2 && atomTypes[vIdx] == crossLinkerType &&
           pairOfAtom[vIdx] < 0) {
-        startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+        startingVertices.push_back(
+          static_cast<pylimer_tools::entities::VertexIdx>(vIdx));
         nJunctionsAndEnds += 1;
       }
     }
   }
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] == 1 && pairOfAtom[vIdx] < 0) {
-      startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      startingVertices.push_back(
+        static_cast<pylimer_tools::entities::VertexIdx>(vIdx));
       nJunctionsAndEnds += 1;
     }
   }
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] == 2 && pairOfAtom[vIdx] < 0 &&
         !(keep2FunctionalCrosslinkers && atomTypes[vIdx] == crossLinkerType)) {
-      startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      startingVertices.push_back(
+        static_cast<pylimer_tools::entities::VertexIdx>(vIdx));
     }
   }
   for (size_t vIdx = 0; vIdx < nAtoms; ++vIdx) {
     if (vertexDegrees[vIdx] == 2 && pairOfAtom[vIdx] >= 0) {
-      startingVertices.push_back(static_cast<igraph_integer_t>(vIdx));
+      startingVertices.push_back(
+        static_cast<pylimer_tools::entities::VertexIdx>(vIdx));
     }
   }
 
@@ -885,12 +896,6 @@ MEHPNetwork::fromUniverse(
     pylimer_tools::utils::initializeWithValue(nAtoms, false);
   std::vector<bool> edgeFollowed =
     pylimer_tools::utils::initializeWithValue(universe.getNrOfBonds(), false);
-
-  igraph_adjlist_t adjacencyList;
-  igraph_adjlist_init(
-    &graph, &adjacencyList, IGRAPH_ALL, IGRAPH_LOOPS_TWICE, IGRAPH_MULTIPLE);
-  igraph_inclist_t incidenceList;
-  igraph_inclist_init(&graph, &incidenceList, IGRAPH_ALL, IGRAPH_LOOPS_TWICE);
 
   const size_t estimatedLinks = nJunctionsAndEnds + pairVertices.size() + 16;
   const size_t estimatedSprings = 2 * estimatedLinks;
@@ -915,12 +920,12 @@ MEHPNetwork::fromUniverse(
   long int currentStrandIdx = 0;
   long int currentSpringContourLength = 0;
 
-  for (const igraph_integer_t vIdx : startingVertices) {
+  for (const pylimer_tools::entities::VertexIdx vIdx : startingVertices) {
     if (vertexVisited[static_cast<size_t>(vIdx)]) {
       continue;
     }
     vertexVisited[static_cast<size_t>(vIdx)] = true;
-    std::stack<igraph_integer_t> vertexStack;
+    std::stack<pylimer_tools::entities::VertexIdx> vertexStack;
     vertexStack.push(vIdx);
     std::stack<size_t> newLinkIdStack;
     std::stack<size_t> addedVertexIdStack;
@@ -929,7 +934,7 @@ MEHPNetwork::fromUniverse(
 
     while (!vertexStack.empty()) {
       assert(addedVertexIdStack.size() == newLinkIdStack.size());
-      igraph_integer_t currentVertex = vertexStack.top();
+      pylimer_tools::entities::VertexIdx currentVertex = vertexStack.top();
       const size_t currentVertexIdx = static_cast<size_t>(currentVertex);
 
       Eigen::Vector3d distanceToCurrent =
@@ -939,10 +944,10 @@ MEHPNetwork::fromUniverse(
       net.box.handlePBC(distanceToCurrent);
       currentPosition += distanceToCurrent;
 
-      const igraph_vector_int_t* neighbors =
-        igraph_adjlist_get(&adjacencyList, currentVertex);
-      const igraph_vector_int_t* incidentEdges =
-        igraph_inclist_get(&incidenceList, currentVertex);
+      const std::span<const pylimer_tools::entities::VertexIdx> neighbors =
+        graph.neighbors(currentVertex);
+      const std::span<const pylimer_tools::entities::EdgeIdx> incidentEdges =
+        graph.incidentEdges(currentVertex);
 
       if (oldVertexIdToNewLinkId[currentVertexIdx] == -1) {
         bool addNewLink = false;
@@ -1091,9 +1096,9 @@ MEHPNetwork::fromUniverse(
       }
 
       bool goDeeper = false;
-      for (igraph_integer_t i = 0; i < igraph_vector_int_size(neighbors); ++i) {
-        const igraph_integer_t neighbor = igraph_vector_int_get(neighbors, i);
-        const igraph_integer_t edge = igraph_vector_int_get(incidentEdges, i);
+      for (size_t i = 0; i < neighbors.size(); ++i) {
+        const pylimer_tools::entities::VertexIdx neighbor = neighbors[i];
+        const pylimer_tools::entities::EdgeIdx edge = incidentEdges[i];
         const size_t neighborIdx = static_cast<size_t>(neighbor);
         const size_t edgeIdx = static_cast<size_t>(edge);
 
@@ -1171,9 +1176,6 @@ MEHPNetwork::fromUniverse(
       }
     }
   }
-
-  igraph_inclist_destroy(&incidenceList);
-  igraph_adjlist_destroy(&adjacencyList);
 
   const size_t nPolymerSprings = springFromVertexIdx.size();
   if (entanglementMode == EntanglementMode::SPRING) {
@@ -1256,7 +1258,8 @@ MEHPNetwork::fromUniverse(
     const size_t oldVertexIdx = newLinkIdxToOldVertexIdx[linkIdx];
     const bool isEnt = (pairOfAtom[oldVertexIdx] >= 0);
     net.linkIsEntanglement[lIdx] = isEnt;
-    net.oldAtomIds[lIdx] = isEnt ? -1L : atomIds[oldVertexIdx];
+    net.oldAtomIds[lIdx] =
+      isEnt ? -1L : static_cast<long int>(atomIds[oldVertexIdx]);
     net.oldAtomTypes[lIdx] = atomTypes[oldVertexIdx];
     net.coordinates.segment<3>(3 * lIdx) = newLinkPositions[linkIdx];
   }
@@ -1717,7 +1720,7 @@ MEHPNetwork::extractUniverseMetadata(const pylimer_tools::entities::Universe& u)
   this->universeNrOfAtoms = u.getNrOfAtoms();
   if (u.getNrOfBonds() > 0) {
     const pylimer_tools::utils::BondLengthStats bondStats =
-      u.computeBondLengthStats();
+      pylimer_tools::calc::computeBondLengthStats(u);
     this->defaultBondLength = bondStats.meanBondLength;
     this->defaultR02 = bondStats.meanSquaredBondLength;
   } else {
@@ -1731,36 +1734,21 @@ MEHPNetwork::extractUniverseMetadata(const pylimer_tools::entities::Universe& u)
     return;
   }
 
-  igraph_vector_int_t membership;
-  igraph_vector_int_t csize;
-  igraph_integer_t noClusters = 0;
-  igraph_vector_int_init(&membership, 0);
-  igraph_vector_int_init(&csize, 0);
-
-  if (igraph_connected_components(
-        &u.getGraph(), &membership, &csize, &noClusters, IGRAPH_WEAK) ==
-      IGRAPH_SUCCESS) {
-    this->clusterSizes.resize(static_cast<size_t>(noClusters));
-    for (igraph_integer_t i = 0; i < noClusters; ++i) {
-      this->clusterSizes[static_cast<size_t>(i)] =
-        static_cast<size_t>(igraph_vector_int_get(&csize, i));
-    }
-    for (size_t linkIdx = 0; linkIdx < this->nrOfLinks; ++linkIdx) {
-      const long int atomId =
-        this->oldAtomIds[static_cast<Eigen::Index>(linkIdx)];
-      if (atomId >= 0) {
-        if (const std::optional<igraph_integer_t> v =
-              u.tryGetIdxByAtomId(atomId);
-            v.has_value()) {
-          this->atomIdToClusterIdx[atomId] =
-            static_cast<size_t>(igraph_vector_int_get(&membership, v.value()));
-        }
+  const pylimer_tools::topo::ComponentDecomposition comps =
+    pylimer_tools::topo::computeConnectedComponents(u.graph());
+  this->clusterSizes = comps.compSizes;
+  for (size_t linkIdx = 0; linkIdx < this->nrOfLinks; ++linkIdx) {
+    const long int atomId =
+      this->oldAtomIds[static_cast<Eigen::Index>(linkIdx)];
+    if (atomId >= 0) {
+      if (const std::optional<pylimer_tools::entities::VertexIdx> v =
+            u.tryGetIdxByAtomId(
+              static_cast<pylimer_tools::entities::AtomId>(atomId));
+          v.has_value()) {
+        this->atomIdToClusterIdx[atomId] = comps.compOfVertex[v.value()];
       }
     }
   }
-
-  igraph_vector_int_destroy(&membership);
-  igraph_vector_int_destroy(&csize);
 }
 
 void
@@ -4581,7 +4569,7 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
   }
 
   pylimer_tools::entities::Universe xlinkUniverse(this->box);
-  std::vector<long int> ids;
+  std::vector<pylimer_tools::entities::AtomId> ids;
   std::vector<int> types;
   std::vector<double> xs;
   std::vector<double> ys;
@@ -4592,7 +4580,8 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
   ys.reserve(this->nrOfNodes);
   zs.reserve(this->nrOfNodes);
 
-  std::vector<long int> linkToAtomId(this->nrOfLinks, -1);
+  std::vector<pylimer_tools::entities::AtomId> linkToAtomId(this->nrOfLinks,
+                                                            -1);
   for (size_t i = 0; i < this->nrOfLinks; ++i) {
     const Eigen::Index lIdx = static_cast<Eigen::Index>(i);
     if (this->linkIsEntanglement[lIdx]) {
@@ -4605,9 +4594,10 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
     ys.push_back(this->coordinates[3 * lIdx + 1] + dy);
     zs.push_back(this->coordinates[3 * lIdx + 2] + dz);
 
-    const long int atomId = (this->oldAtomIds[lIdx] >= 0)
-                              ? static_cast<long int>(this->oldAtomIds[lIdx])
-                              : static_cast<long int>(i);
+    const pylimer_tools::entities::AtomId atomId =
+      (this->oldAtomIds[lIdx] >= 0)
+        ? static_cast<pylimer_tools::entities::AtomId>(this->oldAtomIds[lIdx])
+        : static_cast<pylimer_tools::entities::AtomId>(i);
     linkToAtomId[i] = atomId;
     ids.push_back(atomId);
     types.push_back(this->oldAtomTypes[lIdx]);
@@ -4617,8 +4607,8 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
     pylimer_tools::utils::initializeWithValue(ids.size(), 0);
   xlinkUniverse.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
 
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pylimer_tools::entities::AtomId> bondFrom;
+  std::vector<pylimer_tools::entities::AtomId> bondTo;
   bondFrom.reserve(this->nrOfStrands);
   bondTo.reserve(this->nrOfStrands);
   for (size_t s = 0; s < this->nrOfStrands; ++s) {

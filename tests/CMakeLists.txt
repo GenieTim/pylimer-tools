@@ -55,14 +55,6 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Catch2)
 add_compile_definitions(PYLIMER_TEST_FIXTURES_DIR="${CMAKE_CURRENT_LIST_DIR}/pylimer_tools/fixtures")
 
-# and other needed packages
-# setupIgraph()
-# find_package(igraph REQUIRED)
-# if(igraph_FOUND)
-# else()
-# 	message(WARNING "DID NOT FIND igraph")
-# endif()
-
 if (CODE_COVERAGE)
     set(ENABLE_COVERAGE ON)
     set(CODE_COVERAGE_VERBOSE ON)
@@ -94,6 +86,12 @@ add_library(test_sources
         pylimer_tools_cpp/test_rouse_resistance.cpp
         pylimer_tools_cpp/test_topo.cpp
         pylimer_tools_cpp/test_universe.cpp
+        pylimer_tools_cpp/test_universe_storage.cpp
+        pylimer_tools_cpp/test_decomposition.cpp
+        pylimer_tools_cpp/test_loop_analysis.cpp
+        pylimer_tools_cpp/test_active_network.cpp
+        pylimer_tools_cpp/test_universe_stats.cpp
+        pylimer_tools_cpp/test_entities_benchmark.cpp
         pylimer_tools_cpp/test_universesequence.cpp
         # headers
         pylimer_tools_cpp/test_extra_eigen.cpp
@@ -102,7 +100,6 @@ add_library(test_sources
         pylimer_tools_cpp/test_box.cpp
         pylimer_tools_cpp/test_calc.cpp
         pylimer_tools_cpp/test_string_utils.cpp
-        pylimer_tools_cpp/test_graph_utils.cpp
         pylimer_tools_cpp/test_vector_utils.cpp
         pylimer_tools_cpp/test_vector_utils_benchmark.cpp
         pylimer_tools_cpp/test_counter.cpp
@@ -114,7 +111,6 @@ if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)
 endif ()
 
 add_dependencies(test_sources pylimer_tools)
-include_directories(${igraph_INCLUDE_DIRS})
 include_directories(${Spectra_INCLUDE_DIRS})
 include_directories(${nlopt_INCLUDE_DIRS})
 include_directories(${cereal_INCLUDE_DIRS})
@@ -124,7 +120,6 @@ if (EIGEN3_INCLUDE_DIRS)
         include_directories(${EIGEN3_INCLUDE_DIRS}/Eigen3)
     endif ()
 endif ()
-message("Found igraph for tests. Including ${igraph_INCLUDE_DIRS}, linking to ${igraph_LIBRARIES}")
 
 target_link_libraries(test_sources
         PRIVATE

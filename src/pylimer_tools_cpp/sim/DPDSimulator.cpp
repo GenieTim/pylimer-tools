@@ -53,37 +53,35 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   // initialize the faster data structure
   this->box = u.getBox();
   this->coordinates = u.getUnwrappedVertexCoordinates(this->box);
-  std::map<std::string, std::vector<long int>> edges = u.getEdges();
+  const pylimer_tools::entities::EdgeList edges = u.getEdges();
   this->bondPartnersA =
-    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges["edge_from"].size()));
+    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges.from.size()));
   this->bondPartnersB =
-    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges["edge_to"].size()));
+    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges.to.size()));
   this->bondTypes =
-    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges["edge_type"].size()));
+    Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges.type.size()));
 
   this->numBonds = 0;
   this->numSlipSprings = 0;
   // we have to "sort" the edges such that the slip-springs are at the end
   // so, first add "normal" bonds
-  for (size_t i = 0; i < edges["edge_from"].size(); i++) {
-    if (edges["edge_type"][i] != slipspringBondType) {
-      this->bondPartnersA(this->numBonds) =
-        static_cast<int>(edges["edge_from"][i]);
-      this->bondPartnersB(this->numBonds) =
-        static_cast<int>(edges["edge_to"][i]);
-      this->bondTypes(this->numBonds) = static_cast<int>(edges["edge_type"][i]);
+  for (size_t i = 0; i < edges.from.size(); i++) {
+    if (edges.type[i] != slipspringBondType) {
+      this->bondPartnersA(this->numBonds) = static_cast<int>(edges.from[i]);
+      this->bondPartnersB(this->numBonds) = static_cast<int>(edges.to[i]);
+      this->bondTypes(this->numBonds) = static_cast<int>(edges.type[i]);
       this->numBonds += 1;
     }
   }
   // then, iterate again to add slip-springs
-  for (size_t i = 0; i < edges["edge_from"].size(); i++) {
-    if (edges["edge_type"][i] == slipspringBondType) {
+  for (size_t i = 0; i < edges.from.size(); i++) {
+    if (edges.type[i] == slipspringBondType) {
       this->bondPartnersA(this->numBonds + this->numSlipSprings) =
-        static_cast<int>(edges["edge_from"][i]);
+        static_cast<int>(edges.from[i]);
       this->bondPartnersB(this->numBonds + this->numSlipSprings) =
-        static_cast<int>(edges["edge_to"][i]);
+        static_cast<int>(edges.to[i]);
       this->bondTypes(this->numBonds + this->numSlipSprings) =
-        static_cast<int>(edges["edge_type"][i]);
+        static_cast<int>(edges.type[i]);
       this->numSlipSprings += 1;
     }
   }
@@ -92,7 +90,9 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   this->numAtoms = static_cast<int>(this->coordinates.size() / 3);
   this->idxFunctionalities = Eigen::ArrayXi::Zero(this->numAtoms);
   this->atomTypes = u.getPropertyValues<int>("type");
-  this->atomIds = u.getPropertyValues<long int>("id");
+  const std::vector<pylimer_tools::entities::AtomId> rawAtomIds =
+    u.getPropertyValues<pylimer_tools::entities::AtomId>("id");
+  this->atomIds.assign(rawAtomIds.begin(), rawAtomIds.end());
   this->crossLinkerType = crossLinkerType;
   this->slipspringBondType = slipspringBondType;
 
@@ -1788,23 +1788,25 @@ DPDSimulator::getUniverse(const bool withSlipsprings) const
   const std::unordered_map<std::string, std::vector<double>> velocityData = {
     { "vx", std::move(vxs) }, { "vy", std::move(vys) }, { "vz", std::move(vzs) }
   };
+  const std::vector<pylimer_tools::entities::AtomId> atomIdsToAdd(
+    this->atomIds.begin(), this->atomIds.end());
   result.addAtoms(
-    this->atomIds, this->atomTypes, xs, ys, zs, nxs, nys, nzs, velocityData);
+    atomIdsToAdd, this->atomTypes, xs, ys, zs, nxs, nys, nzs, velocityData);
 
   const size_t numBondsToAdd = static_cast<size_t>(
     withSlipsprings ? (this->numBonds + this->numSlipSprings) : this->numBonds);
-  std::vector<long int> bondFrom;
+  std::vector<pylimer_tools::entities::AtomId> bondFrom;
   bondFrom.reserve(numBondsToAdd);
-  std::vector<long int> bondTo;
+  std::vector<pylimer_tools::entities::AtomId> bondTo;
   bondTo.reserve(numBondsToAdd);
   std::vector<int> newBondTypes;
   newBondTypes.reserve(numBondsToAdd);
 
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(numBondsToAdd); ++i) {
-    bondFrom.push_back(
-      this->atomIds[static_cast<size_t>(this->bondPartnersA[i])]);
-    bondTo.push_back(
-      this->atomIds[static_cast<size_t>(this->bondPartnersB[i])]);
+    bondFrom.push_back(static_cast<pylimer_tools::entities::AtomId>(
+      this->atomIds[static_cast<size_t>(this->bondPartnersA[i])]));
+    bondTo.push_back(static_cast<pylimer_tools::entities::AtomId>(
+      this->atomIds[static_cast<size_t>(this->bondPartnersB[i])]));
     newBondTypes.push_back(this->bondTypes[i]);
   }
 

@@ -148,26 +148,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### igraph
-
-**Location**: `vendor/igraph/`
-
-**Repository**: https://github.com/igraph/igraph
-
-**License**: GNU General Public License v2.0 (GPL-2.0)
-
-Full license text available at: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
-
-**Additional components in igraph**:
-- GLPK: GPL-3.0
-- AMD, COLAMD: BSD-3-Clause  
-- MiniSat: MIT License
-- PCG: Apache-2.0 or MIT
-- Qhull: Custom permissive license
-- Infomap: GPL-3.0
-
----
-
 ### NLopt
 
 **Location**: `vendor/nlopt/`

@@ -15,10 +15,6 @@
 #include <string>
 #include <tuple>
 #include <vector>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 

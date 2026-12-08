@@ -39,7 +39,6 @@ jobs:
             .\tests\build
             ~\AppData\Local\pip\Cache
             ~\AppData\Local\Temp\chocolatey
-            .\vendor\igraph
             .\_skbuild
           key: ${{ runner.os }}-py-3.12-${{ hashFiles('**/requirements.txt') }}
           restore-keys: |

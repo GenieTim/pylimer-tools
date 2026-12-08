@@ -16,6 +16,7 @@
 #include <vector>
 
 #ifdef CEREALIZABLE
+#include "../entities/UniverseSerialization.h"
 #include "../utils/CerealUtils.h"
 #include <cereal/types/array.hpp>
 #include <cereal/types/unordered_map.hpp>

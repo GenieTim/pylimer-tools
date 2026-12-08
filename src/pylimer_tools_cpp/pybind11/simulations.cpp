@@ -4,6 +4,7 @@
 #include <functional>
 
 #include "../entities/Universe.h"
+#include "../entities/UniverseSerialization.h"
 #include "../sim/DPDSimulator.h"
 #include "../sim/MEHPForceEvaluator.h"
 #include "../sim/MEHPLinearSystemSolver.h"

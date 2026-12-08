@@ -386,8 +386,8 @@ TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
   const size_t nrOfChains = 25;
   pe::Universe universe = pe::Universe(20.0, 20.0, 20.0);
   for (size_t i = 0; i < nrOfChains; ++i) {
-    const long int beadOffset = static_cast<long int>(i * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
+    const pe::AtomId beadOffset = static_cast<pe::AtomId>(i * nrOfBeads);
+    std::vector<pe::AtomId> atomIds(nrOfBeads);
     std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
     std::vector<double> coords(nrOfBeads);
     std::iota(
@@ -400,19 +400,19 @@ TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
     std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
     universe.addBonds(bondFrom, bondTo);
   }
-  std::vector<long int> crossFrom, crossTo;
+  std::vector<pe::AtomId> crossFrom, crossTo;
   for (size_t i = 0; i < nrOfChains - 1; ++i) {
-    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 10));
-    crossTo.push_back(static_cast<long int>((i + 1) * nrOfBeads + 20));
-    crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 40));
+    crossFrom.push_back(static_cast<pe::AtomId>(i * nrOfBeads + 10));
+    crossTo.push_back(static_cast<pe::AtomId>((i + 1) * nrOfBeads + 20));
+    crossFrom.push_back(static_cast<pe::AtomId>(i * nrOfBeads + 40));
     crossTo.push_back(
-      static_cast<long int>(((i + 2) % nrOfChains) * nrOfBeads + 50));
+      static_cast<pe::AtomId>(((i + 2) % nrOfChains) * nrOfBeads + 50));
   }
   universe.addBonds(crossFrom, crossTo);
 

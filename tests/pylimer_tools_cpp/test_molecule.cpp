@@ -13,10 +13,6 @@
 #include <string>
 #include <tuple>
 #include <vector>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 
@@ -164,14 +160,14 @@ TEST_CASE("Molecules sum the bonds correctly", "[entity][Molecule]")
 
   SECTION("getNrOfBondsFromTo counts bonds along sub-paths")
   {
-    long int fromId = 0;
-    long int toId = 0;
+    pe::AtomId fromId = 0;
+    pe::AtomId toId = 0;
     int crosslinkerType = 0;
     bool throwIfNotFound = true;
     size_t expectedNrOfBonds = 0;
     std::tie(
       fromId, toId, crosslinkerType, throwIfNotFound, expectedNrOfBonds) =
-      GENERATE(table<long int, long int, int, bool, size_t>({
+      GENERATE(table<pe::AtomId, pe::AtomId, int, bool, size_t>({
         { 1, 2, 2, false, 1 },
         { 2, 4, 2, true, 2 },
         { 2, 4, 2, false, 2 },
@@ -186,12 +182,12 @@ TEST_CASE("Molecules sum the bonds correctly", "[entity][Molecule]")
 
   SECTION("getPathLength returns shortest path lengths")
   {
-    long int fromIdx = 0;
-    long int toIdx = 0;
+    pe::VertexIdx fromIdx = 0;
+    pe::VertexIdx toIdx = 0;
     int maxLength = -1;
     int expectedLength = 0;
     std::tie(fromIdx, toIdx, maxLength, expectedLength) =
-      GENERATE(table<long int, long int, int, int>({
+      GENERATE(table<pe::VertexIdx, pe::VertexIdx, int, int>({
         { 0, 1, -1, 1 },
         { 1, 3, 1, 0 },
         { 1, 3, -1, 2 },
@@ -243,21 +239,18 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
   std::vector<pe::Molecule> molecules = universe.getMolecules();
   SECTION("Coordinates are computed appropriately")
   {
-    igraph_vector_int_t all_vertices;
-    igraph_vector_int_init(&all_vertices,
-                           static_cast<igraph_int_t>(universe.getNrOfAtoms()));
-    for (igraph_int_t i = 1;
-         i <= static_cast<igraph_int_t>(universe.getNrOfAtoms());
+    std::vector<pe::VertexIdx> allVertices;
+    allVertices.reserve(universe.getNrOfAtoms());
+    for (pe::AtomId i = 1;
+         i <= static_cast<pe::AtomId>(universe.getNrOfAtoms());
          ++i) {
-      igraph_vector_int_set(&all_vertices, i - 1, universe.getIdxByAtomId(i));
+      allVertices.push_back(universe.getIdxByAtomId(i));
     }
-    CHECK(static_cast<size_t>(igraph_vector_int_size(&all_vertices)) ==
-          universe.getNrOfAtoms());
+    CHECK(allVertices.size() == universe.getNrOfAtoms());
     Eigen::VectorXd coordinates =
-      universe.getUnwrappedVertexCoordinates(all_vertices, box);
+      universe.getUnwrappedVertexCoordinates(allVertices, box);
     CHECK(coordinates.size() ==
           static_cast<Eigen::Index>(universe.getNrOfAtoms() * 3));
-    igraph_vector_int_destroy(&all_vertices);
 
     for (Eigen::Index i = 0; i < 4; ++i) {
       pe::Atom atomI = universe.getAtom(5 + i);
@@ -284,15 +277,12 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
 
   SECTION("Coordinates are derived correctly")
   {
-    std::vector<igraph_integer_t> vertices;
+    std::vector<pe::VertexIdx> vertices;
     for (int i = 0; i < molecules[1].getNrOfAtoms(); i++) {
-      vertices.push_back(i);
+      vertices.push_back(static_cast<pe::VertexIdx>(i));
     }
-    Eigen::VectorXd assumedCoordinates =
-      Eigen::VectorXd::Zero(molecules[1].getNrOfAtoms() * 3);
-    assumedCoordinates =
-      molecules[1].getAssumedVertexCoordinates<Eigen::VectorXd>(
-        assumedCoordinates, box, vertices);
+    const Eigen::VectorXd assumedCoordinates =
+      molecules[1].getAssumedVertexCoordinates(box, vertices);
     for (int i = 0; i < 4; ++i) {
       const double expectedCoord = 9. + static_cast<double>(i);
       CHECK_THAT(assumedCoordinates[(i) * 3],
@@ -390,4 +380,199 @@ TEST_CASE("Molecule equality works", "[entity][Molecule]")
   CHECK(chain0 != chains[1]);
 
   CHECK(chain0.containsAtom(chain0.getAtomByVertexIdx(1)));
+}
+
+TEST_CASE("Molecules compute mass-weighted radius of gyration with unequal "
+          "masses",
+          "[entity][Molecule]")
+{
+  // Box [0, 10]^3 with a 3-atom chain crossing the x boundary:
+  // Unwrapped positions:
+  //   atom 1 (type 1, m = 1.0): (9.0, 0.0, 0.0) -> wrapped (9.0, 0.0, 0.0),
+  //   nx=0 atom 2 (type 2, m = 2.0): (11.0, 2.0, 0.0) -> wrapped (1.0, 2.0,
+  //   0.0), nx=1 atom 3 (type 3, m = 5.0): (13.0, 2.0, 4.0) -> wrapped
+  //   (3.0, 2.0, 4.0), nx=1
+  // Total mass M = 8.0
+  // COM = (1*(9,0,0) + 2*(11,2,0) + 5*(13,2,4)) / 8 = (12.0, 1.75, 2.5)
+  // Rg^2 = (1*|(9,0,0)-COM|^2 + 2*|(11,2,0)-COM|^2 + 5*|(13,2,4)-COM|^2) / 8
+  //      = (1*(9 + 3.0625 + 6.25) + 2*(1 + 0.0625 + 6.25) + 5*(1 + 0.0625
+  //      + 2.25)) / 8 = (18.3125 + 14.625 + 16.5625) / 8 = 49.5 / 8 = 6.1875
+  const pe::Box box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+  pe::Universe universe(box);
+  universe.addAtoms({ 1, 2, 3 },
+                    { 1, 2, 3 },
+                    { 9.0, 1.0, 3.0 },
+                    { 0.0, 2.0, 2.0 },
+                    { 0.0, 0.0, 4.0 },
+                    { 0, 1, 1 },
+                    { 0, 0, 0 },
+                    { 0, 0, 0 });
+  universe.addBonds({ 1, 2 }, { 2, 3 });
+  universe.setMasses({ { 1, 1.0 }, { 2, 2.0 }, { 3, 5.0 } });
+
+  const std::vector<pe::Molecule> molecules = universe.getMolecules();
+  REQUIRE(molecules.size() == 1);
+  const pe::Molecule& mol = molecules[0];
+
+  const double m1 = 1.0;
+  const double m2 = 2.0;
+  const double m3 = 5.0;
+  const double totalMass = m1 + m2 + m3;
+  const Eigen::Vector3d r1(9.0, 0.0, 0.0);
+  const Eigen::Vector3d r2(11.0, 2.0, 0.0);
+  const Eigen::Vector3d r3(13.0, 2.0, 4.0);
+  const Eigen::Vector3d com = (m1 * r1 + m2 * r2 + m3 * r3) / totalMass;
+  CHECK_THAT(com[0], Catch::Matchers::WithinRel(12.0, 1e-12));
+  CHECK_THAT(com[1], Catch::Matchers::WithinRel(1.75, 1e-12));
+  CHECK_THAT(com[2], Catch::Matchers::WithinRel(2.5, 1e-12));
+
+  const double expectedRg2 =
+    (m1 * (r1 - com).squaredNorm() + m2 * (r2 - com).squaredNorm() +
+     m3 * (r3 - com).squaredNorm()) /
+    totalMass;
+  CHECK_THAT(expectedRg2, Catch::Matchers::WithinRel(6.1875, 1e-12));
+
+  CHECK_THAT(mol.computeTotalMass(),
+             Catch::Matchers::WithinRel(totalMass, 1e-12));
+  CHECK_THAT(mol.computeRadiusOfGyration(),
+             Catch::Matchers::WithinRel(expectedRg2, 1e-12));
+  CHECK_THAT(mol.computeRadiusOfGyrationWithDerivedImageFlags(),
+             Catch::Matchers::WithinRel(expectedRg2, 1e-12));
+}
+
+TEST_CASE("Molecule::operator== is symmetric with strict edge superset",
+          "[entity][Molecule]")
+{
+  SECTION("Different Universes on identical atoms with subset vs superset "
+          "edges")
+  {
+    pe::Universe u1(10.0, 10.0, 10.0);
+    u1.addAtoms({ 1, 2, 3 },
+                { 1, 1, 1 },
+                { 0.0, 1.0, 2.0 },
+                { 0.0, 0.0, 0.0 },
+                { 0.0, 0.0, 0.0 },
+                { 0, 0, 0 },
+                { 0, 0, 0 },
+                { 0, 0, 0 });
+    u1.addBonds({ 1, 2 }, { 2, 3 });
+
+    pe::Universe u2(10.0, 10.0, 10.0);
+    u2.addAtoms({ 1, 2, 3 },
+                { 1, 1, 1 },
+                { 0.0, 1.0, 2.0 },
+                { 0.0, 0.0, 0.0 },
+                { 0.0, 0.0, 0.0 },
+                { 0, 0, 0 },
+                { 0, 0, 0 },
+                { 0, 0, 0 });
+    u2.addBonds({ 1, 2, 1 }, { 2, 3, 3 });
+
+    const pe::Molecule m1 = u1.getMolecules().at(0);
+    const pe::Molecule m2 = u2.getMolecules().at(0);
+    REQUIRE(m1.getNrOfAtoms() == 3);
+    REQUIRE(m2.getNrOfAtoms() == 3);
+    REQUIRE(m1.getNrOfBonds() == 2);
+    REQUIRE(m2.getNrOfBonds() == 3);
+
+    CHECK(m1 != m2);
+    CHECK(m2 != m1);
+    CHECK_FALSE(m1 == m2);
+    CHECK_FALSE(m2 == m1);
+  }
+}
+
+TEST_CASE("Molecule snapshot remains immutable after parent Universe mutation "
+          "and destruction",
+          "[entity][Molecule]")
+{
+  pe::Molecule snapshot;
+  std::vector<pe::Atom> expectedAtoms;
+  const pe::Box expectedBox(20.0, 20.0, 20.0);
+  double expectedEndToEndDistance = 0.0;
+
+  {
+    pe::Universe universe(expectedBox);
+    universe.addAtoms({ 1, 2, 3 },
+                      { 2, 1, 2 },
+                      { 1.0, 2.5, 5.0 },
+                      { 0.0, 0.0, 0.0 },
+                      { 0.0, 0.0, 0.0 },
+                      { 0, 0, 0 },
+                      { 0, 0, 0 },
+                      { 0, 0, 0 });
+    universe.addBonds({ 1, 2 }, { 2, 3 });
+
+    const std::vector<pe::Molecule> chains =
+      universe.getChainsWithCrosslinker(2);
+    REQUIRE(chains.size() == 1);
+    snapshot = chains[0];
+    expectedAtoms = snapshot.getAtoms();
+    expectedEndToEndDistance = snapshot.computeEndToEndDistance();
+    REQUIRE_THAT(expectedEndToEndDistance,
+                 Catch::Matchers::WithinRel(4.0, 1e-12));
+
+    // Mutate the parent Universe in-place after snapshot creation
+    universe.replaceAtom(3, pe::Atom(3, 2, 9.0, 4.0, 0.0, 1, 0, 0));
+    universe.addAtoms(
+      { 4 }, { 1 }, { 6.0 }, { 6.0 }, { 6.0 }, { 0 }, { 0 }, { 0 });
+    universe.removeAtoms({ 2 });
+    universe.setBox(pe::Box(50.0, 60.0, 70.0), false);
+
+    CHECK(snapshot.getAtoms() == expectedAtoms);
+    CHECK(snapshot.getBox() == expectedBox);
+    CHECK_THAT(snapshot.computeEndToEndDistance(),
+               Catch::Matchers::WithinRel(expectedEndToEndDistance, 1e-12));
+  }
+
+  // Parent Universe is now destroyed
+  CHECK(snapshot.getNrOfAtoms() == 3);
+  CHECK(snapshot.getNrOfBonds() == 2);
+  CHECK(snapshot.getAtoms() == expectedAtoms);
+  CHECK(snapshot.getBox() == expectedBox);
+  CHECK_THAT(snapshot.computeEndToEndDistance(),
+             Catch::Matchers::WithinRel(expectedEndToEndDistance, 1e-12));
+}
+
+TEST_CASE("Molecule::getOverallBondSumFromTo and getNrOfBondsFromTo handle "
+          "primary loops and 1-atom molecules",
+          "[entity][Molecule]")
+{
+  SECTION("Closed PBC-spanning primary loop preserves positive bond sum sign")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.setMasses({ { 1, 1.0 }, { 2, 1.0 } });
+    // Crosslinker 1 at x=0, beads 2 at x=4, 3 at x=8 -> steps +4, +4, +2 = +10
+    u.addAtoms({ 1, 2, 3 },
+               { 2, 1, 1 },
+               { 0.0, 4.0, 8.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    u.addBonds({ 1, 2, 3 }, { 2, 3, 1 });
+
+    const std::vector<pe::Molecule> chains = u.getChainsWithCrosslinker(2);
+    REQUIRE(chains.size() == 1);
+    const Eigen::Vector3d loopSum = chains[0].getOverallBondSum(2, true);
+    const Eigen::Vector3d fromToSum =
+      chains[0].getOverallBondSumFromTo(1, 1, 2, true);
+    CHECK(fromToSum.isApprox(loopSum, 1e-12));
+    CHECK_THAT(std::abs(fromToSum[0]), Catch::Matchers::WithinAbs(10.0, 1e-12));
+  }
+
+  SECTION("1-atom molecule getNrOfBondsFromTo returns 0 for same atom")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.setMasses({ { 1, 1.0 } });
+    u.addAtoms({ 1 }, { 1 }, { 1.0 }, { 2.0 }, { 3.0 }, { 0 }, { 0 }, { 0 });
+
+    const std::vector<pe::Molecule> mols = u.getMolecules(-1);
+    REQUIRE(mols.size() == 1);
+    CHECK(mols[0].getNrOfBondsFromTo(1, 1, -1, true) == 0);
+    CHECK(mols[0]
+            .getOverallBondSumFromTo(1, 1, -1, true)
+            .isApprox(Eigen::Vector3d::Zero(), 1e-12));
+  }
 }

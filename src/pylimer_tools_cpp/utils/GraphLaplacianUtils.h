@@ -388,18 +388,10 @@ extractUniverseEdges(const pylimer_tools::entities::Universe& universe,
                      std::vector<size_t>& outTo,
                      size_t& outNumNodes)
 {
-  outNumNodes = universe.getNrOfAtoms();
-  const std::map<std::string, std::vector<long int>> edges =
-    universe.getEdges();
-  const std::vector<long int>& fromRaw = edges.at("edge_from");
-  const std::vector<long int>& toRaw = edges.at("edge_to");
-
-  outFrom.resize(fromRaw.size());
-  outTo.resize(toRaw.size());
-  for (size_t i = 0; i < fromRaw.size(); ++i) {
-    outFrom[i] = static_cast<size_t>(fromRaw[i]);
-    outTo[i] = static_cast<size_t>(toRaw[i]);
-  }
+  const pylimer_tools::entities::BondGraph& graph = universe.graph();
+  outNumNodes = graph.nrOfVertices;
+  outFrom.assign(graph.edgeFrom.begin(), graph.edgeFrom.end());
+  outTo.assign(graph.edgeTo.begin(), graph.edgeTo.end());
 }
 
 } // namespace pylimer_tools::utils

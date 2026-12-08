@@ -1,5 +1,6 @@
 #include "DataFileWriter.h"
 #include "../utils/StringUtils.h"
+#include "../utils/VectorUtils.h"
 #include <algorithm>
 #include <cctype>
 #include <ctime>
@@ -396,7 +397,7 @@ DataFileWriter::writeAtoms(std::ofstream& file)
     nAtomsOutput += 1;
     const pylimer_tools::entities::Atom atom =
       this->universe.getAtomByVertexIdx(
-        static_cast<igraph_integer_t>(vertexIdx));
+        static_cast<pylimer_tools::entities::VertexIdx>(vertexIdx));
     this->writeAtom(file, atom, vertexIdx, 0, nAtomsOutput, box, columns);
     vertexHasBeenOutput[vertexIdx] = true;
   }
@@ -429,44 +430,38 @@ DataFileWriter::writeToFile(const std::string& filePath)
     nrOfAtomTypes = 1;
   }
 
-  const std::map<std::string, std::vector<long int>> bonds =
-    this->universe.getBonds();
-  const std::vector<long int>& bondTypes = bonds.at("bond_type");
-  const std::vector<long int>& bondFrom = bonds.at("bond_from");
-  const std::vector<long int>& bondTo = bonds.at("bond_to");
+  const pylimer_tools::entities::BondList bonds = this->universe.getBonds();
+  const std::vector<int32_t>& bondTypes = bonds.type;
+  const std::vector<pylimer_tools::entities::AtomId>& bondFrom = bonds.from;
+  const std::vector<pylimer_tools::entities::AtomId>& bondTo = bonds.to;
   const size_t nrOfBonds = bondFrom.size();
 
   long int nrOfBondTypes = 0;
   if (nrOfBonds > 0) {
-    nrOfBondTypes = std::max<long int>(
-      1, pylimer_tools::utils::max_element<long int>(bondTypes, 1));
+    nrOfBondTypes = static_cast<long int>(std::max<int32_t>(
+      1, pylimer_tools::utils::max_element<int32_t>(bondTypes, 1)));
   }
 
-  std::map<std::string, std::vector<long int>> angles;
+  const pylimer_tools::entities::AngleList& angles = this->universe.getAngles();
   size_t nrOfAngles = 0;
   long int nrOfAngleTypes = 0;
   if (this->includeAngles) {
-    angles = this->universe.getAngles();
-    nrOfAngles = angles.at("angle_from").size();
+    nrOfAngles = angles.size();
     if (nrOfAngles > 0) {
-      nrOfAngleTypes =
-        std::max<long int>(1,
-                           pylimer_tools::utils::max_element<long int>(
-                             angles.at("angle_type"), 0));
+      nrOfAngleTypes = static_cast<long int>(std::max<int32_t>(
+        1, pylimer_tools::utils::max_element<int32_t>(angles.type, 0)));
     }
   }
 
-  std::map<std::string, std::vector<long int>> dihedralAngles;
+  const pylimer_tools::entities::DihedralList& dihedralAngles =
+    this->universe.getDihedralAngles();
   size_t nrOfDihedrals = 0;
   long int nrOfDihedralAngleTypes = 0;
   if (this->includeDihedralAngles) {
-    dihedralAngles = this->universe.getDihedralAngles();
-    nrOfDihedrals = dihedralAngles.at("dihedral_angle_from").size();
+    nrOfDihedrals = dihedralAngles.size();
     if (nrOfDihedrals > 0) {
-      nrOfDihedralAngleTypes =
-        std::max<long int>(1,
-                           pylimer_tools::utils::max_element<long int>(
-                             dihedralAngles.at("dihedral_angle_type"), 0));
+      nrOfDihedralAngleTypes = static_cast<long int>(std::max<int64_t>(
+        1, pylimer_tools::utils::max_element<int64_t>(dihedralAngles.type, 0)));
     }
   }
 
@@ -534,8 +529,8 @@ DataFileWriter::writeToFile(const std::string& filePath)
       this->universe.vertexPropertyExists("vx") &&
       this->universe.vertexPropertyExists("vy") &&
       this->universe.vertexPropertyExists("vz")) {
-    const std::vector<long int> atomIds =
-      this->universe.getPropertyValues<long int>("id");
+    const std::vector<pylimer_tools::entities::AtomId> atomIds =
+      this->universe.getPropertyValues<pylimer_tools::entities::AtomId>("id");
     const std::vector<double> vx =
       this->universe.getPropertyValues<double>("vx");
     const std::vector<double> vy =
@@ -545,8 +540,8 @@ DataFileWriter::writeToFile(const std::string& filePath)
 
     file << "Velocities\n\n";
     for (size_t i = 0; i < nrOfAtoms; ++i) {
-      file << '\t' << this->mapAtomId(atomIds[i]) << '\t' << vx[i] << '\t'
-           << vy[i] << '\t' << vz[i] << '\n';
+      file << '\t' << this->mapAtomId(static_cast<long int>(atomIds[i])) << '\t'
+           << vx[i] << '\t' << vy[i] << '\t' << vz[i] << '\n';
     }
     file << '\n';
   }
@@ -555,54 +550,53 @@ DataFileWriter::writeToFile(const std::string& filePath)
   if (nrOfBonds > 0) {
     file << "Bonds\n\n";
     for (size_t i = 0; i < nrOfBonds; ++i) {
-      long int bondType = bondTypes[i];
+      int32_t bondType = bondTypes[i];
       if (bondType == -1) {
         bondType = 1;
       }
       file << '\t' << (i + 1) << '\t' << bondType << '\t'
-           << this->mapAtomId(bondFrom[i]) << '\t' << this->mapAtomId(bondTo[i])
-           << '\n';
+           << this->mapAtomId(static_cast<long int>(bondFrom[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(bondTo[i])) << '\n';
     }
     file << '\n';
   }
 
   // write angles
   if (this->includeAngles && nrOfAngles > 0) {
-    const std::vector<long int>& angleTypes = angles.at("angle_type");
-    const std::vector<long int>& angleFrom = angles.at("angle_from");
-    const std::vector<long int>& angleVia = angles.at("angle_via");
-    const std::vector<long int>& angleTo = angles.at("angle_to");
+    const std::vector<int32_t>& angleTypes = angles.type;
+    const std::vector<pylimer_tools::entities::AtomId>& angleFrom = angles.from;
+    const std::vector<pylimer_tools::entities::AtomId>& angleVia = angles.via;
+    const std::vector<pylimer_tools::entities::AtomId>& angleTo = angles.to;
 
     file << "Angles\n\n";
     for (size_t i = 0; i < nrOfAngles; ++i) {
       file << '\t' << (i + 1) << '\t' << angleTypes[i] << '\t'
-           << this->mapAtomId(angleFrom[i]) << '\t'
-           << this->mapAtomId(angleVia[i]) << '\t'
-           << this->mapAtomId(angleTo[i]) << '\n';
+           << this->mapAtomId(static_cast<long int>(angleFrom[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(angleVia[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(angleTo[i])) << '\n';
     }
     file << '\n';
   }
 
   // write dihedral angles
   if (this->includeDihedralAngles && nrOfDihedrals > 0) {
-    const std::vector<long int>& dihedralTypes =
-      dihedralAngles.at("dihedral_angle_type");
-    const std::vector<long int>& dihedralFrom =
-      dihedralAngles.at("dihedral_angle_from");
-    const std::vector<long int>& dihedralVia1 =
-      dihedralAngles.at("dihedral_angle_via1");
-    const std::vector<long int>& dihedralVia2 =
-      dihedralAngles.at("dihedral_angle_via2");
-    const std::vector<long int>& dihedralTo =
-      dihedralAngles.at("dihedral_angle_to");
+    const std::vector<int64_t>& dihedralTypes = dihedralAngles.type;
+    const std::vector<pylimer_tools::entities::AtomId>& dihedralFrom =
+      dihedralAngles.from;
+    const std::vector<pylimer_tools::entities::AtomId>& dihedralVia1 =
+      dihedralAngles.via1;
+    const std::vector<pylimer_tools::entities::AtomId>& dihedralVia2 =
+      dihedralAngles.via2;
+    const std::vector<pylimer_tools::entities::AtomId>& dihedralTo =
+      dihedralAngles.to;
 
     file << "Dihedrals\n\n";
     for (size_t i = 0; i < nrOfDihedrals; ++i) {
       file << '\t' << (i + 1) << '\t' << dihedralTypes[i] << '\t'
-           << this->mapAtomId(dihedralFrom[i]) << '\t'
-           << this->mapAtomId(dihedralVia1[i]) << '\t'
-           << this->mapAtomId(dihedralVia2[i]) << '\t'
-           << this->mapAtomId(dihedralTo[i]) << '\n';
+           << this->mapAtomId(static_cast<long int>(dihedralFrom[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(dihedralVia1[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(dihedralVia2[i])) << '\t'
+           << this->mapAtomId(static_cast<long int>(dihedralTo[i])) << '\n';
     }
     file << '\n';
   }

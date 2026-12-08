@@ -61,7 +61,6 @@ jobs:
             src/*.pyd
             build
             tests/build
-            ./vendor/igraph*
             ./vendor/nlopt*
             ./vendor/cereal*
           key: cpp-ext-${{ runner.os }}-py-3.13-${{ hashFiles('src/pylimer_tools_cpp/**', 'tests/pylimer_tools_cpp/**', 'CMakeLists.txt', 'tests/CMakeLists.txt', 'setup.py', 'vendor/**', 'requirements.txt') }}

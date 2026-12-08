@@ -1,3 +1,4 @@
+#include "../../src/pylimer_tools_cpp/calc/UniverseStats.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPForceEvaluator.h"
@@ -6,6 +7,7 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPNonlinearOptimizationSolver.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
+#include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
 #include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -284,7 +286,7 @@ TEST_CASE("MEHP Force Relaxation2 runs",
             Catch::Approx(nrOfChains));
       pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
         universe2.getBox(),
-        universe2.toCrosslinkerUniverse(2),
+        pylimer_tools::topo::toCrosslinkerUniverse(universe2, 2),
         {},
         pcm::EntanglementMode::NONE,
         true,
@@ -294,9 +296,10 @@ TEST_CASE("MEHP Force Relaxation2 runs",
       net.universeNrOfAtoms = universe2.getNrOfAtoms();
       pcm::MEHPSimulator forceRelaxer2 = pcm::MEHPSimulator(
         net, std::make_shared<pcm::HookeanForceEvaluator>(1.0), false);
-      forceRelaxer2.configMeanBondLength(universe2.computeMeanBondLength());
+      forceRelaxer2.configMeanBondLength(
+        pylimer_tools::calc::computeMeanBondLength(universe2));
       forceRelaxer2.configMeanSquaredBondLength(
-        universe2.computeMeanSquaredBondLength());
+        pylimer_tools::calc::computeMeanSquaredBondLength(universe2));
       REQUIRE(forceRelaxer2.getExitReason() == pcm::ExitReason::UNSET);
       CHECK(forceRelaxer2.getNrOfSprings() == 8142);
       REQUIRE(forceRelaxer2.getNrOfIterations() == 0);
@@ -503,7 +506,7 @@ TEST_CASE("MEHP Force Relaxation2 runs with non-gaussian force evaluator",
           std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.0, 0.98);
       pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
         universe2.getBox(),
-        universe2.toCrosslinkerUniverse(2),
+        pylimer_tools::topo::toCrosslinkerUniverse(universe2, 2),
         {},
         pcm::EntanglementMode::NONE,
         true,
@@ -513,9 +516,10 @@ TEST_CASE("MEHP Force Relaxation2 runs with non-gaussian force evaluator",
       net.universeNrOfAtoms = universe2.getNrOfAtoms();
       pcm::MEHPSimulator forceRelaxer2 =
         pcm::MEHPSimulator(net, nonGaussianForceEvaluator, false);
-      forceRelaxer2.configMeanBondLength(universe2.computeMeanBondLength());
+      forceRelaxer2.configMeanBondLength(
+        pylimer_tools::calc::computeMeanBondLength(universe2));
       forceRelaxer2.configMeanSquaredBondLength(
-        universe2.computeMeanSquaredBondLength());
+        pylimer_tools::calc::computeMeanSquaredBondLength(universe2));
       REQUIRE(forceRelaxer2.getExitReason() == pcm::ExitReason::UNSET);
       REQUIRE(forceRelaxer2.getNrOfIterations() == 0);
       REQUIRE(forceRelaxer2.getNetwork().vol ==
@@ -686,7 +690,7 @@ TEST_CASE("MEHP Force Relaxation returns the crosslinker universe",
     REQUIRE(effectiveFunctionality.size() == forceRelaxer.getNrOfNodes());
     for (size_t i = 0; i < universe.getNrOfAtoms(); ++i) {
       const pe::Atom atom =
-        universe.getAtomByVertexIdx(static_cast<igraph_integer_t>(i));
+        universe.getAtomByVertexIdx(static_cast<pe::VertexIdx>(i));
       if (atom.getType() == 2) {
         CHECK(effectiveFunctionality[atom.getId()] == 4);
       }
@@ -869,15 +873,15 @@ TEST_CASE("Force Relaxation free chains collapse",
   yPositions.reserve(nrOfBeads);
   std::vector<double> zPositions;
   zPositions.reserve(nrOfBeads);
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   atomIds.reserve(nrOfBeads);
   std::vector<int> atomTypes;
   atomTypes.reserve(nrOfBeads);
   std::vector<int> zeroInts;
   zeroInts.reserve(nrOfBeads);
-  std::vector<long int> bondFrom;
+  std::vector<pe::AtomId> bondFrom;
   bondFrom.reserve(nrOfBeads - 1);
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondTo;
   bondTo.reserve(nrOfBeads - 1);
   const double offset = 10.0;
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
@@ -906,11 +910,12 @@ TEST_CASE("Force Relaxation free chains collapse",
   REQUIRE(universe.getNrOfAtoms() == nrOfBeads);
   REQUIRE(universe.getNrOfBonds() == nrOfBeads - 1);
   // add a primary and secondary loop to check that it collapses
-  universe.addBonds({ 0, 0 }, { static_cast<long>(nrOfBeadsPerChain), 0 });
+  universe.addBonds({ 0, 0 },
+                    { static_cast<pe::AtomId>(nrOfBeadsPerChain), 0 });
 
   CHECK(universe.getChainsWithCrosslinker(2).size() == 12);
-  CHECK(universe.getVertexDegree(
-          universe.getIdxByAtomId(static_cast<long>(nrOfBeadsPerChain))) == 3);
+  CHECK(universe.getVertexDegree(universe.getIdxByAtomId(
+          static_cast<pe::AtomId>(nrOfBeadsPerChain))) == 3);
   CHECK(universe.getVertexDegree(0) == 4);
 
   // check that the Hookean evaluator collapses free chains

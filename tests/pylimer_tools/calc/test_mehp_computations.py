@@ -160,9 +160,6 @@ class TestMEHPAnalysisFunctions(UniverseUsingTestCase):
             0.29309490041698655, compute_topological_factor([self.testUniverse], 2)
         )
         # larger system
-        # g = self.saturatedTestUniverse.getUnderlyingGraph()
-        # igraph.plot(g, vertex_label=g.vs["name"], vertex_color=["green" if n["type"] == 2 else "red" for n in g.vs],
-        # target="large_test.png", vertex_label_dist=1)
         self.assertAlmostEqual(
             4.999093764521486,
             compute_topological_factor([self.saturatedTestUniverse], 2),

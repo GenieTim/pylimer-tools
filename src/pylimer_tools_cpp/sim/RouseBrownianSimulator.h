@@ -115,7 +115,7 @@ public:
   /**
    * @brief Construct from a Universe's atom-bond graph and initial coordinates.
    *
-   * Extracts 0-based igraph vertex indices and edges (ignoring self-loops).
+   * Extracts 0-based graph vertex indices and edges (ignoring self-loops).
    * When image flags (\c nx, \c ny, \c nz) are present on \p universe,
    * unwrapped coordinates are initialized; subsequent dynamics run in free
    * space without periodic boundary conditions.

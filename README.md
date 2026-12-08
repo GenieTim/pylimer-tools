@@ -70,8 +70,6 @@ pip install pylimer-tools
 
 Build requires CMake, a C++17 compiler, and (optionally) Ninja for faster builds.
 
-Additionally, the system packages `flex` and `bison` are required (`winflexbison` on Windows using `choco`) to build the dependency `igraph`.
-
 #### Build
 
 To build from source (compiles C++ extension):

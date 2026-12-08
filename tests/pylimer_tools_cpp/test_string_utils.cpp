@@ -1,6 +1,5 @@
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
-#include "../../src/pylimer_tools_cpp/utils/GraphUtils.h"
 #include "../../src/pylimer_tools_cpp/utils/StringUtils.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -10,10 +9,6 @@
 #include <cmath>
 #include <filesystem>
 #include <string>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;

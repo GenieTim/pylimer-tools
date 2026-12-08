@@ -98,16 +98,16 @@ MCUniverseGenerator::getUniverse() const
   ys.reserve(nrOfAtoms);
   std::vector<double> zs;
   zs.reserve(nrOfAtoms);
-  std::vector<long int> ids;
+  std::vector<pylimer_tools::entities::AtomId> ids;
   ids.reserve(nrOfAtoms);
   std::vector<int> types;
   types.reserve(nrOfAtoms);
 
-  std::vector<long int> bondsFrom = {};
-  std::vector<long int> bondsTo = {};
+  std::vector<pylimer_tools::entities::AtomId> bondsFrom = {};
+  std::vector<pylimer_tools::entities::AtomId> bondsTo = {};
 
   // Add the crosslinkers
-  long int currentId = 1;
+  pylimer_tools::entities::AtomId currentId = 1;
   for (size_t i = 0; i < nCrosslinks; ++i) {
     ids.push_back(currentId);
     xs.push_back(this->simplifiedUniverse.xlinkX[i]);
@@ -136,23 +136,30 @@ MCUniverseGenerator::getUniverse() const
     } else if (strandEnd2 < 0) {
       RUNTIME_EXP_IFN(nBeadsInStrand >= 1,
                       "Cannot generate dangling chain with 0 beads");
-      bondsFrom.push_back(strandEnd1 + 1);
+      bondsFrom.push_back(
+        static_cast<pylimer_tools::entities::AtomId>(strandEnd1) + 1);
       bondsTo.push_back(currentId);
     } else {
       RUNTIME_EXP_IFN(strandEnd1 != -1 && strandEnd2 != -1,
                       "Expected both ends to have an associated crosslinker");
 
       if (nBeadsInStrand > 0) {
-        bondsFrom.push_back(strandEnd1 + 1);
+        bondsFrom.push_back(
+          static_cast<pylimer_tools::entities::AtomId>(strandEnd1) + 1);
         bondsTo.push_back(currentId);
-        bondsFrom.push_back(strandEnd2 + 1);
-        bondsTo.push_back(currentId + nBeadsInStrand - 1);
+        bondsFrom.push_back(
+          static_cast<pylimer_tools::entities::AtomId>(strandEnd2) + 1);
+        bondsTo.push_back(
+          currentId +
+          static_cast<pylimer_tools::entities::AtomId>(nBeadsInStrand) - 1);
       } else {
         RUNTIME_EXP_IFN(nBeadsInStrand == 0,
                         "Cannot generate chain with " +
                           std::to_string(nBeadsInStrand) + " beads.");
-        bondsFrom.push_back(strandEnd1 + 1);
-        bondsTo.push_back(strandEnd2 + 1);
+        bondsFrom.push_back(
+          static_cast<pylimer_tools::entities::AtomId>(strandEnd1) + 1);
+        bondsTo.push_back(
+          static_cast<pylimer_tools::entities::AtomId>(strandEnd2) + 1);
       }
     }
 

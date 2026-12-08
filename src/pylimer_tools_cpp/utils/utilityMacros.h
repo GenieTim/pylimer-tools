@@ -52,15 +52,6 @@
 
 #define SHOULD_NOT_REACH_HERE(message) RUNTIME_EXP(message)
 
-#define REQUIRE_IGRAPH_SUCCESS(igraph_call)                                    \
-  {                                                                            \
-    igraph_error_t igraph_call_result_in_macro = igraph_call;                  \
-    RUNTIME_EXP_IFN(igraph_call_result_in_macro == IGRAPH_SUCCESS,             \
-                    "Failure when calling igraph, got result " +               \
-                      std::to_string(igraph_call_result_in_macro) +            \
-                      " from calling " #igraph_call);                          \
-  }
-
 // mathematical closeness
 #define APPROX_EQUAL(value1, value2, eps)                                      \
   (((value1 + eps) >= value2) && ((value1 - eps) <= value2))

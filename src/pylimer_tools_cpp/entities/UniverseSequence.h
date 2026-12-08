@@ -58,7 +58,6 @@ public:
 protected:
   size_t index = 0; // current index of the iterator
   size_t length = 0;
-  bool isInitialized = false;
   bool modeDataFiles = false;
   std::unordered_map<size_t, Universe> universeCache;
   std::vector<std::string> dataFiles;

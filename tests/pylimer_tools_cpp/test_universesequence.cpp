@@ -1,3 +1,4 @@
+#include "../../src/pylimer_tools_cpp/calc/UniverseStats.h"
 #include "../../src/pylimer_tools_cpp/entities/Atom.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
@@ -15,11 +16,6 @@
 #include <iostream>
 #include <string>
 #include <tuple>
-
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;
@@ -42,7 +38,7 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
     REQUIRE(universeSeq.atIndex(0).getNrOfAtoms() == 12);
     REQUIRE(universeSeq.atIndex(0).getNrOfBonds() == 5);
     REQUIRE(universeSeq.atIndex(0).getTimestep() == 70764);
-    REQUIRE(universeSeq.atIndex(0).getMasses()[1] == 1.0);
+    REQUIRE(universeSeq.atIndex(0).getMasses().at(1) == 1.0);
     std::vector<pe::Universe> universes = universeSeq.getAll();
     REQUIRE(universes.size() == 1);
   }
@@ -63,7 +59,8 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
     CHECK(atom1695.getProperty("vy") == Catch::Approx(-1.4719491031793053));
     CHECK_THAT(atom1695.getProperty("vz"),
                Catch::Matchers::WithinAbs(0., 1e-10));
-    CHECK(universe.computeTemperature(2) == Catch::Approx(4.1503370363));
+    CHECK(pylimer_tools::calc::computeTemperature(universe, 2) ==
+          Catch::Approx(4.1503370363));
   }
 
   SECTION("Empty or broken dump files throw")

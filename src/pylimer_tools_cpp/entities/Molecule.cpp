@@ -1,500 +1,645 @@
 #include "Molecule.h"
-#include "../utils/GraphUtils.h"
+
 #include "../utils/StringUtils.h"
-#include "Atom.h"
-#include <Eigen/Dense>
+#include "../utils/utilityMacros.h"
+
 #include <algorithm>
 #include <cassert>
 #include <charconv>
-#include <iostream>
+#include <cstdint>
+#include <map>
 #include <numeric>
+#include <stdexcept>
+#include <tuple>
 #include <utility>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
+
 #ifdef OPENMP_FOUND
 #include <omp.h>
 #endif
 
 namespace pylimer_tools::entities {
 
-Molecule::Molecule(const Box& parentBox,
-                   const igraph_t* inGraph,
-                   const MoleculeType type,
-                   const std::map<int, double>& atomMassPerType)
-{
-  this->parent = parentBox;
-  this->initializeFromGraph(inGraph);
-  this->typeOfThisMolecule = type;
-  this->massPerType = atomMassPerType;
-};
+namespace {
+  constexpr size_t kLinearLookupThreshold = 32;
+} // namespace
 
-Molecule::Molecule(const Box& parentBox,
-                   igraph_t& graphToAdopt,
-                   std::unordered_map<long int, long int>&& idToVertexIdx,
+Molecule::Molecule(std::shared_ptr<const UniverseState> state,
+                   std::vector<VertexIdx> vertices,
+                   std::vector<EdgeIdx> edges,
                    const MoleculeType type,
-                   const std::map<int, double>& atomMassPerType,
-                   const bool hasCustomAttributes)
-  : parent(parentBox)
-  , typeOfThisMolecule(type)
-  , size(static_cast<int>(igraph_vcount(&graphToAdopt)))
-  , keyInitialized(false)
-  , massPerType(atomMassPerType)
-  , atomIdToVertexIdx(std::move(idToVertexIdx))
+                   const bool isOrdered,
+                   const bool closesLoop,
+                   const int orderedForCrosslinkerType)
+  : state_(std::move(state))
+  , vertices_(std::move(vertices))
+  , edges_(std::move(edges))
+  , type_(type)
+  , isOrdered_(isOrdered)
+  , closesLoop_(closesLoop)
+  , orderedForCrosslinkerType_(orderedForCrosslinkerType)
 {
-  this->adoptGraph(graphToAdopt);
-  this->atomsHaveCustomAttributes = hasCustomAttributes;
+  if (this->state_ == nullptr) {
+    if (!this->vertices_.empty() || !this->edges_.empty()) {
+      throw std::invalid_argument(
+        "Molecule cannot reference vertices or edges without a UniverseState.");
+    }
+    return;
+  }
+
+  const size_t nAtoms = this->state_->atoms.size();
+  for (const VertexIdx v : this->vertices_) {
+    if (static_cast<size_t>(v) >= nAtoms) {
+      throw std::out_of_range(
+        "Molecule vertex index out of range for UniverseState.");
+    }
+  }
+
+  const size_t nEdges = this->state_->graph.nrOfEdges();
+  for (const EdgeIdx e : this->edges_) {
+    if (static_cast<size_t>(e) >= nEdges) {
+      throw std::out_of_range(
+        "Molecule edge index out of range for UniverseState.");
+    }
+  }
+}
+
+Molecule::Molecule(const Molecule& src)
+  : state_(src.state_)
+  , vertices_(src.vertices_)
+  , edges_(src.edges_)
+  , type_(src.type_)
+  , isOrdered_(src.isOrdered_)
+  , closesLoop_(src.closesLoop_)
+  , orderedForCrosslinkerType_(src.orderedForCrosslinkerType_)
+  , key_(src.key_)
+  , keyInitialized_(src.keyInitialized_)
+  , globalToLocal_(nullptr)
+{
+}
+
+Molecule&
+Molecule::operator=(const Molecule& src)
+{
+  if (this == &src) {
+    return *this;
+  }
+  this->state_ = src.state_;
+  this->vertices_ = src.vertices_;
+  this->edges_ = src.edges_;
+  this->type_ = src.type_;
+  this->isOrdered_ = src.isOrdered_;
+  this->closesLoop_ = src.closesLoop_;
+  this->orderedForCrosslinkerType_ = src.orderedForCrosslinkerType_;
+  this->key_ = src.key_;
+  this->keyInitialized_ = src.keyInitialized_;
+  this->globalToLocal_.reset();
+  return *this;
+}
+
+const UniverseState&
+Molecule::requireState() const
+{
+  if (this->state_ == nullptr) {
+    throw std::runtime_error("Molecule has no associated UniverseState.");
+  }
+  return *this->state_;
+}
+
+void
+Molecule::validateLocalIndex(const VertexIdx localIdx) const
+{
+  if (static_cast<size_t>(localIdx) >= this->vertices_.size()) {
+    throw std::out_of_range("Local vertex index " + std::to_string(localIdx) +
+                            " out of range for Molecule of size " +
+                            std::to_string(this->vertices_.size()) + ".");
+  }
+}
+
+VertexIdx
+Molecule::mapGlobalToLocal(const VertexIdx globalV) const
+{
+  const size_t n = this->vertices_.size();
+  if (n <= kLinearLookupThreshold) {
+    for (size_t i = 0; i < n; ++i) {
+      if (this->vertices_[i] == globalV) {
+        return static_cast<VertexIdx>(i);
+      }
+    }
+    return kInvalidVertexIdx;
+  }
+
+  if (this->globalToLocal_ == nullptr) {
+    auto map = std::make_unique<std::unordered_map<VertexIdx, VertexIdx>>();
+    map->reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+      map->emplace(this->vertices_[i], static_cast<VertexIdx>(i));
+    }
+    this->globalToLocal_ = std::move(map);
+  }
+
+  const std::unordered_map<VertexIdx, VertexIdx>::const_iterator it =
+    this->globalToLocal_->find(globalV);
+  if (it == this->globalToLocal_->end()) {
+    return kInvalidVertexIdx;
+  }
+  return it->second;
+}
+
+bool
+Molecule::operator==(const Molecule& ref) const
+{
+  if (this == &ref) {
+    return true;
+  }
+  if (this->type_ != ref.type_) {
+    return false;
+  }
+  if (this->vertices_.size() != ref.vertices_.size() ||
+      this->edges_.size() != ref.edges_.size()) {
+    return false;
+  }
+  if (this->getBox() != ref.getBox()) {
+    return false;
+  }
+
+  static const std::map<int, double> emptyMasses;
+  const std::map<int, double>& lhsMass =
+    (this->state_ != nullptr) ? this->state_->massPerType : emptyMasses;
+  const std::map<int, double>& rhsMass =
+    (ref.state_ != nullptr) ? ref.state_->massPerType : emptyMasses;
+  if (lhsMass != rhsMass) {
+    return false;
+  }
+
+  const bool sameAtoms =
+    (this->state_ == ref.state_ && this->vertices_ == ref.vertices_);
+  if (!sameAtoms) {
+    for (size_t i = 0; i < this->vertices_.size(); ++i) {
+      const VertexIdx localIdx = static_cast<VertexIdx>(i);
+      if (this->getAtomByVertexIdx(localIdx) !=
+          ref.getAtomByVertexIdx(localIdx)) {
+        return false;
+      }
+    }
+  }
+
+  if (this->edges_.empty()) {
+    return true;
+  }
+  if (sameAtoms && this->edges_ == ref.edges_) {
+    return true;
+  }
+
+  auto buildNormalizedEdges = [](const Molecule& mol)
+    -> std::vector<std::tuple<VertexIdx, VertexIdx, int32_t>> {
+    const UniverseState& st = mol.requireState();
+    const BondGraph& g = st.graph;
+    const bool hasTypes = g.hasEdgeTypes();
+    std::vector<std::tuple<VertexIdx, VertexIdx, int32_t>> result;
+    result.reserve(mol.edges_.size());
+    for (const EdgeIdx ge : mol.edges_) {
+      const VertexIdx lu = mol.mapGlobalToLocal(g.edgeFrom[ge]);
+      const VertexIdx lv = mol.mapGlobalToLocal(g.edgeTo[ge]);
+      if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
+        throw std::runtime_error(
+          "Molecule edge references vertex outside molecule.");
+      }
+      const int32_t edgeType = hasTypes ? g.edgeTypes[ge] : -1;
+      result.emplace_back(std::min(lu, lv), std::max(lu, lv), edgeType);
+    }
+    std::sort(result.begin(), result.end());
+    return result;
+  };
+
+  return buildNormalizedEdges(*this) == buildNormalizedEdges(ref);
+}
+
+bool
+Molecule::operator!=(const Molecule& ref) const
+{
+  return !(*this == ref);
 }
 
 void
 Molecule::clearCaches() const
 {
-  this->keyInitialized = false;
-  this->key.clear();
+  this->keyInitialized_ = false;
+  this->key_.clear();
+  this->globalToLocal_.reset();
 }
 
-/**
- * @brief Utility method to initialise the molecule, reading all info from the
- * graph
- *
- * @param inGraph
- */
-void
-Molecule::initializeFromGraph(const igraph_t* inGraph)
-{
-  GraphMutator mutator = this->getMutableGraph();
-  igraph_destroy(mutator);
-  igraph_copy(mutator, inGraph);
-  this->size = static_cast<int>(igraph_vcount(mutator));
-  // construct atomIdToVertexIdx map; key is computed lazily in getKey()
-  if (!igraph_cattribute_has_attr(mutator, IGRAPH_ATTRIBUTE_VERTEX, "id")) {
-    throw std::runtime_error("Molecule's graph does not have attribute id");
-  }
-  igraph_vector_t allIds;
-  igraph_vector_init(&allIds, this->size);
-  if (igraph_cattribute_VANV(mutator, "id", igraph_vss_all(), &allIds)) {
-    igraph_vector_destroy(&allIds);
-    throw std::runtime_error(
-      "Molecule's graph's attribute id is not accessible.");
-  }
-  std::vector<long int> ids;
-  pylimer_tools::utils::igraphVectorTToStdVector(&allIds, ids);
-  igraph_vector_destroy(&allIds);
-  if (ids.empty() && this->size > 0) {
-    throw std::runtime_error(
-      "Molecule's graph's attribute id was not queried.");
-  }
-  this->atomIdToVertexIdx.clear();
-  this->atomIdToVertexIdx.reserve(ids.size());
-  for (size_t i = 0; i < ids.size(); ++i) {
-    this->atomIdToVertexIdx[ids[i]] = static_cast<long int>(i);
-  }
-  this->key.clear();
-  this->keyInitialized = false;
-  // detect whether the graph has more than the standard attributes
-  this->atomsHaveCustomAttributes = this->checkIfAtomsHaveCustomAttributes();
-};
-
-// rule of five:
-Molecule::~Molecule() = default;
-
-// copy constructor
-Molecule::Molecule(const Molecule& src)
-  : AtomGraphParent(src)
-  , parent(src.parent)
-  , typeOfThisMolecule(src.typeOfThisMolecule)
-  , size(src.size)
-  , key(src.key)
-  , keyInitialized(src.keyInitialized)
-  , massPerType(src.massPerType)
-  , atomIdToVertexIdx(src.atomIdToVertexIdx)
-{
-}
-
-// move constructor
-Molecule::Molecule(Molecule&& other) noexcept
-  : AtomGraphParent(std::move(other))
-  , parent(other.parent)
-  , typeOfThisMolecule(other.typeOfThisMolecule)
-  , size(other.size)
-  , key(std::move(other.key))
-  , keyInitialized(other.keyInitialized)
-  , massPerType(std::move(other.massPerType))
-  , atomIdToVertexIdx(std::move(other.atomIdToVertexIdx))
-{
-  other.clearCaches();
-  other.size = 0;
-}
-
-// copy/move assignment operator
-Molecule&
-Molecule::operator=(Molecule src)
-{
-  std::swap(this->parent, src.parent);
-  std::swap(this->typeOfThisMolecule, src.typeOfThisMolecule);
-  std::swap(this->atomsHaveCustomAttributes, src.atomsHaveCustomAttributes);
-  std::swap(this->size, src.size);
-  std::swap(this->key, src.key);
-  std::swap(this->keyInitialized, src.keyInitialized);
-  std::swap(this->massPerType, src.massPerType);
-  std::swap(this->atomIdToVertexIdx, src.atomIdToVertexIdx);
-  this->swapGraph(src);
-
-  return *this;
-};
-
-// other operators
-bool
-Molecule::operator==(const Molecule& ref) const
-{
-  igraph_t difference;
-  igraph_difference(&difference, &this->getGraph(), &ref.getGraph());
-  igraph_integer_t ecount = igraph_ecount(&difference);
-  igraph_destroy(&difference);
-  if (ecount != 0) {
-    return false;
-  }
-  std::vector<Atom> thisAtoms = this->getAtoms();
-  std::vector<Atom> otherAtoms = ref.getAtoms();
-  if (thisAtoms.size() != otherAtoms.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < otherAtoms.size(); ++i) {
-    if (thisAtoms[i] != otherAtoms[i]) {
-      return false;
-    }
-  }
-  return this->massPerType == ref.massPerType &&
-         this->typeOfThisMolecule == ref.typeOfThisMolecule &&
-         this->parent == ref.parent;
-}
-
-std::vector<double>
-Molecule::computeBondLengths() const
-{
-  return AtomGraphParent::computeBondLengths(this->parent);
-}
-
-double
-Molecule::computeTotalLength() const
-{
-  const std::vector<double> bondLens = this->computeBondLengths();
-  return std::accumulate(bondLens.begin(), bondLens.end(), 0.0);
-}
-
-double
-Molecule::computeEndToEndDistance() const
-{
-  return this->computeEndToEndVector().norm();
-}
-
-Eigen::Vector3d
-Molecule::computeEndToEndVector() const
-{
-  if (this->getNrOfAtoms() < 2) {
-    return Eigen::Vector3d::Zero();
-  }
-
-  std::vector<Atom> endNodes = this->getChainEnds();
-
-  // we only compute an end-to-end distance if we have exactly two ends.
-  // this is clearly not optimal, but at least unambiguous
-  if (endNodes.size() == 2) {
-    // TODO: this is more intensive than needed
-    // check whether the compiler optimizes this or not
-    const Atom& atom1 = endNodes[0];
-    const Atom& atom2 = endNodes[1];
-    return atom1.vectorToUnwrapped(atom2, this->parent);
-  }
-
-  throw std::runtime_error(
-    "Cannot compute end-to-end vector for Molecule with " +
-    std::to_string(endNodes.size()) + " end(s) in molecule " + this->getKey() +
-    ".");
-}
-
-double
-Molecule::computeEndToEndDistanceWithDerivedImageFlags(
-  const int crossLinkerType) const
-{
-  return this->computeEndToEndVectorWithDerivedImageFlags(crossLinkerType)
-    .norm();
-}
-
-Eigen::Vector3d
-Molecule::computeEndToEndVectorWithDerivedImageFlags(
-  const int crossLinkerType) const
-{
-  const std::vector<igraph_integer_t> vertices =
-    this->getVerticesLinedUp(crossLinkerType, /*closeLoop=*/true);
-  if (vertices.empty() || vertices.size() == 1) {
-    return Eigen::Vector3d::Zero();
-  }
-
-  Eigen::VectorXd coordinates =
-    Eigen::VectorXd(static_cast<Eigen::Index>(vertices.size() * 3));
-  this->getAssumedVertexCoordinates(coordinates, this->parent, vertices);
-
-  Eigen::Vector3d distance =
-    coordinates.segment(static_cast<Eigen::Index>(3 * (vertices.size() - 1)),
-                        3) -
-    coordinates.segment(0, 3);
-  // For closed loops within the same periodic box, floating-point accumulation
-  // along the loop can leave ~1e-15 residual; clamp to exact zero so
-  // non-winding primary loops are excluded consistently.
-  if (vertices.front() == vertices.back() && distance.norm() < 1e-10) {
-    return Eigen::Vector3d::Zero();
-  }
-
-  return distance;
-}
-
-/**
- * @brief compute the weight of this molecule
- *
- * @return double the total weight
- */
-double
-Molecule::computeTotalMass() const
-{
-  const std::vector<int> presentTypes = this->getPropertyValues<int>("type");
-  const double totalWeight = std::accumulate(
-    presentTypes.begin(),
-    presentTypes.end(),
-    0.0,
-    [&massPerType = this->massPerType](const double val, const int type) {
-      const std::map<int, double>::const_iterator it = massPerType.find(type);
-      return val + (it != massPerType.end() ? it->second : 0.0);
-    });
-  return totalWeight;
-}
-
-long int
-Molecule::getAtomIdByIdx(const igraph_integer_t vertexId) const
-{
-  return static_cast<long int>(VAN(&this->getGraph(), "id", vertexId));
-};
-
-igraph_integer_t
-Molecule::getIdxByAtomId(const long int atomId) const
-{
-  if (!pylimer_tools::utils::map_has_key(this->atomIdToVertexIdx, atomId)) {
-    throw std::invalid_argument("Molecule cannot return vertex idx of this "
-                                "atom: an atom with this id (" +
-                                std::to_string(atomId) + ") does not exist");
-  }
-  return this->atomIdToVertexIdx.at(atomId);
-};
-
-bool
-Molecule::containsAtom(const Atom& atom) const
-{
-  if (!pylimer_tools::utils::map_has_key(this->atomIdToVertexIdx,
-                                         atom.getId())) {
-    return false;
-  }
-  return this->getAtomByVertexIdx(this->getIdxByAtomId(atom.getId())) == atom;
-}
-
-/**
- * @brief Get the nr of atoms in the molecule
- *
- * @return int
- */
 int
 Molecule::getLength() const
 {
-  return this->size;
-};
+  return static_cast<int>(this->vertices_.size());
+}
 
-/**
- * @brief Get the nr of atoms in the molecule
- *
- * @return int
- */
 int
 Molecule::getNrOfAtoms() const
 {
-  return this->size;
-  // return this->getNrOfVertices();
+  return static_cast<int>(this->vertices_.size());
 }
 
 int
 Molecule::getNrOfBonds() const
 {
-  return this->getNrOfEdges();
+  return static_cast<int>(this->edges_.size());
 }
 
-/**
- * @brief Get the type of the molecule
- *
- * @return MoleculeType
- */
 MoleculeType
 Molecule::getType() const
 {
-  return this->typeOfThisMolecule;
-};
+  return this->type_;
+}
 
 const Box&
 Molecule::getBox() const
 {
-  return this->parent;
+  if (this->state_ == nullptr) {
+    static const Box defaultBox;
+    return defaultBox;
+  }
+  return this->state_->box;
 }
-
-double
-Molecule::computeRadiusOfGyration() const
-{
-  double meanX = 0.0, meanY = 0.0, meanZ = 0.0;
-  // would be faster to just query the attributes.
-  // But the OOP interface is just too tempting
-  // as long as there are no external additional performance demands
-  std::vector<Atom> allAtoms = this->getAtoms();
-  if (allAtoms.empty()) {
-    return 0.0;
-  }
-  double multiplier = 1. / static_cast<double>(allAtoms.size());
-  double totalMass = 0.0;
-
-  if (this->massPerType.empty()) {
-    throw std::runtime_error(
-      "Cannot compute radius of gyration without masses.");
-  }
-
-  // TODO: might want to use the raw values, use std::accumulate or
-  // std::reduce
-#pragma omp parallel for reduction(                                            \
-    + : meanX, meanY, meanZ, totalMass) if (allAtoms.size() > 500)
-  for (const Atom& a : allAtoms) {
-    meanX += this->massPerType.at(a.getType()) * a.getUnwrappedX(this->parent);
-    // meanNx += a.getNX();
-    meanY += this->massPerType.at(a.getType()) * a.getUnwrappedY(this->parent);
-    // meanNy += a.getNY();
-    meanZ += this->massPerType.at(a.getType()) * a.getUnwrappedZ(this->parent);
-    // meanNz += a.getNZ();
-    totalMass += this->massPerType.at(a.getType());
-  }
-
-  Atom virtualCenterAtom = Atom(
-    0, 0, meanX * multiplier, meanY * multiplier, meanZ * multiplier, 0, 0, 0);
-
-  double correctingFactor = 1. / totalMass;
-
-  // reduce to the mean
-  auto innerReduction = [&virtualCenterAtom,
-                         correctingFactor,
-                         &massPerType = this->massPerType,
-                         box = this->parent](const double val,
-                                             const Atom a) -> double {
-    double dist = a.distanceToUnwrapped(virtualCenterAtom, box);
-    return val + (correctingFactor * massPerType.at(a.getType()) * dist * dist);
-  };
-  double Rg2 =
-    std::accumulate(allAtoms.begin(), allAtoms.end(), 0., innerReduction);
-
-  return Rg2;
-}
-
-double
-Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
-{
-  const std::vector<igraph_integer_t> vertices = this->getVerticesLinedUp();
-  if (vertices.size() == 0 || vertices.size() == 1) {
-    return 0.0;
-  }
-
-  if (this->massPerType.empty()) {
-    throw std::runtime_error(
-      "Cannot compute radius of gyration without masses.");
-  }
-
-  double multiplier = 1. / (static_cast<double>(vertices.size()));
-
-  // compute the mean position based on the
-  // image flags of the first atom
-  // Atom lastAtom = this->getAtomByVertexIdx(vertices[0]);
-  std::vector<int> atomTypes = this->getPropertyValues<int>("type", vertices);
-  Eigen::VectorXd assumedCoordinates =
-    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(vertices.size() * 3));
-  this->getAssumedVertexCoordinates<Eigen::VectorXd>(
-    assumedCoordinates, this->parent, vertices);
-  double totalMass = 0.0;
-  Eigen::Vector3d meanCoords = Eigen::Vector3d::Zero();
-  // find mean position
-  for (size_t i = 0; i < vertices.size(); ++i) {
-    double localMultiplier = multiplier * this->massPerType.at(atomTypes[i]);
-
-    totalMass += this->massPerType.at(atomTypes[i]);
-    meanCoords += localMultiplier * assumedCoordinates.segment(
-                                      static_cast<Eigen::Index>(3 * i), 3);
-  }
-
-  // use it to compute the r_g
-  double Rg2 = 0.0;
-
-  multiplier = 1. / totalMass;
-  for (size_t i = 0; i < vertices.size(); ++i) {
-    double localMultiplier = multiplier * this->massPerType.at(atomTypes[i]);
-    Eigen::Vector3d distanceFromMean =
-      assumedCoordinates.segment(static_cast<Eigen::Index>(3 * i), 3) -
-      meanCoords;
-    Rg2 += localMultiplier * distanceFromMean.squaredNorm();
-  }
-
-  return Rg2;
-};
 
 const std::string&
 Molecule::getKey() const
 {
-  if (!this->keyInitialized) {
-    std::vector<long int> ids;
-    ids.reserve(this->atomIdToVertexIdx.size());
-    for (const std::pair<const long int, long int>& entry :
-         this->atomIdToVertexIdx) {
-      ids.push_back(entry.first);
-    }
-    std::sort(ids.begin(), ids.end());
-    this->key.clear();
-    this->key.reserve(ids.size() * 8);
-    char buf[32];
-    for (size_t i = 0; i < ids.size(); ++i) {
-      if (i > 0) {
-        this->key.push_back('-');
+  if (!this->keyInitialized_) {
+    this->key_.clear();
+    if (!this->vertices_.empty()) {
+      const AtomTable& atoms = this->requireState().atoms;
+      std::vector<AtomId> ids;
+      ids.reserve(this->vertices_.size());
+      for (const VertexIdx gv : this->vertices_) {
+        ids.push_back(atoms.ids[gv]);
       }
-      const std::to_chars_result res =
-        std::to_chars(buf, buf + sizeof(buf), ids[i]);
-      this->key.append(buf, res.ptr);
+      std::sort(ids.begin(), ids.end());
+      this->key_.reserve(ids.size() * 8);
+      char buf[32];
+      for (size_t i = 0; i < ids.size(); ++i) {
+        if (i > 0) {
+          this->key_.push_back('-');
+        }
+        const std::to_chars_result res =
+          std::to_chars(buf, buf + sizeof(buf), ids[i]);
+        this->key_.append(buf, res.ptr);
+      }
     }
-    this->keyInitialized = true;
+    this->keyInitialized_ = true;
   }
-  return this->key;
+  return this->key_;
+}
+
+std::vector<int>
+Molecule::getAtomTypes() const
+{
+  if (this->vertices_.empty()) {
+    return {};
+  }
+  const AtomTable& atoms = this->requireState().atoms;
+  std::vector<int> result;
+  result.reserve(this->vertices_.size());
+  for (const VertexIdx gv : this->vertices_) {
+    result.push_back(static_cast<int>(atoms.types[gv]));
+  }
+  return result;
 }
 
 std::vector<Atom>
 Molecule::getAtoms() const
 {
+  if (this->vertices_.empty()) {
+    return {};
+  }
+  const AtomTable& atoms = this->requireState().atoms;
   std::vector<Atom> results;
-  const size_t nrOfAtoms = static_cast<size_t>(this->getNrOfAtoms());
-  results.reserve(nrOfAtoms);
-  for (size_t i = 0; i < nrOfAtoms; ++i) {
-    results.push_back(
-      this->getAtomByVertexIdx(static_cast<igraph_integer_t>(i)));
+  results.reserve(this->vertices_.size());
+  for (const VertexIdx gv : this->vertices_) {
+    results.push_back(atoms.getAtom(gv));
+  }
+  return results;
+}
+
+Atom
+Molecule::getAtomByVertexIdx(const VertexIdx localIdx) const
+{
+  this->validateLocalIndex(localIdx);
+  return this->requireState().atoms.getAtom(this->vertices_[localIdx]);
+}
+
+AtomId
+Molecule::getAtomIdByIdx(const VertexIdx localIdx) const
+{
+  this->validateLocalIndex(localIdx);
+  return this->requireState().atoms.ids[this->vertices_[localIdx]];
+}
+
+VertexIdx
+Molecule::getIdxByAtomId(const AtomId atomId) const
+{
+  if (this->state_ == nullptr) {
+    throw std::invalid_argument("Molecule cannot return vertex idx of this "
+                                "atom: an atom with this id (" +
+                                std::to_string(atomId) + ") does not exist");
+  }
+  const std::optional<VertexIdx> globalV =
+    this->state_->atoms.tryFindVertex(atomId);
+  if (!globalV.has_value()) {
+    throw std::invalid_argument("Molecule cannot return vertex idx of this "
+                                "atom: an atom with this id (" +
+                                std::to_string(atomId) + ") does not exist");
+  }
+  const VertexIdx localV = this->mapGlobalToLocal(*globalV);
+  if (localV == kInvalidVertexIdx) {
+    throw std::invalid_argument("Molecule cannot return vertex idx of this "
+                                "atom: an atom with this id (" +
+                                std::to_string(atomId) +
+                                ") does not exist in this molecule");
+  }
+  return localV;
+}
+
+bool
+Molecule::containsAtom(const Atom& atom) const
+{
+  if (this->state_ == nullptr) {
+    return false;
+  }
+  const std::optional<VertexIdx> globalV =
+    this->state_->atoms.tryFindVertex(atom.getId());
+  if (!globalV.has_value()) {
+    return false;
+  }
+  if (this->mapGlobalToLocal(*globalV) == kInvalidVertexIdx) {
+    return false;
+  }
+  return this->state_->atoms.getAtom(*globalV) == atom;
+}
+
+std::vector<Atom>
+Molecule::getAtomsOfType(const int atomType) const
+{
+  if (this->vertices_.empty()) {
+    return {};
+  }
+  const AtomTable& atoms = this->requireState().atoms;
+  std::vector<Atom> results;
+  for (const VertexIdx gv : this->vertices_) {
+    if (static_cast<int>(atoms.types[gv]) == atomType) {
+      results.push_back(atoms.getAtom(gv));
+    }
+  }
+  return results;
+}
+
+std::vector<Atom>
+Molecule::getAtomsOfDegree(const int degree) const
+{
+  if (this->vertices_.empty() || degree < 0) {
+    return {};
+  }
+  const UniverseState& st = this->requireState();
+  const BondGraph& g = st.graph;
+  std::vector<int> localDegrees(this->vertices_.size(), 0);
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx gu = g.edgeFrom[ge];
+    const VertexIdx gv = g.edgeTo[ge];
+    if (gu == gv) {
+      continue;
+    }
+    const VertexIdx lu = this->mapGlobalToLocal(gu);
+    const VertexIdx lv = this->mapGlobalToLocal(gv);
+    if (lu != kInvalidVertexIdx) {
+      ++localDegrees[lu];
+    }
+    if (lv != kInvalidVertexIdx) {
+      ++localDegrees[lv];
+    }
   }
 
+  std::vector<Atom> results;
+  for (size_t i = 0; i < this->vertices_.size(); ++i) {
+    if (localDegrees[i] == degree) {
+      results.push_back(st.atoms.getAtom(this->vertices_[i]));
+    }
+  }
   return results;
-};
+}
 
-/**
- * @brief Get the atoms at the end of each chain, and/or, in case of a primary
- * loop, two times the crosslink.
- *
- * This method does not handle branched structures.
- *
- * @param crossLinkerType
- * @return std::vector<Atom, Atom>
- */
+std::vector<VertexIdx>
+Molecule::getVertexIdxsConnectedTo(const VertexIdx localIdx) const
+{
+  this->validateLocalIndex(localIdx);
+  if (this->edges_.empty()) {
+    return {};
+  }
+  const BondGraph& g = this->requireState().graph;
+  const VertexIdx targetGlobal = this->vertices_[localIdx];
+  std::vector<VertexIdx> results;
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx gu = g.edgeFrom[ge];
+    const VertexIdx gv = g.edgeTo[ge];
+    if (gu == targetGlobal && gv == targetGlobal) {
+      results.push_back(localIdx);
+    } else if (gu == targetGlobal) {
+      const VertexIdx lv = this->mapGlobalToLocal(gv);
+      if (lv != kInvalidVertexIdx) {
+        results.push_back(lv);
+      }
+    } else if (gv == targetGlobal) {
+      const VertexIdx lu = this->mapGlobalToLocal(gu);
+      if (lu != kInvalidVertexIdx) {
+        results.push_back(lu);
+      }
+    }
+  }
+  return results;
+}
+
+std::vector<Atom>
+Molecule::getAtomsConnectedTo(const AtomId atomId) const
+{
+  const VertexIdx localIdx = this->getIdxByAtomId(atomId);
+  const std::vector<VertexIdx> neighbors =
+    this->getVertexIdxsConnectedTo(localIdx);
+  std::vector<Atom> results;
+  results.reserve(neighbors.size());
+  for (const VertexIdx nbLocal : neighbors) {
+    results.push_back(this->getAtomByVertexIdx(nbLocal));
+  }
+  return results;
+}
+
+std::vector<Atom>
+Molecule::getConnectedAtoms(const Atom& atom) const
+{
+  return this->getAtomsConnectedTo(atom.getId());
+}
+
+EdgeList
+Molecule::getEdges() const
+{
+  EdgeList result;
+  if (this->edges_.empty()) {
+    return result;
+  }
+  const BondGraph& g = this->requireState().graph;
+  const bool hasTypes = g.hasEdgeTypes();
+  result.from.reserve(this->edges_.size());
+  result.to.reserve(this->edges_.size());
+  result.type.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
+    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
+      throw std::runtime_error(
+        "Molecule edge references vertex outside molecule.");
+    }
+    result.from.push_back(lu);
+    result.to.push_back(lv);
+    result.type.push_back(hasTypes ? g.edgeTypes[ge] : -1);
+  }
+  return result;
+}
+
+BondList
+Molecule::getBonds() const
+{
+  BondList result;
+  if (this->edges_.empty()) {
+    return result;
+  }
+  const UniverseState& st = this->requireState();
+  const BondGraph& g = st.graph;
+  const AtomTable& atoms = st.atoms;
+  const bool hasTypes = g.hasEdgeTypes();
+  result.from.reserve(this->edges_.size());
+  result.to.reserve(this->edges_.size());
+  result.type.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    result.from.push_back(atoms.ids[g.edgeFrom[ge]]);
+    result.to.push_back(atoms.ids[g.edgeTo[ge]]);
+    result.type.push_back(hasTypes ? g.edgeTypes[ge] : -1);
+  }
+  return result;
+}
+
+std::vector<EdgeIdx>
+Molecule::getIncidentEdgeIds(const VertexIdx localIdx) const
+{
+  this->validateLocalIndex(localIdx);
+  if (this->edges_.empty()) {
+    return {};
+  }
+  const BondGraph& g = this->requireState().graph;
+  const VertexIdx targetGlobal = this->vertices_[localIdx];
+  std::vector<EdgeIdx> results;
+  for (size_t le = 0; le < this->edges_.size(); ++le) {
+    const EdgeIdx ge = this->edges_[le];
+    if (g.edgeFrom[ge] == targetGlobal || g.edgeTo[ge] == targetGlobal) {
+      results.push_back(static_cast<EdgeIdx>(le));
+    }
+  }
+  return results;
+}
+
+std::vector<EdgeIdx>
+Molecule::getEdgeIdsFromTo(const VertexIdx localA, const VertexIdx localB) const
+{
+  this->validateLocalIndex(localA);
+  this->validateLocalIndex(localB);
+  if (this->edges_.empty()) {
+    return {};
+  }
+  const BondGraph& g = this->requireState().graph;
+  const VertexIdx globalA = this->vertices_[localA];
+  const VertexIdx globalB = this->vertices_[localB];
+  std::vector<EdgeIdx> results;
+  for (size_t le = 0; le < this->edges_.size(); ++le) {
+    const EdgeIdx ge = this->edges_[le];
+    const VertexIdx gu = g.edgeFrom[ge];
+    const VertexIdx gv = g.edgeTo[ge];
+    if ((gu == globalA && gv == globalB) || (gu == globalB && gv == globalA)) {
+      results.push_back(static_cast<EdgeIdx>(le));
+    }
+  }
+  return results;
+}
+
+int
+Molecule::getPathLength(const VertexIdx localFrom,
+                        const VertexIdx localTo,
+                        const int maxLength) const
+{
+  this->validateLocalIndex(localFrom);
+  this->validateLocalIndex(localTo);
+  if (localFrom == localTo || maxLength == 0) {
+    return 0;
+  }
+  if (this->edges_.empty()) {
+    return 0;
+  }
+
+  const size_t nV = this->vertices_.size();
+  const BondGraph& g = this->requireState().graph;
+
+  std::vector<uint32_t> offsets(nV + 1, 0);
+  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
+  localEdges.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
+    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx || lu == lv) {
+      continue;
+    }
+    localEdges.emplace_back(lu, lv);
+    ++offsets[static_cast<size_t>(lu) + 1];
+    ++offsets[static_cast<size_t>(lv) + 1];
+  }
+
+  for (size_t i = 0; i < nV; ++i) {
+    offsets[i + 1] += offsets[i];
+  }
+
+  std::vector<VertexIdx> neighbors(offsets[nV]);
+  std::vector<uint32_t> writePos = offsets;
+  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
+    neighbors[writePos[edge.first]++] = edge.second;
+    neighbors[writePos[edge.second]++] = edge.first;
+  }
+
+  std::vector<uint8_t> visited(nV, 0);
+  std::vector<VertexIdx> frontier = { localFrom };
+  visited[localFrom] = 1;
+
+  int depth = 0;
+  while (!frontier.empty()) {
+    if (maxLength >= 0 && depth >= maxLength) {
+      return 0;
+    }
+    ++depth;
+    std::vector<VertexIdx> nextFrontier;
+    for (const VertexIdx curr : frontier) {
+      const uint32_t start = offsets[curr];
+      const uint32_t end = offsets[curr + 1];
+      for (uint32_t i = start; i < end; ++i) {
+        const VertexIdx nb = neighbors[i];
+        if (nb == localTo) {
+          return depth;
+        }
+        if (visited[nb] == 0) {
+          visited[nb] = 1;
+          nextFrontier.push_back(nb);
+        }
+      }
+    }
+    frontier = std::move(nextFrontier);
+  }
+
+  return 0;
+}
+
 std::vector<Atom>
 Molecule::getChainEnds(const int crossLinkerType,
                        const bool closePrimaryLoop) const
@@ -505,26 +650,19 @@ Molecule::getChainEnds(const int crossLinkerType,
   if (this->getNrOfAtoms() == 1) {
     if (this->getNrOfBonds() > 0 && closePrimaryLoop) {
       return { this->getAtomByVertexIdx(0), this->getAtomByVertexIdx(0) };
-    } else {
-      return { this->getAtomByVertexIdx(0) };
     }
+    return { this->getAtomByVertexIdx(0) };
   }
-  std::vector<pylimer_tools::entities::Atom> endsOfChain =
-    this->getAtomsOfDegree(1);
 
-  if (this->getType() == MoleculeType::PRIMARY_LOOP ||
-      ((endsOfChain.size() == 1 || endsOfChain.size() == 0) &&
-       this->getType() == MoleculeType::UNDEFINED)) {
-    std::vector<pylimer_tools::entities::Atom> crossLinks =
-      this->getAtomsOfType(crossLinkerType);
+  std::vector<Atom> endsOfChain = this->getAtomsOfDegree(1);
+
+  if (this->type_ == MoleculeType::PRIMARY_LOOP ||
+      ((endsOfChain.size() == 1 || endsOfChain.empty()) &&
+       this->type_ == MoleculeType::UNDEFINED)) {
+    const std::vector<Atom> crossLinks = this->getAtomsOfType(crossLinkerType);
     if (crossLinks.empty()) {
-      // can happen e.g. in "free" primary loops.
-      // we could alternatively select a random atom,
-      // e.g. the one with the lowest id
       return {};
     }
-    // otherwise, primary loop,
-    // but with crosslink, which will be the start of the loop.
     RUNTIME_EXP_IFN(crossLinks.size() == 1 ||
                       (crossLinks.size() == 2 &&
                        crossLinks[0].getId() == crossLinks[1].getId()),
@@ -535,9 +673,10 @@ Molecule::getChainEnds(const int crossLinkerType,
              ? std::vector<Atom>({ crossLinks[0], crossLinks[0] })
              : std::vector<Atom>({ crossLinks[0] });
   }
+
   RUNTIME_EXP_IFN(endsOfChain.size() == 2,
                   "Expected to find the two ends of the chain of type " +
-                    std::to_string(this->getType()) +
+                    std::to_string(static_cast<int>(this->type_)) +
                     " as atoms of degree 1, but found " +
                     std::to_string(endsOfChain.size()) +
                     " atoms with degree 1 in molecule " + this->getKey() + ".");
@@ -547,189 +686,89 @@ Molecule::getChainEnds(const int crossLinkerType,
   return { endsOfChain[0], endsOfChain[1] };
 }
 
-/**
- * @brief Get the overall offset in terms of boxes (for PBC)
- *
- * The offset is computed as if computing the vector of the first to the last
- * atom (coords of last minus coords of first).
- *
- * NOTE: even for primary loops, it is possible that this is not equal to
- * zero.
- * @param crossLinkerType
- * @param closeLoop
- * @return Eigen::Vector3d
- */
-Eigen::Vector3d
-Molecule::getOverallBondSum(const int crossLinkerType,
-                            const bool closeLoop) const
-{
-  std::vector<igraph_integer_t> alignedVertices =
-    this->getVerticesLinedUp(crossLinkerType, closeLoop);
-  Eigen::VectorXd alignedCoordinates = Eigen::VectorXd::Zero(
-    static_cast<Eigen::Index>(3 * alignedVertices.size()));
-  this->getAssumedVertexCoordinates(
-    alignedCoordinates, this->parent, alignedVertices);
-  Eigen::Vector3d result = Eigen::Vector3d::Zero();
-  for (Eigen::Index i = 1;
-       i < static_cast<Eigen::Index>(alignedVertices.size());
-       ++i) {
-    Eigen::Vector3d distance = alignedCoordinates.segment(i * 3, 3) -
-                               alignedCoordinates.segment((i - 1) * 3, 3);
-    this->parent.handlePBC(distance);
-    result += distance;
-  }
-  return result;
-};
-
-/**
- * @brief Get the overall offset in terms of boxes (for PBC)
- *
- * The offset is computed as if computing the vector of the first to the last
- * atom (coords of last minus coords of first).
- *
- * NOTE: even for primary loops, it is possible that this is not equal to
- * zero.
- * @param atomIdFrom
- * @param atomIdTo
- * @param crossLinkerType
- * @param requireOrder
- * @return Eigen::Vector3d
- */
-Eigen::Vector3d
-Molecule::getOverallBondSumFromTo(const size_t atomIdFrom,
-                                  const size_t atomIdTo,
-                                  const int crossLinkerType,
-                                  const bool requireOrder) const
-{
-  igraph_integer_t vertexIdFrom =
-    this->atomIdToVertexIdx.at(static_cast<long int>(atomIdFrom));
-  igraph_integer_t vertexIdTo =
-    this->atomIdToVertexIdx.at(static_cast<long int>(atomIdTo));
-  std::vector<igraph_integer_t> alignedVertices =
-    this->getVerticesLinedUp(crossLinkerType, true);
-
-  if (vertexIdFrom == vertexIdTo && alignedVertices.size() == 1) {
-    return Eigen::Vector3d::Zero();
-  }
-
-  Eigen::VectorXd alignedCoordinates = Eigen::VectorXd::Zero(
-    static_cast<Eigen::Index>(3 * alignedVertices.size()));
-  this->getAssumedVertexCoordinates(
-    alignedCoordinates, this->parent, alignedVertices);
-  Eigen::Vector3d result = Eigen::Vector3d::Zero();
-  bool recording = false;
-  for (size_t i = 0; i < alignedVertices.size(); ++i) {
-    if (recording) {
-      Eigen::Vector3d distance =
-        alignedCoordinates.segment(static_cast<Eigen::Index>(i * 3), 3) -
-        alignedCoordinates.segment(static_cast<Eigen::Index>((i - 1) * 3), 3);
-      this->parent.handlePBC(distance);
-      result += distance;
-
-      if ((alignedVertices[i] == vertexIdFrom && !requireOrder) ||
-          alignedVertices[i] == vertexIdTo) {
-        return result * (alignedVertices[i] == vertexIdFrom ? -1. : 1.);
-      }
-    }
-
-    if (alignedVertices[i] == vertexIdFrom ||
-        (alignedVertices[i] == vertexIdTo && !requireOrder)) {
-      recording = true;
-    }
-  }
-  SHOULD_NOT_REACH_HERE(
-    "Did not find both vertices (" + std::to_string(vertexIdFrom) + " and " +
-    std::to_string(vertexIdTo) +
-    ") to compute overall bond sum for in molecule " +
-    pylimer_tools::utils::join(
-      alignedVertices.begin(), alignedVertices.end(), std::string(", ")) +
-    "." + (requireOrder ? " Order of atoms is required." : ""));
-};
-
-size_t
-Molecule::getNrOfBondsFromTo(const size_t atomIdFrom,
-                             const size_t atomIdTo,
-                             const int crossLinkerType,
-                             const bool requireOrder) const
-{
-  std::vector<igraph_integer_t> alignedVertices =
-    this->getVerticesLinedUp(crossLinkerType, true);
-  const igraph_integer_t vertexIdFrom =
-    this->atomIdToVertexIdx.at(static_cast<long int>(atomIdFrom));
-  const igraph_integer_t vertexIdTo =
-    this->atomIdToVertexIdx.at(static_cast<long int>(atomIdTo));
-  bool recording = false;
-  size_t result = 0;
-  for (igraph_integer_t alignedVertex : alignedVertices) {
-    if (recording) {
-      result += 1;
-
-      if ((alignedVertex == vertexIdFrom && !requireOrder) ||
-          alignedVertex == vertexIdTo) {
-        return result;
-      }
-    }
-
-    if (alignedVertex == static_cast<igraph_integer_t>(vertexIdFrom) ||
-        (alignedVertex == static_cast<igraph_integer_t>(vertexIdTo) &&
-         !requireOrder)) {
-      recording = true;
-    }
-  }
-  SHOULD_NOT_REACH_HERE(
-    "Did not find both vertices (" + std::to_string(vertexIdFrom) + " and " +
-    std::to_string(vertexIdTo) + ") to count bonds between in molecule " +
-    pylimer_tools::utils::join(
-      alignedVertices.begin(), alignedVertices.end(), std::string(", ")) +
-    "." + (requireOrder ? " Order of atoms is required." : ""));
-}
-
-/**
- * @brief Get the ids of the vertices in order of the chain, starting from one
- * end to the other
- *
- * @param crossLinkerType
- * @param closeLoop
- * @return std::vector<long int>
- */
-std::vector<igraph_integer_t>
+std::vector<VertexIdx>
 Molecule::getVerticesLinedUp(const int crossLinkerType,
                              const bool closeLoop) const
 {
-  std::vector<igraph_integer_t> results;
-  const size_t nrOfAtoms = static_cast<size_t>(this->getNrOfAtoms());
-  results.reserve(nrOfAtoms);
-
+  std::vector<VertexIdx> results;
+  const size_t nrOfAtoms = this->vertices_.size();
+  if (nrOfAtoms == 0) {
+    return results;
+  }
   if (nrOfAtoms == 1) {
     results.push_back(0);
     return results;
   }
-  if (nrOfAtoms == 0) {
+
+  if (this->isOrdered_ &&
+      (!this->closesLoop_ || this->type_ != MoleculeType::PRIMARY_LOOP ||
+       crossLinkerType == this->orderedForCrosslinkerType_)) {
+    results.reserve(nrOfAtoms + (closeLoop && this->closesLoop_ ? 1 : 0));
+    for (size_t i = 0; i < nrOfAtoms; ++i) {
+      results.push_back(static_cast<VertexIdx>(i));
+    }
+    if (closeLoop && this->closesLoop_) {
+      results.push_back(0);
+    }
     return results;
   }
 
-  std::vector<Atom> chainEnds = this->getChainEnds(crossLinkerType);
-  long int vertexIdToStartWith = 0;
-  // chainEnds may be empty e.g. for "free" primary loops
+  results.reserve(nrOfAtoms);
+  const std::vector<Atom> chainEnds = this->getChainEnds(crossLinkerType);
+  VertexIdx vertexIdToStartWith = 0;
   if (!chainEnds.empty()) {
     vertexIdToStartWith = this->getIdxByAtomId(chainEnds[0].getId());
   }
 
-  std::vector<igraph_integer_t> connections =
-    this->getVertexIdxsConnectedTo(vertexIdToStartWith);
+  const BondGraph& g = this->requireState().graph;
+  std::vector<uint32_t> offsets(nrOfAtoms + 1, 0);
+  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
+  localEdges.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
+    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
+      continue;
+    }
+    localEdges.emplace_back(lu, lv);
+    ++offsets[static_cast<size_t>(lu) + 1];
+    if (lu != lv) {
+      ++offsets[static_cast<size_t>(lv) + 1];
+    }
+  }
+  for (size_t i = 0; i < nrOfAtoms; ++i) {
+    offsets[i + 1] += offsets[i];
+  }
+
+  std::vector<VertexIdx> neighbors(offsets[nrOfAtoms]);
+  std::vector<uint32_t> writePos = offsets;
+  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
+    neighbors[writePos[edge.first]++] = edge.second;
+    if (edge.first != edge.second) {
+      neighbors[writePos[edge.second]++] = edge.first;
+    }
+  }
+
+  auto getNeighbors =
+    [&offsets, &neighbors](const VertexIdx v) -> std::span<const VertexIdx> {
+    const uint32_t start = offsets[v];
+    const uint32_t end = offsets[static_cast<size_t>(v) + 1];
+    return std::span<const VertexIdx>(neighbors.data() + start, end - start);
+  };
+
+  const std::span<const VertexIdx> connections =
+    getNeighbors(vertexIdToStartWith);
   results.push_back(vertexIdToStartWith);
   bool loopFound = false;
-  for (long int connection : connections) {
-    long int currentCenter = connection;
+  for (const VertexIdx connection : connections) {
+    VertexIdx currentCenter = connection;
     results.push_back(currentCenter);
-    long int lastCenter = vertexIdToStartWith;
-    std::vector<igraph_integer_t> subConnections =
-      this->getVertexIdxsConnectedTo(currentCenter);
-    while (subConnections.size() > 0) {
+    VertexIdx lastCenter = vertexIdToStartWith;
+    std::span<const VertexIdx> subConnections = getNeighbors(currentCenter);
+    while (!subConnections.empty()) {
       if (subConnections.size() == 1) {
         break;
       }
-      // we assume a functionality of 2 for ordinary strands
       RUNTIME_EXP_IFN(
         subConnections.size() == 2,
         "Failed to align all atoms on one strand, as a functionality of " +
@@ -745,19 +784,19 @@ Molecule::getVerticesLinedUp(const int crossLinkerType,
       lastCenter = currentCenter;
       currentCenter = subConnections[subConnectionDirection];
       results.push_back(currentCenter);
-      subConnections = this->getVertexIdxsConnectedTo(currentCenter);
+      subConnections = getNeighbors(currentCenter);
     }
     if (loopFound) {
-      assert(this->getType() == MoleculeType::UNDEFINED ||
-             this->getType() == MoleculeType::PRIMARY_LOOP);
+      assert(this->type_ == MoleculeType::UNDEFINED ||
+             this->type_ == MoleculeType::PRIMARY_LOOP);
       break;
     }
   }
 
-  RUNTIME_EXP_IFN(static_cast<int>(results.size()) == this->getNrOfAtoms(),
+  RUNTIME_EXP_IFN(results.size() == nrOfAtoms,
                   "Failed to align all atoms on one strand: Lined up " +
                     std::to_string(results.size()) + " instead of " +
-                    std::to_string(this->getNrOfAtoms()) + " atoms.");
+                    std::to_string(nrOfAtoms) + " atoms.");
 
   if (closeLoop && loopFound) {
     results.push_back(results[0]);
@@ -771,31 +810,457 @@ Molecule::getAtomsLinedUp(const int crossLinkerType,
                           const bool assumedCoordinates,
                           const bool closeLoop) const
 {
-  std::vector<igraph_integer_t> vertices =
+  const std::vector<VertexIdx> vertices =
     this->getVerticesLinedUp(crossLinkerType, closeLoop);
   if (!assumedCoordinates) {
-    return this->verticesToAtoms(vertices);
-  } else {
-    std::vector<pylimer_tools::entities::Atom> results;
+    std::vector<Atom> results;
     results.reserve(vertices.size());
-    std::vector<double> coordinates =
-      pylimer_tools::utils::initializeWithValue(vertices.size() * 3, 0.0);
-    this->getAssumedVertexCoordinates<std::vector<double>>(
-      coordinates, this->parent, vertices);
-    for (size_t i = 0; i < vertices.size(); ++i) {
-      long int vertex = vertices[i];
-      results.push_back(pylimer_tools::entities::Atom(
-        this->getAtomIdByIdx(vertex),
-        this->getPropertyValue<int>("type", vertex),
-        coordinates[3 * i],
-        coordinates[3 * i + 1],
-        coordinates[3 * i + 2],
-        0,
-        0,
-        0));
+    for (const VertexIdx localIdx : vertices) {
+      results.push_back(this->getAtomByVertexIdx(localIdx));
     }
     return results;
   }
-};
+
+  const AtomTable& atoms = this->requireState().atoms;
+  const Eigen::VectorXd coordinates =
+    this->getAssumedVertexCoordinates(this->getBox(), vertices);
+  std::vector<Atom> results;
+  results.reserve(vertices.size());
+  for (size_t i = 0; i < vertices.size(); ++i) {
+    const VertexIdx gv = this->vertices_[vertices[i]];
+    const Eigen::Index base = static_cast<Eigen::Index>(i) * 3;
+    results.emplace_back(atoms.ids[gv],
+                         static_cast<int>(atoms.types[gv]),
+                         coordinates[base],
+                         coordinates[base + 1],
+                         coordinates[base + 2],
+                         0,
+                         0,
+                         0);
+  }
+  return results;
+}
+
+Eigen::VectorXd
+Molecule::getAssumedVertexCoordinates(const Box& box) const
+{
+  const size_t nV = this->vertices_.size();
+  if (nV == 0) {
+    return Eigen::VectorXd(0);
+  }
+
+  const UniverseState& st = this->requireState();
+  const AtomTable& atoms = st.atoms;
+  const BondGraph& g = st.graph;
+
+  std::vector<uint32_t> offsets(nV + 1, 0);
+  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
+  localEdges.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
+    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx || lu == lv) {
+      continue;
+    }
+    localEdges.emplace_back(lu, lv);
+    ++offsets[static_cast<size_t>(lu) + 1];
+    ++offsets[static_cast<size_t>(lv) + 1];
+  }
+  for (size_t i = 0; i < nV; ++i) {
+    offsets[i + 1] += offsets[i];
+  }
+
+  std::vector<VertexIdx> neighbors(offsets[nV]);
+  std::vector<uint32_t> writePos = offsets;
+  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
+    neighbors[writePos[edge.first]++] = edge.second;
+    neighbors[writePos[edge.second]++] = edge.first;
+  }
+
+  Eigen::VectorXd result(static_cast<Eigen::Index>(nV * 3));
+  std::vector<uint8_t> visited(nV, 0);
+  std::vector<VertexIdx> queue;
+  queue.reserve(nV);
+
+  for (size_t root = 0; root < nV; ++root) {
+    if (visited[root] != 0) {
+      continue;
+    }
+    visited[root] = 1;
+    Eigen::Vector3d rootPos = atoms.position(this->vertices_[root]);
+    box.handlePBC(rootPos);
+    result.segment<3>(static_cast<Eigen::Index>(root) * 3) = rootPos;
+
+    queue.clear();
+    queue.push_back(static_cast<VertexIdx>(root));
+    size_t head = 0;
+    while (head < queue.size()) {
+      const VertexIdx curr = queue[head++];
+      const Eigen::Vector3d parentPos =
+        result.segment<3>(static_cast<Eigen::Index>(curr) * 3);
+      const Eigen::Vector3d parentWrapped =
+        atoms.position(this->vertices_[curr]);
+
+      const uint32_t start = offsets[curr];
+      const uint32_t end = offsets[curr + 1];
+      for (uint32_t i = start; i < end; ++i) {
+        const VertexIdx nb = neighbors[i];
+        if (visited[nb] == 0) {
+          visited[nb] = 1;
+          Eigen::Vector3d diff =
+            atoms.position(this->vertices_[nb]) - parentWrapped;
+          box.handlePBC(diff);
+          result.segment<3>(static_cast<Eigen::Index>(nb) * 3) =
+            parentPos + diff;
+          queue.push_back(nb);
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+Eigen::VectorXd
+Molecule::getAssumedVertexCoordinates(
+  const Box& box,
+  const std::span<const VertexIdx> localVertices) const
+{
+  if (localVertices.empty()) {
+    return Eigen::VectorXd(0);
+  }
+  const UniverseState& st = this->requireState();
+  std::vector<VertexIdx> globalVertices;
+  globalVertices.reserve(localVertices.size());
+  for (const VertexIdx lv : localVertices) {
+    this->validateLocalIndex(lv);
+    globalVertices.push_back(this->vertices_[lv]);
+  }
+  return st.graph.computeAssumedCoordinatesForOrderedVertices(
+    st.atoms.coords, box, globalVertices);
+}
+
+double
+Molecule::computeTotalMass() const
+{
+  if (this->vertices_.empty()) {
+    return 0.0;
+  }
+  const UniverseState& st = this->requireState();
+  double totalWeight = 0.0;
+  for (const VertexIdx gv : this->vertices_) {
+    const int type = static_cast<int>(st.atoms.types[gv]);
+    const std::map<int, double>::const_iterator it = st.massPerType.find(type);
+    if (it != st.massPerType.end()) {
+      totalWeight += it->second;
+    }
+  }
+  return totalWeight;
+}
+
+std::vector<double>
+Molecule::computeBondLengths() const
+{
+  std::vector<double> lengths;
+  lengths.reserve(this->edges_.size());
+  if (this->edges_.empty()) {
+    return lengths;
+  }
+  const UniverseState& st = this->requireState();
+  const AtomTable& atoms = st.atoms;
+  const BondGraph& g = st.graph;
+  const Box& box = st.box;
+  for (const EdgeIdx ge : this->edges_) {
+    Eigen::Vector3d distance =
+      atoms.position(g.edgeTo[ge]) - atoms.position(g.edgeFrom[ge]);
+    box.handlePBC(distance);
+    lengths.push_back(distance.norm());
+  }
+  return lengths;
+}
+
+double
+Molecule::computeTotalLength() const
+{
+  const std::vector<double> bondLens = this->computeBondLengths();
+  return std::accumulate(bondLens.begin(), bondLens.end(), 0.0);
+}
+
+Eigen::Vector3d
+Molecule::computeEndToEndVector() const
+{
+  if (this->getNrOfAtoms() < 2) {
+    return Eigen::Vector3d::Zero();
+  }
+
+  const std::vector<Atom> endNodes = this->getChainEnds();
+  if (endNodes.size() == 2) {
+    return endNodes[0].vectorToUnwrapped(endNodes[1], this->getBox());
+  }
+
+  throw std::runtime_error(
+    "Cannot compute end-to-end vector for Molecule with " +
+    std::to_string(endNodes.size()) + " end(s) in molecule " + this->getKey() +
+    ".");
+}
+
+double
+Molecule::computeEndToEndDistance() const
+{
+  return this->computeEndToEndVector().norm();
+}
+
+Eigen::Vector3d
+Molecule::computeEndToEndVectorWithDerivedImageFlags(
+  const int crossLinkerType) const
+{
+  const std::vector<VertexIdx> vertices =
+    this->getVerticesLinedUp(crossLinkerType, /*closeLoop=*/true);
+  if (vertices.size() <= 1) {
+    return Eigen::Vector3d::Zero();
+  }
+
+  const Eigen::VectorXd coordinates =
+    this->getAssumedVertexCoordinates(this->getBox(), vertices);
+
+  const Eigen::Vector3d distance =
+    coordinates.segment<3>(
+      static_cast<Eigen::Index>(3 * (vertices.size() - 1))) -
+    coordinates.segment<3>(0);
+  if (vertices.front() == vertices.back() && distance.norm() < 1e-10) {
+    return Eigen::Vector3d::Zero();
+  }
+
+  return distance;
+}
+
+double
+Molecule::computeEndToEndDistanceWithDerivedImageFlags(
+  const int crossLinkerType) const
+{
+  return this->computeEndToEndVectorWithDerivedImageFlags(crossLinkerType)
+    .norm();
+}
+
+double
+Molecule::computeRadiusOfGyration() const
+{
+  const size_t nAtoms = this->vertices_.size();
+  if (nAtoms == 0) {
+    return 0.0;
+  }
+
+  const UniverseState& st = this->requireState();
+  if (st.massPerType.empty()) {
+    throw std::runtime_error(
+      "Cannot compute radius of gyration without masses.");
+  }
+
+  const AtomTable& atoms = st.atoms;
+  const Box& box = st.box;
+
+  double sumX = 0.0;
+  double sumY = 0.0;
+  double sumZ = 0.0;
+  double totalMass = 0.0;
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(                                            \
+    + : sumX, sumY, sumZ, totalMass) if (nAtoms > 500)
+#endif
+  for (size_t i = 0; i < nAtoms; ++i) {
+    const VertexIdx gv = this->vertices_[i];
+    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const Eigen::Vector3d pos = atoms.unwrappedPosition(gv, box);
+    sumX += mass * pos[0];
+    sumY += mass * pos[1];
+    sumZ += mass * pos[2];
+    totalMass += mass;
+  }
+
+  if (totalMass <= 0.0) {
+    throw std::runtime_error(
+      "Cannot compute radius of gyration with non-positive total mass.");
+  }
+
+  const Eigen::Vector3d centerOfMass(
+    sumX / totalMass, sumY / totalMass, sumZ / totalMass);
+  const double invTotalMass = 1.0 / totalMass;
+
+  double rg2 = 0.0;
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(+ : rg2) if (nAtoms > 500)
+#endif
+  for (size_t i = 0; i < nAtoms; ++i) {
+    const VertexIdx gv = this->vertices_[i];
+    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const Eigen::Vector3d diff =
+      atoms.unwrappedPosition(gv, box) - centerOfMass;
+    rg2 += invTotalMass * mass * diff.squaredNorm();
+  }
+
+  return rg2;
+}
+
+double
+Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
+{
+  const std::vector<VertexIdx> vertices = this->getVerticesLinedUp();
+  if (vertices.size() <= 1) {
+    return 0.0;
+  }
+
+  const UniverseState& st = this->requireState();
+  if (st.massPerType.empty()) {
+    throw std::runtime_error(
+      "Cannot compute radius of gyration without masses.");
+  }
+
+  const AtomTable& atoms = st.atoms;
+  const Eigen::VectorXd assumedCoordinates =
+    this->getAssumedVertexCoordinates(st.box, vertices);
+
+  double totalMass = 0.0;
+  Eigen::Vector3d weightedCoordSum = Eigen::Vector3d::Zero();
+  for (size_t i = 0; i < vertices.size(); ++i) {
+    const VertexIdx gv = this->vertices_[vertices[i]];
+    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    totalMass += mass;
+    weightedCoordSum +=
+      mass * assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i));
+  }
+
+  if (totalMass <= 0.0) {
+    throw std::runtime_error(
+      "Cannot compute radius of gyration with non-positive total mass.");
+  }
+
+  const Eigen::Vector3d centerOfMass = weightedCoordSum / totalMass;
+  const double invTotalMass = 1.0 / totalMass;
+
+  double rg2 = 0.0;
+  for (size_t i = 0; i < vertices.size(); ++i) {
+    const VertexIdx gv = this->vertices_[vertices[i]];
+    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const Eigen::Vector3d diff =
+      assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i)) -
+      centerOfMass;
+    rg2 += invTotalMass * mass * diff.squaredNorm();
+  }
+
+  return rg2;
+}
+
+Eigen::Vector3d
+Molecule::getOverallBondSum(const int crossLinkerType,
+                            const bool closeLoop) const
+{
+  const std::vector<VertexIdx> alignedVertices =
+    this->getVerticesLinedUp(crossLinkerType, closeLoop);
+  if (alignedVertices.size() <= 1) {
+    return Eigen::Vector3d::Zero();
+  }
+  const Box& box = this->getBox();
+  const Eigen::VectorXd alignedCoordinates =
+    this->getAssumedVertexCoordinates(box, alignedVertices);
+  Eigen::Vector3d result = Eigen::Vector3d::Zero();
+  for (Eigen::Index i = 1;
+       i < static_cast<Eigen::Index>(alignedVertices.size());
+       ++i) {
+    Eigen::Vector3d distance = alignedCoordinates.segment<3>(i * 3) -
+                               alignedCoordinates.segment<3>((i - 1) * 3);
+    box.handlePBC(distance);
+    result += distance;
+  }
+  return result;
+}
+
+Eigen::Vector3d
+Molecule::getOverallBondSumFromTo(const AtomId atomIdFrom,
+                                  const AtomId atomIdTo,
+                                  const int crossLinkerType,
+                                  const bool requireOrder) const
+{
+  const VertexIdx vertexIdFrom = this->getIdxByAtomId(atomIdFrom);
+  const VertexIdx vertexIdTo = this->getIdxByAtomId(atomIdTo);
+  const std::vector<VertexIdx> alignedVertices =
+    this->getVerticesLinedUp(crossLinkerType, true);
+
+  if (vertexIdFrom == vertexIdTo && alignedVertices.size() == 1) {
+    return Eigen::Vector3d::Zero();
+  }
+
+  const Box& box = this->getBox();
+  const Eigen::VectorXd alignedCoordinates =
+    this->getAssumedVertexCoordinates(box, alignedVertices);
+  Eigen::Vector3d result = Eigen::Vector3d::Zero();
+  bool recording = false;
+  for (size_t i = 0; i < alignedVertices.size(); ++i) {
+    if (recording) {
+      Eigen::Vector3d distance =
+        alignedCoordinates.segment<3>(static_cast<Eigen::Index>(i * 3)) -
+        alignedCoordinates.segment<3>(static_cast<Eigen::Index>((i - 1) * 3));
+      box.handlePBC(distance);
+      result += distance;
+
+      if ((alignedVertices[i] == vertexIdFrom && !requireOrder) ||
+          alignedVertices[i] == vertexIdTo) {
+        return result * (alignedVertices[i] == vertexIdTo ? 1.0 : -1.0);
+      }
+    }
+
+    if (alignedVertices[i] == vertexIdFrom ||
+        (alignedVertices[i] == vertexIdTo && !requireOrder)) {
+      recording = true;
+    }
+  }
+
+  SHOULD_NOT_REACH_HERE(
+    "Did not find both vertices (" + std::to_string(vertexIdFrom) + " and " +
+    std::to_string(vertexIdTo) +
+    ") to compute overall bond sum for in molecule " +
+    pylimer_tools::utils::join(
+      alignedVertices.begin(), alignedVertices.end(), std::string(", ")) +
+    "." + (requireOrder ? " Order of atoms is required." : ""));
+}
+
+size_t
+Molecule::getNrOfBondsFromTo(const AtomId atomIdFrom,
+                             const AtomId atomIdTo,
+                             const int crossLinkerType,
+                             const bool requireOrder) const
+{
+  const std::vector<VertexIdx> alignedVertices =
+    this->getVerticesLinedUp(crossLinkerType, true);
+  const VertexIdx vertexIdFrom = this->getIdxByAtomId(atomIdFrom);
+  const VertexIdx vertexIdTo = this->getIdxByAtomId(atomIdTo);
+  if (vertexIdFrom == vertexIdTo && alignedVertices.size() == 1) {
+    return 0;
+  }
+  bool recording = false;
+  size_t result = 0;
+  for (const VertexIdx alignedVertex : alignedVertices) {
+    if (recording) {
+      result += 1;
+
+      if ((alignedVertex == vertexIdFrom && !requireOrder) ||
+          alignedVertex == vertexIdTo) {
+        return result;
+      }
+    }
+
+    if (alignedVertex == vertexIdFrom ||
+        (alignedVertex == vertexIdTo && !requireOrder)) {
+      recording = true;
+    }
+  }
+
+  SHOULD_NOT_REACH_HERE(
+    "Did not find both vertices (" + std::to_string(vertexIdFrom) + " and " +
+    std::to_string(vertexIdTo) + ") to count bonds between in molecule " +
+    pylimer_tools::utils::join(
+      alignedVertices.begin(), alignedVertices.end(), std::string(", ")) +
+    "." + (requireOrder ? " Order of atoms is required." : ""));
+}
 
 } // namespace pylimer_tools::entities

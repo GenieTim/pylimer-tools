@@ -127,12 +127,6 @@ vendor_files_to_delete = [
     os.path.abspath(
         os.path.join(
             os.path.dirname(__file__),
-            "vendor/igraph-skbuild-{}/src/igraphLib-build".format(platform.system()),
-        )
-    ),
-    os.path.abspath(
-        os.path.join(
-            os.path.dirname(__file__),
             "vendor/nlopt-skbuild-{}/src/nloptLib-build".format(platform.system()),
         )
     ),

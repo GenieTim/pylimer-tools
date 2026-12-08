@@ -37,7 +37,6 @@ jobs:
           path: |
             ~\AppData\Local\pip\Cache
             ~\AppData\Local\Temp\chocolatey
-            .\vendor\igraph
             .\vendor\nlopt
             .\_skbuild
           key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements.txt') }}
@@ -100,8 +99,6 @@ jobs:
         with:
           path: |
             ~/Library/Caches/pip
-            ./vendor/igraph
-            ./vendor/igraph-skbuild
             ./vendor/nlopt
             ./vendor/nlopt-skbuild
             ./vendor/cereal
@@ -205,8 +202,6 @@ jobs:
         with:
           path: |
             ~/.cache/pip
-            ./vendor/igraph
-            ./vendor/igraph-skbuild
             ./vendor/nlopt
             ./vendor/nlopt-skbuild
             ./vendor/cereal

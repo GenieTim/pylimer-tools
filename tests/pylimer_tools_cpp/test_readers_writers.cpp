@@ -1,3 +1,4 @@
+#include "../../src/pylimer_tools_cpp/calc/InternalCoordinates.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/io/AveFileReader.h"
 #include "../../src/pylimer_tools_cpp/io/CSVSplitter.h"
@@ -18,10 +19,6 @@
 #include <iostream>
 #include <string>
 #include <tuple>
-extern "C"
-{
-#include <igraph/igraph.h>
-}
 
 namespace pu = pylimer_tools::utils;
 namespace pe = pylimer_tools::entities;
@@ -198,32 +195,28 @@ TEST_CASE("Writers can be used", "[utils][DataFileWriter][DataFileParser]")
     pe::Universe universe = universeSeq.atIndex(0);
 
     // add angles
-    std::map<std::string, std::vector<long int>> angles =
-      universe.detectAngles();
+    const pe::AngleList angles = pylimer_tools::calc::detectAngles(universe);
     std::vector<int> angleTypes;
-    angleTypes.reserve(angles["angle_from"].size());
-    for (size_t i = 0; i < angles["angle_from"].size(); i++) {
+    angleTypes.reserve(angles.size());
+    for (size_t i = 0; i < angles.size(); i++) {
       angleTypes.push_back(i % 4);
     }
-    universe.addAngles(angles["angle_from"],
-                       angles["angle_via"],
-                       angles["angle_to"],
-                       angleTypes);
+    universe.addAngles(angles.from, angles.via, angles.to, angleTypes);
     CHECK(universe.getNrOfAngles() > 0);
 
     // add dihedrals
-    std::map<std::string, std::vector<long int>> detectedAngles =
-      universe.detectDihedralAngles();
-    CHECK(detectedAngles["dihedral_angle_from"].size() > 0);
+    const pe::DihedralList detectedAngles =
+      pylimer_tools::calc::detectDihedralAngles(universe);
+    CHECK(detectedAngles.size() > 0);
     std::vector<int> dihedralAngleTypes;
-    dihedralAngleTypes.reserve(detectedAngles["dihedral_angle_from"].size());
-    for (size_t i = 0; i < detectedAngles["dihedral_angle_from"].size(); i++) {
+    dihedralAngleTypes.reserve(detectedAngles.size());
+    for (size_t i = 0; i < detectedAngles.size(); i++) {
       dihedralAngleTypes.push_back(1);
     }
-    universe.addDihedralAngles(detectedAngles["dihedral_angle_from"],
-                               detectedAngles["dihedral_angle_via1"],
-                               detectedAngles["dihedral_angle_via2"],
-                               detectedAngles["dihedral_angle_to"],
+    universe.addDihedralAngles(detectedAngles.from,
+                               detectedAngles.via1,
+                               detectedAngles.via2,
+                               detectedAngles.to,
                                dihedralAngleTypes);
 
     universe.setPropertyValue(1, "charge", 1.05);
@@ -251,28 +244,25 @@ TEST_CASE("Writers can be used", "[utils][DataFileWriter][DataFileParser]")
     CHECK(universe.getNrOfDihedralAngles() ==
           readUniverse.getNrOfDihedralAngles());
 
-    std::map<std::string, std::vector<long int>> newBonds =
-      readUniverse.getBonds();
-    std::map<std::string, std::vector<long int>> oldBonds = universe.getBonds();
+    const pe::BondList newBonds = readUniverse.getBonds();
+    const pe::BondList oldBonds = universe.getBonds();
 
-    REQUIRE(newBonds["bond_from"].size() == oldBonds["bond_from"].size());
-    for (size_t i = 0; i < newBonds["bond_from"].size(); i++) {
-      CHECK(newBonds["bond_type"][i] == oldBonds["bond_type"][i]);
-      CHECK(std::minmax(newBonds["bond_from"][i], newBonds["bond_to"][i]) ==
-            std::minmax(oldBonds["bond_from"][i], oldBonds["bond_to"][i]));
+    REQUIRE(newBonds.size() == oldBonds.size());
+    for (size_t i = 0; i < newBonds.size(); i++) {
+      CHECK(newBonds.type[i] == oldBonds.type[i]);
+      CHECK(std::minmax(newBonds.from[i], newBonds.to[i]) ==
+            std::minmax(oldBonds.from[i], oldBonds.to[i]));
     }
 
-    std::map<std::string, std::vector<long int>> newAngles =
-      readUniverse.getAngles();
-    std::map<std::string, std::vector<long int>> oldAngles =
-      universe.getAngles();
+    const pe::AngleList& newAngles = readUniverse.getAngles();
+    const pe::AngleList& oldAngles = universe.getAngles();
 
-    REQUIRE(newAngles["angle_from"].size() == oldAngles["angle_from"].size());
-    for (size_t i = 0; i < newAngles["angle_from"].size(); i++) {
-      CHECK(newAngles["angle_type"][i] == oldAngles["angle_type"][i]);
-      CHECK(newAngles["angle_from"][i] == oldAngles["angle_from"][i]);
-      CHECK(newAngles["angle_via"][i] == oldAngles["angle_via"][i]);
-      CHECK(newAngles["angle_to"][i] == oldAngles["angle_to"][i]);
+    REQUIRE(newAngles.size() == oldAngles.size());
+    for (size_t i = 0; i < newAngles.size(); i++) {
+      CHECK(newAngles.type[i] == oldAngles.type[i]);
+      CHECK(newAngles.from[i] == oldAngles.from[i]);
+      CHECK(newAngles.via[i] == oldAngles.via[i]);
+      CHECK(newAngles.to[i] == oldAngles.to[i]);
     }
 
     std::filesystem::remove(fileToWrite);
@@ -379,18 +369,6 @@ TEST_CASE("All atom types are supported",
       }
     }
     ++propIdx;
-  }
-
-  // Special handling for molecule-based atom styles
-  if (atomStyle == pu::AtomStyle::ANGLE || atomStyle == pu::AtomStyle::BOND ||
-      atomStyle == pu::AtomStyle::BPM_SPHERE ||
-      atomStyle == pu::AtomStyle::FULL || atomStyle == pu::AtomStyle::LINE ||
-      atomStyle == pu::AtomStyle::MOLECULAR ||
-      atomStyle == pu::AtomStyle::TEMPLATE || atomStyle == pu::AtomStyle::TRI) {
-    // These styles include molecule-ID which is handled separately
-    for (int atomId = 1; atomId <= 5; ++atomId) {
-      universe.setPropertyValue(atomId - 1, "molecule_id", atomId % 3);
-    }
   }
 
   // Write data file
@@ -591,11 +569,11 @@ TEST_CASE("DataFileWriter handles edge cases, reuse, HYBRID, and TDPD",
     CHECK(readU.getAtom(1).getId() == 1);
     CHECK(readU.getAtom(2).getId() == 2);
     CHECK(readU.getAtom(3).getId() == 3);
-    CHECK_THAT(readU.getPropertyValue<double>("vx", 0),
+    CHECK_THAT(readU.getPropertyValues<double>("vx")[0],
                Catch::Matchers::WithinRel(1.25, 1e-12));
-    CHECK_THAT(readU.getPropertyValue<double>("vy", 1),
+    CHECK_THAT(readU.getPropertyValues<double>("vy")[1],
                Catch::Matchers::WithinRel(5.0, 1e-12));
-    CHECK_THAT(readU.getPropertyValue<double>("vz", 2),
+    CHECK_THAT(readU.getPropertyValues<double>("vz")[2],
                Catch::Matchers::WithinRel(-9.0, 1e-12));
 
     // Reuse same writer for another universe with reindexAtoms=false

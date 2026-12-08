@@ -4,7 +4,7 @@
 # This project provides C++ tools for polymer simulations with Python bindings.
 # Key features:
 # - High-performance C++ core library with Python bindings via pybind11
-# - Dependencies: igraph, nlopt, Eigen3, cereal, Spectra
+# - Dependencies: nlopt, Eigen3, cereal, Spectra
 # - Supports OpenMP for parallel computations
 # - Optional features: code coverage, memory leak analysis
 # ==============================================================================
@@ -100,7 +100,7 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 # Detect if building with Pyodide BEFORE including vendor/ so vendor CMake
-# modules (myCompilerDefaultFlags, vendorForwardArgs, igraph) see BUILDING_WITH_PYODIDE.
+# modules (myCompilerDefaultFlags, vendorForwardArgs) see BUILDING_WITH_PYODIDE.
 if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
     CMAKE_C_COMPILER MATCHES "pyodide" OR
     CMAKE_CXX_COMPILER MATCHES "pyodide" OR
@@ -182,6 +182,11 @@ endif ()
 pybind11_add_module(pylimer_tools_cpp MODULE
     src/pylimer_tools_cpp/pybind11/readers.cpp
     src/pylimer_tools_cpp/pybind11/entities.cpp
+    src/pylimer_tools_cpp/pybind11/entities_box.cpp
+    src/pylimer_tools_cpp/pybind11/entities_atom.cpp
+    src/pylimer_tools_cpp/pybind11/entities_molecule.cpp
+    src/pylimer_tools_cpp/pybind11/entities_universe.cpp
+    src/pylimer_tools_cpp/pybind11/entities_universe_sequence.cpp
     src/pylimer_tools_cpp/pybind11/writers.cpp
     src/pylimer_tools_cpp/pybind11/topology.cpp
     src/pylimer_tools_cpp/pybind11/calculations.cpp
@@ -190,13 +195,20 @@ pybind11_add_module(pylimer_tools_cpp MODULE
     src/pylimer_tools_cpp/pybind11/pylimer_tools_cpp.cpp
 )
 
+if (NOT BUILDING_WITH_PYODIDE)
+    target_precompile_headers(pylimer_tools_cpp PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:<pybind11/pybind11.h>>
+        $<$<COMPILE_LANGUAGE:CXX>:<pybind11/stl.h>>
+        $<$<COMPILE_LANGUAGE:CXX>:<pybind11/eigen.h>>
+    )
+endif ()
+
 # Link against the main library
 target_link_libraries(pylimer_tools_cpp PRIVATE pylimer_tools)
 
 # Ensure the Python module gets all the dependency include directories
 target_include_directories(pylimer_tools_cpp
     SYSTEM PRIVATE
-        ${igraph_INCLUDE_DIRS}
         ${nlopt_INCLUDE_DIRS}
         ${cereal_INCLUDE_DIRS}
         ${Spectra_INCLUDE_DIRS}
@@ -204,9 +216,6 @@ target_include_directories(pylimer_tools_cpp
 
 # Add dependencies to ensure proper build order
 add_dependencies(pylimer_tools_cpp pylimer_tools)
-if (TARGET igraph::igraph)
-    add_dependencies(pylimer_tools_cpp igraph::igraph)
-endif ()
 if (TARGET nlopt)
     add_dependencies(pylimer_tools_cpp nlopt)
 endif ()

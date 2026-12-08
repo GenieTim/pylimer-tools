@@ -449,15 +449,15 @@ TEST_CASE("MEHP Force Balance2 Free chains collapse",
   yPositions.reserve(nrOfBeads);
   std::vector<double> zPositions;
   zPositions.reserve(nrOfBeads);
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   atomIds.reserve(nrOfBeads);
   std::vector<int> atomTypes;
   atomTypes.reserve(nrOfBeads);
   std::vector<int> zeroInts;
   zeroInts.reserve(nrOfBeads);
-  std::vector<long int> bondFrom;
+  std::vector<pe::AtomId> bondFrom;
   bondFrom.reserve(nrOfBeads - 1);
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondTo;
   bondTo.reserve(nrOfBeads - 1);
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
     const double offset = 10.0;
@@ -524,11 +524,11 @@ TEST_CASE("MEHP Force Balance2 Entanglement Beads Are Removed",
   std::vector<double> xPositions;
   std::vector<double> yPositions;
   std::vector<double> zPositions;
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   std::vector<int> atomTypes;
   std::vector<int> zeroInts;
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
   std::vector<int> bondTypes;
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
     const double offset = 10.0;
@@ -634,7 +634,7 @@ TEST_CASE("MEHP Force Balance2 fully active chains are fully active",
 
     std::vector<pe::Molecule> molecules = universe.getChainsWithCrosslinker(2);
     for (pe::Molecule mol : molecules) {
-      CHECK(mol.getType() == pe::NETWORK_STRAND);
+      CHECK(mol.getType() == pe::MoleculeType::NETWORK_STRAND);
     }
 
     pcm::MEHPLinearSolverConfig simpCfg;
@@ -1518,10 +1518,10 @@ TEST_CASE("MEHPFB2 Basic conversion test",
   };
   REQUIRE(coordsX.size() == coordsY.size());
   REQUIRE(coordsZ.size() == coordsY.size());
-  std::vector<long int> ids = {};
+  std::vector<pe::AtomId> ids = {};
   ids.reserve(coordsX.size());
   for (size_t i = 0; i < coordsX.size(); ++i) {
-    ids.push_back(static_cast<long int>(i));
+    ids.push_back(static_cast<pe::AtomId>(i));
   }
   std::vector<int> types =
     pylimer_tools::utils::initializeWithValue(ids.size(), 1);
@@ -1535,10 +1535,10 @@ TEST_CASE("MEHPFB2 Basic conversion test",
                     pylimer_tools::utils::initializeWithValue(ids.size(), 0),
                     pylimer_tools::utils::initializeWithValue(ids.size(), 0),
                     pylimer_tools::utils::initializeWithValue(ids.size(), 0));
-  std::vector<long int> bondFrom = { 0, 1,  2, 3,  4,  5,  0,  6,  7, 8,
-                                     9, 10, 0, 11, 12, 13, 14, 15, 2 };
-  std::vector<long int> bondTo = { 1,  2, 3,  4,  5,  0,  6,  7, 8, 9,
-                                   10, 0, 11, 12, 13, 14, 15, 0, 2 };
+  std::vector<pe::AtomId> bondFrom = { 0, 1,  2, 3,  4,  5,  0,  6,  7, 8,
+                                       9, 10, 0, 11, 12, 13, 14, 15, 2 };
+  std::vector<pe::AtomId> bondTo = { 1,  2, 3,  4,  5,  0,  6,  7, 8, 9,
+                                     10, 0, 11, 12, 13, 14, 15, 0, 2 };
   universe.addBonds(bondFrom, bondTo);
 
   CHECK(universe.getNrOfBonds() == bondFrom.size());
@@ -1636,14 +1636,14 @@ TEST_CASE("MEHPFB2 Conversion test with PBC-breaking entanglements",
 
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
   std::vector<double> coords;
-  std::vector<long int> ids;
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> ids;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
   for (size_t i = 0; i < 40; ++i) {
     coords.push_back(i * 1.);
-    ids.push_back(static_cast<long int>(i));
-    bondFrom.push_back(static_cast<long int>(i));
-    bondTo.push_back(static_cast<long int>((i + 1) % 40));
+    ids.push_back(static_cast<pe::AtomId>(i));
+    bondFrom.push_back(static_cast<pe::AtomId>(i));
+    bondTo.push_back(static_cast<pe::AtomId>((i + 1) % 40));
   }
   std::vector<int> types =
     pylimer_tools::utils::initializeWithValue(ids.size(), 1);
@@ -1932,18 +1932,18 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
   std::vector<double> coordsX;
   std::vector<double> coordsY;
-  std::vector<long int> ids;
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> ids;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
 
   for (size_t y = 0; y < 2; ++y) {
     for (size_t i = 0; i < 10; ++i) {
       coordsX.push_back(static_cast<double>(i));
       coordsY.push_back(static_cast<double>(y) * 5.);
       assert(ids.size() == y * 10 + i);
-      ids.push_back(static_cast<long int>(y * 10 + i));
-      bondFrom.push_back(static_cast<long int>(y * 10 + i));
-      bondTo.push_back(static_cast<long int>(y * 10 + ((i + 1) % 10)));
+      ids.push_back(static_cast<pe::AtomId>(y * 10 + i));
+      bondFrom.push_back(static_cast<pe::AtomId>(y * 10 + i));
+      bondTo.push_back(static_cast<pe::AtomId>(y * 10 + ((i + 1) % 10)));
     }
   }
   for (size_t x = 0; x < 2; ++x) {
@@ -1951,7 +1951,7 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
       if (i != 5) {
         coordsX.push_back(static_cast<double>(x) * 5.);
         coordsY.push_back(static_cast<double>(i));
-        ids.push_back(static_cast<long int>(ids.size()));
+        ids.push_back(static_cast<pe::AtomId>(ids.size()));
       }
     }
   }
@@ -1963,9 +1963,9 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
   };
   for (size_t i = 0; i < additionalBonds.size(); ++i) {
     if (i % 2 == 0) {
-      bondFrom.push_back(static_cast<long int>(additionalBonds[i]));
+      bondFrom.push_back(static_cast<pe::AtomId>(additionalBonds[i]));
     } else {
-      bondTo.push_back(static_cast<long int>(additionalBonds[i]));
+      bondTo.push_back(static_cast<pe::AtomId>(additionalBonds[i]));
     }
   }
   std::vector<int> types =
@@ -2224,7 +2224,7 @@ TEST_CASE("MEHPFB2 Basic conversion test with entanglements",
 
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
 
-  std::vector<long int> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+  std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
   std::vector<int> types =
     pylimer_tools::utils::initializeWithValue(ids.size(), 1);
   std::vector<double> coordsX = { 0., 1., 2., 3., 4., 5., 6., 7., 8., 9. };
@@ -2604,8 +2604,8 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
   pe::Universe universe =
     pe::Universe(nrOfBeads * 10.0, nrOfBeads * 10.0, nrOfBeads * 10.0);
   for (size_t i = 0; i < nrOfChains; ++i) {
-    long int beadOffset = static_cast<long int>(i * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
+    pe::AtomId beadOffset = static_cast<pe::AtomId>(i * nrOfBeads);
+    std::vector<pe::AtomId> atomIds(nrOfBeads);
     std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
     std::vector<double> coords(nrOfBeads);
     std::iota(
@@ -2618,8 +2618,8 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
     std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
     universe.addBonds(bondFrom, bondTo);
@@ -2627,7 +2627,7 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
   CHECK(universe.getNrOfAtoms() == nrOfBeads * nrOfChains);
   CHECK(universe.getNrOfBonds() == (nrOfBeads - 1) * nrOfChains);
   universe.addBonds(
-    { 1, 2, 1 }, { 1, 1, static_cast<long int>(nrOfChains * nrOfBeads - 1) });
+    { 1, 2, 1 }, { 1, 1, static_cast<pe::AtomId>(nrOfChains * nrOfBeads - 1) });
 
   const std::vector<pcm::SLESolver> solvers = {
     pcm::SLESolver::DEFAULT,
@@ -2682,8 +2682,8 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
   size_t nrOfChains = 5;
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
   for (size_t i = 0; i < nrOfChains; ++i) {
-    long int beadOffset = static_cast<long int>(i * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
+    pe::AtomId beadOffset = static_cast<pe::AtomId>(i * nrOfBeads);
+    std::vector<pe::AtomId> atomIds(nrOfBeads);
     std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
     std::vector<double> coords(nrOfBeads);
     std::iota(
@@ -2696,8 +2696,8 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
     std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
     universe.addBonds(bondFrom, bondTo);
@@ -2708,9 +2708,9 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
     { 1, 2, 1, 4, 29 },
     { 1,
       1,
-      static_cast<long int>(nrOfChains * nrOfBeads - 1),
+      static_cast<pe::AtomId>(nrOfChains * nrOfBeads - 1),
       14,
-      static_cast<long int>((nrOfChains - 1) * nrOfBeads + 1) });
+      static_cast<pe::AtomId>((nrOfChains - 1) * nrOfBeads + 1) });
 
   const std::vector<pcm::SLESolver> solvers = {
     pcm::SLESolver::DEFAULT,
@@ -2814,12 +2814,12 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
 
   for (size_t solventChainI = 0; solventChainI < nSolventChains;
        ++solventChainI) {
-    std::vector<long int> ids(nBeadsPerSolventChain);
+    std::vector<pe::AtomId> ids(nBeadsPerSolventChain);
     std::vector<double> coords(nBeadsPerSolventChain, 0.);
-    std::vector<long int> bondFrom;
-    std::vector<long int> bondTo;
+    std::vector<pe::AtomId> bondFrom;
+    std::vector<pe::AtomId> bondTo;
     for (size_t beadI = 0; beadI < nBeadsPerSolventChain; ++beadI) {
-      ids[beadI] = static_cast<long int>(currentAtomId);
+      ids[beadI] = static_cast<pe::AtomId>(currentAtomId);
       currentAtomId += 1;
       if (beadI > 0) {
         bondFrom.push_back(ids[beadI - 1]);
@@ -2848,12 +2848,12 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
       INFO("Testing with " << nExtraChains << " extra chains and "
                            << nDanglingAtoms << " dangling atoms each");
       pe::Universe u2 = pe::Universe(universe);
-      std::vector<long int> bondFrom;
-      std::vector<long int> bondTo;
+      std::vector<pe::AtomId> bondFrom;
+      std::vector<pe::AtomId> bondTo;
       for (size_t extraChainI = 0; extraChainI < nExtraChains; ++extraChainI) {
-        std::vector<long int> ids(nDanglingAtoms);
-        long int attachedToId =
-          static_cast<long int>((extraChainI * nDanglingAtoms) % 12 + 1);
+        std::vector<pe::AtomId> ids(nDanglingAtoms);
+        pe::AtomId attachedToId =
+          static_cast<pe::AtomId>((extraChainI * nDanglingAtoms) % 12 + 1);
         std::vector<double> coordX(
           nDanglingAtoms,
           universe.getAtom(attachedToId).getUnwrappedX(universe.getBox()));
@@ -2868,10 +2868,10 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
           if (danglingAtomI == 0) {
             bondFrom.push_back(attachedToId);
           } else {
-            bondFrom.push_back(static_cast<long int>(currentAtomId - 1));
+            bondFrom.push_back(static_cast<pe::AtomId>(currentAtomId - 1));
           }
-          ids[danglingAtomI] = static_cast<long int>(currentAtomId);
-          bondTo.push_back(static_cast<long int>(currentAtomId));
+          ids[danglingAtomI] = static_cast<pe::AtomId>(currentAtomId);
+          bondTo.push_back(static_cast<pe::AtomId>(currentAtomId));
           currentAtomId += 1;
           coordX[danglingAtomI] += (std::rand() % 1000) / 1000.0 - 0.5;
           coordY[danglingAtomI] += (std::rand() % 1000) / 1000.0 - 0.5;
@@ -3637,8 +3637,8 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
     size_t nrOfChains = 20;
     pe::Universe universe = pe::Universe(20.0, 20.0, 20.0);
     for (size_t i = 0; i < nrOfChains; ++i) {
-      long int beadOffset = static_cast<long int>(i * nrOfBeads);
-      std::vector<long int> atomIds(nrOfBeads);
+      pe::AtomId beadOffset = static_cast<pe::AtomId>(i * nrOfBeads);
+      std::vector<pe::AtomId> atomIds(nrOfBeads);
       std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
       std::vector<double> coords(nrOfBeads);
       std::iota(coords.begin(),
@@ -3653,19 +3653,19 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
         pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
         pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
         pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-      std::vector<long int> bondFrom(nrOfBeads - 1);
-      std::vector<long int> bondTo(nrOfBeads - 1);
+      std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+      std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
       std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
       std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
       universe.addBonds(bondFrom, bondTo);
     }
-    std::vector<long int> crossFrom, crossTo;
+    std::vector<pe::AtomId> crossFrom, crossTo;
     for (size_t i = 0; i < nrOfChains - 1; ++i) {
-      crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 10));
-      crossTo.push_back(static_cast<long int>((i + 1) * nrOfBeads + 20));
-      crossFrom.push_back(static_cast<long int>(i * nrOfBeads + 40));
+      crossFrom.push_back(static_cast<pe::AtomId>(i * nrOfBeads + 10));
+      crossTo.push_back(static_cast<pe::AtomId>((i + 1) * nrOfBeads + 20));
+      crossFrom.push_back(static_cast<pe::AtomId>(i * nrOfBeads + 40));
       crossTo.push_back(
-        static_cast<long int>(((i + 2) % nrOfChains) * nrOfBeads + 50));
+        static_cast<pe::AtomId>(((i + 2) % nrOfChains) * nrOfBeads + 50));
     }
     universe.addBonds(crossFrom, crossTo);
 
@@ -4180,8 +4180,8 @@ TEST_CASE("MEHPForceBalance2 in-place CSR matrix update on strand breaking",
   size_t nrOfChains = 4;
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
   for (size_t i = 0; i < nrOfChains; ++i) {
-    long int beadOffset = static_cast<long int>(i * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
+    pe::AtomId beadOffset = static_cast<pe::AtomId>(i * nrOfBeads);
+    std::vector<pe::AtomId> atomIds(nrOfBeads);
     std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
     std::vector<double> coords(nrOfBeads);
     std::iota(
@@ -4194,8 +4194,8 @@ TEST_CASE("MEHPForceBalance2 in-place CSR matrix update on strand breaking",
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
     std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
     universe.addBonds(bondFrom, bondTo);
@@ -4226,8 +4226,8 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
   const size_t nrOfBeads = 20;
 
   for (size_t chainIdx = 0; chainIdx < nrOfChains; ++chainIdx) {
-    long int beadOffset = static_cast<long int>(chainIdx * nrOfBeads);
-    std::vector<long int> atomIds(nrOfBeads);
+    pe::AtomId beadOffset = static_cast<pe::AtomId>(chainIdx * nrOfBeads);
+    std::vector<pe::AtomId> atomIds(nrOfBeads);
     std::iota(atomIds.begin(), atomIds.end(), 1 + beadOffset);
     std::vector<double> coords(nrOfBeads);
     std::iota(
@@ -4240,14 +4240,14 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
                       pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
-    std::vector<long int> bondFrom(nrOfBeads - 1);
-    std::vector<long int> bondTo(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
+    std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
     std::iota(bondTo.begin(), bondTo.end(), 2 + beadOffset);
     universe.addBonds(bondFrom, bondTo);
   }
-  universe.addBonds(std::vector<long int>{ 1, 21, 41 },
-                    std::vector<long int>{ 21, 41, 1 });
+  universe.addBonds(std::vector<pe::AtomId>{ 1, 21, 41 },
+                    std::vector<pe::AtomId>{ 21, 41, 1 });
 
   SECTION("Threshold configuration getter and setter")
   {
@@ -5270,7 +5270,7 @@ TEST_CASE("MEHPNetwork builders, observables, gamma, and link removal fixes",
   SECTION("fromUniverse visits isolated all-entangled ring and validates pairs")
   {
     pe::Universe univ(box);
-    const std::vector<long int> ids = { 1, 2, 3, 4, 5, 6 };
+    const std::vector<pe::AtomId> ids = { 1, 2, 3, 4, 5, 6 };
     const std::vector<int> types(6, 1);
     const std::vector<double> xs = { 1.0, 2.0, 1.5, 4.0, 5.0, 4.5 };
     const std::vector<double> ys = { 1.0, 1.0, 2.0, 1.0, 1.0, 2.0 };

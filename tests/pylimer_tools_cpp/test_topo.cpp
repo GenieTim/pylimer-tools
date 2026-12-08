@@ -1,5 +1,7 @@
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
+#include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
+#include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/utils/RandomWalker.h"
 #include <catch2/catch_test_macros.hpp>
@@ -27,15 +29,15 @@ TEST_CASE("Entanglement Detector can ignore soluble chains",
   yPositions.reserve(nrOfBeads);
   std::vector<double> zPositions;
   zPositions.reserve(nrOfBeads);
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   atomIds.reserve(nrOfBeads);
   std::vector<int> atomTypes;
   atomTypes.reserve(nrOfBeads);
   std::vector<int> zeroInts;
   zeroInts.reserve(nrOfBeads);
-  std::vector<long int> bondFrom;
+  std::vector<pe::AtomId> bondFrom;
   bondFrom.reserve(nrOfBeads - 1);
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondTo;
   bondTo.reserve(nrOfBeads - 1);
   double offset = 10.0;
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
@@ -106,7 +108,7 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
   SECTION("Isolated cyclic ring of 6 beads")
   {
     pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
-    std::vector<long int> ids = { 1, 2, 3, 4, 5, 6 };
+    std::vector<pe::AtomId> ids = { 1, 2, 3, 4, 5, 6 };
     std::vector<int> types(6, 1);
     std::vector<double> coords(6, 1.0);
     std::vector<int> zeros(6, 0);
@@ -137,12 +139,11 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
                                     false);
     REQUIRE(es.pairsOfAtoms.size() == expectedCount);
     if (expectedCount > 0) {
-      const igraph_integer_t v1 = universe.getIdxByAtomId(
-        static_cast<long int>(es.pairsOfAtoms[0].first));
-      const igraph_integer_t v2 = universe.getIdxByAtomId(
-        static_cast<long int>(es.pairsOfAtoms[0].second));
-      CHECK(universe.getPathLength(static_cast<long int>(v1),
-                                   static_cast<long int>(v2)) >= 3);
+      const pe::VertexIdx v1 = universe.getIdxByAtomId(
+        static_cast<pe::AtomId>(es.pairsOfAtoms[0].first));
+      const pe::VertexIdx v2 = universe.getIdxByAtomId(
+        static_cast<pe::AtomId>(es.pairsOfAtoms[0].second));
+      CHECK(universe.getPathLength(v1, v2) >= 3);
     }
   }
 
@@ -154,7 +155,7 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
     // distToEnd[v] == 2 < 3, forcing the bounded BFS check for
     // sameStrandCutoff=3.
     pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
-    std::vector<long int> ids = { 1, 2, 3, 4, 5 };
+    std::vector<pe::AtomId> ids = { 1, 2, 3, 4, 5 };
     std::vector<int> types = { 2, 1, 1, 1, 1 };
     std::vector<double> coords(5, 1.0);
     std::vector<int> zeros(5, 0);
@@ -188,10 +189,10 @@ TEST_CASE("Entanglement Detector enforces sameStrandCutoff on rings and "
                                     false);
     REQUIRE(es.pairsOfAtoms.size() == expectedCount);
     for (const std::pair<size_t, size_t>& pair : es.pairsOfAtoms) {
-      const long int v1 = static_cast<long int>(
-        universe.getIdxByAtomId(static_cast<long int>(pair.first)));
-      const long int v2 = static_cast<long int>(
-        universe.getIdxByAtomId(static_cast<long int>(pair.second)));
+      const pe::VertexIdx v1 =
+        universe.getIdxByAtomId(static_cast<pe::AtomId>(pair.first));
+      const pe::VertexIdx v2 =
+        universe.getIdxByAtomId(static_cast<pe::AtomId>(pair.second));
       CHECK(universe.getPathLength(v1, v2) >= 2);
     }
   }
@@ -406,14 +407,14 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
   std::vector<double> xPos;
   std::vector<double> yPos;
   std::vector<double> zPos;
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   std::vector<int> atomTypes;
   std::vector<int> zeroInts;
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
 
-  auto addAtom = [&](double x, double y, double z, int type) -> long int {
-    long int id = static_cast<long int>(atomIds.size() + 1);
+  auto addAtom = [&](double x, double y, double z, int type) -> pe::AtomId {
+    pe::AtomId id = static_cast<pe::AtomId>(atomIds.size() + 1);
     atomIds.push_back(id);
     atomTypes.push_back(type);
     xPos.push_back(x);
@@ -423,17 +424,17 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
     return id;
   };
 
-  auto addStrand = [&](long int idFrom,
-                       long int idTo,
+  auto addStrand = [&](pe::AtomId idFrom,
+                       pe::AtomId idTo,
                        int nBeads,
                        const Eigen::Vector3d& pFrom,
                        const Eigen::Vector3d& pTo) {
-    long int prevId = idFrom;
+    pe::AtomId prevId = idFrom;
     for (int b = 1; b <= nBeads; ++b) {
       const double frac =
         static_cast<double>(b) / static_cast<double>(nBeads + 1);
       Eigen::Vector3d p = pFrom + frac * (pTo - pFrom);
-      long int bId = addAtom(p.x(), p.y(), p.z(), 1);
+      pe::AtomId bId = addAtom(p.x(), p.y(), p.z(), 1);
       if (prevId > 0) {
         bondFrom.push_back(prevId);
         bondTo.push_back(bId);
@@ -452,10 +453,10 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
   Eigen::Vector3d p2(5., 15., 5.);
   Eigen::Vector3d p3(5., 5., 15.);
 
-  long int c0 = addAtom(p0.x(), p0.y(), p0.z(), 2);
-  long int c1 = addAtom(p1.x(), p1.y(), p1.z(), 2);
-  long int c2 = addAtom(p2.x(), p2.y(), p2.z(), 2);
-  long int c3 = addAtom(p3.x(), p3.y(), p3.z(), 2);
+  pe::AtomId c0 = addAtom(p0.x(), p0.y(), p0.z(), 2);
+  pe::AtomId c1 = addAtom(p1.x(), p1.y(), p1.z(), 2);
+  pe::AtomId c2 = addAtom(p2.x(), p2.y(), p2.z(), 2);
+  pe::AtomId c3 = addAtom(p3.x(), p3.y(), p3.z(), 2);
 
   // 6 active strands connecting c0..c3 (each with 3 intermediate beads)
   addStrand(c0, c1, 3, p0, p1);
@@ -467,7 +468,7 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
 
   // 1 leaf crosslinker c4 (degree 1) connected only to c1
   Eigen::Vector3d p4(25., 5., 5.);
-  long int c4 = addAtom(p4.x(), p4.y(), p4.z(), 2);
+  pe::AtomId c4 = addAtom(p4.x(), p4.y(), p4.z(), 2);
   addStrand(c1, c4, 3, p1, p4);
 
   // 1 dangling strand connected to c2 (free end)
@@ -486,7 +487,7 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
   SECTION("toCrosslinkerUniverse converts accurately")
   {
     pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
-      universe.toCrosslinkerUniverse(2);
+      pylimer_tools::topo::toCrosslinkerUniverse(universe, 2);
     CHECK(cu.xlinkTypes.size() == 5); // c0, c1, c2, c3, c4
     CHECK(cu.strandFrom.size() >=
           8); // 6 core + 1 leaf + 1 dangling (+ soluble)
@@ -495,7 +496,8 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
   SECTION(
     "peelTopologicalLeaves and identifyActiveAtoms correctly identify 2-core")
   {
-    std::vector<bool> activeAtoms = universe.identifyActiveAtoms(2);
+    std::vector<bool> activeAtoms =
+      pylimer_tools::topo::identifyActiveAtoms(universe, 2);
     REQUIRE(activeAtoms.size() == universe.getNrOfAtoms());
 
     // c0..c3 are active
@@ -513,14 +515,15 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
           false);
 
     // Soluble chain atoms must be inactive
-    long int solEndId = atomIds.back();
+    pe::AtomId solEndId = atomIds.back();
     CHECK(activeAtoms[static_cast<size_t>(universe.getIdxByAtomId(solEndId))] ==
           false);
   }
 
   SECTION("EntanglementFilteringMode behavior in randomlyFindEntanglements")
   {
-    std::vector<bool> activeAtoms = universe.identifyActiveAtoms(2);
+    std::vector<bool> activeAtoms =
+      pylimer_tools::topo::identifyActiveAtoms(universe, 2);
 
     // PRUNE_UPFRONT: all sampled atoms must be active
     pt::AtomPairEntanglements upfront = pt::randomlyFindEntanglements(
@@ -537,9 +540,9 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
 
     for (const std::pair<size_t, size_t>& pair : upfront.pairsOfAtoms) {
       size_t v1 = static_cast<size_t>(
-        universe.getIdxByAtomId(static_cast<long int>(pair.first)));
+        universe.getIdxByAtomId(static_cast<pe::AtomId>(pair.first)));
       size_t v2 = static_cast<size_t>(
-        universe.getIdxByAtomId(static_cast<long int>(pair.second)));
+        universe.getIdxByAtomId(static_cast<pe::AtomId>(pair.second)));
       CHECK(activeAtoms[v1] == true);
       CHECK(activeAtoms[v2] == true);
     }
@@ -672,11 +675,11 @@ pe::Universe
 buildLoopTestUniverse(
   const pe::Box& box,
   const std::vector<std::tuple<int, double, double, double>>& atoms,
-  const std::vector<std::pair<long int, long int>>& bonds)
+  const std::vector<std::pair<pe::AtomId, pe::AtomId>>& bonds)
 {
   pe::Universe u(box);
   const size_t n = atoms.size();
-  std::vector<long int> ids;
+  std::vector<pe::AtomId> ids;
   std::vector<int> types;
   std::vector<double> xs;
   std::vector<double> ys;
@@ -688,18 +691,18 @@ buildLoopTestUniverse(
   ys.reserve(n);
   zs.reserve(n);
   for (size_t i = 0; i < n; ++i) {
-    ids.push_back(static_cast<long int>(i + 1));
+    ids.push_back(static_cast<pe::AtomId>(i + 1));
     types.push_back(std::get<0>(atoms[i]));
     xs.push_back(std::get<1>(atoms[i]));
     ys.push_back(std::get<2>(atoms[i]));
     zs.push_back(std::get<3>(atoms[i]));
   }
   u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
-  std::vector<long int> fromIds;
-  std::vector<long int> toIds;
+  std::vector<pe::AtomId> fromIds;
+  std::vector<pe::AtomId> toIds;
   fromIds.reserve(bonds.size());
   toIds.reserve(bonds.size());
-  for (const std::pair<long int, long int>& b : bonds) {
+  for (const std::pair<pe::AtomId, pe::AtomId>& b : bonds) {
     fromIds.push_back(b.first);
     toIds.push_back(b.second);
   }
@@ -710,17 +713,17 @@ buildLoopTestUniverse(
 void
 addClosedPolygonLoop(
   std::vector<std::tuple<int, double, double, double>>& atoms,
-  std::vector<std::pair<long int, long int>>& bonds,
+  std::vector<std::pair<pe::AtomId, pe::AtomId>>& bonds,
   const int firstAtomType,
   const std::vector<Eigen::Vector3d>& pts)
 {
-  const long int baseId = static_cast<long int>(atoms.size() + 1);
+  const pe::AtomId baseId = static_cast<pe::AtomId>(atoms.size() + 1);
   for (size_t i = 0; i < pts.size(); ++i) {
     const int t = (i == 0) ? firstAtomType : 1;
     atoms.emplace_back(t, pts[i].x(), pts[i].y(), pts[i].z());
-    const long int curId = baseId + static_cast<long int>(i);
-    const long int nextId =
-      baseId + static_cast<long int>((i + 1) % pts.size());
+    const pe::AtomId curId = baseId + static_cast<pe::AtomId>(i);
+    const pe::AtomId nextId =
+      baseId + static_cast<pe::AtomId>((i + 1) % pts.size());
     bonds.emplace_back(curId, nextId);
   }
 }
@@ -784,7 +787,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
   SECTION("Hopf-linked primary loops are detected cleanly")
   {
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Loop A in z = 10 plane: crosslinker at (8,10,10)
     addClosedPolygonLoop(atoms,
                          bonds,
@@ -818,10 +821,10 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     CHECK(pair.first != 5);
     CHECK(pair.second != 1);
     CHECK(pair.second != 5);
-    const size_t v1 =
-      static_cast<size_t>(u.getIdxByAtomId(static_cast<long int>(pair.first)));
-    const size_t v2 =
-      static_cast<size_t>(u.getIdxByAtomId(static_cast<long int>(pair.second)));
+    const size_t v1 = static_cast<size_t>(
+      u.getIdxByAtomId(static_cast<pe::AtomId>(pair.first)));
+    const size_t v2 = static_cast<size_t>(
+      u.getIdxByAtomId(static_cast<pe::AtomId>(pair.second)));
     CHECK(res.atomPairEntanglements.pairOfAtom[v1] == 0);
     CHECK(res.atomPairEntanglements.pairOfAtom[v2] == 0);
   }
@@ -829,7 +832,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
   SECTION("Reverse-wrapped poke with zero net linking number yields 0")
   {
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Loop A in z = 10 plane centered at (10, 10, 10)
     addClosedPolygonLoop(atoms,
                          bonds,
@@ -863,7 +866,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
           "entanglement pairs")
   {
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Loop A in z = 12 plane, centered at (12, 12, 12), radius 3.5
     std::vector<Eigen::Vector3d> ptsA;
     for (int k = 0; k < 8; ++k) {
@@ -908,7 +911,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
   SECTION("Multi-cycle duplicate suppression across shared strand crossings")
   {
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Two crosslinkers c1=(10, 10, 12) [id 1], c2=(14, 10, 12) [id 2]
     // joined by 3 parallel 2-bead strands forming 3 distinct 2-cycles!
     // Strand 0 passes along y=10 (top/middle arc); strands 1 and 2 bow toward
@@ -917,9 +920,9 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     atoms.emplace_back(2, 10.0, 10.0, 12.0); // id 1 (c1)
     atoms.emplace_back(2, 14.0, 10.0, 12.0); // id 2 (c2)
     auto add2BeadStrand = [&](const std::vector<Eigen::Vector3d>& midPts) {
-      long int prev = 1;
+      pe::AtomId prev = 1;
       for (const Eigen::Vector3d& p : midPts) {
-        const long int bid = static_cast<long int>(atoms.size() + 1);
+        const pe::AtomId bid = static_cast<pe::AtomId>(atoms.size() + 1);
         atoms.emplace_back(1, p.x(), p.y(), p.z());
         bonds.emplace_back(prev, bid);
         prev = bid;
@@ -969,7 +972,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     // (0, 5, 5) Loop B straddles x=10 / y=5 in a perpendicular plane linking
     // Loop A
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     addClosedPolygonLoop(atoms,
                          bonds,
                          2,
@@ -1013,7 +1016,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
   SECTION("Crosslinker-less solvent rings respect EntanglementFilteringMode")
   {
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Two pure atom-type-1 Hopf-linked rings (no crosslinkers)
     addClosedPolygonLoop(atoms,
                          bonds,
@@ -1064,7 +1067,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     // and c2 has a local primary loop extending to x=4.0 in y=5 plane,
     // Hopf-linked around x=5.0!
     std::vector<std::tuple<int, double, double, double>> atoms;
-    std::vector<std::pair<long int, long int>> bonds;
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
     // Crosslinkers 1 and 2
     atoms.emplace_back(2, 2.5, 5.0, 5.0); // id 1 (c1)
     atoms.emplace_back(2, 7.5, 5.0, 5.0); // id 2 (c2)

@@ -1,5 +1,18 @@
 # Changelog
 
+## [main]
+
+### `igraph` Removal, Custom `UniverseState` / `BondGraph` Architecture & Modularization
+- **Replace `AtomGraphParent` (`igraph_t`) with `UniverseState` & `BondGraph`**:
+  - Removed the `igraph` dependency from C++/Python builds, `vendor/`, `requirements.txt`, documentation, and CI workflows.
+  - Replaced `AtomGraphParent` and `GraphUtils` with `UniverseState` (`AtomTable` with contiguous 1-based ID fast path and fallback index, lazy CSR `BondGraph` preserving self-loops, and copy-on-write state sharing), `EntityTypes.h`, and `UniverseSerialization.h`.
+  - Extracted `Universe` analysis and topology algorithms into `calc/InternalCoordinates`, `calc/UniverseStats`, `topo/ActiveNetwork`, `topo/CycleFinder`, `topo/Decomposition`, and `topo/LoopAnalysis`, and split `pybind11/entities.cpp` into `entities_{atom,box,molecule,universe,universe_sequence}.cpp` with full C++ and Python API parity.
+  - Moved `Box` implementations from `Box.h` into `Box.cpp` and added `CMakePresets.json` and `bin/build-fast.sh`.
+- **Correctness, Performance & Tests**:
+  - Fixed `Molecule::getOverallBondSumFromTo` sign handling on closed primary loops (`vertexIdFrom == vertexIdTo`), `Molecule::getNrOfBondsFromTo` handling of 1-atom molecules, 64-bit `Universe::hashDihedralAngleType` / `DihedralList::type` shifting without 32-bit truncation, and pruning of stale angles/dihedrals in `Universe::removeAtoms`.
+  - Optimized `Molecule::getVerticesLinedUp` unordered traversal from $O(L^2)$ to $O(L)$ via local CSR adjacency and `detectAngles` neighbor deduplication to $O(d)$.
+  - Added C++ test suites (`test_universe_storage.cpp`, `test_decomposition.cpp`, `test_loop_analysis.cpp`, `test_active_network.cpp`, `test_universe_stats.cpp`, `test_entities_benchmark.cpp`) and removed `test_graph_utils.cpp`.
+
 ## v0.8.0
 
 ### Loop Entanglement Detection, Cluster/Molecule Decomposition Optimizations & Test Modularization

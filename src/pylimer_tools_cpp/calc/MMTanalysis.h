@@ -1,6 +1,7 @@
 #ifndef MMT_ANALYSIS_H
 #define MMT_ANALYSIS_H
 
+#include "../calc/UniverseStats.h"
 #include "../entities/Universe.h"
 #include "../utils/utilityMacros.h"
 #include <cmath>
@@ -112,8 +113,8 @@ computeExtentOfReaction(const pylimer_tools::entities::Universe& network,
 inline double
 computeExtentOfReaction(const pylimer_tools::entities::Universe& network)
 {
-  return computeExtentOfReaction(network,
-                                 network.determineFunctionalityPerType());
+  return computeExtentOfReaction(
+    network, pylimer_tools::calc::determineFunctionalityPerType(network));
 }
 
 /**

@@ -1,3 +1,4 @@
+#include "../../src/pylimer_tools_cpp/calc/UniverseStats.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/sim/DPDSimulator.h"
@@ -352,7 +353,7 @@ TEST_CASE("DPD Simulator Can Crosslink", "[analysis][DPDSimulator][long]")
     CHECK(simulator.getNumBonds() >= (25 + numBondsBefore));
     pe::Universe universeAfter = simulator.getUniverse(false);
     std::map<int, int> finalFunctionalityPerType =
-      universeAfter.determineFunctionalityPerType();
+      pylimer_tools::calc::determineFunctionalityPerType(universeAfter);
     CHECK(finalFunctionalityPerType.at(1) == 2.);
     CHECK(finalFunctionalityPerType.at(2) <= 4.);
   }
@@ -485,15 +486,13 @@ TEST_CASE("DPD Simulator Converts Correctly", "[analysis][DPDSimulator]")
 
   CHECK(resultUniverse.getNrOfAtoms() == universe.getNrOfAtoms());
   CHECK(resultUniverse.getNrOfBonds() == universe.getNrOfBonds());
-  std::map<std::string, std::vector<long int>> previousEdges =
-    universe.getEdges();
-  std::map<std::string, std::vector<long int>> newEdges =
-    resultUniverse.getEdges();
+  const pe::EdgeList previousEdges = universe.getEdges();
+  const pe::EdgeList newEdges = resultUniverse.getEdges();
 
   for (size_t i = 0; i < resultUniverse.getNrOfBonds(); ++i) {
-    CHECK(previousEdges["edge_from"][i] == newEdges["edge_from"][i]);
-    CHECK(previousEdges["edge_to"][i] == newEdges["edge_to"][i]);
-    CHECK(previousEdges["edge_type"][i] == newEdges["edge_type"][i]);
+    CHECK(previousEdges.from[i] == newEdges.from[i]);
+    CHECK(previousEdges.to[i] == newEdges.to[i]);
+    CHECK(previousEdges.type[i] == newEdges.type[i]);
   }
 
   CHECK_NOTHROW(simulator.validateNeighbourlist(1.0));
@@ -1307,18 +1306,16 @@ TEST_CASE("DPD Simulator slip-spring MC physics and edge cases",
     sim.configSlipspringHighCutoff(2.5);
     REQUIRE(sim.createSlipSprings(1, 0) == 1);
     pe::Universe uAfterDefault = sim.getUniverse(true);
-    std::map<std::string, std::vector<long int>> edgesDefault =
-      uAfterDefault.getEdges();
-    REQUIRE(edgesDefault["edge_type"].size() == 4);
-    CHECK(edgesDefault["edge_type"].back() == 7);
+    const pe::EdgeList edgesDefault = uAfterDefault.getEdges();
+    REQUIRE(edgesDefault.type.size() == 4);
+    CHECK(edgesDefault.type.back() == 7);
 
     // Explicit non-zero bondType should be preserved
     REQUIRE(sim.createSlipSprings(1, 5) == 1);
     pe::Universe uAfterExplicit = sim.getUniverse(true);
-    std::map<std::string, std::vector<long int>> edgesExplicit =
-      uAfterExplicit.getEdges();
-    REQUIRE(edgesExplicit["edge_type"].size() == 5);
-    CHECK(edgesExplicit["edge_type"].back() == 5);
+    const pe::EdgeList edgesExplicit = uAfterExplicit.getEdges();
+    REQUIRE(edgesExplicit.type.size() == 5);
+    CHECK(edgesExplicit.type.back() == 5);
   }
 
   SECTION("PBC-crossing slip-spring shifts, partner swaps, and relocations "

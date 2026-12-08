@@ -1663,15 +1663,15 @@ TEST_CASE("MEHP Force Balance Free chains collapse",
   yPositions.reserve(nrOfBeads);
   std::vector<double> zPositions;
   zPositions.reserve(nrOfBeads);
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   atomIds.reserve(nrOfBeads);
   std::vector<int> atomTypes;
   atomTypes.reserve(nrOfBeads);
   std::vector<int> zeroInts;
   zeroInts.reserve(nrOfBeads);
-  std::vector<long int> bondFrom;
+  std::vector<pe::AtomId> bondFrom;
   bondFrom.reserve(nrOfBeads - 1);
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondTo;
   bondTo.reserve(nrOfBeads - 1);
   double offset = 10.0;
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
@@ -1769,11 +1769,11 @@ TEST_CASE("MEHP Force Balance Entanglement Beads Are Removed",
   std::vector<double> xPositions;
   std::vector<double> yPositions;
   std::vector<double> zPositions;
-  std::vector<long int> atomIds;
+  std::vector<pe::AtomId> atomIds;
   std::vector<int> atomTypes;
   std::vector<int> zeroInts;
-  std::vector<long int> bondFrom;
-  std::vector<long int> bondTo;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
   std::vector<int> bondTypes;
   double offset = 10.0;
   for (int i = 0; i < static_cast<int>(nrOfBeads); ++i) {
@@ -1867,7 +1867,7 @@ TEST_CASE("MEHP Force Balance fully active chains are fully active",
       std::vector<pe::Molecule> molecules =
         universe.getChainsWithCrosslinker(2);
       for (pe::Molecule mol : molecules) {
-        CHECK(mol.getType() == pe::NETWORK_STRAND);
+        CHECK(mol.getType() == pe::MoleculeType::NETWORK_STRAND);
       }
 
       SECTION("Without entanglements")

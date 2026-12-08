@@ -11,11 +11,6 @@
 #include <type_traits>
 #include <vector>
 
-extern "C"
-{
-#include <igraph/igraph.h>
-}
-
 namespace pylimer_tools::utils {
 /**
  * @brief Creates a vector with n times the specified value.
@@ -860,54 +855,6 @@ vector_approx_rel_equal(const IN& v1,
   }
   return true;
 }
-
-#define MAKE_CONVERSION_FROM_STD_VEC_TO_IGRAPH(IGRAPH_VEC, ELEM_TYPE)          \
-  template<typename IN1>                                                       \
-  static inline void StdVectorToIgraphVectorT(IN1& vectR, IGRAPH_VEC##_t* v)   \
-  {                                                                            \
-    igraph_integer_t n = static_cast<igraph_integer_t>(vectR.size());          \
-    IGRAPH_VEC##_resize(v, n);                                                 \
-    for (igraph_integer_t i = 0; i < n; ++i) {                                 \
-      IGRAPH_VEC##_set(                                                        \
-        v, i, static_cast<ELEM_TYPE>(vectR[static_cast<size_t>(i)]));          \
-    }                                                                          \
-  }
-
-MAKE_CONVERSION_FROM_STD_VEC_TO_IGRAPH(igraph_vector, igraph_real_t);
-MAKE_CONVERSION_FROM_STD_VEC_TO_IGRAPH(igraph_vector_int, igraph_integer_t);
-
-static inline void
-StdVectorToIgraphVectorT(std::vector<std::string>& vectR, igraph_strvector_t* v)
-{
-  const igraph_integer_t n = static_cast<igraph_integer_t>(vectR.size());
-  igraph_strvector_resize(v, n);
-  for (igraph_integer_t i = 0; i < n; ++i) {
-    igraph_strvector_set(v, i, vectR[static_cast<size_t>(i)].c_str());
-  }
-}
-
-// MAKE_CONVERSION_FROM_STD_VEC_TO_IGRAPH(igraph_strvector);
-
-#define MAKE_CONVERSION_FROM_IGRAPH_VEC_TO_STD(IGRAPH_VEC)                     \
-  template<typename IN>                                                        \
-  static inline void igraphVectorTToStdVector(IGRAPH_VEC##_t* v,               \
-                                              std::vector<IN>& vectL)          \
-  {                                                                            \
-    igraph_integer_t n = IGRAPH_VEC##_size(v);                                 \
-                                                                               \
-    /* Make sure that there is enough space for the items in v */              \
-    vectL.clear();                                                             \
-    vectL.reserve(static_cast<size_t>(n));                                     \
-                                                                               \
-    /* Copy all the items */                                                   \
-    for (igraph_integer_t i = 0; i < n; ++i) {                                 \
-      vectL.push_back(static_cast<IN>(IGRAPH_VEC##_get(v, i)));                \
-    }                                                                          \
-  }
-
-MAKE_CONVERSION_FROM_IGRAPH_VEC_TO_STD(igraph_vector);
-MAKE_CONVERSION_FROM_IGRAPH_VEC_TO_STD(igraph_vector_int);
-MAKE_CONVERSION_FROM_IGRAPH_VEC_TO_STD(igraph_strvector);
 
 /**
  * @brief Add an element to a (assumed) sorted vector where it belongs

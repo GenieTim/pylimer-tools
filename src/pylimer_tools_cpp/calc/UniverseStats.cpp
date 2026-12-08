@@ -1,0 +1,627 @@
+#include "UniverseStats.h"
+
+#include "../entities/Box.h"
+#include "../entities/EigenNeighbourList.h"
+#include "../entities/Molecule.h"
+#include "../entities/UniverseState.h"
+#include "../topo/Decomposition.h"
+#include "../utils/utilityMacros.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <utility>
+
+namespace pylimer_tools::calc {
+
+namespace {
+
+  bool moleculeMatchesCategory(const entities::MoleculeType molType,
+                               const utils::StrandCategory category)
+  {
+    switch (category) {
+      case utils::StrandCategory::ALL:
+        return true;
+      case utils::StrandCategory::NETWORK_STRAND:
+        return molType == entities::MoleculeType::NETWORK_STRAND;
+      case utils::StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS:
+        return molType == entities::MoleculeType::NETWORK_STRAND ||
+               molType == entities::MoleculeType::PRIMARY_LOOP;
+      case utils::StrandCategory::DANGLING_CHAIN:
+        return molType == entities::MoleculeType::DANGLING_CHAIN;
+      case utils::StrandCategory::FREE_CHAIN:
+        return molType == entities::MoleculeType::FREE_CHAIN;
+      case utils::StrandCategory::PRIMARY_LOOP:
+        return molType == entities::MoleculeType::PRIMARY_LOOP;
+      default:
+        return false;
+    }
+  }
+
+} // namespace
+
+utils::BondLengthStats
+computeBondLengthStats(const entities::Universe& u)
+{
+  utils::BondLengthStats stats;
+  const entities::BondGraph& g = u.graph();
+  const size_t nBonds = g.nrOfEdges();
+  if (nBonds == 0) {
+    return stats;
+  }
+
+  const Eigen::VectorXd& coords = u.atoms().coords;
+  const entities::Box& box = u.getBox();
+
+  double sumB = 0.0;
+  double sumB2 = 0.0;
+  for (size_t e = 0; e < nBonds; ++e) {
+    const Eigen::Index fromBase = static_cast<Eigen::Index>(g.edgeFrom[e]) * 3;
+    const Eigen::Index toBase = static_cast<Eigen::Index>(g.edgeTo[e]) * 3;
+    Eigen::Vector3d distance(coords[toBase] - coords[fromBase],
+                             coords[toBase + 1] - coords[fromBase + 1],
+                             coords[toBase + 2] - coords[fromBase + 2]);
+    box.handlePBC(distance);
+    const double len2 = distance.squaredNorm();
+    const double len = std::sqrt(len2);
+    if (stats.nrOfBonds == 0) {
+      stats.minBondLength = len;
+      stats.maxBondLength = len;
+    } else {
+      stats.minBondLength = std::min(stats.minBondLength, len);
+      stats.maxBondLength = std::max(stats.maxBondLength, len);
+    }
+    stats.nrOfBonds += 1;
+    sumB += len;
+    sumB2 += len2;
+  }
+
+  if (stats.nrOfBonds > 0) {
+    const double invN = 1.0 / static_cast<double>(stats.nrOfBonds);
+    stats.meanBondLength = sumB * invN;
+    stats.meanSquaredBondLength = sumB2 * invN;
+  }
+  return stats;
+}
+
+std::vector<double>
+computeBondLengths(const entities::Universe& u)
+{
+  const entities::BondGraph& g = u.graph();
+  const size_t nBonds = g.nrOfEdges();
+  std::vector<double> lengths;
+  lengths.reserve(nBonds);
+  if (nBonds == 0) {
+    return lengths;
+  }
+
+  const Eigen::VectorXd& coords = u.atoms().coords;
+  const entities::Box& box = u.getBox();
+  for (size_t e = 0; e < nBonds; ++e) {
+    const Eigen::Index fromBase = static_cast<Eigen::Index>(g.edgeFrom[e]) * 3;
+    const Eigen::Index toBase = static_cast<Eigen::Index>(g.edgeTo[e]) * 3;
+    Eigen::Vector3d distance(coords[toBase] - coords[fromBase],
+                             coords[toBase + 1] - coords[fromBase + 1],
+                             coords[toBase + 2] - coords[fromBase + 2]);
+    box.handlePBC(distance);
+    lengths.push_back(distance.norm());
+  }
+  return lengths;
+}
+
+double
+computeMeanBondLength(const entities::Universe& u)
+{
+  return computeBondLengthStats(u).meanBondLength;
+}
+
+double
+computeMeanSquaredBondLength(const entities::Universe& u)
+{
+  return computeBondLengthStats(u).meanSquaredBondLength;
+}
+
+Eigen::MatrixX3d
+computeEndToEndVectors(const entities::Universe& u,
+                       const int crossLinkerType,
+                       const utils::StrandCategory category,
+                       const bool implyImageFlags)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getChainsWithCrosslinker(crossLinkerType);
+  size_t count = 0;
+  for (const entities::Molecule& molecule : molecules) {
+    if (moleculeMatchesCategory(molecule.getType(), category)) {
+      count += 1;
+    }
+  }
+
+  Eigen::MatrixX3d vectors(static_cast<Eigen::Index>(count), 3);
+  Eigen::Index row = 0;
+  for (const entities::Molecule& molecule : molecules) {
+    if (!moleculeMatchesCategory(molecule.getType(), category)) {
+      continue;
+    }
+    const Eigen::Vector3d vec =
+      implyImageFlags
+        ? molecule.computeEndToEndVectorWithDerivedImageFlags(crossLinkerType)
+        : molecule.computeEndToEndVector();
+    vectors.row(row) = vec.transpose();
+    row += 1;
+  }
+  return vectors;
+}
+
+utils::EndToEndStats
+computeEndToEndStats(const entities::Universe& u,
+                     const int crossLinkerType,
+                     const utils::StrandCategory category,
+                     const bool implyImageFlags)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getChainsWithCrosslinker(crossLinkerType);
+
+  utils::EndToEndStats stats;
+  double sumR = 0.0;
+  double sumR2 = 0.0;
+
+  for (const entities::Molecule& molecule : molecules) {
+    if (!moleculeMatchesCategory(molecule.getType(), category)) {
+      continue;
+    }
+    const double dist =
+      implyImageFlags
+        ? molecule.computeEndToEndDistanceWithDerivedImageFlags(crossLinkerType)
+        : molecule.computeEndToEndDistance();
+    if (dist > 0.0) {
+      stats.nrOfStrands += 1;
+      sumR += dist;
+      sumR2 += dist * dist;
+    } else {
+      stats.nrOfExcludedZeroLength += 1;
+    }
+  }
+
+  if (stats.nrOfStrands > 0) {
+    const double invN = 1.0 / static_cast<double>(stats.nrOfStrands);
+    stats.meanEndToEndDistance = sumR * invN;
+    stats.meanSquaredEndToEndDistance = sumR2 * invN;
+  }
+  return stats;
+}
+
+std::vector<double>
+computeEndToEndDistances(const entities::Universe& u,
+                         const int crossLinkerType,
+                         const bool implyImageFlags)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getChainsWithCrosslinker(crossLinkerType);
+
+  std::vector<double> distances;
+  distances.reserve(molecules.size());
+  for (const entities::Molecule& molecule : molecules) {
+    distances.push_back(
+      implyImageFlags
+        ? molecule.computeEndToEndDistanceWithDerivedImageFlags(crossLinkerType)
+        : molecule.computeEndToEndDistance());
+  }
+  return distances;
+}
+
+double
+computeMeanEndToEndDistance(const entities::Universe& u,
+                            const int crossLinkerType,
+                            const bool implyImageFlags)
+{
+  const utils::EndToEndStats stats = computeEndToEndStats(
+    u, crossLinkerType, utils::StrandCategory::ALL, implyImageFlags);
+  return stats.meanEndToEndDistance;
+}
+
+double
+computeMeanSquareEndToEndDistance(const entities::Universe& u,
+                                  const int crossLinkerType,
+                                  const bool onlyThoseWithTwoCrosslinkers,
+                                  const bool implyImageFlags)
+{
+  const utils::StrandCategory category =
+    onlyThoseWithTwoCrosslinkers ? utils::StrandCategory::NETWORK_STRAND
+                                 : utils::StrandCategory::ALL;
+  const utils::EndToEndStats stats =
+    computeEndToEndStats(u, crossLinkerType, category, implyImageFlags);
+  return stats.meanSquaredEndToEndDistance;
+}
+
+double
+getMeanStrandLength(const entities::Universe& u, const int crossLinkerType)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getMolecules(crossLinkerType);
+  if (molecules.empty()) {
+    return 0.0;
+  }
+
+  double sumStrandLength = 0.0;
+  for (const entities::Molecule& molecule : molecules) {
+    sumStrandLength += static_cast<double>(molecule.getLength());
+  }
+
+  return sumStrandLength / static_cast<double>(molecules.size());
+}
+
+double
+computeWeightAverageMolecularWeight(const entities::Universe& u,
+                                    const int crossLinkerType)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getMolecules(crossLinkerType);
+  std::map<int, double> massPerTypeToUse(u.getMasses());
+  massPerTypeToUse[crossLinkerType] = 0.0;
+  const double totalMass = computeTotalMassWithMasses(u, massPerTypeToUse);
+  if (totalMass == 0.0) {
+    return 0.0;
+  }
+
+  const double massDivisor = 1.0 / totalMass;
+  double weightAverage = 0.0;
+  for (const entities::Molecule& molecule : molecules) {
+    const double moleculeMass = molecule.computeTotalMass();
+    weightAverage += moleculeMass * moleculeMass * massDivisor;
+  }
+
+  return weightAverage;
+}
+
+double
+computeNumberAverageMolecularWeight(const entities::Universe& u,
+                                    const int crossLinkerType)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getMolecules(crossLinkerType);
+  if (molecules.empty()) {
+    return 0.0;
+  }
+  std::map<int, double> massPerTypeToUse(u.getMasses());
+  massPerTypeToUse[crossLinkerType] = 0.0;
+  const double totalMass = computeTotalMassWithMasses(u, massPerTypeToUse);
+
+  return totalMass / static_cast<double>(molecules.size());
+}
+
+double
+computePolydispersityIndex(const entities::Universe& u,
+                           const int crossLinkerType)
+{
+  const double mw = computeWeightAverageMolecularWeight(u, crossLinkerType);
+  const double mn = computeNumberAverageMolecularWeight(u, crossLinkerType);
+  if (mn == 0.0 && mw == 0.0) {
+    return 0.0;
+  }
+  return mw / mn;
+}
+
+std::map<int, double>
+computeWeightFractions(const entities::Universe& u)
+{
+  std::map<int, double> partialMasses;
+  const size_t nAtoms = u.getNrOfAtoms();
+  if (nAtoms == 0) {
+    return partialMasses;
+  }
+
+  const std::map<int, int> numberPerType = countAtomTypes(u);
+  const std::map<int, double>& massPerType = u.getMasses();
+
+  // If no masses are stored, fall back to number fractions.
+  if (massPerType.empty()) {
+    for (const std::pair<const int, int>& entry : numberPerType) {
+      partialMasses[entry.first] =
+        static_cast<double>(entry.second) / static_cast<double>(nAtoms);
+    }
+    return partialMasses;
+  }
+
+  double totalMass = 0.0;
+
+  // Ensure every configured mass type is represented in the output map.
+  for (const std::pair<const int, double>& entry : massPerType) {
+    partialMasses[entry.first] = 0.0;
+  }
+
+  for (const std::pair<const int, int>& entry : numberPerType) {
+    const double typeMass =
+      massPerType.at(entry.first) * static_cast<double>(entry.second);
+    totalMass += typeMass;
+    partialMasses[entry.first] += typeMass;
+  }
+
+  if (totalMass == 0.0) {
+    return partialMasses;
+  }
+
+  for (std::pair<const int, double>& entry : partialMasses) {
+    entry.second /= totalMass;
+  }
+
+  return partialMasses;
+}
+
+double
+computeWeightFractionOfClustersAssociatedWith(
+  const entities::Universe& u,
+  const std::span<const entities::AtomId> atomIds)
+{
+  const size_t nAtoms = u.getNrOfAtoms();
+  if (nAtoms == 0) {
+    return 0.0;
+  }
+
+  const topo::ComponentDecomposition decomp =
+    topo::computeConnectedComponents(u.graph());
+  const std::vector<int32_t>& types = u.atoms().types;
+  const std::map<int, double>& massPerType = u.getMasses();
+
+  std::vector<double> clusterMass(decomp.nComponents, 0.0);
+  double totalMass = 0.0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    const double atomMass = massPerType.at(static_cast<int>(types[v]));
+    totalMass += atomMass;
+    const size_t c = decomp.compOfVertex[v];
+    if (c < decomp.nComponents) {
+      clusterMass[c] += atomMass;
+    }
+  }
+
+  if (totalMass <= 0.0) {
+    return 0.0;
+  }
+
+  std::vector<uint8_t> clusterAssociated(decomp.nComponents, 0);
+  for (const entities::AtomId atomId : atomIds) {
+    const std::optional<entities::VertexIdx> vIdx = u.tryGetIdxByAtomId(atomId);
+    if (vIdx.has_value()) {
+      const size_t c = decomp.compOfVertex[static_cast<size_t>(*vIdx)];
+      if (c < decomp.nComponents) {
+        clusterAssociated[c] = 1;
+      }
+    }
+  }
+
+  double partialMass = 0.0;
+  for (size_t c = 0; c < decomp.nComponents; ++c) {
+    if (clusterAssociated[c] != 0) {
+      partialMass += clusterMass[c];
+    }
+  }
+
+  return partialMass / totalMass;
+}
+
+std::map<int, int>
+determineFunctionalityPerType(const entities::Universe& u)
+{
+  std::map<int, int> result;
+  const entities::BondGraph& g = u.graph();
+  const std::vector<int32_t>& types = u.atoms().types;
+
+  for (const int32_t type : types) {
+    result[static_cast<int>(type)] = 0;
+  }
+  for (const std::pair<const int, double>& entry : u.getMasses()) {
+    result[entry.first] = 0;
+  }
+
+  const size_t nAtoms = u.getNrOfAtoms();
+  for (size_t v = 0; v < nAtoms; ++v) {
+    const int type = static_cast<int>(types[v]);
+    const int deg =
+      static_cast<int>(g.degreeNoLoops(static_cast<entities::VertexIdx>(v)));
+    result[type] = std::max(deg, result[type]);
+  }
+
+  return result;
+}
+
+std::map<int, double>
+determineEffectiveFunctionalityPerType(const entities::Universe& u)
+{
+  std::map<int, double> result;
+  const entities::BondGraph& g = u.graph();
+  const std::vector<int32_t>& types = u.atoms().types;
+  const size_t nAtoms = u.getNrOfAtoms();
+
+  std::map<int, int> typeCounts;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    const int type = static_cast<int>(types[v]);
+    result[type] +=
+      static_cast<double>(g.degreeNoLoops(static_cast<entities::VertexIdx>(v)));
+    typeCounts[type] += 1;
+  }
+
+  for (const std::pair<const int, int>& typePair : typeCounts) {
+    result[typePair.first] /= static_cast<double>(typePair.second);
+  }
+
+  return result;
+}
+
+double
+computeTemperature(const entities::Universe& u,
+                   const int dimensions,
+                   const double kb)
+{
+  INVALIDARG_EXP_IFN(dimensions == 2 || dimensions == 3,
+                     "Dimensions must be 2 or 3.");
+  const size_t nAtoms = u.getNrOfAtoms();
+  if (nAtoms == 0) {
+    return 0.0;
+  }
+
+  const entities::AtomTable& atoms = u.atoms();
+  const std::unordered_map<std::string, std::vector<double>>::const_iterator
+    itVx = atoms.extraProps.find("vx");
+  const std::unordered_map<std::string, std::vector<double>>::const_iterator
+    itVy = atoms.extraProps.find("vy");
+  const std::unordered_map<std::string, std::vector<double>>::const_iterator
+    itVz =
+      (dimensions >= 3) ? atoms.extraProps.find("vz") : atoms.extraProps.end();
+
+  INVALIDARG_EXP_IFN(
+    itVx != atoms.extraProps.end() && itVy != atoms.extraProps.end() &&
+      (dimensions < 3 || itVz != atoms.extraProps.end()),
+    "Velocities are not present in this universe. Cannot compute temperature.");
+
+  const std::vector<double>& vx = itVx->second;
+  const std::vector<double>& vy = itVy->second;
+  const std::vector<double>* vz = (dimensions >= 3) ? &itVz->second : nullptr;
+  if (vx.size() != nAtoms || vy.size() != nAtoms ||
+      (vz != nullptr && vz->size() != nAtoms)) {
+    throw std::runtime_error(
+      "Velocity property length does not match number of atoms.");
+  }
+
+  const std::map<int, double>& massPerType = u.getMasses();
+  double kineticEnergy = 0.0;
+  for (size_t i = 0; i < nAtoms; ++i) {
+    const double vSq = vx[i] * vx[i] + vy[i] * vy[i] +
+                       (vz != nullptr ? (*vz)[i] * (*vz)[i] : 0.0);
+    kineticEnergy +=
+      0.5 * massPerType.at(static_cast<int>(atoms.types[i])) * vSq;
+  }
+
+  return kineticEnergy / ((static_cast<double>(dimensions) / 2.0) *
+                          static_cast<double>(nAtoms) * kb);
+}
+
+double
+computeTotalMass(const entities::Universe& u)
+{
+  return computeTotalMassWithMasses(u, u.getMasses());
+}
+
+double
+computeTotalMassWithMasses(const entities::Universe& u,
+                           const std::map<int, double>& massPerTypeToUse)
+{
+  const std::vector<int32_t>& types = u.atoms().types;
+  double weight = 0.0;
+  for (const int32_t type : types) {
+    weight += massPerTypeToUse.at(static_cast<int>(type));
+  }
+  return weight;
+}
+
+std::map<int, int>
+countAtomTypes(const entities::Universe& u)
+{
+  std::map<int, int> result;
+  for (const int32_t atomType : u.atoms().types) {
+    result[static_cast<int>(atomType)] += 1;
+  }
+  return result;
+}
+
+std::vector<size_t>
+countAtomsInSkinDistance(const entities::Universe& u,
+                         const std::vector<double>& distances,
+                         const bool unwrapped)
+{
+  if (distances.size() <= 1) {
+    return std::vector<size_t>();
+  }
+  const size_t nBins = distances.size() - 1;
+  std::vector<size_t> result(nBins, 0);
+
+  // Validate input distance shell boundaries.
+  INVALIDARG_EXP_IFN(distances[0] >= 0.0, "Distances must be positive.");
+  for (size_t i = 1; i < distances.size(); ++i) {
+    if (distances[i] <= distances[i - 1]) {
+      throw std::invalid_argument(
+        "Distances must be increasing and unique, got " +
+        std::to_string(distances[i]) + " and " +
+        std::to_string(distances[i - 1]) + " at i = " + std::to_string(i) +
+        " and i-1.");
+    }
+  }
+
+  const size_t nAtoms = u.getNrOfAtoms();
+  if (nAtoms == 0) {
+    return result;
+  }
+
+  const entities::Box& currentBox = u.getBox();
+  Eigen::VectorXd unwrappedCoords;
+  if (unwrapped) {
+    unwrappedCoords = u.getUnwrappedVertexCoordinates(currentBox);
+  }
+  const Eigen::Ref<const Eigen::VectorXd> coordinates =
+    unwrapped ? Eigen::Ref<const Eigen::VectorXd>(unwrappedCoords)
+              : Eigen::Ref<const Eigen::VectorXd>(u.getVertexCoordinates());
+
+  const double maxCutoff = distances.back();
+  const double listCutoff = std::max(maxCutoff, 1e-2);
+  const entities::EigenNeighbourList neighbourList(
+    coordinates, currentBox, listCutoff);
+
+  std::vector<double> distSquared(distances.size());
+  for (size_t i = 0; i < distances.size(); ++i) {
+    distSquared[i] = distances[i] * distances[i];
+  }
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel if (nAtoms > 64)
+#endif
+  {
+    std::vector<size_t> localResult(nBins, 0);
+    Eigen::ArrayXi neighbours = Eigen::ArrayXi::Zero(32);
+
+#ifdef OPENMP_FOUND
+#pragma omp for schedule(static)
+#endif
+    for (size_t a = 0; a < nAtoms; ++a) {
+      const size_t nFound =
+        static_cast<size_t>(neighbourList.getIndicesCloseToCoordinates(
+          neighbours,
+          coordinates.segment<3>(static_cast<Eigen::Index>(3 * a)),
+          listCutoff,
+          true));
+      for (size_t k = 0; k < nFound; ++k) {
+        const size_t b =
+          static_cast<size_t>(neighbours[static_cast<Eigen::Index>(k)]);
+        if (a == b) {
+          continue;
+        }
+        Eigen::Vector3d d =
+          coordinates.segment<3>(static_cast<Eigen::Index>(3 * b)) -
+          coordinates.segment<3>(static_cast<Eigen::Index>(3 * a));
+        if (!unwrapped) {
+          currentBox.handlePBC(d);
+        }
+        const double d2 = d.squaredNorm();
+        for (size_t i = 0; i < nBins; ++i) {
+          if (d2 >= distSquared[i] && d2 <= distSquared[i + 1]) {
+            localResult[i] += 1;
+          }
+        }
+      }
+    }
+
+#ifdef OPENMP_FOUND
+#pragma omp critical
+#endif
+    {
+      for (size_t i = 0; i < nBins; ++i) {
+        result[i] += localResult[i];
+      }
+    }
+  }
+
+  return result;
+}
+
+} // namespace pylimer_tools::calc

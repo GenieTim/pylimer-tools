@@ -26,6 +26,7 @@
 #define M_PI 3.1415926535897932384626433
 #endif
 #ifdef CEREALIZABLE
+#include "../entities/UniverseSerialization.h"
 #include "../utils/CerealUtils.h"
 #include <cereal/access.hpp>
 #include <cereal/types/base_class.hpp>

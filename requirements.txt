@@ -6,7 +6,6 @@ docutils>=0.21.2
 fs>=2.4.16
 furo>=2025.12.19
 future>=1.0.0
-igraph>=0.11.9
 matplotlib>=3.9.4
 mock>=5.2.0
 mypy-extensions>=1.1.0

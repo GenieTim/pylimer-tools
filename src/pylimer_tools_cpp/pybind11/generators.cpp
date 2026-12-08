@@ -2,6 +2,7 @@
 #define PYBIND_GENERATORS_H
 
 #include "../entities/Box.h"
+#include "../entities/UniverseSerialization.h"
 #include "../utils/CrosslinkerUniverseStats.h"
 #include "../utils/MCUniverseGenerator.h"
 #include "../utils/RandomWalker.h"
