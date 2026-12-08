@@ -6,6 +6,7 @@
 #include <Eigen/Core>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -137,6 +138,89 @@ namespace {
                              -1);
     }
     return molecules;
+  }
+
+  /**
+   * @brief Build a vertex omission mask for @p typesToOmit.
+   *
+   * Returns @c std::nullopt if the table is empty or all atoms are omitted,
+   * an empty vector if no atoms are omitted, or a per-vertex 0/1 mask.
+   */
+  std::optional<std::vector<uint8_t>> buildOmissionMask(
+    const entities::AtomTable& atoms,
+    const std::span<const int> typesToOmit)
+  {
+    const size_t nAtoms = atoms.size();
+    if (nAtoms == 0) {
+      return std::nullopt;
+    }
+    if (typesToOmit.empty()) {
+      return std::vector<uint8_t>{};
+    }
+
+    std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
+    size_t omittedCount = 0;
+    if (typesToOmit.size() == 1) {
+      const int target = typesToOmit[0];
+      for (size_t v = 0; v < nAtoms; ++v) {
+        if (static_cast<int>(atoms.types[v]) == target) {
+          vertexIsOmitted[v] = 1;
+          ++omittedCount;
+        }
+      }
+    } else {
+      for (size_t v = 0; v < nAtoms; ++v) {
+        const int t = static_cast<int>(atoms.types[v]);
+        if (std::find(typesToOmit.begin(), typesToOmit.end(), t) !=
+            typesToOmit.end()) {
+          vertexIsOmitted[v] = 1;
+          ++omittedCount;
+        }
+      }
+    }
+
+    if (omittedCount == nAtoms) {
+      return std::nullopt;
+    }
+    if (omittedCount == 0) {
+      return std::vector<uint8_t>{};
+    }
+    return vertexIsOmitted;
+  }
+
+  std::shared_ptr<entities::UniverseState> allocateSubsetState(
+    const entities::UniverseState& src,
+    const size_t nVertices)
+  {
+    auto state = std::make_shared<entities::UniverseState>();
+    state->box = src.box;
+    state->massPerType = src.massPerType;
+    state->timestep = src.timestep;
+    state->atoms.ids.reserve(nVertices);
+    state->atoms.types.reserve(nVertices);
+    state->atoms.nx.reserve(nVertices);
+    state->atoms.ny.reserve(nVertices);
+    state->atoms.nz.reserve(nVertices);
+    state->atoms.coords.resize(static_cast<Eigen::Index>(nVertices) * 3);
+    state->graph.nrOfVertices = nVertices;
+    return state;
+  }
+
+  void appendVertexFromState(const entities::AtomTable& src,
+                             const size_t srcV,
+                             entities::AtomTable& dst,
+                             const size_t dstIdx)
+  {
+    dst.ids.push_back(src.ids[srcV]);
+    dst.types.push_back(src.types[srcV]);
+    dst.nx.push_back(src.nx[srcV]);
+    dst.ny.push_back(src.ny[srcV]);
+    dst.nz.push_back(src.nz[srcV]);
+    const Eigen::Index srcBase = static_cast<Eigen::Index>(srcV) * 3;
+    const Eigen::Index dstBase = static_cast<Eigen::Index>(dstIdx) * 3;
+    dst.coords[dstBase] = src.coords[srcBase];
+    dst.coords[dstBase + 1] = src.coords[srcBase + 1];
+    dst.coords[dstBase + 2] = src.coords[srcBase + 2];
   }
 
 } // namespace
@@ -295,19 +379,7 @@ getClusters(const entities::Universe& u)
   std::vector<std::shared_ptr<entities::UniverseState>> clusterStates(
     nComponents);
   for (size_t c = 0; c < nComponents; ++c) {
-    auto state = std::make_shared<entities::UniverseState>();
-    const size_t vCount = decomp.compSizes[c];
-    state->box = src.box;
-    state->massPerType = src.massPerType;
-    state->timestep = src.timestep;
-    state->atoms.ids.reserve(vCount);
-    state->atoms.types.reserve(vCount);
-    state->atoms.nx.reserve(vCount);
-    state->atoms.ny.reserve(vCount);
-    state->atoms.nz.reserve(vCount);
-    state->atoms.coords.resize(static_cast<Eigen::Index>(vCount) * 3);
-    state->graph.nrOfVertices = vCount;
-    clusterStates[c] = std::move(state);
+    clusterStates[c] = allocateSubsetState(src, decomp.compSizes[c]);
   }
 
   struct ExtraPropCopy
@@ -338,17 +410,7 @@ getClusters(const entities::Universe& u)
     entities::AtomTable& dstAtoms = clusterStates[c]->atoms;
     const size_t localIdx = dstAtoms.ids.size();
     localIdxOfVertex[v] = static_cast<entities::VertexIdx>(localIdx);
-
-    dstAtoms.ids.push_back(src.atoms.ids[v]);
-    dstAtoms.types.push_back(src.atoms.types[v]);
-    dstAtoms.nx.push_back(src.atoms.nx[v]);
-    dstAtoms.ny.push_back(src.atoms.ny[v]);
-    dstAtoms.nz.push_back(src.atoms.nz[v]);
-    const Eigen::Index srcBase = static_cast<Eigen::Index>(v) * 3;
-    const Eigen::Index dstBase = static_cast<Eigen::Index>(localIdx) * 3;
-    dstAtoms.coords[dstBase] = src.atoms.coords[srcBase];
-    dstAtoms.coords[dstBase + 1] = src.atoms.coords[srcBase + 1];
-    dstAtoms.coords[dstBase + 2] = src.atoms.coords[srcBase + 2];
+    appendVertexFromState(src.atoms, v, dstAtoms, localIdx);
 
     for (const ExtraPropCopy& propCopy : vertexPropCopies) {
       propCopy.dstCols[c]->push_back((*propCopy.srcCol)[v]);
@@ -737,93 +799,36 @@ getChainsWithCrosslinker(const entities::Universe& u, const int crosslinkerType)
 std::vector<entities::Molecule>
 getMolecules(const entities::Universe& u, const int atomTypeToOmit)
 {
-  const entities::UniverseState& state = u.state();
-  const size_t nAtoms = state.atoms.size();
-  if (nAtoms == 0) {
+  const std::optional<std::vector<uint8_t>> mask = buildOmissionMask(
+    u.state().atoms, std::span<const int>(&atomTypeToOmit, 1));
+  if (!mask.has_value()) {
     return {};
   }
-
-  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
-  size_t omittedCount = 0;
-  for (size_t v = 0; v < nAtoms; ++v) {
-    if (static_cast<int>(state.atoms.types[v]) == atomTypeToOmit) {
-      vertexIsOmitted[v] = 1;
-      ++omittedCount;
-    }
-  }
-  if (omittedCount == nAtoms) {
-    return {};
-  }
-
-  return materializeMoleculeComponents(
-    u,
-    (omittedCount > 0) ? std::span<const uint8_t>(vertexIsOmitted)
-                       : std::span<const uint8_t>{});
+  return materializeMoleculeComponents(u, *mask);
 }
 
 std::vector<entities::Molecule>
 getMolecules(const entities::Universe& u,
              const std::vector<int>& atomTypesToOmit)
 {
-  if (atomTypesToOmit.empty()) {
-    return getMolecules(u, -1);
-  }
-  if (atomTypesToOmit.size() == 1) {
-    return getMolecules(u, atomTypesToOmit[0]);
-  }
-
-  const entities::UniverseState& state = u.state();
-  const size_t nAtoms = state.atoms.size();
-  if (nAtoms == 0) {
+  const std::optional<std::vector<uint8_t>> mask =
+    buildOmissionMask(u.state().atoms, atomTypesToOmit);
+  if (!mask.has_value()) {
     return {};
   }
-
-  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
-  size_t omittedCount = 0;
-  for (size_t v = 0; v < nAtoms; ++v) {
-    const int t = static_cast<int>(state.atoms.types[v]);
-    if (std::find(atomTypesToOmit.begin(), atomTypesToOmit.end(), t) !=
-        atomTypesToOmit.end()) {
-      vertexIsOmitted[v] = 1;
-      ++omittedCount;
-    }
-  }
-  if (omittedCount == nAtoms) {
-    return {};
-  }
-
-  return materializeMoleculeComponents(
-    u,
-    (omittedCount > 0) ? std::span<const uint8_t>(vertexIsOmitted)
-                       : std::span<const uint8_t>{});
+  return materializeMoleculeComponents(u, *mask);
 }
 
 size_t
 getNrOfMolecules(const entities::Universe& u, const int atomTypeToOmit)
 {
   const entities::UniverseState& state = u.state();
-  const size_t nAtoms = state.atoms.size();
-  if (nAtoms == 0) {
+  const std::optional<std::vector<uint8_t>> mask =
+    buildOmissionMask(state.atoms, std::span<const int>(&atomTypeToOmit, 1));
+  if (!mask.has_value()) {
     return 0;
   }
-
-  std::vector<uint8_t> vertexIsOmitted(nAtoms, 0);
-  size_t omittedCount = 0;
-  for (size_t v = 0; v < nAtoms; ++v) {
-    if (static_cast<int>(state.atoms.types[v]) == atomTypeToOmit) {
-      vertexIsOmitted[v] = 1;
-      ++omittedCount;
-    }
-  }
-  if (omittedCount == nAtoms) {
-    return 0;
-  }
-
-  return computeConnectedComponents(
-           state.graph,
-           (omittedCount > 0) ? std::span<const uint8_t>(vertexIsOmitted)
-                              : std::span<const uint8_t>{})
-    .nComponents;
+  return computeConnectedComponents(state.graph, *mask).nComponents;
 }
 
 sim::mehp::CrosslinkerUniverse
@@ -1118,17 +1123,8 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
   }
 
   const size_t nSurviving = survivingVertices.size();
-  auto outState = std::make_shared<entities::UniverseState>();
-  outState->box = src.box;
-  outState->massPerType = src.massPerType;
-  outState->timestep = src.timestep;
-
-  outState->atoms.ids.reserve(nSurviving);
-  outState->atoms.types.reserve(nSurviving);
-  outState->atoms.nx.reserve(nSurviving);
-  outState->atoms.ny.reserve(nSurviving);
-  outState->atoms.nz.reserve(nSurviving);
-  outState->atoms.coords.resize(static_cast<Eigen::Index>(nSurviving) * 3);
+  std::shared_ptr<entities::UniverseState> outState =
+    allocateSubsetState(src, nSurviving);
 
   for (const std::pair<const std::string, std::vector<double>>& entry :
        src.atoms.extraProps) {
@@ -1140,21 +1136,9 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
   }
 
   for (size_t i = 0; i < nSurviving; ++i) {
-    const entities::VertexIdx v = survivingVertices[i];
-    outState->atoms.ids.push_back(src.atoms.ids[v]);
-    outState->atoms.types.push_back(src.atoms.types[v]);
-    outState->atoms.nx.push_back(src.atoms.nx[v]);
-    outState->atoms.ny.push_back(src.atoms.ny[v]);
-    outState->atoms.nz.push_back(src.atoms.nz[v]);
-    const Eigen::Index srcBase = static_cast<Eigen::Index>(v) * 3;
-    const Eigen::Index dstBase = static_cast<Eigen::Index>(i) * 3;
-    outState->atoms.coords[dstBase] = src.atoms.coords[srcBase];
-    outState->atoms.coords[dstBase + 1] = src.atoms.coords[srcBase + 1];
-    outState->atoms.coords[dstBase + 2] = src.atoms.coords[srcBase + 2];
+    appendVertexFromState(src.atoms, survivingVertices[i], outState->atoms, i);
   }
   outState->atoms.rebuildIdIndex();
-
-  outState->graph.nrOfVertices = nSurviving;
   struct EdgeExtraCopy
   {
     const std::vector<double>* srcCol = nullptr;

@@ -130,6 +130,22 @@ public:
   }
 
 private:
+  struct LocalCsr
+  {
+    std::vector<uint32_t> offsets{};
+    std::vector<VertexIdx> neighbors{};
+
+    [[nodiscard]] std::span<const VertexIdx> neighborsOf(
+      const VertexIdx v) const noexcept
+    {
+      const uint32_t start = this->offsets[v];
+      const uint32_t end = this->offsets[static_cast<size_t>(v) + 1];
+      return std::span<const VertexIdx>(this->neighbors.data() + start,
+                                        end - start);
+    }
+  };
+
+  [[nodiscard]] LocalCsr buildLocalCsr(bool includeSelfLoops) const;
   [[nodiscard]] const UniverseState& requireState() const;
   [[nodiscard]] VertexIdx mapGlobalToLocal(VertexIdx globalV) const;
   void validateLocalIndex(VertexIdx localIdx) const;

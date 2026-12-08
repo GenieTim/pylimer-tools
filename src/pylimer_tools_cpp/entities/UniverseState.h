@@ -210,6 +210,60 @@ struct BondGraph
 };
 
 /**
+ * @brief Unwrap coordinates across periodic boundaries via multi-component BFS.
+ */
+template<typename NeighborFn, typename PositionFn>
+[[nodiscard]] Eigen::VectorXd
+computeAssumedCoordinatesBfs(const size_t nVertices,
+                             const Box& box,
+                             NeighborFn&& getNeighbors,
+                             PositionFn&& getWrappedPosition)
+{
+  if (nVertices == 0) {
+    return Eigen::VectorXd(0);
+  }
+
+  Eigen::VectorXd result(static_cast<Eigen::Index>(nVertices) * 3);
+  std::vector<uint8_t> visited(nVertices, 0);
+  std::vector<VertexIdx> queue;
+  queue.reserve(nVertices);
+
+  for (size_t root = 0; root < nVertices; ++root) {
+    if (visited[root] != 0) {
+      continue;
+    }
+    visited[root] = 1;
+    Eigen::Vector3d rootPos = getWrappedPosition(static_cast<VertexIdx>(root));
+    box.handlePBC(rootPos);
+    result.segment<3>(static_cast<Eigen::Index>(root) * 3) = rootPos;
+
+    queue.clear();
+    queue.push_back(static_cast<VertexIdx>(root));
+    size_t head = 0;
+    while (head < queue.size()) {
+      const VertexIdx curr = queue[head++];
+      const Eigen::Vector3d parentPos =
+        result.segment<3>(static_cast<Eigen::Index>(curr) * 3);
+      const Eigen::Vector3d parentWrapped = getWrappedPosition(curr);
+
+      for (const VertexIdx nb : getNeighbors(curr)) {
+        const size_t nbIdx = static_cast<size_t>(nb);
+        if (visited[nbIdx] == 0) {
+          visited[nbIdx] = 1;
+          Eigen::Vector3d diff = getWrappedPosition(nb) - parentWrapped;
+          box.handlePBC(diff);
+          result.segment<3>(static_cast<Eigen::Index>(nbIdx) * 3) =
+            parentPos + diff;
+          queue.push_back(nb);
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
  * @brief Complete shared state backing a Universe.
  */
 struct UniverseState

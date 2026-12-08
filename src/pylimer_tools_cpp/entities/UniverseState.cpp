@@ -641,49 +641,19 @@ BondGraph::computeAssumedCoordinates(const Eigen::VectorXd& coords,
   }
 
   this->ensureCsr();
-  Eigen::VectorXd result(coords.size());
-  std::vector<uint8_t> visited(this->nrOfVertices, 0);
-  std::vector<VertexIdx> queue;
-  queue.reserve(this->nrOfVertices);
-
-  for (size_t root = 0; root < this->nrOfVertices; ++root) {
-    if (visited[root] != 0) {
-      continue;
-    }
-    visited[root] = 1;
-    Eigen::Vector3d rootPos =
-      coords.segment<3>(static_cast<Eigen::Index>(root) * 3);
-    box.handlePBC(rootPos);
-    result.segment<3>(static_cast<Eigen::Index>(root) * 3) = rootPos;
-
-    queue.clear();
-    queue.push_back(static_cast<VertexIdx>(root));
-    size_t head = 0;
-    while (head < queue.size()) {
-      const VertexIdx curr = queue[head++];
+  return computeAssumedCoordinatesBfs(
+    this->nrOfVertices,
+    box,
+    [this](const VertexIdx curr) -> std::span<const VertexIdx> {
       const size_t currIdx = static_cast<size_t>(curr);
-      const Eigen::Index currBase = static_cast<Eigen::Index>(currIdx) * 3;
-      const Eigen::Vector3d parentPos = result.segment<3>(currBase);
-      const Eigen::Vector3d parentWrapped = coords.segment<3>(currBase);
-
       const uint32_t start = this->csrOffsets[currIdx];
       const uint32_t end = this->csrOffsets[currIdx + 1];
-      for (uint32_t i = start; i < end; ++i) {
-        const VertexIdx nb = this->csrNeighbors[i];
-        const size_t nbIdx = static_cast<size_t>(nb);
-        if (visited[nbIdx] == 0) {
-          visited[nbIdx] = 1;
-          const Eigen::Index nbBase = static_cast<Eigen::Index>(nbIdx) * 3;
-          Eigen::Vector3d diff = coords.segment<3>(nbBase) - parentWrapped;
-          box.handlePBC(diff);
-          result.segment<3>(nbBase) = parentPos + diff;
-          queue.push_back(nb);
-        }
-      }
-    }
-  }
-
-  return result;
+      return std::span<const VertexIdx>(this->csrNeighbors.data() + start,
+                                        end - start);
+    },
+    [&coords](const VertexIdx v) -> Eigen::Vector3d {
+      return coords.segment<3>(static_cast<Eigen::Index>(v) * 3);
+    });
 }
 
 Eigen::VectorXd

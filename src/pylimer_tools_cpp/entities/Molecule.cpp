@@ -567,6 +567,47 @@ Molecule::getEdgeIdsFromTo(const VertexIdx localA, const VertexIdx localB) const
   return results;
 }
 
+Molecule::LocalCsr
+Molecule::buildLocalCsr(const bool includeSelfLoops) const
+{
+  const size_t nV = this->vertices_.size();
+  LocalCsr csr;
+  csr.offsets.assign(nV + 1, 0);
+  if (nV == 0 || this->edges_.empty()) {
+    return csr;
+  }
+
+  const BondGraph& g = this->requireState().graph;
+  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
+  localEdges.reserve(this->edges_.size());
+  for (const EdgeIdx ge : this->edges_) {
+    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
+    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx ||
+        (!includeSelfLoops && lu == lv)) {
+      continue;
+    }
+    localEdges.emplace_back(lu, lv);
+    ++csr.offsets[static_cast<size_t>(lu) + 1];
+    if (lu != lv) {
+      ++csr.offsets[static_cast<size_t>(lv) + 1];
+    }
+  }
+  for (size_t i = 0; i < nV; ++i) {
+    csr.offsets[i + 1] += csr.offsets[i];
+  }
+
+  csr.neighbors.resize(csr.offsets[nV]);
+  std::vector<uint32_t> writePos = csr.offsets;
+  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
+    csr.neighbors[writePos[edge.first]++] = edge.second;
+    if (edge.first != edge.second) {
+      csr.neighbors[writePos[edge.second]++] = edge.first;
+    }
+  }
+  return csr;
+}
+
 int
 Molecule::getPathLength(const VertexIdx localFrom,
                         const VertexIdx localTo,
@@ -582,32 +623,7 @@ Molecule::getPathLength(const VertexIdx localFrom,
   }
 
   const size_t nV = this->vertices_.size();
-  const BondGraph& g = this->requireState().graph;
-
-  std::vector<uint32_t> offsets(nV + 1, 0);
-  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
-  localEdges.reserve(this->edges_.size());
-  for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
-    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
-    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx || lu == lv) {
-      continue;
-    }
-    localEdges.emplace_back(lu, lv);
-    ++offsets[static_cast<size_t>(lu) + 1];
-    ++offsets[static_cast<size_t>(lv) + 1];
-  }
-
-  for (size_t i = 0; i < nV; ++i) {
-    offsets[i + 1] += offsets[i];
-  }
-
-  std::vector<VertexIdx> neighbors(offsets[nV]);
-  std::vector<uint32_t> writePos = offsets;
-  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
-    neighbors[writePos[edge.first]++] = edge.second;
-    neighbors[writePos[edge.second]++] = edge.first;
-  }
+  const LocalCsr csr = this->buildLocalCsr(/*includeSelfLoops=*/false);
 
   std::vector<uint8_t> visited(nV, 0);
   std::vector<VertexIdx> frontier = { localFrom };
@@ -621,10 +637,7 @@ Molecule::getPathLength(const VertexIdx localFrom,
     ++depth;
     std::vector<VertexIdx> nextFrontier;
     for (const VertexIdx curr : frontier) {
-      const uint32_t start = offsets[curr];
-      const uint32_t end = offsets[curr + 1];
-      for (uint32_t i = start; i < end; ++i) {
-        const VertexIdx nb = neighbors[i];
+      for (const VertexIdx nb : csr.neighborsOf(curr)) {
         if (nb == localTo) {
           return depth;
         }
@@ -720,51 +733,17 @@ Molecule::getVerticesLinedUp(const int crossLinkerType,
     vertexIdToStartWith = this->getIdxByAtomId(chainEnds[0].getId());
   }
 
-  const BondGraph& g = this->requireState().graph;
-  std::vector<uint32_t> offsets(nrOfAtoms + 1, 0);
-  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
-  localEdges.reserve(this->edges_.size());
-  for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
-    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
-    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
-      continue;
-    }
-    localEdges.emplace_back(lu, lv);
-    ++offsets[static_cast<size_t>(lu) + 1];
-    if (lu != lv) {
-      ++offsets[static_cast<size_t>(lv) + 1];
-    }
-  }
-  for (size_t i = 0; i < nrOfAtoms; ++i) {
-    offsets[i + 1] += offsets[i];
-  }
-
-  std::vector<VertexIdx> neighbors(offsets[nrOfAtoms]);
-  std::vector<uint32_t> writePos = offsets;
-  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
-    neighbors[writePos[edge.first]++] = edge.second;
-    if (edge.first != edge.second) {
-      neighbors[writePos[edge.second]++] = edge.first;
-    }
-  }
-
-  auto getNeighbors =
-    [&offsets, &neighbors](const VertexIdx v) -> std::span<const VertexIdx> {
-    const uint32_t start = offsets[v];
-    const uint32_t end = offsets[static_cast<size_t>(v) + 1];
-    return std::span<const VertexIdx>(neighbors.data() + start, end - start);
-  };
+  const LocalCsr csr = this->buildLocalCsr(/*includeSelfLoops=*/true);
 
   const std::span<const VertexIdx> connections =
-    getNeighbors(vertexIdToStartWith);
+    csr.neighborsOf(vertexIdToStartWith);
   results.push_back(vertexIdToStartWith);
   bool loopFound = false;
   for (const VertexIdx connection : connections) {
     VertexIdx currentCenter = connection;
     results.push_back(currentCenter);
     VertexIdx lastCenter = vertexIdToStartWith;
-    std::span<const VertexIdx> subConnections = getNeighbors(currentCenter);
+    std::span<const VertexIdx> subConnections = csr.neighborsOf(currentCenter);
     while (!subConnections.empty()) {
       if (subConnections.size() == 1) {
         break;
@@ -784,7 +763,7 @@ Molecule::getVerticesLinedUp(const int crossLinkerType,
       lastCenter = currentCenter;
       currentCenter = subConnections[subConnectionDirection];
       results.push_back(currentCenter);
-      subConnections = getNeighbors(currentCenter);
+      subConnections = csr.neighborsOf(currentCenter);
     }
     if (loopFound) {
       assert(this->type_ == MoleculeType::UNDEFINED ||
@@ -849,76 +828,17 @@ Molecule::getAssumedVertexCoordinates(const Box& box) const
     return Eigen::VectorXd(0);
   }
 
-  const UniverseState& st = this->requireState();
-  const AtomTable& atoms = st.atoms;
-  const BondGraph& g = st.graph;
-
-  std::vector<uint32_t> offsets(nV + 1, 0);
-  std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
-  localEdges.reserve(this->edges_.size());
-  for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
-    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
-    if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx || lu == lv) {
-      continue;
-    }
-    localEdges.emplace_back(lu, lv);
-    ++offsets[static_cast<size_t>(lu) + 1];
-    ++offsets[static_cast<size_t>(lv) + 1];
-  }
-  for (size_t i = 0; i < nV; ++i) {
-    offsets[i + 1] += offsets[i];
-  }
-
-  std::vector<VertexIdx> neighbors(offsets[nV]);
-  std::vector<uint32_t> writePos = offsets;
-  for (const std::pair<VertexIdx, VertexIdx>& edge : localEdges) {
-    neighbors[writePos[edge.first]++] = edge.second;
-    neighbors[writePos[edge.second]++] = edge.first;
-  }
-
-  Eigen::VectorXd result(static_cast<Eigen::Index>(nV * 3));
-  std::vector<uint8_t> visited(nV, 0);
-  std::vector<VertexIdx> queue;
-  queue.reserve(nV);
-
-  for (size_t root = 0; root < nV; ++root) {
-    if (visited[root] != 0) {
-      continue;
-    }
-    visited[root] = 1;
-    Eigen::Vector3d rootPos = atoms.position(this->vertices_[root]);
-    box.handlePBC(rootPos);
-    result.segment<3>(static_cast<Eigen::Index>(root) * 3) = rootPos;
-
-    queue.clear();
-    queue.push_back(static_cast<VertexIdx>(root));
-    size_t head = 0;
-    while (head < queue.size()) {
-      const VertexIdx curr = queue[head++];
-      const Eigen::Vector3d parentPos =
-        result.segment<3>(static_cast<Eigen::Index>(curr) * 3);
-      const Eigen::Vector3d parentWrapped =
-        atoms.position(this->vertices_[curr]);
-
-      const uint32_t start = offsets[curr];
-      const uint32_t end = offsets[curr + 1];
-      for (uint32_t i = start; i < end; ++i) {
-        const VertexIdx nb = neighbors[i];
-        if (visited[nb] == 0) {
-          visited[nb] = 1;
-          Eigen::Vector3d diff =
-            atoms.position(this->vertices_[nb]) - parentWrapped;
-          box.handlePBC(diff);
-          result.segment<3>(static_cast<Eigen::Index>(nb) * 3) =
-            parentPos + diff;
-          queue.push_back(nb);
-        }
-      }
-    }
-  }
-
-  return result;
+  const AtomTable& atoms = this->requireState().atoms;
+  const LocalCsr csr = this->buildLocalCsr(/*includeSelfLoops=*/false);
+  return computeAssumedCoordinatesBfs(
+    nV,
+    box,
+    [&csr](const VertexIdx v) -> std::span<const VertexIdx> {
+      return csr.neighborsOf(v);
+    },
+    [this, &atoms](const VertexIdx v) -> Eigen::Vector3d {
+      return atoms.position(this->vertices_[v]);
+    });
 }
 
 Eigen::VectorXd
