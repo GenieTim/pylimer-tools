@@ -94,7 +94,7 @@ namespace {
     const std::span<const uint8_t> vertexIsOmitted)
   {
     const entities::UniverseState& state = u.state();
-    const entities::BondGraph& graph = state.graph;
+    const entities::BondGraph& graph = *state.graph;
     const ComponentDecomposition decomp =
       computeConnectedComponents(graph, vertexIsOmitted);
     if (decomp.nComponents == 0) {
@@ -202,7 +202,7 @@ namespace {
     state->atoms.ny.reserve(nVertices);
     state->atoms.nz.reserve(nVertices);
     state->atoms.coords.resize(static_cast<Eigen::Index>(nVertices) * 3);
-    state->graph.nrOfVertices = nVertices;
+    state->graph->nrOfVertices = nVertices;
     return state;
   }
 
@@ -339,7 +339,7 @@ getClusters(const entities::Universe& u)
     return clusters;
   }
 
-  const ComponentDecomposition decomp = computeConnectedComponents(src.graph);
+  const ComponentDecomposition decomp = computeConnectedComponents(*src.graph);
   if (decomp.nComponents == 0) {
     return clusters;
   }
@@ -417,7 +417,7 @@ getClusters(const entities::Universe& u)
     }
   }
 
-  const entities::BondGraph& srcGraph = src.graph;
+  const entities::BondGraph& srcGraph = *src.graph;
   const size_t nEdges = srcGraph.nrOfEdges();
   const bool hasEdgeTypes = srcGraph.hasEdgeTypes();
 
@@ -429,7 +429,7 @@ getClusters(const entities::Universe& u)
     copy.srcCol = &entry.second;
     copy.dstCols.resize(nComponents);
     for (size_t c = 0; c < nComponents; ++c) {
-      copy.dstCols[c] = &clusterStates[c]->graph.extraEdgeProps[entry.first];
+      copy.dstCols[c] = &clusterStates[c]->graph->extraEdgeProps[entry.first];
     }
     edgePropCopies.push_back(std::move(copy));
   }
@@ -438,7 +438,7 @@ getClusters(const entities::Universe& u)
     const entities::VertexIdx vFrom = srcGraph.edgeFrom[e];
     const entities::VertexIdx vTo = srcGraph.edgeTo[e];
     const size_t c = decomp.compOfVertex[vFrom];
-    entities::BondGraph& dstGraph = clusterStates[c]->graph;
+    entities::BondGraph& dstGraph = *clusterStates[c]->graph;
     dstGraph.edgeFrom.push_back(localIdxOfVertex[vFrom]);
     dstGraph.edgeTo.push_back(localIdxOfVertex[vTo]);
     if (hasEdgeTypes) {
@@ -529,7 +529,7 @@ getStrandAffiliation(const entities::Universe& u, const int crosslinkerType)
   StrandAffiliationInfo result;
   const entities::UniverseState& state = u.state();
   const entities::AtomTable& atoms = state.atoms;
-  const entities::BondGraph& graph = state.graph;
+  const entities::BondGraph& graph = *state.graph;
   const size_t nAtoms = atoms.size();
   result.strandIdOfVertex.assign(nAtoms, -1);
   result.indexOfVertexInStrand.assign(nAtoms, -1);
@@ -603,7 +603,7 @@ decomposeStrands(const entities::Universe& u, const int crosslinkerType)
   StrandDecomposition decomp;
   const entities::UniverseState& state = u.state();
   const entities::AtomTable& atoms = state.atoms;
-  const entities::BondGraph& graph = state.graph;
+  const entities::BondGraph& graph = *state.graph;
   const size_t nAtoms = atoms.size();
   const size_t nEdges = graph.nrOfEdges();
   if (nAtoms == 0) {
@@ -828,7 +828,7 @@ getNrOfMolecules(const entities::Universe& u, const int atomTypeToOmit)
   if (!mask.has_value()) {
     return 0;
   }
-  return computeConnectedComponents(state.graph, *mask).nComponents;
+  return computeConnectedComponents(*state.graph, *mask).nComponents;
 }
 
 sim::mehp::CrosslinkerUniverse
@@ -837,7 +837,7 @@ toCrosslinkerUniverse(const entities::Universe& u, const int crosslinkerType)
   sim::mehp::CrosslinkerUniverse cu;
   const entities::UniverseState& state = u.state();
   const entities::AtomTable& atoms = state.atoms;
-  const entities::BondGraph& graph = state.graph;
+  const entities::BondGraph& graph = *state.graph;
   const entities::Box& box = state.box;
   const size_t nAtoms = atoms.size();
   if (nAtoms == 0) {
@@ -972,7 +972,7 @@ getNetworkOfCrosslinker(const entities::Universe& u, const int crosslinkerType)
 {
   const entities::UniverseState& src = u.state();
   const entities::AtomTable& atoms = src.atoms;
-  const entities::BondGraph& graph = src.graph;
+  const entities::BondGraph& graph = *src.graph;
   const size_t nAtoms = atoms.size();
 
   auto outState = std::make_shared<entities::UniverseState>();
@@ -1011,7 +1011,7 @@ getNetworkOfCrosslinker(const entities::Universe& u, const int crosslinkerType)
     outState->atoms.coords[dstBase + 2] = atoms.coords[srcBase + 2];
   }
   outState->atoms.rebuildIdIndex();
-  outState->graph.nrOfVertices = nXlinks;
+  outState->graph->nrOfVertices = nXlinks;
 
   std::vector<uint8_t> edgeVisited(graph.nrOfEdges(), 0);
   for (size_t xl = 0; xl < nXlinks; ++xl) {
@@ -1025,8 +1025,8 @@ getNetworkOfCrosslinker(const entities::Universe& u, const int crosslinkerType)
       edgeVisited[firstEdge] = 1;
 
       if (graph.isSelfLoop(firstEdge)) {
-        outState->graph.edgeFrom.push_back(startXl);
-        outState->graph.edgeTo.push_back(startXl);
+        outState->graph->edgeFrom.push_back(startXl);
+        outState->graph->edgeTo.push_back(startXl);
         continue;
       }
 
@@ -1062,13 +1062,13 @@ getNetworkOfCrosslinker(const entities::Universe& u, const int crosslinkerType)
 
       const entities::VertexIdx endXl = xlIdxOfVertex[curr];
       if (endXl != entities::kInvalidVertexIdx) {
-        outState->graph.edgeFrom.push_back(std::min(startXl, endXl));
-        outState->graph.edgeTo.push_back(std::max(startXl, endXl));
+        outState->graph->edgeFrom.push_back(std::min(startXl, endXl));
+        outState->graph->edgeTo.push_back(std::max(startXl, endXl));
       }
     }
   }
 
-  outState->graph.edgeTypes.assign(outState->graph.edgeFrom.size(), 0);
+  outState->graph->edgeTypes.assign(outState->graph->edgeFrom.size(), 0);
   return entities::Universe(std::move(outState));
 }
 
@@ -1077,7 +1077,7 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
 {
   const entities::UniverseState& src = u.state();
   const size_t nVertices = src.atoms.size();
-  const size_t nEdges = src.graph.nrOfEdges();
+  const size_t nEdges = src.graph->nrOfEdges();
 
   if (nVertices == 0 || nEdges == 0) {
     auto outState = std::make_shared<entities::UniverseState>(src);
@@ -1086,7 +1086,7 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
     return entities::Universe(std::move(outState));
   }
 
-  if (!src.graph.hasEdgeTypes()) {
+  if (!src.graph->hasEdgeTypes()) {
     throw std::runtime_error(
       "The graph does not have any bond types associated.");
   }
@@ -1097,11 +1097,11 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
   }
 
   for (size_t e = 0; e < nEdges; ++e) {
-    if (src.graph.edgeTypes[e] != bondType) {
+    if (src.graph->edgeTypes[e] != bondType) {
       continue;
     }
-    size_t ru = findRootHalving(parent, src.graph.edgeFrom[e]);
-    size_t rv = findRootHalving(parent, src.graph.edgeTo[e]);
+    size_t ru = findRootHalving(parent, src.graph->edgeFrom[e]);
+    size_t rv = findRootHalving(parent, src.graph->edgeTo[e]);
     if (ru != rv) {
       if (rv < ru) {
         std::swap(ru, rv);
@@ -1145,24 +1145,24 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
     std::vector<double>* dstCol = nullptr;
   };
   std::vector<EdgeExtraCopy> edgePropCopies;
-  edgePropCopies.reserve(src.graph.extraEdgeProps.size());
+  edgePropCopies.reserve(src.graph->extraEdgeProps.size());
   for (const std::pair<const std::string, std::vector<double>>& entry :
-       src.graph.extraEdgeProps) {
+       src.graph->extraEdgeProps) {
     EdgeExtraCopy copy;
     copy.srcCol = &entry.second;
-    copy.dstCol = &outState->graph.extraEdgeProps[entry.first];
+    copy.dstCol = &outState->graph->extraEdgeProps[entry.first];
     edgePropCopies.push_back(copy);
   }
 
   for (size_t e = 0; e < nEdges; ++e) {
-    if (src.graph.edgeTypes[e] == bondType) {
+    if (src.graph->edgeTypes[e] == bondType) {
       continue;
     }
-    const size_t ru = findRootHalving(parent, src.graph.edgeFrom[e]);
-    const size_t rv = findRootHalving(parent, src.graph.edgeTo[e]);
-    outState->graph.edgeFrom.push_back(newIdxOfRoot[ru]);
-    outState->graph.edgeTo.push_back(newIdxOfRoot[rv]);
-    outState->graph.edgeTypes.push_back(src.graph.edgeTypes[e]);
+    const size_t ru = findRootHalving(parent, src.graph->edgeFrom[e]);
+    const size_t rv = findRootHalving(parent, src.graph->edgeTo[e]);
+    outState->graph->edgeFrom.push_back(newIdxOfRoot[ru]);
+    outState->graph->edgeTo.push_back(newIdxOfRoot[rv]);
+    outState->graph->edgeTypes.push_back(src.graph->edgeTypes[e]);
     for (const EdgeExtraCopy& propCopy : edgePropCopies) {
       propCopy.dstCol->push_back((*propCopy.srcCol)[e]);
     }

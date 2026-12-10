@@ -121,8 +121,9 @@ inline const std::string ExitReasonNames[] = {
   X(GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,                                \
     "GradientDescent (Barzilai-Borwein & heavy ball method, selective "        \
     "time-step)")                                                              \
-  X(METAL_CG, "Metal Conjugate Gradient (GPU)")                                \
-  X(METAL_BARZILAI_BORWEIN, "Metal Barzilai-Borwein (GPU)")
+  X(AMG_PCG, "AMG Preconditioned Conjugate Gradient")                          \
+  X(BLOCK_CONJUGATE_GRADIENT, "Block Conjugate Gradient (3-RHS)")              \
+  X(METAL_CG, "Metal Conjugate Gradient (GPU)")
 
 enum SLESolver
 {
@@ -162,6 +163,26 @@ enum class SlipMode
 {
   FIXED,  ///< Entanglement links remain fixed at initial strand positions
   SLIDING ///< Entanglement links can slide along polymer strands
+};
+
+/**
+ * @brief Coordinate/partition update strategy for slip-link relaxation.
+ */
+enum class SlipLinkRelaxationMethod
+{
+  GAUSS_SEIDEL,         ///< Gauss-Seidel local mean-position & partition sweeps
+  ANDERSON_ACCELERATED, ///< Anderson-accelerated (DIIS) fixed-point relaxation
+  ALTERNATING_AMG ///< Alternating SA-AMG global coordinate solves and partition
+                  ///< updates
+};
+
+/**
+ * @brief Optimization algorithm family for general nonlinear MEHP solving.
+ */
+enum class NonlinearSolverMethod
+{
+  NLOPT,    ///< NLopt library optimization algorithms
+  NEWTON_CG ///< Matrix-free 3x3 block-Jacobi preconditioned Newton-CG
 };
 
 /**

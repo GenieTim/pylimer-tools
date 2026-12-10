@@ -158,7 +158,11 @@ endif()
 if (APPLE)
     find_library(ACCELERATE_FRAMEWORK Accelerate REQUIRED)
     target_link_libraries(pylimer_tools PUBLIC ${ACCELERATE_FRAMEWORK})
+    target_sources(pylimer_tools PRIVATE
+        calc/AccelerateSparseShiftSolve.cpp
+    )
     set_source_files_properties(
+        calc/AccelerateSparseShiftSolve.cpp
         sim/MEHPLinearSystemSolver.cpp
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
     )

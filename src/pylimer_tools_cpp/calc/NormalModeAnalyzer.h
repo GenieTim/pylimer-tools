@@ -23,7 +23,7 @@ namespace pylimer_tools::calc {
   X(DENSE_LAPACK, "Dense LAPACK")                                              \
   X(DENSE_EIGEN, "Dense Eigen")                                                \
   X(SPARSE_SLICING, "Sparse Slicing")                                          \
-  X(METAL, "Metal GPU")                                                        \
+  X(AMG_LOBPCG, "AMG LOBPCG")                                                  \
   X(CUDA, "CUDA GPU")
 
 /**
@@ -254,13 +254,15 @@ public:
    *        an immutable NormalModeSpectrum.
    *
    * @param solver Exact solver algorithm (AUTO, DENSE_LAPACK, DENSE_EIGEN,
-   *               SPARSE_SLICING, METAL, or CUDA). Ignored when numModes <
-   *               matrix size.
+   *               SPARSE_SLICING, AMG_LOBPCG, or CUDA). When numModes < matrix
+   *               size, AUTO selects AMG_LOBPCG for large sparse systems and
+   *               Spectra shift-invert otherwise; AMG_LOBPCG forces the
+   *               AMG-preconditioned LOBPCG solver.
    * @param computeEigenvectors Whether to compute and store eigenvectors
    * @param decomposeComponents Whether to decompose into connected components.
    *                            Ignored when numModes < matrix size.
    * @param numModes Optional number of smallest eigenvalues to compute via
-   *                 Spectra sparse solver (if omitted or equal to matrix size,
+   *                 sparse eigensolver (if omitted or equal to matrix size,
    *                 computes full spectrum)
    */
   NormalModeSpectrum solveExact(
@@ -302,6 +304,15 @@ public:
     const Eigen::Ref<const Eigen::ArrayXd>& lambdaGrid,
     const KPMConfig& config = KPMConfig{}) const;
 
+  /**
+   * @brief Evaluate the Chebyshev series
+   *        $S[k] = \mu_0 + 2 \sum_{m=1}^{M-1} \mu_m \cos(m \theta_k)$ at
+   *        quadrature angles $\theta_k = (k + 0.5) \pi / Q$ for $k = 0 \dots
+   * Q-1$ in $O(Q \log Q)$ via DCT-III.
+   */
+  static Eigen::ArrayXd evaluateChebyshevSumAtQuadratureNodes(
+    const Eigen::VectorXd& mu,
+    size_t numQuadraturePoints);
 #ifdef CEREALIZABLE
   static NormalModeAnalyzer fromString(std::string in)
   {
@@ -338,9 +349,16 @@ private:
                                         Eigen::MatrixXd& outEvecs);
 
   void findSparseEigenvaluesImpl(size_t nrOfEigenvalues,
+                                 NormalModeSolver solver,
                                  bool includeEigenvectors,
                                  Eigen::VectorXd& outEvals,
                                  Eigen::MatrixXd& outEvecs) const;
+
+  static void solveLowModesAMGLOBPCG(const Eigen::SparseMatrix<double>& mat,
+                                     size_t numModes,
+                                     bool includeEigenvectors,
+                                     Eigen::VectorXd& outEvals,
+                                     Eigen::MatrixXd& outEvecs);
 
   std::pair<double, double> getSpectralScalingParameters(
     double eps = 0.01) const;
@@ -365,12 +383,14 @@ private:
                       const std::vector<size_t>& labels,
                       const std::vector<size_t>& counts,
                       const Eigen::MatrixXd* deflationBasis,
+                      ComputeBackend backend,
                       std::vector<double>& lambdaNodes,
                       std::vector<double>& deltaN) const;
 
   void computeEffectiveSpectrumHybrid(size_t numSteps,
                                       size_t numRandomVectors,
                                       size_t numExactLowModes,
+                                      ComputeBackend backend,
                                       std::vector<double>& lambdaNodes,
                                       std::vector<double>& deltaN) const;
 

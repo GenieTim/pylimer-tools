@@ -188,10 +188,11 @@ trimWhitespaceView(std::string_view sv)
   return sv.substr(start, end - start + 1);
 }
 
-static inline std::vector<std::string_view>
-splitWhitespaceView(std::string_view sv)
+static inline void
+splitWhitespaceViewInto(const std::string_view sv,
+                        std::vector<std::string_view>& out)
 {
-  std::vector<std::string_view> tokens;
+  out.clear();
   size_t pos = 0;
   while (pos < sv.size()) {
     const size_t start = sv.find_first_not_of(WHITESPACE_VIEW, pos);
@@ -200,13 +201,71 @@ splitWhitespaceView(std::string_view sv)
     }
     const size_t end = sv.find_first_of(WHITESPACE_VIEW, start);
     if (end == std::string_view::npos) {
-      tokens.push_back(sv.substr(start));
+      out.push_back(sv.substr(start));
       break;
     }
-    tokens.push_back(sv.substr(start, end - start));
+    out.push_back(sv.substr(start, end - start));
     pos = end + 1;
   }
+}
+
+static inline std::vector<std::string_view>
+splitWhitespaceView(const std::string_view sv)
+{
+  std::vector<std::string_view> tokens;
+  splitWhitespaceViewInto(sv, tokens);
   return tokens;
+}
+
+inline bool
+nextLineView(const char*& cursor,
+             const char* const end,
+             std::string_view& lineOut) noexcept
+{
+  if (cursor >= end) {
+    lineOut = std::string_view();
+    return false;
+  }
+  const void* const nl =
+    std::memchr(cursor, '\n', static_cast<size_t>(end - cursor));
+  if (nl == nullptr) {
+    size_t len = static_cast<size_t>(end - cursor);
+    if (len > 0 && cursor[len - 1] == '\r') {
+      --len;
+    }
+    lineOut = std::string_view(cursor, len);
+    cursor = end;
+    return true;
+  }
+  const char* const nlPtr = static_cast<const char*>(nl);
+  size_t len = static_cast<size_t>(nlPtr - cursor);
+  if (len > 0 && cursor[len - 1] == '\r') {
+    --len;
+  }
+  lineOut = std::string_view(cursor, len);
+  cursor = nlPtr + 1;
+  return true;
+}
+
+inline bool
+nextTokenView(std::string_view& sv, std::string_view& tokenOut) noexcept
+{
+  const size_t start = sv.find_first_not_of(WHITESPACE_VIEW);
+  if (start == std::string_view::npos) {
+    sv = std::string_view();
+    tokenOut = std::string_view();
+    return false;
+  }
+  sv.remove_prefix(start);
+  const size_t end = sv.find_first_of(WHITESPACE_VIEW);
+  if (end == std::string_view::npos) {
+    tokenOut = sv;
+    sv = std::string_view();
+    return true;
+  }
+  tokenOut = sv.substr(0, end);
+  sv.remove_prefix(end + 1);
+  return true;
 }
 
 static inline std::string_view
@@ -522,11 +581,14 @@ parseNumericToken(const char*& p, T& out)
 
 template<typename T>
 inline bool
-parseNumericToken(std::string_view& sv, T& out)
+parseNumericToken(
+  std::string_view& sv,
+  T& out,
+  const FloatParsePolicy floatPolicy = FloatParsePolicy::FINITE_ONLY)
 {
   const char* p = sv.data();
   const char* const end = p + sv.size();
-  if (!parseNumericToken(p, end, out)) {
+  if (!parseNumericToken(p, end, out, floatPolicy)) {
     return false;
   }
   sv.remove_prefix(static_cast<size_t>(p - sv.data()));
@@ -537,7 +599,7 @@ class CsvTokenizer
 {
 
 public:
-  explicit CsvTokenizer(const std::string& subject,
+  explicit CsvTokenizer(const std::string_view subject,
                         const size_t maxNrToRead = 0)
     : source(subject)
   {

@@ -54,7 +54,7 @@ Molecule::Molecule(std::shared_ptr<const UniverseState> state,
     }
   }
 
-  const size_t nEdges = this->state_->graph.nrOfEdges();
+  const size_t nEdges = this->state_->graph->nrOfEdges();
   for (const EdgeIdx e : this->edges_) {
     if (static_cast<size_t>(e) >= nEdges) {
       throw std::out_of_range(
@@ -193,7 +193,7 @@ Molecule::operator==(const Molecule& ref) const
   auto buildNormalizedEdges = [](const Molecule& mol)
     -> std::vector<std::tuple<VertexIdx, VertexIdx, int32_t>> {
     const UniverseState& st = mol.requireState();
-    const BondGraph& g = st.graph;
+    const BondGraph& g = *st.graph;
     const bool hasTypes = g.hasEdgeTypes();
     std::vector<std::tuple<VertexIdx, VertexIdx, int32_t>> result;
     result.reserve(mol.edges_.size());
@@ -400,7 +400,7 @@ Molecule::getAtomsOfDegree(const int degree) const
     return {};
   }
   const UniverseState& st = this->requireState();
-  const BondGraph& g = st.graph;
+  const BondGraph& g = *st.graph;
   std::vector<int> localDegrees(this->vertices_.size(), 0);
   for (const EdgeIdx ge : this->edges_) {
     const VertexIdx gu = g.edgeFrom[ge];
@@ -434,7 +434,7 @@ Molecule::getVertexIdxsConnectedTo(const VertexIdx localIdx) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = this->requireState().graph;
+  const BondGraph& g = *this->requireState().graph;
   const VertexIdx targetGlobal = this->vertices_[localIdx];
   std::vector<VertexIdx> results;
   for (const EdgeIdx ge : this->edges_) {
@@ -484,7 +484,7 @@ Molecule::getEdges() const
   if (this->edges_.empty()) {
     return result;
   }
-  const BondGraph& g = this->requireState().graph;
+  const BondGraph& g = *this->requireState().graph;
   const bool hasTypes = g.hasEdgeTypes();
   result.from.reserve(this->edges_.size());
   result.to.reserve(this->edges_.size());
@@ -511,7 +511,7 @@ Molecule::getBonds() const
     return result;
   }
   const UniverseState& st = this->requireState();
-  const BondGraph& g = st.graph;
+  const BondGraph& g = *st.graph;
   const AtomTable& atoms = st.atoms;
   const bool hasTypes = g.hasEdgeTypes();
   result.from.reserve(this->edges_.size());
@@ -532,7 +532,7 @@ Molecule::getIncidentEdgeIds(const VertexIdx localIdx) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = this->requireState().graph;
+  const BondGraph& g = *this->requireState().graph;
   const VertexIdx targetGlobal = this->vertices_[localIdx];
   std::vector<EdgeIdx> results;
   for (size_t le = 0; le < this->edges_.size(); ++le) {
@@ -552,7 +552,7 @@ Molecule::getEdgeIdsFromTo(const VertexIdx localA, const VertexIdx localB) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = this->requireState().graph;
+  const BondGraph& g = *this->requireState().graph;
   const VertexIdx globalA = this->vertices_[localA];
   const VertexIdx globalB = this->vertices_[localB];
   std::vector<EdgeIdx> results;
@@ -577,7 +577,7 @@ Molecule::buildLocalCsr(const bool includeSelfLoops) const
     return csr;
   }
 
-  const BondGraph& g = this->requireState().graph;
+  const BondGraph& g = *this->requireState().graph;
   std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
   localEdges.reserve(this->edges_.size());
   for (const EdgeIdx ge : this->edges_) {
@@ -856,7 +856,7 @@ Molecule::getAssumedVertexCoordinates(
     this->validateLocalIndex(lv);
     globalVertices.push_back(this->vertices_[lv]);
   }
-  return st.graph.computeAssumedCoordinatesForOrderedVertices(
+  return st.graph->computeAssumedCoordinatesForOrderedVertices(
     st.atoms.coords, box, globalVertices);
 }
 
@@ -888,7 +888,7 @@ Molecule::computeBondLengths() const
   }
   const UniverseState& st = this->requireState();
   const AtomTable& atoms = st.atoms;
-  const BondGraph& g = st.graph;
+  const BondGraph& g = *st.graph;
   const Box& box = st.box;
   for (const EdgeIdx ge : this->edges_) {
     Eigen::Vector3d distance =

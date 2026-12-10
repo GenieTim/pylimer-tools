@@ -54,6 +54,7 @@ struct MEHPSlipLinkSolverConfig
   int nrOfCrosslinkSwapsAllowedPerSlipLink = -1;
   SlipMode slipMode = SlipMode::SLIDING;
   double springBreakingLength = -1.0;
+  SlipLinkRelaxationMethod method = SlipLinkRelaxationMethod::GAUSS_SEIDEL;
 };
 
 /**
@@ -75,6 +76,7 @@ struct MEHPNonlinearSolverConfig
   double inactiveRemovalCutoff = 1e-6;
   double springBreakingLength = -1.0;
   SlipMode slipMode = SlipMode::FIXED;
+  NonlinearSolverMethod method = NonlinearSolverMethod::NLOPT;
 };
 
 /**

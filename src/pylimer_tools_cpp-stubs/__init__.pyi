@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverMethod', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -708,7 +708,17 @@ class Box:
         """
 class ComputeBackend(enum.Enum):
     """
-    Hardware compute backend for approximate spectral methods
+    
+        Hardware compute backend for approximate spectral methods.
+    
+        For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
+        in ``float32`` precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
+        well below stochastic trace estimation variance), yielding a ~2x–6x speedup
+        over multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
+        (especially with ``batch_size=4`` or ``8``). ``ComputeBackend.AUTO``
+        automatically selects CPU for smaller networks (:math:`N < 3000`) and Metal
+        for larger ones (:math:`N \\ge 3000`).
+        
     """
     AUTO: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.AUTO: 0>
     CPU: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.CPU: 1>
@@ -2024,7 +2034,18 @@ class HybridConfig:
         ...
 class KPMConfig:
     """
-    Configuration for Kernel Polynomial Method (KPM) spectral approximation.
+    
+        Configuration for Kernel Polynomial Method (KPM) spectral approximation.
+    
+        On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+        multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
+        (especially with ``batch_size=4`` or ``8``). The Metal kernels run in
+        ``float32`` precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
+        well below stochastic trace estimation variance). With the default
+        ``backend=ComputeBackend.AUTO``, CPU is selected automatically for smaller
+        networks (:math:`N < 3000`) and Metal for larger networks (:math:`N \\ge 3000`).
+        Use ``ComputeBackend.METAL`` to force Metal for any network size.
+        
     """
     backend: ComputeBackend
     def __init__(self, num_moments: typing.SupportsInt | typing.SupportsIndex = 1024, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, num_quadrature_points: typing.SupportsInt | typing.SupportsIndex = 2048, batch_size: typing.SupportsInt | typing.SupportsIndex = 4, backend: ComputeBackend = ...) -> None:
@@ -2716,6 +2737,10 @@ class MEHPForceEvaluator:
     """
     def __init__(self) -> None:
         ...
+    def evaluate_network_block_diagonal(self, net: MEHPNetwork, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False) -> list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]]:
+        """
+        Evaluate per-link 3x3 diagonal blocks of the network Hessian.
+        """
     def evaluate_network_energy_and_gradient(self, net: MEHPNetwork, spring_vectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False, compute_gradient: bool = True) -> tuple:
         """
                 Evaluate total network elastic energy and optional link gradient.
@@ -2725,6 +2750,10 @@ class MEHPForceEvaluator:
                 :param is_2d: If True, treat the system as planar (ignore z components).
                 :param compute_gradient: If True, compute and return link gradient ndarray.
                 :return: Tuple (energy, gradient_or_none).
+        """
+    def evaluate_network_hessian_vector_product(self, net: MEHPNetwork, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], v: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+        Evaluate the network Hessian-vector product H(u) * v.
         """
     def evaluate_spring_energy(self, spring_vec: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[3, 1]"], contour_length: typing.SupportsFloat | typing.SupportsIndex) -> float:
         """
@@ -2757,6 +2786,8 @@ class MEHPForceEvaluator:
 class MEHPLinearSolverConfig:
     """
     Configuration for the sparse linear-system MEHP equilibrium solver.
+    
+    When selecting ``solver=SLESolver.METAL_CG`` on Apple Silicon, GPU acceleration is beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (``residual_reduction >= 1e-6``), offering ~1.4x-3.3x speedup over CPU ``CONJUGATE_GRADIENT`` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (``< 1e-6``), prefer CPU ``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on small/medium networks); ``METAL_CG`` automatically polishes in CPU float64 when the float32 residual floor is insufficient.
     """
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
@@ -3108,12 +3139,13 @@ class MEHPNetwork:
         ...
 class MEHPNonlinearSolverConfig:
     """
-    Configuration for general nonlinear optimization MEHP equilibrium solving via NLopt.
+    Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).
     """
     algorithm: NLoptAlgorithm
+    method: NonlinearSolverMethod
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, algorithm: NLoptAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ...) -> None:
+    def __init__(self, algorithm: NLoptAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ..., method: NonlinearSolverMethod = ...) -> None:
         ...
     @property
     def ftol(self) -> float:
@@ -3621,9 +3653,10 @@ class MEHPSlipLinkSolverConfig:
     """
     do_inner_iterations: bool
     link_swapping_mode: LinkSwappingMode
+    method: SlipLinkRelaxationMethod
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> None:
+    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, method: SlipLinkRelaxationMethod = ...) -> None:
         ...
     @property
     def inactive_removal_cutoff(self) -> float:
@@ -4141,6 +4174,12 @@ class NonlinearOptimizationSolver(MEHPSolver):
         ...
     def set_config(self, config: MEHPNonlinearSolverConfig) -> None:
         ...
+class NonlinearSolverMethod(enum.Enum):
+    """
+    Optimization algorithm family for general nonlinear MEHP solving.
+    """
+    NEWTON_CG: typing.ClassVar[NonlinearSolverMethod]  # value = <NonlinearSolverMethod.NEWTON_CG: 1>
+    NLOPT: typing.ClassVar[NonlinearSolverMethod]  # value = <NonlinearSolverMethod.NLOPT: 0>
 class NormalModeAnalyzer:
     """
     
@@ -4182,6 +4221,14 @@ class NormalModeAnalyzer:
         """
                  Compute Jackson-damped Chebyshev moments using KPM.
         
+                 On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+                 multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
+                 (especially with ``batch_size=4`` or ``8``), running in ``float32``
+                 precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
+                 well below stochastic trace estimation variance). ``ComputeBackend.AUTO``
+                 automatically selects CPU for :math:`N < 3000` and Metal for
+                 :math:`N \\ge 3000`.
+        
                  :param config: KPMConfig instance
                  :return: Vector of damped Chebyshev moments
         """
@@ -4204,10 +4251,10 @@ class NormalModeAnalyzer:
         """
                  Compute exact eigenvalues (and optionally eigenvectors).
         
-                 :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Ignored when ``num_modes < size``.
+                 :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when ``num_modes < size``.
                  :param compute_eigenvectors: Whether to also compute eigenvectors (default: False)
                  :param decompose_components: Whether to decompose into connected components (default: True). Ignored when ``num_modes < size``.
-                 :param num_modes: Optional number of smallest modes to compute via Spectra sparse solver
+                 :param num_modes: Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)
                  :return: NormalModeSpectrum instance
         """
     @property
@@ -4229,11 +4276,11 @@ class NormalModeSolver(enum.Enum):
     """
     Exact eigenvalue solver algorithms for normal mode analysis
     """
+    AMG_LOBPCG: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.AMG_LOBPCG: 4>
     AUTO: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.AUTO: 0>
     CUDA: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.CUDA: 5>
     DENSE_EIGEN: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.DENSE_EIGEN: 2>
     DENSE_LAPACK: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.DENSE_LAPACK: 1>
-    METAL: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.METAL: 4>
     SPARSE_SLICING: typing.ClassVar[NormalModeSolver]  # value = <NormalModeSolver.SPARSE_SLICING: 3>
 class NormalModeSpectrum:
     """
@@ -4911,15 +4958,20 @@ class RouseSolverType(enum.Enum):
     DIRECT_LLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LLT: 1>
 class SLESolver(enum.Enum):
     """
-    Solver for sparse linear equation systems
+    Solver for sparse linear equation systems.
+    
+    Notes on ``METAL_CG`` (Apple Silicon GPU):
+      Beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (``residual_reduction >= 1e-6``), delivering ~1.4x-3.3x speedup over CPU ``CONJUGATE_GRADIENT`` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (``< 1e-6``), CPU ``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on small/medium networks) is recommended; ``METAL_CG`` automatically polishes in CPU float64 if the float32 residual floor is insufficient.
     """
     ACCELERATE_LDLT: typing.ClassVar[SLESolver]  # value = <SLESolver.ACCELERATE_LDLT: 7>
     ACCELERATE_LLT: typing.ClassVar[SLESolver]  # value = <SLESolver.ACCELERATE_LLT: 6>
+    AMG_PCG: typing.ClassVar[SLESolver]  # value = <SLESolver.AMG_PCG: 23>
     AUTO: typing.ClassVar[SLESolver]  # value = <SLESolver.AUTO: 1>
     BICGSTAB: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB: 15>
     BICGSTAB_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_DIAGONALIZED: 16>
     BICGSTAB_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_IDENTITY: 17>
     BICGSTAB_INCOMPLETE_LU: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_INCOMPLETE_LU: 18>
+    BLOCK_CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.BLOCK_CONJUGATE_GRADIENT: 24>
     CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT: 8>
     CONJUGATE_GRADIENT_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED: 9>
     CONJUGATE_GRADIENT_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT_IDENTITY: 10>
@@ -4932,8 +4984,7 @@ class SLESolver(enum.Enum):
     LEAST_SQUARES_CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT: 12>
     LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: 13>
     LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: 14>
-    METAL_BARZILAI_BORWEIN: typing.ClassVar[SLESolver]  # value = <SLESolver.METAL_BARZILAI_BORWEIN: 24>
-    METAL_CG: typing.ClassVar[SLESolver]  # value = <SLESolver.METAL_CG: 23>
+    METAL_CG: typing.ClassVar[SLESolver]  # value = <SLESolver.METAL_CG: 25>
     SIMPLICIAL_LDLT: typing.ClassVar[SLESolver]  # value = <SLESolver.SIMPLICIAL_LDLT: 3>
     SIMPLICIAL_LLT: typing.ClassVar[SLESolver]  # value = <SLESolver.SIMPLICIAL_LLT: 2>
     SPARSE_LU: typing.ClassVar[SLESolver]  # value = <SLESolver.SPARSE_LU: 4>
@@ -4969,6 +5020,13 @@ class ShearPlane(enum.Enum):
     YZ: typing.ClassVar[ShearPlane]  # value = <ShearPlane.YZ: 1>
     ZX: typing.ClassVar[ShearPlane]  # value = <ShearPlane.ZX: 2>
     ZY: typing.ClassVar[ShearPlane]  # value = <ShearPlane.ZY: 5>
+class SlipLinkRelaxationMethod(enum.Enum):
+    """
+    Coordinate/partition update strategy for slip-link relaxation.
+    """
+    ALTERNATING_AMG: typing.ClassVar[SlipLinkRelaxationMethod]  # value = <SlipLinkRelaxationMethod.ALTERNATING_AMG: 2>
+    ANDERSON_ACCELERATED: typing.ClassVar[SlipLinkRelaxationMethod]  # value = <SlipLinkRelaxationMethod.ANDERSON_ACCELERATED: 1>
+    GAUSS_SEIDEL: typing.ClassVar[SlipLinkRelaxationMethod]  # value = <SlipLinkRelaxationMethod.GAUSS_SEIDEL: 0>
 class SlipLinkRelaxationSolver(MEHPSolver):
     """
     Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.

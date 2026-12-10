@@ -434,7 +434,20 @@ the simulation or optimization procedure.)pbdoc")
       .finalize();
 
   py::native_enum<mehp::SLESolver>(
-    m, "SLESolver", "enum.Enum", "Solver for sparse linear equation systems")
+    m,
+    "SLESolver",
+    "enum.Enum",
+    "Solver for sparse linear equation systems.\n\n"
+    "Notes on ``METAL_CG`` (Apple Silicon GPU):\n"
+    "  Beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at "
+    "moderate tolerances (``residual_reduction >= 1e-6``), delivering "
+    "~1.4x-3.3x "
+    "speedup over CPU ``CONJUGATE_GRADIENT`` via float32 3D-block "
+    "Jacobi-preconditioned CG. For smaller networks or tighter tolerances "
+    "(``< 1e-6``), CPU ``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on "
+    "small/medium networks) is recommended; ``METAL_CG`` automatically "
+    "polishes "
+    "in CPU float64 if the float32 residual floor is insufficient.")
 #define X(e, name) .value(STRINGINFY(e), mehp::SLESolver::e, name)
     SLE_SOLVERS
 #undef X
@@ -468,6 +481,36 @@ the simulation or optimization procedure.)pbdoc")
     .value("SLIDING",
            mehp::SlipMode::SLIDING,
            "Entanglement links can slide along polymer strands.")
+    .finalize();
+
+  py::native_enum<mehp::SlipLinkRelaxationMethod>(
+    m,
+    "SlipLinkRelaxationMethod",
+    "enum.Enum",
+    "Coordinate/partition update strategy for slip-link relaxation.")
+    .value("GAUSS_SEIDEL",
+           mehp::SlipLinkRelaxationMethod::GAUSS_SEIDEL,
+           "Gauss-Seidel local mean-position and partition sweeps.")
+    .value("ANDERSON_ACCELERATED",
+           mehp::SlipLinkRelaxationMethod::ANDERSON_ACCELERATED,
+           "Anderson-accelerated (DIIS) fixed-point relaxation.")
+    .value("ALTERNATING_AMG",
+           mehp::SlipLinkRelaxationMethod::ALTERNATING_AMG,
+           "Alternating global SA-AMG coordinate solves and closed-form "
+           "partition updates.")
+    .finalize();
+
+  py::native_enum<mehp::NonlinearSolverMethod>(
+    m,
+    "NonlinearSolverMethod",
+    "enum.Enum",
+    "Optimization algorithm family for general nonlinear MEHP solving.")
+    .value("NLOPT",
+           mehp::NonlinearSolverMethod::NLOPT,
+           "NLopt library optimization algorithms.")
+    .value("NEWTON_CG",
+           mehp::NonlinearSolverMethod::NEWTON_CG,
+           "Matrix-free 3x3 block-Jacobi preconditioned Newton-CG.")
     .finalize();
 
   py::native_enum<mehp::NLoptAlgorithm>(
@@ -901,6 +944,19 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("net"),
          py::arg("spring_vectors"),
          py::arg("volume"),
+         py::arg("is_2d") = false)
+    .def("evaluate_network_hessian_vector_product",
+         &mehp::MEHPForceEvaluator::evaluateNetworkHessianVectorProduct,
+         "Evaluate the network Hessian-vector product H(u) * v.",
+         py::arg("net"),
+         py::arg("u"),
+         py::arg("v"),
+         py::arg("is_2d") = false)
+    .def("evaluate_network_block_diagonal",
+         &mehp::MEHPForceEvaluator::evaluateNetworkBlockDiagonal,
+         "Evaluate per-link 3x3 diagonal blocks of the network Hessian.",
+         py::arg("net"),
+         py::arg("u"),
          py::arg("is_2d") = false);
 
   py::class_<mehp::HookeanForceEvaluator,
@@ -962,7 +1018,16 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
   py::class_<mehp::MEHPLinearSolverConfig, py::smart_holder>(
     m,
     "MEHPLinearSolverConfig",
-    "Configuration for the sparse linear-system MEHP equilibrium solver.")
+    "Configuration for the sparse linear-system MEHP equilibrium solver.\n\n"
+    "When selecting ``solver=SLESolver.METAL_CG`` on Apple Silicon, GPU "
+    "acceleration is beneficial for large 3D polymer networks "
+    "(N_links >= 15,000-30,000) at moderate tolerances "
+    "(``residual_reduction >= 1e-6``), offering ~1.4x-3.3x speedup over CPU "
+    "``CONJUGATE_GRADIENT`` via float32 3D-block Jacobi-preconditioned CG. "
+    "For smaller networks or tighter tolerances (``< 1e-6``), prefer CPU "
+    "``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on small/medium networks); "
+    "``METAL_CG`` automatically polishes in CPU float64 when the float32 "
+    "residual floor is insufficient.")
     .def(py::init([](const mehp::SLESolver solver,
                      const mehp::StructureSimplificationMode simplificationMode,
                      const double inactiveRemovalCutoff,
@@ -1030,7 +1095,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                      const double oneOverSpringPartitionUpperLimit,
                      const int nrOfCrosslinkSwapsAllowedPerSlipLink,
                      const mehp::SlipMode slipMode,
-                     const double springBreakingLength) {
+                     const double springBreakingLength,
+                     const mehp::SlipLinkRelaxationMethod method) {
            return mehp::MEHPSlipLinkSolverConfig{
              maxNrOfSteps,
              xtol,
@@ -1043,7 +1109,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
              oneOverSpringPartitionUpperLimit,
              nrOfCrosslinkSwapsAllowedPerSlipLink,
              slipMode,
-             springBreakingLength
+             springBreakingLength,
+             method
            };
          }),
          py::arg("max_nr_of_steps") = 50000,
@@ -1061,7 +1128,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("one_over_spring_partition_upper_limit") = 1.0,
          py::arg("nr_of_crosslink_swaps_allowed_per_sliplink") = -1,
          py::arg_v("slip_mode", mehp::SlipMode::SLIDING, "SlipMode.SLIDING"),
-         py::arg("spring_breaking_length") = -1.0)
+         py::arg("spring_breaking_length") = -1.0,
+         py::arg_v("method",
+                   mehp::SlipLinkRelaxationMethod::GAUSS_SEIDEL,
+                   "SlipLinkRelaxationMethod.GAUSS_SEIDEL"))
     .def_readwrite("max_nr_of_steps",
                    &mehp::MEHPSlipLinkSolverConfig::maxNrOfSteps)
     .def_readwrite("xtol", &mehp::MEHPSlipLinkSolverConfig::xtol)
@@ -1085,13 +1155,14 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       &mehp::MEHPSlipLinkSolverConfig::nrOfCrosslinkSwapsAllowedPerSlipLink)
     .def_readwrite("slip_mode", &mehp::MEHPSlipLinkSolverConfig::slipMode)
     .def_readwrite("spring_breaking_length",
-                   &mehp::MEHPSlipLinkSolverConfig::springBreakingLength);
+                   &mehp::MEHPSlipLinkSolverConfig::springBreakingLength)
+    .def_readwrite("method", &mehp::MEHPSlipLinkSolverConfig::method);
 
   py::class_<mehp::MEHPNonlinearSolverConfig, py::smart_holder>(
     m,
     "MEHPNonlinearSolverConfig",
     "Configuration for general nonlinear optimization MEHP equilibrium solving "
-    "via NLopt.")
+    "(NLopt or matrix-free Newton-CG).")
     .def(py::init([](const mehp::NLoptAlgorithm algorithm,
                      const long int maxNrOfSteps,
                      const double xtol,
@@ -1099,7 +1170,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                      const mehp::StructureSimplificationMode simplificationMode,
                      const double inactiveRemovalCutoff,
                      const double springBreakingLength,
-                     const mehp::SlipMode slipMode) {
+                     const mehp::SlipMode slipMode,
+                     const mehp::NonlinearSolverMethod method) {
            return mehp::MEHPNonlinearSolverConfig{ algorithm,
                                                    maxNrOfSteps,
                                                    xtol,
@@ -1107,7 +1179,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                                                    simplificationMode,
                                                    inactiveRemovalCutoff,
                                                    springBreakingLength,
-                                                   slipMode };
+                                                   slipMode,
+                                                   method };
          }),
          py::arg_v(
            "algorithm", mehp::NLoptAlgorithm::LD_MMA, "NLoptAlgorithm.LD_MMA"),
@@ -1119,7 +1192,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    "StructureSimplificationMode.NO_SIMPLIFICATION"),
          py::arg("inactive_removal_cutoff") = 1e-6,
          py::arg("spring_breaking_length") = -1.0,
-         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"))
+         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
+         py::arg_v("method",
+                   mehp::NonlinearSolverMethod::NLOPT,
+                   "NonlinearSolverMethod.NLOPT"))
     .def_readwrite("algorithm", &mehp::MEHPNonlinearSolverConfig::algorithm)
     .def_readwrite("max_nr_of_steps",
                    &mehp::MEHPNonlinearSolverConfig::maxNrOfSteps)
@@ -1131,7 +1207,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    &mehp::MEHPNonlinearSolverConfig::inactiveRemovalCutoff)
     .def_readwrite("spring_breaking_length",
                    &mehp::MEHPNonlinearSolverConfig::springBreakingLength)
-    .def_readwrite("slip_mode", &mehp::MEHPNonlinearSolverConfig::slipMode);
+    .def_readwrite("slip_mode", &mehp::MEHPNonlinearSolverConfig::slipMode)
+    .def_readwrite("method", &mehp::MEHPNonlinearSolverConfig::method);
 
   py::class_<mehp::MEHPSolveResult, py::smart_holder>(
     m,

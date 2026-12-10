@@ -6,9 +6,13 @@
 #include "Universe.h"
 #include <Eigen/Dense>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <iostream>
+#include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 #ifdef OPENMP_FOUND
 #include <omp.h>
@@ -104,9 +108,196 @@ namespace {
 
     return averageVectorMap(results);
   }
+
+  inline Eigen::Vector3d unwrappedCoordFromSoA(
+    const pylimer_tools::utils::DumpFrameSoA& frame,
+    const size_t rowIdx)
+  {
+    const Eigen::Index base = static_cast<Eigen::Index>(rowIdx) * 3;
+    return Eigen::Vector3d(frame.coords[base],
+                           frame.coords[base + 1],
+                           frame.coords[base + 2]) +
+           frame.box.getImageOffset(
+             frame.nx[rowIdx], frame.ny[rowIdx], frame.nz[rowIdx]);
+  }
+
+  void resolveSingleIdList(const std::vector<AtomId>& frameIds,
+                           const std::vector<long int>& queryIds,
+                           std::vector<AtomId>& prevFrameIds,
+                           std::vector<size_t>& outIndices)
+  {
+    const size_t nFrame = frameIds.size();
+    const size_t nQuery = queryIds.size();
+    if (outIndices.size() == nQuery && prevFrameIds.size() == nFrame &&
+        (nFrame == 0 || std::memcmp(frameIds.data(),
+                                    prevFrameIds.data(),
+                                    nFrame * sizeof(AtomId)) == 0)) {
+      return;
+    }
+
+    outIndices.resize(nQuery);
+    bool contiguousOneBased = true;
+    for (size_t j = 0; j < nFrame; ++j) {
+      if (frameIds[j] != static_cast<AtomId>(j + 1)) {
+        contiguousOneBased = false;
+        break;
+      }
+    }
+
+    if (contiguousOneBased) {
+      for (size_t j = 0; j < nQuery; ++j) {
+        const long int qId = queryIds[j];
+        if (qId < 1 || static_cast<size_t>(qId) > nFrame) {
+          throw std::out_of_range("Atom ID " + std::to_string(qId) +
+                                  " not found in dump frame.");
+        }
+        outIndices[j] = static_cast<size_t>(qId - 1);
+      }
+    } else {
+      std::unordered_map<long int, size_t> idToRow;
+      idToRow.reserve(nFrame);
+      for (size_t j = 0; j < nFrame; ++j) {
+        idToRow[static_cast<long int>(frameIds[j])] = j;
+      }
+      for (size_t j = 0; j < nQuery; ++j) {
+        outIndices[j] = idToRow.at(queryIds[j]);
+      }
+    }
+    prevFrameIds = frameIds;
+  }
+
+  void resolvePairIdLists(const std::vector<AtomId>& frameIds,
+                          const std::vector<long int>& queryFrom,
+                          const std::vector<long int>& queryTo,
+                          std::vector<AtomId>& prevFrameIds,
+                          std::vector<size_t>& outFromIdx,
+                          std::vector<size_t>& outToIdx)
+  {
+    const size_t nFrame = frameIds.size();
+    const size_t nPairs = queryFrom.size();
+    if (outFromIdx.size() == nPairs && outToIdx.size() == nPairs &&
+        prevFrameIds.size() == nFrame &&
+        (nFrame == 0 || std::memcmp(frameIds.data(),
+                                    prevFrameIds.data(),
+                                    nFrame * sizeof(AtomId)) == 0)) {
+      return;
+    }
+
+    outFromIdx.resize(nPairs);
+    outToIdx.resize(nPairs);
+    bool contiguousOneBased = true;
+    for (size_t j = 0; j < nFrame; ++j) {
+      if (frameIds[j] != static_cast<AtomId>(j + 1)) {
+        contiguousOneBased = false;
+        break;
+      }
+    }
+
+    if (contiguousOneBased) {
+      for (size_t j = 0; j < nPairs; ++j) {
+        const long int idFrom = queryFrom[j];
+        const long int idTo = queryTo[j];
+        if (idFrom < 1 || static_cast<size_t>(idFrom) > nFrame) {
+          throw std::out_of_range("Atom ID " + std::to_string(idFrom) +
+                                  " not found in dump frame.");
+        }
+        if (idTo < 1 || static_cast<size_t>(idTo) > nFrame) {
+          throw std::out_of_range("Atom ID " + std::to_string(idTo) +
+                                  " not found in dump frame.");
+        }
+        outFromIdx[j] = static_cast<size_t>(idFrom - 1);
+        outToIdx[j] = static_cast<size_t>(idTo - 1);
+      }
+    } else {
+      std::unordered_map<long int, size_t> idToRow;
+      idToRow.reserve(nFrame);
+      for (size_t j = 0; j < nFrame; ++j) {
+        idToRow[static_cast<long int>(frameIds[j])] = j;
+      }
+      for (size_t j = 0; j < nPairs; ++j) {
+        outFromIdx[j] = idToRow.at(queryFrom[j]);
+        outToIdx[j] = idToRow.at(queryTo[j]);
+      }
+    }
+    prevFrameIds = frameIds;
+  }
 } // namespace
-// TODO: connectivity (& graphs) could be stored only once if they stay the
-// same over a sequence.
+
+void
+UniverseSequence::buildInitialGraphCache()
+{
+  const std::vector<long int>& dfIds = this->dataFileParser.getAtomIds();
+  const size_t nInitial = dfIds.size();
+  this->initialDataAtomIds.resize(nInitial);
+  this->initialIdsContiguousOneBased = true;
+  for (size_t i = 0; i < nInitial; ++i) {
+    const AtomId id = static_cast<AtomId>(dfIds[i]);
+    this->initialDataAtomIds[i] = id;
+    if (id != static_cast<AtomId>(i + 1)) {
+      this->initialIdsContiguousOneBased = false;
+    }
+  }
+
+  this->initialIdToVertex.clear();
+  if (!this->initialIdsContiguousOneBased) {
+    this->initialIdToVertex.reserve(nInitial);
+    for (size_t i = 0; i < nInitial; ++i) {
+      if (!this->initialIdToVertex
+             .emplace(this->initialDataAtomIds[i], static_cast<VertexIdx>(i))
+             .second) {
+        throw std::invalid_argument(
+          "Atom ids must be unique; duplicate ID " +
+          std::to_string(this->initialDataAtomIds[i]) +
+          " found in initial data file.");
+      }
+    }
+  }
+
+  auto tryFindInitial =
+    [this, nInitial](const AtomId id) -> std::optional<VertexIdx> {
+    if (this->initialIdsContiguousOneBased) {
+      if (id >= 1 && static_cast<size_t>(id) <= nInitial) {
+        return static_cast<VertexIdx>(id - 1);
+      }
+      return std::nullopt;
+    }
+    const std::unordered_map<AtomId, VertexIdx>::const_iterator it =
+      this->initialIdToVertex.find(id);
+    if (it != this->initialIdToVertex.end()) {
+      return it->second;
+    }
+    return std::nullopt;
+  };
+
+  std::shared_ptr<BondGraph> graph = std::make_shared<BondGraph>();
+  graph->nrOfVertices = nInitial;
+  const std::vector<long int>& bondFrom = this->dataFileParser.getBondFrom();
+  const std::vector<long int>& bondTo = this->dataFileParser.getBondTo();
+  const std::vector<int>& bondTypes = this->dataFileParser.getBondTypes();
+  const size_t nBonds = bondFrom.size();
+  graph->edgeFrom.reserve(nBonds);
+  graph->edgeTo.reserve(nBonds);
+  const bool hasBondTypes = (bondTypes.size() == nBonds);
+  if (hasBondTypes) {
+    graph->edgeTypes.reserve(nBonds);
+  }
+  for (size_t b = 0; b < nBonds; ++b) {
+    const std::optional<VertexIdx> u =
+      tryFindInitial(static_cast<AtomId>(bondFrom[b]));
+    const std::optional<VertexIdx> v =
+      u.has_value() ? tryFindInitial(static_cast<AtomId>(bondTo[b]))
+                    : std::nullopt;
+    if (u.has_value() && v.has_value()) {
+      graph->edgeFrom.push_back(*u);
+      graph->edgeTo.push_back(*v);
+      if (hasBondTypes) {
+        graph->edgeTypes.push_back(static_cast<int32_t>(bondTypes[b]));
+      }
+    }
+  }
+  this->sharedInitialGraph = std::move(graph);
+}
+
 void
 UniverseSequence::initializeFromDumpFile(
   const std::string& initialStructureDataFile,
@@ -117,15 +308,15 @@ UniverseSequence::initializeFromDumpFile(
 
   this->dataFileParser = pylimer_tools::utils::DataFileParser();
   dataFileParser.read(initialStructureDataFile, this->dataFileAtomStyle);
+  this->buildInitialGraphCache();
 
   this->dumpFileParser = pylimer_tools::utils::DumpFileParser(dumpFile);
-  // this->dumpFileParser.read();
 
-  size_t nrOfTimeSteps = dumpFileParser.getLength();
+  const size_t nrOfTimeSteps = dumpFileParser.getLength();
   this->universeCache.reserve(nrOfTimeSteps);
 
-  this->length = dumpFileParser.getLength();
-};
+  this->length = nrOfTimeSteps;
+}
 
 void
 UniverseSequence::initializeFromDataSequence(
@@ -136,7 +327,7 @@ UniverseSequence::initializeFromDataSequence(
   this->dataFiles = newDataFiles;
   this->length = newDataFiles.size();
   this->universeCache.reserve(this->length);
-};
+}
 
 Universe
 UniverseSequence::next()
@@ -182,6 +373,33 @@ UniverseSequence::makeFallbackBox() const
     return this->dataFileParser.getBox();
   }
   return std::nullopt;
+}
+
+std::vector<long int>
+UniverseSequence::readValidatedTimesteps(size_t& startingIndexOut)
+{
+  std::vector<long int> timeSteps = this->dumpFileParser.readTimeSteps();
+  RUNTIME_EXP_IFN(
+    timeSteps.size() >= this->getLength(),
+    "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
+      " time-steps, but expected " + std::to_string(this->getLength()) + ".");
+  if (timeSteps.size() > this->getLength()) {
+    std::cerr << "WARNING: Dump file is either inconsistent or still being "
+                 "written to. Continuing with "
+              << std::to_string(this->getLength()) << " instead of "
+              << std::to_string(timeSteps.size()) << " time-steps. "
+              << std::endl;
+  }
+
+  startingIndexOut = 0;
+  for (size_t i = 1; i < this->getLength(); ++i) {
+    if (timeSteps[i] < timeSteps[i - 1]) {
+      startingIndexOut = i;
+      std::cerr << "Correcting starting index due to time-step order to "
+                << startingIndexOut << std::endl;
+    }
+  }
+  return timeSteps;
 }
 
 std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t>
@@ -247,51 +465,46 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
 {
   const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  pylimer_tools::utils::ReadDumpFileSections sections =
-    this->dumpFileParser.readDumpFileSections(
+  pylimer_tools::utils::DumpFrameSoA frame =
+    this->dumpFileParser.readDumpFrameSoA(
+      universeIndex,
       pylimer_tools::utils::ReadableDumpFileSections::TIMESTEP |
         pylimer_tools::utils::ReadableDumpFileSections::BOX |
         pylimer_tools::utils::ReadableDumpFileSections::ATOM,
-      universeIndex,
-      1,
       fallbackBox);
 
-  if (sections.timesteps.empty()) {
+  if (!frame.hasTimestep) {
     throw std::runtime_error(
       "Universe with index " + std::to_string(universeIndex) +
       " does not have enough data on its timestep. Is the file defect?");
   }
 
-  if (sections.atoms.empty()) {
+  if (!frame.hasAtoms) {
     throw std::runtime_error("Universe with index " +
                              std::to_string(universeIndex) +
                              " does not contain atom data.");
   }
 
-  if (!sections.hasAtomPositionColumns.empty() &&
-      !sections.hasAtomPositionColumns[0]) {
+  if (!frame.hasAtomPositionColumns) {
     throw std::runtime_error("Did not find neither positional atom "
                              "fields in atom data of dump file.");
   }
 
-  Universe newUniverse = Universe(1.0, 1.0, 1.0);
-  newUniverse.setTimestep(sections.timesteps[0]);
-  if (!sections.boxes.empty()) {
-    newUniverse.setBox(sections.boxes[0]);
+  std::shared_ptr<UniverseState> state = std::make_shared<UniverseState>();
+  state->timestep = frame.timestep;
+  if (frame.hasBox) {
+    state->box = frame.box;
   } else if (fallbackBox.has_value()) {
-    newUniverse.setBox(*fallbackBox);
+    state->box = *fallbackBox;
   } else {
     throw std::runtime_error("Universe with index " +
                              std::to_string(universeIndex) +
                              " has no box bounds in dump or data file.");
   }
 
-  const std::vector<Atom>& parsedAtoms = sections.atoms[0];
-  const size_t nAtoms = parsedAtoms.size();
-  const bool hasAtomIds =
-    !sections.hasAtomIdColumn.empty() ? sections.hasAtomIdColumn[0] : true;
-  const bool hasAtomTypes =
-    !sections.hasAtomTypeColumn.empty() ? sections.hasAtomTypeColumn[0] : true;
+  const size_t nAtoms = frame.ids.size();
+  const bool hasAtomIds = frame.hasAtomIdColumn;
+  const bool hasAtomTypes = frame.hasAtomTypeColumn;
 
   if (!hasAtomTypes && hasAtomIds && this->dataFileAtomIdToType.empty()) {
     const std::vector<long int>& dfIds = this->dataFileParser.getAtomIds();
@@ -302,68 +515,91 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     }
   }
 
-  std::vector<AtomId> atomIds;
-  std::vector<int> atomTypes;
-  std::vector<double> positionsX;
-  std::vector<double> positionsY;
-  std::vector<double> positionsZ;
-  std::vector<int> nx;
-  std::vector<int> ny;
-  std::vector<int> nz;
-  atomIds.reserve(nAtoms);
-  atomTypes.reserve(nAtoms);
-  positionsX.reserve(nAtoms);
-  positionsY.reserve(nAtoms);
-  positionsZ.reserve(nAtoms);
-  nx.reserve(nAtoms);
-  ny.reserve(nAtoms);
-  nz.reserve(nAtoms);
+  AtomTable& atoms = state->atoms;
+  atoms.coords = std::move(frame.coords);
+  atoms.nx = std::move(frame.nx);
+  atoms.ny = std::move(frame.ny);
+  atoms.nz = std::move(frame.nz);
 
-  for (size_t j = 0; j < nAtoms; ++j) {
-    const Atom& atom = parsedAtoms[j];
-    const long int atomId =
-      hasAtomIds ? atom.getId() : static_cast<long int>(j);
-    int atomType = -1;
-    if (hasAtomTypes) {
-      atomType = atom.getType();
-    } else if (hasAtomIds) {
+  if (hasAtomIds) {
+    atoms.ids = std::move(frame.ids);
+  } else {
+    atoms.ids.resize(nAtoms);
+    for (size_t j = 0; j < nAtoms; ++j) {
+      atoms.ids[j] = static_cast<AtomId>(j);
+    }
+  }
+
+  if (hasAtomTypes) {
+    atoms.types = std::move(frame.types);
+  } else if (hasAtomIds) {
+    atoms.types.resize(nAtoms);
+    for (size_t j = 0; j < nAtoms; ++j) {
+      const long int atomId = static_cast<long int>(atoms.ids[j]);
       const std::unordered_map<long int, int>::const_iterator it =
         this->dataFileAtomIdToType.find(atomId);
       if (it == this->dataFileAtomIdToType.end()) {
         throw std::out_of_range("Atom ID " + std::to_string(atomId) +
                                 " not found in initial data file.");
       }
-      atomType = it->second;
+      atoms.types[j] = static_cast<int32_t>(it->second);
     }
-
-    atomIds.push_back(static_cast<AtomId>(atomId));
-    atomTypes.push_back(atomType);
-    positionsX.push_back(atom.getX());
-    positionsY.push_back(atom.getY());
-    positionsZ.push_back(atom.getZ());
-    nx.push_back(atom.getNX());
-    ny.push_back(atom.getNY());
-    nz.push_back(atom.getNZ());
+  } else {
+    atoms.types.assign(nAtoms, -1);
   }
 
-  // Release temporary Atom vector before building bond graph storage to halve
-  // peak memory on multi-million-atom frames.
-  sections.atoms.clear();
-  sections.atoms.shrink_to_fit();
+  if (this->sharedInitialGraph == nullptr) {
+    this->buildInitialGraphCache();
+  }
 
-  newUniverse.addAtoms(
-    atomIds, atomTypes, positionsX, positionsY, positionsZ, nx, ny, nz);
-  // ignore it if the bond atoms do not exist, as we want to be compatible for
-  // dumps of only certain atom groups
-  newUniverse.addBonds(static_cast<size_t>(this->dataFileParser.getNrOfBonds()),
-                       toAtomIds(this->dataFileParser.getBondFrom()),
-                       toAtomIds(this->dataFileParser.getBondTo()),
-                       this->dataFileParser.getBondTypes(),
-                       true,
-                       false);
-  newUniverse.setMasses(this->dataFileParser.getMasses());
-  return newUniverse;
-};
+  const bool sameIdsAsInitial =
+    (atoms.ids.size() == this->initialDataAtomIds.size()) &&
+    (nAtoms == 0 || std::memcmp(atoms.ids.data(),
+                                this->initialDataAtomIds.data(),
+                                nAtoms * sizeof(AtomId)) == 0);
+
+  if (sameIdsAsInitial) {
+    atoms.idsAreContiguousOneBased = this->initialIdsContiguousOneBased;
+    if (!this->initialIdsContiguousOneBased) {
+      atoms.idToVertex = this->initialIdToVertex;
+    }
+    state->graph = this->sharedInitialGraph;
+  } else {
+    atoms.rebuildIdIndex();
+    if (!atoms.idsAreContiguousOneBased && atoms.idToVertex.size() != nAtoms) {
+      throw std::invalid_argument("Atom ids in dump frame must be unique.");
+    }
+    BondGraph& frameGraph = state->ensureUniqueGraph();
+    frameGraph.nrOfVertices = nAtoms;
+    const std::vector<long int>& bondFrom = this->dataFileParser.getBondFrom();
+    const std::vector<long int>& bondTo = this->dataFileParser.getBondTo();
+    const std::vector<int>& bondTypes = this->dataFileParser.getBondTypes();
+    const size_t nBonds = bondFrom.size();
+    frameGraph.edgeFrom.reserve(nBonds);
+    frameGraph.edgeTo.reserve(nBonds);
+    const bool hasBondTypes = (bondTypes.size() == nBonds);
+    if (hasBondTypes) {
+      frameGraph.edgeTypes.reserve(nBonds);
+    }
+    for (size_t b = 0; b < nBonds; ++b) {
+      const std::optional<VertexIdx> u =
+        atoms.tryFindVertex(static_cast<AtomId>(bondFrom[b]));
+      const std::optional<VertexIdx> v =
+        u.has_value() ? atoms.tryFindVertex(static_cast<AtomId>(bondTo[b]))
+                      : std::nullopt;
+      if (u.has_value() && v.has_value()) {
+        frameGraph.edgeFrom.push_back(*u);
+        frameGraph.edgeTo.push_back(*v);
+        if (hasBondTypes) {
+          frameGraph.edgeTypes.push_back(static_cast<int32_t>(bondTypes[b]));
+        }
+      }
+    }
+  }
+
+  state->massPerType = this->dataFileParser.getMasses();
+  return Universe(std::move(state));
+}
 
 Universe
 UniverseSequence::readDataFile(const std::string& filePath) const
@@ -431,7 +667,7 @@ std::vector<double>
 UniverseSequence::computeDistanceFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
-  bool /* reduceMemory */)
+  const bool reduceMemory)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -440,39 +676,80 @@ UniverseSequence::computeDistanceFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
-    this->readValidatedDumpTrajectory();
-  const std::vector<Box>& boxes = loaded.first.boxes;
-  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
-  const size_t startingIndex = loaded.second;
+  size_t startingIndex = 0;
+  static_cast<void>(this->readValidatedTimesteps(startingIndex));
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  // assemble all distances
   const size_t numFrames =
     this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
   const size_t pairsPerFrame = atomIdsTo.size();
   std::vector<double> results(numFrames * pairsPerFrame);
-#ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(dynamic) if (numFrames > 4)
-#endif
-  for (size_t f = 0; f < numFrames; ++f) {
-    const size_t universe_idx = startingIndex + f;
-    std::unordered_map<long int, size_t> atomIdToAtomIndex;
-    atomIdToAtomIndex.reserve(atoms[universe_idx].size());
-    for (size_t j = 0; j < atoms[universe_idx].size(); ++j) {
-      atomIdToAtomIndex[atoms[universe_idx][j].getId()] = j;
-    }
-    for (size_t j = 0; j < pairsPerFrame; ++j) {
-      const Atom& atomFrom =
-        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
-      const Atom& atomTo =
-        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
-      results[f * pairsPerFrame + j] =
-        (atomTo.getUnwrappedCoordinates(boxes[universe_idx]) -
-         atomFrom.getUnwrappedCoordinates(boxes[universe_idx]))
-          .norm();
-    }
+  if (numFrames == 0) {
+    return results;
   }
 
+  constexpr pylimer_tools::utils::ReadableDumpFileSections frameSections =
+    pylimer_tools::utils::ReadableDumpFileSections::BOX |
+    pylimer_tools::utils::ReadableDumpFileSections::ATOM;
+
+  auto processFrame = [&](const size_t f,
+                          std::vector<AtomId>& prevIds,
+                          std::vector<size_t>& fromRows,
+                          std::vector<size_t>& toRows) {
+    const std::pair<size_t, size_t> byteRange =
+      this->dumpFileParser.getFrameByteRange(startingIndex + f);
+    const pylimer_tools::utils::DumpFrameSoA frame =
+      this->dumpFileParser.readDumpFrameSoAByByteRange(
+        byteRange.first, byteRange.second, frameSections, fallbackBox);
+    resolvePairIdLists(
+      frame.ids, atomIdsFrom, atomIdsTo, prevIds, fromRows, toRows);
+    for (size_t j = 0; j < pairsPerFrame; ++j) {
+      results[f * pairsPerFrame + j] =
+        (unwrappedCoordFromSoA(frame, toRows[j]) -
+         unwrappedCoordFromSoA(frame, fromRows[j]))
+          .norm();
+    }
+  };
+
+#ifdef OPENMP_FOUND
+  if (!reduceMemory && numFrames > 4) {
+    std::atomic<bool> hasError{ false };
+    std::string errorMessage;
+#pragma omp parallel
+    {
+      std::vector<AtomId> prevIds;
+      std::vector<size_t> fromRows;
+      std::vector<size_t> toRows;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          processFrame(f, prevIds, fromRows, toRows);
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
+    }
+    if (hasError.load(std::memory_order_acquire)) {
+      throw std::runtime_error(errorMessage);
+    }
+    return results;
+  }
+#endif
+
+  std::vector<AtomId> prevIds;
+  std::vector<size_t> fromRows;
+  std::vector<size_t> toRows;
+  for (size_t f = 0; f < numFrames; ++f) {
+    processFrame(f, prevIds, fromRows, toRows);
+  }
   return results;
 }
 
@@ -480,7 +757,7 @@ std::vector<Eigen::Vector3d>
 UniverseSequence::computeVectorFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
-  bool /* reduceMemory */)
+  const bool reduceMemory)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -489,38 +766,79 @@ UniverseSequence::computeVectorFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
-    this->readValidatedDumpTrajectory();
-  const std::vector<Box>& boxes = loaded.first.boxes;
-  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
-  const size_t startingIndex = loaded.second;
+  size_t startingIndex = 0;
+  static_cast<void>(this->readValidatedTimesteps(startingIndex));
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  // assemble all distances
   const size_t numFrames =
     this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
   const size_t pairsPerFrame = atomIdsTo.size();
   std::vector<Eigen::Vector3d> results(numFrames * pairsPerFrame);
-#ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(dynamic) if (numFrames > 4)
-#endif
-  for (size_t f = 0; f < numFrames; ++f) {
-    const size_t universe_idx = startingIndex + f;
-    std::unordered_map<long int, size_t> atomIdToAtomIndex;
-    atomIdToAtomIndex.reserve(atoms[universe_idx].size());
-    for (size_t j = 0; j < atoms[universe_idx].size(); ++j) {
-      atomIdToAtomIndex[atoms[universe_idx][j].getId()] = j;
-    }
-    for (size_t j = 0; j < pairsPerFrame; ++j) {
-      const Atom& atomFrom =
-        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsFrom[j])];
-      const Atom& atomTo =
-        atoms[universe_idx][atomIdToAtomIndex.at(atomIdsTo[j])];
-      results[f * pairsPerFrame + j] =
-        (atomTo.getUnwrappedCoordinates(boxes[universe_idx]) -
-         atomFrom.getUnwrappedCoordinates(boxes[universe_idx]));
-    }
+  if (numFrames == 0) {
+    return results;
   }
 
+  constexpr pylimer_tools::utils::ReadableDumpFileSections frameSections =
+    pylimer_tools::utils::ReadableDumpFileSections::BOX |
+    pylimer_tools::utils::ReadableDumpFileSections::ATOM;
+
+  auto processFrame = [&](const size_t f,
+                          std::vector<AtomId>& prevIds,
+                          std::vector<size_t>& fromRows,
+                          std::vector<size_t>& toRows) {
+    const std::pair<size_t, size_t> byteRange =
+      this->dumpFileParser.getFrameByteRange(startingIndex + f);
+    const pylimer_tools::utils::DumpFrameSoA frame =
+      this->dumpFileParser.readDumpFrameSoAByByteRange(
+        byteRange.first, byteRange.second, frameSections, fallbackBox);
+    resolvePairIdLists(
+      frame.ids, atomIdsFrom, atomIdsTo, prevIds, fromRows, toRows);
+    for (size_t j = 0; j < pairsPerFrame; ++j) {
+      results[f * pairsPerFrame + j] =
+        unwrappedCoordFromSoA(frame, toRows[j]) -
+        unwrappedCoordFromSoA(frame, fromRows[j]);
+    }
+  };
+
+#ifdef OPENMP_FOUND
+  if (!reduceMemory && numFrames > 4) {
+    std::atomic<bool> hasError{ false };
+    std::string errorMessage;
+#pragma omp parallel
+    {
+      std::vector<AtomId> prevIds;
+      std::vector<size_t> fromRows;
+      std::vector<size_t> toRows;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          processFrame(f, prevIds, fromRows, toRows);
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
+    }
+    if (hasError.load(std::memory_order_acquire)) {
+      throw std::runtime_error(errorMessage);
+    }
+    return results;
+  }
+#endif
+
+  std::vector<AtomId> prevIds;
+  std::vector<size_t> fromRows;
+  std::vector<size_t> toRows;
+  for (size_t f = 0; f < numFrames; ++f) {
+    processFrame(f, prevIds, fromRows, toRows);
+  }
   return results;
 }
 
@@ -528,8 +846,8 @@ std::unordered_map<long int, double>
 UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   const std::vector<long int>& atomIdsFrom,
   const std::vector<long int>& atomIdsTo,
-  int nrOfOrigins,
-  bool /* reduceMemory */)
+  const int nrOfOrigins,
+  const bool reduceMemory)
 {
   if (this->modeDataFiles) {
     throw std::runtime_error("Datafiles R_ee not implemented yet.");
@@ -538,43 +856,85 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   INVALIDARG_EXP_IFN(atomIdsFrom.size() == atomIdsTo.size(),
                      "Same size from and to is required.");
 
-  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
-    this->readValidatedDumpTrajectory();
-  const std::vector<long int>& timeSteps = loaded.first.timesteps;
-  const std::vector<Box>& boxes = loaded.first.boxes;
-  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
-  const size_t startingIndex = loaded.second;
+  size_t startingIndex = 0;
+  const std::vector<long int> timeSteps =
+    this->readValidatedTimesteps(startingIndex);
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  // assemble all coordinates
-  std::vector<Eigen::VectorXd> endToEndVectors;
-  endToEndVectors.reserve(this->getLength() - startingIndex);
-  for (size_t i = startingIndex; i < this->getLength(); ++i) {
-    std::unordered_map<long int, size_t> atomIdToAtomIndex;
-    atomIdToAtomIndex.reserve(atoms[i].size());
-    for (size_t j = 0; j < atoms[i].size(); ++j) {
-      atomIdToAtomIndex[atoms[i][j].getId()] = j;
+  const size_t numFrames =
+    this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
+  const size_t nPairs = atomIdsFrom.size();
+  std::vector<Eigen::VectorXd> endToEndVectors(numFrames);
+
+  constexpr pylimer_tools::utils::ReadableDumpFileSections frameSections =
+    pylimer_tools::utils::ReadableDumpFileSections::BOX |
+    pylimer_tools::utils::ReadableDumpFileSections::ATOM;
+
+  auto processFrame = [&](const size_t f,
+                          std::vector<AtomId>& prevIds,
+                          std::vector<size_t>& fromRows,
+                          std::vector<size_t>& toRows) {
+    const std::pair<size_t, size_t> byteRange =
+      this->dumpFileParser.getFrameByteRange(startingIndex + f);
+    const pylimer_tools::utils::DumpFrameSoA frame =
+      this->dumpFileParser.readDumpFrameSoAByByteRange(
+        byteRange.first, byteRange.second, frameSections, fallbackBox);
+    resolvePairIdLists(
+      frame.ids, atomIdsFrom, atomIdsTo, prevIds, fromRows, toRows);
+    Eigen::VectorXd localVec(static_cast<Eigen::Index>(3 * nPairs));
+    for (size_t j = 0; j < nPairs; ++j) {
+      localVec.segment<3>(static_cast<Eigen::Index>(3 * j)) =
+        unwrappedCoordFromSoA(frame, toRows[j]) -
+        unwrappedCoordFromSoA(frame, fromRows[j]);
     }
-    Eigen::VectorXd localCoordinatesFrom =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * atomIdsFrom.size()));
-    Eigen::VectorXd localCoordinatesTo =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * atomIdsTo.size()));
-    for (size_t j = 0; j < atomIdsFrom.size(); ++j) {
-      const Atom& atomFrom = atoms[i][atomIdToAtomIndex.at(atomIdsFrom[j])];
-      localCoordinatesFrom.segment(static_cast<Eigen::Index>(3 * j), 3) =
-        atomFrom.getUnwrappedCoordinates(boxes[i]);
-      const Atom& atomTo = atoms[i][atomIdToAtomIndex.at(atomIdsTo[j])];
-      localCoordinatesTo.segment(static_cast<Eigen::Index>(3 * j), 3) =
-        atomTo.getUnwrappedCoordinates(boxes[i]);
+    endToEndVectors[f] = std::move(localVec);
+  };
+
+#ifdef OPENMP_FOUND
+  if (!reduceMemory && numFrames > 4) {
+    std::atomic<bool> hasError{ false };
+    std::string errorMessage;
+#pragma omp parallel
+    {
+      std::vector<AtomId> prevIds;
+      std::vector<size_t> fromRows;
+      std::vector<size_t> toRows;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          processFrame(f, prevIds, fromRows, toRows);
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
     }
-    endToEndVectors.push_back(localCoordinatesTo - localCoordinatesFrom);
+    if (hasError.load(std::memory_order_acquire)) {
+      throw std::runtime_error(errorMessage);
+    }
+  } else
+#endif
+  {
+    std::vector<AtomId> prevIds;
+    std::vector<size_t> fromRows;
+    std::vector<size_t> toRows;
+    for (size_t f = 0; f < numFrames; ++f) {
+      processFrame(f, prevIds, fromRows, toRows);
+    }
   }
 
   std::cout << "Assembled end-to-end vectors" << std::endl;
 
   std::unordered_map<long int, std::vector<double>> results;
-  results.reserve(this->getLength() - startingIndex);
-  const size_t stepSize =
-    computeStepSize(this->getLength() - startingIndex, nrOfOrigins);
+  results.reserve(numFrames);
+  const size_t stepSize = computeStepSize(numFrames, nrOfOrigins);
   for (size_t parent_universe_idx = startingIndex;
        parent_universe_idx < this->getLength();
        parent_universe_idx += stepSize) {
@@ -594,14 +954,14 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
 
       assert(static_cast<size_t>(
                endToEndVectors[universe_idx - startingIndex].size()) ==
-             atomIdsFrom.size() * 3);
+             nPairs * 3);
       assert(static_cast<size_t>(
                endToEndVectors[parent_universe_idx - startingIndex].size()) ==
-             atomIdsFrom.size() * 3);
+             nPairs * 3);
       const double localMean =
         (endToEndVectors[universe_idx - startingIndex].dot(
           endToEndVectors[parent_universe_idx - startingIndex])) /
-        (static_cast<double>(atomIdsFrom.size()));
+        (static_cast<double>(nPairs));
       results[delta_t].push_back(localMean);
     }
     std::cout << "Universe " << parent_universe_idx
@@ -611,15 +971,6 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   return averageVectorMap(results);
 }
 
-// computations
-/**
- * @brief Compute the mean square displacement for the given atoms
- *
- * @param atomIds
- * @param nrOfOrigins
- * @param reduceMemory
- * @return std::unordered_map<int, std::vector<double>>
- */
 std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtoms(const std::vector<long int>& atomIds,
                                      const int nrOfOrigins,
@@ -635,64 +986,96 @@ UniverseSequence::computeMsdForAtoms(const std::vector<long int>& atomIds,
   }
 }
 
-/**
- * @brief Compute the mean square displacement for the given atoms in the dump
- * file
- *
- * @param atomIds
- * @param x
- * @param y
- * @param z
- * @param nrOfOrigins
- * @param reduceMemory
- * @return std::unordered_map<long int, double>
- */
 std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtomProperties(
   const std::vector<long int>& atomIds,
   const std::string& x,
   const std::string& y,
   const std::string& z,
-  int nrOfOrigins,
-  bool /* reduceMemory */,
-  int max_tau)
+  const int nrOfOrigins,
+  const bool reduceMemory,
+  const int max_tau)
 {
   RUNTIME_EXP_IFN(!this->modeDataFiles,
                   "UniverseSequence::computeMsdForAtomsFromDumpFile only "
                   "works with dump files, duh.");
 
-  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
-    this->readValidatedDumpTrajectory(
-      pylimer_tools::utils::ReadableDumpFileSections::EXTRA_ATOM);
-  const std::vector<long int>& timeSteps = loaded.first.timesteps;
-  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
-  const std::vector<std::unordered_map<std::string, std::vector<double>>>&
-    extraAtomData = loaded.first.extraAtomsData;
-  const size_t startingIndex = loaded.second;
+  size_t startingIndex = 0;
+  const std::vector<long int> timeSteps =
+    this->readValidatedTimesteps(startingIndex);
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  // assemble all coordinates
-  std::vector<Eigen::VectorXd> coordinates;
-  coordinates.reserve(this->getLength() - startingIndex);
-  for (size_t i = startingIndex; i < this->getLength(); ++i) {
-    std::unordered_map<long int, size_t> atomIdToAtomIndex;
-    atomIdToAtomIndex.reserve(atoms[i].size());
-    for (size_t j = 0; j < atoms[i].size(); ++j) {
-      atomIdToAtomIndex[atoms[i][j].getId()] = j;
-    }
-    Eigen::VectorXd localCoordinates =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * atomIds.size()));
-    const std::vector<double>& propX = extraAtomData[i].at(x);
-    const std::vector<double>& propY = extraAtomData[i].at(y);
-    const std::vector<double>& propZ = extraAtomData[i].at(z);
-    RUNTIME_EXP_IFN(propX.size() == atoms[i].size(), "Wrong size");
-    RUNTIME_EXP_IFN(propY.size() == atoms[i].size(), "Wrong size");
-    RUNTIME_EXP_IFN(propZ.size() == atoms[i].size(), "Wrong size");
+  const size_t numFrames =
+    this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
+  std::vector<Eigen::VectorXd> coordinates(numFrames);
+
+  constexpr pylimer_tools::utils::ReadableDumpFileSections frameSections =
+    pylimer_tools::utils::ReadableDumpFileSections::BOX |
+    pylimer_tools::utils::ReadableDumpFileSections::ATOM |
+    pylimer_tools::utils::ReadableDumpFileSections::EXTRA_ATOM;
+
+  auto processFrame = [&](const size_t f,
+                          std::vector<AtomId>& prevIds,
+                          std::vector<size_t>& rowIndices) {
+    const std::pair<size_t, size_t> byteRange =
+      this->dumpFileParser.getFrameByteRange(startingIndex + f);
+    const pylimer_tools::utils::DumpFrameSoA frame =
+      this->dumpFileParser.readDumpFrameSoAByByteRange(
+        byteRange.first, byteRange.second, frameSections, fallbackBox);
+    resolveSingleIdList(frame.ids, atomIds, prevIds, rowIndices);
+    const std::vector<double>& propX = frame.extraProps.at(x);
+    const std::vector<double>& propY = frame.extraProps.at(y);
+    const std::vector<double>& propZ = frame.extraProps.at(z);
+    RUNTIME_EXP_IFN(propX.size() == frame.ids.size(), "Wrong size");
+    RUNTIME_EXP_IFN(propY.size() == frame.ids.size(), "Wrong size");
+    RUNTIME_EXP_IFN(propZ.size() == frame.ids.size(), "Wrong size");
+
+    Eigen::VectorXd localCoordinates(
+      static_cast<Eigen::Index>(3 * atomIds.size()));
     for (size_t j = 0; j < atomIds.size(); ++j) {
-      const size_t row = atomIdToAtomIndex.at(atomIds[j]);
+      const size_t row = rowIndices[j];
       localCoordinates.segment<3>(static_cast<Eigen::Index>(3 * j)) =
         Eigen::Vector3d(propX[row], propY[row], propZ[row]);
     }
-    coordinates.push_back(std::move(localCoordinates));
+    coordinates[f] = std::move(localCoordinates);
+  };
+
+#ifdef OPENMP_FOUND
+  if (!reduceMemory && numFrames > 4) {
+    std::atomic<bool> hasError{ false };
+    std::string errorMessage;
+#pragma omp parallel
+    {
+      std::vector<AtomId> prevIds;
+      std::vector<size_t> rowIndices;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          processFrame(f, prevIds, rowIndices);
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
+    }
+    if (hasError.load(std::memory_order_acquire)) {
+      throw std::runtime_error(errorMessage);
+    }
+  } else
+#endif
+  {
+    std::vector<AtomId> prevIds;
+    std::vector<size_t> rowIndices;
+    for (size_t f = 0; f < numFrames; ++f) {
+      processFrame(f, prevIds, rowIndices);
+    }
   }
 
   std::cout << "Assembled coordinates" << std::endl;
@@ -707,51 +1090,85 @@ UniverseSequence::computeMsdForAtomProperties(
                                  this->dumpFileParser.getFilePath());
 }
 
-/**
- * @brief Compute the mean square displacement for the given atoms in the dump
- * file
- *
- * @param atomIds
- * @param nrOfOrigins
- * @param reduceMemory
- * @return std::unordered_map<long int, double>
- */
 std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtomsFromDumpFile(
   const std::vector<long int>& atomIds,
-  int nrOfOrigins,
-  bool /* reduceMemory */,
-  int max_tau)
+  const int nrOfOrigins,
+  const bool reduceMemory,
+  const int max_tau)
 {
   RUNTIME_EXP_IFN(!this->modeDataFiles,
                   "UniverseSequence::computeMsdForAtomsFromDumpFile only "
                   "works with dump files, duh.");
 
-  const std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t> loaded =
-    this->readValidatedDumpTrajectory();
-  const std::vector<long int>& timeSteps = loaded.first.timesteps;
-  const std::vector<Box>& boxes = loaded.first.boxes;
-  const std::vector<std::vector<Atom>>& atoms = loaded.first.atoms;
-  const size_t startingIndex = loaded.second;
+  size_t startingIndex = 0;
+  const std::vector<long int> timeSteps =
+    this->readValidatedTimesteps(startingIndex);
+  const std::optional<Box> fallbackBox = this->makeFallbackBox();
 
-  // assemble all coordinates
-  std::vector<Eigen::VectorXd> coordinates;
-  coordinates.reserve(this->getLength() - startingIndex);
-  for (size_t i = startingIndex; i < this->getLength(); ++i) {
-    std::unordered_map<long int, size_t> atomIdToAtomIndex;
-    atomIdToAtomIndex.reserve(atoms[i].size());
-    for (size_t j = 0; j < atoms[i].size(); ++j) {
-      atomIdToAtomIndex[atoms[i][j].getId()] = j;
-    }
-    Eigen::VectorXd localCoordinates =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * atomIds.size()));
+  const size_t numFrames =
+    this->getLength() > startingIndex ? (this->getLength() - startingIndex) : 0;
+  std::vector<Eigen::VectorXd> coordinates(numFrames);
+
+  constexpr pylimer_tools::utils::ReadableDumpFileSections frameSections =
+    pylimer_tools::utils::ReadableDumpFileSections::BOX |
+    pylimer_tools::utils::ReadableDumpFileSections::ATOM;
+
+  auto processFrame = [&](const size_t f,
+                          std::vector<AtomId>& prevIds,
+                          std::vector<size_t>& rowIndices) {
+    const std::pair<size_t, size_t> byteRange =
+      this->dumpFileParser.getFrameByteRange(startingIndex + f);
+    const pylimer_tools::utils::DumpFrameSoA frame =
+      this->dumpFileParser.readDumpFrameSoAByByteRange(
+        byteRange.first, byteRange.second, frameSections, fallbackBox);
+    resolveSingleIdList(frame.ids, atomIds, prevIds, rowIndices);
+
+    Eigen::VectorXd localCoordinates(
+      static_cast<Eigen::Index>(3 * atomIds.size()));
     for (size_t j = 0; j < atomIds.size(); ++j) {
-      const Atom& atom = atoms[i][atomIdToAtomIndex.at(atomIds[j])];
-      Eigen::Vector3d coords;
-      atom.getUnwrappedCoordinates<Eigen::Vector3d>(coords, boxes[i]);
-      localCoordinates.segment<3>(static_cast<Eigen::Index>(3 * j)) = coords;
+      localCoordinates.segment<3>(static_cast<Eigen::Index>(3 * j)) =
+        unwrappedCoordFromSoA(frame, rowIndices[j]);
     }
-    coordinates.push_back(std::move(localCoordinates));
+    coordinates[f] = std::move(localCoordinates);
+  };
+
+#ifdef OPENMP_FOUND
+  if (!reduceMemory && numFrames > 4) {
+    std::atomic<bool> hasError{ false };
+    std::string errorMessage;
+#pragma omp parallel
+    {
+      std::vector<AtomId> prevIds;
+      std::vector<size_t> rowIndices;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          processFrame(f, prevIds, rowIndices);
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
+    }
+    if (hasError.load(std::memory_order_acquire)) {
+      throw std::runtime_error(errorMessage);
+    }
+  } else
+#endif
+  {
+    std::vector<AtomId> prevIds;
+    std::vector<size_t> rowIndices;
+    for (size_t f = 0; f < numFrames; ++f) {
+      processFrame(f, prevIds, rowIndices);
+    }
   }
 
   std::cout << "Assembled coordinates" << std::endl;
@@ -766,20 +1183,12 @@ UniverseSequence::computeMsdForAtomsFromDumpFile(
                                  this->dumpFileParser.getFilePath());
 }
 
-/**
- * @brief
- *
- * @param atomIds
- * @param nrOfOrigins
- * @param reduceMemory
- * @return std::unordered_map<long int, double>
- */
 std::unordered_map<long int, double>
 UniverseSequence::computeMsdForAtomsFromDataFiles(
   const std::vector<long int>& atomIds,
-  int nrOfOrigins,
-  bool reduceMemory,
-  int max_tau)
+  const int nrOfOrigins,
+  const bool reduceMemory,
+  const int max_tau)
 {
   if (this->getLength() == 0 || atomIds.empty()) {
     return {};
@@ -830,7 +1239,6 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
                                  max_tau);
 }
 
-// resets
 void
 UniverseSequence::resetIterator()
 {
@@ -849,7 +1257,11 @@ UniverseSequence::reset()
   this->universeCache.clear();
   this->dataFiles.clear();
   this->dataFileAtomIdToType.clear();
+  this->initialDataAtomIds.clear();
+  this->initialIdsContiguousOneBased = true;
+  this->initialIdToVertex.clear();
+  this->sharedInitialGraph.reset();
   this->length = 0;
   this->resetIterator();
 }
-}
+} // namespace pylimer_tools::entities

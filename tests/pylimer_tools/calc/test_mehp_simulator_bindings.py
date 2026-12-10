@@ -254,22 +254,6 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             else:
                 raise
 
-    def test_metal_bb_force_balance_relaxation(self) -> None:
-        """Test that MEHPSimulator with METAL_BARZILAI_BORWEIN completes force relaxation."""
-        try:
-            sim = MEHPSimulator(self.testUniverseSmall)
-            cfg = MEHPLinearSolverConfig()
-            cfg.solver = SLESolver.METAL_BARZILAI_BORWEIN
-            sim.run(cfg)
-            self.assertGreater(sim.get_nr_of_iterations(), 0)
-        except RuntimeError as e:
-            if "Metal acceleration is not enabled" in str(
-                e
-            ) or "Metal GPU backend is not available" in str(e):
-                self.skipTest(f"Metal not available: {e}")
-            else:
-                raise
-
     def test_auto_sle_solver_relaxation(self) -> None:
         """Test that MEHPSimulator with SLESolver.AUTO completes and rejects strings."""
         sim1 = MEHPSimulator(self.testUniverseSmall)

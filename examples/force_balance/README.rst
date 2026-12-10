@@ -6,9 +6,23 @@ This is useful for predicting the (phantom) equilibrium shear modulus of the net
 
 The unified architecture coordinates a canonical :class:`~pylimer_tools_cpp.MEHPNetwork` (supporting phantom networks, fixed merged entanglement links via :attr:`~pylimer_tools_cpp.EntanglementMode.MERGED_LINKS`, and compliant coupling springs via :attr:`~pylimer_tools_cpp.EntanglementMode.SPRING`), a stateless :class:`~pylimer_tools_cpp.MEHPForceEvaluator` (:class:`~pylimer_tools_cpp.HookeanForceEvaluator`, :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator`, or custom Python subclasses), and interchangeable :class:`~pylimer_tools_cpp.MEHPSolver` strategies inside :class:`~pylimer_tools_cpp.MEHPSimulator`:
 
-- :class:`~pylimer_tools_cpp.LinearSystemMEHPSolver` (:class:`~pylimer_tools_cpp.MEHPLinearSolverConfig`): The fastest solver for linear Hookean networks with fixed entanglement links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`) or springs, assembling and solving a sparse graph-Laplacian linear system (including optional GPU Metal backends).
-- :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver` (:class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping (:attr:`~pylimer_tools_cpp.SlipMode.SLIDING`) and slip-link swapping as well as fixed links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`).
-- :class:`~pylimer_tools_cpp.NonlinearOptimizationSolver` (:class:`~pylimer_tools_cpp.MEHPNonlinearSolverConfig`): A general NLopt-based energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` or custom Python :class:`~pylimer_tools_cpp.MEHPForceEvaluator` subclasses) on phantom and fixed-entanglement networks.
+- :class:`~pylimer_tools_cpp.LinearSystemMEHPSolver` (:class:`~pylimer_tools_cpp.MEHPLinearSolverConfig`): The fastest solver for linear Hookean networks with fixed entanglement links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`) or springs, assembling and solving a sparse graph-Laplacian linear system (including :attr:`~pylimer_tools_cpp.SLESolver.AMG_PCG` Smoothed-Aggregation Algebraic Multigrid PCG, :attr:`~pylimer_tools_cpp.SLESolver.BLOCK_CONJUGATE_GRADIENT` OpenMP fused 3-RHS Jacobi-PCG, and optional GPU Metal acceleration via :attr:`~pylimer_tools_cpp.SLESolver.METAL_CG`).
+- :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver` (:class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping (:attr:`~pylimer_tools_cpp.SlipMode.SLIDING`) and slip-link swapping as well as fixed links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`). Supports :class:`~pylimer_tools_cpp.SlipLinkRelaxationMethod` choices: :attr:`~pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL` (default), :attr:`~pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED` (DIIS fixed-point acceleration), and :attr:`~pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG` (alternating global SA-AMG coordinate solves and closed-form partition updates).
+- :class:`~pylimer_tools_cpp.NonlinearOptimizationSolver` (:class:`~pylimer_tools_cpp.MEHPNonlinearSolverConfig`): A general energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` or custom Python :class:`~pylimer_tools_cpp.MEHPForceEvaluator` subclasses) on phantom and fixed-entanglement networks via :class:`~pylimer_tools_cpp.NonlinearSolverMethod`: :attr:`~pylimer_tools_cpp.NonlinearSolverMethod.NLOPT` (default, using :class:`~pylimer_tools_cpp.NLoptAlgorithm`) or :attr:`~pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG` (matrix-free :math:`3\times 3` block-Jacobi preconditioned truncated Newton-CG).
+
+.. note::
+
+   **When to use** :attr:`~pylimer_tools_cpp.SLESolver.METAL_CG` **(Apple Silicon GPU):**
+   ``SLESolver.METAL_CG`` is beneficial for large 3D polymer networks
+   (:math:`N_{\text{links}} \gtrsim 15{,}000\text{--}30{,}000`) at moderate
+   tolerances (``residual_reduction >= 1e-6``), delivering ~1.4x–3.3x speedup
+   over CPU :attr:`~pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT` via
+   ``float32`` 3D-block Jacobi-preconditioned Conjugate Gradient. For smaller
+   networks or tighter tolerances (``< 1e-6``), CPU
+   :attr:`~pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT` (or
+   :attr:`~pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT` on small/medium
+   networks) is recommended; ``METAL_CG`` automatically polishes in CPU
+   ``float64`` if the ``float32`` residual floor is insufficient.
 
 Sampling Entanglements
 ~~~~~~~~~~~~~~~~~~~~~~

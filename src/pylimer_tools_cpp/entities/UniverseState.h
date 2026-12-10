@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -269,12 +270,27 @@ computeAssumedCoordinatesBfs(const size_t nVertices,
 struct UniverseState
 {
   AtomTable atoms{};
-  BondGraph graph{};
+  std::shared_ptr<BondGraph> graph = std::make_shared<BondGraph>();
   Box box{ 1.0, 1.0, 1.0 };
   std::map<int, double> massPerType{};
   AngleList angles{};
   DihedralList dihedrals{};
   int64_t timestep = 0;
+
+  [[nodiscard]] const BondGraph& graphRef() const noexcept
+  {
+    return *this->graph;
+  }
+
+  BondGraph& ensureUniqueGraph()
+  {
+    if (this->graph == nullptr) {
+      this->graph = std::make_shared<BondGraph>();
+    } else if (this->graph.use_count() > 1) {
+      this->graph = std::make_shared<BondGraph>(*this->graph);
+    }
+    return *this->graph;
+  }
 };
 
 } // namespace pylimer_tools::entities

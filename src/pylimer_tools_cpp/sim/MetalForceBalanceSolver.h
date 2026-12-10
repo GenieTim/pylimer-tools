@@ -14,56 +14,6 @@ isMetalAvailable();
 
 /**
  * @brief Solves the sparse linear equation system Ax = b on Apple Silicon GPU
- * using the Barzilai-Borwein gradient descent method implemented with Metal
- * compute kernels.
- *
- * If b.size() == A.rows() * 3, automatically invokes the fused Multi-RHS 3D
- * Block-SpMV solver treating A as an N x N scalar network Laplacian.
- *
- * @param A Coefficient matrix (sparse)
- * @param b Right-hand side vector
- * @param learningRate Initial learning rate
- * @param tolerance Relative residual tolerance
- * @param maxIterations Maximum number of iterations
- * @param iterationsDone Output count of iterations performed
- * @param shortAlpha Whether to use BB1 (short) step size formula instead of BB2
- * (long)
- * @param initialX Optional initial guess vector
- * @param projectZeroModes Whether to periodically project out center-of-mass
- * translational zero modes
- * @return Solution vector x
- */
-Eigen::VectorXd
-solveSLEMetalBarzilaiBorwein(
-  const Eigen::SparseMatrix<double>& A,
-  const Eigen::VectorXd& b,
-  double learningRate,
-  double tolerance,
-  int maxIterations,
-  int& iterationsDone,
-  bool shortAlpha = false,
-  const Eigen::VectorXd& initialX = Eigen::VectorXd(),
-  bool projectZeroModes = false);
-
-/**
- * @brief Multi-RHS 3D Block Barzilai-Borwein solver using an N x N scalar
- * Laplacian and 3 RHS components (x, y, z) per node. Fused 3-RHS SpMM achieves
- * 3x matrix memory bandwidth reduction.
- */
-Eigen::VectorXd
-solveSLEMetalBarzilaiBorwein3D(
-  const Eigen::SparseMatrix<double>& scalarA,
-  const Eigen::VectorXd& b,
-  double learningRate,
-  double tolerance,
-  int maxIterations,
-  int& iterationsDone,
-  bool shortAlpha = false,
-  const Eigen::VectorXd& initialX = Eigen::VectorXd(),
-  bool projectZeroModes = false);
-
-/**
- * @brief Solves the sparse linear equation system Ax = b on Apple Silicon GPU
  * using the Conjugate Gradient (CG) method implemented with Metal compute
  * kernels and optional GPU-resident Jacobi diagonal preconditioning.
  *
@@ -137,6 +87,14 @@ solveSLEMetalCG3DPinned(const Eigen::SparseMatrix<double>& scalarA,
 Eigen::VectorXd
 spmvMetal3D(const Eigen::SparseMatrix<double>& scalarA,
             const Eigen::VectorXd& x);
+
+/**
+ * @brief Exact float64 OpenMP-parallel 3D SpMM on CPU for mixed-precision
+ * iterative refinement and residual verification.
+ */
+Eigen::VectorXd
+computeScalarMatrixVector3D_f64(const Eigen::SparseMatrix<double>& scalarA,
+                                const Eigen::VectorXd& x);
 
 /**
  * @brief Multiplies an N x N scalar matrix with a 3N dense vector on GPU
@@ -266,6 +224,7 @@ struct GpuRelaxationStepResult
   uint32_t totalFlagged = 0;
   std::vector<uint32_t> springFlags;
   bool converged = false;
+  Eigen::VectorXd solutionCoordinates;
 };
 
 GpuRelaxationStepResult

@@ -9,6 +9,10 @@
 #include <string>
 #include <utility>
 
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
+
 namespace pylimer_tools::sim::mehp {
 
 namespace {
@@ -133,6 +137,258 @@ namespace {
     const double x2 = ax * ax;
     const double denom = (1.0 - x2) * (1.0 + (0.5 * x2));
     return (3.0 * (1.0 + (0.5 * x2) + (1.5 * x2 * x2))) / (denom * denom);
+  }
+
+  [[nodiscard]] Eigen::Matrix3d computeNonGaussianSpringStiffnessImpl(
+    const Eigen::Vector3d& springVec,
+    const double contourLength,
+    const double kappa,
+    const double oneOverl)
+  {
+    if (kappa == 0.0) {
+      return Eigen::Matrix3d::Zero();
+    }
+    const double r = springVec.norm();
+    const double x = (r * oneOverl) / contourLength;
+    if (r <= 0.0 || x < 1e-8) {
+      return ((3.0 * kappa * oneOverl * oneOverl) / contourLength) *
+             Eigen::Matrix3d::Identity();
+    }
+    const double fr = kappa * oneOverl * langevin_inv(x);
+    const double dlinvDx = langevinInvDerivative(x);
+    const double dfDr =
+      kappa * ((oneOverl * oneOverl) / contourLength) * dlinvDx;
+    const Eigen::Vector3d rHat = springVec / r;
+    const Eigen::Matrix3d rHatOuter = rHat * rHat.transpose();
+    return ((fr / r) * (Eigen::Matrix3d::Identity() - rHatOuter)) +
+           (dfDr * rHatOuter);
+  }
+
+  void validateNetworkForHessian(const MEHPNetwork& net,
+                                 const Eigen::VectorXd& u,
+                                 const Eigen::VectorXd* const v)
+  {
+    const Eigen::Index expectedLinksDof =
+      static_cast<Eigen::Index>(3 * net.nrOfLinks);
+    INVALIDARG_EXP_IFN(u.size() == expectedLinksDof,
+                       "u size (" + std::to_string(u.size()) +
+                         ") does not match 3 * net.nrOfLinks (" +
+                         std::to_string(expectedLinksDof) + ").");
+    INVALIDARG_EXP_IFN(u.allFinite(), "All u entries must be finite.");
+    if (v != nullptr) {
+      INVALIDARG_EXP_IFN(v->size() == expectedLinksDof,
+                         "v size (" + std::to_string(v->size()) +
+                           ") does not match 3 * net.nrOfLinks (" +
+                           std::to_string(expectedLinksDof) + ").");
+      INVALIDARG_EXP_IFN(v->allFinite(), "All v entries must be finite.");
+    }
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    INVALIDARG_EXP_IFN(
+      net.springContourLength.size() == nSprings,
+      "net.springContourLength size does not match net.nrOfSprings.");
+    INVALIDARG_EXP_IFN(
+      net.springIndexA.size() == nSprings &&
+        net.springIndexB.size() == nSprings,
+      "net.springIndexA / springIndexB sizes do not match net.nrOfSprings.");
+    INVALIDARG_EXP_IFN(
+      net.springContourLength.allFinite() &&
+        (net.springContourLength.array() > 0.0).all(),
+      "All spring contour lengths must be finite and positive.");
+    INVALIDARG_EXP_IFN(
+      net.coordinates.size() == expectedLinksDof,
+      "net.coordinates size does not match 3 * net.nrOfLinks.");
+    INVALIDARG_EXP_IFN(
+      net.springBoxOffset.size() == 3 * nSprings,
+      "net.springBoxOffset size does not match 3 * net.nrOfSprings.");
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      const int a = net.springIndexA[s];
+      const int b = net.springIndexB[s];
+      INVALIDARG_EXP_IFN(
+        a >= 0 && static_cast<size_t>(a) < net.nrOfLinks && b >= 0 &&
+          static_cast<size_t>(b) < net.nrOfLinks,
+        "Spring endpoint link index out of range [0, net.nrOfLinks).");
+    }
+  }
+
+  [[nodiscard]] inline Eigen::Vector3d computeSpringVecInline(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const Eigen::Index s,
+    const Eigen::Index a,
+    const Eigen::Index b,
+    const bool is2D)
+  {
+    Eigen::Vector3d vec =
+      (net.coordinates.segment<3>(3 * b) + u.segment<3>(3 * b)) -
+      (net.coordinates.segment<3>(3 * a) + u.segment<3>(3 * a)) +
+      net.springBoxOffset.segment<3>(3 * s);
+    if (net.assumeBoxLargeEnough) {
+      net.box.handlePBC(vec);
+    }
+    if (is2D) {
+      vec[2] = 0.0;
+    }
+    return vec;
+  }
+
+  template<typename StiffnessFn>
+  [[nodiscard]] Eigen::VectorXd evaluateNetworkHessianVectorProductImpl(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& v,
+    const bool is2D,
+    StiffnessFn&& stiffnessFn)
+  {
+    const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    Eigen::VectorXd w = Eigen::VectorXd::Zero(3 * nLinks);
+    if (nLinks == 0 || nSprings == 0) {
+      return w;
+    }
+
+#ifdef OPENMP_FOUND
+    if (nSprings > 4096) {
+      const int nThreads = std::min(omp_get_max_threads(), 8);
+      if (nThreads > 1) {
+        std::vector<Eigen::VectorXd> threadW(static_cast<size_t>(nThreads),
+                                             Eigen::VectorXd::Zero(3 * nLinks));
+#pragma omp parallel num_threads(nThreads)
+        {
+          const int tid = omp_get_thread_num();
+          double* const localW = threadW[static_cast<size_t>(tid)].data();
+#pragma omp for schedule(static)
+          for (Eigen::Index s = 0; s < nSprings; ++s) {
+            const Eigen::Index a =
+              static_cast<Eigen::Index>(net.springIndexA[s]);
+            const Eigen::Index b =
+              static_cast<Eigen::Index>(net.springIndexB[s]);
+            if (a == b) {
+              continue;
+            }
+            const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
+                                     v[3 * b + 1] - v[3 * a + 1],
+                                     is2D ? 0.0
+                                          : (v[3 * b + 2] - v[3 * a + 2]));
+            const Eigen::Matrix3d K = stiffnessFn(s, a, b);
+            const Eigen::Vector3d fPrime = K * dv;
+            localW[3 * a] -= fPrime[0];
+            localW[3 * a + 1] -= fPrime[1];
+            localW[3 * b] += fPrime[0];
+            localW[3 * b + 1] += fPrime[1];
+            if (!is2D) {
+              localW[3 * a + 2] -= fPrime[2];
+              localW[3 * b + 2] += fPrime[2];
+            }
+          }
+        }
+        const Eigen::Index nDofs = 3 * nLinks;
+        double* const wPtr = w.data();
+#pragma omp parallel for schedule(static) num_threads(nThreads)
+        for (Eigen::Index i = 0; i < nDofs; ++i) {
+          double sum = 0.0;
+          for (int t = 0; t < nThreads; ++t) {
+            sum += threadW[static_cast<size_t>(t)][i];
+          }
+          wPtr[i] = sum;
+        }
+        return w;
+      }
+    }
+#endif
+
+    double* const wPtr = w.data();
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+      const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+      if (a == b) {
+        continue;
+      }
+      const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
+                               v[3 * b + 1] - v[3 * a + 1],
+                               is2D ? 0.0 : (v[3 * b + 2] - v[3 * a + 2]));
+      const Eigen::Matrix3d K = stiffnessFn(s, a, b);
+      const Eigen::Vector3d fPrime = K * dv;
+      wPtr[3 * a] -= fPrime[0];
+      wPtr[3 * a + 1] -= fPrime[1];
+      wPtr[3 * b] += fPrime[0];
+      wPtr[3 * b + 1] += fPrime[1];
+      if (!is2D) {
+        wPtr[3 * a + 2] -= fPrime[2];
+        wPtr[3 * b + 2] += fPrime[2];
+      }
+    }
+    return w;
+  }
+
+  template<typename StiffnessFn>
+  [[nodiscard]] std::vector<Eigen::Matrix3d> evaluateNetworkBlockDiagonalImpl(
+    const MEHPNetwork& net,
+    const bool is2D,
+    StiffnessFn&& stiffnessFn)
+  {
+    std::vector<Eigen::Matrix3d> diag(net.nrOfLinks, Eigen::Matrix3d::Zero());
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    if (net.nrOfLinks == 0 || nSprings == 0) {
+      return diag;
+    }
+
+#ifdef OPENMP_FOUND
+    if (nSprings > 4096) {
+      const int nThreads = std::min(omp_get_max_threads(), 8);
+      if (nThreads > 1) {
+        std::vector<std::vector<Eigen::Matrix3d>> threadDiag(
+          static_cast<size_t>(nThreads),
+          std::vector<Eigen::Matrix3d>(net.nrOfLinks, Eigen::Matrix3d::Zero()));
+#pragma omp parallel num_threads(nThreads)
+        {
+          const int tid = omp_get_thread_num();
+          std::vector<Eigen::Matrix3d>& localD =
+            threadDiag[static_cast<size_t>(tid)];
+#pragma omp for schedule(static)
+          for (Eigen::Index s = 0; s < nSprings; ++s) {
+            const Eigen::Index a =
+              static_cast<Eigen::Index>(net.springIndexA[s]);
+            const Eigen::Index b =
+              static_cast<Eigen::Index>(net.springIndexB[s]);
+            if (a == b) {
+              continue;
+            }
+            Eigen::Matrix3d K = stiffnessFn(s, a, b);
+            if (is2D) {
+              K.row(2).setZero();
+              K.col(2).setZero();
+            }
+            localD[static_cast<size_t>(a)].noalias() += K;
+            localD[static_cast<size_t>(b)].noalias() += K;
+          }
+        }
+#pragma omp parallel for schedule(static) num_threads(nThreads)
+        for (size_t i = 0; i < net.nrOfLinks; ++i) {
+          Eigen::Matrix3d sum = Eigen::Matrix3d::Zero();
+          for (int t = 0; t < nThreads; ++t) {
+            sum.noalias() += threadDiag[static_cast<size_t>(t)][i];
+          }
+          diag[i] = sum;
+        }
+        return diag;
+      }
+    }
+#endif
+
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+      const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+      if (a == b) {
+        continue;
+      }
+      Eigen::Matrix3d K = stiffnessFn(s, a, b);
+      if (is2D) {
+        K.row(2).setZero();
+        K.col(2).setZero();
+      }
+      diag[static_cast<size_t>(a)].noalias() += K;
+      diag[static_cast<size_t>(b)].noalias() += K;
+    }
+    return diag;
   }
 
   template<typename SpringEnergyFn, typename SpringForceFn>
@@ -335,6 +591,81 @@ MEHPForceEvaluator::evaluateStressTensor(const MEHPNetwork& net,
     });
 }
 
+Eigen::VectorXd
+MEHPForceEvaluator::evaluateNetworkHessianVectorProduct(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& u,
+  const Eigen::VectorXd& v,
+  const bool is2D) const
+{
+  validateNetworkForHessian(net, u, &v);
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0) {
+    return Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  }
+  const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
+  const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+  Eigen::VectorXd w =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  for (Eigen::Index s = 0; s < nSprings; ++s) {
+    const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+    const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+    if (a == b) {
+      continue;
+    }
+    const Eigen::Vector3d springVec(springVectors[3 * s],
+                                    springVectors[3 * s + 1],
+                                    is2D ? 0.0 : springVectors[3 * s + 2]);
+    const Eigen::Matrix3d K =
+      this->evaluateSpringStiffness(springVec, net.springContourLength[s]);
+    const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
+                             v[3 * b + 1] - v[3 * a + 1],
+                             is2D ? 0.0 : (v[3 * b + 2] - v[3 * a + 2]));
+    const Eigen::Vector3d fPrime = K * dv;
+    w[3 * a] -= fPrime[0];
+    w[3 * a + 1] -= fPrime[1];
+    w[3 * b] += fPrime[0];
+    w[3 * b + 1] += fPrime[1];
+    if (!is2D) {
+      w[3 * a + 2] -= fPrime[2];
+      w[3 * b + 2] += fPrime[2];
+    }
+  }
+  return w;
+}
+
+std::vector<Eigen::Matrix3d>
+MEHPForceEvaluator::evaluateNetworkBlockDiagonal(const MEHPNetwork& net,
+                                                 const Eigen::VectorXd& u,
+                                                 const bool is2D) const
+{
+  validateNetworkForHessian(net, u, nullptr);
+  std::vector<Eigen::Matrix3d> diag(net.nrOfLinks, Eigen::Matrix3d::Zero());
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0) {
+    return diag;
+  }
+  const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
+  const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+  for (Eigen::Index s = 0; s < nSprings; ++s) {
+    const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+    const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+    if (a == b) {
+      continue;
+    }
+    const Eigen::Vector3d springVec(springVectors[3 * s],
+                                    springVectors[3 * s + 1],
+                                    is2D ? 0.0 : springVectors[3 * s + 2]);
+    Eigen::Matrix3d K =
+      this->evaluateSpringStiffness(springVec, net.springContourLength[s]);
+    if (is2D) {
+      K.row(2).setZero();
+      K.col(2).setZero();
+    }
+    diag[static_cast<size_t>(a)].noalias() += K;
+    diag[static_cast<size_t>(b)].noalias() += K;
+  }
+  return diag;
+}
+
 HookeanForceEvaluator::HookeanForceEvaluator(const double kappaVal)
   : kappa(kappaVal)
 {
@@ -467,6 +798,96 @@ HookeanForceEvaluator::evaluateStressTensor(
     });
 }
 
+Eigen::VectorXd
+HookeanForceEvaluator::evaluateNetworkHessianVectorProduct(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& u,
+  const Eigen::VectorXd& v,
+  const bool is2D) const
+{
+  validateNetworkForHessian(net, u, &v);
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || this->kappa == 0.0) {
+    return Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  }
+  return evaluateNetworkHessianVectorProductImpl(
+    net,
+    v,
+    is2D,
+    [kappaVal = this->kappa, &net](const Eigen::Index s,
+                                   const Eigen::Index /* a */,
+                                   const Eigen::Index /* b */) {
+      return (kappaVal / net.springContourLength[s]) *
+             Eigen::Matrix3d::Identity();
+    });
+}
+
+std::vector<Eigen::Matrix3d>
+HookeanForceEvaluator::evaluateNetworkBlockDiagonal(const MEHPNetwork& net,
+                                                    const Eigen::VectorXd& u,
+                                                    const bool is2D) const
+{
+  validateNetworkForHessian(net, u, nullptr);
+  std::vector<Eigen::Matrix3d> diag(net.nrOfLinks, Eigen::Matrix3d::Zero());
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || this->kappa == 0.0) {
+    return diag;
+  }
+  const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+  std::vector<double> scalarDiag(net.nrOfLinks, 0.0);
+#ifdef OPENMP_FOUND
+  if (nSprings > 4096) {
+    const int nThreads = std::min(omp_get_max_threads(), 8);
+    if (nThreads > 1) {
+      std::vector<std::vector<double>> threadDiag(
+        static_cast<size_t>(nThreads), std::vector<double>(net.nrOfLinks, 0.0));
+#pragma omp parallel num_threads(nThreads)
+      {
+        const int tid = omp_get_thread_num();
+        std::vector<double>& localD = threadDiag[static_cast<size_t>(tid)];
+#pragma omp for schedule(static)
+        for (Eigen::Index s = 0; s < nSprings; ++s) {
+          const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+          const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+          if (a == b) {
+            continue;
+          }
+          const double kOverN = this->kappa / net.springContourLength[s];
+          localD[static_cast<size_t>(a)] += kOverN;
+          localD[static_cast<size_t>(b)] += kOverN;
+        }
+      }
+#pragma omp parallel for schedule(static) num_threads(nThreads)
+      for (size_t i = 0; i < net.nrOfLinks; ++i) {
+        double sum = 0.0;
+        for (int t = 0; t < nThreads; ++t) {
+          sum += threadDiag[static_cast<size_t>(t)][i];
+        }
+        diag[i](0, 0) = sum;
+        diag[i](1, 1) = sum;
+        diag[i](2, 2) = is2D ? 0.0 : sum;
+      }
+      return diag;
+    }
+  }
+#endif
+  for (Eigen::Index s = 0; s < nSprings; ++s) {
+    const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+    const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+    if (a == b) {
+      continue;
+    }
+    const double kOverN = this->kappa / net.springContourLength[s];
+    scalarDiag[static_cast<size_t>(a)] += kOverN;
+    scalarDiag[static_cast<size_t>(b)] += kOverN;
+  }
+  for (size_t i = 0; i < net.nrOfLinks; ++i) {
+    const double d = scalarDiag[i];
+    diag[i](0, 0) = d;
+    diag[i](1, 1) = d;
+    diag[i](2, 2) = is2D ? 0.0 : d;
+  }
+  return diag;
+}
+
 NonGaussianSpringForceEvaluator::NonGaussianSpringForceEvaluator(
   const double kappaVal,
   const double lVal)
@@ -517,24 +938,8 @@ NonGaussianSpringForceEvaluator::evaluateSpringStiffness(
 {
   validateSpringVec(springVec);
   validateContourLength(contourLength);
-  if (this->kappa == 0.0) {
-    return Eigen::Matrix3d::Zero();
-  }
-  const double r = springVec.norm();
-  const double x = (r * this->oneOverl) / contourLength;
-  if (r <= 0.0 || x < 1e-8) {
-    return ((3.0 * this->kappa * this->oneOverl * this->oneOverl) /
-            contourLength) *
-           Eigen::Matrix3d::Identity();
-  }
-  const double fr = this->kappa * this->oneOverl * langevin_inv(x);
-  const double dlinvDx = langevinInvDerivative(x);
-  const double dfDr =
-    this->kappa * ((this->oneOverl * this->oneOverl) / contourLength) * dlinvDx;
-  const Eigen::Vector3d rHat = springVec / r;
-  const Eigen::Matrix3d rHatOuter = rHat * rHat.transpose();
-  return ((fr / r) * (Eigen::Matrix3d::Identity() - rHatOuter)) +
-         (dfDr * rHatOuter);
+  return computeNonGaussianSpringStiffnessImpl(
+    springVec, contourLength, this->kappa, this->oneOverl);
 }
 
 double
@@ -620,6 +1025,52 @@ NonGaussianSpringForceEvaluator::evaluateStressTensor(
           ? ((3.0 * kappaVal * oneOverlVal * oneOverlVal) / contourLength)
           : ((kappaVal * oneOverlVal * langevin_inv(x)) / r);
       return fOverR * springVec;
+    });
+}
+
+Eigen::VectorXd
+NonGaussianSpringForceEvaluator::evaluateNetworkHessianVectorProduct(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& u,
+  const Eigen::VectorXd& v,
+  const bool is2D) const
+{
+  validateNetworkForHessian(net, u, &v);
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || this->kappa == 0.0) {
+    return Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  }
+  return evaluateNetworkHessianVectorProductImpl(
+    net,
+    v,
+    is2D,
+    [kappaVal = this->kappa, oneOverlVal = this->oneOverl, &net, &u, is2D](
+      const Eigen::Index s, const Eigen::Index a, const Eigen::Index b) {
+      const Eigen::Vector3d springVec =
+        computeSpringVecInline(net, u, s, a, b, is2D);
+      return computeNonGaussianSpringStiffnessImpl(
+        springVec, net.springContourLength[s], kappaVal, oneOverlVal);
+    });
+}
+
+std::vector<Eigen::Matrix3d>
+NonGaussianSpringForceEvaluator::evaluateNetworkBlockDiagonal(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& u,
+  const bool is2D) const
+{
+  validateNetworkForHessian(net, u, nullptr);
+  if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || this->kappa == 0.0) {
+    return std::vector<Eigen::Matrix3d>(net.nrOfLinks, Eigen::Matrix3d::Zero());
+  }
+  return evaluateNetworkBlockDiagonalImpl(
+    net,
+    is2D,
+    [kappaVal = this->kappa, oneOverlVal = this->oneOverl, &net, &u, is2D](
+      const Eigen::Index s, const Eigen::Index a, const Eigen::Index b) {
+      const Eigen::Vector3d springVec =
+        computeSpringVecInline(net, u, s, a, b, is2D);
+      return computeNonGaussianSpringStiffnessImpl(
+        springVec, net.springContourLength[s], kappaVal, oneOverlVal);
     });
 }
 

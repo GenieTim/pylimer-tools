@@ -26,7 +26,7 @@ namespace {
   std::vector<std::tuple<AtomId, AtomId, int32_t>> getSortedBondTuples(
     const UniverseState& st)
   {
-    const BondGraph& g = st.graph;
+    const BondGraph& g = *st.graph;
     const AtomTable& a = st.atoms;
     const size_t nE = g.nrOfEdges();
     const bool hasTypes = g.hasEdgeTypes();
@@ -210,10 +210,10 @@ Universe::operator==(const Universe& other) const
     }
   }
 
-  if (lhs.graph.nrOfEdges() != rhs.graph.nrOfEdges()) {
+  if (lhs.graph->nrOfEdges() != rhs.graph->nrOfEdges()) {
     return false;
   }
-  if (lhs.graph.nrOfEdges() > 0 &&
+  if (lhs.graph->nrOfEdges() > 0 &&
       getSortedBondTuples(lhs) != getSortedBondTuples(rhs)) {
     return false;
   }
@@ -380,8 +380,9 @@ Universe::addAtoms(
   }
 
   atoms.rebuildIdIndex();
-  state.graph.nrOfVertices = atoms.size();
-  state.graph.invalidateCsr();
+  BondGraph& graph = state.ensureUniqueGraph();
+  graph.nrOfVertices = atoms.size();
+  graph.invalidateCsr();
 }
 
 void
@@ -400,7 +401,7 @@ Universe::removeAtoms(const std::vector<AtomId>& ids)
 
   UniverseState& state = this->ensureUnique();
   AtomTable& atoms = state.atoms;
-  BondGraph& graph = state.graph;
+  BondGraph& graph = state.ensureUniqueGraph();
 
   std::vector<VertexIdx> oldToNew(oldN, kInvalidVertexIdx);
   size_t writeV = 0;
@@ -644,7 +645,7 @@ Universe::addBonds(const size_t nNewBonds,
   }
 
   UniverseState& state = this->ensureUnique();
-  BondGraph& graph = state.graph;
+  BondGraph& graph = state.ensureUniqueGraph();
   const size_t oldE = graph.nrOfEdges();
   graph.edgeFrom.insert(graph.edgeFrom.end(), newFrom.begin(), newFrom.end());
   graph.edgeTo.insert(graph.edgeTo.end(), newTo.begin(), newTo.end());
@@ -690,7 +691,7 @@ Universe::removeBonds(const std::vector<AtomId>& atomIdsFrom,
   }
 
   UniverseState& state = this->ensureUnique();
-  BondGraph& graph = state.graph;
+  BondGraph& graph = state.ensureUniqueGraph();
   const size_t oldE = graph.nrOfEdges();
   if (oldE == 0) {
     return;
@@ -746,11 +747,11 @@ Universe::removeBonds(const std::vector<AtomId>& atomIdsFrom,
 void
 Universe::removeBondsOfType(const int bondType)
 {
-  RUNTIME_EXP_IFN(this->state_->graph.hasEdgeTypes(),
+  RUNTIME_EXP_IFN(this->state_->graph->hasEdgeTypes(),
                   "The graph does not have any bond types associated.");
 
   UniverseState& state = this->ensureUnique();
-  BondGraph& graph = state.graph;
+  BondGraph& graph = state.ensureUniqueGraph();
   const size_t oldE = graph.nrOfEdges();
   std::vector<uint8_t> removeMask(oldE, 0);
   bool anyRemoved = false;
@@ -923,7 +924,7 @@ void
 Universe::simplify()
 {
   UniverseState& state = this->ensureUnique();
-  BondGraph& graph = state.graph;
+  BondGraph& graph = state.ensureUniqueGraph();
   const size_t nE = graph.nrOfEdges();
   if (nE == 0) {
     return;
@@ -1025,7 +1026,7 @@ Universe::getNrOfAtoms() const
 size_t
 Universe::getNrOfBonds() const
 {
-  return this->state_->graph.nrOfEdges();
+  return this->state_->graph->nrOfEdges();
 }
 
 size_t
@@ -1113,7 +1114,7 @@ Universe::getAtomsOfDegree(const int degree) const
     return {};
   }
   const AtomTable& atoms = this->state_->atoms;
-  const BondGraph& graph = this->state_->graph;
+  const BondGraph& graph = *this->state_->graph;
   const size_t targetDegree = static_cast<size_t>(degree);
   std::vector<Atom> result;
   for (size_t i = 0; i < atoms.size(); ++i) {
@@ -1173,7 +1174,7 @@ Universe::getVertexAndEdgePropertyNames() const
   std::vector<std::string> vertexNames =
     this->state_->atoms.getVertexPropertyNames();
   std::vector<std::string> edgeNames;
-  const BondGraph& graph = this->state_->graph;
+  const BondGraph& graph = *this->state_->graph;
   if (graph.hasEdgeTypes()) {
     edgeNames.emplace_back("type");
   }
@@ -1258,7 +1259,7 @@ Universe::getUnwrappedVertexCoordinates(
 Eigen::VectorXd
 Universe::getAssumedVertexCoordinates(const Box& box) const
 {
-  return this->state_->graph.computeAssumedCoordinates(
+  return this->state_->graph->computeAssumedCoordinates(
     this->state_->atoms.coords, box);
 }
 
@@ -1267,7 +1268,7 @@ Universe::getAssumedVertexCoordinates(
   const Box& box,
   const std::span<const VertexIdx> vertices) const
 {
-  return this->state_->graph.computeAssumedCoordinatesForOrderedVertices(
+  return this->state_->graph->computeAssumedCoordinatesForOrderedVertices(
     this->state_->atoms.coords, box, vertices);
 }
 
@@ -1275,7 +1276,7 @@ EdgeList
 Universe::getEdges() const
 {
   EdgeList result;
-  const BondGraph& g = this->state_->graph;
+  const BondGraph& g = *this->state_->graph;
   result.from = g.edgeFrom;
   result.to = g.edgeTo;
   if (g.hasEdgeTypes()) {
@@ -1290,7 +1291,7 @@ BondList
 Universe::getBonds() const
 {
   BondList result;
-  const BondGraph& g = this->state_->graph;
+  const BondGraph& g = *this->state_->graph;
   const AtomTable& a = this->state_->atoms;
   const size_t nE = g.nrOfEdges();
   result.from.reserve(nE);
@@ -1322,14 +1323,14 @@ Universe::getDihedralAngles() const
 size_t
 Universe::getVertexDegree(const VertexIdx vertexIdx) const
 {
-  return this->state_->graph.degree(vertexIdx);
+  return this->state_->graph->degree(vertexIdx);
 }
 
 std::vector<int>
 Universe::getVertexDegrees() const
 {
   const size_t nAtoms = this->state_->atoms.size();
-  const BondGraph& g = this->state_->graph;
+  const BondGraph& g = *this->state_->graph;
   std::vector<int> result;
   result.reserve(nAtoms);
   for (size_t i = 0; i < nAtoms; ++i) {
@@ -1342,7 +1343,7 @@ std::vector<VertexIdx>
 Universe::getVertexIdxsConnectedTo(const VertexIdx vertexIdx) const
 {
   const std::span<const VertexIdx> nbs =
-    this->state_->graph.neighbors(vertexIdx);
+    this->state_->graph->neighbors(vertexIdx);
   return std::vector<VertexIdx>(nbs.begin(), nbs.end());
 }
 
@@ -1351,7 +1352,7 @@ Universe::getAtomsConnectedTo(const AtomId atomId) const
 {
   const VertexIdx vertexIdx = this->state_->atoms.findVertex(atomId);
   const std::span<const VertexIdx> nbs =
-    this->state_->graph.neighbors(vertexIdx);
+    this->state_->graph->neighbors(vertexIdx);
   std::vector<Atom> results;
   results.reserve(nbs.size());
   for (const VertexIdx nb : nbs) {
@@ -1369,21 +1370,21 @@ Universe::getConnectedAtoms(const Atom& atom) const
 std::vector<EdgeIdx>
 Universe::getEdgeIdsFromTo(const VertexIdx from, const VertexIdx to) const
 {
-  return this->state_->graph.getEdgeIdsFromTo(from, to);
+  return this->state_->graph->getEdgeIdsFromTo(from, to);
 }
 
 std::vector<EdgeIdx>
 Universe::getIncidentEdgeIds(const VertexIdx vertexIdx) const
 {
   const std::span<const EdgeIdx> edges =
-    this->state_->graph.incidentEdges(vertexIdx);
+    this->state_->graph->incidentEdges(vertexIdx);
   return std::vector<EdgeIdx>(edges.begin(), edges.end());
 }
 
 std::vector<VertexIdx>
 Universe::getShortestPath(const VertexIdx from, const VertexIdx to) const
 {
-  return this->state_->graph.shortestPath(from, to);
+  return this->state_->graph->shortestPath(from, to);
 }
 
 int
@@ -1391,14 +1392,14 @@ Universe::getPathLength(const VertexIdx from,
                         const VertexIdx to,
                         const int maxLength) const
 {
-  const int len = this->state_->graph.pathLength(from, to, maxLength);
+  const int len = this->state_->graph->pathLength(from, to, maxLength);
   return len < 0 ? 0 : len;
 }
 
 int
 Universe::computeFunctionalityForVertex(const VertexIdx vertexIdx) const
 {
-  return static_cast<int>(this->state_->graph.degree(vertexIdx));
+  return static_cast<int>(this->state_->graph->degree(vertexIdx));
 }
 
 int
@@ -1456,7 +1457,7 @@ Universe::validate() const
   RUNTIME_EXP_IFN(this->state_ != nullptr,
                   "Validation failed: UniverseState is null.");
   const AtomTable& a = this->state_->atoms;
-  const BondGraph& g = this->state_->graph;
+  const BondGraph& g = *this->state_->graph;
   const size_t nAtoms = a.size();
 
   RUNTIME_EXP_IFN(a.types.size() == nAtoms,
@@ -1522,7 +1523,7 @@ Universe::writeGraphToFile(const std::string& filename) const
                              "' for writing GML graph.");
   }
   const AtomTable& a = this->state_->atoms;
-  const BondGraph& g = this->state_->graph;
+  const BondGraph& g = *this->state_->graph;
   out << "Creator \"pylimer-tools\"\n";
   out << "graph [\n";
   out << "  directed 0\n";

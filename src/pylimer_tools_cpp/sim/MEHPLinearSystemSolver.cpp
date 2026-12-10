@@ -6,6 +6,7 @@
 #ifdef USE_METAL
 #include "MetalForceBalanceSolver.h"
 #endif
+#include "../utils/AMGSolver.h"
 #include "../utils/ExtraEigenSolvers.h"
 #include "../utils/ExtraEigenTypes.h"
 #include "../utils/utilityMacros.h"
@@ -304,6 +305,66 @@ namespace {
     return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
   }
 
+  void solveBicgstabFallback(const Eigen::SparseMatrix<double>& sysMatrix,
+                             const Eigen::MatrixX3d& rhs,
+                             Eigen::MatrixX3d& sol,
+                             const int numCols,
+                             const double targetTol,
+                             const int maxIterations,
+                             SLESolver& effectiveSolverChoice,
+                             bool& cgFallbackTriggered,
+                             size_t& iterationsDone,
+                             bool& anyNoConvergence)
+  {
+    cgFallbackTriggered = true;
+    effectiveSolverChoice = SLESolver::BICGSTAB;
+
+    Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
+                    Eigen::DiagonalPreconditioner<double>>
+      bicgstabSolver;
+    bicgstabSolver.setTolerance(targetTol);
+    bicgstabSolver.setMaxIterations(maxIterations);
+    bicgstabSolver.compute(sysMatrix);
+    if (bicgstabSolver.info() != Eigen::Success) {
+      throwSolverFailure(
+        "System matrix computation failed for BiCGSTAB fallback",
+        effectiveSolverChoice,
+        bicgstabSolver.info());
+    }
+
+    anyNoConvergence = false;
+    for (int col = 0; col < numCols; ++col) {
+      const bool useGuess = sol.col(col).allFinite() && !sol.col(col).isZero();
+      if (useGuess) {
+        const Eigen::VectorXd xGuess =
+          bicgstabSolver.solveWithGuess(rhs.col(col), sol.col(col));
+        if (bicgstabSolver.info() == Eigen::Success) {
+          sol.col(col) = xGuess;
+        } else {
+          sol.col(col) = bicgstabSolver.solve(rhs.col(col));
+        }
+      } else {
+        sol.col(col) = bicgstabSolver.solve(rhs.col(col));
+      }
+
+      if (bicgstabSolver.info() == Eigen::NoConvergence) {
+        const double rhsNorm = rhs.col(col).norm();
+        const double colResidualNorm =
+          (sysMatrix * sol.col(col) - rhs.col(col)).norm();
+        const bool convergedByResidual =
+          colResidualNorm <= targetTol * std::max(rhsNorm, 1.0);
+        if (!convergedByResidual) {
+          anyNoConvergence = true;
+        }
+      } else if (bicgstabSolver.info() != Eigen::Success) {
+        throwSolverFailure("System could not be solved by BiCGSTAB fallback",
+                           effectiveSolverChoice,
+                           bicgstabSolver.info());
+      }
+      iterationsDone += static_cast<size_t>(bicgstabSolver.iterations());
+    }
+  }
+
   [[nodiscard]] Eigen::VectorXd solveConjugateGradientWithFallback(
     const Eigen::SparseMatrix<double>& sysMatrix,
     const Eigen::VectorXd& constants,
@@ -381,58 +442,580 @@ namespace {
     }
 
     if (fallbackNeeded) {
-      cgFallbackTriggered = true;
-      effectiveSolverChoice = SLESolver::BICGSTAB;
-
-      Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
-                      Eigen::DiagonalPreconditioner<double>>
-        bicgstabSolver;
-      bicgstabSolver.setTolerance(targetTol);
-      bicgstabSolver.setMaxIterations(maxIterations);
-      bicgstabSolver.compute(sysMatrix);
-      if (bicgstabSolver.info() != Eigen::Success) {
-        throwSolverFailure(
-          "System matrix computation failed for BiCGSTAB fallback",
-          effectiveSolverChoice,
-          bicgstabSolver.info());
-      }
-
-      anyNoConvergence = false;
-      for (int col = 0; col < numCols; ++col) {
-        const bool useGuess =
-          sol.col(col).allFinite() && !sol.col(col).isZero();
-        if (useGuess) {
-          const Eigen::VectorXd xGuess =
-            bicgstabSolver.solveWithGuess(rhs.col(col), sol.col(col));
-          if (bicgstabSolver.info() == Eigen::Success) {
-            sol.col(col) = xGuess;
-          } else {
-            sol.col(col) = bicgstabSolver.solve(rhs.col(col));
-          }
-        } else {
-          sol.col(col) = bicgstabSolver.solve(rhs.col(col));
-        }
-
-        if (bicgstabSolver.info() == Eigen::NoConvergence) {
-          const double rhsNorm = rhs.col(col).norm();
-          const double colResidualNorm =
-            (sysMatrix * sol.col(col) - rhs.col(col)).norm();
-          const bool convergedByResidual =
-            colResidualNorm <= targetTol * std::max(rhsNorm, 1.0);
-          if (!convergedByResidual) {
-            anyNoConvergence = true;
-          }
-        } else if (bicgstabSolver.info() != Eigen::Success) {
-          throwSolverFailure("System could not be solved by BiCGSTAB fallback",
-                             effectiveSolverChoice,
-                             bicgstabSolver.info());
-        }
-        iterationsDone += static_cast<size_t>(bicgstabSolver.iterations());
-      }
+      solveBicgstabFallback(sysMatrix,
+                            rhs,
+                            sol,
+                            numCols,
+                            targetTol,
+                            maxIterations,
+                            effectiveSolverChoice,
+                            cgFallbackTriggered,
+                            iterationsDone,
+                            anyNoConvergence);
     }
 
     exitReason =
       anyNoConvergence ? ExitReason::MAX_STEPS : ExitReason::X_TOLERANCE;
+    return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
+  }
+
+  using RowMajorSparseMatrix = Eigen::SparseMatrix<double, Eigen::RowMajor>;
+  using DenseRowMatrix =
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+
+  void fusedSpmmRowMajor(const RowMajorSparseMatrix& A,
+                         const DenseRowMatrix& X,
+                         DenseRowMatrix& Y,
+                         const DenseRowMatrix* const subtractFromB = nullptr)
+  {
+    const Eigen::Index rows = A.rows();
+    const Eigen::Index cols = X.cols();
+    const RowMajorSparseMatrix::StorageIndex* const outerPtr =
+      A.outerIndexPtr();
+    const RowMajorSparseMatrix::StorageIndex* const innerPtr =
+      A.innerIndexPtr();
+    const double* const valPtr = A.valuePtr();
+
+    if (cols == 3) {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (rows > 512)
+#endif
+      for (Eigen::Index i = 0; i < rows; ++i) {
+        double s0 = 0.0;
+        double s1 = 0.0;
+        double s2 = 0.0;
+        const RowMajorSparseMatrix::StorageIndex end = outerPtr[i + 1];
+        for (RowMajorSparseMatrix::StorageIndex idx = outerPtr[i]; idx < end;
+             ++idx) {
+          const Eigen::Index j = static_cast<Eigen::Index>(innerPtr[idx]);
+          const double v = valPtr[idx];
+          s0 += v * X(j, 0);
+          s1 += v * X(j, 1);
+          s2 += v * X(j, 2);
+        }
+        if (subtractFromB != nullptr) {
+          Y(i, 0) = (*subtractFromB)(i, 0) - s0;
+          Y(i, 1) = (*subtractFromB)(i, 1) - s1;
+          Y(i, 2) = (*subtractFromB)(i, 2) - s2;
+        } else {
+          Y(i, 0) = s0;
+          Y(i, 1) = s1;
+          Y(i, 2) = s2;
+        }
+      }
+    } else if (cols == 2) {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (rows > 512)
+#endif
+      for (Eigen::Index i = 0; i < rows; ++i) {
+        double s0 = 0.0;
+        double s1 = 0.0;
+        const RowMajorSparseMatrix::StorageIndex end = outerPtr[i + 1];
+        for (RowMajorSparseMatrix::StorageIndex idx = outerPtr[i]; idx < end;
+             ++idx) {
+          const Eigen::Index j = static_cast<Eigen::Index>(innerPtr[idx]);
+          const double v = valPtr[idx];
+          s0 += v * X(j, 0);
+          s1 += v * X(j, 1);
+        }
+        if (subtractFromB != nullptr) {
+          Y(i, 0) = (*subtractFromB)(i, 0) - s0;
+          Y(i, 1) = (*subtractFromB)(i, 1) - s1;
+        } else {
+          Y(i, 0) = s0;
+          Y(i, 1) = s1;
+        }
+      }
+    } else {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (rows > 512)
+#endif
+      for (Eigen::Index i = 0; i < rows; ++i) {
+        for (Eigen::Index c = 0; c < cols; ++c) {
+          Y(i, c) = (subtractFromB != nullptr) ? (*subtractFromB)(i, c) : 0.0;
+        }
+        const RowMajorSparseMatrix::StorageIndex end = outerPtr[i + 1];
+        for (RowMajorSparseMatrix::StorageIndex idx = outerPtr[i]; idx < end;
+             ++idx) {
+          const Eigen::Index j = static_cast<Eigen::Index>(innerPtr[idx]);
+          const double v = valPtr[idx];
+          for (Eigen::Index c = 0; c < cols; ++c) {
+            if (subtractFromB != nullptr) {
+              Y(i, c) -= v * X(j, c);
+            } else {
+              Y(i, c) += v * X(j, c);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  [[nodiscard]] Eigen::VectorXd solveBlockConjugateGradientWithFallback(
+    const Eigen::SparseMatrix<double>& sysMatrix,
+    const Eigen::VectorXd& constants,
+    const Eigen::VectorXd& initialSolution,
+    const Eigen::VectorXd& origCoords,
+    const Eigen::Index nLinks,
+    const bool is2D,
+    const double residualReduction,
+    const int maxIterations,
+    const int cgFallbackMaxIterations,
+    SLESolver& effectiveSolverChoice,
+    bool& cgFallbackTriggered,
+    size_t& iterationsDone,
+    ExitReason& exitReason)
+  {
+    if (constants.isZero(1e-9)) {
+      exitReason = ExitReason::X_TOLERANCE;
+      return Eigen::VectorXd::Zero(constants.size());
+    }
+
+    const int numCols = is2D ? 2 : 3;
+    const Eigen::MatrixX3d rawRhs = unpackVectorToMatrixX3(constants, nLinks);
+    const Eigen::MatrixX3d rawInit =
+      unpackVectorToMatrixX3(initialSolution, nLinks);
+
+    // assembleLinearSystem produces -L * X = constants; negate to SPSD +L * X
+    // = -constants.
+    RowMajorSparseMatrix posA = -sysMatrix;
+    posA.makeCompressed();
+
+    DenseRowMatrix B = -rawRhs.leftCols(numCols);
+    DenseRowMatrix X = rawInit.leftCols(numCols);
+
+    std::vector<double> invDiag(static_cast<size_t>(nLinks), 0.0);
+    std::vector<bool> isIsolated(static_cast<size_t>(nLinks), true);
+    double maxDiag = 0.0;
+    const RowMajorSparseMatrix::StorageIndex* const outerPtr =
+      posA.outerIndexPtr();
+    const RowMajorSparseMatrix::StorageIndex* const innerPtr =
+      posA.innerIndexPtr();
+    const double* const valPtr = posA.valuePtr();
+
+    std::vector<double> diag(static_cast<size_t>(nLinks), 0.0);
+    for (Eigen::Index i = 0; i < nLinks; ++i) {
+      double d = 0.0;
+      const RowMajorSparseMatrix::StorageIndex end = outerPtr[i + 1];
+      for (RowMajorSparseMatrix::StorageIndex idx = outerPtr[i]; idx < end;
+           ++idx) {
+        if (innerPtr[idx] == i) {
+          d += valPtr[idx];
+        }
+      }
+      diag[static_cast<size_t>(i)] = d;
+      if (d > maxDiag) {
+        maxDiag = d;
+      }
+    }
+
+    bool matrixIsSpsd = true;
+    const double negTol = -1e-12 * std::max(1.0, maxDiag);
+    for (Eigen::Index i = 0; i < nLinks; ++i) {
+      const size_t si = static_cast<size_t>(i);
+      const double d = diag[si];
+      if (!std::isfinite(d) || d < negTol) {
+        matrixIsSpsd = false;
+        break;
+      }
+      if (d <= 1e-15) {
+        isIsolated[si] = true;
+        invDiag[si] = 0.0;
+        X.row(i).setZero();
+      } else {
+        isIsolated[si] = false;
+        invDiag[si] = 1.0 / d;
+      }
+    }
+
+    const double targetTol = std::max(residualReduction, 1e-15);
+    const int cgMaxIters = (cgFallbackMaxIterations > 0)
+                             ? std::min(maxIterations, cgFallbackMaxIterations)
+                             : maxIterations;
+
+    std::array<double, 3> bNorm = { 0.0, 0.0, 0.0 };
+    std::array<bool, 3> converged = { true, true, true };
+    for (int c = 0; c < numCols; ++c) {
+      if (!X.col(c).allFinite() || X.col(c).isZero()) {
+        X.col(c).setZero();
+      }
+      bNorm[static_cast<size_t>(c)] = B.col(c).norm();
+      if (bNorm[static_cast<size_t>(c)] <= 1e-15) {
+        X.col(c).setZero();
+        converged[static_cast<size_t>(c)] = true;
+      } else {
+        converged[static_cast<size_t>(c)] = false;
+      }
+    }
+
+    auto allColsConverged = [&converged, numCols]() -> bool {
+      for (int c = 0; c < numCols; ++c) {
+        if (!converged[static_cast<size_t>(c)]) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    bool fallbackNeeded = !matrixIsSpsd;
+    bool anyNoConvergence = false;
+
+    if (!fallbackNeeded && !allColsConverged()) {
+      DenseRowMatrix R(nLinks, numCols);
+      fusedSpmmRowMajor(posA, X, R, &B);
+
+      std::array<double, 3> rNorm = { 0.0, 0.0, 0.0 };
+      std::array<double, 3> rzOld = { 0.0, 0.0, 0.0 };
+      DenseRowMatrix Z(nLinks, numCols);
+      DenseRowMatrix P(nLinks, numCols);
+      DenseRowMatrix AP(nLinks, numCols);
+
+      for (int c = 0; c < numCols; ++c) {
+        const size_t sc = static_cast<size_t>(c);
+        if (converged[sc]) {
+          R.col(c).setZero();
+          Z.col(c).setZero();
+          P.col(c).setZero();
+          continue;
+        }
+        rNorm[sc] = R.col(c).norm();
+        if (rNorm[sc] <= targetTol * bNorm[sc]) {
+          converged[sc] = true;
+          R.col(c).setZero();
+          Z.col(c).setZero();
+          P.col(c).setZero();
+        }
+      }
+
+      if (!allColsConverged()) {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nLinks > 512)
+#endif
+        for (Eigen::Index i = 0; i < nLinks; ++i) {
+          const double invD = invDiag[static_cast<size_t>(i)];
+          for (int c = 0; c < numCols; ++c) {
+            const double zVal = invD * R(i, c);
+            Z(i, c) = zVal;
+            P(i, c) = zVal;
+          }
+        }
+
+        for (int c = 0; c < numCols; ++c) {
+          const size_t sc = static_cast<size_t>(c);
+          if (converged[sc]) {
+            P.col(c).setZero();
+            continue;
+          }
+          rzOld[sc] = R.col(c).dot(Z.col(c));
+          if (!std::isfinite(rzOld[sc]) || rzOld[sc] <= 0.0) {
+            if (rNorm[sc] <= std::max(targetTol, 1e-12) * bNorm[sc]) {
+              converged[sc] = true;
+              P.col(c).setZero();
+            } else if (cgFallbackMaxIterations > 0) {
+              fallbackNeeded = true;
+            } else {
+              anyNoConvergence = true;
+              P.col(c).setZero();
+            }
+          }
+        }
+
+        int cgIters = 0;
+        while (!fallbackNeeded && !allColsConverged() && cgIters < cgMaxIters) {
+          fusedSpmmRowMajor(posA, P, AP);
+          cgIters += 1;
+
+          double pAp0 = 0.0;
+          double pAp1 = 0.0;
+          double pAp2 = 0.0;
+          if (numCols == 3) {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(+ : pAp0, pAp1, pAp2)                       \
+  schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              pAp0 += P(i, 0) * AP(i, 0);
+              pAp1 += P(i, 1) * AP(i, 1);
+              pAp2 += P(i, 2) * AP(i, 2);
+            }
+          } else {
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(+ : pAp0, pAp1)                             \
+  schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              pAp0 += P(i, 0) * AP(i, 0);
+              pAp1 += P(i, 1) * AP(i, 1);
+            }
+          }
+
+          const std::array<double, 3> pAp = { pAp0, pAp1, pAp2 };
+          std::array<double, 3> alpha = { 0.0, 0.0, 0.0 };
+          for (int c = 0; c < numCols; ++c) {
+            const size_t sc = static_cast<size_t>(c);
+            if (converged[sc]) {
+              continue;
+            }
+            if (!std::isfinite(pAp[sc]) || pAp[sc] <= 1e-30) {
+              if (rNorm[sc] <= std::max(targetTol, 1e-12) * bNorm[sc]) {
+                converged[sc] = true;
+                P.col(c).setZero();
+                R.col(c).setZero();
+              } else if (cgFallbackMaxIterations > 0) {
+                fallbackNeeded = true;
+                break;
+              } else {
+                anyNoConvergence = true;
+                P.col(c).setZero();
+                R.col(c).setZero();
+              }
+            } else {
+              alpha[sc] = rzOld[sc] / pAp[sc];
+            }
+          }
+          if (fallbackNeeded) {
+            break;
+          }
+
+          double rSq0 = 0.0;
+          double rSq1 = 0.0;
+          double rSq2 = 0.0;
+          double rzNew0 = 0.0;
+          double rzNew1 = 0.0;
+          double rzNew2 = 0.0;
+
+          if (numCols == 3) {
+            const double a0 = converged[0] ? 0.0 : alpha[0];
+            const double a1 = converged[1] ? 0.0 : alpha[1];
+            const double a2 = converged[2] ? 0.0 : alpha[2];
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(                                            \
+    + : rSq0, rSq1, rSq2, rzNew0, rzNew1, rzNew2)                              \
+  schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              const double invD = invDiag[static_cast<size_t>(i)];
+              X(i, 0) += a0 * P(i, 0);
+              X(i, 1) += a1 * P(i, 1);
+              X(i, 2) += a2 * P(i, 2);
+              const double r0 = R(i, 0) - a0 * AP(i, 0);
+              const double r1 = R(i, 1) - a1 * AP(i, 1);
+              const double r2 = R(i, 2) - a2 * AP(i, 2);
+              R(i, 0) = r0;
+              R(i, 1) = r1;
+              R(i, 2) = r2;
+              const double z0 = invD * r0;
+              const double z1 = invD * r1;
+              const double z2 = invD * r2;
+              Z(i, 0) = z0;
+              Z(i, 1) = z1;
+              Z(i, 2) = z2;
+              rSq0 += r0 * r0;
+              rSq1 += r1 * r1;
+              rSq2 += r2 * r2;
+              rzNew0 += r0 * z0;
+              rzNew1 += r1 * z1;
+              rzNew2 += r2 * z2;
+            }
+          } else {
+            const double a0 = converged[0] ? 0.0 : alpha[0];
+            const double a1 = converged[1] ? 0.0 : alpha[1];
+#ifdef OPENMP_FOUND
+#pragma omp parallel for reduction(+ : rSq0, rSq1, rzNew0, rzNew1)             \
+  schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              const double invD = invDiag[static_cast<size_t>(i)];
+              X(i, 0) += a0 * P(i, 0);
+              X(i, 1) += a1 * P(i, 1);
+              const double r0 = R(i, 0) - a0 * AP(i, 0);
+              const double r1 = R(i, 1) - a1 * AP(i, 1);
+              R(i, 0) = r0;
+              R(i, 1) = r1;
+              const double z0 = invD * r0;
+              const double z1 = invD * r1;
+              Z(i, 0) = z0;
+              Z(i, 1) = z1;
+              rSq0 += r0 * r0;
+              rSq1 += r1 * r1;
+              rzNew0 += r0 * z0;
+              rzNew1 += r1 * z1;
+            }
+          }
+
+          if ((cgIters % 50) == 0) {
+            fusedSpmmRowMajor(posA, X, R, &B);
+            rSq0 = 0.0;
+            rSq1 = 0.0;
+            rSq2 = 0.0;
+            rzNew0 = 0.0;
+            rzNew1 = 0.0;
+            rzNew2 = 0.0;
+            for (int c = 0; c < numCols; ++c) {
+              if (converged[static_cast<size_t>(c)]) {
+                R.col(c).setZero();
+              }
+            }
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              const double invD = invDiag[static_cast<size_t>(i)];
+              for (int c = 0; c < numCols; ++c) {
+                const double rc = R(i, c);
+                const double zc = invD * rc;
+                Z(i, c) = zc;
+                if (c == 0) {
+                  rSq0 += rc * rc;
+                  rzNew0 += rc * zc;
+                } else if (c == 1) {
+                  rSq1 += rc * rc;
+                  rzNew1 += rc * zc;
+                } else {
+                  rSq2 += rc * rc;
+                  rzNew2 += rc * zc;
+                }
+              }
+            }
+          }
+
+          const std::array<double, 3> rSq = { rSq0, rSq1, rSq2 };
+          const std::array<double, 3> rzNew = { rzNew0, rzNew1, rzNew2 };
+
+          for (int c = 0; c < numCols; ++c) {
+            const size_t sc = static_cast<size_t>(c);
+            if (converged[sc]) {
+              continue;
+            }
+            rNorm[sc] = std::sqrt(std::max(0.0, rSq[sc]));
+            if (rNorm[sc] <= targetTol * bNorm[sc]) {
+              converged[sc] = true;
+              P.col(c).setZero();
+              R.col(c).setZero();
+            }
+          }
+
+          if (allColsConverged()) {
+            break;
+          }
+
+          if (cgIters >= cgMaxIters) {
+            if (cgFallbackMaxIterations > 0) {
+              fallbackNeeded = true;
+            } else {
+              anyNoConvergence = true;
+            }
+            break;
+          }
+
+          std::array<double, 3> beta = { 0.0, 0.0, 0.0 };
+          for (int c = 0; c < numCols; ++c) {
+            const size_t sc = static_cast<size_t>(c);
+            if (converged[sc]) {
+              continue;
+            }
+            if (!std::isfinite(rzNew[sc]) || rzNew[sc] <= 0.0 ||
+                rzOld[sc] <= 0.0) {
+              beta[sc] = 0.0;
+              rzOld[sc] = std::max(0.0, rzNew[sc]);
+            } else {
+              beta[sc] = rzNew[sc] / rzOld[sc];
+              rzOld[sc] = rzNew[sc];
+            }
+          }
+
+          if (numCols == 3) {
+            const double b0 = converged[0] ? 0.0 : beta[0];
+            const double b1 = converged[1] ? 0.0 : beta[1];
+            const double b2 = converged[2] ? 0.0 : beta[2];
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              P(i, 0) = converged[0] ? 0.0 : (Z(i, 0) + b0 * P(i, 0));
+              P(i, 1) = converged[1] ? 0.0 : (Z(i, 1) + b1 * P(i, 1));
+              P(i, 2) = converged[2] ? 0.0 : (Z(i, 2) + b2 * P(i, 2));
+            }
+          } else {
+            const double b0 = converged[0] ? 0.0 : beta[0];
+            const double b1 = converged[1] ? 0.0 : beta[1];
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nLinks > 512)
+#endif
+            for (Eigen::Index i = 0; i < nLinks; ++i) {
+              P(i, 0) = converged[0] ? 0.0 : (Z(i, 0) + b0 * P(i, 0));
+              P(i, 1) = converged[1] ? 0.0 : (Z(i, 1) + b1 * P(i, 1));
+            }
+          }
+        }
+        iterationsDone += static_cast<size_t>(cgIters);
+      }
+    }
+
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(nLinks, 3);
+    sol.leftCols(numCols) = X;
+
+    if (fallbackNeeded) {
+      solveBicgstabFallback(sysMatrix,
+                            rawRhs,
+                            sol,
+                            numCols,
+                            targetTol,
+                            maxIterations,
+                            effectiveSolverChoice,
+                            cgFallbackTriggered,
+                            iterationsDone,
+                            anyNoConvergence);
+    }
+
+    exitReason =
+      anyNoConvergence ? ExitReason::MAX_STEPS : ExitReason::X_TOLERANCE;
+    return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
+  }
+
+  [[nodiscard]] Eigen::VectorXd solveAmgPcg(
+    const Eigen::SparseMatrix<double>& sysMatrix,
+    const Eigen::VectorXd& constants,
+    const Eigen::VectorXd& initialSolution,
+    const Eigen::VectorXd& origCoords,
+    const Eigen::Index nLinks,
+    const bool is2D,
+    const double residualReduction,
+    const int maxIterations,
+    size_t& iterationsDone,
+    ExitReason& exitReason)
+  {
+    if (constants.isZero(1e-9)) {
+      exitReason = ExitReason::X_TOLERANCE;
+      return Eigen::VectorXd::Zero(constants.size());
+    }
+
+    const int numCols = is2D ? 2 : 3;
+    const Eigen::MatrixX3d rawRhs = unpackVectorToMatrixX3(constants, nLinks);
+    const Eigen::MatrixX3d rawInit =
+      unpackVectorToMatrixX3(initialSolution, nLinks);
+
+    // assembleLinearSystem produces -L * X = constants; negate both to get
+    // SPSD +L * X = -constants.
+    const Eigen::SparseMatrix<double> posA = -sysMatrix;
+    const Eigen::MatrixXd posB = -rawRhs.leftCols(numCols);
+    Eigen::MatrixXd solCols = rawInit.leftCols(numCols);
+
+    pylimer_tools::utils::AMGSolver amgSolver;
+    amgSolver.compute(posA);
+
+    int amgIters = 0;
+    const double tol = std::max(residualReduction, 1e-15);
+    const bool converged =
+      amgSolver.solve(posB,
+                      solCols,
+                      tol,
+                      maxIterations,
+                      amgIters,
+                      /*projectPerComponentZeroModes=*/true);
+
+    iterationsDone += static_cast<size_t>(amgIters);
+    exitReason = converged ? ExitReason::X_TOLERANCE : ExitReason::MAX_STEPS;
+
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(nLinks, 3);
+    sol.leftCols(numCols) = solCols;
     return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
   }
 
@@ -576,9 +1159,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
   size_t iterationsDone = 0;
 
 #ifdef USE_METAL
-  const bool isMetalSolver =
-    (effectiveSolverChoice == SLESolver::METAL_CG ||
-     effectiveSolverChoice == SLESolver::METAL_BARZILAI_BORWEIN);
+  const bool isMetalSolver = (effectiveSolverChoice == SLESolver::METAL_CG);
 #endif
 
   size_t nRemovedInIteration = 0;
@@ -942,6 +1523,36 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
           "AccelerateLDLT solver is only available on Apple platforms.");
 #endif
       }
+      case SLESolver::AMG_PCG: {
+        finalCoordinates = solveAmgPcg(sysMatrix,
+                                       constants,
+                                       initialSolution,
+                                       net.coordinates,
+                                       nLinks,
+                                       is2D,
+                                       this->config.residualReduction,
+                                       this->config.maxIterations,
+                                       iterationsDone,
+                                       result.exitReason);
+        break;
+      }
+      case SLESolver::BLOCK_CONJUGATE_GRADIENT: {
+        finalCoordinates = solveBlockConjugateGradientWithFallback(
+          sysMatrix,
+          constants,
+          initialSolution,
+          net.coordinates,
+          nLinks,
+          is2D,
+          this->config.residualReduction,
+          this->config.maxIterations,
+          this->config.cgFallbackMaxIterations,
+          effectiveSolverChoice,
+          result.cgFallbackTriggered,
+          iterationsDone,
+          result.exitReason);
+        break;
+      }
       case SLESolver::METAL_CG: {
 #ifdef USE_METAL
         if (constants.isZero(1e-9)) {
@@ -970,35 +1581,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
             : ExitReason::X_TOLERANCE;
         hasMetalSpringEval = true;
         metalTotalFlagged = stepResult.totalFlagged;
-        finalCoordinates = getGpuResidentCoordinates(3 * net.nrOfLinks);
-        break;
-#else
-        throw std::runtime_error(
-          "Metal acceleration is not enabled in this build.");
-#endif
-      }
-      case SLESolver::METAL_BARZILAI_BORWEIN: {
-#ifdef USE_METAL
-        if (constants.isZero(1e-9)) {
-          finalCoordinates = Eigen::VectorXd::Zero(constants.size());
-          result.exitReason = ExitReason::X_TOLERANCE;
-          break;
-        }
-        int solverIterations = 0;
-        finalCoordinates =
-          solveSLEMetalBarzilaiBorwein(sysMatrix,
-                                       constants,
-                                       this->config.gradientDescentLearningRate,
-                                       this->config.residualReduction,
-                                       this->config.maxIterations,
-                                       solverIterations,
-                                       true,
-                                       initialSolution,
-                                       /*projectZeroModes=*/true);
-        iterationsDone += static_cast<size_t>(solverIterations);
-        result.exitReason = (solverIterations >= this->config.maxIterations)
-                              ? ExitReason::MAX_STEPS
-                              : ExitReason::X_TOLERANCE;
+        finalCoordinates = stepResult.solutionCoordinates;
         break;
 #else
         throw std::runtime_error(

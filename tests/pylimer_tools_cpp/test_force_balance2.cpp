@@ -2644,15 +2644,12 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
     pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
     pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
 #ifdef USE_METAL
-    pcm::SLESolver::METAL_BARZILAI_BORWEIN,
     pcm::SLESolver::METAL_CG,
 #endif
   };
   const pcm::SLESolver solver = GENERATE_COPY(from_range(solvers));
 #ifdef USE_METAL
-  if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
-       solver == pcm::SLESolver::METAL_CG) &&
-      !pcm::isMetalAvailable()) {
+  if (solver == pcm::SLESolver::METAL_CG && !pcm::isMetalAvailable()) {
     SKIP("Metal is not available on this host");
   }
 #endif
@@ -2730,15 +2727,12 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
     pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG,
     pcm::SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM,
 #ifdef USE_METAL
-    pcm::SLESolver::METAL_BARZILAI_BORWEIN,
     pcm::SLESolver::METAL_CG,
 #endif
   };
   const pcm::SLESolver solver = GENERATE_COPY(from_range(solvers));
 #ifdef USE_METAL
-  if ((solver == pcm::SLESolver::METAL_BARZILAI_BORWEIN ||
-       solver == pcm::SLESolver::METAL_CG) &&
-      !pcm::isMetalAvailable()) {
+  if (solver == pcm::SLESolver::METAL_CG && !pcm::isMetalAvailable()) {
     SKIP("Metal is not available on this host");
   }
 #endif
@@ -2997,7 +2991,6 @@ TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Accuracy",
   Eigen::VectorXd b = A * x_exact;
 
   int iters_cpu_cg = 0, iters_metal_cg = 0;
-  int iters_cpu_bb = 0, iters_metal_bb = 0;
 
   Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
                            Eigen::Lower | Eigen::Upper,
@@ -3012,29 +3005,17 @@ TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Accuracy",
   Eigen::VectorXd x_metal_cg =
     pcm::solveSLEMetalCG(A, b, 1e-5, 200, iters_metal_cg);
 
-  Eigen::VectorXd x_cpu_bb = Eigen::gradientDescentBarzilaiBorwein(
-    A, b, 0.01, 1e-5, 500, iters_cpu_bb, true);
-
-  Eigen::VectorXd x_metal_bb = pcm::solveSLEMetalBarzilaiBorwein(
-    A, b, 0.01, 1e-5, 500, iters_metal_bb, true);
-
-  double rel_err_metal_cg = (x_metal_cg - x_exact).norm() / x_exact.norm();
-  double rel_err_metal_bb = (x_metal_bb - x_exact).norm() / x_exact.norm();
-  double diff_cg = (x_metal_cg - x_cpu_cg).norm() / x_cpu_cg.norm();
-  double diff_bb = (x_metal_bb - x_cpu_bb).norm() / x_cpu_bb.norm();
+  const double rel_err_metal_cg =
+    (x_metal_cg - x_exact).norm() / x_exact.norm();
+  const double diff_cg = (x_metal_cg - x_cpu_cg).norm() / x_cpu_cg.norm();
 
   std::cout << "Metal CG relative error to exact: " << rel_err_metal_cg
             << ", diff to CPU CG: " << diff_cg << std::endl;
-  std::cout << "Metal BB relative error to exact: " << rel_err_metal_bb
-            << ", diff to CPU BB: " << diff_bb << std::endl;
   std::cout << "Iterations: CPU CG=" << iters_cpu_cg
-            << ", Metal CG=" << iters_metal_cg << ", CPU BB=" << iters_cpu_bb
-            << ", Metal BB=" << iters_metal_bb << std::endl;
+            << ", Metal CG=" << iters_metal_cg << std::endl;
 
   CHECK(rel_err_metal_cg < 1e-3);
-  CHECK(rel_err_metal_bb < 1e-3);
   CHECK(diff_cg < 1e-3);
-  CHECK(diff_bb < 1e-3);
 }
 
 TEST_CASE("MEHPForceBalance2 Metal Buffer Pooling and Reallocation",
@@ -3098,11 +3079,6 @@ TEST_CASE("MEHPForceBalance2 Metal Buffer Pooling and Reallocation",
   Eigen::VectorXd x3_cg = pcm::solveSLEMetalCG(A3, b3, 1e-4, 100, iters);
   CHECK(iters > 0);
   CHECK((A3 * x3_cg - b3).norm() / b3.norm() < 1e-3);
-
-  Eigen::VectorXd x3_bb =
-    pcm::solveSLEMetalBarzilaiBorwein(A3, b3, 0.1, 1e-4, 200, iters, true);
-  CHECK(iters > 0);
-  CHECK((A3 * x3_bb - b3).norm() / b3.norm() < 1e-3);
 }
 
 TEST_CASE("MEHPForceBalance2 Metal Center-of-Mass Zero-Mode Projection",
@@ -3213,24 +3189,6 @@ TEST_CASE("MEHPForceBalance2 Metal Center-of-Mass Zero-Mode Projection",
   CHECK(std::abs(meanZ_with) < 1e-4);
 
   CHECK((A * x_with_proj - b).norm() / b.norm() < 1e-3);
-
-  int itersBB = 0;
-  Eigen::VectorXd x_bb_proj = pcm::solveSLEMetalBarzilaiBorwein(
-    A, b, 0.05, 1e-4, 250, itersBB, true, initialX, /*projectZeroModes=*/true);
-  double meanX_bb = 0, meanY_bb = 0, meanZ_bb = 0;
-  for (int i = 0; i < numNodes; ++i) {
-    meanX_bb += x_bb_proj[3 * i + 0];
-    meanY_bb += x_bb_proj[3 * i + 1];
-    meanZ_bb += x_bb_proj[3 * i + 2];
-  }
-  meanX_bb /= numNodes;
-  meanY_bb /= numNodes;
-  meanZ_bb /= numNodes;
-
-  CHECK(std::abs(meanX_bb) < 1e-4);
-  CHECK(std::abs(meanY_bb) < 1e-4);
-  CHECK(std::abs(meanZ_bb) < 1e-4);
-  CHECK((A * x_bb_proj - b).norm() / b.norm() < 1e-3);
 }
 
 TEST_CASE("MEHPForceBalance2 Metal SIMDgroup-Cooperative SpMV Degree Variation",
@@ -3270,21 +3228,15 @@ TEST_CASE("MEHPForceBalance2 Metal SIMDgroup-Cooperative SpMV Degree Variation",
   Eigen::VectorXd x_exact = Eigen::VectorXd::Random(N);
   Eigen::VectorXd b = A * x_exact;
 
-  int iters_cg = 0, iters_bb = 0;
+  int iters_cg = 0;
   Eigen::VectorXd x_cg = pcm::solveSLEMetalCG(A, b, 1e-4, 200, iters_cg);
-  Eigen::VectorXd x_bb =
-    pcm::solveSLEMetalBarzilaiBorwein(A, b, 0.05, 1e-4, 300, iters_bb, true);
 
-  double rel_err_cg = (x_cg - x_exact).norm() / x_exact.norm();
-  double rel_err_bb = (x_bb - x_exact).norm() / x_exact.norm();
+  const double rel_err_cg = (x_cg - x_exact).norm() / x_exact.norm();
 
   std::cout << "Degree variation CG rel err: " << rel_err_cg
             << ", iters: " << iters_cg << std::endl;
-  std::cout << "Degree variation BB rel err: " << rel_err_bb
-            << ", iters: " << iters_bb << std::endl;
 
   CHECK(rel_err_cg < 1e-3);
-  CHECK(rel_err_bb < 1e-3);
 }
 
 TEST_CASE(
@@ -3402,14 +3354,6 @@ TEST_CASE(
     scalarL, b, 1e-5, 300, iters_auto, Eigen::VectorXd(), false, false);
   CHECK((x_auto - x_3d).norm() / x_3d.norm() < 1e-5);
   CHECK(iters_auto == iters_3d);
-
-  int iters_bb_3d = 0;
-  Eigen::VectorXd x_bb_3d = pcm::solveSLEMetalBarzilaiBorwein3D(
-    scalarL, b, 0.01, 1e-5, 500, iters_bb_3d, true);
-  double rel_err_bb_3d = (x_bb_3d - x_exact).norm() / x_exact.norm();
-  std::cout << "3D BB rel err: " << rel_err_bb_3d << ", iters: " << iters_bb_3d
-            << std::endl;
-  CHECK(rel_err_bb_3d < 1e-3);
 
   const int benchNodes = 10000;
   std::vector<Eigen::Triplet<double>> benchScalarTriplets;
@@ -3697,21 +3641,6 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
     CHECK(active_metal == active_cpu);
     CHECK(res_metal < 1e-3);
     CHECK_NOTHROW(fb_metal.validateNetwork());
-
-    pcm::MEHPSimulator fb_bb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfgBb = cfgCpu;
-    cfgBb.solver = pcm::SLESolver::METAL_BARZILAI_BORWEIN;
-    fb_bb.run(cfgBb);
-    double res_bb = fb_bb.getResidualNorm();
-    size_t active_bb = fb_bb.getNrOfActiveSprings();
-
-    std::cout << "Metal BB Final Residual: " << res_bb
-              << ", Active Springs: " << active_bb << std::endl;
-
-    CHECK(active_bb == active_cpu);
-    CHECK(res_bb < 1e-3);
-    CHECK_NOTHROW(fb_bb.validateNetwork());
   }
 
   SECTION("Metal SIMD Cooperative Width Benchmark on Polymer Networks")
@@ -5611,3 +5540,462 @@ TEST_CASE("MEHPSimulator Stage 2 solve state, 2D invariants, gamma, and "
     CHECK_THROWS_AS(sim.setCurrentDisplacements(badU), std::invalid_argument);
   }
 }
+
+TEST_CASE("MEHP AMG_PCG and BLOCK_CONJUGATE_GRADIENT SLE solvers",
+          "[analysis][MEHPSimulator][AMGSolver]")
+{
+  const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                                "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universe,
+      35,
+      2.5,
+      0.0,
+      10,
+      2.0,
+      "amg_block_cg_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  pcm::MEHPSimulator refSim(baseNet);
+  pcm::MEHPLinearSolverConfig refCfg;
+  refCfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
+  refCfg.residualReduction = 1e-10;
+  refCfg.maxIterations = 50000;
+  const pcm::MEHPSolveResult refRes = refSim.run(refCfg);
+  REQUIRE(refRes.exitReason == pcm::ExitReason::X_TOLERANCE);
+  REQUIRE(refRes.residual < 1e-7);
+
+  const pcm::SLESolver testSolver =
+    GENERATE(pcm::SLESolver::AMG_PCG, pcm::SLESolver::BLOCK_CONJUGATE_GRADIENT);
+  CAPTURE(testSolver);
+
+  SECTION("3D entangled network parity and simplification")
+  {
+    pcm::MEHPSimulator sim(baseNet);
+    pcm::MEHPLinearSolverConfig cfg = refCfg;
+    cfg.solver = testSolver;
+    const pcm::MEHPSolveResult res = sim.run(cfg);
+    CHECK(res.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(res.effectiveSLESolver == testSolver);
+    CHECK(res.residual < 1e-6);
+    CHECK_THAT(sim.getEnergy(),
+               Catch::Matchers::WithinRel(refSim.getEnergy(), 1e-6));
+    CHECK_THAT(sim.getGammaFactor(1.0),
+               Catch::Matchers::WithinRel(refSim.getGammaFactor(1.0), 1e-6));
+    CHECK(sim.getStressTensor().isApprox(refSim.getStressTensor(), 1e-5));
+
+    // Also verify simplification + strand breaking rebuild path
+    pcm::MEHPSimulator simSimp(baseNet);
+    cfg.simplificationMode =
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+    cfg.inactiveRemovalCutoff = 1e-2;
+    const pcm::MEHPSolveResult resSimp = simSimp.run(cfg);
+    CHECK(resSimp.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK_NOTHROW(simSimp.validateNetwork());
+  }
+
+  SECTION("Disconnected components, isolated 0-row links, primary loops, and "
+          "2D mode")
+  {
+    const pe::Box box(10.0, 10.0, 10.0);
+    pcm::CrosslinkerUniverse cu;
+    // Links 0-1: component 1 with PBC-wrapping strand & primary loop;
+    // Link 2: isolated 0-row link;
+    // Links 3-4: component 2.
+    cu.xlinkTypes = { 2, 2, 2, 2, 2 };
+    cu.xlinkX = { 1.0, 4.0, 7.0, 2.0, 8.0 };
+    cu.xlinkY = { 2.0, 2.0, 7.0, 8.0, 8.0 };
+    cu.xlinkZ = { 0.0, 0.0, 0.0, 0.0, 0.0 };
+    cu.strandFrom = { 0, 0, 0, 3, 3 };
+    cu.strandTo = { 1, 1, 0, 4, 4 };
+    cu.beadsInStrand = { 9, 9, 9, 9, 9 };
+
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, {}, pcm::EntanglementMode::NONE);
+    // Force a PBC box offset on strand 1 and primary loop strand 2
+    net.springBoxOffset.segment<3>(3) = Eigen::Vector3d(10.0, 0.0, 0.0);
+    net.springBoxOffset.segment<3>(6) = Eigen::Vector3d(0.0, 10.0, 0.0);
+
+    const bool is2DMode = GENERATE(false, true);
+    CAPTURE(is2DMode);
+
+    pcm::MEHPSimulator simRef(net, nullptr, is2DMode);
+    pcm::MEHPSimulator simTest(net, nullptr, is2DMode);
+
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.residualReduction = 1e-10;
+    cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
+    simRef.run(cfg);
+
+    cfg.solver = testSolver;
+    const pcm::MEHPSolveResult res = simTest.run(cfg);
+    CHECK(res.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(res.residual < 1e-8);
+    CHECK_THAT(simTest.getEnergy(),
+               Catch::Matchers::WithinRel(simRef.getEnergy(), 1e-6));
+    CHECK(simTest.getStressTensor().isApprox(simRef.getStressTensor(), 1e-6));
+    if (is2DMode) {
+      for (size_t i = 0; i < simTest.getNrOfLinks(); ++i) {
+        CHECK(simTest.getCurrentDisplacements()[static_cast<Eigen::Index>(
+                3 * i + 2)] == Catch::Approx(0.0));
+      }
+    }
+  }
+}
+
+TEST_CASE("MEHPForceEvaluator Hessian-vector product and block diagonal",
+          "[analysis][MEHPSimulator][NonGaussianSpringForceEvaluator]")
+{
+  const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                                "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  pcm::MEHPNetwork net = pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+    universe,
+    20,
+    2.5,
+    0.0,
+    5,
+    2.0,
+    "hessian_test_seed",
+    2,
+    pcm::EntanglementMode::MERGED_LINKS);
+  REQUIRE(net.nrOfLinks > 0);
+  REQUIRE(net.nrOfSprings > 0);
+
+  const Eigen::Index nDofs = static_cast<Eigen::Index>(3 * net.nrOfLinks);
+  std::mt19937_64 rng(77);
+  std::normal_distribution<double> dist(0.0, 0.1);
+  Eigen::VectorXd u(nDofs);
+  Eigen::VectorXd v(nDofs);
+  for (Eigen::Index i = 0; i < nDofs; ++i) {
+    u[i] = dist(rng);
+    v[i] = dist(rng);
+  }
+
+  const pcm::HookeanForceEvaluator hookeanEval(2.4);
+  const pcm::NonGaussianSpringForceEvaluator fjcEval(1.5, 0.9);
+  const bool useHookean = GENERATE(true, false);
+  const bool is2DMode = GENERATE(false, true);
+  CAPTURE(useHookean, is2DMode);
+
+  if (is2DMode) {
+    u.reshaped(3, static_cast<Eigen::Index>(net.nrOfLinks)).row(2).setZero();
+    v.reshaped(3, static_cast<Eigen::Index>(net.nrOfLinks)).row(2).setZero();
+  }
+
+  const pcm::MEHPForceEvaluator& eval =
+    useHookean ? static_cast<const pcm::MEHPForceEvaluator&>(hookeanEval)
+               : static_cast<const pcm::MEHPForceEvaluator&>(fjcEval);
+
+  const Eigen::VectorXd hv =
+    eval.evaluateNetworkHessianVectorProduct(net, u, v, is2DMode);
+  REQUIRE(hv.size() == nDofs);
+
+  // Finite-difference directional derivative of gradient: (g(u + eps*v) -
+  // g(u - eps*v)) / (2 * eps) == H(u) * v
+  const double eps = 1e-6;
+  Eigen::VectorXd gPlus(nDofs);
+  Eigen::VectorXd gMinus(nDofs);
+  const Eigen::VectorXd svPlus =
+    net.evaluateSpringVectors(u + eps * v, is2DMode);
+  const Eigen::VectorXd svMinus =
+    net.evaluateSpringVectors(u - eps * v, is2DMode);
+  (void)eval.evaluateNetworkEnergyAndGradient(
+    net, svPlus, is2DMode, gPlus.data());
+  (void)eval.evaluateNetworkEnergyAndGradient(
+    net, svMinus, is2DMode, gMinus.data());
+  const Eigen::VectorXd hvFd = (gPlus - gMinus) / (2.0 * eps);
+  CHECK(hv.isApprox(hvFd, 1e-5));
+
+  // Block diagonal matches applying H to canonical basis vectors for sampled
+  // links
+  const std::vector<Eigen::Matrix3d> blocks =
+    eval.evaluateNetworkBlockDiagonal(net, u, is2DMode);
+  REQUIRE(blocks.size() == net.nrOfLinks);
+  for (size_t linkIdx = 0; linkIdx < std::min<size_t>(net.nrOfLinks, 10);
+       ++linkIdx) {
+    for (int d = 0; d < 3; ++d) {
+      if (is2DMode && d == 2) {
+        CHECK(blocks[linkIdx].row(2).isZero());
+        CHECK(blocks[linkIdx].col(2).isZero());
+        continue;
+      }
+      Eigen::VectorXd eVec = Eigen::VectorXd::Zero(nDofs);
+      eVec[3 * static_cast<Eigen::Index>(linkIdx) + d] = 1.0;
+      const Eigen::VectorXd he =
+        eval.evaluateNetworkHessianVectorProduct(net, u, eVec, is2DMode);
+      const Eigen::Vector3d colActual =
+        he.segment<3>(3 * static_cast<Eigen::Index>(linkIdx));
+      CHECK(blocks[linkIdx].col(d).isApprox(colActual, 1e-10));
+    }
+  }
+}
+
+TEST_CASE("NonlinearOptimizationSolver NEWTON_CG matches NLopt on FJC and "
+          "Hookean networks",
+          "[analysis][MEHPSimulator][NonGaussianSpringForceEvaluator]")
+{
+  const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                                "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universe,
+      25,
+      2.5,
+      0.0,
+      5,
+      2.0,
+      "newton_cg_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  const auto fjcEval =
+    std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.0, 1.0);
+  const bool is2DMode = GENERATE(false, true);
+  CAPTURE(is2DMode);
+
+  pcm::MEHPSimulator simNlopt(baseNet, fjcEval, is2DMode);
+  pcm::MEHPNonlinearSolverConfig nloptCfg;
+  nloptCfg.method = pcm::NonlinearSolverMethod::NLOPT;
+  nloptCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+  nloptCfg.maxNrOfSteps = 50000;
+  nloptCfg.xtol = 1e-12;
+  nloptCfg.ftol = 1e-12;
+  const pcm::MEHPSolveResult resNlopt = simNlopt.run(nloptCfg);
+  REQUIRE(resNlopt.nrOfIterations > 0);
+
+  pcm::MEHPSimulator simNewton(baseNet, fjcEval, is2DMode);
+  pcm::MEHPNonlinearSolverConfig newtonCfg;
+  newtonCfg.method = pcm::NonlinearSolverMethod::NEWTON_CG;
+  newtonCfg.maxNrOfSteps = 50000;
+  newtonCfg.xtol = 1e-10;
+  newtonCfg.ftol = 1e-12;
+  const pcm::MEHPSolveResult resNewton = simNewton.run(newtonCfg);
+
+  CHECK(resNewton.nrOfIterations > 0);
+  CHECK(resNewton.residual < 1e-7);
+  CHECK_THAT(simNewton.getEnergy(),
+             Catch::Matchers::WithinRel(simNlopt.getEnergy(), 1e-4));
+  CHECK_THAT(simNewton.getGammaFactor(1.0),
+             Catch::Matchers::WithinRel(simNlopt.getGammaFactor(1.0), 1e-3));
+  CHECK(simNewton.getStressTensor().isApprox(simNlopt.getStressTensor(), 1e-3));
+  CHECK(resNewton.energy <= simNlopt.getEnergy() + 1e-6);
+
+  if (is2DMode) {
+    for (size_t i = 0; i < simNewton.getNrOfLinks(); ++i) {
+      CHECK(simNewton.getCurrentDisplacements()[static_cast<Eigen::Index>(
+              3 * i + 2)] == Catch::Approx(0.0));
+    }
+  }
+}
+
+TEST_CASE("SlipLinkRelaxationSolver ANDERSON_ACCELERATED and ALTERNATING_AMG "
+          "in FIXED and SLIDING modes",
+          "[analysis][MEHPSimulator]")
+{
+  const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                                "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universe,
+      30,
+      2.5,
+      0.0,
+      10,
+      2.0,
+      "sliplink_method_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+  REQUIRE(baseNet.nrOfLinks > baseNet.nrOfNodes);
+
+  const pcm::SlipMode slipMode =
+    GENERATE(pcm::SlipMode::FIXED, pcm::SlipMode::SLIDING);
+  const bool is2DMode = GENERATE(false, true);
+  CAPTURE(slipMode, is2DMode);
+
+  pcm::MEHPSimulator refSim(baseNet, nullptr, is2DMode);
+  pcm::MEHPSlipLinkSolverConfig refCfg;
+  refCfg.slipMode = slipMode;
+  refCfg.method = pcm::SlipLinkRelaxationMethod::GAUSS_SEIDEL;
+  refCfg.maxNrOfSteps = 50000;
+  refCfg.xtol = (slipMode == pcm::SlipMode::FIXED) ? 1e-9 : 1e-7;
+  refCfg.doInnerIterations = (slipMode == pcm::SlipMode::FIXED);
+  const pcm::MEHPSolveResult refRes = refSim.run(refCfg);
+  REQUIRE(refRes.exitReason == pcm::ExitReason::X_TOLERANCE);
+
+  const double relTol = (slipMode == pcm::SlipMode::FIXED) ? 1e-4 : 1.5e-2;
+  for (const pcm::SlipLinkRelaxationMethod method :
+       { pcm::SlipLinkRelaxationMethod::ANDERSON_ACCELERATED,
+         pcm::SlipLinkRelaxationMethod::ALTERNATING_AMG }) {
+    CAPTURE(method);
+
+    pcm::MEHPSimulator sim(baseNet, nullptr, is2DMode);
+    pcm::MEHPSlipLinkSolverConfig cfg = refCfg;
+    cfg.method = method;
+    const pcm::MEHPSolveResult res = sim.run(cfg);
+
+    CHECK(res.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(res.residual < 1e-5);
+    CHECK(sim.getEnergy() <= refSim.getEnergy() * 1.005);
+    CHECK_THAT(sim.getEnergy(),
+               Catch::Matchers::WithinRel(refSim.getEnergy(), relTol));
+    CHECK_THAT(sim.getGammaFactor(1.0),
+               Catch::Matchers::WithinRel(refSim.getGammaFactor(1.0), relTol));
+    CHECK(sim.getStressTensor().isApprox(refSim.getStressTensor(), relTol));
+
+    if (slipMode == pcm::SlipMode::SLIDING) {
+      // Also test with slip-link swaps and simplification enabled (history
+      // flush / AMG rebuild)
+      pcm::MEHPSimulator swapSim(baseNet, nullptr, is2DMode);
+      pcm::MEHPSlipLinkSolverConfig swapCfg = cfg;
+      swapCfg.linkSwappingMode = pcm::LinkSwappingMode::SLIPLINKS_ONLY;
+      swapCfg.swappingFrequency = 5;
+      swapCfg.simplificationMode =
+        pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
+      swapCfg.inactiveRemovalCutoff = 1e-3;
+      swapCfg.maxNrOfSteps = 10000;
+      swapCfg.xtol = 1e-6;
+      const pcm::MEHPSolveResult swapRes = swapSim.run(swapCfg);
+      CHECK(swapRes.nrOfIterations > 0);
+      CHECK(std::isfinite(swapRes.energy));
+      CHECK(std::isfinite(swapRes.residual));
+      CHECK_NOTHROW(swapSim.validateNetwork());
+    }
+  }
+}
+
+#ifdef USE_METAL
+TEST_CASE("MEHPForceBalance2 Metal Tight-Tolerance Mixed-Precision Refinement "
+          "and Matrix Cache",
+          "[MEHPSimulator][Metal]")
+{
+  if (!pcm::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+
+  const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                                "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  const pcm::MEHPNetwork net =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universe,
+      30,
+      2.5,
+      0.0,
+      10,
+      2.0,
+      "metal_tight_tol",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  // 1. Test solveSLEMetalCG3D directly with enableCpuFallback = false at 1e-9
+  //    to prove mixed-precision GPU refinement reaches tight tolerance on GPU
+  const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
+  Eigen::SparseMatrix<double> scalarL(nLinks, nLinks);
+  std::vector<Eigen::Triplet<double>> triplets;
+  std::vector<double> diag(net.nrOfLinks, 0.0);
+  Eigen::VectorXd rhs = Eigen::VectorXd::Zero(3 * nLinks);
+  for (size_t s = 0; s < net.nrOfSprings; ++s) {
+    const Eigen::Index sE = static_cast<Eigen::Index>(s);
+    const int a = net.springIndexA[sE];
+    const int b = net.springIndexB[sE];
+    if (a < 0 || b < 0 || a == b) {
+      continue;
+    }
+    const double w = 1.0 / net.springContourLength[sE];
+    triplets.emplace_back(a, b, -w);
+    triplets.emplace_back(b, a, -w);
+    diag[static_cast<size_t>(a)] += w;
+    diag[static_cast<size_t>(b)] += w;
+    const Eigen::Vector3d offset = net.springBoxOffset.segment<3>(3 * sE);
+    rhs.segment<3>(3 * a) += w * offset;
+    rhs.segment<3>(3 * b) -= w * offset;
+  }
+  for (size_t i = 0; i < net.nrOfLinks; ++i) {
+    triplets.emplace_back(static_cast<int>(i), static_cast<int>(i), diag[i]);
+  }
+  scalarL.setFromTriplets(triplets.begin(), triplets.end());
+  scalarL.makeCompressed();
+
+  int itersNoFallback = 0;
+  const Eigen::VectorXd xTight =
+    pcm::solveSLEMetalCG3D(scalarL,
+                           rhs,
+                           1e-9,
+                           20000,
+                           itersNoFallback,
+                           Eigen::VectorXd(),
+                           /*projectZeroModes=*/true,
+                           /*useJacobi=*/true,
+                           /*pinnedNode=*/-1,
+                           /*enableCpuFallback=*/false);
+  const Eigen::VectorXd axF64 =
+    pcm::computeScalarMatrixVector3D_f64(scalarL, xTight);
+  const double relResF64 = (rhs - axF64).norm() / std::max(rhs.norm(), 1.0);
+  CHECK(relResF64 <= 1e-8);
+
+  // Repeat same matrix solve to exercise GPU matrix cache hit
+  int itersCached = 0;
+  const Eigen::VectorXd xCached =
+    pcm::solveSLEMetalCG3D(scalarL,
+                           rhs,
+                           1e-9,
+                           20000,
+                           itersCached,
+                           Eigen::VectorXd(),
+                           /*projectZeroModes=*/true,
+                           /*useJacobi=*/true,
+                           /*pinnedNode=*/-1,
+                           /*enableCpuFallback=*/false);
+  CHECK(xCached.isApprox(xTight, 1e-9));
+
+  // Verify LinearSystemMEHPSolver with SLESolver::METAL_CG at 1e-9 matches
+  // CPU CG
+  pcm::MEHPSimulator simMetal(net);
+  pcm::MEHPSimulator simCpu(net);
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.residualReduction = 1e-9;
+  cfg.maxIterations = 50000;
+  cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
+  const pcm::MEHPSolveResult resCpu = simCpu.run(cfg);
+  REQUIRE(resCpu.exitReason == pcm::ExitReason::X_TOLERANCE);
+
+  cfg.solver = pcm::SLESolver::METAL_CG;
+  const pcm::MEHPSolveResult resMetal = simMetal.run(cfg);
+  CHECK(resMetal.exitReason == pcm::ExitReason::X_TOLERANCE);
+  CHECK(resMetal.residual < 1e-7);
+  CHECK_THAT(simMetal.getEnergy(),
+             Catch::Matchers::WithinRel(simCpu.getEnergy(), 1e-7));
+  CHECK(simMetal.getStressTensor().isApprox(simCpu.getStressTensor(), 1e-7));
+}
+#endif

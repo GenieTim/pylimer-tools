@@ -56,6 +56,10 @@ public:
   }
   [[nodiscard]] const BondGraph& graph() const noexcept
   {
+    return *this->state_->graph;
+  }
+  [[nodiscard]] std::shared_ptr<const BondGraph> sharedGraph() const noexcept
+  {
     return this->state_->graph;
   }
 

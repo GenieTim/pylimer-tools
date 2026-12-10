@@ -1,5 +1,7 @@
+#include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/io/AveFileReader.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileParser.h"
+#include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include "../../src/pylimer_tools_cpp/io/DumpFileParser.h"
 #include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -148,5 +150,54 @@ TEST_CASE("IO readers benchmark", "[benchmark][io_benchmark][.benchmark]")
   {
     pu::AveFileReader r(aveTmp.path.string());
     return r.getData()[0].size();
+  };
+
+  BENCHMARK("DumpFileParser::readDumpFrameSoA (5x20k standard format)")
+  {
+    pu::DumpFileParser p(dumpStdTmp.path.string());
+    size_t total = 0;
+    for (size_t f = 0; f < p.getLength(); ++f) {
+      total += p.readDumpFrameSoA(f).ids.size();
+    }
+    return total;
+  };
+
+  pylimer_tools::entities::UniverseSequence writerSeq;
+  writerSeq.setDataFileAtomStyle({ pu::AtomStyle::FULL });
+  writerSeq.initializeFromDataSequence({ dataTmp.path.string() });
+  const pylimer_tools::entities::Universe benchUniverse = writerSeq.atIndex(0);
+  TempFileGuard dataOutTmp("pylimer_bench_data_out.out");
+
+  BENCHMARK("DataFileWriter::writeToFile (50k atoms full + bonds + velocities)")
+  {
+    pu::DataFileWriter w(benchUniverse);
+    w.configAtomStyle(pu::AtomStyle::FULL);
+    w.configIncludeAngles(false);
+    w.configIncludeDihedralAngles(false);
+    w.configReindexAtoms(true);
+    w.writeToFile(dataOutTmp.path.string());
+    return benchUniverse.getNrOfAtoms();
+  };
+
+  BENCHMARK("UniverseSequence::atIndex (5x20k dump frames with shared graph)")
+  {
+    pylimer_tools::entities::UniverseSequence seq;
+    seq.setDataFileAtomStyle({ pu::AtomStyle::FULL });
+    seq.initializeFromDumpFile(dataTmp.path.string(), dumpStdTmp.path.string());
+    size_t sum = 0;
+    for (size_t f = 0; f < seq.getLength(); ++f) {
+      sum += seq.atIndex(f).getNrOfAtoms();
+    }
+    return sum;
+  };
+
+  BENCHMARK("UniverseSequence::computeMsdForAtoms (5x20k dump frames, "
+            "reduceMemory=true)")
+  {
+    pylimer_tools::entities::UniverseSequence seq;
+    seq.setDataFileAtomStyle({ pu::AtomStyle::FULL });
+    seq.initializeFromDumpFile(dataTmp.path.string(), dumpStdTmp.path.string());
+    const std::vector<long int> ids = { 1, 100, 1000, 10000, 20000 };
+    return seq.computeMsdForAtoms(ids, 2, true, -1).size();
   };
 }

@@ -115,6 +115,9 @@ private:
   // properties
   pylimer_tools::entities::Universe universe;
   std::unordered_map<long int, long int> oldNewAtomIdMap;
+  std::vector<long int> flatAtomIdMap;
+  long int flatAtomIdOffset = 0;
+  bool useFlatIdMap = false;
 
   // config
   bool includeAngles = true;
@@ -137,13 +140,6 @@ private:
     int resolvedTdpdSpeciesCount) const;
   void writeAtomsHeader(std::ofstream& file,
                         int resolvedTdpdSpeciesCount) const;
-  void writeAtom(std::ofstream& file,
-                 const pylimer_tools::entities::Atom& atom,
-                 size_t vertexIdx,
-                 int moleculeIdx,
-                 long int nAtomsOutput,
-                 const pylimer_tools::entities::Box& box,
-                 const std::vector<WriteColumn>& columns);
   void writeAtoms(std::ofstream& file);
 };
 

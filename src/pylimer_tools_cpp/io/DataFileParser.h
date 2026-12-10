@@ -3,8 +3,8 @@
 
 #include "../entities/Box.h"
 #include "../utils/LammpsAtomStyle.h"
+#include "MappedFileView.h"
 #include <algorithm>
-#include <fstream>
 #include <initializer_list>
 #include <map>
 #include <stdexcept>
@@ -316,24 +316,18 @@ private:
   void readNs(std::string_view line);
   void readMass(std::string_view line);
   // atom styles
-  void readAtomsSection(std::ifstream& file,
+  void readAtomsSection(const char*& cursor,
+                        const char* end,
                         const std::vector<AtomStyle>& atomStyles,
                         int tdpdSpeciesCount = 2);
 
   // bonds, angles, etc.
-  template<typename ParseFn>
-  void readSectionLines(std::ifstream& file,
-                        int count,
-                        const char* sectionName,
-                        ParseFn&& parseLine);
-  void readBonds(std::ifstream& file);
-  void readBond(const std::string& line);
-  void readAngles(std::ifstream& file);
-  void readAngle(const std::string& line);
-  void readDihedralAngles(std::ifstream& file);
-  void readDihedralAngle(const std::string& line);
+  void readBonds(const char*& cursor, const char* end);
+  void readAngles(const char*& cursor, const char* end);
+  void readDihedralAngles(const char*& cursor, const char* end);
   // additional atom data
-  void readVelocities(std::ifstream& file,
+  void readVelocities(const char*& cursor,
+                      const char* end,
                       int extraVelocityCols,
                       std::vector<long int>& pendingVelAtomIds,
                       std::vector<double>& pendingVx,
@@ -346,7 +340,6 @@ private:
                                  const std::vector<double>& pendingVz,
                                  int pendingExtraVelCols,
                                  int expectedExtraVelCols);
-  static bool nextNonEmptyDataLine(std::ifstream& file, std::string& lineOut);
 
   //// data
   // nr of data points to read

@@ -4,6 +4,7 @@
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
 #include "Universe.h"
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -65,9 +66,15 @@ protected:
   pylimer_tools::utils::DumpFileParser dumpFileParser;
   std::vector<pylimer_tools::utils::AtomStyle> dataFileAtomStyle;
   std::unordered_map<long int, int> dataFileAtomIdToType;
+  std::vector<AtomId> initialDataAtomIds;
+  bool initialIdsContiguousOneBased = true;
+  std::unordered_map<AtomId, VertexIdx> initialIdToVertex;
+  std::shared_ptr<BondGraph> sharedInitialGraph;
 
   void reset();
+  void buildInitialGraphCache();
   std::optional<Box> makeFallbackBox() const;
+  std::vector<long int> readValidatedTimesteps(size_t& startingIndexOut);
   std::pair<pylimer_tools::utils::ReadDumpFileSections, size_t>
   readValidatedDumpTrajectory(
     pylimer_tools::utils::ReadableDumpFileSections extraSections =

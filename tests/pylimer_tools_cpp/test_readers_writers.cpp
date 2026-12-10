@@ -2245,3 +2245,292 @@ TEST_CASE("DataFileParser handles boundary cases",
     CHECK(acf.at(10) == Catch::Approx(2.0));
   }
 }
+
+TEST_CASE("DumpFileParser binary dumps, SoA reader, and large parallel IO",
+          "[utils][DumpFileParser][DataFileParser][DataFileWriter][io]")
+{
+  auto writePod = [](std::string& out, const auto val) {
+    const char* const bytes = reinterpret_cast<const char*>(&val);
+    out.append(bytes, sizeof(val));
+  };
+
+  SECTION("Classic LAMMPS binary dump (.bin) multi-chunk and triclinic")
+  {
+    TempFileGuard binTmp("pylimer_test_classic_dump.bin");
+    std::string payload;
+    // Frame 0: orthogonal, 3 atoms in 2 chunks, size_one = 8
+    writePod(payload, int64_t{ 100 });
+    writePod(payload, int64_t{ 3 });
+    writePod(payload, int32_t{ 0 }); // triclinic = 0
+    for (int i = 0; i < 6; ++i) {
+      writePod(payload, int32_t{ 0 });
+    }
+    writePod(payload, 0.0);
+    writePod(payload, 10.0);
+    writePod(payload, 1.0);
+    writePod(payload, 11.0);
+    writePod(payload, 2.0);
+    writePod(payload, 12.0);
+    writePod(payload, int32_t{ 8 }); // size_one
+    writePod(payload, int32_t{ 2 }); // nchunk
+    // chunk 0: 2 atoms (16 doubles)
+    writePod(payload, int32_t{ 16 });
+    const double atom1[8] = { 10.0, 1.0, 1.5, 2.5, 3.5, 0.0, 1.0, -1.0 };
+    const double atom2[8] = { 20.0, 2.0, 4.5, 5.5, 6.5, 2.0, 0.0, 1.0 };
+    for (const double v : atom1) {
+      writePod(payload, v);
+    }
+    for (const double v : atom2) {
+      writePod(payload, v);
+    }
+    // chunk 1: 1 atom (8 doubles)
+    writePod(payload, int32_t{ 8 });
+    const double atom3[8] = { 30.0, 1.0, 7.5, 8.5, 9.5, -1.0, -2.0, 0.0 };
+    for (const double v : atom3) {
+      writePod(payload, v);
+    }
+
+    // Frame 1: triclinic, 1 atom in 1 chunk, size_one = 5
+    writePod(payload, int64_t{ 250 });
+    writePod(payload, int64_t{ 1 });
+    writePod(payload, int32_t{ 1 }); // triclinic = 1
+    for (int i = 0; i < 6; ++i) {
+      writePod(payload, int32_t{ 0 });
+    }
+    writePod(payload, 0.0);
+    writePod(payload, 10.0);
+    writePod(payload, -0.5);
+    writePod(payload, 9.5);
+    writePod(payload, 0.0);
+    writePod(payload, 10.0);
+    writePod(payload, 1.5); // xy
+    writePod(payload, 0.0); // xz
+    writePod(payload, 0.5); // yz
+    writePod(payload, int32_t{ 5 });
+    writePod(payload, int32_t{ 1 });
+    writePod(payload, int32_t{ 5 });
+    const double f1Atom[5] = { 10.0, 2.0, 2.25, 3.25, 4.25 };
+    for (const double v : f1Atom) {
+      writePod(payload, v);
+    }
+
+    binTmp.writeBinary(payload);
+
+    pu::DumpFileParser parser(binTmp.path.string());
+    CHECK(parser.isBinaryFile());
+    REQUIRE(parser.getNrOfFrames() == 2);
+    CHECK(parser.getTimesteps() == std::vector<long int>{ 100, 250 });
+
+    const std::vector<pe::Box> boxes = parser.readBoxes();
+    REQUIRE(boxes.size() == 2);
+    CHECK(boxes[0].getLx() == Catch::Approx(10.0));
+    CHECK(boxes[1].getLowX() == Catch::Approx(0.0));
+    CHECK(boxes[1].getHighX() == Catch::Approx(8.5));
+    CHECK(boxes[1].getLowY() == Catch::Approx(-0.5));
+    CHECK(boxes[1].getHighY() == Catch::Approx(9.0));
+    CHECK(boxes[1].getTiltXY() == Catch::Approx(1.5));
+
+    const std::vector<std::vector<pe::Atom>> atoms = parser.readAtoms();
+    REQUIRE(atoms.size() == 2);
+    REQUIRE(atoms[0].size() == 3);
+    CHECK(atoms[0][0].getId() == 10);
+    CHECK(atoms[0][0].getNY() == 1);
+    CHECK(atoms[0][2].getId() == 30);
+    CHECK(atoms[0][2].getNX() == -1);
+    REQUIRE(atoms[1].size() == 1);
+    CHECK(atoms[1][0].getId() == 10);
+    CHECK(atoms[1][0].getType() == 2);
+    CHECK(atoms[1][0].getX() == Catch::Approx(2.25));
+
+    const pu::DumpFrameSoA soa0 = parser.readDumpFrameSoA(0);
+    CHECK(soa0.timestep == 100);
+    REQUIRE(soa0.ids.size() == 3);
+    CHECK(soa0.ids[1] == 20);
+    CHECK(soa0.types[1] == 2);
+    CHECK(soa0.coords[3] == Catch::Approx(4.5));
+    CHECK(soa0.nx[1] == 2);
+
+    parser.read();
+    CHECK(parser.hasKey("ATOMS"));
+    CHECK(parser.getValuesForAt<long int>(0, "ATOMS", "id") ==
+          std::vector<long int>{ 10, 20, 30 });
+  }
+
+  SECTION("Magic-header DUMPMAGIC binary dump (rev 1 and rev 2)")
+  {
+    TempFileGuard magicTmp("pylimer_test_magic_dump.bin");
+    std::string payload;
+
+    auto appendMagicHeader = [&](const int32_t revision,
+                                 const int64_t timestep,
+                                 const int64_t natoms,
+                                 const std::string& cols) {
+      writePod(payload, int64_t{ -9 });
+      payload.append("DUMPMAGIC", 9);
+      writePod(payload, int32_t{ 1 }); // endian
+      writePod(payload, revision);
+      writePod(payload, timestep);
+      writePod(payload, natoms);
+      writePod(payload, int32_t{ 0 }); // triclinic = 0
+      for (int i = 0; i < 6; ++i) {
+        writePod(payload, int32_t{ 0 });
+      }
+      writePod(payload, 0.0);
+      writePod(payload, 10.0);
+      writePod(payload, 0.0);
+      writePod(payload, 20.0);
+      writePod(payload, 0.0);
+      writePod(payload, 30.0);
+      writePod(payload, int32_t{ 6 }); // size_one
+      if (revision >= 2) {
+        const std::string unit = "lj";
+        writePod(payload, static_cast<int32_t>(unit.size()));
+        payload.append(unit);
+        payload.push_back(char{ 1 }); // time_flag
+        writePod(payload, 0.5);       // time
+      }
+      writePod(payload, static_cast<int32_t>(cols.size()));
+      payload.append(cols);
+    };
+
+    // Frame 0: rev 1
+    appendMagicHeader(1, 500, 1, "id type xsu ysu zsu vx");
+    writePod(payload, int32_t{ 1 }); // nchunk
+    writePod(payload, int32_t{ 6 });
+    const double r1[6] = { 7.0, 3.0, 0.5, 0.25, 0.1, -1.25 };
+    for (const double v : r1) {
+      writePod(payload, v);
+    }
+
+    // Frame 1: rev 2
+    appendMagicHeader(2, 600, 1, "id type xu yu zu KE");
+    writePod(payload, int32_t{ 1 });
+    writePod(payload, int32_t{ 6 });
+    const double r2[6] = { 7.0, 3.0, 1.5, 2.5, 3.5, 42.5 };
+    for (const double v : r2) {
+      writePod(payload, v);
+    }
+
+    magicTmp.writeBinary(payload);
+
+    pu::DumpFileParser parser(magicTmp.path.string());
+    CHECK(parser.isBinaryFile());
+    REQUIRE(parser.getLength() == 2);
+    CHECK(parser.readTimeSteps() == std::vector<long int>{ 500, 600 });
+
+    const pu::DumpFrameSoA f0 = parser.readDumpFrameSoA(
+      0,
+      pu::ReadableDumpFileSections::TIMESTEP |
+        pu::ReadableDumpFileSections::BOX | pu::ReadableDumpFileSections::ATOM |
+        pu::ReadableDumpFileSections::EXTRA_ATOM);
+    REQUIRE(f0.ids.size() == 1);
+    CHECK(f0.ids[0] == 7);
+    CHECK(f0.types[0] == 3);
+    CHECK(f0.coords[0] == Catch::Approx(5.0));
+    CHECK(f0.coords[1] == Catch::Approx(5.0));
+    CHECK(f0.coords[2] == Catch::Approx(3.0));
+    CHECK(f0.nx[0] == 0);
+    CHECK(f0.extraProps.at("vx") == std::vector<double>{ -1.25 });
+
+    const pu::DumpFrameSoA f1 = parser.readDumpFrameSoA(
+      1,
+      pu::ReadableDumpFileSections::TIMESTEP |
+        pu::ReadableDumpFileSections::BOX | pu::ReadableDumpFileSections::ATOM |
+        pu::ReadableDumpFileSections::EXTRA_ATOM);
+    CHECK(f1.timestep == 600);
+    CHECK(f1.coords[0] == Catch::Approx(1.5));
+    CHECK(f1.extraProps.at("KE") == std::vector<double>{ 42.5 });
+  }
+
+  SECTION(
+    "Parallel large-section parsing and writing round-trip (>= 12k atoms)")
+  {
+    const size_t nAtoms = 12500;
+    TempFileGuard largeDataTmp("pylimer_test_large_parallel.data");
+    {
+      std::string content;
+      content.reserve(nAtoms * 120);
+      content += "Large parallel test data\n\n";
+      content += std::to_string(nAtoms) + " atoms\n";
+      content += std::to_string(nAtoms - 1) + " bonds\n";
+      content += "1 atom types\n1 bond types\n";
+      content += "0.0 100.0 xlo xhi\n0.0 100.0 ylo yhi\n0.0 100.0 zlo zhi\n\n";
+      content += "Masses\n\n1 1.0\n\nAtoms # full\n\n";
+      for (size_t i = 1; i <= nAtoms; ++i) {
+        content += std::to_string(i) + " 1 1 " + std::to_string(0.001 * i) +
+                   " " + std::to_string(0.005 * i) + " 2.5 3.5 0 1 -1\n";
+      }
+      content += "\nBonds\n\n";
+      for (size_t i = 1; i < nAtoms; ++i) {
+        content += std::to_string(i) + " 1 " + std::to_string(i) + " " +
+                   std::to_string(i + 1) + "\n";
+      }
+      content += "\nVelocities\n\n";
+      for (size_t i = 1; i <= nAtoms; ++i) {
+        content += std::to_string(i) + " 0.1 -0.2 0.3\n";
+      }
+      largeDataTmp.writeBinary(content);
+    }
+
+    pu::DataFileParser parser;
+    parser.read(largeDataTmp.path.string(), pu::AtomStyle::FULL);
+    REQUIRE(parser.getNrOfAtoms() == static_cast<int>(nAtoms));
+    REQUIRE(parser.getNrOfBonds() == static_cast<int>(nAtoms - 1));
+    CHECK(parser.getAtomIds()[0] == 1);
+    CHECK(parser.getAtomIds()[nAtoms - 1] == static_cast<long int>(nAtoms));
+    CHECK(parser.getAdditionalAtomData().at("charge")[nAtoms - 1] ==
+          Catch::Approx(0.001 * nAtoms));
+    CHECK(parser.getAdditionalAtomData().at("vx")[nAtoms - 1] ==
+          Catch::Approx(0.1));
+
+    // Write back with DataFileWriter (parallel formatting + flat reindex)
+    pe::UniverseSequence seq;
+    seq.setDataFileAtomStyle({ pu::AtomStyle::FULL });
+    seq.initializeFromDataSequence({ largeDataTmp.path.string() });
+    const pe::Universe u = seq.atIndex(0);
+
+    TempFileGuard largeWriteTmp("pylimer_test_large_parallel_written.data");
+    pu::DataFileWriter writer(u);
+    writer.configAtomStyle(pu::AtomStyle::FULL);
+    writer.configReindexAtoms(true);
+    writer.configIncludeAngles(false);
+    writer.configIncludeDihedralAngles(false);
+    writer.writeToFile(largeWriteTmp.path.string());
+
+    pu::DataFileParser parser2;
+    parser2.read(largeWriteTmp.path.string(), pu::AtomStyle::FULL);
+    CHECK(parser2.getNrOfAtoms() == static_cast<int>(nAtoms));
+    CHECK(parser2.getNrOfBonds() == static_cast<int>(nAtoms - 1));
+    CHECK(parser2.getAdditionalAtomData().at("vz")[0] == Catch::Approx(0.3));
+
+    // Large dump frame SoA vs readAtoms equivalence (>= 12k atoms)
+    TempFileGuard largeDumpTmp("pylimer_test_large_parallel_dump.lammpstrj");
+    {
+      std::string dBuf;
+      dBuf.reserve(nAtoms * 48);
+      dBuf += "ITEM: TIMESTEP\n42\nITEM: NUMBER OF ATOMS\n" +
+              std::to_string(nAtoms) +
+              "\nITEM: BOX BOUNDS pp pp pp\n0.0 100.0\n0.0 100.0\n0.0 100.0\n"
+              "ITEM: ATOMS id type x y z ix iy iz\n";
+      for (size_t i = 1; i <= nAtoms; ++i) {
+        dBuf += std::to_string(i) + " 1 " + std::to_string(0.004 * i) +
+                " 2.0 3.0 0 1 -1\n";
+      }
+      largeDumpTmp.writeBinary(dBuf);
+    }
+
+    pu::DumpFileParser dumpParser(largeDumpTmp.path.string());
+    const std::vector<std::vector<pe::Atom>> aosAtoms = dumpParser.readAtoms();
+    const pu::DumpFrameSoA soaFrame = dumpParser.readDumpFrameSoA(0);
+    REQUIRE(aosAtoms.size() == 1);
+    REQUIRE(aosAtoms[0].size() == nAtoms);
+    REQUIRE(soaFrame.ids.size() == nAtoms);
+    for (size_t i = 0; i < nAtoms; i += 499) {
+      CHECK(soaFrame.ids[i] == aosAtoms[0][i].getId());
+      CHECK(soaFrame.types[i] == aosAtoms[0][i].getType());
+      CHECK(soaFrame.coords[static_cast<Eigen::Index>(i) * 3] ==
+            Catch::Approx(aosAtoms[0][i].getX()));
+      CHECK(soaFrame.ny[i] == aosAtoms[0][i].getNY());
+    }
+  }
+}

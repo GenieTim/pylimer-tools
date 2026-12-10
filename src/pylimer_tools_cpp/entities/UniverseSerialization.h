@@ -104,10 +104,27 @@ serialize(Archive& ar, DihedralList& dihedrals)
 
 template<class Archive>
 void
-serialize(Archive& ar, UniverseState& state)
+save(Archive& ar, const UniverseState& state)
 {
+  const BondGraph emptyGraph;
+  const BondGraph& graphRef =
+    state.graph != nullptr ? *state.graph : emptyGraph;
   ar(state.atoms,
-     state.graph,
+     graphRef,
+     state.box,
+     state.massPerType,
+     state.angles,
+     state.dihedrals,
+     state.timestep);
+}
+
+template<class Archive>
+void
+load(Archive& ar, UniverseState& state)
+{
+  state.graph = std::make_shared<BondGraph>();
+  ar(state.atoms,
+     *state.graph,
      state.box,
      state.massPerType,
      state.angles,

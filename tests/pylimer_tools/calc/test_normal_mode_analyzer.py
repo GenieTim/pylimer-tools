@@ -219,8 +219,10 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         self.assertIn("backend=ComputeBackend.AUTO", repr(SLQConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(HybridConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(KPMConfig()))
+        slq_metal_spec = nma.solve_approx(SLQConfig(backend=ComputeBackend.METAL))
+        self.assertTrue(np.all(np.isfinite(slq_metal_spec.storage_modulus(omega))))
         with self.assertRaises(ValueError):
-            nma.solve_approx(SLQConfig(backend=ComputeBackend.METAL))
+            nma.solve_approx(SLQConfig(backend=ComputeBackend.CUDA))
         with self.assertRaises(ValueError):
             nma.chebyshev_moments(KPMConfig(backend=ComputeBackend.CUDA))
         with self.assertRaises(ValueError):

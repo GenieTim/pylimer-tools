@@ -4,6 +4,7 @@
 #include "./MEHPUtilityStructures.h"
 #include <Eigen/Dense>
 #include <cstddef>
+#include <vector>
 
 #ifdef CEREALIZABLE
 #include "../utils/CerealUtils.h"
@@ -201,6 +202,45 @@ public:
     double volume,
     bool is2D) const;
 
+  /**
+   * @brief Evaluate the network Hessian-vector product \f$H(\mathbf{u})
+   * \mathbf{v}\f$.
+   *
+   * @param net Canonical polymer network.
+   * @param u Current link displacement vector of size \f$3 \cdot
+   * \text{nrOfLinks}\f$.
+   * @param v Direction vector of size \f$3 \cdot \text{nrOfLinks}\f$.
+   * @param is2D If @c true, ignore \f$z\f$-components and zero \f$z\f$-entries
+   * in the output.
+   * @return Hessian-vector product of size \f$3 \cdot \text{nrOfLinks}\f$.
+   * @throws std::invalid_argument on mismatched vector sizes, non-finite
+   * inputs, invalid contour lengths, or out-of-range link indices.
+   */
+  [[nodiscard]] virtual Eigen::VectorXd evaluateNetworkHessianVectorProduct(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const Eigen::VectorXd& v,
+    bool is2D) const;
+
+  /**
+   * @brief Evaluate the per-link \f$3 \times 3\f$ diagonal blocks
+   * \f$H_{ii}(\mathbf{u})\f$ of the network Hessian.
+   *
+   * @param net Canonical polymer network.
+   * @param u Current link displacement vector of size \f$3 \cdot
+   * \text{nrOfLinks}\f$.
+   * @param is2D If @c true, ignore \f$z\f$-components and zero row/column 2 of
+   * each block.
+   * @return Vector of \f$3 \times 3\f$ symmetric diagonal stiffness blocks of
+   * size `net.nrOfLinks`.
+   * @throws std::invalid_argument on mismatched vector sizes, non-finite
+   * inputs, invalid contour lengths, or out-of-range link indices.
+   */
+  [[nodiscard]] virtual std::vector<Eigen::Matrix3d>
+  evaluateNetworkBlockDiagonal(const MEHPNetwork& net,
+                               const Eigen::VectorXd& u,
+                               bool is2D) const;
+
 #ifdef CEREALIZABLE
   friend class cereal::access;
 
@@ -267,6 +307,17 @@ public:
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
     double volume,
+    bool is2D) const override;
+
+  [[nodiscard]] Eigen::VectorXd evaluateNetworkHessianVectorProduct(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const Eigen::VectorXd& v,
+    bool is2D) const override;
+
+  [[nodiscard]] std::vector<Eigen::Matrix3d> evaluateNetworkBlockDiagonal(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
     bool is2D) const override;
 
 #ifdef CEREALIZABLE
@@ -338,6 +389,17 @@ public:
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
     double volume,
+    bool is2D) const override;
+
+  [[nodiscard]] Eigen::VectorXd evaluateNetworkHessianVectorProduct(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const Eigen::VectorXd& v,
+    bool is2D) const override;
+
+  [[nodiscard]] std::vector<Eigen::Matrix3d> evaluateNetworkBlockDiagonal(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
     bool is2D) const override;
 
 #ifdef CEREALIZABLE

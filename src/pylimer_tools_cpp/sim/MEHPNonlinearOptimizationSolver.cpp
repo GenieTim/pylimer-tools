@@ -1,5 +1,6 @@
 #include "MEHPNonlinearOptimizationSolver.h"
 #include "../utils/utilityMacros.h"
+#include <Eigen/Eigenvalues>
 #include <algorithm>
 #include <cmath>
 #include <exception>
@@ -7,6 +8,10 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pylimer_tools::sim::mehp {
 
@@ -157,6 +162,380 @@ namespace {
     }
   }
 
+  [[nodiscard]] std::vector<Eigen::Matrix3d> buildRegularizedInverseBlocks(
+    const std::vector<Eigen::Matrix3d>& blockDiag,
+    const bool is2D)
+  {
+    const size_t nLinks = blockDiag.size();
+    std::vector<Eigen::Matrix3d> invBlocks(nLinks, Eigen::Matrix3d::Zero());
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nLinks > 512)
+#endif
+    for (size_t i = 0; i < nLinks; ++i) {
+      if (is2D) {
+        const Eigen::Matrix2d b2 =
+          0.5 * (blockDiag[i].topLeftCorner<2, 2>() +
+                 blockDiag[i].topLeftCorner<2, 2>().transpose());
+        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig(b2);
+        if (eig.info() != Eigen::Success) {
+          continue;
+        }
+        const double maxEig = eig.eigenvalues().maxCoeff();
+        if (!std::isfinite(maxEig) || maxEig <= 1e-15) {
+          continue;
+        }
+        const double lmFloor = std::max(1e-12, 1e-6 * maxEig);
+        const Eigen::Vector2d invDiagEigs(
+          1.0 / std::max(eig.eigenvalues()[0], lmFloor),
+          1.0 / std::max(eig.eigenvalues()[1], lmFloor));
+        invBlocks[i].topLeftCorner<2, 2>().noalias() =
+          eig.eigenvectors() * invDiagEigs.asDiagonal() *
+          eig.eigenvectors().transpose();
+      } else {
+        const Eigen::Matrix3d b3 =
+          0.5 * (blockDiag[i] + blockDiag[i].transpose());
+        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> eig(b3);
+        if (eig.info() != Eigen::Success) {
+          continue;
+        }
+        const double maxEig = eig.eigenvalues().maxCoeff();
+        if (!std::isfinite(maxEig) || maxEig <= 1e-15) {
+          continue;
+        }
+        const double lmFloor = std::max(1e-12, 1e-6 * maxEig);
+        const Eigen::Vector3d invDiagEigs(
+          1.0 / std::max(eig.eigenvalues()[0], lmFloor),
+          1.0 / std::max(eig.eigenvalues()[1], lmFloor),
+          1.0 / std::max(eig.eigenvalues()[2], lmFloor));
+        invBlocks[i].noalias() = eig.eigenvectors() * invDiagEigs.asDiagonal() *
+                                 eig.eigenvectors().transpose();
+      }
+    }
+    return invBlocks;
+  }
+
+  void applyBlockJacobiPreconditioner(
+    const std::vector<Eigen::Matrix3d>& invBlocks,
+    const Eigen::VectorXd& r,
+    Eigen::VectorXd& z,
+    const bool is2D)
+  {
+    const size_t nLinks = invBlocks.size();
+    z.resize(static_cast<Eigen::Index>(3 * nLinks));
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nLinks > 512)
+#endif
+    for (size_t i = 0; i < nLinks; ++i) {
+      const Eigen::Index i3 = 3 * static_cast<Eigen::Index>(i);
+      z.segment<3>(i3).noalias() = invBlocks[i] * r.segment<3>(i3);
+      if (is2D) {
+        z[i3 + 2] = 0.0;
+      }
+    }
+  }
+
+  [[nodiscard]] double computeSafeMaxStepFjc(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    const Eigen::VectorXd& direction,
+    const double segmentLength,
+    const bool is2D)
+  {
+    double alphaMax = 1.0;
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      const int idxA = net.springIndexA[s];
+      const int idxB = net.springIndexB[s];
+      if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        continue;
+      }
+      const Eigen::Index a3 = 3 * static_cast<Eigen::Index>(idxA);
+      const Eigen::Index b3 = 3 * static_cast<Eigen::Index>(idxB);
+      const Eigen::Vector3d dr(springVectors[3 * s],
+                               springVectors[3 * s + 1],
+                               is2D ? 0.0 : springVectors[3 * s + 2]);
+      const Eigen::Vector3d ds(direction[b3] - direction[a3],
+                               direction[b3 + 1] - direction[a3 + 1],
+                               is2D ? 0.0
+                                    : (direction[b3 + 2] - direction[a3 + 2]));
+
+      const double rMax = 0.9998 * segmentLength * net.springContourLength[s];
+      if (rMax <= 0.0) {
+        continue;
+      }
+      const double dr2 = dr.squaredNorm();
+      const double ds2 = ds.squaredNorm();
+      if (ds2 <= 0.0) {
+        continue;
+      }
+      const double rMax2 = rMax * rMax;
+      if (dr2 < rMax2) {
+        if ((dr + alphaMax * ds).squaredNorm() > rMax2) {
+          const double b = dr.dot(ds);
+          const double c = dr2 - rMax2;
+          const double disc = std::max(0.0, (b * b) - (ds2 * c));
+          const double tRoot = (-b + std::sqrt(disc)) / ds2;
+          if (std::isfinite(tRoot) && tRoot > 0.0) {
+            alphaMax = std::min(alphaMax, 0.95 * tRoot);
+          }
+        }
+      }
+    }
+    return std::max(alphaMax, 1e-12);
+  }
+
+  [[nodiscard]] ExitReason solveNewtonCgPass(
+    const MEHPNetwork& net,
+    Eigen::VectorXd& u,
+    const MEHPForceEvaluator& forceEvaluator,
+    const MEHPNonlinearSolverConfig& cfg,
+    const bool is2D,
+    const MEHPSolveCallbacks& callbacks,
+    const size_t maxEvalsPerPass,
+    size_t& totalEvaluations,
+    bool& wasInterrupted)
+  {
+    const size_t nLinks = net.nrOfLinks;
+    const Eigen::Index nDofs = static_cast<Eigen::Index>(3 * nLinks);
+    zeroZDisplacementsIf2D(u, nLinks, is2D);
+
+    Eigen::VectorXd springVectors;
+    Eigen::VectorXd g(nDofs);
+    net.evaluateSpringVectorsInto(u, is2D, springVectors);
+    double energy = forceEvaluator.evaluateNetworkEnergyAndGradientUnchecked(
+      net, springVectors, is2D, g.data());
+    if (is2D && nLinks > 0) {
+      g.reshaped(3, static_cast<Eigen::Index>(nLinks)).row(2).setZero();
+    }
+    RUNTIME_EXP_IFN(
+      std::isfinite(energy) && g.allFinite(),
+      "Non-finite energy or gradient encountered at Newton-CG start.");
+
+    size_t evalsInPass = 1;
+    totalEvaluations += 1;
+    if (callbacks.onStep) {
+      callbacks.onStep(totalEvaluations);
+    }
+
+    const double gradNorm0 = g.norm();
+    if (gradNorm0 == 0.0) {
+      return ExitReason::X_TOLERANCE;
+    }
+
+    double gradNorm = gradNorm0;
+    const double relGradTol =
+      (cfg.xtol > 0.0) ? std::max(1e-12, cfg.xtol) : 1e-12;
+    const double gradScale =
+      std::min(std::max(1.0, gradNorm0),
+               std::max(1.0, std::sqrt(static_cast<double>(nLinks))));
+    const double gradStopTol = relGradTol * gradScale;
+    const double relaxedGradForStepStop =
+      std::max(1e-8, std::sqrt(std::max(cfg.xtol, cfg.ftol))) * gradScale;
+
+    if (gradNorm <= gradStopTol) {
+      return ExitReason::X_TOLERANCE;
+    }
+
+    const NonGaussianSpringForceEvaluator* const ngEval =
+      dynamic_cast<const NonGaussianSpringForceEvaluator*>(&forceEvaluator);
+
+    Eigen::VectorXd s(nDofs);
+    Eigen::VectorXd r(nDofs);
+    Eigen::VectorXd z(nDofs);
+    Eigen::VectorXd p(nDofs);
+    Eigen::VectorXd hp(nDofs);
+    Eigen::VectorXd uTrial(nDofs);
+    Eigen::VectorXd springVectorsTrial;
+
+    const size_t maxInnerCgBase =
+      std::min<size_t>(1000, std::max<size_t>(50, static_cast<size_t>(nDofs)));
+
+    while (evalsInPass < maxEvalsPerPass) {
+      if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
+        wasInterrupted = true;
+        return ExitReason::INTERRUPT;
+      }
+
+      const std::vector<Eigen::Matrix3d> blockDiag =
+        forceEvaluator.evaluateNetworkBlockDiagonal(net, u, is2D);
+      const std::vector<Eigen::Matrix3d> invBlocks =
+        buildRegularizedInverseBlocks(blockDiag, is2D);
+
+      // Eisenstat-Walker forcing term for truncated Newton-CG
+      const double etaK =
+        std::clamp(std::sqrt(gradNorm / std::max(gradNorm0, 1e-30)), 1e-6, 0.5);
+
+      s.setZero();
+      r = -g;
+      applyBlockJacobiPreconditioner(invBlocks, r, z, is2D);
+      p = z;
+      double rzOld = r.dot(z);
+
+      if (!std::isfinite(rzOld) || rzOld <= 0.0) {
+        s = -g;
+      } else {
+        const size_t remainingBudget = maxEvalsPerPass - evalsInPass;
+        const size_t maxInner = std::min(maxInnerCgBase, remainingBudget);
+        for (size_t inner = 0; inner < maxInner; ++inner) {
+          if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
+            wasInterrupted = true;
+            return ExitReason::INTERRUPT;
+          }
+
+          hp =
+            forceEvaluator.evaluateNetworkHessianVectorProduct(net, u, p, is2D);
+          if (is2D && nLinks > 0) {
+            hp.reshaped(3, static_cast<Eigen::Index>(nLinks)).row(2).setZero();
+          }
+          evalsInPass += 1;
+          totalEvaluations += 1;
+          if (callbacks.onStep) {
+            callbacks.onStep(totalEvaluations);
+          }
+
+          const double pHp = p.dot(hp);
+          const double pNorm2 = p.squaredNorm();
+          if (!std::isfinite(pHp) || pHp <= 1e-14 * pNorm2) {
+            // Steihaug-Toint negative/zero curvature exit
+            if (inner == 0) {
+              s = p;
+            }
+            break;
+          }
+
+          const double alphaCg = rzOld / pHp;
+          s.noalias() += alphaCg * p;
+          r.noalias() -= alphaCg * hp;
+
+          if (r.norm() <= etaK * gradNorm) {
+            break;
+          }
+
+          applyBlockJacobiPreconditioner(invBlocks, r, z, is2D);
+          const double rzNew = r.dot(z);
+          if (!std::isfinite(rzNew) || rzNew <= 0.0) {
+            break;
+          }
+          const double betaCg = rzNew / rzOld;
+          p = z + betaCg * p;
+          rzOld = rzNew;
+        }
+      }
+
+      if (is2D && nLinks > 0) {
+        s.reshaped(3, static_cast<Eigen::Index>(nLinks)).row(2).setZero();
+      }
+
+      double gs = g.dot(s);
+      bool usedSteepestFallback = false;
+      if (!std::isfinite(gs) || gs >= 0.0) {
+        s = -g;
+        gs = g.dot(s);
+        usedSteepestFallback = true;
+      }
+
+      if (!std::isfinite(gs) || gs >= 0.0) {
+        return ExitReason::NO_STEPS_POSSIBLE;
+      }
+
+      auto runBacktracking = [&](const Eigen::VectorXd& dir,
+                                 const double dirSlope,
+                                 double& outNewEnergy,
+                                 Eigen::VectorXd& outNewSpringVecs) -> bool {
+        double alpha = 1.0;
+        if (ngEval != nullptr) {
+          alpha = computeSafeMaxStepFjc(
+            net, springVectors, dir, ngEval->getSegmentLength(), is2D);
+        }
+        constexpr double c1 = 1e-4;
+        for (int ls = 0; ls < 40 && evalsInPass < maxEvalsPerPass; ++ls) {
+          if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
+            wasInterrupted = true;
+            return false;
+          }
+          uTrial = u + alpha * dir;
+          zeroZDisplacementsIf2D(uTrial, nLinks, is2D);
+          net.evaluateSpringVectorsInto(uTrial, is2D, outNewSpringVecs);
+          const double eTrial =
+            forceEvaluator.evaluateNetworkEnergyAndGradientUnchecked(
+              net, outNewSpringVecs, is2D, nullptr);
+          evalsInPass += 1;
+          totalEvaluations += 1;
+          if (callbacks.onStep) {
+            callbacks.onStep(totalEvaluations);
+          }
+
+          if (std::isfinite(eTrial) &&
+              eTrial <= energy + c1 * alpha * dirSlope) {
+            outNewEnergy = eTrial;
+            return true;
+          }
+          alpha *= 0.5;
+        }
+        return false;
+      };
+
+      double newEnergy = energy;
+      bool accepted = runBacktracking(s, gs, newEnergy, springVectorsTrial);
+      if (wasInterrupted) {
+        return ExitReason::INTERRUPT;
+      }
+      if (!accepted && !usedSteepestFallback && evalsInPass < maxEvalsPerPass) {
+        s = -g;
+        gs = g.dot(s);
+        if (std::isfinite(gs) && gs < 0.0) {
+          accepted = runBacktracking(s, gs, newEnergy, springVectorsTrial);
+          if (wasInterrupted) {
+            return ExitReason::INTERRUPT;
+          }
+        }
+      }
+
+      if (!accepted) {
+        if (evalsInPass >= maxEvalsPerPass) {
+          return ExitReason::MAX_STEPS;
+        }
+        return ExitReason::NO_STEPS_POSSIBLE;
+      }
+
+      const double stepNorm = (uTrial - u).norm();
+      const double deltaEnergy = std::abs(energy - newEnergy);
+      u = uTrial;
+      springVectors.swap(springVectorsTrial);
+      energy = forceEvaluator.evaluateNetworkEnergyAndGradientUnchecked(
+        net, springVectors, is2D, g.data());
+      if (is2D && nLinks > 0) {
+        g.reshaped(3, static_cast<Eigen::Index>(nLinks)).row(2).setZero();
+      }
+      RUNTIME_EXP_IFN(
+        std::isfinite(energy) && g.allFinite(),
+        "Non-finite energy or gradient encountered during Newton-CG.");
+      evalsInPass += 1;
+      totalEvaluations += 1;
+      if (callbacks.onStep) {
+        callbacks.onStep(totalEvaluations);
+      }
+
+      gradNorm = g.norm();
+
+      if (gradNorm <= gradStopTol) {
+        return ExitReason::X_TOLERANCE;
+      }
+      if (cfg.xtol > 0.0 && stepNorm <= cfg.xtol * std::max(1.0, u.norm()) &&
+          gradNorm <= relaxedGradForStepStop) {
+        return ExitReason::X_TOLERANCE;
+      }
+      if (cfg.ftol > 0.0 &&
+          deltaEnergy <= cfg.ftol * std::max(1.0, std::abs(energy)) &&
+          gradNorm <= relaxedGradForStepStop) {
+        return ExitReason::F_TOLERANCE;
+      }
+    }
+
+    return ExitReason::MAX_STEPS;
+  }
+
 } // namespace
 
 nlopt::algorithm
@@ -263,8 +642,16 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
                        this->config.ftol >= 0.0,
                      "ftol must be finite and non-negative.");
 
-  const nlopt::algorithm nloptAlg =
-    nloptAlgorithmToNlopt(this->config.algorithm);
+  nlopt::algorithm nloptAlg = nlopt::LD_MMA;
+  switch (this->config.method) {
+    case NonlinearSolverMethod::NLOPT:
+      nloptAlg = nloptAlgorithmToNlopt(this->config.algorithm);
+      break;
+    case NonlinearSolverMethod::NEWTON_CG:
+      break;
+    default:
+      throw std::invalid_argument("Unsupported NonlinearSolverMethod.");
+  }
 
   net.validate(u);
 
@@ -281,7 +668,9 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
     net.assumeComplete = false;
   }
 
-  const bool boundedDomain = requiresFiniteBounds(this->config.algorithm);
+  const bool boundedDomain =
+    (this->config.method == NonlinearSolverMethod::NLOPT) &&
+    requiresFiniteBounds(this->config.algorithm);
   const int maxEvalsPerPass = static_cast<int>(std::min<long int>(
     this->config.maxNrOfSteps, std::numeric_limits<int>::max()));
 
@@ -299,59 +688,75 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
       break;
     }
 
-    const size_t nDofs = 3 * net.nrOfLinks;
-    std::vector<double> uVec(nDofs, 0.0);
-    Eigen::Map<Eigen::VectorXd>(uVec.data(), static_cast<Eigen::Index>(nDofs)) =
-      u;
+    if (this->config.method == NonlinearSolverMethod::NEWTON_CG) {
+      result.exitReason =
+        solveNewtonCgPass(net,
+                          u,
+                          forceEvaluator,
+                          this->config,
+                          is2D,
+                          callbacks,
+                          static_cast<size_t>(maxEvalsPerPass),
+                          totalEvaluations,
+                          wasInterrupted);
+      if (wasInterrupted) {
+        break;
+      }
+    } else {
+      const size_t nDofs = 3 * net.nrOfLinks;
+      std::vector<double> uVec(nDofs, 0.0);
+      Eigen::Map<Eigen::VectorXd>(uVec.data(),
+                                  static_cast<Eigen::Index>(nDofs)) = u;
 
-    std::vector<double> lowerBounds(nDofs, -HUGE_VAL);
-    std::vector<double> upperBounds(nDofs, HUGE_VAL);
-    for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
-      for (size_t dir = 0; dir < 3; ++dir) {
-        const size_t idx = 3 * linkIdx + dir;
-        if (is2D && dir == 2) {
-          lowerBounds[idx] = 0.0;
-          upperBounds[idx] = 0.0;
-          uVec[idx] = 0.0;
-        } else if (boundedDomain) {
-          const double boundHalf =
-            std::max(net.L[dir], std::abs(uVec[idx]) + net.L[dir]);
-          lowerBounds[idx] = -boundHalf;
-          upperBounds[idx] = boundHalf;
+      std::vector<double> lowerBounds(nDofs, -HUGE_VAL);
+      std::vector<double> upperBounds(nDofs, HUGE_VAL);
+      for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
+        for (size_t dir = 0; dir < 3; ++dir) {
+          const size_t idx = 3 * linkIdx + dir;
+          if (is2D && dir == 2) {
+            lowerBounds[idx] = 0.0;
+            upperBounds[idx] = 0.0;
+            uVec[idx] = 0.0;
+          } else if (boundedDomain) {
+            const double boundHalf =
+              std::max(net.L[dir], std::abs(uVec[idx]) + net.L[dir]);
+            lowerBounds[idx] = -boundHalf;
+            upperBounds[idx] = boundHalf;
+          }
         }
       }
-    }
 
-    nlopt::opt opt(nloptAlg, static_cast<unsigned int>(nDofs));
-    opt.set_exceptions_enabled(false);
-    opt.set_lower_bounds(lowerBounds);
-    opt.set_upper_bounds(upperBounds);
-    opt.set_xtol_rel(this->config.xtol);
-    opt.set_ftol_rel(this->config.ftol);
-    opt.set_ftol_abs(0.0);
-    opt.set_maxeval(maxEvalsPerPass);
+      nlopt::opt opt(nloptAlg, static_cast<unsigned int>(nDofs));
+      opt.set_exceptions_enabled(false);
+      opt.set_lower_bounds(lowerBounds);
+      opt.set_upper_bounds(upperBounds);
+      opt.set_xtol_rel(this->config.xtol);
+      opt.set_ftol_rel(this->config.ftol);
+      opt.set_ftol_abs(0.0);
+      opt.set_maxeval(maxEvalsPerPass);
 
-    ObjectiveContext ctx(
-      net, forceEvaluator, callbacks, opt, u, is2D, totalEvaluations);
-    opt.set_min_objective(nloptObjectiveCallback, &ctx);
+      ObjectiveContext ctx(
+        net, forceEvaluator, callbacks, opt, u, is2D, totalEvaluations);
+      opt.set_min_objective(nloptObjectiveCallback, &ctx);
 
-    double minEnergy = 0.0;
-    const nlopt::result nloptRes = opt.optimize(uVec, minEnergy);
+      double minEnergy = 0.0;
+      const nlopt::result nloptRes = opt.optimize(uVec, minEnergy);
 
-    u = Eigen::Map<const Eigen::VectorXd>(uVec.data(),
-                                          static_cast<Eigen::Index>(nDofs));
-    zeroZDisplacementsIf2D(u, net.nrOfLinks, is2D);
+      u = Eigen::Map<const Eigen::VectorXd>(uVec.data(),
+                                            static_cast<Eigen::Index>(nDofs));
+      zeroZDisplacementsIf2D(u, net.nrOfLinks, is2D);
 
-    if (ctx.callbackException != nullptr) {
-      std::rethrow_exception(ctx.callbackException);
-    }
+      if (ctx.callbackException != nullptr) {
+        std::rethrow_exception(ctx.callbackException);
+      }
 
-    totalEvaluations += static_cast<size_t>(std::max(0, opt.get_numevals()));
+      totalEvaluations += static_cast<size_t>(std::max(0, opt.get_numevals()));
 
-    result.exitReason = mapNloptResultToExitReason(nloptRes, ctx.interrupted);
-    if (ctx.interrupted) {
-      wasInterrupted = true;
-      break;
+      result.exitReason = mapNloptResultToExitReason(nloptRes, ctx.interrupted);
+      if (ctx.interrupted) {
+        wasInterrupted = true;
+        break;
+      }
     }
 
     size_t nTopologyChanges = 0;

@@ -5,17 +5,13 @@ import csv
 import hashlib
 import io
 import os
-import re
-import tempfile
 import warnings
-from datetime import datetime
-from typing import IO, Iterable, List, Optional, Union
+from typing import IO, Iterable, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
 from pylimer_tools.utils.cache_utility import PathLike, do_cache, load_cache
-from pylimer_tools_cpp import split_csv
 
 
 def _is_numeric_string(test: str) -> bool:
@@ -64,38 +60,40 @@ def detect_headers(
         return cache_content
 
     lines_read = 0
-    previous_line = None
-    results = []
+    previous_line: Optional[str] = None
+    prev_tokens: List[str] = []
+    results: List[str] = []
+    skip_prefixes = (
+        "Memory usage per processor",
+        "Setting up Verlet run",
+        "Dangerous builds",
+        "<",
+        "Started at",
+        "Terminated at",
+        "Results reported at",
+        "WARNING",
+    )
     with open(file_path, "r") as f:
         for line in f:
-            if (
-                previous_line is not None
-                and len(line.strip().split())
-                == len(previous_line.removeprefix("#").strip().split())
-                and sum([w[0].isalpha() for w in previous_line.split()])
-                > 0.74 * len(previous_line.split())
-                and sum([_is_numeric_string(w) for w in line.split()])
-                > 0.5 * len(line.split())
-                and "..." not in previous_line
-                and len(previous_line.split()) > 2
-                and not any(
-                    [
-                        previous_line.startswith(val)
-                        for val in [
-                            "Memory usage per processor",
-                            "Setting up Verlet run",
-                            "Dangerous builds",
-                            "<",
-                            "Started at",
-                            "Terminated at",
-                            "Results reported at",
-                            "WARNING",
-                        ]
-                    ]
+            line_tokens = line.split()
+            if previous_line is not None and len(prev_tokens) > 2:
+                prev_hdr_len = (
+                    len(previous_line.removeprefix("#").split())
+                    if previous_line.startswith("#")
+                    else len(prev_tokens)
                 )
-            ):
-                results.append(previous_line.rstrip())
+                if (
+                    len(line_tokens) == prev_hdr_len
+                    and "..." not in previous_line
+                    and not previous_line.startswith(skip_prefixes)
+                    and sum(1 for w in prev_tokens if w[0].isalpha())
+                    > 0.74 * len(prev_tokens)
+                    and sum(1 for w in line_tokens if _is_numeric_string(w))
+                    > 0.5 * len(line_tokens)
+                ):
+                    results.append(previous_line.rstrip())
             previous_line = line
+            prev_tokens = line_tokens
             lines_read += 1
             if lines_read > max_nr_of_lines_to_read and max_nr_of_lines_to_read > 0:
                 break
@@ -169,10 +167,11 @@ def read_one_group(
                 )
             )
     # found header. Take next few lines:
-    header_len = len(line.split())
     if not line:
         return None
-    output_csv.write((separator.join(line.split())).strip() + "\n")
+    header_tokens = line.split()
+    header_len = len(header_tokens)
+    output_csv.write(separator.join(header_tokens) + "\n")
 
     n_lines = 0
     while line and n_lines < additional_lines_skip:
@@ -181,25 +180,24 @@ def read_one_group(
         n_lines += 1
     while line and not line.startswith("Loop time of"):
         line = fp.readline()
-        if (
-            len(line) < min_line_len
-            or (len(line.split()) != header_len)
-            or (
-                len(line) > 0
-                and (
-                    line.startswith("WARNING")
-                    or line[0].isalpha()
-                    or (line[0] == "-" and line[1] == "-")
-                    or (line[2].isalpha() or line[3].isalpha())
-                    or (line[0] == "[")
-                    or ("src" in line)
-                    or ("fene" in line or ")" in line)  # from ":90)"
-                )
+        if len(line) < min_line_len or (
+            len(line) > 0
+            and (
+                line.startswith("WARNING")
+                or line[0].isalpha()
+                or (line[0] == "-" and line[1] == "-")
+                or (line[2].isalpha() or line[3].isalpha())
+                or (line[0] == "[")
+                or ("src" in line)
+                or ("fene" in line or ")" in line)  # from ":90)"
             )
         ):
             # skip line due to error, warning or similar
             continue
-        output_csv.write((separator.join(line.split())).strip() + "\n")
+        tokens = line.split()
+        if len(tokens) != header_len:
+            continue
+        output_csv.write(separator.join(tokens) + "\n")
         n_lines += 1
 
     if n_lines > 0:
@@ -422,125 +420,120 @@ def read_multi_section_separated_value_file(
         best_sep = " "
         best_sep_count = 0
         for sep in possible_separators:
-            if first_line.count(sep) > best_sep_count:
-                best_sep_count = first_line.count(sep)
+            count = first_line.count(sep)
+            if count > best_sep_count:
+                best_sep_count = count
                 best_sep = sep
         separator = best_sep
 
-    sep_pattern = re.escape(separator) + "+"
-    tmp_csv_files = split_csv(file_path, separator)
+    def split_tokens(line_text: str) -> List[str]:
+        if separator == " ":
+            return line_text.split()
+        return [tok for tok in line_text.split(separator) if tok]
 
-    if len(tmp_csv_files) == 0:
+    comment_char = comment if comment is not None else "#"
+    raw_sections: List[Tuple[List[str], List[List[str]]]] = []
+    current_headers: Optional[List[str]] = None
+    current_rows: List[List[str]] = []
+    previous_len = -1
+
+    with open(file_path, "r") as fp:
+        for raw_line in fp:
+            hash_pos = raw_line.find("#")
+            if hash_pos != -1:
+                raw_line = raw_line[:hash_pos]
+            if comment is not None and comment != "#":
+                c_pos = raw_line.find(comment_char)
+                if c_pos != -1:
+                    raw_line = raw_line[:c_pos]
+            cleaned = raw_line.strip()
+            tokens = split_tokens(cleaned) if cleaned else [""]
+            new_len = len(tokens)
+            if new_len != previous_len or (tokens and tokens[0] == "Step"):
+                if current_headers is not None:
+                    raw_sections.append((current_headers, current_rows))
+                previous_len = new_len
+                current_headers = tokens
+                current_rows = []
+            else:
+                if current_headers is None:
+                    current_headers = tokens
+                    current_rows = []
+                elif tokens == current_headers or (
+                    tokens and tokens[0].startswith("Step")
+                ):
+                    continue
+                else:
+                    current_rows.append(tokens)
+
+    if current_headers is not None:
+        raw_sections.append((current_headers, current_rows))
+
+    if not raw_sections:
         return pd.DataFrame()
 
-    # determine the columns we want to have in the end
+    # Validate sections, collect unified header list and dtypes in memory
+    all_headers: List[str] = []
     all_headers_set = set()
     detected_dtypes = {}
-    erronous_files = []
-    for csv_file in tmp_csv_files:
-        header_line = ""
-        first_line = ""
-        got_err = False
-        with open(csv_file, "r") as fp:
-            try:
-                header_line = next(fp)
-                first_line = next(fp)
-            except StopIteration:
-                erronous_files.append(csv_file)
-                got_err = True
-        if got_err:
+    valid_sections: List[Tuple[List[str], List[List[str]]]] = []
+
+    for headers, rows in raw_sections:
+        if not rows or not headers or (len(headers) == 1 and headers[0] == ""):
             continue
-        headers = re.split(sep_pattern, header_line.strip())
-        if sum([_is_numeric_string(h) for h in headers]) > 0.5 * len(headers):
+        if sum(1 for h in headers if _is_numeric_string(h)) > 0.5 * len(headers):
             warnings.warn(
                 "CSV file {} has header line {}, which does not seem to be a header.".format(
-                    csv_file, header_line
+                    file_path, separator.join(headers)
                 )
             )
-        first_line_split = re.split(sep_pattern, first_line.strip())
-        if len(first_line_split) != len(headers):
+        first_row = rows[0]
+        if len(first_row) != len(headers):
             if skip_err:
-                erronous_files.append(csv_file)
                 continue
             raise ValueError(
                 "Headers and first line do not match in nr of values",
-                first_line,
-                header_line,
+                separator.join(first_row),
+                separator.join(headers),
             )
         for i, h in enumerate(headers):
             if h not in all_headers_set:
-                if all([c.isdigit() or c == "-" for c in first_line_split[i]]):
+                val = first_row[i]
+                if val and all(c.isdigit() or c == "-" for c in val):
                     detected_dtypes[h] = np.int64
-                elif all(
-                    [
-                        c.isdigit() or c == "-" or c == "." or c == "e" or c == "E"
-                        for c in first_line_split[i]
-                    ]
-                ):
+                elif val and all(c.isdigit() or c in "-.eE" for c in val):
                     detected_dtypes[h] = np.float64
                 all_headers_set.add(h)
-    all_headers = list(all_headers_set)
-    csv_file_to_write = "{}/{}_{}".format(
-        tempfile.gettempdir(),
-        hashlib.md5(
-            datetime.now().strftime("%m.%d.%Y, %H:%M:%S.%f").encode()
-        ).hexdigest(),
-        "tmp_mssv2_file.csv",
-    )
+                all_headers.append(h)
+        valid_sections.append((headers, rows))
 
-    # re-join the CSV files in one big file with all the columns
-    # put NaN where we do not have a value for a column
-    with open(csv_file_to_write, "w") as out_file:
-        out_file.write(separator.join(all_headers) + "\n")
-        for csv_file in tmp_csv_files:
-            if csv_file in erronous_files:
-                try:
-                    os.remove(csv_file)
-                except OSError as e:
-                    warnings.warn("Could not remove file {}: {}".format(csv_file, e))
-                continue
-            with open(csv_file, "r") as fp:
-                header_line = next(fp)
-                split_header = re.split(sep_pattern, header_line.strip())
-                map_to_col = []
-                n_found = 0
-                for col in all_headers:
-                    if col in split_header:
-                        map_to_col.append(split_header.index(col))
-                        n_found += 1
-                    else:
-                        map_to_col.append(-1)
-                assert n_found == len(split_header)
-                for line in fp:
-                    if line == header_line or line.startswith("Step"):
-                        continue
-                    split_line = re.split(sep_pattern, line.strip())
-                    str_to_write = separator.join(
-                        [split_line[i] if i != -1 else "NaN" for i in map_to_col]
-                    )
-                    out_file.write(str_to_write + "\n")
-            try:
-                os.remove(csv_file)
-            except OSError as e:
-                warnings.warn("Could not remove file {}: {}".format(csv_file, e))
-    # read the csv files again
+    if not valid_sections or not all_headers:
+        warnings.warn("Data file '{}' turned out to be empty".format(file_path))
+        return pd.DataFrame()
+
+    # Assemble single tab-delimited in-memory buffer and parse with pandas C engine
+    csv_buffer = io.StringIO()
+    csv_buffer.write("\t".join(all_headers) + "\n")
+    for headers, rows in valid_sections:
+        col_index_map = {col: idx for idx, col in enumerate(headers)}
+        map_to_col = [col_index_map.get(col, -1) for col in all_headers]
+        for row in rows:
+            csv_buffer.write(
+                "\t".join(row[i] if i != -1 else "NaN" for i in map_to_col) + "\n"
+            )
+
+    csv_buffer.seek(0)
     try:
         df = pd.read_csv(
-            csv_file_to_write,
-            sep=sep_pattern,
-            engine="python",
-            comment=comment,
+            csv_buffer,
+            sep="\t",
+            engine="c",
             dtype=detected_dtypes,  # type: ignore[arg-type]
             na_values=["NaN"],
         )
     except pd.errors.EmptyDataError:
         warnings.warn("Data file '{}' turned out to be empty".format(file_path))
         return pd.DataFrame()
-    finally:
-        try:
-            os.remove(csv_file_to_write)
-        except OSError as e:
-            warnings.warn("Could not remove file {}: {}".format(csv_file_to_write, e))
     do_cache(df, file_path, suffix)
 
     return df

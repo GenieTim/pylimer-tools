@@ -60,6 +60,12 @@ TEST_CASE("NormalModeAnalyzer Metal vs CPU KPM benchmark",
 
   pc::NormalModeAnalyzer nma(springFrom, springTo);
 
+  BENCHMARK("CPU KPM (2000 nodes, 256 moments, 16 vectors)")
+  {
+    const pc::KPMConfig cfg{ 256, 16, 2048, 4, pc::ComputeBackend::CPU };
+    return nma.chebyshevMoments(cfg).size();
+  };
+
   BENCHMARK(
     "Metal GPU KPM Sequential (B=1, 2000 nodes, 256 moments, 16 vectors)")
   {
@@ -79,5 +85,69 @@ TEST_CASE("NormalModeAnalyzer Metal vs CPU KPM benchmark",
   {
     const pc::KPMConfig cfg{ 256, 16, 2048, 8, pc::ComputeBackend::METAL };
     return nma.chebyshevMoments(cfg).size();
+  };
+}
+
+TEST_CASE("NormalModeAnalyzer large-scale KPM, SLQ, and AMG_LOBPCG benchmarks",
+          "[!benchmark][NormalModeAnalyzer][Metal]")
+{
+  std::vector<size_t> springFrom;
+  std::vector<size_t> springTo;
+  const size_t n = 10000;
+  for (size_t i = 0; i < n; ++i) {
+    springFrom.push_back(i);
+    springTo.push_back((i + 1) % n);
+    const size_t cross = (i * 137 + 29) % n;
+    if (cross != i) {
+      springFrom.push_back(i);
+      springTo.push_back(cross);
+    }
+  }
+
+  pc::NormalModeAnalyzer nma(springFrom, springTo);
+
+  BENCHMARK("CPU KPM + DCT-III (10000 nodes, 512 moments, 16 vectors)")
+  {
+    const pc::KPMConfig cfg{ 512, 16, 2048, 4, pc::ComputeBackend::CPU };
+    return nma.solveApprox(cfg).getNumModes();
+  };
+
+#ifdef USE_METAL
+  if (pc::isMetalAvailable()) {
+    BENCHMARK("Metal KPM B=8 + DCT-III (10000 nodes, 512 moments, 16 vectors)")
+    {
+      const pc::KPMConfig cfg{ 512, 16, 2048, 8, pc::ComputeBackend::METAL };
+      return nma.solveApprox(cfg).getNumModes();
+    };
+  }
+#endif
+
+  BENCHMARK("CPU SLQ (10000 nodes, 150 steps, 16 vectors)")
+  {
+    const pc::SLQConfig cfg{ 150, 16, pc::ComputeBackend::CPU };
+    return nma.solveApprox(cfg).getNumModes();
+  };
+
+#ifdef USE_METAL
+  if (pc::isMetalAvailable()) {
+    BENCHMARK("Metal SLQ (10000 nodes, 150 steps, 16 vectors)")
+    {
+      const pc::SLQConfig cfg{ 150, 16, pc::ComputeBackend::METAL };
+      return nma.solveApprox(cfg).getNumModes();
+    };
+  }
+#endif
+
+  BENCHMARK("AMG_LOBPCG low modes (10000 nodes, 20 modes)")
+  {
+    return nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, false, false, 20)
+      .getNumModes();
+  };
+
+  BENCHMARK("Spectra shift-invert low modes (10000 nodes, 20 modes)")
+  {
+    return nma
+      .solveExact(pc::NormalModeSolver::SPARSE_SLICING, false, false, 20)
+      .getNumModes();
   };
 }

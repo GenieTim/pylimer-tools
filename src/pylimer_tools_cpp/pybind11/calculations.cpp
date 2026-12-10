@@ -31,15 +31,24 @@ init_pylimer_bound_calc(py::module_& m)
     .value("DENSE_LAPACK", calc::NormalModeSolver::DENSE_LAPACK)
     .value("DENSE_EIGEN", calc::NormalModeSolver::DENSE_EIGEN)
     .value("SPARSE_SLICING", calc::NormalModeSolver::SPARSE_SLICING)
-    .value("METAL", calc::NormalModeSolver::METAL)
+    .value("AMG_LOBPCG", calc::NormalModeSolver::AMG_LOBPCG)
     .value("CUDA", calc::NormalModeSolver::CUDA)
     .finalize();
 
-  py::native_enum<calc::ComputeBackend>(
-    m,
-    "ComputeBackend",
-    "enum.Enum",
-    "Hardware compute backend for approximate spectral methods")
+  py::native_enum<calc::ComputeBackend>(m,
+                                        "ComputeBackend",
+                                        "enum.Enum",
+                                        R"pbdoc(
+    Hardware compute backend for approximate spectral methods.
+
+    For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
+    in ``float32`` precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
+    well below stochastic trace estimation variance), yielding a ~2x–6x speedup
+    over multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
+    (especially with ``batch_size=4`` or ``8``). ``ComputeBackend.AUTO``
+    automatically selects CPU for smaller networks (:math:`N < 3000`) and Metal
+    for larger ones (:math:`N \ge 3000`).
+    )pbdoc")
     .value("AUTO", calc::ComputeBackend::AUTO)
     .value("CPU", calc::ComputeBackend::CPU)
     .value("METAL", calc::ComputeBackend::METAL)
@@ -117,11 +126,21 @@ init_pylimer_bound_calc(py::module_& m)
       return oss.str();
     });
 
-  py::class_<KPMConfig>(
-    m,
-    "KPMConfig",
-    py::module_local(),
-    "Configuration for Kernel Polynomial Method (KPM) spectral approximation.")
+  py::class_<KPMConfig>(m,
+                        "KPMConfig",
+                        py::module_local(),
+                        R"pbdoc(
+    Configuration for Kernel Polynomial Method (KPM) spectral approximation.
+
+    On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+    multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
+    (especially with ``batch_size=4`` or ``8``). The Metal kernels run in
+    ``float32`` precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
+    well below stochastic trace estimation variance). With the default
+    ``backend=ComputeBackend.AUTO``, CPU is selected automatically for smaller
+    networks (:math:`N < 3000`) and Metal for larger networks (:math:`N \ge 3000`).
+    Use ``ComputeBackend.METAL`` to force Metal for any network size.
+    )pbdoc")
     .def(
       py::init([](const size_t numMoments,
                   const size_t numRandomVectors,
@@ -303,10 +322,10 @@ init_pylimer_bound_calc(py::module_& m)
          R"pbdoc(
          Compute exact eigenvalues (and optionally eigenvectors).
 
-         :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Ignored when ``num_modes < size``.
+         :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when ``num_modes < size``.
          :param compute_eigenvectors: Whether to also compute eigenvectors (default: False)
          :param decompose_components: Whether to decompose into connected components (default: True). Ignored when ``num_modes < size``.
-         :param num_modes: Optional number of smallest modes to compute via Spectra sparse solver
+         :param num_modes: Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)
          :return: NormalModeSpectrum instance
          )pbdoc",
          py::arg_v(
@@ -336,6 +355,14 @@ init_pylimer_bound_calc(py::module_& m)
          &NormalModeAnalyzer::chebyshevMoments,
          R"pbdoc(
          Compute Jackson-damped Chebyshev moments using KPM.
+
+         On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+         multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
+         (especially with ``batch_size=4`` or ``8``), running in ``float32``
+         precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
+         well below stochastic trace estimation variance). ``ComputeBackend.AUTO``
+         automatically selects CPU for :math:`N < 3000` and Metal for
+         :math:`N \ge 3000`.
 
          :param config: KPMConfig instance
          :return: Vector of damped Chebyshev moments

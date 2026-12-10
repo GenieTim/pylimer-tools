@@ -363,4 +363,171 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
         { 90000 }, "xsu", "ysu", "zsu", 1, true, maxTau);
     CHECK(msdProps.size() == expectedSize);
   }
+
+  SECTION("Shared BondGraph across frames with CoW and reduceMemory streaming "
+          "equivalence")
+  {
+    const std::filesystem::path dataPath =
+      std::filesystem::temp_directory_path() /
+      "pylimer_seq_shared_graph_test.data";
+    const std::filesystem::path dumpPath =
+      std::filesystem::temp_directory_path() /
+      "pylimer_seq_shared_graph_test.lammpstrj";
+
+    struct Cleanup
+    {
+      std::filesystem::path p1;
+      std::filesystem::path p2;
+      ~Cleanup()
+      {
+        std::error_code ec;
+        std::filesystem::remove(p1, ec);
+        std::filesystem::remove(p2, ec);
+      }
+    } cleanup{ dataPath, dumpPath };
+
+    {
+      std::ofstream out(dataPath, std::ios::binary | std::ios::trunc);
+      out << "Shared graph test\n"
+          << "4 atoms\n3 bonds\n1 atom types\n1 bond types\n"
+          << "0.0 20.0 xlo xhi\n0.0 20.0 ylo yhi\n0.0 20.0 zlo zhi\n\n"
+          << "Masses\n\n1 1.0\n\n"
+          << "Atoms # bond\n\n"
+          << "1 1 1 0.0 0.0 0.0 0 0 0\n"
+          << "2 1 1 1.0 0.0 0.0 0 0 0\n"
+          << "3 1 1 2.0 0.0 0.0 0 0 0\n"
+          << "4 1 1 3.0 0.0 0.0 0 0 0\n\n"
+          << "Bonds\n\n"
+          << "1 1 1 2\n2 1 2 3\n3 1 3 4\n";
+    }
+    {
+      std::ofstream out(dumpPath, std::ios::binary | std::ios::trunc);
+      // 7 frames (> 4 so reduceMemory=false exercises OpenMP path)
+      // Frame 5 has only a subset of atoms (1, 2) to test subset BondGraph
+      for (size_t f = 0; f < 6; ++f) {
+        out << "ITEM: TIMESTEP\n"
+            << (f * 10) << "\nITEM: NUMBER OF ATOMS\n4\n"
+            << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+            << "ITEM: ATOMS id type x y z ix iy iz\n";
+        for (int a = 1; a <= 4; ++a) {
+          const double xVal =
+            static_cast<double>(a - 1) + static_cast<double>(f) * 0.5;
+          out << a << " 1 " << xVal << " 0.0 0.0 0 0 0\n";
+        }
+      }
+      // Frame 6: subset of 2 atoms (for shared vs non-shared graph test)
+      out << "ITEM: TIMESTEP\n60\nITEM: NUMBER OF ATOMS\n2\n"
+          << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+          << "ITEM: ATOMS id type x y z ix iy iz\n"
+          << "1 1 3.0 0.0 0.0 0 0 0\n"
+          << "2 1 4.0 0.0 0.0 0 0 0\n";
+    }
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDumpFile(dataPath.string(), dumpPath.string());
+    REQUIRE(seq.getLength() == 7);
+
+    const pe::Universe u0 = seq.atIndex(0);
+    pe::Universe u1 = seq.atIndex(1);
+    const pe::Universe u6 = seq.atIndex(6);
+
+    // Frames matching initial atom IDs share the exact same BondGraph
+    CHECK(u0.sharedGraph() == u1.sharedGraph());
+    CHECK(u0.getNrOfBonds() == 3);
+    CHECK(u1.getNrOfBonds() == 3);
+    // Subset frame has its own BondGraph with only bonds between surviving
+    // atoms
+    CHECK(u0.sharedGraph() != u6.sharedGraph());
+    CHECK(u6.getNrOfBonds() == 1);
+
+    // Mutating u1 triggers CoW on BondGraph without affecting u0
+    u1.addBonds(std::vector<pe::AtomId>{ 1 }, std::vector<pe::AtomId>{ 4 });
+    CHECK(u0.sharedGraph() != u1.sharedGraph());
+    CHECK(u0.getNrOfBonds() == 3);
+    CHECK(u1.getNrOfBonds() == 4);
+
+    // Compare reduceMemory=false vs reduceMemory=true on 6 full frames
+    const std::filesystem::path dump6Path =
+      std::filesystem::temp_directory_path() /
+      "pylimer_seq_stream_eq_test.lammpstrj";
+    struct CleanupOne
+    {
+      std::filesystem::path p;
+      ~CleanupOne()
+      {
+        std::error_code ec;
+        std::filesystem::remove(p, ec);
+      }
+    } cleanup6{ dump6Path };
+    {
+      std::ofstream out(dump6Path, std::ios::binary | std::ios::trunc);
+      for (size_t f = 0; f < 6; ++f) {
+        out << "ITEM: TIMESTEP\n"
+            << (f * 10) << "\nITEM: NUMBER OF ATOMS\n4\n"
+            << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+            << "ITEM: ATOMS id type x y z ix iy iz\n";
+        for (int a = 1; a <= 4; ++a) {
+          const double xVal =
+            static_cast<double>(a - 1) * (1.0 + 0.1 * static_cast<double>(f)) +
+            static_cast<double>(f) * 0.5;
+          out << a << " 1 " << xVal << " 0.0 0.0 0 0 0\n";
+        }
+      }
+    }
+
+    pe::UniverseSequence streamSeq;
+    streamSeq.initializeFromDumpFile(dataPath.string(), dump6Path.string());
+    REQUIRE(streamSeq.getLength() == 6);
+
+    const std::vector<double> dFast =
+      streamSeq.computeDistanceFromToAtoms({ 1 }, { 4 }, false);
+    const std::vector<double> dMem =
+      streamSeq.computeDistanceFromToAtoms({ 1 }, { 4 }, true);
+    REQUIRE(dFast.size() == 6);
+    REQUIRE(dMem.size() == 6);
+    for (size_t i = 0; i < 6; ++i) {
+      CHECK(dFast[i] == Catch::Approx(dMem[i]));
+    }
+
+    const std::vector<Eigen::Vector3d> vFast =
+      streamSeq.computeVectorFromToAtoms({ 1 }, { 4 }, false);
+    const std::vector<Eigen::Vector3d> vMem =
+      streamSeq.computeVectorFromToAtoms({ 1 }, { 4 }, true);
+    REQUIRE(vFast.size() == 6);
+    REQUIRE(vMem.size() == 6);
+    for (size_t i = 0; i < 6; ++i) {
+      CHECK(vFast[i].isApprox(vMem[i], 1e-12));
+    }
+
+    const std::unordered_map<long int, double> msdFast =
+      streamSeq.computeMsdForAtoms({ 1, 4 }, 3, false, -1);
+    const std::unordered_map<long int, double> msdMem =
+      streamSeq.computeMsdForAtoms({ 1, 4 }, 3, true, -1);
+    REQUIRE(msdFast.size() == msdMem.size());
+    for (const std::pair<const long int, double>& kv : msdFast) {
+      CHECK(kv.second == Catch::Approx(msdMem.at(kv.first)));
+    }
+
+    const std::unordered_map<long int, double> msdPropFast =
+      streamSeq.computeMsdForAtomProperties(
+        { 1, 4 }, "x", "y", "z", 3, false, -1);
+    const std::unordered_map<long int, double> msdPropMem =
+      streamSeq.computeMsdForAtomProperties(
+        { 1, 4 }, "x", "y", "z", 3, true, -1);
+    REQUIRE(msdPropFast.size() == msdPropMem.size());
+    for (const std::pair<const long int, double>& kv : msdPropFast) {
+      CHECK(kv.second == Catch::Approx(msdPropMem.at(kv.first)));
+    }
+
+    const std::unordered_map<long int, double> acfFast =
+      streamSeq.computeDistanceAutocorrelationFromToAtoms(
+        { 1 }, { 4 }, 3, false);
+    const std::unordered_map<long int, double> acfMem =
+      streamSeq.computeDistanceAutocorrelationFromToAtoms(
+        { 1 }, { 4 }, 3, true);
+    REQUIRE(acfFast.size() == acfMem.size());
+    for (const std::pair<const long int, double>& kv : acfFast) {
+      CHECK(kv.second == Catch::Approx(acfMem.at(kv.first)));
+    }
+  }
 }

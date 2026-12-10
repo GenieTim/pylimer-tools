@@ -2,16 +2,147 @@
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <charconv>
+#include <cstdio>
 #include <ctime>
 #include <iomanip>
 #include <limits>
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <vector>
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pylimer_tools::utils {
+
+namespace {
+  constexpr size_t PARALLEL_WRITE_THRESHOLD = 10000;
+  constexpr size_t WRITE_IO_BUFFER_SIZE = 4 * 1024 * 1024;
+
+  template<typename T>
+  concept HasStdToCharsFloat = requires(char* a, char* b, T v) {
+    std::to_chars(a, b, v, std::chars_format::general, 16);
+  };
+
+  template<typename T>
+  inline void appendInt(std::string& out, const T value)
+  {
+    char buf[32];
+    const std::to_chars_result res =
+      std::to_chars(buf, buf + sizeof(buf), value);
+    out.append(buf, static_cast<size_t>(res.ptr - buf));
+  }
+
+  inline void appendDouble(std::string& out, const double value)
+  {
+    char buf[64];
+    if constexpr (HasStdToCharsFloat<double>) {
+      const std::to_chars_result res =
+        std::to_chars(buf,
+                      buf + sizeof(buf),
+                      value,
+                      std::chars_format::general,
+                      std::numeric_limits<double>::digits10 + 1);
+      if (res.ec == std::errc{}) {
+        out.append(buf, static_cast<size_t>(res.ptr - buf));
+        return;
+      }
+    }
+    const int n = std::snprintf(buf, sizeof(buf), "%.16g", value);
+    if (n > 0) {
+      out.append(buf, static_cast<size_t>(n));
+    }
+  }
+
+  template<typename FormatRowFn>
+  void writeFormattedRows(std::ofstream& file,
+                          const size_t count,
+                          const size_t approxBytesPerRow,
+                          FormatRowFn&& formatRow)
+  {
+    if (count == 0) {
+      return;
+    }
+
+#ifdef OPENMP_FOUND
+    const int maxThreads = omp_in_parallel() ? 1 : omp_get_max_threads();
+    if (count >= PARALLEL_WRITE_THRESHOLD && maxThreads > 1) {
+      const size_t nChunks = static_cast<size_t>(maxThreads);
+      std::vector<std::string> buffers(nChunks);
+      std::atomic<bool> hasError{ false };
+      std::string errorMessage;
+
+#pragma omp parallel num_threads(maxThreads)
+      {
+        const size_t tid = static_cast<size_t>(omp_get_thread_num());
+        const size_t beginIdx = (count * tid) / nChunks;
+        const size_t endIdx = (count * (tid + 1)) / nChunks;
+        std::string& localBuf = buffers[tid];
+        localBuf.reserve((endIdx - beginIdx) * approxBytesPerRow);
+
+        try {
+          for (size_t i = beginIdx; i < endIdx; ++i) {
+            if (hasError.load(std::memory_order_relaxed)) {
+              break;
+            }
+            formatRow(i, localBuf);
+          }
+        } catch (const std::exception& ex) {
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+#pragma omp critical
+            {
+              errorMessage = ex.what();
+            }
+          }
+        }
+      }
+
+      if (hasError.load(std::memory_order_acquire)) {
+        throw std::runtime_error(errorMessage);
+      }
+
+      for (const std::string& chunk : buffers) {
+        if (!chunk.empty()) {
+          file.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        }
+      }
+      return;
+    }
+#endif
+
+    std::string buf;
+    buf.reserve(
+      std::min<size_t>(count * approxBytesPerRow, WRITE_IO_BUFFER_SIZE));
+    for (size_t i = 0; i < count; ++i) {
+      formatRow(i, buf);
+      if (buf.size() >= WRITE_IO_BUFFER_SIZE) {
+        file.write(buf.data(), static_cast<std::streamsize>(buf.size()));
+        buf.clear();
+      }
+    }
+    if (!buf.empty()) {
+      file.write(buf.data(), static_cast<std::streamsize>(buf.size()));
+    }
+  }
+
+  struct AtomOutputItem
+  {
+    size_t vertexIdx = 0;
+    int moleculeIdx = 0;
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+    int nx = 0;
+    int ny = 0;
+    int nz = 0;
+  };
+} // namespace
 
 void
 DataFileWriter::configAtomStyles(const std::vector<AtomStyle>& newAtomStyles)
@@ -62,7 +193,6 @@ DataFileWriter::setCustomAtomFormat(const std::string& atomFormat)
     }
 
     if (nameEnd == dollarPos + 1) {
-      // Lone '$' not followed by an identifier
       appendLiteral("$");
       pos = dollarPos + 1;
       continue;
@@ -113,6 +243,20 @@ DataFileWriter::mapAtomId(const long int originalId) const
 {
   if (!this->reindexAtoms) {
     return originalId;
+  }
+  if (this->useFlatIdMap) {
+    if (originalId >= this->flatAtomIdOffset) {
+      const size_t idx =
+        static_cast<size_t>(originalId - this->flatAtomIdOffset);
+      if (idx < this->flatAtomIdMap.size()) {
+        const long int mapped = this->flatAtomIdMap[idx];
+        if (mapped >= 0) {
+          return mapped;
+        }
+      }
+    }
+    throw std::out_of_range("Atom ID " + std::to_string(originalId) +
+                            " not found in reindex map.");
   }
   return this->oldNewAtomIdMap.at(originalId);
 }
@@ -191,7 +335,7 @@ DataFileWriter::buildWriteColumns(const int resolvedTdpdSpeciesCount) const
       continue;
     }
 
-    const char* key = AtomFieldDescriptor::getExtraFieldKey(fieldType);
+    const char* const key = AtomFieldDescriptor::getExtraFieldKey(fieldType);
     if (key != nullptr) {
       if (!this->universe.vertexPropertyExists(key)) {
         throw std::out_of_range("Atom property '" + std::string(key) +
@@ -240,84 +384,6 @@ DataFileWriter::writeAtomsHeader(std::ofstream& file,
 }
 
 void
-DataFileWriter::writeAtom(std::ofstream& file,
-                          const pylimer_tools::entities::Atom& atom,
-                          const size_t vertexIdx,
-                          const int moleculeIdx,
-                          const long int nAtomsOutput,
-                          const pylimer_tools::entities::Box& box,
-                          const std::vector<WriteColumn>& columns)
-{
-  const long int atomId = this->reindexAtoms ? nAtomsOutput : atom.getId();
-  if (this->reindexAtoms) {
-    this->oldNewAtomIdMap[atom.getId()] = atomId;
-  }
-
-  double x = atom.getX();
-  double y = atom.getY();
-  double z = atom.getZ();
-  int nx = atom.getNX();
-  int ny = atom.getNY();
-  int nz = atom.getNZ();
-  if (this->moveIntoBox) {
-    const Eigen::Vector3d unwrapped = atom.getUnwrappedCoordinates(box);
-    box.wrapCoordinatesWithImageFlags(
-      unwrapped[0], unwrapped[1], unwrapped[2], x, y, z, nx, ny, nz);
-  }
-
-  const bool isCustom = !this->customAtomFormat.empty();
-  using FT = AtomFieldDescriptor::FieldType;
-
-  for (size_t i = 0; i < columns.size(); ++i) {
-    const WriteColumn& col = columns[i];
-    if (!isCustom) {
-      file << '\t';
-    }
-    if (col.kind == WriteColumn::Kind::LITERAL) {
-      file << col.literal;
-      continue;
-    }
-    if (col.kind == WriteColumn::Kind::EXTRA_PROPERTY) {
-      file << col.extraValues[vertexIdx];
-      continue;
-    }
-
-    switch (col.fieldType) {
-      case FT::ATOM_ID:
-        file << atomId;
-        break;
-      case FT::MOLECULE_ID:
-        file << moleculeIdx;
-        break;
-      case FT::ATOM_TYPE:
-        file << atom.getType();
-        break;
-      case FT::X:
-        file << x;
-        break;
-      case FT::Y:
-        file << y;
-        break;
-      case FT::Z:
-        file << z;
-        break;
-      case FT::NX:
-        file << nx;
-        break;
-      case FT::NY:
-        file << ny;
-        break;
-      case FT::NZ:
-        file << nz;
-        break;
-      default:
-        throw std::logic_error("Unhandled core field type in writeAtom.");
-    }
-  }
-  file << '\n';
-}
-
-void
 DataFileWriter::writeAtoms(std::ofstream& file)
 {
   const int resolvedTdpdSpeciesCount = this->resolveTdpdSpeciesCount();
@@ -332,27 +398,31 @@ DataFileWriter::writeAtoms(std::ofstream& file)
   const std::vector<WriteColumn> columns =
     this->buildWriteColumns(resolvedTdpdSpeciesCount);
   const pylimer_tools::entities::Box box = this->universe.getBox();
+  const pylimer_tools::entities::AtomTable& atomTable = this->universe.atoms();
 
-  if (this->reindexAtoms) {
-    this->oldNewAtomIdMap.reserve(nrOfAtoms);
-  }
+  std::vector<AtomOutputItem> outputItems;
+  outputItems.reserve(nrOfAtoms);
+  std::vector<uint8_t> vertexHasBeenOutput(nrOfAtoms, 0);
 
-  long int nAtomsOutput = 0;
-  std::vector<bool> vertexHasBeenOutput(nrOfAtoms, false);
+  auto pushVertex = [&](const size_t vertexIdx, const int moleculeIdx) {
+    const Eigen::Index base = static_cast<Eigen::Index>(vertexIdx) * 3;
+    outputItems.push_back(
+      AtomOutputItem{ vertexIdx,
+                      moleculeIdx,
+                      atomTable.coords[base],
+                      atomTable.coords[base + 1],
+                      atomTable.coords[base + 2],
+                      static_cast<int>(atomTable.nx[vertexIdx]),
+                      static_cast<int>(atomTable.ny[vertexIdx]),
+                      static_cast<int>(atomTable.nz[vertexIdx]) });
+    vertexHasBeenOutput[vertexIdx] = 1;
+  };
 
   // First, output the crosslinker beads (moleculeIdx = 0)
-  const std::vector<pylimer_tools::entities::Atom> crossLinkers =
-    this->universe.getAtomsOfType(this->crossLinkerType);
-  for (const pylimer_tools::entities::Atom& crossLinker : crossLinkers) {
-    const size_t vertexIdx =
-      static_cast<size_t>(this->universe.getIdxByAtomId(crossLinker.getId()));
-    if (vertexHasBeenOutput[vertexIdx]) {
-      continue;
+  for (size_t vertexIdx = 0; vertexIdx < nrOfAtoms; ++vertexIdx) {
+    if (static_cast<int>(atomTable.types[vertexIdx]) == this->crossLinkerType) {
+      pushVertex(vertexIdx, 0);
     }
-    nAtomsOutput += 1;
-    this->writeAtom(
-      file, crossLinker, vertexIdx, 0, nAtomsOutput, box, columns);
-    vertexHasBeenOutput[vertexIdx] = true;
   }
 
   // Next, output chain atoms grouped by molecule
@@ -360,47 +430,192 @@ DataFileWriter::writeAtoms(std::ofstream& file)
   const std::vector<pylimer_tools::entities::Molecule>& chains =
     this->universe.getChainsWithCrosslinker(this->crossLinkerType);
   for (const pylimer_tools::entities::Molecule& chain : chains) {
-    const std::vector<pylimer_tools::entities::Atom> atoms =
-      (this->moleculeIdxSwappable || this->attemptImageReset)
-        ? chain.getAtomsLinedUp(
-            this->crossLinkerType, this->attemptImageReset, false)
-        : chain.getAtoms();
     nMoleculesOutput += 1;
-
-    for (size_t i = 0; i < atoms.size(); ++i) {
-      const pylimer_tools::entities::Atom& atom = atoms[i];
-      const size_t vertexIdx =
-        static_cast<size_t>(this->universe.getIdxByAtomId(atom.getId()));
-      if (vertexHasBeenOutput[vertexIdx]) {
-        continue;
+    if (this->attemptImageReset) {
+      const std::vector<pylimer_tools::entities::Atom> atoms =
+        chain.getAtomsLinedUp(
+          this->crossLinkerType, this->attemptImageReset, false);
+      for (size_t i = 0; i < atoms.size(); ++i) {
+        const pylimer_tools::entities::Atom& atom = atoms[i];
+        const size_t vertexIdx =
+          static_cast<size_t>(atomTable.findVertex(atom.getId()));
+        if (vertexHasBeenOutput[vertexIdx] != 0) {
+          continue;
+        }
+        const size_t ip1 = i + 1;
+        const size_t swappableMoleculeIdx =
+          (2 * i >= atoms.size()) ? (atoms.size() - i) : ip1;
+        const int moleculeIdx = this->moleculeIdxSwappable
+                                  ? static_cast<int>(swappableMoleculeIdx)
+                                  : nMoleculesOutput;
+        outputItems.push_back(AtomOutputItem{ vertexIdx,
+                                              moleculeIdx,
+                                              atom.getX(),
+                                              atom.getY(),
+                                              atom.getZ(),
+                                              atom.getNX(),
+                                              atom.getNY(),
+                                              atom.getNZ() });
+        vertexHasBeenOutput[vertexIdx] = 1;
       }
-      nAtomsOutput += 1;
-      const size_t ip1 = i + 1;
-      const size_t swappableMoleculeIdx =
-        (2 * i >= atoms.size()) ? (atoms.size() - i) : ip1;
-      const int moleculeIdx = this->moleculeIdxSwappable
-                                ? static_cast<int>(swappableMoleculeIdx)
-                                : nMoleculesOutput;
-
-      this->writeAtom(
-        file, atom, vertexIdx, moleculeIdx, nAtomsOutput, box, columns);
-      vertexHasBeenOutput[vertexIdx] = true;
+    } else if (this->moleculeIdxSwappable) {
+      const std::vector<pylimer_tools::entities::VertexIdx> linedVertices =
+        chain.getVerticesLinedUp(this->crossLinkerType, false);
+      const size_t chainSize = linedVertices.size();
+      for (size_t i = 0; i < chainSize; ++i) {
+        const size_t vertexIdx = static_cast<size_t>(
+          atomTable.findVertex(chain.getAtomIdByIdx(linedVertices[i])));
+        if (vertexHasBeenOutput[vertexIdx] != 0) {
+          continue;
+        }
+        const size_t ip1 = i + 1;
+        const size_t swappableMoleculeIdx =
+          (2 * i >= chainSize) ? (chainSize - i) : ip1;
+        pushVertex(vertexIdx, static_cast<int>(swappableMoleculeIdx));
+      }
+    } else {
+      const int chainLen = chain.getNrOfAtoms();
+      for (int i = 0; i < chainLen; ++i) {
+        const size_t vertexIdx =
+          static_cast<size_t>(atomTable.findVertex(chain.getAtomIdByIdx(
+            static_cast<pylimer_tools::entities::VertexIdx>(i))));
+        if (vertexHasBeenOutput[vertexIdx] != 0) {
+          continue;
+        }
+        pushVertex(vertexIdx, nMoleculesOutput);
+      }
     }
   }
 
-  // Finally, output any remaining atoms (e.g., junctions with degree > 2
-  // whose atom type differs from crossLinkerType)
+  // Finally, output any remaining atoms
   for (size_t vertexIdx = 0; vertexIdx < nrOfAtoms; ++vertexIdx) {
-    if (vertexHasBeenOutput[vertexIdx]) {
+    if (vertexHasBeenOutput[vertexIdx] != 0) {
       continue;
     }
-    nAtomsOutput += 1;
-    const pylimer_tools::entities::Atom atom =
-      this->universe.getAtomByVertexIdx(
-        static_cast<pylimer_tools::entities::VertexIdx>(vertexIdx));
-    this->writeAtom(file, atom, vertexIdx, 0, nAtomsOutput, box, columns);
-    vertexHasBeenOutput[vertexIdx] = true;
+    pushVertex(vertexIdx, 0);
   }
+
+  if (this->reindexAtoms) {
+    if (atomTable.idsAreContiguousOneBased) {
+      this->useFlatIdMap = true;
+      this->flatAtomIdOffset = 1;
+      this->flatAtomIdMap.assign(nrOfAtoms, -1);
+      for (size_t i = 0; i < outputItems.size(); ++i) {
+        const long int origId =
+          static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
+        this->flatAtomIdMap[static_cast<size_t>(origId - 1)] =
+          static_cast<long int>(i + 1);
+      }
+    } else {
+      long int minId = std::numeric_limits<long int>::max();
+      long int maxId = std::numeric_limits<long int>::min();
+      for (size_t i = 0; i < nrOfAtoms; ++i) {
+        const long int id = static_cast<long int>(atomTable.ids[i]);
+        minId = std::min(minId, id);
+        maxId = std::max(maxId, id);
+      }
+      const long int maxSpan =
+        static_cast<long int>(std::max<size_t>(nrOfAtoms * 4, 1024));
+      if (minId >= 0 && (maxId - minId) <= maxSpan) {
+        this->useFlatIdMap = true;
+        this->flatAtomIdOffset = minId;
+        this->flatAtomIdMap.assign(static_cast<size_t>(maxId - minId + 1), -1);
+        for (size_t i = 0; i < outputItems.size(); ++i) {
+          const long int origId =
+            static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
+          this->flatAtomIdMap[static_cast<size_t>(origId - minId)] =
+            static_cast<long int>(i + 1);
+        }
+      } else {
+        this->useFlatIdMap = false;
+        this->oldNewAtomIdMap.reserve(nrOfAtoms);
+        for (size_t i = 0; i < outputItems.size(); ++i) {
+          const long int origId =
+            static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
+          this->oldNewAtomIdMap[origId] = static_cast<long int>(i + 1);
+        }
+      }
+    }
+  }
+
+  const bool isCustom = !this->customAtomFormat.empty();
+  const bool doReindex = this->reindexAtoms;
+  const bool doMoveIntoBox = this->moveIntoBox;
+  using FT = AtomFieldDescriptor::FieldType;
+
+  writeFormattedRows(
+    file,
+    outputItems.size(),
+    columns.size() * 14,
+    [&](const size_t outIdx, std::string& outBuf) {
+      const AtomOutputItem& item = outputItems[outIdx];
+      const size_t vertexIdx = item.vertexIdx;
+      const long int atomId =
+        doReindex ? static_cast<long int>(outIdx + 1)
+                  : static_cast<long int>(atomTable.ids[vertexIdx]);
+      const int atomType = static_cast<int>(atomTable.types[vertexIdx]);
+
+      double x = item.x;
+      double y = item.y;
+      double z = item.z;
+      int nx = item.nx;
+      int ny = item.ny;
+      int nz = item.nz;
+      if (doMoveIntoBox) {
+        const Eigen::Vector3d unwrapped =
+          Eigen::Vector3d(x, y, z) + box.getImageOffset(nx, ny, nz);
+        box.wrapCoordinatesWithImageFlags(
+          unwrapped[0], unwrapped[1], unwrapped[2], x, y, z, nx, ny, nz);
+      }
+
+      for (size_t c = 0; c < columns.size(); ++c) {
+        const WriteColumn& col = columns[c];
+        if (!isCustom) {
+          outBuf.push_back('\t');
+        }
+        if (col.kind == WriteColumn::Kind::LITERAL) {
+          outBuf.append(col.literal);
+          continue;
+        }
+        if (col.kind == WriteColumn::Kind::EXTRA_PROPERTY) {
+          appendDouble(outBuf, col.extraValues[vertexIdx]);
+          continue;
+        }
+
+        switch (col.fieldType) {
+          case FT::ATOM_ID:
+            appendInt(outBuf, atomId);
+            break;
+          case FT::MOLECULE_ID:
+            appendInt(outBuf, item.moleculeIdx);
+            break;
+          case FT::ATOM_TYPE:
+            appendInt(outBuf, atomType);
+            break;
+          case FT::X:
+            appendDouble(outBuf, x);
+            break;
+          case FT::Y:
+            appendDouble(outBuf, y);
+            break;
+          case FT::Z:
+            appendDouble(outBuf, z);
+            break;
+          case FT::NX:
+            appendInt(outBuf, nx);
+            break;
+          case FT::NY:
+            appendInt(outBuf, ny);
+            break;
+          case FT::NZ:
+            appendInt(outBuf, nz);
+            break;
+          default:
+            throw std::logic_error("Unhandled core field type in writeAtom.");
+        }
+      }
+      outBuf.push_back('\n');
+    });
 
   file << '\n';
 }
@@ -409,6 +624,9 @@ void
 DataFileWriter::writeToFile(const std::string& filePath)
 {
   this->oldNewAtomIdMap.clear();
+  this->flatAtomIdMap.clear();
+  this->flatAtomIdOffset = 0;
+  this->useFlatIdMap = false;
 
   const std::time_t t = std::time(nullptr);
   std::tm tmBuf{};
@@ -474,7 +692,7 @@ DataFileWriter::writeToFile(const std::string& filePath)
   }
 
   std::ofstream file;
-  std::vector<char> ioBuffer(65536);
+  std::vector<char> ioBuffer(WRITE_IO_BUFFER_SIZE);
   file.rdbuf()->pubsetbuf(ioBuffer.data(),
                           static_cast<std::streamsize>(ioBuffer.size()));
   file.open(filePath, std::ios::out | std::ios::trunc);
@@ -529,8 +747,8 @@ DataFileWriter::writeToFile(const std::string& filePath)
       this->universe.vertexPropertyExists("vx") &&
       this->universe.vertexPropertyExists("vy") &&
       this->universe.vertexPropertyExists("vz")) {
-    const std::vector<pylimer_tools::entities::AtomId> atomIds =
-      this->universe.getPropertyValues<pylimer_tools::entities::AtomId>("id");
+    const std::vector<pylimer_tools::entities::AtomId>& atomIds =
+      this->universe.atoms().ids;
     const std::vector<double> vx =
       this->universe.getPropertyValues<double>("vx");
     const std::vector<double> vy =
@@ -539,25 +757,40 @@ DataFileWriter::writeToFile(const std::string& filePath)
       this->universe.getPropertyValues<double>("vz");
 
     file << "Velocities\n\n";
-    for (size_t i = 0; i < nrOfAtoms; ++i) {
-      file << '\t' << this->mapAtomId(static_cast<long int>(atomIds[i])) << '\t'
-           << vx[i] << '\t' << vy[i] << '\t' << vz[i] << '\n';
-    }
+    writeFormattedRows(
+      file, nrOfAtoms, 64, [&](const size_t i, std::string& outBuf) {
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(atomIds[i])));
+        outBuf.push_back('\t');
+        appendDouble(outBuf, vx[i]);
+        outBuf.push_back('\t');
+        appendDouble(outBuf, vy[i]);
+        outBuf.push_back('\t');
+        appendDouble(outBuf, vz[i]);
+        outBuf.push_back('\n');
+      });
     file << '\n';
   }
 
   // write bonds
   if (nrOfBonds > 0) {
     file << "Bonds\n\n";
-    for (size_t i = 0; i < nrOfBonds; ++i) {
-      int32_t bondType = bondTypes[i];
-      if (bondType == -1) {
-        bondType = 1;
-      }
-      file << '\t' << (i + 1) << '\t' << bondType << '\t'
-           << this->mapAtomId(static_cast<long int>(bondFrom[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(bondTo[i])) << '\n';
-    }
+    writeFormattedRows(
+      file, nrOfBonds, 32, [&](const size_t i, std::string& outBuf) {
+        int32_t bondType = bondTypes[i];
+        if (bondType == -1) {
+          bondType = 1;
+        }
+        outBuf.push_back('\t');
+        appendInt(outBuf, i + 1);
+        outBuf.push_back('\t');
+        appendInt(outBuf, bondType);
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(bondFrom[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(bondTo[i])));
+        outBuf.push_back('\n');
+      });
     file << '\n';
   }
 
@@ -569,12 +802,20 @@ DataFileWriter::writeToFile(const std::string& filePath)
     const std::vector<pylimer_tools::entities::AtomId>& angleTo = angles.to;
 
     file << "Angles\n\n";
-    for (size_t i = 0; i < nrOfAngles; ++i) {
-      file << '\t' << (i + 1) << '\t' << angleTypes[i] << '\t'
-           << this->mapAtomId(static_cast<long int>(angleFrom[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(angleVia[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(angleTo[i])) << '\n';
-    }
+    writeFormattedRows(
+      file, nrOfAngles, 40, [&](const size_t i, std::string& outBuf) {
+        outBuf.push_back('\t');
+        appendInt(outBuf, i + 1);
+        outBuf.push_back('\t');
+        appendInt(outBuf, angleTypes[i]);
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleFrom[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleVia[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleTo[i])));
+        outBuf.push_back('\n');
+      });
     file << '\n';
   }
 
@@ -591,13 +832,26 @@ DataFileWriter::writeToFile(const std::string& filePath)
       dihedralAngles.to;
 
     file << "Dihedrals\n\n";
-    for (size_t i = 0; i < nrOfDihedrals; ++i) {
-      file << '\t' << (i + 1) << '\t' << dihedralTypes[i] << '\t'
-           << this->mapAtomId(static_cast<long int>(dihedralFrom[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(dihedralVia1[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(dihedralVia2[i])) << '\t'
-           << this->mapAtomId(static_cast<long int>(dihedralTo[i])) << '\n';
-    }
+    writeFormattedRows(
+      file, nrOfDihedrals, 48, [&](const size_t i, std::string& outBuf) {
+        outBuf.push_back('\t');
+        appendInt(outBuf, i + 1);
+        outBuf.push_back('\t');
+        appendInt(outBuf, dihedralTypes[i]);
+        outBuf.push_back('\t');
+        appendInt(outBuf,
+                  this->mapAtomId(static_cast<long int>(dihedralFrom[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf,
+                  this->mapAtomId(static_cast<long int>(dihedralVia1[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf,
+                  this->mapAtomId(static_cast<long int>(dihedralVia2[i])));
+        outBuf.push_back('\t');
+        appendInt(outBuf,
+                  this->mapAtomId(static_cast<long int>(dihedralTo[i])));
+        outBuf.push_back('\n');
+      });
     file << '\n';
   }
 

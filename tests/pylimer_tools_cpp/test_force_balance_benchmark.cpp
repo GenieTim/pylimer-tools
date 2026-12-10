@@ -3,6 +3,7 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPForceEvaluator.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPLinearSystemSolver.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPNetwork.h"
+#include "../../src/pylimer_tools_cpp/sim/MEHPNonlinearOptimizationSolver.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
@@ -367,13 +368,6 @@ TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Benchmark",
     return Eigen::gradientDescentBarzilaiBorwein(
       A, b, 0.01, 1e-5, 500, iters, true);
   };
-
-  BENCHMARK("Metal GPU Barzilai-Borwein (N=6000)")
-  {
-    int iters = 0;
-    return pcm::solveSLEMetalBarzilaiBorwein(
-      A, b, 0.01, 1e-5, 500, iters, true);
-  };
 }
 
 TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
@@ -454,18 +448,156 @@ TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
     fb.run(cfg);
     return fb.getNrOfActiveSprings();
   };
-
-  BENCHMARK("Metal GPU Barzilai-Borwein Network Relaxation")
-  {
-    pcm::MEHPSimulator fb(
-      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.simplificationMode =
-      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
-    cfg.inactiveRemovalCutoff = 1e-4;
-    cfg.solver = pcm::SLESolver::METAL_BARZILAI_BORWEIN;
-    fb.run(cfg);
-    return fb.getNrOfActiveSprings();
-  };
 }
 #endif
+
+TEST_CASE("MEHP Large Network Solver Benchmarks (AMG_PCG, Block-CG, CG, "
+          "Newton-CG, Slip-Link)",
+          "[!benchmark][MEHPSimulator][FBBenchmark]")
+{
+  const std::string inputFile =
+    std::string(PYLIMER_TEST_FIXTURES_DIR) +
+    "/structure/xlinked_0.90005_pdms_1e4_a_78_bs_t_775036.structure.out";
+  REQUIRE(std::filesystem::exists(inputFile));
+
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence({ { inputFile } });
+  const pe::Universe universe = universeSeq.atIndex(0);
+
+  // Sample entanglements so network has >= 20,000 links
+  const pcm::MEHPNetwork largeNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universe,
+      20000,
+      2.5,
+      0.0,
+      15000,
+      3.0,
+      "large_bench_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+  REQUIRE(largeNet.nrOfLinks >= 20000);
+
+  BENCHMARK("Linear SLE: CONJUGATE_GRADIENT (N >= 20k)")
+  {
+    pcm::MEHPSimulator sim(largeNet);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT;
+    cfg.residualReduction = 1e-6;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Linear SLE: BLOCK_CONJUGATE_GRADIENT (N >= 20k)")
+  {
+    pcm::MEHPSimulator sim(largeNet);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::BLOCK_CONJUGATE_GRADIENT;
+    cfg.residualReduction = 1e-6;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Linear SLE: AMG_PCG (N >= 20k)")
+  {
+    pcm::MEHPSimulator sim(largeNet);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::AMG_PCG;
+    cfg.residualReduction = 1e-6;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+#ifdef USE_METAL
+  if (pcm::isMetalAvailable()) {
+    BENCHMARK("Linear SLE: METAL_CG (N >= 20k)")
+    {
+      pcm::MEHPSimulator sim(largeNet);
+      pcm::MEHPLinearSolverConfig cfg;
+      cfg.solver = pcm::SLESolver::METAL_CG;
+      cfg.residualReduction = 1e-6;
+      sim.run(cfg);
+      return sim.getEnergy();
+    };
+  }
+#endif
+
+  // Medium network benchmarks for NonGaussian NEWTON_CG vs LD_MMA and
+  // sliding SlipLinkRelaxationMethod comparisons
+  const std::string medFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
+                              "/structure/network_100_a_46.structure.out";
+  REQUIRE(std::filesystem::exists(medFile));
+  pe::UniverseSequence medSeq;
+  medSeq.initializeFromDataSequence({ { medFile } });
+  const pe::Universe medUniverse = medSeq.atIndex(0);
+  const pcm::MEHPNetwork medNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      medUniverse,
+      50,
+      2.5,
+      0.0,
+      20,
+      2.0,
+      "med_bench_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  const auto fjcEval =
+    std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.0, 1.0);
+
+  BENCHMARK("Nonlinear FJC: LD_MMA")
+  {
+    pcm::MEHPSimulator sim(medNet, fjcEval);
+    pcm::MEHPNonlinearSolverConfig cfg;
+    cfg.method = pcm::NonlinearSolverMethod::NLOPT;
+    cfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+    cfg.xtol = 1e-8;
+    cfg.ftol = 1e-8;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Nonlinear FJC: NEWTON_CG")
+  {
+    pcm::MEHPSimulator sim(medNet, fjcEval);
+    pcm::MEHPNonlinearSolverConfig cfg;
+    cfg.method = pcm::NonlinearSolverMethod::NEWTON_CG;
+    cfg.xtol = 1e-8;
+    cfg.ftol = 1e-8;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Sliding Slip-Link: GAUSS_SEIDEL")
+  {
+    pcm::MEHPSimulator sim(medNet);
+    pcm::MEHPSlipLinkSolverConfig cfg;
+    cfg.slipMode = pcm::SlipMode::SLIDING;
+    cfg.method = pcm::SlipLinkRelaxationMethod::GAUSS_SEIDEL;
+    cfg.xtol = 1e-5;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Sliding Slip-Link: ANDERSON_ACCELERATED")
+  {
+    pcm::MEHPSimulator sim(medNet);
+    pcm::MEHPSlipLinkSolverConfig cfg;
+    cfg.slipMode = pcm::SlipMode::SLIDING;
+    cfg.method = pcm::SlipLinkRelaxationMethod::ANDERSON_ACCELERATED;
+    cfg.xtol = 1e-5;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+
+  BENCHMARK("Sliding Slip-Link: ALTERNATING_AMG")
+  {
+    pcm::MEHPSimulator sim(medNet);
+    pcm::MEHPSlipLinkSolverConfig cfg;
+    cfg.slipMode = pcm::SlipMode::SLIDING;
+    cfg.method = pcm::SlipLinkRelaxationMethod::ALTERNATING_AMG;
+    cfg.xtol = 1e-5;
+    sim.run(cfg);
+    return sim.getEnergy();
+  };
+}

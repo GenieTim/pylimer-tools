@@ -1,8 +1,11 @@
 #include "MEHPSlipLinkRelaxationSolver.h"
+#include "../utils/AMGSolver.h"
 #include "../utils/utilityMacros.h"
+#include <Eigen/Cholesky>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <deque>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,6 +16,208 @@ namespace {
 
   constexpr size_t kDefaultSimplificationFrequency = 10;
   constexpr int kMaxInnerIterations = 50;
+  constexpr size_t kAndersonWindowSize = 6;
+
+  void zeroZComponentsIf2D(Eigen::VectorXd& vec,
+                           const size_t nrOfLinks,
+                           const bool is2D)
+  {
+    if (!is2D || nrOfLinks == 0) {
+      return;
+    }
+    vec.reshaped(3, static_cast<Eigen::Index>(nrOfLinks)).row(2).setZero();
+  }
+
+  struct AndersonAccelerationState
+  {
+    bool hasPrev = false;
+    Eigen::VectorXd uPrev;
+    Eigen::VectorXd fPrev;
+    std::deque<Eigen::VectorXd> deltaU;
+    std::deque<Eigen::VectorXd> deltaF;
+
+    void reset()
+    {
+      hasPrev = false;
+      uPrev.resize(0);
+      fPrev.resize(0);
+      deltaU.clear();
+      deltaF.clear();
+    }
+  };
+
+  void equilibrateSpringPartitionsAtDisplacements(
+    MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const double oneOverSpringPartitionUpperLimit,
+    const bool is2D,
+    const int maxSweeps)
+  {
+    if (net.nrOfSprings == 0 || net.nrOfLinks <= net.nrOfNodes) {
+      return;
+    }
+    Eigen::VectorXd prevPartitions;
+    for (int sweep = 0; sweep < maxSweeps; ++sweep) {
+      prevPartitions = net.springPartitions;
+      for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
+        if (!net.linkIsEntanglement[static_cast<Eigen::Index>(linkIdx)]) {
+          continue;
+        }
+        (void)net.updateSpringPartitionAtLink(
+          linkIdx, u, oneOverSpringPartitionUpperLimit, is2D);
+      }
+      const double maxDelta =
+        (net.springPartitions - prevPartitions).cwiseAbs().maxCoeff();
+      if (maxDelta <= 1e-13) {
+        break;
+      }
+    }
+  }
+
+  bool computeAndersonCandidate(AndersonAccelerationState& aaState,
+                                const Eigen::VectorXd& u,
+                                const Eigen::VectorXd& gOut,
+                                const size_t nrOfLinks,
+                                const bool is2D,
+                                Eigen::VectorXd& outFCurr,
+                                Eigen::VectorXd& outCandidate)
+  {
+    outFCurr = gOut - u;
+    zeroZComponentsIf2D(outFCurr, nrOfLinks, is2D);
+
+    if (aaState.hasPrev && aaState.uPrev.size() == u.size() &&
+        aaState.fPrev.size() == outFCurr.size()) {
+      aaState.deltaU.push_back(u - aaState.uPrev);
+      aaState.deltaF.push_back(outFCurr - aaState.fPrev);
+      if (aaState.deltaU.size() > kAndersonWindowSize) {
+        aaState.deltaU.pop_front();
+        aaState.deltaF.pop_front();
+      }
+    }
+
+    const size_t mK = aaState.deltaF.size();
+    outCandidate = gOut;
+    if (mK == 0) {
+      return false;
+    }
+
+    const Eigen::Index mIdx = static_cast<Eigen::Index>(mK);
+    Eigen::MatrixXd gram = Eigen::MatrixXd::Zero(mIdx, mIdx);
+    Eigen::VectorXd rhsVec = Eigen::VectorXd::Zero(mIdx);
+    for (size_t i = 0; i < mK; ++i) {
+      const Eigen::Index ii = static_cast<Eigen::Index>(i);
+      rhsVec(ii) = aaState.deltaF[i].dot(outFCurr);
+      for (size_t j = i; j < mK; ++j) {
+        const Eigen::Index jj = static_cast<Eigen::Index>(j);
+        const double dotVal = aaState.deltaF[i].dot(aaState.deltaF[j]);
+        gram(ii, jj) = dotVal;
+        gram(jj, ii) = dotVal;
+      }
+    }
+    const double maxDiag =
+      (mIdx > 0) ? std::max(1e-30, gram.diagonal().maxCoeff()) : 1.0;
+    gram.diagonal().array() += 1e-10 * maxDiag;
+
+    const Eigen::LDLT<Eigen::MatrixXd> ldlt(gram);
+    if (ldlt.info() == Eigen::Success) {
+      const Eigen::VectorXd gamma = ldlt.solve(rhsVec);
+      if (gamma.allFinite() && gamma.cwiseAbs().maxCoeff() <= 100.0) {
+        Eigen::VectorXd uCand = gOut;
+        for (size_t i = 0; i < mK; ++i) {
+          const double gCoeff = gamma(static_cast<Eigen::Index>(i));
+          uCand.noalias() -= gCoeff * (aaState.deltaU[i] + aaState.deltaF[i]);
+        }
+        zeroZComponentsIf2D(uCand, nrOfLinks, is2D);
+        if (uCand.allFinite()) {
+          outCandidate = std::move(uCand);
+          return true;
+        }
+      }
+    }
+    aaState.reset();
+    return false;
+  }
+
+  void assembleClampedLaplacianSystem(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const double kappa,
+    const bool is2D,
+    const double oneOverSpringPartitionUpperLimit,
+    Eigen::SparseMatrix<double>& outL,
+    Eigen::MatrixXd& outB)
+  {
+    const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
+    const int numCols = is2D ? 2 : 3;
+
+    std::vector<Eigen::Triplet<double>> triplets;
+    triplets.reserve(net.nrOfLinks + net.nrOfSprings * 2);
+    std::vector<double> diag(net.nrOfLinks, 0.0);
+    outB = Eigen::MatrixXd::Zero(nLinks, numCols);
+
+    for (size_t s = 0; s < net.nrOfSprings; ++s) {
+      const Eigen::Index sE = static_cast<Eigen::Index>(s);
+      const int idxAInt = net.springIndexA[sE];
+      const int idxBInt = net.springIndexB[sE];
+      if (idxAInt < 0 || idxBInt < 0 || idxAInt == idxBInt) {
+        continue;
+      }
+
+      const Eigen::Index idxA = static_cast<Eigen::Index>(idxAInt);
+      const Eigen::Index idxB = static_cast<Eigen::Index>(idxBInt);
+
+      const int strandIdxInt = net.strandIndexOfSpring[sE];
+      const bool isPartial =
+        (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
+         net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
+           1);
+      const double strandN =
+        (strandIdxInt >= 0)
+          ? net.strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
+          : net.springContourLength[sE];
+      const double invContour =
+        MEHPNetwork::computeClampedInverseSpringContourLength(
+          isPartial,
+          net.springContourLength[sE],
+          strandN,
+          oneOverSpringPartitionUpperLimit);
+      const double w = kappa * invContour;
+
+      triplets.emplace_back(idxAInt, idxBInt, -w);
+      triplets.emplace_back(idxBInt, idxAInt, -w);
+      diag[static_cast<size_t>(idxA)] += w;
+      diag[static_cast<size_t>(idxB)] += w;
+
+      Eigen::Vector3d offset = net.springBoxOffset.segment<3>(3 * sE);
+      if (net.assumeBoxLargeEnough) {
+        const Eigen::Index a3 = 3 * idxA;
+        const Eigen::Index b3 = 3 * idxB;
+        const Eigen::Vector3d rawDiff =
+          (net.coordinates.segment<3>(b3) + u.segment<3>(b3)) -
+          (net.coordinates.segment<3>(a3) + u.segment<3>(a3));
+        Eigen::Vector3d springVec = rawDiff + offset;
+        net.box.handlePBC(springVec);
+        offset = springVec - rawDiff;
+      }
+
+      for (int c = 0; c < numCols; ++c) {
+        outB(idxA, c) += w * offset[c];
+        outB(idxB, c) -= w * offset[c];
+      }
+    }
+
+    for (size_t i = 0; i < net.nrOfLinks; ++i) {
+      triplets.emplace_back(static_cast<int>(i), static_cast<int>(i), diag[i]);
+    }
+
+    outL.resize(nLinks, nLinks);
+    if (triplets.empty()) {
+      outL.setZero();
+    } else {
+      outL.setFromTriplets(triplets.begin(), triplets.end());
+      outL.makeCompressed();
+    }
+  }
 
   [[nodiscard]] bool isMcLinkSwappingMode(const LinkSwappingMode mode)
   {
@@ -110,6 +315,103 @@ namespace {
     }
 
     return forcesScratch.norm();
+  }
+
+  /**
+   * @brief Compute an Anderson-accelerated iterate from fixed-point output
+   * gOut, optionally re-equilibrating sliding partitions, and fall back to gOut
+   * if the residual grows beyond the safeguard threshold.
+   */
+  void applyAndersonStepWithSafeguard(
+    MEHPNetwork& net,
+    AndersonAccelerationState& aaState,
+    Eigen::VectorXd& u,
+    const Eigen::VectorXd& gOut,
+    const double kappa,
+    const bool is2D,
+    const bool useSlidingPass,
+    const double oneOverSpringPartitionUpperLimit,
+    const int partitionEquilibrationSweeps,
+    const double currentResidual,
+    const double referenceResidual,
+    const size_t iterationsDone,
+    Eigen::VectorXd& forcesScratch,
+    double& outNextResidual)
+  {
+    Eigen::VectorXd fCurr;
+    Eigen::VectorXd nextU;
+    const bool usedAaCandidate = computeAndersonCandidate(
+      aaState, u, gOut, net.nrOfLinks, is2D, fCurr, nextU);
+
+    double nextRes = 0.0;
+    if (usedAaCandidate && useSlidingPass) {
+      Eigen::VectorXd basePartitions = net.springPartitions;
+      Eigen::VectorXd baseContour = net.springContourLength;
+      equilibrateSpringPartitionsAtDisplacements(
+        net,
+        nextU,
+        oneOverSpringPartitionUpperLimit,
+        is2D,
+        partitionEquilibrationSweeps);
+      nextRes =
+        computeDisplacementResidualNorm(net,
+                                        nextU,
+                                        kappa,
+                                        is2D,
+                                        oneOverSpringPartitionUpperLimit,
+                                        forcesScratch);
+      const double safeguardLimit =
+        5.0 * std::max(currentResidual, referenceResidual * 1e-12);
+      if (!std::isfinite(nextRes) || nextRes > safeguardLimit) {
+        net.springPartitions = std::move(basePartitions);
+        net.springContourLength = std::move(baseContour);
+        aaState.reset();
+        nextU = gOut;
+        nextRes =
+          computeDisplacementResidualNorm(net,
+                                          nextU,
+                                          kappa,
+                                          is2D,
+                                          oneOverSpringPartitionUpperLimit,
+                                          forcesScratch);
+      } else {
+        aaState.uPrev = u;
+        aaState.fPrev = fCurr;
+        aaState.hasPrev = true;
+      }
+    } else {
+      nextRes =
+        computeDisplacementResidualNorm(net,
+                                        nextU,
+                                        kappa,
+                                        is2D,
+                                        oneOverSpringPartitionUpperLimit,
+                                        forcesScratch);
+      const double safeguardLimit =
+        5.0 * std::max(currentResidual, referenceResidual * 1e-12);
+      if (usedAaCandidate &&
+          (!std::isfinite(nextRes) || nextRes > safeguardLimit)) {
+        aaState.reset();
+        nextU = gOut;
+        nextRes =
+          computeDisplacementResidualNorm(net,
+                                          nextU,
+                                          kappa,
+                                          is2D,
+                                          oneOverSpringPartitionUpperLimit,
+                                          forcesScratch);
+      } else {
+        aaState.uPrev = u;
+        aaState.fPrev = fCurr;
+        aaState.hasPrev = true;
+      }
+    }
+
+    RUNTIME_EXP_IFN(std::isfinite(nextRes),
+                    "Non-finite residual norm computed in iteration " +
+                      std::to_string(iterationsDone + 1) + ".");
+    u = std::move(nextU);
+    outNextResidual = nextRes;
   }
 
   /**
@@ -219,6 +521,15 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
   INVALIDARG_EXP_IFN(!std::isnan(this->config.springBreakingLength),
                      "springBreakingLength must not be NaN.");
 
+  switch (this->config.method) {
+    case SlipLinkRelaxationMethod::GAUSS_SEIDEL:
+    case SlipLinkRelaxationMethod::ANDERSON_ACCELERATED:
+    case SlipLinkRelaxationMethod::ALTERNATING_AMG:
+      break;
+    default:
+      throw std::invalid_argument("Unsupported SlipLinkRelaxationMethod.");
+  }
+
   const double kappa = forceEvaluator.getKappa();
   INVALIDARG_EXP_IFN(std::isfinite(kappa) && kappa >= 0.0,
                      "Force evaluator kappa must be finite and non-negative.");
@@ -281,6 +592,11 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
     buildSpringIndicesOfLinks(net, springIndicesOfLinks);
   }
 
+  AndersonAccelerationState aaState;
+  pylimer_tools::utils::AMGSolver amgSolver;
+  Eigen::VectorXd lastAmgContourLengths;
+  bool amgNeedsRebuild = true;
+
   if (this->config.maxNrOfSteps > 0) {
     do {
       const bool canSlipAndSwap =
@@ -312,6 +628,8 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
         if (totalSwapsInPass > 0 ||
             isMcLinkSwappingMode(this->config.linkSwappingMode)) {
           buildSpringIndicesOfLinks(net, springIndicesOfLinks);
+          aaState.reset();
+          amgNeedsRebuild = true;
         }
       }
 
@@ -319,27 +637,169 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
       const bool useSlidingPass =
         (this->config.slipMode == SlipMode::SLIDING) &&
         (net.nrOfLinks > net.nrOfNodes);
-      const double maxDistanceMoved =
-        useSlidingPass
-          ? performSlidingRelaxationPass(
-              net, u, this->config, springIndicesOfLinks, is2D)
-          : net.displaceToMeanPosition(
-              u, is2D, this->config.oneOverSpringPartitionUpperLimit);
 
-      RUNTIME_EXP_IFN(std::isfinite(maxDistanceMoved),
-                      "Non-finite displacement computed in iteration " +
-                        std::to_string(iterationsDone + 1) + ".");
+      if (this->config.method == SlipLinkRelaxationMethod::GAUSS_SEIDEL) {
+        const double maxDistanceMoved =
+          useSlidingPass
+            ? performSlidingRelaxationPass(
+                net, u, this->config, springIndicesOfLinks, is2D)
+            : net.displaceToMeanPosition(
+                u, is2D, this->config.oneOverSpringPartitionUpperLimit);
 
-      currentResidual = computeDisplacementResidualNorm(
-        net,
-        u,
-        kappa,
-        is2D,
-        this->config.oneOverSpringPartitionUpperLimit,
-        forcesScratch);
-      RUNTIME_EXP_IFN(std::isfinite(currentResidual),
-                      "Non-finite residual norm computed in iteration " +
-                        std::to_string(iterationsDone + 1) + ".");
+        RUNTIME_EXP_IFN(std::isfinite(maxDistanceMoved),
+                        "Non-finite displacement computed in iteration " +
+                          std::to_string(iterationsDone + 1) + ".");
+
+        currentResidual = computeDisplacementResidualNorm(
+          net,
+          u,
+          kappa,
+          is2D,
+          this->config.oneOverSpringPartitionUpperLimit,
+          forcesScratch);
+        RUNTIME_EXP_IFN(std::isfinite(currentResidual),
+                        "Non-finite residual norm computed in iteration " +
+                          std::to_string(iterationsDone + 1) + ".");
+      } else if (this->config.method ==
+                 SlipLinkRelaxationMethod::ANDERSON_ACCELERATED) {
+        Eigen::VectorXd gOut = u;
+        const double maxDistanceMoved =
+          useSlidingPass
+            ? performSlidingRelaxationPass(
+                net, gOut, this->config, springIndicesOfLinks, is2D)
+            : net.displaceToMeanPosition(
+                gOut, is2D, this->config.oneOverSpringPartitionUpperLimit);
+
+        RUNTIME_EXP_IFN(std::isfinite(maxDistanceMoved),
+                        "Non-finite displacement computed in iteration " +
+                          std::to_string(iterationsDone + 1) + ".");
+        zeroZComponentsIf2D(gOut, net.nrOfLinks, is2D);
+
+        applyAndersonStepWithSafeguard(
+          net,
+          aaState,
+          u,
+          gOut,
+          kappa,
+          is2D,
+          useSlidingPass,
+          this->config.oneOverSpringPartitionUpperLimit,
+          /*partitionEquilibrationSweeps=*/5,
+          currentResidual,
+          referenceResidual,
+          iterationsDone,
+          forcesScratch,
+          currentResidual);
+      } else {
+        // SlipLinkRelaxationMethod::ALTERNATING_AMG
+        const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
+        const int numCols = is2D ? 2 : 3;
+
+        double maxContourRelChange = 0.0;
+        const bool contourSizeChanged =
+          (lastAmgContourLengths.size() != net.springContourLength.size());
+        if (!contourSizeChanged && lastAmgContourLengths.size() > 0) {
+          for (Eigen::Index s = 0; s < net.springContourLength.size(); ++s) {
+            const double curLen = net.springContourLength[s];
+            const double oldLen = lastAmgContourLengths[s];
+            const double denom = std::max({ curLen, oldLen, 1e-15 });
+            maxContourRelChange =
+              std::max(maxContourRelChange, std::abs(curLen - oldLen) / denom);
+          }
+        }
+        const double contourRebuildTol = 1e-12;
+        const bool shouldRecomputeAmg =
+          amgNeedsRebuild || !amgSolver.isComputed() || contourSizeChanged ||
+          (maxContourRelChange > contourRebuildTol);
+
+        Eigen::SparseMatrix<double> laplacian;
+        Eigen::MatrixXd rhsB;
+        assembleClampedLaplacianSystem(
+          net,
+          u,
+          kappa,
+          is2D,
+          this->config.oneOverSpringPartitionUpperLimit,
+          laplacian,
+          rhsB);
+
+        Eigen::VectorXd gOut = u;
+        if (rhsB.isZero(1e-15)) {
+          gOut = -net.coordinates;
+          zeroZComponentsIf2D(gOut, net.nrOfLinks, is2D);
+        } else {
+          if (shouldRecomputeAmg) {
+            amgSolver.compute(laplacian);
+            lastAmgContourLengths = net.springContourLength;
+            amgNeedsRebuild = false;
+          }
+
+          Eigen::MatrixXd xCoords(nLinks, numCols);
+          for (Eigen::Index i = 0; i < nLinks; ++i) {
+            for (int c = 0; c < numCols; ++c) {
+              xCoords(i, c) = net.coordinates[3 * i + c] + u[3 * i + c];
+            }
+          }
+
+          double amgTol = 1e-8;
+          if (!useSlidingPass) {
+            amgTol = std::clamp(
+              std::max(this->config.xtol * 0.05, 1e-14), 1e-14, 1e-9);
+          } else {
+            amgTol = std::clamp(
+              std::max(this->config.xtol * 0.01, 1e-14), 1e-14, 1e-10);
+          }
+
+          int amgIters = 0;
+          amgSolver.solve(rhsB,
+                          xCoords,
+                          amgTol,
+                          /*maxIters=*/500,
+                          amgIters,
+                          /*projectPerComponentZeroModes=*/true);
+
+          for (Eigen::Index i = 0; i < nLinks; ++i) {
+            for (int c = 0; c < numCols; ++c) {
+              gOut[3 * i + c] = xCoords(i, c) - net.coordinates[3 * i + c];
+            }
+            if (is2D) {
+              gOut[3 * i + 2] = 0.0;
+            }
+          }
+        }
+
+        if (useSlidingPass) {
+          equilibrateSpringPartitionsAtDisplacements(
+            net, gOut, this->config.oneOverSpringPartitionUpperLimit, is2D, 8);
+          applyAndersonStepWithSafeguard(
+            net,
+            aaState,
+            u,
+            gOut,
+            kappa,
+            is2D,
+            /*useSlidingPass=*/true,
+            this->config.oneOverSpringPartitionUpperLimit,
+            /*partitionEquilibrationSweeps=*/8,
+            currentResidual,
+            referenceResidual,
+            iterationsDone,
+            forcesScratch,
+            currentResidual);
+        } else {
+          u = std::move(gOut);
+          currentResidual = computeDisplacementResidualNorm(
+            net,
+            u,
+            kappa,
+            is2D,
+            this->config.oneOverSpringPartitionUpperLimit,
+            forcesScratch);
+          RUNTIME_EXP_IFN(std::isfinite(currentResidual),
+                          "Non-finite residual norm computed in iteration " +
+                            std::to_string(iterationsDone + 1) + ".");
+        }
+      }
 
       iterationsDone += 1;
 
@@ -354,6 +814,8 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
                                              is2D,
                                              this->config.springBreakingLength);
         if (nChanges > 0) {
+          aaState.reset();
+          amgNeedsRebuild = true;
           currentResidual = computeDisplacementResidualNorm(
             net,
             u,
