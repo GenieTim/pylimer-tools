@@ -134,7 +134,7 @@ unperturbed end-to-end distance scales as $R_0 = \sqrt{N \langle b^2 \rangle}$
 (reaching $\sim 21\,\text{nm}$ at $N = 400$) and the cross-link
 density drops as $1/N$, small boxes ($L \lesssim R_0$) overestimate
 $G$ and exhibit large sample-to-sample variance. Normalizing by
-$L / R_0$ shows that a box size of $L \gtrsim 3\text{--}4\,R_0$
+$L / R_0$ shows that a box size of $L \gtrsim 3\text{–}4\,R_0$
 reduces the coefficient of variation (CV) below 2–5%.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 118-121 -->
@@ -186,7 +186,7 @@ we evaluate $n_{\text{samples}} = 24$ independent realizations at each box
 size. While the 95% confidence interval half-width decreases as
 $1/\sqrt{n_{\text{samples}}}$, averaging many small boxes ($L \le 20\,\text{nm}$)
 cannot eliminate systematic finite-size bias. Choosing $L \ge 56\,\text{nm}$
-($\sim 4\times 10^5$ beads) with $n_{\text{samples}} \approx 8\text{--}12$
+($\sim 4\times 10^5$ beads) with $n_{\text{samples}} \approx 8\text{–}12$
 independent realizations keeps both finite-size bias and statistical
 uncertainty below 1–2%.
 
@@ -195,7 +195,7 @@ uncertainty below 1–2%.
 plot_rve_sample_count_study(data)
 ```
 
-**Total running time of the script:** (0 minutes 1.953 seconds)
+**Total running time of the script:** (0 minutes 3.162 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 

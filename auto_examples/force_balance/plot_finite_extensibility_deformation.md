@@ -206,8 +206,8 @@ per network, shaded 95% Student’s $t$ confidence intervals) reveal:
 - At larger strains, finite extensibility produces pronounced **strain stiffening**
   absent from Hookean springs.
 - Even at matched $\langle N \rangle \approx 25$, the **bimodal** network locks up
-  and stiffens at lower stretch ($\lambda \approx 3.8\text{--}4.2$) than the
-  **unimodal** network ($\lambda \approx 4.8\text{--}5.2$) because the 72%
+  and stiffens at lower stretch ($\lambda \approx 3.8\text{–}4.2$) than the
+  **unimodal** network ($\lambda \approx 4.8\text{–}5.2$) because the 72%
   short-strand fraction ($N_{\text{short}} = 9$) forms a percolating stiff backbone.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 190-280 -->
@@ -422,7 +422,7 @@ numerical and physical limitations of the unregularized Padé evaluator:
    (`xtol=1e-12`, `ftol=1e-9`) achieves 10–100x lower force residuals than
    `LD_MMA` in fewer evaluations, whereas loose tolerances (`xtol=1e-5`,
    `ftol=1e-4`, `max_nr_of_steps=200`) terminate prematurely near lock-up and
-   overpredict stress at $\lambda = 4.5$ by $2.0\text{--}2.4\times$.
+   overpredict stress at $\lambda = 4.5$ by $2.0\text{–}2.4\times$.
 4. **Fixed contour partitions**: `NonlinearOptimizationSolver` requires
    `SlipMode.FIXED`; entanglement links cannot slide to relieve short-segment
    overstretching.
@@ -559,7 +559,7 @@ $x_c = 0.88$) eliminates the $x \to 1$ singularity in two physical ways:
   a peak near $x_c$, modeling sacrificial rupture of overstretched short strands.
 
 Both regularized evaluators converge cleanly (`ExitReason.F_TOLERANCE` across all
-6 seeds) all the way to $\lambda = 7.5$, well past the $\lambda \approx 4.75\text{--}6.5$
+6 seeds) all the way to $\lambda = 7.5$, well past the $\lambda \approx 4.75\text{–}6.5$
 regime where 100% of rigid Padé realizations exceed $x = 0.999$ and blow up.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 530-660 -->
@@ -695,7 +695,7 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.292 seconds)
+**Total running time of the script:** (0 minutes 2.252 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 

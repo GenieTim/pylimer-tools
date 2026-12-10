@@ -4,8 +4,8 @@ Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG
 ====================================================================================
 
 Real polymer elastomers span more than an order of magnitude in entanglement
-plateau modulus (:math:`G_e = 0.25\text{--}4.38\,\text{MPa}`) and entanglement
-molar mass (:math:`M_e = \rho R T / G_e \approx 480\text{--}13{,}300\,\text{g/mol}`).
+plateau modulus (:math:`G_e = 0.25\text{–}4.38\,\text{MPa}`) and entanglement
+molar mass (:math:`M_e = \rho R T / G_e \approx 480\text{–}13{,}300\,\text{g/mol}`).
 Using the Everaers et al. polymer property database bundled in
 :mod:`pylimer_tools.io.bead_spring_parameter_provider` together with
 :class:`~pylimer_tools_cpp.MCUniverseGenerator` and
@@ -34,10 +34,10 @@ example investigates two fundamental questions for predictive network modeling:
    :attr:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN`, and
    :attr:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ`
    (in LJ :math:`\sigma` reduced units) — from ultra-short strands
-   (:math:`M_c = 1.5\,M_k`, :math:`N_{\text{beads}} = 2\text{--}3`) up to long
+   (:math:`M_c = 1.5\,M_k`, :math:`N_{\text{beads}} = 2\text{–}3`) up to long
    Gaussian strands (:math:`M_c = 40\,M_k`). This verifies unit-converted modulus
    invariance in the long-strand limit and exposes the coarse-graining breakdown
-   limit when :math:`N_{\text{beads}} \lesssim 3\text{--}5`.
+   limit when :math:`N_{\text{beads}} \lesssim 3\text{–}5`.
 """
 
 from pathlib import Path
@@ -209,8 +209,8 @@ conversion = float(data["conversion"])
 # In physical units (left panel), the five chemistries span more than two
 # orders of magnitude in strand molar mass :math:`M_c` and shear modulus
 # :math:`G` because of their vastly different entanglement densities
-# (:math:`G_e = 0.25\text{--}4.38\,\text{MPa}`) and temperatures
-# (:math:`298\text{--}413\,\text{K}`).
+# (:math:`G_e = 0.25\text{–}4.38\,\text{MPa}`) and temperatures
+# (:math:`298\text{–}413\,\text{K}`).
 #
 # When rescaled by each polymer's entanglement scale (:math:`G / G_e` vs.
 # :math:`M_c / M_e`, right panel), all five chemistries collapse onto a single
@@ -356,7 +356,7 @@ plt.show()
 # - **KUHN**: :math:`M_w = M_k`, freely jointed Kuhn segments
 #   (:math:`\langle b \rangle = \sqrt{\langle b^2 \rangle} = l_K`), distance unit
 #   :math:`1\,\text{nm}`.
-# - **KG_LJ**: Kremer--Grest bead mass :math:`M_w = M_b \approx 0.47\text{--}0.52\,M_k`
+# - **KG_LJ**: Kremer--Grest bead mass :math:`M_w = M_b \approx 0.47\text{–}0.52\,M_k`
 #   (roughly :math:`2\times` finer bead resolution), distance unit LJ :math:`\sigma`
 #   (:math:`0.41\,\text{nm}` for ``cis-PBd``, :math:`0.62\,\text{nm}` for ``PDMS*``).
 #

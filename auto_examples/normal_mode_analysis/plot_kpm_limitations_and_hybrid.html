@@ -659,13 +659,13 @@ pass <code class="docutils literal notranslate"><span class="pre">--recompute</s
 <span class="math notranslate nohighlight">\(p_c = 1/\sqrt{r(f - 1)} \approx 0.577\)</span> (<span class="bibtex-citation" id="id4">Macosko and Miller [<a class="reference internal" href="../../acknowledgements.html#id5" title="Christopher W. Macosko and Douglas R. Miller. A New Derivation of Average Molecular Weights of Nonlinear Polymers. Macromolecules, 9(2):199–206, March 1976. doi:10.1021/ma60050a003.">MM76a</a>]</span>;
 here <span class="math notranslate nohighlight">\(p = 0.65\)</span>, <span class="math notranslate nohighlight">\(f = 4\)</span>, <span class="math notranslate nohighlight">\(r = 1.0\)</span>, <span class="math notranslate nohighlight">\(N = 50\)</span>),
 the network contains many finite soluble clusters (zero modes) alongside soft
-spanning structures with eigenvalues down to <span class="math notranslate nohighlight">\(\lambda \sim 10^{-6}\text{--}10^{-4}\)</span>.</p>
+spanning structures with eigenvalues down to <span class="math notranslate nohighlight">\(\lambda \sim 10^{-6}\text{–}10^{-4}\)</span>.</p>
 <p>Across <span class="math notranslate nohighlight">\(\omega\tau_0 \in [10^{-5}, 10^{-3}]\)</span>, KPM (even at <span class="math notranslate nohighlight">\(M = 4096\)</span>)
 underpredicts <span class="math notranslate nohighlight">\(G'(\omega)\)</span> by up to two orders of magnitude (<span class="math notranslate nohighlight">\(\sim 99\%\)</span>
-relative error) and mispredicts <span class="math notranslate nohighlight">\(G''(\omega)\)</span> by <span class="math notranslate nohighlight">\(\sim 65\text{--}85\%\)</span>.
+relative error) and mispredicts <span class="math notranslate nohighlight">\(G''(\omega)\)</span> by <span class="math notranslate nohighlight">\(\sim 65\text{–}85\%\)</span>.
 Pure SLQ (<span class="math notranslate nohighlight">\(200\)</span> Lanczos steps) also struggles to resolve clustered modes near
-zero (<span class="math notranslate nohighlight">\(\sim 85\text{--}95\%\)</span> error at <span class="math notranslate nohighlight">\(\omega\tau_0 = 10^{-5}\)</span>).
-Deflating just <span class="math notranslate nohighlight">\(50\text{--}100\)</span> exact low modes via
+zero (<span class="math notranslate nohighlight">\(\sim 85\text{–}95\%\)</span> error at <span class="math notranslate nohighlight">\(\omega\tau_0 = 10^{-5}\)</span>).
+Deflating just <span class="math notranslate nohighlight">\(50\text{–}100\)</span> exact low modes via
 <a class="reference internal" href="../../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a> restores <span class="math notranslate nohighlight">\(&lt; 1\%\)</span> accuracy across all
 six frequency decades.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">_print_regime_summary</span><span class="p">(</span><span class="w">
@@ -732,7 +732,7 @@ Hybrid (100 modes)   |    0.898 |             0.00 |                    0.00 |  
 log-spaced grid <span class="math notranslate nohighlight">\(\lambda \in [10^{-6}, 10^1]\)</span> directly reveals why KPM fails:</p>
 <ul class="simple">
 <li><p><strong>Jackson kernel damping</strong> broadens the discrete zero-mode peak
-(<span class="math notranslate nohighlight">\(N_{\text{zero}} = \text{num\_soluble\_clusters}\)</span> at <span class="math notranslate nohighlight">\(\lambda = 0\)</span>)
+(<span class="math notranslate nohighlight">\(N_{\text{zero}} = \texttt{num_soluble_clusters}\)</span> at <span class="math notranslate nohighlight">\(\lambda = 0\)</span>)
 and the dense near-zero band over <span class="math notranslate nohighlight">\(\Delta\lambda \sim \pi \lambda_{\max} / M\)</span>.
 For <span class="math notranslate nohighlight">\(M = 256\)</span> (<span class="math notranslate nohighlight">\(\Delta\lambda \approx 0.08\)</span>), the smeared zero-mode
 plateau extends over nearly three decades in <span class="math notranslate nohighlight">\(\lambda\)</span>, while KPM’s internal
@@ -742,7 +742,7 @@ we compute the Inverse Participation Ratio
 <span class="math notranslate nohighlight">\(\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2\)</span>
 (effective participating beads <span class="math notranslate nohighlight">\(N_{\text{eff}} = 1/\text{IPR}_k\)</span>). The
 softest nonzero modes are strongly localized—residing predominantly on dangling
-brushes (<span class="math notranslate nohighlight">\(&gt; 85\text{--}99\%\)</span> weight on type-4 monofunctional beads) in the
+brushes (<span class="math notranslate nohighlight">\(&gt; 85\text{–}99\%\)</span> weight on type-4 monofunctional beads) in the
 dangling-brush network and on soluble/soft clusters near percolation.</p></li>
 </ul>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="k">def</span><span class="w"> </span><span class="nf">_plot_dos_and_localization</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">:</span> <a class="sphx-glr-backref-module-typing sphx-glr-backref-type-py-data reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="typing.Any"><span class="n">Any</span></a><span class="p">)</span> <span class="o">-</span><span class="o">&gt;</span> <span class="kc">None</span><span class="p">:</span><span class="w">
@@ -1082,7 +1082,7 @@ Sampled entanglements: 133.0 | PBC vs. compact NMA max |d_lambda| = 0.00e+00 | M
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 3.136 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 5.373 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/c2e0f6196d8c6a75dd193a14e91eaac1/plot_kpm_limitations_and_hybrid.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_kpm_limitations_and_hybrid.ipynb</span></code></a></p>

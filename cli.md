@@ -31,7 +31,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pom | pi50 | pdms | apams | peo | cispi | apma | pbd98 | pib | spp | ptfe | pi34 | pi20 | app | pi7 | app348 | pe413 | apoa | app463 | apva | p6n | app413 | pc | pe | ips | sbr | pet | aphma | pib413 | cispbd | pbd20 | ipp | apea | apmma | pi75 | aps
+  apva | pi20 | pib | pbd98 | pe | app348 | pbd20 | pi7 | pc | pdms | app413 | pib413 | pi75 | pet | apams | spp | app | pi50 | aps | p6n | pe413 | ptfe | ips | cispbd | apea | apmma | pom | aphma | ipp | sbr | apma | cispi | peo | apoa | app463 | pi34
 
 ### --parameter-type <parameter_type>
 
@@ -142,7 +142,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pom | pi50 | pdms | apams | peo | cispi | apma | pbd98 | pib | spp | ptfe | pi34 | pi20 | app | pi7 | app348 | pe413 | apoa | app463 | apva | p6n | app413 | pc | pe | ips | sbr | pet | aphma | pib413 | cispbd | pbd20 | ipp | apea | apmma | pi75 | aps
+  apva | pi20 | pib | pbd98 | pe | app348 | pbd20 | pi7 | pc | pdms | app413 | pib413 | pi75 | pet | apams | spp | app | pi50 | aps | p6n | pe413 | ptfe | ips | cispbd | apea | apmma | pom | aphma | ipp | sbr | apma | cispi | peo | apoa | app463 | pi34
 
 ### --parameter-type <parameter_type>
 

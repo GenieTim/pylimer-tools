@@ -411,7 +411,7 @@ of primary loops that carry zero load in the phantom limit.
 On active PBC-spanning strands, the binned ensemble mean
 :math:`\langle \gamma_s \rangle` tracks the phantom fluctuation-suppression
 line :math:`1 - w_s R_{AB}` closely
-(:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{--}0.99`),
+(:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{–}0.99`),
 confirming that :math:`w_s R_{AB}` governs **ensemble-averaged** load
 sharing. However, individual strands exhibit huge scatter driven by quenched
 PBC offsets :math:`\mathbf{o}_s`. Moreover, in the bimodal network:
@@ -861,7 +861,7 @@ on active PBC-spanning strands.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.170 seconds)
+   **Total running time of the script:** (0 minutes 2.003 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_resistance_vs_mehp_stress.py:

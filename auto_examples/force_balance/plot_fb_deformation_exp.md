@@ -151,8 +151,8 @@ plt.show()
 ```
 
 ```none
-Final residual (should be close to 0): 0.0003259886433758519
-Shear Modulus from Equilibrium [MPa]:  0.26339887399727135
+Final residual (should be close to 0): 0.0002609384303496971
+Shear Modulus from Equilibrium [MPa]:  0.3137829505079023
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 142-145 -->
@@ -161,7 +161,7 @@ Rather than using the nominal stress, you can also use the
 stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.162 seconds)
+**Total running time of the script:** (0 minutes 0.273 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>
 

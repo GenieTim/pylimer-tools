@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:01.530** total execution time for 13 files **from auto_examples/readers_writers**:
+**00:02.475** total execution time for 13 files **from auto_examples/readers_writers**:
 
 .. container::
 
@@ -33,41 +33,41 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_memory_efficient_dump_file_reading.py` (``plot_memory_efficient_dump_file_reading.py``)
-     - 00:00.420
+     - 00:00.759
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_unit_conversion.py` (``plot_unit_conversion.py``)
-     - 00:00.280
+     - 00:00.476
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_reader.py` (``plot_data_file_reader.py``)
-     - 00:00.145
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_trajectory_to_frame.py` (``plot_convert_trajectory_to_frame.py``)
-     - 00:00.100
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_for_bond_swapping.py` (``plot_convert_for_bond_swapping.py``)
-     - 00:00.098
+     - 00:00.198
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_writer.py` (``plot_data_file_writer.py``)
-     - 00:00.097
+     - 00:00.151
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_trajectory_to_frame.py` (``plot_convert_trajectory_to_frame.py``)
+     - 00:00.144
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_for_bond_swapping.py` (``plot_convert_for_bond_swapping.py``)
+     - 00:00.135
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_correlated_averages_reader.py` (``plot_correlated_averages_reader.py``)
-     - 00:00.075
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_time_averaged_data_reader.py` (``plot_time_averaged_data_reader.py``)
-     - 00:00.072
+     - 00:00.117
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_log_thermo_file_reader.py` (``plot_log_thermo_file_reader.py``)
-     - 00:00.071
+     - 00:00.115
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_time_averaged_data_reader.py` (``plot_time_averaged_data_reader.py``)
+     - 00:00.114
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_dump_file_reader.py` (``plot_dump_file_reader.py``)
-     - 00:00.059
+     - 00:00.096
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_histogram_reader.py` (``plot_histogram_reader.py``)
-     - 00:00.044
+     - 00:00.070
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_pylimer_tools_output_reader.py` (``plot_pylimer_tools_output_reader.py``)
-     - 00:00.036
+     - 00:00.054
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_performance_caching.py` (``plot_performance_caching.py``)
-     - 00:00.033
+     - 00:00.044
      - 0.0

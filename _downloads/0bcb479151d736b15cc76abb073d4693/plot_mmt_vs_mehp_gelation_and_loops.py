@@ -358,7 +358,7 @@ plt.show()
 #   :math:`5\times` volume suppresses intermolecular encounters while keeping
 #   intramolecular end-to-end proximity intact. Primary loops surge to ~11% per
 #   strand, wasting crosslink functionality, shifting the effective gel point
-#   upward to :math:`p_c^{\text{eff}} \approx 0.72\text{--}0.75 > p_c^{\text{MMT}}`,
+#   upward to :math:`p_c^{\text{eff}} \approx 0.72\text{–}0.75 > p_c^{\text{MMT}}`,
 #   and severely depressing the concentration-normalized phantom modulus
 #   :math:`G_{\text{ph}} \cdot (V / V_{\text{melt}})` (:cite:t:`gusev_molecular_2019`).
 

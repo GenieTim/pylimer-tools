@@ -243,7 +243,7 @@ $p \in [0.74, 0.97]$:
 
 - **Left**: Signed Gauss linking removes unlinked pokes (reducing raw
   unsigned hits), and strand-pair deduplication under a GF(2) minimum cycle
-  basis brings the density directly into the $10^{-2}\text{--}10^{-1}\,\text{nm}^{-3}$
+  basis brings the density directly into the $10^{-2}\text{–}10^{-1}\,\text{nm}^{-3}$
   regime alongside PDMS $\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}$
   and Langley-trapped $\rho_{\text{ent}} T_e(p)$.
 - **Right**: Retaining redundant non-basis cycles (`MINIMAL_PER_STRAND`)
@@ -379,7 +379,7 @@ bead-pair distance $d_{\min}$ is $\sim 0.3\,\mathrm{nm}$ (well
 below $d_c \approx 2.59\,\mathrm{nm}$), so nearly all topological
 loop crossings are already physically localized contacts. In this
 non-excluded-volume Gaussian melt, the detected loop-catenation density
-spans $0.036\text{--}0.081\,\mathrm{nm}^{-3}$—straddling
+spans $0.036\text{–}0.081\,\mathrm{nm}^{-3}$—straddling
 $\rho_{\text{ent, PDMS}} \approx 0.0608\,\mathrm{nm}^{-3}$.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 351-417 -->
@@ -518,7 +518,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.398 seconds)
+**Total running time of the script:** (0 minutes 1.995 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 

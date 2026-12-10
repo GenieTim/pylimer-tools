@@ -357,7 +357,7 @@ plt.show()
 On active PBC-spanning strands, the binned ensemble mean
 $\langle \gamma_s \rangle$ tracks the phantom fluctuation-suppression
 line $1 - w_s R_{AB}$ closely
-($\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{--}0.99$),
+($\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{–}0.99$),
 confirming that $w_s R_{AB}$ governs **ensemble-averaged** load
 sharing. However, individual strands exhibit huge scatter driven by quenched
 PBC offsets $\mathbf{o}_s$. Moreover, in the bimodal network:
@@ -760,7 +760,7 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
 ```
 
-**Total running time of the script:** (0 minutes 1.170 seconds)
+**Total running time of the script:** (0 minutes 2.003 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 

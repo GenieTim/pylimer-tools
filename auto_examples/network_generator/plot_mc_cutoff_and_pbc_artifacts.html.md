@@ -26,7 +26,7 @@ exactness for speed or implementation simplicity:
    (Gusev and Schwarz [[GS19](../../acknowledgements.html.md#id20)], Bernhard *et al.* [[BSG25](../../acknowledgements.html.md#id25)]).
    Configuring a neighbour-list cutoff via
    [`use_zscore_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance)
-   ($r_{\max} = z \sqrt{N_{\text{bonds}} \, \text{in\_sqrt\_multiplier}}$) or
+   ($r_{\max} = z \sqrt{N_{\text{bonds}} \, \texttt{in_sqrt_multiplier}}$) or
    [`use_linear_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance)
    ($r_{\max} = m \, N_{\text{bonds}}$) accelerates linking substantially,
    but an overly aggressive cutoff truncates the Gaussian end-to-end tail,
@@ -49,7 +49,7 @@ Using realistic PDMS Gaussian bead-spring parameters
 ([`GAUSSIAN`](../../pylimer_tools.io.html.md#id0),
 Gusev and Schwarz [[GS22](../../acknowledgements.html.md#id21)]), we quantify both failure modes and establish
 safe operating thresholds ($z \gtrsim 3.0$ with
-`in_sqrt_multiplier=<b^2>`, and $L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{--}3.0$
+`in_sqrt_multiplier=<b^2>`, and $L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0$
 or `assume_box_large_enough=False`).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 47-146 -->
@@ -159,7 +159,7 @@ def _draw_periodic_segment(
 Before inspecting the full multi-seed ensemble, we demonstrate the two APIs on
 compact PDMS systems. Note that
 [`use_zscore_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance) computes
-$r_{\max} = z \sqrt{(N+1)\,\text{in\_sqrt\_multiplier}}$, so passing
+$r_{\max} = z \sqrt{(N+1)\,\texttt{in_sqrt_multiplier}}$, so passing
 `in_sqrt_multiplier=<b^2>` calibrates $z$ directly in units of the
 strand RMS end-to-end distance $R_{\text{rms}} = \sqrt{(N+1)b^2}$.
 
@@ -268,7 +268,7 @@ Loading cached example data from mc_cutoff_and_pbc_artifacts_cache.npz...
 ## Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 
 At $z \le 2.0$, the neighbour-list cutoff accelerates linking by
-$7\text{--}44\times$, but introduces severe structural bias:
+$7\text{–}44\times$, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 ($G_{\text{ph}}$) and entangled ($G_{\text{ent}}$) shear moduli
 drop dramatically. For $z \ge 3.0$, structural and elastic properties
@@ -976,7 +976,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
 ```
 
-**Total running time of the script:** (0 minutes 1.269 seconds)
+**Total running time of the script:** (0 minutes 2.194 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 

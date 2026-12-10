@@ -22,7 +22,6 @@ Key dependencies include:
 - **Eigen** (MPL-2.0) - Linear algebra library  
 - **Spectra** (MPL-2.0) - Eigenvalue computation
 - **cereal** (BSD-3-Clause) - Serialization library
-- **igraph** (GPL-2.0) - Graph analysis library
 - **NLopt** (LGPL-2.1/MIT) - Nonlinear optimization library
 - **Correlator** implementation by Jorge Ramírez (MIT license)
 

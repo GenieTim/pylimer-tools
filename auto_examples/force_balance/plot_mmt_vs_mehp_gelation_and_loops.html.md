@@ -386,7 +386,7 @@ $p \in [0.50, 0.95]$:
   $5\times$ volume suppresses intermolecular encounters while keeping
   intramolecular end-to-end proximity intact. Primary loops surge to ~11% per
   strand, wasting crosslink functionality, shifting the effective gel point
-  upward to $p_c^{\text{eff}} \approx 0.72\text{--}0.75 > p_c^{\text{MMT}}$,
+  upward to $p_c^{\text{eff}} \approx 0.72\text{–}0.75 > p_c^{\text{MMT}}$,
   and severely depressing the concentration-normalized phantom modulus
   $G_{\text{ph}} \cdot (V / V_{\text{melt}})$ (Gusev and Schwarz [[GS19](../../acknowledgements.html.md#id20)]).
 
@@ -656,7 +656,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 0.986 seconds)
+**Total running time of the script:** (0 minutes 1.685 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 

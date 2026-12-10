@@ -765,7 +765,7 @@ commute times <span class="math notranslate nohighlight">\(C_{ij} = 2 M R_{ij}\)
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_resistance_distance_analysis_002.png" srcset="../../_images/sphx_glr_plot_resistance_distance_analysis_002.png" alt="All-Pairs Effective Resistance $R_{ij}$, Moore-Penrose Pseudo-Inverse $L^+_{ij}$, Node Resistance Centrality" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Star polymer (N=21) matrix checks:
   ||L L+ L - L||_F           = 9.67e-15
-  ||L+ 1||_2                 = 5.67e-15
+  ||L+ 1||_2                 = 5.06e-15
   ||L_pinned X - I||_F       = 0.00e+00
   max |C - 2*M*R|            = 0.00e+00 (C(0,5) = 200.0 steps)
   max |tot_res - rowsum(R)|  = 0.00e+00
@@ -1069,19 +1069,19 @@ solves.</p>
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_resistance_distance_analysis_003.png" srcset="../../_images/sphx_glr_plot_resistance_distance_analysis_003.png" alt="Parallel Network Pathways Lower Resistance Below $d_{\mathrm{graph}}$, Crosslinker Resistance Distribution & Solver Speedup" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 38.69 ms
-  Batched multi-RHS: 31.34 ms (speedup: 1.23x)
+  Individual solves: 56.87 ms
+  Batched multi-RHS: 44.84 ms (speedup: 1.27x)
   Max difference:    0.00e+00
 
 All-pairs &amp; Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   103.01 ms
-  All-pairs chunk_size=1:         0.52 ms
-  All-pairs chunk_size=128:       0.60 ms (vs loop: 172.0x, vs chunk=1: 0.87x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    11.37 ms
-  Kirchhoff fast (chunked):       0.51 ms (speedup: 22.4x, |diff|: 1.80e-07)
+  Pairwise loop (44,850 pairs):   140.22 ms
+  All-pairs chunk_size=1:         0.66 ms
+  All-pairs chunk_size=128:       0.75 ms (vs loop: 187.4x, vs chunk=1: 0.88x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    14.52 ms
+  Kirchhoff fast (chunked):       0.75 ms (speedup: 19.5x, |diff|: 1.80e-07)
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.019 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.660 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/6e97a52096dbb670ad83c28e1d77a6f9/plot_resistance_distance_analysis.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_resistance_distance_analysis.ipynb</span></code></a></p>

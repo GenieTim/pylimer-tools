@@ -475,7 +475,7 @@ available crosslink sites in <span class="math notranslate nohighlight">\(\mathc
 (<span class="bibtex-citation" id="id1">Gusev and Schwarz [<a class="reference internal" href="../../acknowledgements.html#id20" title="Andrei A. Gusev and Fabian Schwarz. Molecular Dynamics Validation and Applications of the Maximum Entropy Homogenization Procedure for Predicting the Elastic Properties of Gaussian Polymer Networks. Macromolecules, 52(24):9445–9455, December 2019. doi:10.1021/acs.macromol.9b01766.">GS19</a>]</span>, <span class="bibtex-citation" id="id2">Bernhard <em>et al.</em> [<a class="reference internal" href="../../acknowledgements.html#id25" title="Tim Bernhard, Fabian Schwarz, and Andrei A. Gusev. Pylimer-tools: A Python Package for Generating and Analyzing Bead-Spring Polymer Networks. Journal of Open Research Software, December 2025. doi:10.5334/jors.609.">BSG25</a>]</span>).
 Configuring a neighbour-list cutoff via
 <a class="reference internal" href="../../api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance" title="pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">use_zscore_max_distance()</span></code></a>
-(<span class="math notranslate nohighlight">\(r_{\max} = z \sqrt{N_{\text{bonds}} \, \text{in\_sqrt\_multiplier}}\)</span>) or
+(<span class="math notranslate nohighlight">\(r_{\max} = z \sqrt{N_{\text{bonds}} \, \texttt{in_sqrt_multiplier}}\)</span>) or
 <a class="reference internal" href="../../api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance" title="pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">use_linear_max_distance()</span></code></a>
 (<span class="math notranslate nohighlight">\(r_{\max} = m \, N_{\text{bonds}}\)</span>) accelerates linking substantially,
 but an overly aggressive cutoff truncates the Gaussian end-to-end tail,
@@ -498,7 +498,7 @@ shear modulus <span class="math notranslate nohighlight">\(G\)</span>.</p></li>
 (<a class="reference internal" href="../../pylimer_tools.io.html#id0" title="pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN"><code class="xref py py-class docutils literal notranslate"><span class="pre">GAUSSIAN</span></code></a>,
 <span class="bibtex-citation" id="id5">Gusev and Schwarz [<a class="reference internal" href="../../acknowledgements.html#id21" title="Andrei A. Gusev and Fabian Schwarz. Molecular Dynamics Study on the Validity of Miller–Macosko Theory for Entanglement and Crosslink Contributions to the Elastic Modulus of End-Linked Polymer Networks. Macromolecules, 55(18):8372–8383, September 2022. doi:10.1021/acs.macromol.2c00814.">GS22</a>]</span>), we quantify both failure modes and establish
 safe operating thresholds (<span class="math notranslate nohighlight">\(z \gtrsim 3.0\)</span> with
-<code class="docutils literal notranslate"><span class="pre">in_sqrt_multiplier=&lt;b^2&gt;</span></code>, and <span class="math notranslate nohighlight">\(L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{--}3.0\)</span>
+<code class="docutils literal notranslate"><span class="pre">in_sqrt_multiplier=&lt;b^2&gt;</span></code>, and <span class="math notranslate nohighlight">\(L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0\)</span>
 or <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>).</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pathlib sphx-glr-backref-type-py-class reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="pathlib.Path"><span class="n">Path</span></a><span class="w">
 </span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="w">
@@ -602,7 +602,7 @@ or <code class="docutils literal notranslate"><span class="pre">assume_box_large
 <p>Before inspecting the full multi-seed ensemble, we demonstrate the two APIs on
 compact PDMS systems. Note that
 <a class="reference internal" href="../../api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance" title="pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">use_zscore_max_distance()</span></code></a> computes
-<span class="math notranslate nohighlight">\(r_{\max} = z \sqrt{(N+1)\,\text{in\_sqrt\_multiplier}}\)</span>, so passing
+<span class="math notranslate nohighlight">\(r_{\max} = z \sqrt{(N+1)\,\texttt{in_sqrt_multiplier}}\)</span>, so passing
 <code class="docutils literal notranslate"><span class="pre">in_sqrt_multiplier=&lt;b^2&gt;</span></code> calibrates <span class="math notranslate nohighlight">\(z\)</span> directly in units of the
 strand RMS end-to-end distance <span class="math notranslate nohighlight">\(R_{\text{rms}} = \sqrt{(N+1)b^2}\)</span>.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">pdms</span> <span class="o">=</span> <span class="n">extract_pdms_parameters</span><span class="p">(</span><span class="p">)</span><span class="w">
@@ -699,7 +699,7 @@ cache (pass <code class="docutils literal notranslate"><span class="pre">--recom
 <section id="figure-1-speed-vs-structural-elastic-bias-in-mc-linking">
 <h2>Figure 1: Speed vs. Structural &amp; Elastic Bias in MC Linking<a class="headerlink" href="#figure-1-speed-vs-structural-elastic-bias-in-mc-linking" title="Link to this heading">¶</a></h2>
 <p>At <span class="math notranslate nohighlight">\(z \le 2.0\)</span>, the neighbour-list cutoff accelerates linking by
-<span class="math notranslate nohighlight">\(7\text{--}44\times\)</span>, but introduces severe structural bias:
+<span class="math notranslate nohighlight">\(7\text{–}44\times\)</span>, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 (<span class="math notranslate nohighlight">\(G_{\text{ph}}\)</span>) and entangled (<span class="math notranslate nohighlight">\(G_{\text{ent}}\)</span>) shear moduli
 drop dramatically. For <span class="math notranslate nohighlight">\(z \ge 3.0\)</span>, structural and elastic properties
@@ -1382,7 +1382,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s&gt;L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.269 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 2.194 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/4f4dc6aaad2f2bfc36b97d6227056980/plot_mc_cutoff_and_pbc_artifacts.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_mc_cutoff_and_pbc_artifacts.ipynb</span></code></a></p>

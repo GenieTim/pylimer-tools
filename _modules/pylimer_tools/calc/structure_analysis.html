@@ -930,7 +930,7 @@
         <span class="p">):</span>
             <span class="c1"># dangling, free chains and loops are irrelevant for our purposes</span>
             <span class="k">continue</span>
-        <span class="c1"># igraph.VertexSeq is not sortable -&gt; use a list</span>
+        <span class="c1"># Sort crosslinkers by atom ID</span>
         <span class="n">crosslinkers</span> <span class="o">=</span> <span class="p">[</span><span class="n">crosslinkers</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">crosslinkers</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
         <span class="c1"># sort crosslinkers by name as a way to keep the vector directions</span>
         <span class="c1"># consistent between timesteps</span>

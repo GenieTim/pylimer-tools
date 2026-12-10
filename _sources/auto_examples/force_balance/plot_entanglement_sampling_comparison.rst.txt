@@ -169,7 +169,7 @@ benchmark data (recomputable via ``--recompute`` or
 Memory Footprint & Runtime Scaling
 ----------------------------------
 Explicit bead generation inflates peak resident memory (RSS) due to bead coordinate arrays,
-neighbor search structures, and igraph graphs. On-demand bounding-box sampling keeps memory
+neighbor search structures, and bond graphs. On-demand bounding-box sampling keeps memory
 nearly flat while also running faster on large networks.
 
 .. GENERATED FROM PYTHON SOURCE LINES 123-127
@@ -334,7 +334,7 @@ Benchmark Hardware
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.026 seconds)
+   **Total running time of the script:** (0 minutes 1.727 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_entanglement_sampling_comparison.py:

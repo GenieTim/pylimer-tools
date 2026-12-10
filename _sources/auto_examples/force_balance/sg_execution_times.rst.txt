@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:10.719** total execution time for 15 files **from auto_examples/force_balance**:
+**00:18.205** total execution time for 15 files **from auto_examples/force_balance**:
 
 .. container::
 
@@ -33,47 +33,47 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_multichemistry_and_coarse_graining.py` (``plot_multichemistry_and_coarse_graining.py``)
-     - 00:02.022
+     - 00:03.449
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_representative_volume_pdms.py` (``plot_representative_volume_pdms.py``)
-     - 00:01.953
+     - 00:03.162
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_finite_extensibility_deformation.py` (``plot_finite_extensibility_deformation.py``)
-     - 00:01.292
+     - 00:02.252
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_entanglement_sampling_comparison.py` (``plot_entanglement_sampling_comparison.py``)
-     - 00:01.026
+     - 00:01.727
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_mmt_vs_mehp_gelation_and_loops.py` (``plot_mmt_vs_mehp_gelation_and_loops.py``)
-     - 00:00.986
+     - 00:01.685
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_general_deformation_modes.py` (``plot_general_deformation_modes.py``)
-     - 00:00.618
+     - 00:01.098
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_sampling_cutoff_effect.py` (``plot_sampling_cutoff_effect.py``)
-     - 00:00.567
+     - 00:00.956
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_inactive_removal_and_sampling.py` (``plot_inactive_removal_and_sampling.py``)
-     - 00:00.527
+     - 00:00.874
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_balance.py` (``plot_force_balance.py``)
-     - 00:00.365
+     - 00:00.700
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_balance_2.py` (``plot_force_balance_2.py``)
-     - 00:00.272
+     - 00:00.484
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_slipping_vs_fixed_links.py` (``plot_slipping_vs_fixed_links.py``)
-     - 00:00.254
+     - 00:00.418
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_polydispersity_study.py` (``plot_polydispersity_study.py``)
-     - 00:00.235
+     - 00:00.396
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_relaxation.py` (``plot_force_relaxation.py``)
-     - 00:00.220
+     - 00:00.371
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_entanglement_link_vs_spring.py` (``plot_entanglement_link_vs_spring.py``)
-     - 00:00.219
+     - 00:00.361
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_fb_deformation_exp.py` (``plot_fb_deformation_exp.py``)
-     - 00:00.162
+     - 00:00.273
      - 0.0

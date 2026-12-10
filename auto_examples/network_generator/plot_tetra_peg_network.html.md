@@ -167,7 +167,7 @@ print("Network saved to 'generated_structures/tetra_peg_network.data'")
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-06 07:32:46.731474
+Starting tetra-PEG network generation at 2026-12-10 06:40:07.543168
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -187,7 +187,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-06 07:32:46.744960
+Network generation completed at 2026-12-10 06:40:07.564014
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -255,7 +255,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.108 seconds)
+**Total running time of the script:** (0 minutes 0.134 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 

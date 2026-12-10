@@ -444,7 +444,7 @@ dilution (:math:`G \propto 1/V`), we compare three MC regimes across
   :math:`5\times` volume suppresses intermolecular encounters while keeping
   intramolecular end-to-end proximity intact. Primary loops surge to ~11% per
   strand, wasting crosslink functionality, shifting the effective gel point
-  upward to :math:`p_c^{\text{eff}} \approx 0.72\text{--}0.75 > p_c^{\text{MMT}}`,
+  upward to :math:`p_c^{\text{eff}} \approx 0.72\text{–}0.75 > p_c^{\text{MMT}}`,
   and severely depressing the concentration-normalized phantom modulus
   :math:`G_{\text{ph}} \cdot (V / V_{\text{melt}})` (:cite:t:`gusev_molecular_2019`).
 
@@ -755,7 +755,7 @@ or experimental networks, keep the following built-in scope limits in mind:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.986 seconds)
+   **Total running time of the script:** (0 minutes 1.685 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_mmt_vs_mehp_gelation_and_loops.py:

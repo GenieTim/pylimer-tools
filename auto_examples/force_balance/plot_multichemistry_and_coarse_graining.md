@@ -13,8 +13,8 @@ to download the full example code.
 # Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)
 
 Real polymer elastomers span more than an order of magnitude in entanglement
-plateau modulus ($G_e = 0.25\text{--}4.38\,\text{MPa}$) and entanglement
-molar mass ($M_e = \rho R T / G_e \approx 480\text{--}13{,}300\,\text{g/mol}$).
+plateau modulus ($G_e = 0.25\text{–}4.38\,\text{MPa}$) and entanglement
+molar mass ($M_e = \rho R T / G_e \approx 480\text{–}13{,}300\,\text{g/mol}$).
 Using the Everaers et al. polymer property database bundled in
 [`pylimer_tools.io.bead_spring_parameter_provider`](../../pylimer_tools.io.md#module-pylimer_tools.io.bead_spring_parameter_provider) together with
 [`MCUniverseGenerator`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator) and
@@ -43,10 +43,10 @@ example investigates two fundamental questions for predictive network modeling:
    [`KUHN`](../../pylimer_tools.io.md#id2), and
    [`KG_LJ`](../../pylimer_tools.io.md#id1)
    (in LJ $\sigma$ reduced units) — from ultra-short strands
-   ($M_c = 1.5\,M_k$, $N_{\text{beads}} = 2\text{--}3$) up to long
+   ($M_c = 1.5\,M_k$, $N_{\text{beads}} = 2\text{–}3$) up to long
    Gaussian strands ($M_c = 40\,M_k$). This verifies unit-converted modulus
    invariance in the long-strand limit and exposes the coarse-graining breakdown
-   limit when $N_{\text{beads}} \lesssim 3\text{--}5$.
+   limit when $N_{\text{beads}} \lesssim 3\text{–}5$.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 42-117 -->
 ```Python
@@ -240,8 +240,8 @@ Loading cached example data from multichemistry_and_coarse_graining_cache.npz...
 In physical units (left panel), the five chemistries span more than two
 orders of magnitude in strand molar mass $M_c$ and shear modulus
 $G$ because of their vastly different entanglement densities
-($G_e = 0.25\text{--}4.38\,\text{MPa}$) and temperatures
-($298\text{--}413\,\text{K}$).
+($G_e = 0.25\text{–}4.38\,\text{MPa}$) and temperatures
+($298\text{–}413\,\text{K}$).
 
 When rescaled by each polymer’s entanglement scale ($G / G_e$ vs.
 $M_c / M_e$, right panel), all five chemistries collapse onto a single
@@ -391,7 +391,7 @@ and matched physical box volume $V$ in $\text{nm}^3$) for
 - **KUHN**: $M_w = M_k$, freely jointed Kuhn segments
   ($\langle b \rangle = \sqrt{\langle b^2 \rangle} = l_K$), distance unit
   $1\,\text{nm}$.
-- **KG_LJ**: Kremer–Grest bead mass $M_w = M_b \approx 0.47\text{--}0.52\,M_k$
+- **KG_LJ**: Kremer–Grest bead mass $M_w = M_b \approx 0.47\text{–}0.52\,M_k$
   (roughly $2\times$ finer bead resolution), distance unit LJ $\sigma$
   ($0.41\,\text{nm}$ for `cis-PBd`, $0.62\,\text{nm}$ for `PDMS*`).
 
@@ -672,7 +672,7 @@ a-PS*      | 2.58(  5) | 1.67( 11) | 1.27( 22) | 1.02( 43) | 0.91( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 2.022 seconds)
+**Total running time of the script:** (0 minutes 3.449 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 

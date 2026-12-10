@@ -113,7 +113,7 @@ data = load_or_compute_cache(cache_path, run_representative_volume_pdms_study)
 # (reaching :math:`\sim 21\,\text{nm}` at :math:`N = 400`) and the cross-link
 # density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) overestimate
 # :math:`G` and exhibit large sample-to-sample variance. Normalizing by
-# :math:`L / R_0` shows that a box size of :math:`L \gtrsim 3\text{--}4\,R_0`
+# :math:`L / R_0` shows that a box size of :math:`L \gtrsim 3\text{–}4\,R_0`
 # reduces the coefficient of variation (CV) below 2–5%.
 
 plot_rve_chain_length_study(data)
@@ -153,7 +153,7 @@ plot_rve_stoichiometry_study(data)
 # size. While the 95% confidence interval half-width decreases as
 # :math:`1/\sqrt{n_{\text{samples}}}`, averaging many small boxes (:math:`L \le 20\,\text{nm}`)
 # cannot eliminate systematic finite-size bias. Choosing :math:`L \ge 56\,\text{nm}`
-# (:math:`\sim 4\times 10^5` beads) with :math:`n_{\text{samples}} \approx 8\text{--}12`
+# (:math:`\sim 4\times 10^5` beads) with :math:`n_{\text{samples}} \approx 8\text{–}12`
 # independent realizations keeps both finite-size bias and statistical
 # uncertainty below 1–2%.
 

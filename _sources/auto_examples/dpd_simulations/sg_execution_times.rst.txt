@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:06.017** total execution time for 4 files **from auto_examples/dpd_simulations**:
+**00:07.962** total execution time for 4 files **from auto_examples/dpd_simulations**:
 
 .. container::
 
@@ -33,14 +33,14 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_simulation.py` (``plot_dpd_simulation.py``)
-     - 00:03.585
+     - 00:04.080
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py` (``plot_dpd_slipspring_rheology.py``)
-     - 00:01.269
+     - 00:01.936
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_dynamic_curing_vs_mc.py` (``plot_dpd_dynamic_curing_vs_mc.py``)
-     - 00:00.719
+     - 00:01.222
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_shear_deformation.py` (``plot_dpd_shear_deformation.py``)
-     - 00:00.443
+     - 00:00.724
      - 0.0

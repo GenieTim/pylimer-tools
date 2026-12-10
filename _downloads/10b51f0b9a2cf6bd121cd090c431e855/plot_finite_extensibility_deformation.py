@@ -184,8 +184,8 @@ print(
 # - At larger strains, finite extensibility produces pronounced **strain stiffening**
 #   absent from Hookean springs.
 # - Even at matched :math:`\langle N \rangle \approx 25`, the **bimodal** network locks up
-#   and stiffens at lower stretch (:math:`\lambda \approx 3.8\text{--}4.2`) than the
-#   **unimodal** network (:math:`\lambda \approx 4.8\text{--}5.2`) because the 72%
+#   and stiffens at lower stretch (:math:`\lambda \approx 3.8\text{–}4.2`) than the
+#   **unimodal** network (:math:`\lambda \approx 4.8\text{–}5.2`) because the 72%
 #   short-strand fraction (:math:`N_{\text{short}} = 9`) forms a percolating stiff backbone.
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=False)
@@ -392,7 +392,7 @@ plt.show()
 #    (``xtol=1e-12``, ``ftol=1e-9``) achieves 10–100x lower force residuals than
 #    ``LD_MMA`` in fewer evaluations, whereas loose tolerances (``xtol=1e-5``,
 #    ``ftol=1e-4``, ``max_nr_of_steps=200``) terminate prematurely near lock-up and
-#    overpredict stress at :math:`\lambda = 4.5` by :math:`2.0\text{--}2.4\times`.
+#    overpredict stress at :math:`\lambda = 4.5` by :math:`2.0\text{–}2.4\times`.
 # 4. **Fixed contour partitions**: ``NonlinearOptimizationSolver`` requires
 #    ``SlipMode.FIXED``; entanglement links cannot slide to relieve short-segment
 #    overstretching.
@@ -525,7 +525,7 @@ plt.show()
 #   a peak near :math:`x_c`, modeling sacrificial rupture of overstretched short strands.
 #
 # Both regularized evaluators converge cleanly (``ExitReason.F_TOLERANCE`` across all
-# 6 seeds) all the way to :math:`\lambda = 7.5`, well past the :math:`\lambda \approx 4.75\text{--}6.5`
+# 6 seeds) all the way to :math:`\lambda = 7.5`, well past the :math:`\lambda \approx 4.75\text{–}6.5`
 # regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow up.
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))

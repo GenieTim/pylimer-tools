@@ -221,14 +221,14 @@ Just above the classical Flory–Stockmayer gelation threshold
 $p_c = 1/\sqrt{r(f - 1)} \approx 0.577$ (Macosko and Miller [[MM76a](../../acknowledgements.html.md#id5)];
 here $p = 0.65$, $f = 4$, $r = 1.0$, $N = 50$),
 the network contains many finite soluble clusters (zero modes) alongside soft
-spanning structures with eigenvalues down to $\lambda \sim 10^{-6}\text{--}10^{-4}$.
+spanning structures with eigenvalues down to $\lambda \sim 10^{-6}\text{–}10^{-4}$.
 
 Across $\omega\tau_0 \in [10^{-5}, 10^{-3}]$, KPM (even at $M = 4096$)
 underpredicts $G'(\omega)$ by up to two orders of magnitude ($\sim 99\%$
-relative error) and mispredicts $G''(\omega)$ by $\sim 65\text{--}85\%$.
+relative error) and mispredicts $G''(\omega)$ by $\sim 65\text{–}85\%$.
 Pure SLQ ($200$ Lanczos steps) also struggles to resolve clustered modes near
-zero ($\sim 85\text{--}95\%$ error at $\omega\tau_0 = 10^{-5}$).
-Deflating just $50\text{--}100$ exact low modes via
+zero ($\sim 85\text{–}95\%$ error at $\omega\tau_0 = 10^{-5}$).
+Deflating just $50\text{–}100$ exact low modes via
 [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) restores $< 1\%$ accuracy across all
 six frequency decades.
 
@@ -307,7 +307,7 @@ Evaluating [`density_of_states()`](../../api/pylimer_tools_cpp.NormalModeAnalyze
 log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
 
 - **Jackson kernel damping** broadens the discrete zero-mode peak
-  ($N_{\text{zero}} = \text{num\_soluble\_clusters}$ at $\lambda = 0$)
+  ($N_{\text{zero}} = \texttt{num_soluble_clusters}$ at $\lambda = 0$)
   and the dense near-zero band over $\Delta\lambda \sim \pi \lambda_{\max} / M$.
   For $M = 256$ ($\Delta\lambda \approx 0.08$), the smeared zero-mode
   plateau extends over nearly three decades in $\lambda$, while KPM’s internal
@@ -317,7 +317,7 @@ log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
   $\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2$
   (effective participating beads $N_{\text{eff}} = 1/\text{IPR}_k$). The
   softest nonzero modes are strongly localized—residing predominantly on dangling
-  brushes ($> 85\text{--}99\%$ weight on type-4 monofunctional beads) in the
+  brushes ($> 85\text{–}99\%$ weight on type-4 monofunctional beads) in the
   dangling-brush network and on soluble/soft clusters near percolation.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 267-406 -->
@@ -670,7 +670,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 3.136 seconds)
+**Total running time of the script:** (0 minutes 5.373 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
