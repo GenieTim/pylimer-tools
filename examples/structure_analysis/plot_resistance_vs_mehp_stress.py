@@ -325,7 +325,7 @@ plt.show()
 # On active PBC-spanning strands, the binned ensemble mean
 # :math:`\langle \gamma_s \rangle` tracks the phantom fluctuation-suppression
 # line :math:`1 - w_s R_{AB}` closely
-# (:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{--}0.99`),
+# (:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{–}0.99`),
 # confirming that :math:`w_s R_{AB}` governs **ensemble-averaged** load
 # sharing. However, individual strands exhibit huge scatter driven by quenched
 # PBC offsets :math:`\mathbf{o}_s`. Moreover, in the bimodal network:

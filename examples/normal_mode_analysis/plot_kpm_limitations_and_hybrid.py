@@ -202,14 +202,14 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 # :math:`p_c = 1/\sqrt{r(f - 1)} \approx 0.577` (:cite:t:`macosko_new_1976`;
 # here :math:`p = 0.65`, :math:`f = 4`, :math:`r = 1.0`, :math:`N = 50`),
 # the network contains many finite soluble clusters (zero modes) alongside soft
-# spanning structures with eigenvalues down to :math:`\lambda \sim 10^{-6}\text{--}10^{-4}`.
+# spanning structures with eigenvalues down to :math:`\lambda \sim 10^{-6}\text{–}10^{-4}`.
 #
 # Across :math:`\omega\tau_0 \in [10^{-5}, 10^{-3}]`, KPM (even at :math:`M = 4096`)
 # underpredicts :math:`G'(\omega)` by up to two orders of magnitude (:math:`\sim 99\%`
-# relative error) and mispredicts :math:`G''(\omega)` by :math:`\sim 65\text{--}85\%`.
+# relative error) and mispredicts :math:`G''(\omega)` by :math:`\sim 65\text{–}85\%`.
 # Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes near
-# zero (:math:`\sim 85\text{--}95\%` error at :math:`\omega\tau_0 = 10^{-5}`).
-# Deflating just :math:`50\text{--}100` exact low modes via
+# zero (:math:`\sim 85\text{–}95\%` error at :math:`\omega\tau_0 = 10^{-5}`).
+# Deflating just :math:`50\text{–}100` exact low modes via
 # :class:`~pylimer_tools_cpp.HybridConfig` restores :math:`< 1\%` accuracy across all
 # six frequency decades.
 
@@ -252,7 +252,7 @@ _plot_regime_moduli_and_error(
 # log-spaced grid :math:`\lambda \in [10^{-6}, 10^1]` directly reveals why KPM fails:
 #
 # - **Jackson kernel damping** broadens the discrete zero-mode peak
-#   (:math:`N_{\text{zero}} = \text{num\_soluble\_clusters}` at :math:`\lambda = 0`)
+#   (:math:`N_{\text{zero}} = \texttt{num_soluble_clusters}` at :math:`\lambda = 0`)
 #   and the dense near-zero band over :math:`\Delta\lambda \sim \pi \lambda_{\max} / M`.
 #   For :math:`M = 256` (:math:`\Delta\lambda \approx 0.08`), the smeared zero-mode
 #   plateau extends over nearly three decades in :math:`\lambda`, while KPM's internal
@@ -262,7 +262,7 @@ _plot_regime_moduli_and_error(
 #   :math:`\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2`
 #   (effective participating beads :math:`N_{\text{eff}} = 1/\text{IPR}_k`). The
 #   softest nonzero modes are strongly localized—residing predominantly on dangling
-#   brushes (:math:`> 85\text{--}99\%` weight on type-4 monofunctional beads) in the
+#   brushes (:math:`> 85\text{–}99\%` weight on type-4 monofunctional beads) in the
 #   dangling-brush network and on soluble/soft clusters near percolation.
 
 

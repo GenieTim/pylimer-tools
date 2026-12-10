@@ -17,7 +17,7 @@ exactness for speed or implementation simplicity:
    (:cite:t:`gusev_molecular_2019`, :cite:t:`bernhard_pylimertools_2025`).
    Configuring a neighbour-list cutoff via
    :meth:`~pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance`
-   (:math:`r_{\max} = z \sqrt{N_{\text{bonds}} \, \text{in\_sqrt\_multiplier}}`) or
+   (:math:`r_{\max} = z \sqrt{N_{\text{bonds}} \, \texttt{in_sqrt_multiplier}}`) or
    :meth:`~pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance`
    (:math:`r_{\max} = m \, N_{\text{bonds}}`) accelerates linking substantially,
    but an overly aggressive cutoff truncates the Gaussian end-to-end tail,
@@ -41,7 +41,7 @@ Using realistic PDMS Gaussian bead-spring parameters
 (:class:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`,
 :cite:t:`gusev_molecular_2022`), we quantify both failure modes and establish
 safe operating thresholds (:math:`z \gtrsim 3.0` with
-``in_sqrt_multiplier=<b^2>``, and :math:`L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{--}3.0`
+``in_sqrt_multiplier=<b^2>``, and :math:`L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0`
 or ``assume_box_large_enough=False``).
 """
 
@@ -149,7 +149,7 @@ def _draw_periodic_segment(
 # Before inspecting the full multi-seed ensemble, we demonstrate the two APIs on
 # compact PDMS systems. Note that
 # :meth:`~pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance` computes
-# :math:`r_{\max} = z \sqrt{(N+1)\,\text{in\_sqrt\_multiplier}}`, so passing
+# :math:`r_{\max} = z \sqrt{(N+1)\,\texttt{in_sqrt_multiplier}}`, so passing
 # ``in_sqrt_multiplier=<b^2>`` calibrates :math:`z` directly in units of the
 # strand RMS end-to-end distance :math:`R_{\text{rms}} = \sqrt{(N+1)b^2}`.
 
@@ -243,7 +243,7 @@ lin_z_equiv = values[lin_idx] * (n_beads_mc + 1) / r_rms_mc
 # Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 # -----------------------------------------------------------
 # At :math:`z \le 2.0`, the neighbour-list cutoff accelerates linking by
-# :math:`7\text{--}44\times`, but introduces severe structural bias:
+# :math:`7\text{–}44\times`, but introduces severe structural bias:
 # primary and secondary loop fractions jump sharply, and both phantom
 # (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 # drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties

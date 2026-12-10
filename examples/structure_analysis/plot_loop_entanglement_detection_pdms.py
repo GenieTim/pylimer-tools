@@ -218,7 +218,7 @@ print(
 #
 # - **Left**: Signed Gauss linking removes unlinked pokes (reducing raw
 #   unsigned hits), and strand-pair deduplication under a GF(2) minimum cycle
-#   basis brings the density directly into the :math:`10^{-2}\text{--}10^{-1}\,\text{nm}^{-3}`
+#   basis brings the density directly into the :math:`10^{-2}\text{–}10^{-1}\,\text{nm}^{-3}`
 #   regime alongside PDMS :math:`\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}`
 #   and Langley-trapped :math:`\rho_{\text{ent}} T_e(p)`.
 # - **Right**: Retaining redundant non-basis cycles (``MINIMAL_PER_STRAND``)
@@ -346,7 +346,7 @@ plt.show()
 # below :math:`d_c \approx 2.59\,\mathrm{nm}`), so nearly all topological
 # loop crossings are already physically localized contacts. In this
 # non-excluded-volume Gaussian melt, the detected loop-catenation density
-# spans :math:`0.036\text{--}0.081\,\mathrm{nm}^{-3}`—straddling
+# spans :math:`0.036\text{–}0.081\,\mathrm{nm}^{-3}`—straddling
 # :math:`\rho_{\text{ent, PDMS}} \approx 0.0608\,\mathrm{nm}^{-3}`.
 
 n_vals = data["chain_lengths"]
