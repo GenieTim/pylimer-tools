@@ -1952,77 +1952,18 @@ computeScalarMatrixVector3D_f64(const Eigen::SparseMatrix<double>& scalarA,
   RUNTIME_EXP_IFN(x.size() == 3 * numNodes,
                   "Vector x size must equal 3 * scalarA.rows()");
 
-  Eigen::VectorXd y = Eigen::VectorXd::Zero(3 * numNodes);
+  Eigen::VectorXd y(3 * numNodes);
   if (numNodes == 0 || scalarA.nonZeros() == 0) {
+    y.setZero();
     return y;
   }
 
-  const Eigen::SparseMatrix<double>::StorageIndex* const outerPtr =
-    scalarA.outerIndexPtr();
-  const Eigen::SparseMatrix<double>::StorageIndex* const innerPtr =
-    scalarA.innerIndexPtr();
-  const double* const valPtr = scalarA.valuePtr();
-  const double* const xPtr = x.data();
-  double* const yPtr = y.data();
-
-#ifdef OPENMP_FOUND
-  if (numNodes > 4096) {
-    const int maxThreads = std::min(omp_get_max_threads(), 8);
-    if (maxThreads > 1) {
-      std::vector<Eigen::VectorXd> threadLocals(
-        static_cast<size_t>(maxThreads), Eigen::VectorXd::Zero(3 * numNodes));
-#pragma omp parallel num_threads(maxThreads)
-      {
-        const int tid = omp_get_thread_num();
-        double* const localY = threadLocals[static_cast<size_t>(tid)].data();
-#pragma omp for schedule(dynamic, 256)
-        for (Eigen::Index col = 0; col < numNodes; ++col) {
-          const double x0 = xPtr[3 * col + 0];
-          const double x1 = xPtr[3 * col + 1];
-          const double x2 = xPtr[3 * col + 2];
-          const Eigen::SparseMatrix<double>::StorageIndex end =
-            outerPtr[col + 1];
-          for (Eigen::SparseMatrix<double>::StorageIndex idx = outerPtr[col];
-               idx < end;
-               ++idx) {
-            const Eigen::Index row3 =
-              3 * static_cast<Eigen::Index>(innerPtr[idx]);
-            const double v = valPtr[idx];
-            localY[row3 + 0] += v * x0;
-            localY[row3 + 1] += v * x1;
-            localY[row3 + 2] += v * x2;
-          }
-        }
-      }
-      const Eigen::Index totalLen = 3 * numNodes;
-#pragma omp parallel for schedule(static) num_threads(maxThreads)
-      for (Eigen::Index i = 0; i < totalLen; ++i) {
-        double sum = 0.0;
-        for (int t = 0; t < maxThreads; ++t) {
-          sum += threadLocals[static_cast<size_t>(t)][i];
-        }
-        yPtr[i] = sum;
-      }
-      return y;
-    }
-  }
-#endif
-
-  for (Eigen::Index col = 0; col < numNodes; ++col) {
-    const double x0 = xPtr[3 * col + 0];
-    const double x1 = xPtr[3 * col + 1];
-    const double x2 = xPtr[3 * col + 2];
-    const Eigen::SparseMatrix<double>::StorageIndex end = outerPtr[col + 1];
-    for (Eigen::SparseMatrix<double>::StorageIndex idx = outerPtr[col];
-         idx < end;
-         ++idx) {
-      const Eigen::Index row3 = 3 * static_cast<Eigen::Index>(innerPtr[idx]);
-      const double v = valPtr[idx];
-      yPtr[row3 + 0] += v * x0;
-      yPtr[row3 + 1] += v * x1;
-      yPtr[row3 + 2] += v * x2;
-    }
-  }
+  const Eigen::Matrix<double, Eigen::Dynamic, 3> xMat =
+    Eigen::Map<const Eigen::Matrix<double, 3, Eigen::Dynamic>>(
+      x.data(), 3, numNodes)
+      .transpose();
+  Eigen::Map<Eigen::Matrix<double, 3, Eigen::Dynamic>>(y.data(), 3, numNodes)
+    .noalias() = (scalarA * xMat).transpose();
   return y;
 }
 

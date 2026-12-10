@@ -112,6 +112,7 @@ if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)
 endif ()
 
 add_dependencies(test_sources pylimer_tools)
+include_directories(SYSTEM ${amgcl_INCLUDE_DIRS})
 include_directories(${Spectra_INCLUDE_DIRS})
 include_directories(${nlopt_INCLUDE_DIRS})
 include_directories(${cereal_INCLUDE_DIRS})
@@ -127,6 +128,7 @@ target_link_libraries(test_sources
         Catch2::Catch2
         pylimer_tools
         Eigen3::Eigen
+        amgcl
 )
 
 add_executable(pylimer_tests pylimer_tools_cpp/test.cpp)

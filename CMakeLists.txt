@@ -212,6 +212,7 @@ target_include_directories(pylimer_tools_cpp
         ${nlopt_INCLUDE_DIRS}
         ${cereal_INCLUDE_DIRS}
         ${Spectra_INCLUDE_DIRS}
+        ${amgcl_INCLUDE_DIRS}
 )
 
 # Add dependencies to ensure proper build order

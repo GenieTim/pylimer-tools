@@ -13,6 +13,7 @@
 #endif
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
+#include <Eigen/QR>
 #include <Eigen/Sparse>
 #include <Spectra/MatOp/SparseGenMatProd.h>
 #include <Spectra/MatOp/SparseSymShiftSolve.h>
@@ -21,6 +22,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <complex>
+#include <unsupported/Eigen/FFT>
 
 #ifndef M_PI
 #define M_PI 3.1415926535897932384626433
@@ -77,157 +80,29 @@ namespace {
     }
   }
 
-  void radix2FFT(std::vector<double>& realBuf,
-                 std::vector<double>& imagBuf,
-                 const bool inverse)
-  {
-    const size_t n = realBuf.size();
-    if (n <= 1) {
-      return;
-    }
-
-    // Bit-reversal permutation
-    size_t j = 0;
-    for (size_t i = 1; i < n; ++i) {
-      size_t bit = n >> 1;
-      for (; j & bit; bit >>= 1) {
-        j ^= bit;
-      }
-      j ^= bit;
-      if (i < j) {
-        std::swap(realBuf[i], realBuf[j]);
-        std::swap(imagBuf[i], imagBuf[j]);
-      }
-    }
-
-    const double sign = inverse ? 1.0 : -1.0;
-    for (size_t len = 2; len <= n; len <<= 1) {
-      const double angle = sign * 2.0 * M_PI / static_cast<double>(len);
-      const double wLenR = std::cos(angle);
-      const double wLenI = std::sin(angle);
-      const size_t halfLen = len >> 1;
-      for (size_t i = 0; i < n; i += len) {
-        double wR = 1.0;
-        double wI = 0.0;
-        for (size_t k = 0; k < halfLen; ++k) {
-          const size_t uIdx = i + k;
-          const size_t vIdx = uIdx + halfLen;
-          const double uR = realBuf[uIdx];
-          const double uI = imagBuf[uIdx];
-          const double vR = realBuf[vIdx] * wR - imagBuf[vIdx] * wI;
-          const double vI = realBuf[vIdx] * wI + imagBuf[vIdx] * wR;
-          realBuf[uIdx] = uR + vR;
-          imagBuf[uIdx] = uI + vI;
-          realBuf[vIdx] = uR - vR;
-          imagBuf[vIdx] = uI - vI;
-          const double nextWR = wR * wLenR - wI * wLenI;
-          wI = wR * wLenI + wI * wLenR;
-          wR = nextWR;
-        }
-      }
-    }
-
-    if (inverse) {
-      const double invN = 1.0 / static_cast<double>(n);
-      for (size_t i = 0; i < n; ++i) {
-        realBuf[i] *= invN;
-        imagBuf[i] *= invN;
-      }
-    }
-  }
-
-  void portableDCTIII(const std::vector<double>& coeffs,
-                      std::vector<double>& out)
+  Eigen::ArrayXd dctIII(const std::vector<double>& coeffs)
   {
     const size_t q = coeffs.size();
     if (q == 0) {
-      out.clear();
-      return;
+      return Eigen::ArrayXd(0);
     }
     if (q == 1) {
-      out.assign(1, coeffs[0]);
-      return;
+      return Eigen::ArrayXd::Constant(1, coeffs[0]);
     }
 
-    const bool isPowerOfTwo = (q & (q - 1)) == 0;
-    if (isPowerOfTwo) {
-      const size_t nFft = 2 * q;
-      std::vector<double> realBuf(nFft, 0.0);
-      std::vector<double> imagBuf(nFft, 0.0);
-      const double angleScale = -M_PI / static_cast<double>(nFft);
-      for (size_t r = 0; r < q; ++r) {
-        const double angle = angleScale * static_cast<double>(r);
-        realBuf[r] = coeffs[r] * std::cos(angle);
-        imagBuf[r] = coeffs[r] * std::sin(angle);
-      }
-      radix2FFT(realBuf, imagBuf, false);
-      out.resize(q);
-      for (size_t j = 0; j < q; ++j) {
-        out[j] = realBuf[j];
-      }
-      return;
-    }
-
-    // General size Q via Bluestein's algorithm on a power-of-2 radix-2 FFT
-    size_t nFft = 1;
-    const size_t minFft = 2 * q - 1;
-    while (nFft < minFft) {
-      nFft <<= 1;
-    }
-
-    std::vector<double> aReal(nFft, 0.0);
-    std::vector<double> aImag(nFft, 0.0);
-    std::vector<double> bReal(nFft, 0.0);
-    std::vector<double> bImag(nFft, 0.0);
-
-    const uint64_t mod4Q = 4ULL * static_cast<uint64_t>(q);
-    const double thetaBase = M_PI / (2.0 * static_cast<double>(q));
-
+    const Eigen::Index qIdx = static_cast<Eigen::Index>(q);
+    const Eigen::Index nFft = 2 * qIdx;
+    Eigen::VectorXcd input = Eigen::VectorXcd::Zero(nFft);
+    const double angleScale = -M_PI / static_cast<double>(nFft);
     for (size_t r = 0; r < q; ++r) {
-      const uint64_t ru = static_cast<uint64_t>(r);
-      const uint64_t idx = (ru * ru + ru) % mod4Q;
-      const double angle = -thetaBase * static_cast<double>(idx);
-      aReal[r] = coeffs[r] * std::cos(angle);
-      aImag[r] = coeffs[r] * std::sin(angle);
+      input[static_cast<Eigen::Index>(r)] =
+        coeffs[r] * std::polar(1.0, angleScale * static_cast<double>(r));
     }
 
-    bReal[0] = 1.0;
-    bImag[0] = 0.0;
-    for (size_t k = 1; k < q; ++k) {
-      const uint64_t ku = static_cast<uint64_t>(k);
-      const uint64_t idx = (ku * ku) % mod4Q;
-      const double angle = thetaBase * static_cast<double>(idx);
-      const double cVal = std::cos(angle);
-      const double sVal = std::sin(angle);
-      bReal[k] = cVal;
-      bImag[k] = sVal;
-      bReal[nFft - k] = cVal;
-      bImag[nFft - k] = sVal;
-    }
-
-    radix2FFT(aReal, aImag, false);
-    radix2FFT(bReal, bImag, false);
-
-    for (size_t i = 0; i < nFft; ++i) {
-      const double ar = aReal[i];
-      const double ai = aImag[i];
-      const double br = bReal[i];
-      const double bi = bImag[i];
-      aReal[i] = ar * br - ai * bi;
-      aImag[i] = ar * bi + ai * br;
-    }
-
-    radix2FFT(aReal, aImag, true);
-
-    out.resize(q);
-    for (size_t j = 0; j < q; ++j) {
-      const uint64_t ju = static_cast<uint64_t>(j);
-      const uint64_t idx = (ju * ju) % mod4Q;
-      const double angle = -thetaBase * static_cast<double>(idx);
-      const double wr = std::cos(angle);
-      const double wi = std::sin(angle);
-      out[j] = aReal[j] * wr - aImag[j] * wi;
-    }
+    thread_local Eigen::FFT<double> fft;
+    Eigen::VectorXcd spectrum(nFft);
+    fft.fwd(spectrum, input);
+    return spectrum.head(qIdx).real().array();
   }
 
   Eigen::MatrixXd orthonormalizeAgainstTwo(const Eigen::MatrixXd& Q1,
@@ -241,38 +116,38 @@ namespace {
       return Eigen::MatrixXd(nRows, 0);
     }
 
-    Eigen::MatrixXd kept(nRows, wCols);
-    Eigen::Index keptCount = 0;
-
-    for (Eigen::Index j = 0; j < wCols; ++j) {
-      Eigen::VectorXd col = W.col(j);
-      const double origNorm = col.norm();
-      if (origNorm <= 1e-15) {
-        continue;
+    const Eigen::VectorXd origNorms = W.colwise().norm();
+    for (int pass = 0; pass < 2; ++pass) {
+      if (Q1.cols() > 0) {
+        W.noalias() -= Q1 * (Q1.transpose() * W);
       }
-
-      for (int pass = 0; pass < 2; ++pass) {
-        if (Q1.cols() > 0) {
-          col.noalias() -= Q1 * (Q1.transpose() * col);
-        }
-        if (Q2.cols() > 0) {
-          col.noalias() -= Q2 * (Q2.transpose() * col);
-        }
-        if (keptCount > 0) {
-          const Eigen::Ref<const Eigen::MatrixXd> prevKept =
-            kept.leftCols(keptCount);
-          col.noalias() -= prevKept * (prevKept.transpose() * col);
-        }
-      }
-
-      const double newNorm = col.norm();
-      if (newNorm > relTol * origNorm && newNorm > 1e-14) {
-        kept.col(keptCount) = col / newNorm;
-        ++keptCount;
+      if (Q2.cols() > 0) {
+        W.noalias() -= Q2 * (Q2.transpose() * W);
       }
     }
 
-    return kept.leftCols(keptCount);
+    Eigen::MatrixXd filtered(nRows, wCols);
+    Eigen::Index kept = 0;
+    for (Eigen::Index j = 0; j < wCols; ++j) {
+      const double nrm = W.col(j).norm();
+      if (origNorms[j] > 1e-15 && nrm > relTol * origNorms[j] && nrm > 1e-14) {
+        filtered.col(kept) = W.col(j) / nrm;
+        ++kept;
+      }
+    }
+    if (kept == 0) {
+      return Eigen::MatrixXd(nRows, 0);
+    }
+
+    Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr(filtered.leftCols(kept));
+    qr.setThreshold(relTol);
+    const Eigen::Index rank = qr.rank();
+    if (rank == 0) {
+      return Eigen::MatrixXd(nRows, 0);
+    }
+    Eigen::MatrixXd result = Eigen::MatrixXd::Identity(nRows, rank);
+    result.applyOnTheLeft(qr.householderQ().setLength(qr.nonzeroPivots()));
+    return result;
   }
 
   void orthonormalizePairWithImage(const Eigen::MatrixXd& X,
@@ -2371,17 +2246,7 @@ NormalModeAnalyzer::evaluateChebyshevSumAtQuadratureNodes(
     }
   }
 
-  std::vector<double> out;
-  bool usedAccelerate = false;
-#ifdef __APPLE__
-  usedAccelerate = accelerateDCTIII(coeffs, out);
-#endif
-  if (!usedAccelerate) {
-    portableDCTIII(coeffs, out);
-  }
-
-  return Eigen::Map<const Eigen::ArrayXd>(
-    out.data(), static_cast<Eigen::Index>(numQuadraturePoints));
+  return dctIII(coeffs);
 }
 
 NormalModeSpectrum

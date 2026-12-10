@@ -6,7 +6,6 @@
 #include <Eigen/Core>
 #include <Eigen/SparseCore>
 #include <memory>
-#include <vector>
 
 namespace pylimer_tools::calc {
 
@@ -42,29 +41,6 @@ private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
-
-/**
- * @brief Attempt to compute the number of eigenvalues strictly less than
- *        `shift` using Apple Accelerate sparse LDL^T.
- *
- * Note: Apple Accelerate's `SparseOpaqueFactorization` / Eigen's
- * `AccelerateLDLT` does not expose the diagonal entries of $D$ needed for
- * Sylvester inertia counting, so this function sets `ok = false` and callers
- * should fall back to `Eigen::SimplicialLDLT` for inertia counting while
- * still using `AccelerateShiftInvertOp` for Spectra shift-invert solves.
- */
-size_t
-accelerateInertiaCountLessThan(const Eigen::SparseMatrix<double>& mat,
-                               double shift,
-                               bool& ok);
-
-/**
- * @brief Compute double-precision unnormalized DCT-III in $O(Q \log Q)$ via
- *        Apple Accelerate vDSP FFT:
- *        `out[j] = sum_{r=0}^{Q-1} coeffs[r] * cos(r * (j + 0.5) * pi / Q)`.
- */
-bool
-accelerateDCTIII(const std::vector<double>& coeffs, std::vector<double>& out);
 
 } // namespace pylimer_tools::calc
 
