@@ -2,6 +2,10 @@
 
 ## [main]
 
+### Faster Sliding `ALTERNATING_AMG` Slip-Link Relaxation
+- Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep, with unchanged results.
+- With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) now solves each linear system only to a thousandth of the current force residual instead of to full precision. Converged results change slightly; at ~1e5 links, the energy differed by less than $10^{-5}$ (relative) and the run was about twice as fast.
+
 ### `igraph` Removal, Custom `UniverseState` / `BondGraph` Architecture & Modularization
 - **Replace `AtomGraphParent` (`igraph_t`) with `UniverseState` & `BondGraph`**:
   - Removed the `igraph` dependency from C++/Python builds, `vendor/`, `requirements.txt`, documentation, and CI workflows.
