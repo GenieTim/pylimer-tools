@@ -3287,11 +3287,15 @@ TEST_CASE("Temporary force balance test case",
             << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   CHECK(universeSeq.getLength() == 0);
-  std::string suspectedPath = "../pylimer_tools/fixtures/tmp/";
+  std::string suspectedPath = std::string(PYLIMER_TEST_FIXTURES_DIR) + "/tmp/";
 
   std::string inputFile =
     suspectedPath + "mc_own-si_pdms_crosslinked_melt_2590_a_221_2410_monoa_271_"
                     "r_1.44_wsol_0.278_f_4_v_1.structure.out";
+
+  if (!std::filesystem::exists(inputFile)) {
+    SKIP("Optional fixture file not found: " << inputFile);
+  }
 
   std::cout << "Reading file " << inputFile << std::endl;
   universeSeq.initializeFromDataSequence({ { inputFile } });

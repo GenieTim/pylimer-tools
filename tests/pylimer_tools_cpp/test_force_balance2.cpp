@@ -157,7 +157,7 @@ TEST_CASE("MEHP Force Balance2 runs", "[analysis][MEHPSimulator][long]")
                            pcm::EntanglementMode::NONE,
                            nullptr,
                            false,
-                           true,
+                           false, // merge 2-functional crosslinkers, as above
                            false,
                            false);
 
@@ -170,10 +170,12 @@ TEST_CASE("MEHP Force Balance2 runs", "[analysis][MEHPSimulator][long]")
       CHECK_THAT(forceBalancer2.getPressure(),
                  Catch::Matchers::WithinRel(forceRelaxer.getPressure(), 3e-2));
       CHECK_THAT(forceBalancer2.getPressure(),
-                 Catch::Matchers::WithinRel(0.0061105865, 3e-2));
+                 Catch::Matchers::WithinRel(0.0059272164, 3e-2));
 
       // run force relaxation
-      CHECK_NOTHROW(forceBalancer2.run(pcm::MEHPLinearSolverConfig{}));
+      pcm::MEHPLinearSolverConfig linCfg;
+      linCfg.residualReduction = 1e-12; // the residual is checked absolutely
+      CHECK_NOTHROW(forceBalancer2.run(linCfg));
       CHECK_NOTHROW(forceBalancer2.validateNetwork());
       CHECK(forceBalancer2.getNrOfStrands() == nStrandsFb);
       CHECK(forceBalancer2.getNrOfSprings() == nSpringsFb);
@@ -1462,6 +1464,10 @@ TEST_CASE("Temporary force balance 2 test case",
     suspectedPath +
     "/tmp/mc_own-si_pdms_crosslinked_melt_2590_a_221_2410_monoa_271_"
     "r_1.44_wsol_0.278_f_4_v_1.structure.out";
+
+  if (!std::filesystem::exists(inputFile)) {
+    SKIP("Optional fixture file not found: " << inputFile);
+  }
 
   std::cout << "Reading file " << inputFile << std::endl;
   universeSeq.initializeFromDataSequence({ { inputFile } });

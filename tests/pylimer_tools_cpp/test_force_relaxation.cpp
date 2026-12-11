@@ -473,8 +473,10 @@ TEST_CASE("MEHP Force Relaxation2 runs",
                          true,
                          false,
                          false);
-    // not a proper network -> 0 springs
-    CHECK(forceRelaxer.getNrOfSprings() == 0);
+    // free chains are kept as springs, but none of them stays active
+    CHECK(forceRelaxer.getNrOfSprings() == 100);
+    forceRelaxer.run(pcm::MEHPNonlinearSolverConfig{});
+    CHECK(forceRelaxer.getNrOfActiveSprings() == 0);
     CHECK(forceRelaxer.getSolubleWeightFraction() == 1.);
   }
 }
