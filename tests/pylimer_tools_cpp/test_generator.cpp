@@ -361,9 +361,9 @@ TEST_CASE("Universe can crosslink up to w_sol",
       pylimer_tools::sim::mehp::EntanglementMode::NONE,
       nullptr,
       false,
+      true, // keep 2-functional crosslinkers, like the generator does
       false,
-      false,
-      true);
+      false); // strands are too long for the minimum image convention
 
   forceRelaxer.run(pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig{});
 
@@ -385,7 +385,7 @@ TEST_CASE("Universe can crosslink up to w_sol",
   CHECK(static_cast<size_t>(forceBalance.getNrOfSprings()) ==
         forceRelaxer2.getNrOfSprings());
   CHECK(static_cast<size_t>(forceBalance.getNrOfSprings()) ==
-        forceRelaxer.getNrOfSprings() + nFreeStrands);
+        forceRelaxer.getNrOfSprings());
   Eigen::VectorXd fbVecs = forceBalance.getSpringVectors();
   Eigen::VectorXd frVecs = forceRelaxer2.getSpringVectors();
   REQUIRE(fbVecs.size() == 3 * forceBalance.getNrOfSprings());
@@ -409,7 +409,7 @@ TEST_CASE("Universe can crosslink up to w_sol",
 
   CHECK_NOTHROW(forceBalance.validateNetwork());
   CHECK(static_cast<size_t>(forceBalance.getNrOfSprings()) ==
-        forceRelaxer.getNrOfSprings() + nFreeStrands);
+        forceRelaxer.getNrOfSprings());
   CHECK_THAT(forceBalance.getGammaFactor(1.),
              Catch::Matchers::WithinRel(forceRelaxer.getGammaFactor(1.), 0.05));
   CHECK_THAT(

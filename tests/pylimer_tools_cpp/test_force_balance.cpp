@@ -8,6 +8,7 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenTypes.h"
+#include "mehp_helpers.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -1931,8 +1932,8 @@ TEST_CASE("MEHP Force Balance fully active chains are fully active",
             true,
             false,
             false);
-        CHECK(forceBalancer.getNrOfActiveSprings() ==
-              forceBalancer.getNrOfSprings());
+        CHECK(forceBalancer.getNrOfActiveStrands() ==
+              forceBalancer.getNrOfStrands());
         double initialResidual = forceBalancer.getResiduals().squaredNorm();
         CHECK(std::isfinite(initialResidual));
         pcm::MEHPSlipLinkSolverConfig cfg;
@@ -1944,8 +1945,8 @@ TEST_CASE("MEHP Force Balance fully active chains are fully active",
         CHECK_NOTHROW(forceBalancer.run(cfg));
         CHECK(forceBalancer.getNrOfIterations() > 0);
         CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
-        CHECK(forceBalancer.getNrOfActiveSprings() ==
-              forceBalancer.getNrOfSprings());
+        CHECK(forceBalancer.getNrOfActiveStrands() ==
+              forceBalancer.getNrOfStrands());
         CHECK_THAT(forceBalancer.getActiveWeightFraction(),
                    Catch::Matchers::WithinRel(1.0));
         CHECK_THAT(forceBalancer.getSolubleWeightFraction(),
@@ -2793,9 +2794,21 @@ TEST_CASE("Yet another sampling example", "[analysis][MEHPSimulator][long]")
                          false);
     forceBalancerOldSamplingLarge.configAssumeBoxLargeEnough(true);
 
-    // check that the general conversion is equal
-    REQUIRE(forceBalancerOldSamplingLarge.getNetwork().springIndexA.isApprox(
-      net.springIndexA));
+    // check that the general conversion is equal: entanglement links split the
+    // strands into springs, but the strands and their ends must correspond
+    const pcm::MEHPNetwork plainNet =
+      forceBalancerOldSamplingLarge.getNetwork();
+    REQUIRE(plainNet.nrOfStrands == net.nrOfStrands);
+    auto getStrandEnds = [](const pcm::MEHPNetwork& network) {
+      std::vector<std::pair<long int, long int>> ends;
+      for (const std::vector<size_t>& links : network.linkIndicesOfStrand) {
+        ends.emplace_back(
+          network.oldAtomIds[static_cast<Eigen::Index>(links.front())],
+          network.oldAtomIds[static_cast<Eigen::Index>(links.back())]);
+      }
+      return ends;
+    };
+    REQUIRE(getStrandEnds(plainNet) == getStrandEnds(net));
 
     forceBalancerOldSamplingLarge.addSlipLinks(
       strandIdx1, strandIdx2, x, y, z, alpha1, alpha2, false);
@@ -3152,6 +3165,8 @@ TEST_CASE(
     cfg.inactiveRemovalCutoff = 1e-3;
   }
   cfg.slipMode = pcm::SlipMode::FIXED;
+  const pcm::MEHPNetwork unsolvedSpringNet =
+    forceBalancerEntanglementSprings.getNetwork();
   forceBalancerEntanglementSprings.run(cfg);
   forceBalancerEntanglementLinks.run(cfg);
 
@@ -3176,13 +3191,9 @@ TEST_CASE(
     forceBalancerEntanglementSprings.getDanglingWeightFraction(),
     Catch::Matchers::WithinAbs(
       forceBalancerEntanglementLinks.getDanglingWeightFraction(), 0.005));
-  if (simplificationMode ==
-      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F) {
-    CHECK_THAT(
-      forceBalancerEntanglementSprings.getStressTensor().trace(),
-      Catch::Matchers::WithinRel(
-        forceBalancerEntanglementLinks.getStressTensor().trace(), 0.1));
-  }
+  CHECK_THAT(getStiffEntanglementStressTrace(unsolvedSpringNet),
+             Catch::Matchers::WithinRel(
+               forceBalancerEntanglementLinks.getStressTensor().trace(), 1e-3));
   CHECK(forceBalancerEntanglementSprings.getStressTensor().trace() <
         forceBalancerEntanglementLinks.getStressTensor().trace());
   CHECK(forceBalancerEntanglementSprings.getGammaFactors(1.).sum() <
@@ -3287,11 +3298,15 @@ TEST_CASE("Temporary force balance test case",
             << std::endl;
   pe::UniverseSequence universeSeq = pe::UniverseSequence();
   CHECK(universeSeq.getLength() == 0);
-  std::string suspectedPath = "../pylimer_tools/fixtures/tmp/";
+  std::string suspectedPath = std::string(PYLIMER_TEST_FIXTURES_DIR) + "/tmp/";
 
   std::string inputFile =
     suspectedPath + "mc_own-si_pdms_crosslinked_melt_2590_a_221_2410_monoa_271_"
                     "r_1.44_wsol_0.278_f_4_v_1.structure.out";
+
+  if (!std::filesystem::exists(inputFile)) {
+    SKIP("Optional fixture file not found: " << inputFile);
+  }
 
   std::cout << "Reading file " << inputFile << std::endl;
   universeSeq.initializeFromDataSequence({ { inputFile } });
