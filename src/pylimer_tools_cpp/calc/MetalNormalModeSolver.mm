@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -22,108 +23,122 @@ static const char* metalShaders = R"(
 #include <metal_stdlib>
 using namespace metal;
 
+// All kernels are templates over the lane type T, which holds one entry per
+// simultaneously processed vector: float (B=1), float4 (B=4), Float8 (B=8).
+
 struct Float8 {
     float4 lo;
     float4 hi;
+
+    Float8() = default;
+    explicit Float8(float v) : lo(v), hi(v) {}
+    Float8(float4 l, float4 h) : lo(l), hi(h) {}
 };
 
-// MARK: - Two-level simd_sum reduction helpers
+inline Float8 operator+(Float8 a, Float8 b) { return Float8(a.lo + b.lo, a.hi + b.hi); }
+inline Float8 operator-(Float8 a, Float8 b) { return Float8(a.lo - b.lo, a.hi - b.hi); }
+inline Float8 operator*(Float8 a, Float8 b) { return Float8(a.lo * b.lo, a.hi * b.hi); }
+inline Float8 operator*(float a, Float8 b) { return Float8(a * b.lo, a * b.hi); }
+inline Float8 operator/(Float8 a, float b) { return Float8(a.lo / b, a.hi / b); }
+inline thread Float8& operator+=(thread Float8& a, Float8 b) { return a = a + b; }
+inline thread Float8& operator-=(thread Float8& a, Float8 b) { return a = a - b; }
 
-inline float tg_reduce_sum_f1(
-    float val,
-    threadgroup float* shared,
+inline float lane_simd_sum(float v) { return simd_sum(v); }
+inline float4 lane_simd_sum(float4 v) { return simd_sum(v); }
+inline Float8 lane_simd_sum(Float8 v) { return Float8(simd_sum(v.lo), simd_sum(v.hi)); }
+
+template <typename T>
+inline T sqrt_nonneg(T v) { return sqrt(max(v, T(0.0f))); }
+inline Float8 sqrt_nonneg(Float8 v) { return Float8(sqrt_nonneg(v.lo), sqrt_nonneg(v.hi)); }
+
+template <typename T>
+inline T inverse_or_zero(T b) { return select(T(0.0f), 1.0f / b, b > T(1e-6f)); }
+inline Float8 inverse_or_zero(Float8 b) { return Float8(inverse_or_zero(b.lo), inverse_or_zero(b.hi)); }
+
+// MARK: - Two-level simd_sum reduction helper
+
+template <typename T>
+inline T tg_reduce_sum(
+    T val,
+    threadgroup T* shared,
     uint simd_lane_id,
     uint simd_group_id,
     uint num_simd_groups,
     uint simd_width)
 {
-    val = simd_sum(val);
+    val = lane_simd_sum(val);
     if (simd_lane_id == 0) {
         shared[simd_group_id] = val;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float total = 0.0f;
+    T total = T(0.0f);
     if (simd_group_id == 0) {
         for (uint i = simd_lane_id; i < num_simd_groups; i += simd_width) {
             total += shared[i];
         }
-        total = simd_sum(total);
+        total = lane_simd_sum(total);
     }
     return total;
 }
 
-inline float4 tg_reduce_sum_f4(
-    float4 val,
-    threadgroup float4* shared,
-    uint simd_lane_id,
-    uint simd_group_id,
-    uint num_simd_groups,
-    uint simd_width)
+template <typename T>
+inline T csr_row_product(
+    device const uint* row_ptrs,
+    device const uint* col_indices,
+    device const float* values,
+    device const T* x,
+    uint row)
 {
-    val = simd_sum(val);
-    if (simd_lane_id == 0) {
-        shared[simd_group_id] = val;
+    const uint end = row_ptrs[row + 1];
+    T y = T(0.0f);
+    for (uint k = row_ptrs[row]; k < end; ++k) {
+        y += values[k] * x[col_indices[k]];
     }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    float4 total = float4(0.0f);
-    if (simd_group_id == 0) {
-        for (uint i = simd_lane_id; i < num_simd_groups; i += simd_width) {
-            total += shared[i];
-        }
-        total = simd_sum(total);
-    }
-    return total;
+    return y;
 }
 
-// MARK: - KPM (Kernel Polynomial Method) Kernels (B=1)
+// MARK: - KPM (Kernel Polynomial Method) Kernels
 
-kernel void kpm_step_first(
+template <typename T>
+[[kernel]] void kpm_step_first(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const float* u0 [[buffer(3)]],
-    device float* u1 [[buffer(4)]],
+    device const T* u0 [[buffer(3)]],
+    device T* u1 [[buffer(4)]],
     constant float& c [[buffer(5)]],
     constant float& w [[buffer(6)]],
     constant uint& n [[buffer(7)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float y = 0.0f;
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * u0[col_indices[k]];
-    }
+    const T y = csr_row_product(row_ptrs, col_indices, values, u0, row);
     u1[row] = (y - c * u0[row]) / w;
 }
 
-kernel void kpm_step_recurrence(
+template <typename T>
+[[kernel]] void kpm_step_recurrence(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const float* u_curr [[buffer(3)]],
-    device const float* u_prev [[buffer(4)]],
-    device float* u_next [[buffer(5)]],
+    device const T* u_curr [[buffer(3)]],
+    device const T* u_prev [[buffer(4)]],
+    device T* u_next [[buffer(5)]],
     constant float& c [[buffer(6)]],
     constant float& w [[buffer(7)]],
     constant uint& n [[buffer(8)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float y = 0.0f;
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * u_curr[col_indices[k]];
-    }
+    const T y = csr_row_product(row_ptrs, col_indices, values, u_curr, row);
     u_next[row] = (2.0f / w) * (y - c * u_curr[row]) - u_prev[row];
 }
 
-kernel void kpm_dot(
-    device const float* v [[buffer(0)]],
-    device const float* u [[buffer(1)]],
-    device float* partialSums [[buffer(2)]],
+template <typename T>
+[[kernel]] void kpm_dot(
+    device const T* v [[buffer(0)]],
+    device const T* u [[buffer(1)]],
+    device T* partialSums [[buffer(2)]],
     constant uint& n [[buffer(3)]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
@@ -132,20 +147,24 @@ kernel void kpm_dot(
     uint num_simd_groups [[simdgroups_per_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    threadgroup float shared[32];
-    float val = (gid < n) ? (v[gid] * u[gid]) : 0.0f;
-    float total = tg_reduce_sum_f1(
+    threadgroup T shared[32];
+    T val = T(0.0f);
+    if (gid < n) {
+        val = v[gid] * u[gid];
+    }
+    const T total = tg_reduce_sum(
         val, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
     if (simd_group_id == 0 && simd_lane_id == 0) {
         partialSums[tg_id] = total;
     }
 }
 
-kernel void kpm_dot_pair(
-    device const float* a [[buffer(0)]],
-    device const float* b [[buffer(1)]],
-    device float* partialSelf [[buffer(2)]],
-    device float* partialCross [[buffer(3)]],
+template <typename T>
+[[kernel]] void kpm_dot_pair(
+    device const T* a [[buffer(0)]],
+    device const T* b [[buffer(1)]],
+    device T* partialSelf [[buffer(2)]],
+    device T* partialCross [[buffer(3)]],
     constant uint& n [[buffer(4)]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
@@ -154,13 +173,17 @@ kernel void kpm_dot_pair(
     uint num_simd_groups [[simdgroups_per_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    threadgroup float sharedSelf[32];
-    threadgroup float sharedCross[32];
-    float va = (gid < n) ? a[gid] : 0.0f;
-    float vb = (gid < n) ? b[gid] : 0.0f;
-    float totalSelf = tg_reduce_sum_f1(
+    threadgroup T sharedSelf[32];
+    threadgroup T sharedCross[32];
+    T va = T(0.0f);
+    T vb = T(0.0f);
+    if (gid < n) {
+        va = a[gid];
+        vb = b[gid];
+    }
+    const T totalSelf = tg_reduce_sum(
         va * va, sharedSelf, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float totalCross = tg_reduce_sum_f1(
+    const T totalCross = tg_reduce_sum(
         va * vb, sharedCross, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
     if (simd_group_id == 0 && simd_lane_id == 0) {
         partialSelf[tg_id] = totalSelf;
@@ -168,275 +191,54 @@ kernel void kpm_dot_pair(
     }
 }
 
-// MARK: - Batched KPM Kernels (B=4 using native float4)
+// MARK: - SLQ (Lanczos) Kernels
 
-kernel void kpm_step_first_b4(
+template <typename T>
+[[kernel]] void slq_spmm_sub(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const float4* u0 [[buffer(3)]],
-    device float4* u1 [[buffer(4)]],
-    constant float& c [[buffer(5)]],
-    constant float& w [[buffer(6)]],
-    constant uint& n [[buffer(7)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * u0[col_indices[k]];
-    }
-    u1[row] = (y - c * u0[row]) / w;
-}
-
-kernel void kpm_step_recurrence_b4(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const float4* u_curr [[buffer(3)]],
-    device const float4* u_prev [[buffer(4)]],
-    device float4* u_next [[buffer(5)]],
-    constant float& c [[buffer(6)]],
-    constant float& w [[buffer(7)]],
-    constant uint& n [[buffer(8)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * u_curr[col_indices[k]];
-    }
-    u_next[row] = (2.0f / w) * (y - c * u_curr[row]) - u_prev[row];
-}
-
-kernel void kpm_dot_b4(
-    device const float4* v [[buffer(0)]],
-    device const float4* u [[buffer(1)]],
-    device float4* partialSums [[buffer(2)]],
-    constant uint& n [[buffer(3)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 shared[32];
-    float4 val = (gid < n) ? (v[gid] * u[gid]) : float4(0.0f);
-    float4 total = tg_reduce_sum_f4(
-        val, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        partialSums[tg_id] = total;
-    }
-}
-
-kernel void kpm_dot_pair_b4(
-    device const float4* a [[buffer(0)]],
-    device const float4* b [[buffer(1)]],
-    device float4* partialSelf [[buffer(2)]],
-    device float4* partialCross [[buffer(3)]],
-    constant uint& n [[buffer(4)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedSelf[32];
-    threadgroup float4 sharedCross[32];
-    float4 va = (gid < n) ? a[gid] : float4(0.0f);
-    float4 vb = (gid < n) ? b[gid] : float4(0.0f);
-    float4 totalSelf = tg_reduce_sum_f4(
-        va * va, sharedSelf, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalCross = tg_reduce_sum_f4(
-        va * vb, sharedCross, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        partialSelf[tg_id] = totalSelf;
-        partialCross[tg_id] = totalCross;
-    }
-}
-
-// MARK: - Batched KPM Kernels (B=8 using Float8)
-
-kernel void kpm_step_first_b8(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const Float8* u0 [[buffer(3)]],
-    device Float8* u1 [[buffer(4)]],
-    constant float& c [[buffer(5)]],
-    constant float& w [[buffer(6)]],
-    constant uint& n [[buffer(7)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y_lo = float4(0.0f);
-    float4 y_hi = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        float val = values[k];
-        Float8 u = u0[col_indices[k]];
-        y_lo += val * u.lo;
-        y_hi += val * u.hi;
-    }
-    Float8 u0_row = u0[row];
-    Float8 res;
-    res.lo = (y_lo - c * u0_row.lo) / w;
-    res.hi = (y_hi - c * u0_row.hi) / w;
-    u1[row] = res;
-}
-
-kernel void kpm_step_recurrence_b8(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const Float8* u_curr [[buffer(3)]],
-    device const Float8* u_prev [[buffer(4)]],
-    device Float8* u_next [[buffer(5)]],
-    constant float& c [[buffer(6)]],
-    constant float& w [[buffer(7)]],
-    constant uint& n [[buffer(8)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y_lo = float4(0.0f);
-    float4 y_hi = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        float val = values[k];
-        Float8 u = u_curr[col_indices[k]];
-        y_lo += val * u.lo;
-        y_hi += val * u.hi;
-    }
-    Float8 uc = u_curr[row];
-    Float8 up = u_prev[row];
-    Float8 res;
-    res.lo = (2.0f / w) * (y_lo - c * uc.lo) - up.lo;
-    res.hi = (2.0f / w) * (y_hi - c * uc.hi) - up.hi;
-    u_next[row] = res;
-}
-
-kernel void kpm_dot_b8(
-    device const Float8* v [[buffer(0)]],
-    device const Float8* u [[buffer(1)]],
-    device Float8* partialSums [[buffer(2)]],
-    constant uint& n [[buffer(3)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedLo[32];
-    threadgroup float4 sharedHi[32];
-    float4 valLo = float4(0.0f);
-    float4 valHi = float4(0.0f);
-    if (gid < n) {
-        Float8 vg = v[gid];
-        Float8 ug = u[gid];
-        valLo = vg.lo * ug.lo;
-        valHi = vg.hi * ug.hi;
-    }
-    float4 totalLo = tg_reduce_sum_f4(
-        valLo, sharedLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalHi = tg_reduce_sum_f4(
-        valHi, sharedHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        Float8 out;
-        out.lo = totalLo;
-        out.hi = totalHi;
-        partialSums[tg_id] = out;
-    }
-}
-
-kernel void kpm_dot_pair_b8(
-    device const Float8* a [[buffer(0)]],
-    device const Float8* b [[buffer(1)]],
-    device Float8* partialSelf [[buffer(2)]],
-    device Float8* partialCross [[buffer(3)]],
-    constant uint& n [[buffer(4)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedSelfLo[32];
-    threadgroup float4 sharedSelfHi[32];
-    threadgroup float4 sharedCrossLo[32];
-    threadgroup float4 sharedCrossHi[32];
-    float4 vaLo = float4(0.0f);
-    float4 vaHi = float4(0.0f);
-    float4 vbLo = float4(0.0f);
-    float4 vbHi = float4(0.0f);
-    if (gid < n) {
-        Float8 va = a[gid];
-        Float8 vb = b[gid];
-        vaLo = va.lo;
-        vaHi = va.hi;
-        vbLo = vb.lo;
-        vbHi = vb.hi;
-    }
-    float4 totalSelfLo = tg_reduce_sum_f4(
-        vaLo * vaLo, sharedSelfLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalSelfHi = tg_reduce_sum_f4(
-        vaHi * vaHi, sharedSelfHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalCrossLo = tg_reduce_sum_f4(
-        vaLo * vbLo, sharedCrossLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalCrossHi = tg_reduce_sum_f4(
-        vaHi * vbHi, sharedCrossHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        Float8 outSelf;
-        outSelf.lo = totalSelfLo;
-        outSelf.hi = totalSelfHi;
-        partialSelf[tg_id] = outSelf;
-
-        Float8 outCross;
-        outCross.lo = totalCrossLo;
-        outCross.hi = totalCrossHi;
-        partialCross[tg_id] = outCross;
-    }
-}
-
-// MARK: - Batched SLQ (Lanczos) Kernels (B=1)
-
-kernel void slq_spmm_sub(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const float* q_curr [[buffer(3)]],
-    device const float* q_prev [[buffer(4)]],
-    device float* w [[buffer(5)]],
-    device const float* beta_prev [[buffer(6)]],
+    device const T* q_curr [[buffer(3)]],
+    device const T* q_prev [[buffer(4)]],
+    device T* w [[buffer(5)]],
+    device const T* beta_prev [[buffer(6)]],
     constant uint& n [[buffer(7)]],
     constant uint& has_prev [[buffer(8)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float y = 0.0f;
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * q_curr[col_indices[k]];
-    }
+    T y = csr_row_product(row_ptrs, col_indices, values, q_curr, row);
     if (has_prev != 0) {
         y -= beta_prev[0] * q_prev[row];
     }
     w[row] = y;
 }
 
-kernel void slq_reduce_alpha(
-    device const float* partialSums [[buffer(0)]],
-    device float* alphaOut [[buffer(1)]],
+// Sum of the per-threadgroup partial sums
+template <typename T>
+inline T reduce_partials(
+    device const T* partialSums,
+    uint num_tgs,
+    threadgroup T* shared,
+    uint tid,
+    uint tg_size,
+    uint simd_lane_id,
+    uint simd_group_id,
+    uint num_simd_groups,
+    uint simd_width)
+{
+    T sum = T(0.0f);
+    for (uint i = tid; i < num_tgs; i += tg_size) {
+        sum += partialSums[i];
+    }
+    return tg_reduce_sum(
+        sum, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
+}
+
+template <typename T>
+[[kernel]] void slq_reduce_alpha(
+    device const T* partialSums [[buffer(0)]],
+    device T* alphaOut [[buffer(1)]],
     constant uint& num_tgs [[buffer(2)]],
     uint tid [[thread_index_in_threadgroup]],
     uint tg_size [[threads_per_threadgroup]],
@@ -445,23 +247,21 @@ kernel void slq_reduce_alpha(
     uint num_simd_groups [[simdgroups_per_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    threadgroup float shared[32];
-    float sum = 0.0f;
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        sum += partialSums[i];
-    }
-    float total = tg_reduce_sum_f1(
-        sum, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
+    threadgroup T shared[32];
+    const T total = reduce_partials(
+        partialSums, num_tgs, shared, tid, tg_size,
+        simd_lane_id, simd_group_id, num_simd_groups, simd_width);
     if (simd_group_id == 0 && simd_lane_id == 0) {
         alphaOut[0] = total;
     }
 }
 
-kernel void slq_axpy_norm2(
-    device const float* q_curr [[buffer(0)]],
-    device float* w [[buffer(1)]],
-    device const float* alpha [[buffer(2)]],
-    device float* partialSums [[buffer(3)]],
+template <typename T>
+[[kernel]] void slq_axpy_norm2(
+    device const T* q_curr [[buffer(0)]],
+    device T* w [[buffer(1)]],
+    device const T* alpha [[buffer(2)]],
+    device T* partialSums [[buffer(3)]],
     constant uint& n [[buffer(4)]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
@@ -470,24 +270,25 @@ kernel void slq_axpy_norm2(
     uint num_simd_groups [[simdgroups_per_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    threadgroup float shared[32];
-    float val2 = 0.0f;
+    threadgroup T shared[32];
+    T val2 = T(0.0f);
     if (gid < n) {
-        float wi = w[gid] - alpha[0] * q_curr[gid];
+        const T wi = w[gid] - alpha[0] * q_curr[gid];
         w[gid] = wi;
         val2 = wi * wi;
     }
-    float total = tg_reduce_sum_f1(
+    const T total = tg_reduce_sum(
         val2, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
     if (simd_group_id == 0 && simd_lane_id == 0) {
         partialSums[tg_id] = total;
     }
 }
 
-kernel void slq_reduce_beta_inv(
-    device const float* partialSums [[buffer(0)]],
-    device float* betaOut [[buffer(1)]],
-    device float* invBetaOut [[buffer(2)]],
+template <typename T>
+[[kernel]] void slq_reduce_beta_inv(
+    device const T* partialSums [[buffer(0)]],
+    device T* betaOut [[buffer(1)]],
+    device T* invBetaOut [[buffer(2)]],
     constant uint& num_tgs [[buffer(3)]],
     uint tid [[thread_index_in_threadgroup]],
     uint tg_size [[threads_per_threadgroup]],
@@ -496,24 +297,22 @@ kernel void slq_reduce_beta_inv(
     uint num_simd_groups [[simdgroups_per_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    threadgroup float shared[32];
-    float sum = 0.0f;
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        sum += partialSums[i];
-    }
-    float total = tg_reduce_sum_f1(
-        sum, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
+    threadgroup T shared[32];
+    const T total = reduce_partials(
+        partialSums, num_tgs, shared, tid, tg_size,
+        simd_lane_id, simd_group_id, num_simd_groups, simd_width);
     if (simd_group_id == 0 && simd_lane_id == 0) {
-        float b = sqrt(max(total, 0.0f));
+        const T b = sqrt_nonneg(total);
         betaOut[0] = b;
-        invBetaOut[0] = (b > 1e-6f) ? (1.0f / b) : 0.0f;
+        invBetaOut[0] = inverse_or_zero(b);
     }
 }
 
-kernel void slq_scale_next(
-    device const float* w [[buffer(0)]],
-    device float* q_next [[buffer(1)]],
-    device const float* invBeta [[buffer(2)]],
+template <typename T>
+[[kernel]] void slq_scale_next(
+    device const T* w [[buffer(0)]],
+    device T* q_next [[buffer(1)]],
+    device const T* invBeta [[buffer(2)]],
     constant uint& n [[buffer(3)]],
     uint row [[thread_position_in_grid]])
 {
@@ -521,281 +320,65 @@ kernel void slq_scale_next(
     q_next[row] = w[row] * invBeta[0];
 }
 
-// MARK: - Batched SLQ (Lanczos) Kernels (B=4)
+// MARK: - Explicit instantiations (host names: <kernel>[_b4|_b8])
 
-kernel void slq_spmm_sub_b4(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const float4* q_curr [[buffer(3)]],
-    device const float4* q_prev [[buffer(4)]],
-    device float4* w [[buffer(5)]],
-    device const float4* beta_prev [[buffer(6)]],
-    constant uint& n [[buffer(7)]],
-    constant uint& has_prev [[buffer(8)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        y += values[k] * q_curr[col_indices[k]];
-    }
-    if (has_prev != 0) {
-        y -= beta_prev[0] * q_prev[row];
-    }
-    w[row] = y;
-}
+#define INSTANTIATE_KERNEL(name, suffix, T) \
+    template [[host_name(#name suffix)]] [[kernel]] decltype(name<T>) name<T>;
 
-kernel void slq_reduce_alpha_b4(
-    device const float4* partialSums [[buffer(0)]],
-    device float4* alphaOut [[buffer(1)]],
-    constant uint& num_tgs [[buffer(2)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 shared[32];
-    float4 sum = float4(0.0f);
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        sum += partialSums[i];
-    }
-    float4 total = tg_reduce_sum_f4(
-        sum, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        alphaOut[0] = total;
-    }
-}
+#define INSTANTIATE_BATCH(suffix, T) \
+    INSTANTIATE_KERNEL(kpm_step_first, suffix, T) \
+    INSTANTIATE_KERNEL(kpm_step_recurrence, suffix, T) \
+    INSTANTIATE_KERNEL(kpm_dot, suffix, T) \
+    INSTANTIATE_KERNEL(kpm_dot_pair, suffix, T) \
+    INSTANTIATE_KERNEL(slq_spmm_sub, suffix, T) \
+    INSTANTIATE_KERNEL(slq_reduce_alpha, suffix, T) \
+    INSTANTIATE_KERNEL(slq_axpy_norm2, suffix, T) \
+    INSTANTIATE_KERNEL(slq_reduce_beta_inv, suffix, T) \
+    INSTANTIATE_KERNEL(slq_scale_next, suffix, T)
 
-kernel void slq_axpy_norm2_b4(
-    device const float4* q_curr [[buffer(0)]],
-    device float4* w [[buffer(1)]],
-    device const float4* alpha [[buffer(2)]],
-    device float4* partialSums [[buffer(3)]],
-    constant uint& n [[buffer(4)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 shared[32];
-    float4 val2 = float4(0.0f);
-    if (gid < n) {
-        float4 wi = w[gid] - alpha[0] * q_curr[gid];
-        w[gid] = wi;
-        val2 = wi * wi;
-    }
-    float4 total = tg_reduce_sum_f4(
-        val2, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        partialSums[tg_id] = total;
-    }
-}
-
-kernel void slq_reduce_beta_inv_b4(
-    device const float4* partialSums [[buffer(0)]],
-    device float4* betaOut [[buffer(1)]],
-    device float4* invBetaOut [[buffer(2)]],
-    constant uint& num_tgs [[buffer(3)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 shared[32];
-    float4 sum = float4(0.0f);
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        sum += partialSums[i];
-    }
-    float4 total = tg_reduce_sum_f4(
-        sum, shared, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        float4 b = sqrt(max(total, float4(0.0f)));
-        betaOut[0] = b;
-        invBetaOut[0] = select(float4(0.0f), 1.0f / b, b > float4(1e-6f));
-    }
-}
-
-kernel void slq_scale_next_b4(
-    device const float4* w [[buffer(0)]],
-    device float4* q_next [[buffer(1)]],
-    device const float4* invBeta [[buffer(2)]],
-    constant uint& n [[buffer(3)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    q_next[row] = w[row] * invBeta[0];
-}
-
-// MARK: - Batched SLQ (Lanczos) Kernels (B=8)
-
-kernel void slq_spmm_sub_b8(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const Float8* q_curr [[buffer(3)]],
-    device const Float8* q_prev [[buffer(4)]],
-    device Float8* w [[buffer(5)]],
-    device const Float8* beta_prev [[buffer(6)]],
-    constant uint& n [[buffer(7)]],
-    constant uint& has_prev [[buffer(8)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float4 y_lo = float4(0.0f);
-    float4 y_hi = float4(0.0f);
-    for (uint k = start; k < end; ++k) {
-        float val = values[k];
-        Float8 q = q_curr[col_indices[k]];
-        y_lo += val * q.lo;
-        y_hi += val * q.hi;
-    }
-    if (has_prev != 0) {
-        Float8 bp = beta_prev[0];
-        Float8 qp = q_prev[row];
-        y_lo -= bp.lo * qp.lo;
-        y_hi -= bp.hi * qp.hi;
-    }
-    Float8 res;
-    res.lo = y_lo;
-    res.hi = y_hi;
-    w[row] = res;
-}
-
-kernel void slq_reduce_alpha_b8(
-    device const Float8* partialSums [[buffer(0)]],
-    device Float8* alphaOut [[buffer(1)]],
-    constant uint& num_tgs [[buffer(2)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedLo[32];
-    threadgroup float4 sharedHi[32];
-    float4 sumLo = float4(0.0f);
-    float4 sumHi = float4(0.0f);
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        Float8 p = partialSums[i];
-        sumLo += p.lo;
-        sumHi += p.hi;
-    }
-    float4 totalLo = tg_reduce_sum_f4(
-        sumLo, sharedLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalHi = tg_reduce_sum_f4(
-        sumHi, sharedHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        Float8 out;
-        out.lo = totalLo;
-        out.hi = totalHi;
-        alphaOut[0] = out;
-    }
-}
-
-kernel void slq_axpy_norm2_b8(
-    device const Float8* q_curr [[buffer(0)]],
-    device Float8* w [[buffer(1)]],
-    device const Float8* alpha [[buffer(2)]],
-    device Float8* partialSums [[buffer(3)]],
-    constant uint& n [[buffer(4)]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedLo[32];
-    threadgroup float4 sharedHi[32];
-    float4 val2Lo = float4(0.0f);
-    float4 val2Hi = float4(0.0f);
-    if (gid < n) {
-        Float8 a = alpha[0];
-        Float8 q = q_curr[gid];
-        Float8 wi = w[gid];
-        wi.lo -= a.lo * q.lo;
-        wi.hi -= a.hi * q.hi;
-        w[gid] = wi;
-        val2Lo = wi.lo * wi.lo;
-        val2Hi = wi.hi * wi.hi;
-    }
-    float4 totalLo = tg_reduce_sum_f4(
-        val2Lo, sharedLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalHi = tg_reduce_sum_f4(
-        val2Hi, sharedHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        Float8 out;
-        out.lo = totalLo;
-        out.hi = totalHi;
-        partialSums[tg_id] = out;
-    }
-}
-
-kernel void slq_reduce_beta_inv_b8(
-    device const Float8* partialSums [[buffer(0)]],
-    device Float8* betaOut [[buffer(1)]],
-    device Float8* invBetaOut [[buffer(2)]],
-    constant uint& num_tgs [[buffer(3)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]],
-    uint simd_lane_id [[thread_index_in_simdgroup]],
-    uint simd_group_id [[simdgroup_index_in_threadgroup]],
-    uint num_simd_groups [[simdgroups_per_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
-{
-    threadgroup float4 sharedLo[32];
-    threadgroup float4 sharedHi[32];
-    float4 sumLo = float4(0.0f);
-    float4 sumHi = float4(0.0f);
-    for (uint i = tid; i < num_tgs; i += tg_size) {
-        Float8 p = partialSums[i];
-        sumLo += p.lo;
-        sumHi += p.hi;
-    }
-    float4 totalLo = tg_reduce_sum_f4(
-        sumLo, sharedLo, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    float4 totalHi = tg_reduce_sum_f4(
-        sumHi, sharedHi, simd_lane_id, simd_group_id, num_simd_groups, simd_width);
-    if (simd_group_id == 0 && simd_lane_id == 0) {
-        Float8 b;
-        b.lo = sqrt(max(totalLo, float4(0.0f)));
-        b.hi = sqrt(max(totalHi, float4(0.0f)));
-        betaOut[0] = b;
-        Float8 ib;
-        ib.lo = select(float4(0.0f), 1.0f / b.lo, b.lo > float4(1e-6f));
-        ib.hi = select(float4(0.0f), 1.0f / b.hi, b.hi > float4(1e-6f));
-        invBetaOut[0] = ib;
-    }
-}
-
-kernel void slq_scale_next_b8(
-    device const Float8* w [[buffer(0)]],
-    device Float8* q_next [[buffer(1)]],
-    device const Float8* invBeta [[buffer(2)]],
-    constant uint& n [[buffer(3)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= n) return;
-    Float8 wi = w[row];
-    Float8 ib = invBeta[0];
-    Float8 res;
-    res.lo = wi.lo * ib.lo;
-    res.hi = wi.hi * ib.hi;
-    q_next[row] = res;
-}
+INSTANTIATE_BATCH("", float)
+INSTANTIATE_BATCH("_b4", float4)
+INSTANTIATE_BATCH("_b8", Float8)
 )";
+
+namespace {
+
+  /** Number of vectors processed simultaneously by one set of kernels. */
+  enum class BatchWidth : size_t
+  {
+    SINGLE = 1,
+    QUAD = 4,
+    OCT = 8
+  };
+
+  /** The compiled kernels of one batch width. */
+  struct BatchPipelines
+  {
+    BatchWidth width = BatchWidth::SINGLE;
+
+    id<MTLComputePipelineState> kpmFirst = nil;
+    id<MTLComputePipelineState> kpmRec = nil;
+    id<MTLComputePipelineState> kpmDot = nil;
+    id<MTLComputePipelineState> kpmDotPair = nil;
+
+    id<MTLComputePipelineState> slqSpmmSub = nil;
+    id<MTLComputePipelineState> slqReduceAlpha = nil;
+    id<MTLComputePipelineState> slqAxpyNorm2 = nil;
+    id<MTLComputePipelineState> slqReduceBetaInv = nil;
+    id<MTLComputePipelineState> slqScaleNext = nil;
+
+    size_t laneCount() const { return static_cast<size_t>(width); }
+
+    bool hasKpm() const { return kpmFirst && kpmRec && kpmDot && kpmDotPair; }
+
+    bool hasSlq() const
+    {
+      return kpmDot && slqSpmmSub && slqReduceAlpha && slqAxpyNorm2 &&
+             slqReduceBetaInv && slqScaleNext;
+    }
+  };
+
+} // namespace
 
 class MetalBackend
 {
@@ -810,136 +393,14 @@ public:
   id<MTLDevice> getDevice() const { return device; }
   id<MTLCommandQueue> getQueue() const { return queue; }
 
-  id<MTLComputePipelineState> getKpmFirstPipe() const { return pipeKpmFirst; }
-  id<MTLComputePipelineState> getKpmRecPipe() const { return pipeKpmRec; }
-  id<MTLComputePipelineState> getKpmDotPipe() const { return pipeKpmDot; }
-  id<MTLComputePipelineState> getKpmDotPairPipe() const
-  {
-    return pipeKpmDotPair;
-  }
-
-  id<MTLComputePipelineState> getKpmFirstB4Pipe() const
-  {
-    return pipeKpmFirstB4;
-  }
-  id<MTLComputePipelineState> getKpmRecB4Pipe() const { return pipeKpmRecB4; }
-  id<MTLComputePipelineState> getKpmDotB4Pipe() const { return pipeKpmDotB4; }
-  id<MTLComputePipelineState> getKpmDotPairB4Pipe() const
-  {
-    return pipeKpmDotPairB4;
-  }
-
-  id<MTLComputePipelineState> getKpmFirstB8Pipe() const
-  {
-    return pipeKpmFirstB8;
-  }
-  id<MTLComputePipelineState> getKpmRecB8Pipe() const { return pipeKpmRecB8; }
-  id<MTLComputePipelineState> getKpmDotB8Pipe() const { return pipeKpmDotB8; }
-  id<MTLComputePipelineState> getKpmDotPairB8Pipe() const
-  {
-    return pipeKpmDotPairB8;
-  }
-
-  id<MTLComputePipelineState> getSlqSpmmSubPipe() const
-  {
-    return pipeSlqSpmmSub;
-  }
-  id<MTLComputePipelineState> getSlqReduceAlphaPipe() const
-  {
-    return pipeSlqReduceAlpha;
-  }
-  id<MTLComputePipelineState> getSlqAxpyNorm2Pipe() const
-  {
-    return pipeSlqAxpyNorm2;
-  }
-  id<MTLComputePipelineState> getSlqReduceBetaInvPipe() const
-  {
-    return pipeSlqReduceBetaInv;
-  }
-  id<MTLComputePipelineState> getSlqScaleNextPipe() const
-  {
-    return pipeSlqScaleNext;
-  }
-
-  id<MTLComputePipelineState> getSlqSpmmSubB4Pipe() const
-  {
-    return pipeSlqSpmmSubB4;
-  }
-  id<MTLComputePipelineState> getSlqReduceAlphaB4Pipe() const
-  {
-    return pipeSlqReduceAlphaB4;
-  }
-  id<MTLComputePipelineState> getSlqAxpyNorm2B4Pipe() const
-  {
-    return pipeSlqAxpyNorm2B4;
-  }
-  id<MTLComputePipelineState> getSlqReduceBetaInvB4Pipe() const
-  {
-    return pipeSlqReduceBetaInvB4;
-  }
-  id<MTLComputePipelineState> getSlqScaleNextB4Pipe() const
-  {
-    return pipeSlqScaleNextB4;
-  }
-
-  id<MTLComputePipelineState> getSlqSpmmSubB8Pipe() const
-  {
-    return pipeSlqSpmmSubB8;
-  }
-  id<MTLComputePipelineState> getSlqReduceAlphaB8Pipe() const
-  {
-    return pipeSlqReduceAlphaB8;
-  }
-  id<MTLComputePipelineState> getSlqAxpyNorm2B8Pipe() const
-  {
-    return pipeSlqAxpyNorm2B8;
-  }
-  id<MTLComputePipelineState> getSlqReduceBetaInvB8Pipe() const
-  {
-    return pipeSlqReduceBetaInvB8;
-  }
-  id<MTLComputePipelineState> getSlqScaleNextB8Pipe() const
-  {
-    return pipeSlqScaleNextB8;
-  }
+  /** Kernel sets ordered from widest to narrowest (SINGLE is last). */
+  const std::array<BatchPipelines, 3>& getBatches() const { return batches; }
 
 private:
   bool available = false;
   id<MTLDevice> device = nil;
   id<MTLCommandQueue> queue = nil;
-
-  id<MTLComputePipelineState> pipeKpmFirst = nil;
-  id<MTLComputePipelineState> pipeKpmRec = nil;
-  id<MTLComputePipelineState> pipeKpmDot = nil;
-  id<MTLComputePipelineState> pipeKpmDotPair = nil;
-
-  id<MTLComputePipelineState> pipeKpmFirstB4 = nil;
-  id<MTLComputePipelineState> pipeKpmRecB4 = nil;
-  id<MTLComputePipelineState> pipeKpmDotB4 = nil;
-  id<MTLComputePipelineState> pipeKpmDotPairB4 = nil;
-
-  id<MTLComputePipelineState> pipeKpmFirstB8 = nil;
-  id<MTLComputePipelineState> pipeKpmRecB8 = nil;
-  id<MTLComputePipelineState> pipeKpmDotB8 = nil;
-  id<MTLComputePipelineState> pipeKpmDotPairB8 = nil;
-
-  id<MTLComputePipelineState> pipeSlqSpmmSub = nil;
-  id<MTLComputePipelineState> pipeSlqReduceAlpha = nil;
-  id<MTLComputePipelineState> pipeSlqAxpyNorm2 = nil;
-  id<MTLComputePipelineState> pipeSlqReduceBetaInv = nil;
-  id<MTLComputePipelineState> pipeSlqScaleNext = nil;
-
-  id<MTLComputePipelineState> pipeSlqSpmmSubB4 = nil;
-  id<MTLComputePipelineState> pipeSlqReduceAlphaB4 = nil;
-  id<MTLComputePipelineState> pipeSlqAxpyNorm2B4 = nil;
-  id<MTLComputePipelineState> pipeSlqReduceBetaInvB4 = nil;
-  id<MTLComputePipelineState> pipeSlqScaleNextB4 = nil;
-
-  id<MTLComputePipelineState> pipeSlqSpmmSubB8 = nil;
-  id<MTLComputePipelineState> pipeSlqReduceAlphaB8 = nil;
-  id<MTLComputePipelineState> pipeSlqAxpyNorm2B8 = nil;
-  id<MTLComputePipelineState> pipeSlqReduceBetaInvB8 = nil;
-  id<MTLComputePipelineState> pipeSlqScaleNextB8 = nil;
+  std::array<BatchPipelines, 3> batches;
 
   static id<MTLComputePipelineState> makePipe(id<MTLDevice> dev,
                                               id<MTLLibrary> lib,
@@ -951,6 +412,28 @@ private:
       return nil;
     }
     return [dev newComputePipelineStateWithFunction:fn error:&error];
+  }
+
+  static BatchPipelines makeBatch(id<MTLDevice> dev,
+                                  id<MTLLibrary> lib,
+                                  const BatchWidth width,
+                                  NSString* suffix)
+  {
+    const auto make = [&](NSString* name) {
+      return makePipe(dev, lib, [name stringByAppendingString:suffix]);
+    };
+    BatchPipelines batch;
+    batch.width = width;
+    batch.kpmFirst = make(@"kpm_step_first");
+    batch.kpmRec = make(@"kpm_step_recurrence");
+    batch.kpmDot = make(@"kpm_dot");
+    batch.kpmDotPair = make(@"kpm_dot_pair");
+    batch.slqSpmmSub = make(@"slq_spmm_sub");
+    batch.slqReduceAlpha = make(@"slq_reduce_alpha");
+    batch.slqAxpyNorm2 = make(@"slq_axpy_norm2");
+    batch.slqReduceBetaInv = make(@"slq_reduce_beta_inv");
+    batch.slqScaleNext = make(@"slq_scale_next");
+    return batch;
   }
 
   MetalBackend()
@@ -977,46 +460,12 @@ private:
         return;
       }
 
-      pipeKpmFirst = makePipe(device, library, @"kpm_step_first");
-      pipeKpmRec = makePipe(device, library, @"kpm_step_recurrence");
-      pipeKpmDot = makePipe(device, library, @"kpm_dot");
-      pipeKpmDotPair = makePipe(device, library, @"kpm_dot_pair");
+      batches = { makeBatch(device, library, BatchWidth::OCT, @"_b8"),
+                  makeBatch(device, library, BatchWidth::QUAD, @"_b4"),
+                  makeBatch(device, library, BatchWidth::SINGLE, @"") };
 
-      pipeKpmFirstB4 = makePipe(device, library, @"kpm_step_first_b4");
-      pipeKpmRecB4 = makePipe(device, library, @"kpm_step_recurrence_b4");
-      pipeKpmDotB4 = makePipe(device, library, @"kpm_dot_b4");
-      pipeKpmDotPairB4 = makePipe(device, library, @"kpm_dot_pair_b4");
-
-      pipeKpmFirstB8 = makePipe(device, library, @"kpm_step_first_b8");
-      pipeKpmRecB8 = makePipe(device, library, @"kpm_step_recurrence_b8");
-      pipeKpmDotB8 = makePipe(device, library, @"kpm_dot_b8");
-      pipeKpmDotPairB8 = makePipe(device, library, @"kpm_dot_pair_b8");
-
-      pipeSlqSpmmSub = makePipe(device, library, @"slq_spmm_sub");
-      pipeSlqReduceAlpha = makePipe(device, library, @"slq_reduce_alpha");
-      pipeSlqAxpyNorm2 = makePipe(device, library, @"slq_axpy_norm2");
-      pipeSlqReduceBetaInv = makePipe(device, library, @"slq_reduce_beta_inv");
-      pipeSlqScaleNext = makePipe(device, library, @"slq_scale_next");
-
-      pipeSlqSpmmSubB4 = makePipe(device, library, @"slq_spmm_sub_b4");
-      pipeSlqReduceAlphaB4 = makePipe(device, library, @"slq_reduce_alpha_b4");
-      pipeSlqAxpyNorm2B4 = makePipe(device, library, @"slq_axpy_norm2_b4");
-      pipeSlqReduceBetaInvB4 =
-        makePipe(device, library, @"slq_reduce_beta_inv_b4");
-      pipeSlqScaleNextB4 = makePipe(device, library, @"slq_scale_next_b4");
-
-      pipeSlqSpmmSubB8 = makePipe(device, library, @"slq_spmm_sub_b8");
-      pipeSlqReduceAlphaB8 = makePipe(device, library, @"slq_reduce_alpha_b8");
-      pipeSlqAxpyNorm2B8 = makePipe(device, library, @"slq_axpy_norm2_b8");
-      pipeSlqReduceBetaInvB8 =
-        makePipe(device, library, @"slq_reduce_beta_inv_b8");
-      pipeSlqScaleNextB8 = makePipe(device, library, @"slq_scale_next_b8");
-
-      if (pipeKpmFirst && pipeKpmRec && pipeKpmDot && pipeKpmDotPair &&
-          pipeSlqSpmmSub && pipeSlqReduceAlpha && pipeSlqAxpyNorm2 &&
-          pipeSlqReduceBetaInv && pipeSlqScaleNext) {
-        available = true;
-      }
+      // the single-vector kernels are the fallback and hence mandatory
+      available = batches.back().hasKpm() && batches.back().hasSlq();
     }
   }
 };
@@ -1030,10 +479,7 @@ isMetalAvailable()
 namespace {
 
   void encodeKpmBatch(id<MTLComputeCommandEncoder> enc,
-                      id<MTLComputePipelineState> pFirst,
-                      id<MTLComputePipelineState> pRec,
-                      id<MTLComputePipelineState> pDot,
-                      id<MTLComputePipelineState> pDotPair,
+                      const BatchPipelines& batch,
                       id<MTLBuffer> bufRowPtr,
                       id<MTLBuffer> bufColIdx,
                       id<MTLBuffer> bufValues,
@@ -1044,14 +490,13 @@ namespace {
                       const uint32_t nVal,
                       const uint32_t tgSize,
                       const uint32_t numTgs,
-                      const size_t numMoments,
-                      const size_t laneCount)
+                      const size_t numMoments)
   {
     const NSUInteger slotStride =
-      static_cast<NSUInteger>(numTgs) * laneCount * sizeof(float);
+      static_cast<NSUInteger>(numTgs) * batch.laneCount() * sizeof(float);
 
     if (numMoments == 1) {
-      [enc setComputePipelineState:pDot];
+      [enc setComputePipelineState:batch.kpmDot];
       [enc setBuffer:bufU[0] offset:0 atIndex:0];
       [enc setBuffer:bufU[0] offset:0 atIndex:1];
       [enc setBuffer:bufPartials offset:0 atIndex:2];
@@ -1062,7 +507,7 @@ namespace {
     }
 
     // u1 = (A * u0 - c * u0) / w
-    [enc setComputePipelineState:pFirst];
+    [enc setComputePipelineState:batch.kpmFirst];
     [enc setBuffer:bufRowPtr offset:0 atIndex:0];
     [enc setBuffer:bufColIdx offset:0 atIndex:1];
     [enc setBuffer:bufValues offset:0 atIndex:2];
@@ -1075,7 +520,7 @@ namespace {
       threadsPerThreadgroup:MTLSizeMake(std::min(nVal, 256u), 1, 1)];
 
     // Fused pair dot: slot 0 = <u0, u0>, slot 1 = <u0, u1>
-    [enc setComputePipelineState:pDotPair];
+    [enc setComputePipelineState:batch.kpmDotPair];
     [enc setBuffer:bufU[0] offset:0 atIndex:0];
     [enc setBuffer:bufU[1] offset:0 atIndex:1];
     [enc setBuffer:bufPartials offset:0 atIndex:2];
@@ -1093,7 +538,7 @@ namespace {
     // mu_{2k+1} = 2 <u_k, u_{k+1}> - mu_1
     for (size_t k = 1; 2 * k < numMoments; ++k) {
       if (2 * k + 1 < numMoments) {
-        [enc setComputePipelineState:pRec];
+        [enc setComputePipelineState:batch.kpmRec];
         [enc setBuffer:bufRowPtr offset:0 atIndex:0];
         [enc setBuffer:bufColIdx offset:0 atIndex:1];
         [enc setBuffer:bufValues offset:0 atIndex:2];
@@ -1106,7 +551,7 @@ namespace {
         [enc dispatchThreads:MTLSizeMake(nVal, 1, 1)
           threadsPerThreadgroup:MTLSizeMake(std::min(nVal, 256u), 1, 1)];
 
-        [enc setComputePipelineState:pDotPair];
+        [enc setComputePipelineState:batch.kpmDotPair];
         [enc setBuffer:bufU[currIdx] offset:0 atIndex:0];
         [enc setBuffer:bufU[nextIdx] offset:0 atIndex:1];
         [enc setBuffer:bufPartials offset:(2 * k) * slotStride atIndex:2];
@@ -1120,7 +565,7 @@ namespace {
         currIdx = nextIdx;
         nextIdx = tmp;
       } else {
-        [enc setComputePipelineState:pDot];
+        [enc setComputePipelineState:batch.kpmDot];
         [enc setBuffer:bufU[currIdx] offset:0 atIndex:0];
         [enc setBuffer:bufU[currIdx] offset:0 atIndex:1];
         [enc setBuffer:bufPartials offset:(2 * k) * slotStride atIndex:2];
@@ -1192,21 +637,6 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
     id<MTLDevice> device = backend.getDevice();
     id<MTLCommandQueue> queue = backend.getQueue();
 
-    id<MTLComputePipelineState> pStepFirst = backend.getKpmFirstPipe();
-    id<MTLComputePipelineState> pStepRec = backend.getKpmRecPipe();
-    id<MTLComputePipelineState> pDot = backend.getKpmDotPipe();
-    id<MTLComputePipelineState> pDotPair = backend.getKpmDotPairPipe();
-
-    id<MTLComputePipelineState> pStepFirstB4 = backend.getKpmFirstB4Pipe();
-    id<MTLComputePipelineState> pStepRecB4 = backend.getKpmRecB4Pipe();
-    id<MTLComputePipelineState> pDotB4 = backend.getKpmDotB4Pipe();
-    id<MTLComputePipelineState> pDotPairB4 = backend.getKpmDotPairB4Pipe();
-
-    id<MTLComputePipelineState> pStepFirstB8 = backend.getKpmFirstB8Pipe();
-    id<MTLComputePipelineState> pStepRecB8 = backend.getKpmRecB8Pipe();
-    id<MTLComputePipelineState> pDotB8 = backend.getKpmDotB8Pipe();
-    id<MTLComputePipelineState> pDotPairB8 = backend.getKpmDotPairB8Pipe();
-
     const uint32_t N = static_cast<uint32_t>(n);
     const uint32_t nVal = N;
     const float cVal = static_cast<float>(c);
@@ -1240,41 +670,6 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
     const uint32_t tgSize = 256;
     const uint32_t numTgs = (N + tgSize - 1) / tgSize;
 
-    id<MTLBuffer> bufU[3] = { nil, nil, nil };
-    id<MTLBuffer> bufPartials = nil;
-
-    id<MTLBuffer> bufUB4[3] = { nil, nil, nil };
-    id<MTLBuffer> bufPartialsB4 = nil;
-
-    id<MTLBuffer> bufUB8[3] = { nil, nil, nil };
-    id<MTLBuffer> bufPartialsB8 = nil;
-
-    if (batchSize >= 8 && pStepFirstB8 && pStepRecB8 && pDotB8 && pDotPairB8) {
-      for (int k = 0; k < 3; ++k) {
-        bufUB8[k] = [device newBufferWithLength:sizeof(float) * 8 * N
-                                        options:MTLResourceStorageModeShared];
-      }
-      bufPartialsB8 =
-        [device newBufferWithLength:sizeof(float) * 8 * numMoments * numTgs
-                            options:MTLResourceStorageModeShared];
-    }
-    if (batchSize >= 4 && pStepFirstB4 && pStepRecB4 && pDotB4 && pDotPairB4) {
-      for (int k = 0; k < 3; ++k) {
-        bufUB4[k] = [device newBufferWithLength:sizeof(float) * 4 * N
-                                        options:MTLResourceStorageModeShared];
-      }
-      bufPartialsB4 =
-        [device newBufferWithLength:sizeof(float) * 4 * numMoments * numTgs
-                            options:MTLResourceStorageModeShared];
-    }
-    for (int k = 0; k < 3; ++k) {
-      bufU[k] = [device newBufferWithLength:sizeof(float) * N
-                                    options:MTLResourceStorageModeShared];
-    }
-    bufPartials =
-      [device newBufferWithLength:sizeof(float) * numMoments * numTgs
-                          options:MTLResourceStorageModeShared];
-
     const Eigen::Index numMomentsIdx = static_cast<Eigen::Index>(numMoments);
     Eigen::VectorXd avgMoments = Eigen::VectorXd::Zero(numMomentsIdx);
 
@@ -1283,104 +678,39 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
     const double scale = 1.0 / std::sqrt(static_cast<double>(n));
 
     size_t vectorsProcessed = 0;
-    while (vectorsProcessed < numRandomVectors) {
-      const size_t rem = numRandomVectors - vectorsProcessed;
+    for (const BatchPipelines& batch : backend.getBatches()) {
+      const size_t laneCount = batch.laneCount();
+      const bool isSingle = batch.width == BatchWidth::SINGLE;
+      if (!isSingle && (batchSize < laneCount || !batch.hasKpm())) {
+        continue;
+      }
+      if (numRandomVectors - vectorsProcessed < laneCount) {
+        continue;
+      }
 
-      if (batchSize >= 8 && rem >= 8 && pStepFirstB8 && pStepRecB8 && pDotB8 &&
-          pDotPairB8) {
-        std::vector<float> vB8(8 * N);
-        for (uint32_t b = 0; b < 8; ++b) {
-          for (uint32_t i = 0; i < N; ++i) {
-            vB8[8 * i + b] = static_cast<float>(coin(rng) ? scale : -scale);
+      id<MTLBuffer> bufU[3] = { nil, nil, nil };
+      for (int k = 0; k < 3; ++k) {
+        bufU[k] = [device newBufferWithLength:sizeof(float) * laneCount * N
+                                      options:MTLResourceStorageModeShared];
+      }
+      id<MTLBuffer> bufPartials = [device
+        newBufferWithLength:sizeof(float) * laneCount * numMoments * numTgs
+                    options:MTLResourceStorageModeShared];
+
+      while (numRandomVectors - vectorsProcessed >= laneCount) {
+        float* u0 = static_cast<float*>([bufU[0] contents]);
+        for (size_t b = 0; b < laneCount; ++b) {
+          for (size_t i = 0; i < N; ++i) {
+            u0[laneCount * i + b] =
+              static_cast<float>(coin(rng) ? scale : -scale);
           }
         }
-        std::memcpy([bufUB8[0] contents], vB8.data(), sizeof(float) * 8 * N);
 
         id<MTLCommandBuffer> cmd = [queue commandBuffer];
         id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
         encodeKpmBatch(enc,
-                       pStepFirstB8,
-                       pStepRecB8,
-                       pDotB8,
-                       pDotPairB8,
-                       bufRowPtr,
-                       bufColIdx,
-                       bufValues,
-                       bufUB8,
-                       bufPartialsB8,
-                       cVal,
-                       wVal,
-                       nVal,
-                       tgSize,
-                       numTgs,
-                       numMoments,
-                       8);
-
-        [enc endEncoding];
-        [cmd commit];
-        [cmd waitUntilCompleted];
-
-        const float* parts =
-          static_cast<const float*>([bufPartialsB8 contents]);
-        accumulateBatchMoments(parts, numTgs, numMoments, 8, avgMoments);
-        vectorsProcessed += 8;
-
-      } else if (batchSize >= 4 && rem >= 4 && pStepFirstB4 && pStepRecB4 &&
-                 pDotB4 && pDotPairB4) {
-        std::vector<float> vB4(4 * N);
-        for (uint32_t b = 0; b < 4; ++b) {
-          for (uint32_t i = 0; i < N; ++i) {
-            vB4[4 * i + b] = static_cast<float>(coin(rng) ? scale : -scale);
-          }
-        }
-        std::memcpy([bufUB4[0] contents], vB4.data(), sizeof(float) * 4 * N);
-
-        id<MTLCommandBuffer> cmd = [queue commandBuffer];
-        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-
-        encodeKpmBatch(enc,
-                       pStepFirstB4,
-                       pStepRecB4,
-                       pDotB4,
-                       pDotPairB4,
-                       bufRowPtr,
-                       bufColIdx,
-                       bufValues,
-                       bufUB4,
-                       bufPartialsB4,
-                       cVal,
-                       wVal,
-                       nVal,
-                       tgSize,
-                       numTgs,
-                       numMoments,
-                       4);
-
-        [enc endEncoding];
-        [cmd commit];
-        [cmd waitUntilCompleted];
-
-        const float* parts =
-          static_cast<const float*>([bufPartialsB4 contents]);
-        accumulateBatchMoments(parts, numTgs, numMoments, 4, avgMoments);
-        vectorsProcessed += 4;
-
-      } else {
-        std::vector<float> vFloat(N);
-        for (uint32_t i = 0; i < N; ++i) {
-          vFloat[i] = static_cast<float>(coin(rng) ? scale : -scale);
-        }
-        std::memcpy([bufU[0] contents], vFloat.data(), sizeof(float) * N);
-
-        id<MTLCommandBuffer> cmd = [queue commandBuffer];
-        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-
-        encodeKpmBatch(enc,
-                       pStepFirst,
-                       pStepRec,
-                       pDot,
-                       pDotPair,
+                       batch,
                        bufRowPtr,
                        bufColIdx,
                        bufValues,
@@ -1391,16 +721,16 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
                        nVal,
                        tgSize,
                        numTgs,
-                       numMoments,
-                       1);
+                       numMoments);
 
         [enc endEncoding];
         [cmd commit];
         [cmd waitUntilCompleted];
 
         const float* parts = static_cast<const float*>([bufPartials contents]);
-        accumulateBatchMoments(parts, numTgs, numMoments, 1, avgMoments);
-        vectorsProcessed += 1;
+        accumulateBatchMoments(
+          parts, numTgs, numMoments, laneCount, avgMoments);
+        vectorsProcessed += laneCount;
       }
     }
 
@@ -1452,30 +782,6 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
     id<MTLDevice> device = backend.getDevice();
     id<MTLCommandQueue> queue = backend.getQueue();
 
-    id<MTLComputePipelineState> pDot = backend.getKpmDotPipe();
-    id<MTLComputePipelineState> pDotB4 = backend.getKpmDotB4Pipe();
-    id<MTLComputePipelineState> pDotB8 = backend.getKpmDotB8Pipe();
-
-    id<MTLComputePipelineState> pSpmmSub = backend.getSlqSpmmSubPipe();
-    id<MTLComputePipelineState> pRedAlpha = backend.getSlqReduceAlphaPipe();
-    id<MTLComputePipelineState> pAxpyNorm2 = backend.getSlqAxpyNorm2Pipe();
-    id<MTLComputePipelineState> pRedBetaInv = backend.getSlqReduceBetaInvPipe();
-    id<MTLComputePipelineState> pScaleNext = backend.getSlqScaleNextPipe();
-
-    id<MTLComputePipelineState> pSpmmSubB4 = backend.getSlqSpmmSubB4Pipe();
-    id<MTLComputePipelineState> pRedAlphaB4 = backend.getSlqReduceAlphaB4Pipe();
-    id<MTLComputePipelineState> pAxpyNorm2B4 = backend.getSlqAxpyNorm2B4Pipe();
-    id<MTLComputePipelineState> pRedBetaInvB4 =
-      backend.getSlqReduceBetaInvB4Pipe();
-    id<MTLComputePipelineState> pScaleNextB4 = backend.getSlqScaleNextB4Pipe();
-
-    id<MTLComputePipelineState> pSpmmSubB8 = backend.getSlqSpmmSubB8Pipe();
-    id<MTLComputePipelineState> pRedAlphaB8 = backend.getSlqReduceAlphaB8Pipe();
-    id<MTLComputePipelineState> pAxpyNorm2B8 = backend.getSlqAxpyNorm2B8Pipe();
-    id<MTLComputePipelineState> pRedBetaInvB8 =
-      backend.getSlqReduceBetaInvB8Pipe();
-    id<MTLComputePipelineState> pScaleNextB8 = backend.getSlqScaleNextB8Pipe();
-
     const uint32_t N = static_cast<uint32_t>(n);
     const uint32_t nVal = N;
     const uint32_t tgSize = 256;
@@ -1507,14 +813,9 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
                           length:sizeof(float) * values.size()
                          options:MTLResourceStorageModeShared];
 
-    auto runLanczosBatch = [&](id<MTLComputePipelineState> pSub,
-                               id<MTLComputePipelineState> pDotFn,
-                               id<MTLComputePipelineState> pRAlpha,
-                               id<MTLComputePipelineState> pANorm2,
-                               id<MTLComputePipelineState> pRBeta,
-                               id<MTLComputePipelineState> pScale,
-                               const size_t startActiveIdx,
-                               const size_t laneCount) {
+    const auto runLanczosBatch = [&](const BatchPipelines& batch,
+                                     const size_t startActiveIdx) {
+      const size_t laneCount = batch.laneCount();
       id<MTLBuffer> bufQPrev =
         [device newBufferWithLength:sizeof(float) * laneCount * N
                             options:MTLResourceStorageModeShared];
@@ -1564,7 +865,7 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
         const NSUInteger currScalarOffset =
           static_cast<NSUInteger>(step) * scalarStride;
 
-        [enc setComputePipelineState:pSub];
+        [enc setComputePipelineState:batch.slqSpmmSub];
         [enc setBuffer:bufRowPtr offset:0 atIndex:0];
         [enc setBuffer:bufColIdx offset:0 atIndex:1];
         [enc setBuffer:bufValues offset:0 atIndex:2];
@@ -1577,7 +878,7 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
         [enc dispatchThreads:MTLSizeMake(N, 1, 1)
           threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
 
-        [enc setComputePipelineState:pDotFn];
+        [enc setComputePipelineState:batch.kpmDot];
         [enc setBuffer:qCurr offset:0 atIndex:0];
         [enc setBuffer:bufW offset:0 atIndex:1];
         [enc setBuffer:bufPartials offset:0 atIndex:2];
@@ -1585,14 +886,14 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
         [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
 
-        [enc setComputePipelineState:pRAlpha];
+        [enc setComputePipelineState:batch.slqReduceAlpha];
         [enc setBuffer:bufPartials offset:0 atIndex:0];
         [enc setBuffer:bufAlpha offset:currScalarOffset atIndex:1];
         [enc setBytes:&numTgsVal length:sizeof(uint32_t) atIndex:2];
         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
 
-        [enc setComputePipelineState:pANorm2];
+        [enc setComputePipelineState:batch.slqAxpyNorm2];
         [enc setBuffer:qCurr offset:0 atIndex:0];
         [enc setBuffer:bufW offset:0 atIndex:1];
         [enc setBuffer:bufAlpha offset:currScalarOffset atIndex:2];
@@ -1602,7 +903,7 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
             threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
 
         if (step + 1 < maxSteps) {
-          [enc setComputePipelineState:pRBeta];
+          [enc setComputePipelineState:batch.slqReduceBetaInv];
           [enc setBuffer:bufPartials offset:0 atIndex:0];
           [enc setBuffer:bufBeta offset:currScalarOffset atIndex:1];
           [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
@@ -1610,7 +911,7 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
           [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
               threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
 
-          [enc setComputePipelineState:pScale];
+          [enc setComputePipelineState:batch.slqScaleNext];
           [enc setBuffer:bufW offset:0 atIndex:0];
           [enc setBuffer:qPrev offset:0 atIndex:1];
           [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
@@ -1692,40 +993,13 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
 
     const size_t totalActive = activeIndices.size();
     size_t processed = 0;
-    while (processed < totalActive) {
-      const size_t rem = totalActive - processed;
-      if (rem >= 8 && pSpmmSubB8 && pDotB8 && pRedAlphaB8 && pAxpyNorm2B8 &&
-          pRedBetaInvB8 && pScaleNextB8) {
-        runLanczosBatch(pSpmmSubB8,
-                        pDotB8,
-                        pRedAlphaB8,
-                        pAxpyNorm2B8,
-                        pRedBetaInvB8,
-                        pScaleNextB8,
-                        processed,
-                        8);
-        processed += 8;
-      } else if (rem >= 4 && pSpmmSubB4 && pDotB4 && pRedAlphaB4 &&
-                 pAxpyNorm2B4 && pRedBetaInvB4 && pScaleNextB4) {
-        runLanczosBatch(pSpmmSubB4,
-                        pDotB4,
-                        pRedAlphaB4,
-                        pAxpyNorm2B4,
-                        pRedBetaInvB4,
-                        pScaleNextB4,
-                        processed,
-                        4);
-        processed += 4;
-      } else {
-        runLanczosBatch(pSpmmSub,
-                        pDot,
-                        pRedAlpha,
-                        pAxpyNorm2,
-                        pRedBetaInv,
-                        pScaleNext,
-                        processed,
-                        1);
-        processed += 1;
+    for (const BatchPipelines& batch : backend.getBatches()) {
+      if (!batch.hasSlq()) {
+        continue;
+      }
+      while (totalActive - processed >= batch.laneCount()) {
+        runLanczosBatch(batch, processed);
+        processed += batch.laneCount();
       }
     }
   }

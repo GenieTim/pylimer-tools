@@ -1,31 +1,17 @@
 #include "OutputSupportingSimulation.h"
+#include <array>
 #include <charconv>
-#include <iomanip>
-#include <sstream>
-#include <system_error>
 
 namespace pylimer_tools::sim {
 
 namespace {
-  template<typename T>
-  concept HasFloatToChars = requires(char* first, char* last, T v) {
-    std::to_chars(first, last, v, std::chars_format::general, 15);
-  };
-
   std::string formatDouble(const double val)
   {
-    if constexpr (HasFloatToChars<double>) {
-      char buf[64];
-      const std::to_chars_result res = std::to_chars(
-        buf, buf + sizeof(buf), val, std::chars_format::general, 15);
-      if (res.ec == std::errc{}) {
-        return std::string(buf, static_cast<size_t>(res.ptr - buf));
-      }
-    }
-    std::ostringstream oss;
-    oss.imbue(std::locale::classic());
-    oss << std::setprecision(15) << val;
-    return oss.str();
+    // 15 significant digits need at most 22 characters, hence cannot fail
+    std::array<char, 32> buf{};
+    const std::to_chars_result res = std::to_chars(
+      buf.data(), buf.data() + buf.size(), val, std::chars_format::general, 15);
+    return std::string(buf.data(), res.ptr);
   }
 } // namespace
 

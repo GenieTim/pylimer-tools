@@ -2,12 +2,11 @@
 
 #include <Eigen/Dense>
 #include <cctype>
-#include <cerrno>
 #include <charconv>
 #include <chrono>
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
+#include <fast_float/fast_float.h>
 #include <iomanip>
 #include <limits>
 #include <regex>
@@ -393,53 +392,21 @@ hasRemainingTokens(const std::string_view sv)
   return cursor < end && *cursor != '#';
 }
 
-inline bool
-isDecimalUnderflow(const char* scan, const char* const tokEnd)
+/**
+ * @brief Append `value` formatted like printf's `%.<precision>g`, independent
+ * of the locale.
+ */
+inline void
+appendDoubleGeneral(std::string& out, const double value, const int precision)
 {
-  if (scan < tokEnd && (*scan == '-' || *scan == '+')) {
-    ++scan;
+  char buf[64];
+  const std::to_chars_result res = std::to_chars(
+    buf, buf + sizeof(buf), value, std::chars_format::general, precision);
+  if (res.ec != std::errc{}) {
+    throw std::invalid_argument("Precision " + std::to_string(precision) +
+                                " is too large to format a double.");
   }
-  const char* expPtr = scan;
-  while (expPtr < tokEnd && *expPtr != 'e' && *expPtr != 'E') {
-    ++expPtr;
-  }
-  const char* dotPtr = scan;
-  while (dotPtr < expPtr && *dotPtr != '.') {
-    ++dotPtr;
-  }
-  const char* firstNonZero = nullptr;
-  for (const char* c = scan; c < expPtr; ++c) {
-    if (*c >= '1' && *c <= '9') {
-      firstNonZero = c;
-      break;
-    }
-  }
-  if (firstNonZero == nullptr) {
-    return true;
-  }
-  const long long sigMag = (firstNonZero < dotPtr)
-                             ? static_cast<long long>(dotPtr - firstNonZero - 1)
-                             : -static_cast<long long>(firstNonZero - dotPtr);
-  long long expVal = 0;
-  if (expPtr + 1 < tokEnd) {
-    const char* eScan = expPtr + 1;
-    bool negExp = false;
-    if (*eScan == '+' || *eScan == '-') {
-      negExp = (*eScan == '-');
-      ++eScan;
-    }
-    constexpr long long clampExp = 100000000LL;
-    while (eScan < tokEnd && *eScan >= '0' && *eScan <= '9') {
-      if (expVal < clampExp) {
-        expVal = (expVal * 10) + (*eScan - '0');
-      }
-      ++eScan;
-    }
-    if (negExp) {
-      expVal = -expVal;
-    }
-  }
-  return (sigMag + expVal) < 0;
+  out.append(buf, static_cast<size_t>(res.ptr - buf));
 }
 
 enum class FloatParsePolicy
@@ -447,10 +414,6 @@ enum class FloatParsePolicy
   FINITE_ONLY,
   ALLOW_NAN
 };
-
-template<typename T>
-concept HasStdFromChars =
-  requires(const char* a, const char* b, T& v) { std::from_chars(a, b, v); };
 
 template<typename T>
 inline bool
@@ -469,8 +432,8 @@ parseNumericToken(
     return false;
   }
 
-  // std::from_chars rejects a leading '+', whereas LAMMPS inputs and strtod/
-  // strtoll accept it. Strip a single leading '+' only when followed by a valid
+  // std::from_chars and fast_float reject a leading '+', whereas LAMMPS inputs
+  // may contain it. Strip a single leading '+' only when followed by a valid
   // non-sign, non-whitespace character.
   if (*scan == '+' && scan + 1 < end && scan[1] != '-' && scan[1] != '+' &&
       !isWhitespace(scan[1])) {
@@ -478,77 +441,29 @@ parseNumericToken(
   }
 
   if constexpr (std::is_floating_point_v<T>) {
-    const bool isNegative = (*scan == '-');
-    const auto isAcceptableFloat = [floatPolicy](const T v) -> bool {
-      return std::isfinite(v) ||
-             (floatPolicy == FloatParsePolicy::ALLOW_NAN && std::isnan(v));
-    };
-    if constexpr (HasStdFromChars<T>) {
-      T val{};
-      const std::from_chars_result res = std::from_chars(scan, end, val);
-      if (res.ptr != end && !isNumericTokenBoundary(*res.ptr)) {
-        return false;
-      }
-      if (res.ec == std::errc{}) {
-        if (!isAcceptableFloat(val)) {
-          return false;
-        }
-        out = val;
-        p = res.ptr;
-        return true;
-      }
-      if (res.ec == std::errc::result_out_of_range && res.ptr > scan &&
-          isDecimalUnderflow(scan, res.ptr)) {
-        out = isNegative ? -static_cast<T>(0) : static_cast<T>(0);
-        p = res.ptr;
-        return true;
-      }
+    // fast_float has no long double support; parse those at double precision.
+    using Parsed =
+      std::conditional_t<std::is_same_v<T, long double>, double, T>;
+    Parsed val{};
+    const fast_float::from_chars_result res =
+      fast_float::from_chars(scan, end, val);
+    if (res.ec == std::errc::invalid_argument ||
+        (res.ptr != end && !isNumericTokenBoundary(*res.ptr))) {
       return false;
-    } else {
-      const char* tokEnd = scan;
-      while (tokEnd < end && !isNumericTokenBoundary(*tokEnd)) {
-        ++tokEnd;
-      }
-      if (tokEnd == scan) {
-        return false;
-      }
-      const char* unsignedStart = (*scan == '-') ? (scan + 1) : scan;
-      if (tokEnd - unsignedStart >= 2 && unsignedStart[0] == '0' &&
-          (unsignedStart[1] == 'x' || unsignedStart[1] == 'X')) {
-        return false;
-      }
-      const size_t tokLen = static_cast<size_t>(tokEnd - scan);
-      char stackBuf[128];
-      std::string heapBuf;
-      const char* cStr = nullptr;
-      if (tokLen < sizeof(stackBuf)) {
-        std::memcpy(stackBuf, scan, tokLen);
-        stackBuf[tokLen] = '\0';
-        cStr = stackBuf;
-      } else {
-        heapBuf.assign(scan, tokLen);
-        cStr = heapBuf.c_str();
-      }
-      char* endptr = nullptr;
-      errno = 0;
-      T val{};
-      if constexpr (std::is_same_v<T, float>) {
-        val = std::strtof(cStr, &endptr);
-      } else if constexpr (std::is_same_v<T, long double>) {
-        val = std::strtold(cStr, &endptr);
-      } else {
-        val = static_cast<T>(std::strtod(cStr, &endptr));
-      }
-      if (endptr != cStr + tokLen || !isAcceptableFloat(val)) {
-        return false;
-      }
-      if (errno == ERANGE && std::abs(val) > static_cast<T>(1)) {
-        return false;
-      }
-      out = val;
-      p = tokEnd;
-      return true;
     }
+    if (res.ec == std::errc::result_out_of_range) {
+      // val is +-0 on underflow (accepted) and +-inf on overflow (rejected)
+      if (val != static_cast<Parsed>(0)) {
+        return false;
+      }
+    } else if (!std::isfinite(val) &&
+               !(floatPolicy == FloatParsePolicy::ALLOW_NAN &&
+                 std::isnan(val))) {
+      return false;
+    }
+    out = static_cast<T>(val);
+    p = res.ptr;
+    return true;
   } else {
     T val{};
     const std::from_chars_result res = std::from_chars(scan, end, val, 10);

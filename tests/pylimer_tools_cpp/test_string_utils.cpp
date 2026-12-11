@@ -7,7 +7,9 @@
 #include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
+#include <limits>
 #include <string>
 
 namespace pe = pylimer_tools::entities;
@@ -186,6 +188,132 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
   CHECK(wsParts[0] == "a");
   CHECK(wsParts[1] == "b");
   CHECK(wsParts[2] == "c");
+}
+
+TEST_CASE("parseNumericToken handles floating-point edge cases",
+          "[utils][StringUtil]")
+{
+  SECTION("Accepted tokens, token boundaries and exact rounding")
+  {
+    const auto [token, expected, consumed] =
+      GENERATE(table<const char*, double, int>({
+        { "1.", 1.0, 2 },
+        { ".5#comment", 0.5, 2 },
+        { "-.5 next", -0.5, 3 },
+        { "  +2E3\r\n", 2000.0, 6 },
+        { "0.1", 0.1, 3 },
+        { "1.7976931348623157e308", 1.7976931348623157e308, 22 },
+        { "4.9406564584124654e-324", 4.9406564584124654e-324, 23 },
+        { "2.2250738585072011e-308", 2.2250738585072011e-308, 23 },
+        { "0e999999", 0.0, 8 },
+      }));
+    CAPTURE(token);
+    const char* cursor = token;
+    double value = 7.0;
+    REQUIRE(pu::parseNumericToken(cursor, value));
+    CHECK(value == expected);
+    CHECK(cursor - token == consumed);
+  }
+
+  SECTION("Rejected tokens leave cursor and value untouched")
+  {
+    const char* token = GENERATE("0x1A",
+                                 "-0X1p3",
+                                 "+0x10",
+                                 "1.5abc",
+                                 "1,5",
+                                 "1e",
+                                 "1e+",
+                                 "1d5",
+                                 ".",
+                                 "-",
+                                 "+-1.0",
+                                 "++1.0",
+                                 "+ 1.0",
+                                 "# 1.0",
+                                 "1e400",
+                                 "-1e400");
+    CAPTURE(token);
+    for (const pu::FloatParsePolicy policy :
+         { pu::FloatParsePolicy::FINITE_ONLY,
+           pu::FloatParsePolicy::ALLOW_NAN }) {
+      std::string_view view(token);
+      double value = 7.0;
+      CHECK_FALSE(pu::parseNumericToken(view, value, policy));
+      CHECK(value == 7.0);
+      CHECK(view.data() == token);
+    }
+  }
+
+  SECTION("ALLOW_NAN accepts NaN but not infinity")
+  {
+    const char* token = GENERATE("nan", "NaN", "-nan", "+nan");
+    CAPTURE(token);
+    std::string_view view(token);
+    double value = 7.0;
+    REQUIRE(
+      pu::parseNumericToken(view, value, pu::FloatParsePolicy::ALLOW_NAN));
+    CHECK(std::isnan(value));
+    CHECK(view.empty());
+
+    std::string_view infView("inf");
+    value = 7.0;
+    CHECK_FALSE(
+      pu::parseNumericToken(infView, value, pu::FloatParsePolicy::ALLOW_NAN));
+    CHECK(value == 7.0);
+  }
+
+  SECTION("float range")
+  {
+    std::string_view tooLarge("1e39");
+    float value = 3.0f;
+    CHECK_FALSE(pu::parseNumericToken(tooLarge, value));
+    CHECK(value == 3.0f);
+    std::string_view negativeTiny("-1e-50");
+    REQUIRE(pu::parseNumericToken(negativeTiny, value));
+    CHECK(value == 0.0f);
+    CHECK(std::signbit(value));
+  }
+
+  SECTION("The end of the range bounds the token")
+  {
+    const std::string backing = "12.5e3";
+    std::string_view view(backing.data(), 4);
+    double value = 0.0;
+    REQUIRE(pu::parseNumericToken(view, value));
+    CHECK(value == 12.5);
+    CHECK(view.empty());
+  }
+}
+
+TEST_CASE("appendDoubleGeneral formats like printf %g and round-trips",
+          "[utils][StringUtil]")
+{
+  const double value = GENERATE(0.0,
+                                -0.0,
+                                1.0,
+                                0.1,
+                                -1.5,
+                                1e-5,
+                                1e16,
+                                1e300,
+                                4.9406564584124654e-324,
+                                std::numeric_limits<double>::infinity(),
+                                -std::numeric_limits<double>::infinity());
+  const int precision = GENERATE(6, 16, 17);
+  CAPTURE(value, precision);
+  char expected[64];
+  std::snprintf(expected, sizeof(expected), "%.*g", precision, value);
+  std::string out = "x";
+  pu::appendDoubleGeneral(out, value, precision);
+  CHECK(out == std::string("x") + expected);
+  if (precision == 17 && std::isfinite(value)) {
+    std::string_view view = std::string_view(out).substr(1);
+    double parsed = 7.0;
+    REQUIRE(pu::parseNumericToken(view, parsed));
+    CHECK(parsed == value);
+    CHECK(std::signbit(parsed) == std::signbit(value));
+  }
 }
 
 TEST_CASE("String utility functions work", "[utils][StringUtil]")

@@ -29,6 +29,11 @@ struct MEHPLinearSolverConfig
   int cgFallbackMaxIterations = 20000;
   double gradientDescentLearningRate = 0.01;
   SlipMode slipMode = SlipMode::FIXED;
+  /**
+   * With `solver` set to `DEFAULT` or `AUTO`, networks with at least this many
+   * links are solved with `AMG_PCG`, smaller ones with `CONJUGATE_GRADIENT`.
+   */
+  size_t autoAmgMinNrOfLinks = 300000;
 };
 
 /**

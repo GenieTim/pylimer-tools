@@ -11,6 +11,8 @@ before-all = [
 
 [tool.cibuildwheel.macos]
 before-all = "brew install libomp"
+inherit.environment = "append"
+environment = { MACOSX_DEPLOYMENT_TARGET = "13.3" }
 
 [tool.cibuildwheel.windows]
 before-all = "choco install -y eigen"

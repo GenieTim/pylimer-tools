@@ -67,6 +67,7 @@ target_link_libraries(pylimer_tools
     PUBLIC 
         Eigen3::Eigen
         amgcl
+        fast_float
 )
 
 # Add explicit dependencies to ensure proper build order
@@ -90,6 +91,7 @@ target_include_directories(pylimer_tools
         ${cereal_INCLUDE_DIRS}
         ${Spectra_INCLUDE_DIRS}
         ${amgcl_INCLUDE_DIRS}
+        ${fast_float_INCLUDE_DIRS}
     PUBLIC
         # Make the source directory available to targets linking against this library
         ${CMAKE_CURRENT_SOURCE_DIR}

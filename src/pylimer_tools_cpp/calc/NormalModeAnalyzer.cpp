@@ -11,12 +11,12 @@
 #ifdef OPENMP_FOUND
 #include <omp.h>
 #endif
+#include "./EigenSparseShiftSolve.h"
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 #include <Eigen/QR>
 #include <Eigen/Sparse>
 #include <Spectra/MatOp/SparseGenMatProd.h>
-#include <Spectra/MatOp/SparseSymShiftSolve.h>
 #include <Spectra/SymEigsShiftSolver.h>
 #include <Spectra/SymEigsSolver.h>
 #include <algorithm>
@@ -811,17 +811,17 @@ NormalModeAnalyzer::findSparseEigenvaluesImpl(const size_t nrOfEigenvalues,
       return;
     }
   } catch (...) {
-    // Fallback to Eigen SparseSymShiftSolve below
+    // Fallback to EigenShiftInvertOp below
   }
 #endif
 
   try {
-    Spectra::SparseSymShiftSolve<double> op(this->assembledConnectivityMatrix_);
+    EigenShiftInvertOp op(this->assembledConnectivityMatrix_);
     size_t ncv = std::min(2 * nrOfEigenvalues + 1, n);
     if (ncv <= nrOfEigenvalues) {
       ncv = std::min(nrOfEigenvalues + 2, n);
     }
-    Spectra::SymEigsShiftSolver<Spectra::SparseSymShiftSolve<double>> eigs(
+    Spectra::SymEigsShiftSolver<EigenShiftInvertOp> eigs(
       op,
       static_cast<Eigen::Index>(nrOfEigenvalues),
       static_cast<Eigen::Index>(ncv),
@@ -1131,12 +1131,12 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
 
       if (!solvedBySpectra) {
         try {
-          Spectra::SparseSymShiftSolve<double> op(mat);
-          Spectra::SymEigsShiftSolver<Spectra::SparseSymShiftSolve<double>>
-            eigs(op,
-                 static_cast<Eigen::Index>(nev),
-                 static_cast<Eigen::Index>(ncv),
-                 sigma);
+          EigenShiftInvertOp op(mat);
+          Spectra::SymEigsShiftSolver<EigenShiftInvertOp> eigs(
+            op,
+            static_cast<Eigen::Index>(nev),
+            static_cast<Eigen::Index>(ncv),
+            sigma);
           eigs.init();
           eigs.compute(Spectra::SortRule::LargestMagn);
           if (eigs.info() == Spectra::CompInfo::Successful) {
@@ -2108,12 +2108,12 @@ NormalModeAnalyzer::computeEffectiveSpectrumHybrid(
 #endif
       if (!solved) {
         try {
-          Spectra::SparseSymShiftSolve<double> op(subMat);
-          Spectra::SymEigsShiftSolver<Spectra::SparseSymShiftSolve<double>>
-            eigs(op,
-                 static_cast<Eigen::Index>(kReq),
-                 static_cast<Eigen::Index>(ncv),
-                 -1e-5);
+          EigenShiftInvertOp op(subMat);
+          Spectra::SymEigsShiftSolver<EigenShiftInvertOp> eigs(
+            op,
+            static_cast<Eigen::Index>(kReq),
+            static_cast<Eigen::Index>(ncv),
+            -1e-5);
           eigs.init();
           eigs.compute(Spectra::SortRule::LargestMagn);
           if (eigs.info() == Spectra::CompInfo::Successful) {

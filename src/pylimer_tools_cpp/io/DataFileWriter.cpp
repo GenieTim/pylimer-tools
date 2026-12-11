@@ -5,8 +5,8 @@
 #include <atomic>
 #include <cctype>
 #include <charconv>
-#include <cstdio>
 #include <ctime>
+#include <exception>
 #include <iomanip>
 #include <limits>
 #include <map>
@@ -26,11 +26,6 @@ namespace {
   constexpr size_t WRITE_IO_BUFFER_SIZE = 4 * 1024 * 1024;
 
   template<typename T>
-  concept HasStdToCharsFloat = requires(char* a, char* b, T v) {
-    std::to_chars(a, b, v, std::chars_format::general, 16);
-  };
-
-  template<typename T>
   inline void appendInt(std::string& out, const T value)
   {
     char buf[32];
@@ -41,23 +36,7 @@ namespace {
 
   inline void appendDouble(std::string& out, const double value)
   {
-    char buf[64];
-    if constexpr (HasStdToCharsFloat<double>) {
-      const std::to_chars_result res =
-        std::to_chars(buf,
-                      buf + sizeof(buf),
-                      value,
-                      std::chars_format::general,
-                      std::numeric_limits<double>::digits10 + 1);
-      if (res.ec == std::errc{}) {
-        out.append(buf, static_cast<size_t>(res.ptr - buf));
-        return;
-      }
-    }
-    const int n = std::snprintf(buf, sizeof(buf), "%.16g", value);
-    if (n > 0) {
-      out.append(buf, static_cast<size_t>(n));
-    }
+    appendDoubleGeneral(out, value, std::numeric_limits<double>::digits10 + 1);
   }
 
   template<typename FormatRowFn>
@@ -76,35 +55,32 @@ namespace {
       const size_t nChunks = static_cast<size_t>(maxThreads);
       std::vector<std::string> buffers(nChunks);
       std::atomic<bool> hasError{ false };
-      std::string errorMessage;
+      std::exception_ptr firstError;
 
-#pragma omp parallel num_threads(maxThreads)
-      {
-        const size_t tid = static_cast<size_t>(omp_get_thread_num());
-        const size_t beginIdx = (count * tid) / nChunks;
-        const size_t endIdx = (count * (tid + 1)) / nChunks;
-        std::string& localBuf = buffers[tid];
-        localBuf.reserve((endIdx - beginIdx) * approxBytesPerRow);
-
+      // loop over the chunks (rather than using the thread number), since the
+      // team may be smaller than requested
+#pragma omp parallel for num_threads(maxThreads) schedule(static, 1)
+      for (size_t chunk = 0; chunk < nChunks; ++chunk) {
         try {
+          const size_t beginIdx = (count * chunk) / nChunks;
+          const size_t endIdx = (count * (chunk + 1)) / nChunks;
+          std::string& localBuf = buffers[chunk];
+          localBuf.reserve((endIdx - beginIdx) * approxBytesPerRow);
           for (size_t i = beginIdx; i < endIdx; ++i) {
             if (hasError.load(std::memory_order_relaxed)) {
               break;
             }
             formatRow(i, localBuf);
           }
-        } catch (const std::exception& ex) {
+        } catch (...) {
           if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
+            firstError = std::current_exception();
           }
         }
       }
 
-      if (hasError.load(std::memory_order_acquire)) {
-        throw std::runtime_error(errorMessage);
+      if (firstError) {
+        std::rethrow_exception(firstError);
       }
 
       for (const std::string& chunk : buffers) {

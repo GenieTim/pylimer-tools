@@ -9,9 +9,11 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <unordered_set>
 #include <vector>
 #ifdef OPENMP_FOUND
@@ -21,6 +23,41 @@
 namespace pylimer_tools::entities {
 
 namespace {
+#ifdef OPENMP_FOUND
+  /**
+   * Run `processFrame(f, scratch...)` for all frames in parallel (dynamic
+   * schedule), with one default-constructed set of scratch objects per thread.
+   * The first exception thrown is rethrown after the loop.
+   */
+  template<typename... Scratch, typename Fn>
+  void parallelFrameLoop(const size_t numFrames, Fn&& processFrame)
+  {
+    std::atomic<bool> hasError{ false };
+    std::exception_ptr firstError;
+#pragma omp parallel
+    {
+      std::tuple<Scratch...> scratch;
+#pragma omp for schedule(dynamic)
+      for (size_t f = 0; f < numFrames; ++f) {
+        if (hasError.load(std::memory_order_relaxed)) {
+          continue;
+        }
+        try {
+          std::apply([&](Scratch&... s) { processFrame(f, s...); }, scratch);
+        } catch (...) {
+          // only the thread that flips the flag writes firstError
+          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
+            firstError = std::current_exception();
+          }
+        }
+      }
+    }
+    if (firstError) {
+      std::rethrow_exception(firstError);
+    }
+  }
+#endif
+
   std::vector<AtomId> toAtomIds(const std::vector<long int>& ids)
   {
     return std::vector<AtomId>(ids.begin(), ids.end());
@@ -713,33 +750,9 @@ UniverseSequence::computeDistanceFromToAtoms(
 
 #ifdef OPENMP_FOUND
   if (!reduceMemory && numFrames > 4) {
-    std::atomic<bool> hasError{ false };
-    std::string errorMessage;
-#pragma omp parallel
-    {
-      std::vector<AtomId> prevIds;
-      std::vector<size_t> fromRows;
-      std::vector<size_t> toRows;
-#pragma omp for schedule(dynamic)
-      for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
-          processFrame(f, prevIds, fromRows, toRows);
-        } catch (const std::exception& ex) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
-          }
-        }
-      }
-    }
-    if (hasError.load(std::memory_order_acquire)) {
-      throw std::runtime_error(errorMessage);
-    }
+    parallelFrameLoop<std::vector<AtomId>,
+                      std::vector<size_t>,
+                      std::vector<size_t>>(numFrames, processFrame);
     return results;
   }
 #endif
@@ -802,33 +815,9 @@ UniverseSequence::computeVectorFromToAtoms(
 
 #ifdef OPENMP_FOUND
   if (!reduceMemory && numFrames > 4) {
-    std::atomic<bool> hasError{ false };
-    std::string errorMessage;
-#pragma omp parallel
-    {
-      std::vector<AtomId> prevIds;
-      std::vector<size_t> fromRows;
-      std::vector<size_t> toRows;
-#pragma omp for schedule(dynamic)
-      for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
-          processFrame(f, prevIds, fromRows, toRows);
-        } catch (const std::exception& ex) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
-          }
-        }
-      }
-    }
-    if (hasError.load(std::memory_order_acquire)) {
-      throw std::runtime_error(errorMessage);
-    }
+    parallelFrameLoop<std::vector<AtomId>,
+                      std::vector<size_t>,
+                      std::vector<size_t>>(numFrames, processFrame);
     return results;
   }
 #endif
@@ -892,33 +881,9 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
 
 #ifdef OPENMP_FOUND
   if (!reduceMemory && numFrames > 4) {
-    std::atomic<bool> hasError{ false };
-    std::string errorMessage;
-#pragma omp parallel
-    {
-      std::vector<AtomId> prevIds;
-      std::vector<size_t> fromRows;
-      std::vector<size_t> toRows;
-#pragma omp for schedule(dynamic)
-      for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
-          processFrame(f, prevIds, fromRows, toRows);
-        } catch (const std::exception& ex) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
-          }
-        }
-      }
-    }
-    if (hasError.load(std::memory_order_acquire)) {
-      throw std::runtime_error(errorMessage);
-    }
+    parallelFrameLoop<std::vector<AtomId>,
+                      std::vector<size_t>,
+                      std::vector<size_t>>(numFrames, processFrame);
   } else
 #endif
   {
@@ -1042,32 +1007,8 @@ UniverseSequence::computeMsdForAtomProperties(
 
 #ifdef OPENMP_FOUND
   if (!reduceMemory && numFrames > 4) {
-    std::atomic<bool> hasError{ false };
-    std::string errorMessage;
-#pragma omp parallel
-    {
-      std::vector<AtomId> prevIds;
-      std::vector<size_t> rowIndices;
-#pragma omp for schedule(dynamic)
-      for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
-          processFrame(f, prevIds, rowIndices);
-        } catch (const std::exception& ex) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
-          }
-        }
-      }
-    }
-    if (hasError.load(std::memory_order_acquire)) {
-      throw std::runtime_error(errorMessage);
-    }
+    parallelFrameLoop<std::vector<AtomId>, std::vector<size_t>>(numFrames,
+                                                                processFrame);
   } else
 #endif
   {
@@ -1135,32 +1076,8 @@ UniverseSequence::computeMsdForAtomsFromDumpFile(
 
 #ifdef OPENMP_FOUND
   if (!reduceMemory && numFrames > 4) {
-    std::atomic<bool> hasError{ false };
-    std::string errorMessage;
-#pragma omp parallel
-    {
-      std::vector<AtomId> prevIds;
-      std::vector<size_t> rowIndices;
-#pragma omp for schedule(dynamic)
-      for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
-          processFrame(f, prevIds, rowIndices);
-        } catch (const std::exception& ex) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-            {
-              errorMessage = ex.what();
-            }
-          }
-        }
-      }
-    }
-    if (hasError.load(std::memory_order_acquire)) {
-      throw std::runtime_error(errorMessage);
-    }
+    parallelFrameLoop<std::vector<AtomId>, std::vector<size_t>>(numFrames,
+                                                                processFrame);
   } else
 #endif
   {

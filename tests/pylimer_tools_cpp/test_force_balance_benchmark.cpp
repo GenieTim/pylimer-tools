@@ -488,16 +488,6 @@ TEST_CASE("MEHP Large Network Solver Benchmarks (AMG_PCG, Block-CG, CG, "
     return sim.getEnergy();
   };
 
-  BENCHMARK("Linear SLE: BLOCK_CONJUGATE_GRADIENT (N >= 20k)")
-  {
-    pcm::MEHPSimulator sim(largeNet);
-    pcm::MEHPLinearSolverConfig cfg;
-    cfg.solver = pcm::SLESolver::BLOCK_CONJUGATE_GRADIENT;
-    cfg.residualReduction = 1e-6;
-    sim.run(cfg);
-    return sim.getEnergy();
-  };
-
   BENCHMARK("Linear SLE: AMG_PCG (N >= 20k)")
   {
     pcm::MEHPSimulator sim(largeNet);

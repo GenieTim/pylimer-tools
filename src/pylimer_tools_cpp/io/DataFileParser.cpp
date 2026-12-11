@@ -2,7 +2,6 @@
 #include "../utils/StringUtils.h"
 #include "../utils/utilityMacros.h"
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -15,6 +14,7 @@
 #include <utility>
 #include <vector>
 #ifdef OPENMP_FOUND
+#include "ParallelLineChunks.h"
 #include <omp.h>
 #endif
 
@@ -212,73 +212,8 @@ namespace {
         findSectionByteRange(cursor, end, count, sectionName);
       const char* const secStart = range.first;
       const char* const secEnd = range.second;
-      const size_t totalBytes = static_cast<size_t>(secEnd - secStart);
-      const size_t nChunks = static_cast<size_t>(maxThreads);
-
-      std::vector<const char*> chunkBounds(nChunks + 1, secEnd);
-      chunkBounds[0] = secStart;
-      for (size_t t = 1; t < nChunks; ++t) {
-        const char* const approx = secStart + (totalBytes * t) / nChunks;
-        if (approx <= chunkBounds[t - 1]) {
-          chunkBounds[t] = chunkBounds[t - 1];
-        } else if (approx >= secEnd) {
-          chunkBounds[t] = secEnd;
-        } else {
-          const void* const nl =
-            std::memchr(approx, '\n', static_cast<size_t>(secEnd - approx));
-          chunkBounds[t] =
-            (nl == nullptr) ? secEnd : (static_cast<const char*>(nl) + 1);
-        }
-      }
-
-      std::vector<size_t> chunkCounts(nChunks, 0);
-      std::vector<size_t> chunkOffsets(nChunks + 1, 0);
-      std::atomic<bool> hasError{ false };
-      std::string errorMessage;
-
-#pragma omp parallel num_threads(maxThreads)
-      {
-        const size_t tid = static_cast<size_t>(omp_get_thread_num());
-        const char* const cStart = chunkBounds[tid];
-        const char* const cEnd = chunkBounds[tid + 1];
-
-        size_t localCount = 0;
-        const char* scan = cStart;
-        std::string_view cleaned;
-        while (nextNonEmptyDataLineView(scan, cEnd, cleaned)) {
-          ++localCount;
-        }
-        chunkCounts[tid] = localCount;
-
-#pragma omp barrier
-#pragma omp single
-        {
-          for (size_t t = 0; t < nChunks; ++t) {
-            chunkOffsets[t + 1] = chunkOffsets[t] + chunkCounts[t];
-          }
-        }
-
-        size_t writeIdx = chunkOffsets[tid];
-        const char* parseCur = cStart;
-        while (!hasError.load(std::memory_order_relaxed) &&
-               nextNonEmptyDataLineView(parseCur, cEnd, cleaned)) {
-          std::string localErr;
-          if (!parseRow(writeIdx, cleaned, localErr)) {
-            if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-#pragma omp critical
-              {
-                errorMessage = std::move(localErr);
-              }
-            }
-            break;
-          }
-          ++writeIdx;
-        }
-      }
-
-      if (hasError.load(std::memory_order_acquire)) {
-        throw std::runtime_error(errorMessage);
-      }
+      parseLinesInParallelChunks(
+        secStart, secEnd, maxThreads, nextNonEmptyDataLineView, parseRow);
       return;
     }
 #endif

@@ -14,6 +14,10 @@ For most users, the easiest way to install pylimer-tools is via PyPI:
 
 This will install the latest stable version with pre-compiled binaries for most platforms.
 
+.. note::
+
+   On macOS, version 13.3 (Ventura) or newer is required.
+
 Development Installation
 ------------------------
 

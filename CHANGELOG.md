@@ -6,6 +6,27 @@
 - Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep, with unchanged results.
 - With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) now solves each linear system only to a thousandth of the current force residual instead of to full precision. Converged results change slightly; at ~1e5 links, the energy differed by less than $10^{-5}$ (relative) and the run was about twice as fast.
 
+### Normal Mode Analysis
+- **Changes**:
+  - Without Accelerate (or if it fails), sparse shift-invert eigenvalue computations factorize with `Eigen::SimplicialLDLT` instead of `SparseLU`, which is faster on polymer-network Laplacians. Each factorization is verified, falling back to `SparseLU` if it is inaccurate.
+  - The Metal kernels are now templates over the batch size (internal refactoring).
+
+### Linear System Solver Selection
+- **Changes**:
+  - `SLESolver.DEFAULT` and `SLESolver.AUTO` use `AMG_PCG` for networks with at least `auto_amg_min_nr_of_links` (new, default 300,000) links, and `CONJUGATE_GRADIENT` below that. Link positions agree with those of `CONJUGATE_GRADIENT` within the solver tolerance.
+  - `AMG_PCG` no longer moves the centre of floating clusters (or links without springs) to the origin, but places them like `CONJUGATE_GRADIENT` does.
+  - `CONJUGATE_GRADIENT` solves the spatial dimensions in parallel.
+
+### Number Parsing & Formatting, macOS 13.3 Minimum
+- **Breaking Changes**:
+  - macOS 13.3 or newer is now required (first release whose libc++ ships floating-point `std::to_chars`).
+- **Changes**:
+  - Parse floating-point numbers with [`fast_float`](https://github.com/fastfloat/fast_float) (new build dependency, fetched by CMake) on all platforms; `long double` tokens are parsed at `double` precision.
+  - Format floating-point numbers with `std::to_chars` unconditionally.
+- **Correctness**:
+  - Fix missing rows when parsing or writing large files with an OpenMP team smaller than requested (e.g. `OMP_THREAD_LIMIT`).
+  - Keep the original exception type for errors raised in parallel `DataFileWriter` and `UniverseSequence` loops.
+
 ### `igraph` Removal, Custom `UniverseState` / `BondGraph` Architecture & Modularization
 - **Replace `AtomGraphParent` (`igraph_t`) with `UniverseState` & `BondGraph`**:
   - Removed the `igraph` dependency from C++/Python builds, `vendor/`, `requirements.txt`, documentation, and CI workflows.

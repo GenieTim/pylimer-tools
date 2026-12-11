@@ -9,6 +9,7 @@
 #include "../utils/AMGSolver.h"
 #include "../utils/ExtraEigenSolvers.h"
 #include "../utils/ExtraEigenTypes.h"
+#include "../utils/GraphLaplacianUtils.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Dense>
 #include <Eigen/IterativeLinearSolvers>
@@ -31,13 +32,24 @@ namespace pylimer_tools::sim::mehp {
 
 namespace {
 
+  /**
+   * @brief Resolve DEFAULT and AUTO to a concrete solver.
+   *
+   * Jacobi-CG is the faster one for small networks. Its iteration count grows
+   * with the length of chain-like structures (low conversion, entanglement
+   * springs), while that of AMG-PCG hardly does. From a few 1e5 links on, the
+   * latter is on par or considerably faster.
+   */
   [[nodiscard]] SLESolver resolveEffectiveSLESolver(
-    const SLESolver solverChoice)
+    const MEHPLinearSolverConfig& cfg,
+    const size_t nrOfLinks)
   {
-    if (solverChoice == SLESolver::DEFAULT || solverChoice == SLESolver::AUTO) {
-      return SLESolver::CONJUGATE_GRADIENT;
+    if (cfg.solver == SLESolver::DEFAULT || cfg.solver == SLESolver::AUTO) {
+      return nrOfLinks >= cfg.autoAmgMinNrOfLinks
+               ? SLESolver::AMG_PCG
+               : SLESolver::CONJUGATE_GRADIENT;
     }
-    return solverChoice;
+    return cfg.solver;
   }
 
   void zeroZDisplacementsIf2D(Eigen::VectorXd& u,
@@ -386,100 +398,6 @@ namespace {
       return Eigen::VectorXd::Zero(constants.size());
     }
 
-    Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                             Eigen::Lower | Eigen::Upper,
-                             Eigen::DiagonalPreconditioner<double>>
-      cgSolver;
-    const double targetTol = residualReduction;
-    cgSolver.setTolerance(targetTol);
-    const int cgMaxIters = (cgFallbackMaxIterations > 0)
-                             ? std::min(maxIterations, cgFallbackMaxIterations)
-                             : maxIterations;
-    cgSolver.setMaxIterations(cgMaxIters);
-
-    bool fallbackNeeded = false;
-    cgSolver.compute(sysMatrix);
-    if (cgSolver.info() != Eigen::Success) {
-      if (cgFallbackMaxIterations > 0) {
-        fallbackNeeded = true;
-      } else {
-        throwSolverFailure("System matrix computation failed",
-                           effectiveSolverChoice,
-                           cgSolver.info());
-      }
-    }
-
-    const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
-    Eigen::MatrixX3d sol = unpackVectorToMatrixX3(initialSolution, nLinks);
-    const int numCols = is2D ? 2 : 3;
-    bool anyNoConvergence = false;
-
-    if (!fallbackNeeded) {
-      for (int col = 0; col < numCols; ++col) {
-        const bool useGuess =
-          sol.col(col).allFinite() && !sol.col(col).isZero();
-        if (useGuess) {
-          sol.col(col) = cgSolver.solveWithGuess(rhs.col(col), sol.col(col));
-        } else {
-          sol.col(col) = cgSolver.solve(rhs.col(col));
-        }
-        if (cgFallbackMaxIterations > 0 &&
-            (cgSolver.info() != Eigen::Success ||
-             (cgSolver.iterations() >= cgMaxIters &&
-              cgSolver.error() > targetTol))) {
-          iterationsDone += static_cast<size_t>(cgSolver.iterations());
-          fallbackNeeded = true;
-          break;
-        }
-        if (cgSolver.info() == Eigen::NoConvergence) {
-          anyNoConvergence = true;
-        } else if (cgSolver.info() != Eigen::Success) {
-          throwSolverFailure("System could not be solved",
-                             effectiveSolverChoice,
-                             cgSolver.info());
-        }
-        iterationsDone += static_cast<size_t>(cgSolver.iterations());
-      }
-    }
-
-    if (fallbackNeeded) {
-      solveBicgstabFallback(sysMatrix,
-                            rhs,
-                            sol,
-                            numCols,
-                            targetTol,
-                            maxIterations,
-                            effectiveSolverChoice,
-                            cgFallbackTriggered,
-                            iterationsDone,
-                            anyNoConvergence);
-    }
-
-    exitReason =
-      anyNoConvergence ? ExitReason::MAX_STEPS : ExitReason::X_TOLERANCE;
-    return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
-  }
-
-  [[nodiscard]] Eigen::VectorXd solveBlockConjugateGradientWithFallback(
-    const Eigen::SparseMatrix<double>& sysMatrix,
-    const Eigen::VectorXd& constants,
-    const Eigen::VectorXd& initialSolution,
-    const Eigen::VectorXd& origCoords,
-    const Eigen::Index nLinks,
-    const bool is2D,
-    const double residualReduction,
-    const int maxIterations,
-    const int cgFallbackMaxIterations,
-    SLESolver& effectiveSolverChoice,
-    bool& cgFallbackTriggered,
-    size_t& iterationsDone,
-    ExitReason& exitReason)
-  {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     const int numCols = is2D ? 2 : 3;
     const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
     Eigen::MatrixX3d sol = unpackVectorToMatrixX3(initialSolution, nLinks);
@@ -578,6 +496,40 @@ namespace {
     return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
   }
 
+  /**
+   * @brief Fix the (physically arbitrary) translation of every connected
+   * component to the one Jacobi-preconditioned CG yields, such that the choice
+   * of solver does not move any links.
+   *
+   * CG started from `initial` conserves the diagonal-weighted mean position of
+   * each component and does not move links without springs.
+   */
+  void restoreJacobiCgTranslations(const Eigen::SparseMatrix<double>& laplacian,
+                                   const Eigen::MatrixXd& initial,
+                                   Eigen::MatrixXd& sol)
+  {
+    std::vector<std::vector<size_t>> components;
+    pylimer_tools::utils::computeConnectedComponents(laplacian, components);
+    const Eigen::VectorXd diag = laplacian.diagonal();
+    for (const std::vector<size_t>& component : components) {
+      Eigen::RowVectorXd weightedShift = Eigen::RowVectorXd::Zero(sol.cols());
+      double totalWeight = 0.0;
+      for (const size_t node : component) {
+        const Eigen::Index i = static_cast<Eigen::Index>(node);
+        weightedShift += diag[i] * (initial.row(i) - sol.row(i));
+        totalWeight += diag[i];
+      }
+      for (const size_t node : component) {
+        const Eigen::Index i = static_cast<Eigen::Index>(node);
+        if (totalWeight > 0.0) {
+          sol.row(i) += weightedShift / totalWeight;
+        } else {
+          sol.row(i) = initial.row(i);
+        }
+      }
+    }
+  }
+
   [[nodiscard]] Eigen::VectorXd solveAmgPcg(
     const Eigen::SparseMatrix<double>& sysMatrix,
     const Eigen::VectorXd& constants,
@@ -604,7 +556,8 @@ namespace {
     // SPSD +L * X = -constants.
     const Eigen::SparseMatrix<double> posA = -sysMatrix;
     const Eigen::MatrixXd posB = -rawRhs.leftCols(numCols);
-    Eigen::MatrixXd solCols = rawInit.leftCols(numCols);
+    const Eigen::MatrixXd initCols = rawInit.leftCols(numCols);
+    Eigen::MatrixXd solCols = initCols;
 
     pylimer_tools::utils::AMGSolver amgSolver;
     amgSolver.compute(posA);
@@ -618,6 +571,8 @@ namespace {
                       maxIterations,
                       amgIters,
                       /*projectPerComponentZeroModes=*/true);
+
+    restoreJacobiCgTranslations(posA, initCols, solCols);
 
     iterationsDone += static_cast<size_t>(amgIters);
     exitReason = converged ? ExitReason::X_TOLERANCE : ExitReason::MAX_STEPS;
@@ -718,7 +673,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
 
   MEHPSolveResult result;
   SLESolver effectiveSolverChoice =
-    resolveEffectiveSLESolver(this->config.solver);
+    resolveEffectiveSLESolver(this->config, net.nrOfLinks);
   result.effectiveSLESolver = effectiveSolverChoice;
 
   if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || net.nrOfStrands == 0) {
@@ -1142,23 +1097,6 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
                                        this->config.maxIterations,
                                        iterationsDone,
                                        result.exitReason);
-        break;
-      }
-      case SLESolver::BLOCK_CONJUGATE_GRADIENT: {
-        finalCoordinates = solveBlockConjugateGradientWithFallback(
-          sysMatrix,
-          constants,
-          initialSolution,
-          net.coordinates,
-          nLinks,
-          is2D,
-          this->config.residualReduction,
-          this->config.maxIterations,
-          this->config.cgFallbackMaxIterations,
-          effectiveSolverChoice,
-          result.cgFallbackTriggered,
-          iterationsDone,
-          result.exitReason);
         break;
       }
       case SLESolver::METAL_CG: {

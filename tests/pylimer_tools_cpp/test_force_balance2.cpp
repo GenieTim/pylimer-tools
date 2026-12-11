@@ -5568,8 +5568,55 @@ TEST_CASE("MEHPSimulator Stage 2 solve state, 2D invariants, gamma, and "
   }
 }
 
-TEST_CASE("MEHP AMG_PCG and BLOCK_CONJUGATE_GRADIENT SLE solvers",
+TEST_CASE("MEHP SLESolver::AUTO selects by size without moving links",
           "[analysis][MEHPSimulator][AMGSolver]")
+{
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence(
+    { { std::string(PYLIMER_TEST_FIXTURES_DIR) +
+        "/structure/network_100_a_46.structure.out" } });
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universeSeq.atIndex(0),
+      35,
+      2.5,
+      0.0,
+      10,
+      2.0,
+      "auto_solver_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+  const bool warmStart = GENERATE(false, true);
+  CAPTURE(warmStart);
+
+  Eigen::VectorXd initialDisplacements =
+    Eigen::VectorXd::Zero(3 * static_cast<Eigen::Index>(baseNet.nrOfLinks));
+  if (warmStart) {
+    initialDisplacements.setRandom();
+  }
+
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.residualReduction = 1e-10;
+
+  pcm::MEHPSimulator cgSim(baseNet);
+  cgSim.setCurrentDisplacements(initialDisplacements);
+  const pcm::MEHPSolveResult cgRes = cgSim.run(cfg);
+  CHECK(cgRes.effectiveSLESolver == pcm::SLESolver::CONJUGATE_GRADIENT);
+
+  cfg.solver = pcm::SLESolver::AUTO;
+  cfg.autoAmgMinNrOfLinks = baseNet.nrOfLinks;
+  pcm::MEHPSimulator amgSim(baseNet);
+  amgSim.setCurrentDisplacements(initialDisplacements);
+  const pcm::MEHPSolveResult amgRes = amgSim.run(cfg);
+  CHECK(amgRes.effectiveSLESolver == pcm::SLESolver::AMG_PCG);
+  CHECK(amgRes.exitReason == pcm::ExitReason::X_TOLERANCE);
+
+  const Eigen::VectorXd cgDisplacements = cgSim.getCurrentDisplacements();
+  const Eigen::VectorXd amgDisplacements = amgSim.getCurrentDisplacements();
+  CHECK((cgDisplacements - amgDisplacements).cwiseAbs().maxCoeff() < 1e-6);
+}
+
+TEST_CASE("MEHP AMG_PCG SLE solver", "[analysis][MEHPSimulator][AMGSolver]")
 {
   const std::string inputFile = std::string(PYLIMER_TEST_FIXTURES_DIR) +
                                 "/structure/network_100_a_46.structure.out";
@@ -5600,9 +5647,7 @@ TEST_CASE("MEHP AMG_PCG and BLOCK_CONJUGATE_GRADIENT SLE solvers",
   REQUIRE(refRes.exitReason == pcm::ExitReason::X_TOLERANCE);
   REQUIRE(refRes.residual < 1e-7);
 
-  const pcm::SLESolver testSolver =
-    GENERATE(pcm::SLESolver::AMG_PCG, pcm::SLESolver::BLOCK_CONJUGATE_GRADIENT);
-  CAPTURE(testSolver);
+  const pcm::SLESolver testSolver = pcm::SLESolver::AMG_PCG;
 
   SECTION("3D entangled network parity and simplification")
   {

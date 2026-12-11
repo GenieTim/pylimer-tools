@@ -54,6 +54,12 @@ function(get_version_from_script VERSION_VAR)
     endif()
 endfunction()
 
+# macOS: require >= 13.3, the first release whose libc++ ships floating-point
+# std::to_chars (must be set before project()). Overridable by the user.
+if (APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Minimum macOS deployment target")
+endif ()
+
 # Project definition
 if (NOT DEFINED VERSION_NR)
     get_version_from_script(AUTO_VERSION)
@@ -213,6 +219,7 @@ target_include_directories(pylimer_tools_cpp
         ${cereal_INCLUDE_DIRS}
         ${Spectra_INCLUDE_DIRS}
         ${amgcl_INCLUDE_DIRS}
+        ${fast_float_INCLUDE_DIRS}
 )
 
 # Add dependencies to ensure proper build order

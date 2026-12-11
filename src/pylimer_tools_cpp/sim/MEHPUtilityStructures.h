@@ -122,7 +122,6 @@ inline const std::string ExitReasonNames[] = {
     "GradientDescent (Barzilai-Borwein & heavy ball method, selective "        \
     "time-step)")                                                              \
   X(AMG_PCG, "AMG Preconditioned Conjugate Gradient")                          \
-  X(BLOCK_CONJUGATE_GRADIENT, "Block Conjugate Gradient (3-RHS)")              \
   X(METAL_CG, "Metal Conjugate Gradient (GPU)")
 
 enum SLESolver

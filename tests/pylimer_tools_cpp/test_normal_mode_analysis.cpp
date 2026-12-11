@@ -1,13 +1,17 @@
+#include "../../src/pylimer_tools_cpp/calc/EigenSparseShiftSolve.h"
 #include "../../src/pylimer_tools_cpp/calc/NormalModeAnalyzer.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #ifdef __APPLE__
 #include "../../src/pylimer_tools_cpp/calc/AccelerateSparseShiftSolve.h"
 #include <Spectra/SymEigsShiftSolver.h>
 #endif
+#include <Spectra/MatOp/SparseSymShiftSolve.h>
+#include <Spectra/SymEigsShiftSolver.h>
 #ifdef USE_METAL
 #include "../../src/pylimer_tools_cpp/calc/MetalNormalModeSolver.h"
 #endif
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
@@ -16,6 +20,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <cmath>
+#include <numeric>
 #include <random>
 
 namespace pc = pylimer_tools::calc;
@@ -937,5 +942,124 @@ TEST_CASE("NormalModeAnalyzer SLQ AUTO dispatch uses Metal for large networks",
   for (Eigen::Index i = 0; i < omega.size(); ++i) {
     CHECK_THAT(gpAuto[i], Catch::Matchers::WithinRel(gpCpu[i], 0.05));
     CHECK_THAT(gppAuto[i], Catch::Matchers::WithinRel(gppCpu[i], 0.05));
+  }
+}
+
+TEST_CASE("EigenShiftInvertOp matches Spectra::SparseSymShiftSolve",
+          "[analysis][NormalModeAnalyzer]")
+{
+  // weighted 3D-torus graph Laplacian (+ small diagonal)
+  const int side = 12;
+  const Eigen::Index n = side * side * side;
+  std::mt19937 rng(42);
+  std::uniform_real_distribution<double> dist(0.5, 2.0);
+  std::vector<Eigen::Triplet<double>> triplets;
+  Eigen::VectorXd diag = Eigen::VectorXd::Zero(n);
+  const auto idx = [&](int x, int y, int z) -> Eigen::Index {
+    return (static_cast<Eigen::Index>(x) * side + y) * side + z;
+  };
+  for (int x = 0; x < side; ++x) {
+    for (int y = 0; y < side; ++y) {
+      for (int z = 0; z < side; ++z) {
+        const Eigen::Index a = idx(x, y, z);
+        const Eigen::Index neighbours[3] = { idx((x + 1) % side, y, z),
+                                             idx(x, (y + 1) % side, z),
+                                             idx(x, y, (z + 1) % side) };
+        for (const Eigen::Index b : neighbours) {
+          const double w = dist(rng);
+          triplets.emplace_back(a, b, -w);
+          triplets.emplace_back(b, a, -w);
+          diag[a] += w;
+          diag[b] += w;
+        }
+      }
+    }
+  }
+  for (Eigen::Index i = 0; i < n; ++i) {
+    triplets.emplace_back(i, i, diag[i]);
+  }
+  Eigen::SparseMatrix<double> mat(n, n);
+  mat.setFromTriplets(triplets.begin(), triplets.end());
+
+  // sigma < 0: SPD shift; sigma > 0: indefinite shift inside the spectrum
+  const double sigma = GENERATE(-1e-5, 0.7);
+  const Eigen::Index nev = 8;
+  const Eigen::Index ncv = 20;
+
+  Spectra::SparseSymShiftSolve<double> refOp(mat);
+  Spectra::SymEigsShiftSolver<Spectra::SparseSymShiftSolve<double>> refEigs(
+    refOp, nev, ncv, sigma);
+  refEigs.init();
+  refEigs.compute(Spectra::SortRule::LargestMagn);
+  REQUIRE(refEigs.info() == Spectra::CompInfo::Successful);
+
+  pc::EigenShiftInvertOp op(mat);
+  Spectra::SymEigsShiftSolver<pc::EigenShiftInvertOp> eigs(op, nev, ncv, sigma);
+  eigs.init();
+  eigs.compute(Spectra::SortRule::LargestMagn);
+  REQUIRE(eigs.info() == Spectra::CompInfo::Successful);
+
+  Eigen::VectorXd a = refEigs.eigenvalues();
+  Eigen::VectorXd b = eigs.eigenvalues();
+  std::sort(a.data(), a.data() + a.size());
+  std::sort(b.data(), b.data() + b.size());
+  REQUIRE(a.size() == b.size());
+  for (Eigen::Index i = 0; i < a.size(); ++i) {
+    CHECK_THAT(b[i], Catch::Matchers::WithinAbs(a[i], 1e-8));
+  }
+}
+
+TEST_CASE("EigenShiftInvertOp falls back to SparseLU if LDLT is inaccurate",
+          "[analysis][NormalModeAnalyzer]")
+{
+  // 4-regular random graph Laplacian: the shifts close to the degree yield
+  // (near-)zero pivots in an unpivoted factorization
+  const Eigen::Index n = 400;
+  std::mt19937 rng(42);
+  std::vector<Eigen::Triplet<double>> triplets;
+  std::vector<Eigen::Index> order(static_cast<size_t>(n));
+  std::iota(order.begin(), order.end(), Eigen::Index{ 0 });
+  for (int cycle = 0; cycle < 2; ++cycle) {
+    std::shuffle(order.begin(), order.end(), rng);
+    for (size_t i = 0; i < order.size(); ++i) {
+      const Eigen::Index a = order[i];
+      const Eigen::Index b = order[(i + 1) % order.size()];
+      triplets.emplace_back(a, b, -1.0);
+      triplets.emplace_back(b, a, -1.0);
+      triplets.emplace_back(a, a, 1.0);
+      triplets.emplace_back(b, b, 1.0);
+    }
+  }
+  Eigen::SparseMatrix<double> mat(n, n);
+  mat.setFromTriplets(triplets.begin(), triplets.end());
+
+  pc::EigenShiftInvertOp op(mat);
+  op.set_shift(-1e-5);
+  CHECK(op.factorization() == pc::ShiftInvertFactorization::SIMPLICIAL_LDLT);
+
+  // exactly zero and tiny pivots
+  const double sigma = GENERATE(4.0, 4.0 + 1e-13);
+  const Eigen::Index nev = 8;
+  Spectra::SymEigsShiftSolver<pc::EigenShiftInvertOp> eigs(op, nev, 30, sigma);
+  CHECK(op.factorization() == pc::ShiftInvertFactorization::SPARSE_LU);
+  eigs.init();
+  eigs.compute(Spectra::SortRule::LargestMagn);
+  REQUIRE(eigs.info() == Spectra::CompInfo::Successful);
+
+  const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> dense(
+    Eigen::MatrixXd(mat), Eigen::EigenvaluesOnly);
+  std::vector<double> expected(dense.eigenvalues().data(),
+                               dense.eigenvalues().data() + n);
+  std::sort(expected.begin(), expected.end(), [&](double a, double b) {
+    return std::abs(a - sigma) < std::abs(b - sigma);
+  });
+  expected.resize(static_cast<size_t>(nev));
+  std::sort(expected.begin(), expected.end());
+  Eigen::VectorXd actual = eigs.eigenvalues();
+  std::sort(actual.data(), actual.data() + actual.size());
+  for (Eigen::Index i = 0; i < nev; ++i) {
+    CHECK_THAT(
+      actual[i],
+      Catch::Matchers::WithinAbs(expected[static_cast<size_t>(i)], 1e-8));
   }
 }

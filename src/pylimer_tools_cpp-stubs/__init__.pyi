@@ -2792,7 +2792,15 @@ class MEHPLinearSolverConfig:
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
     solver: SLESolver
-    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-06, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ...) -> None:
+    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-06, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000) -> None:
+        ...
+    @property
+    def auto_amg_min_nr_of_links(self) -> int:
+        """
+        With ``solver`` ``DEFAULT`` or ``AUTO``, networks with at least this many links are solved with ``AMG_PCG``, smaller ones with ``CONJUGATE_GRADIENT``.
+        """
+    @auto_amg_min_nr_of_links.setter
+    def auto_amg_min_nr_of_links(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
     @property
     def cg_fallback_max_iterations(self) -> int:
@@ -4971,7 +4979,6 @@ class SLESolver(enum.Enum):
     BICGSTAB_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_DIAGONALIZED: 16>
     BICGSTAB_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_IDENTITY: 17>
     BICGSTAB_INCOMPLETE_LU: typing.ClassVar[SLESolver]  # value = <SLESolver.BICGSTAB_INCOMPLETE_LU: 18>
-    BLOCK_CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.BLOCK_CONJUGATE_GRADIENT: 24>
     CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT: 8>
     CONJUGATE_GRADIENT_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED: 9>
     CONJUGATE_GRADIENT_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.CONJUGATE_GRADIENT_IDENTITY: 10>
@@ -4984,7 +4991,7 @@ class SLESolver(enum.Enum):
     LEAST_SQUARES_CONJUGATE_GRADIENT: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT: 12>
     LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: 13>
     LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: typing.ClassVar[SLESolver]  # value = <SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: 14>
-    METAL_CG: typing.ClassVar[SLESolver]  # value = <SLESolver.METAL_CG: 25>
+    METAL_CG: typing.ClassVar[SLESolver]  # value = <SLESolver.METAL_CG: 24>
     SIMPLICIAL_LDLT: typing.ClassVar[SLESolver]  # value = <SLESolver.SIMPLICIAL_LDLT: 3>
     SIMPLICIAL_LLT: typing.ClassVar[SLESolver]  # value = <SLESolver.SIMPLICIAL_LLT: 2>
     SPARSE_LU: typing.ClassVar[SLESolver]  # value = <SLESolver.SPARSE_LU: 4>

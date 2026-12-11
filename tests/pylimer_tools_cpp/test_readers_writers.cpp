@@ -5,6 +5,9 @@
 #include "../../src/pylimer_tools_cpp/io/DataFileParser.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include "../../src/pylimer_tools_cpp/io/DumpFileParser.h"
+#ifdef OPENMP_FOUND
+#include "../../src/pylimer_tools_cpp/io/ParallelLineChunks.h"
+#endif
 #include "catch2/matchers/catch_matchers_container_properties.hpp"
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -2534,3 +2537,57 @@ TEST_CASE("DumpFileParser binary dumps, SoA reader, and large parallel IO",
     }
   }
 }
+
+#ifdef OPENMP_FOUND
+TEST_CASE("parseLinesInParallelChunks copes with a smaller OpenMP team",
+          "[utils][io]")
+{
+  constexpr size_t nLines = 1000;
+  std::string text;
+  for (size_t i = 0; i < nLines; ++i) {
+    text += std::to_string(i) + "\n";
+  }
+  const char* const start = text.data();
+  const char* const end = start + text.size();
+  const auto nextLine =
+    [](const char*& cursor, const char* const last, std::string_view& line) {
+      return pu::nextLineView(cursor, last, line);
+    };
+  std::vector<size_t> rows(nLines, nLines);
+  const auto parseRow =
+    [&](const size_t idx, std::string_view line, std::string& /* err */) {
+      return pu::parseNumericToken(line, rows[idx]);
+    };
+
+  // nested parallelism is inactive by default: the team has a single thread,
+  // although 8 are requested
+#pragma omp parallel num_threads(2)
+  {
+#pragma omp single
+    pu::parseLinesInParallelChunks(start, end, 8, nextLine, parseRow);
+  }
+  for (size_t i = 0; i < nLines; ++i) {
+    REQUIRE(rows[i] == i);
+  }
+
+  CHECK_THROWS_AS(pu::parseLinesInParallelChunks(
+                    start,
+                    end,
+                    4,
+                    nextLine,
+                    [](const size_t, std::string_view, std::string& err) {
+                      err = "bad row";
+                      return false;
+                    }),
+                  std::runtime_error);
+  CHECK_THROWS_AS(pu::parseLinesInParallelChunks(
+                    start,
+                    end,
+                    4,
+                    nextLine,
+                    [](const size_t, std::string_view, std::string&) -> bool {
+                      throw std::out_of_range("bad row");
+                    }),
+                  std::out_of_range);
+}
+#endif

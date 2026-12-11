@@ -1037,7 +1037,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                      const double inPlaceRebuildThreshold,
                      const int cgFallbackMaxIterations,
                      const double gradientDescentLearningRate,
-                     const mehp::SlipMode slipMode) {
+                     const mehp::SlipMode slipMode,
+                     const size_t autoAmgMinNrOfLinks) {
            return mehp::MEHPLinearSolverConfig{ solver,
                                                 simplificationMode,
                                                 inactiveRemovalCutoff,
@@ -1047,7 +1048,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                                                 inPlaceRebuildThreshold,
                                                 cgFallbackMaxIterations,
                                                 gradientDescentLearningRate,
-                                                slipMode };
+                                                slipMode,
+                                                autoAmgMinNrOfLinks };
          }),
          py::arg_v("solver", mehp::SLESolver::DEFAULT, "SLESolver.DEFAULT"),
          py::arg_v("simplification_mode",
@@ -1060,7 +1062,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("in_place_rebuild_threshold") = 0.15,
          py::arg("cg_fallback_max_iterations") = 20000,
          py::arg("gradient_descent_learning_rate") = 0.01,
-         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"))
+         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
+         py::arg("auto_amg_min_nr_of_links") = 300000)
     .def_readwrite("solver", &mehp::MEHPLinearSolverConfig::solver)
     .def_readwrite("simplification_mode",
                    &mehp::MEHPLinearSolverConfig::simplificationMode)
@@ -1078,7 +1081,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    &mehp::MEHPLinearSolverConfig::cgFallbackMaxIterations)
     .def_readwrite("gradient_descent_learning_rate",
                    &mehp::MEHPLinearSolverConfig::gradientDescentLearningRate)
-    .def_readwrite("slip_mode", &mehp::MEHPLinearSolverConfig::slipMode);
+    .def_readwrite("slip_mode", &mehp::MEHPLinearSolverConfig::slipMode)
+    .def_readwrite("auto_amg_min_nr_of_links",
+                   &mehp::MEHPLinearSolverConfig::autoAmgMinNrOfLinks,
+                   "With ``solver`` ``DEFAULT`` or ``AUTO``, networks with at "
+                   "least this many links are solved with ``AMG_PCG``, smaller "
+                   "ones with ``CONJUGATE_GRADIENT``.");
 
   py::class_<mehp::MEHPSlipLinkSolverConfig, py::smart_holder>(
     m,
