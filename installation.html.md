@@ -12,6 +12,9 @@ pip install pylimer-tools
 
 This will install the latest stable version with pre-compiled binaries for most platforms.
 
+#### NOTE
+On macOS, version 13.3 (Ventura) or newer is required.
+
 ## Development Installation
 
 If you want to contribute to pylimer-tools or need the latest development features, you can install from source.

@@ -53,6 +53,14 @@ Dimension of the connectivity matrix.
 
 Compute Jackson-damped Chebyshev moments using KPM.
 
+On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
+(especially with `batch_size=4` or `8`), running in `float32`
+precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
+well below stochastic trace estimation variance). `ComputeBackend.AUTO`
+automatically selects CPU for $N < 3000$ and Metal for
+$N \ge 3000$.
+
 * **Parameters:**
   **config** – KPMConfig instance
 * **Returns:**
@@ -100,9 +108,9 @@ Compute an approximate / stochastic normal mode spectrum.
 Compute exact eigenvalues (and optionally eigenvectors).
 
 * **Parameters:**
-  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Ignored when `num_modes < size`.
+  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when `num_modes < size`.
   * **compute_eigenvectors** – Whether to also compute eigenvectors (default: False)
   * **decompose_components** – Whether to decompose into connected components (default: True). Ignored when `num_modes < size`.
-  * **num_modes** – Optional number of smallest modes to compute via Spectra sparse solver
+  * **num_modes** – Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)
 * **Returns:**
   NormalModeSpectrum instance

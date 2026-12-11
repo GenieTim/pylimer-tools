@@ -12,6 +12,7 @@ SLESolver
 
       ~SLESolver.ACCELERATE_LDLT
       ~SLESolver.ACCELERATE_LLT
+      ~SLESolver.AMG_PCG
       ~SLESolver.AUTO
       ~SLESolver.BICGSTAB
       ~SLESolver.BICGSTAB_DIAGONALIZED
@@ -29,7 +30,6 @@ SLESolver
       ~SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT
       ~SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED
       ~SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY
-      ~SLESolver.METAL_BARZILAI_BORWEIN
       ~SLESolver.METAL_CG
       ~SLESolver.SIMPLICIAL_LDLT
       ~SLESolver.SIMPLICIAL_LLT
@@ -40,6 +40,7 @@ SLESolver
 
    .. autoattribute:: ACCELERATE_LDLT
    .. autoattribute:: ACCELERATE_LLT
+   .. autoattribute:: AMG_PCG
    .. autoattribute:: AUTO
    .. autoattribute:: BICGSTAB
    .. autoattribute:: BICGSTAB_DIAGONALIZED
@@ -57,7 +58,6 @@ SLESolver
    .. autoattribute:: LEAST_SQUARES_CONJUGATE_GRADIENT
    .. autoattribute:: LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED
    .. autoattribute:: LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY
-   .. autoattribute:: METAL_BARZILAI_BORWEIN
    .. autoattribute:: METAL_CG
    .. autoattribute:: SIMPLICIAL_LDLT
    .. autoattribute:: SIMPLICIAL_LLT

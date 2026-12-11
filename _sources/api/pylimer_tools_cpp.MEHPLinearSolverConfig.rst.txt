@@ -10,6 +10,7 @@ MEHPLinearSolverConfig
 
    .. autosummary::
 
+      ~MEHPLinearSolverConfig.auto_amg_min_nr_of_links
       ~MEHPLinearSolverConfig.cg_fallback_max_iterations
       ~MEHPLinearSolverConfig.gradient_descent_learning_rate
       ~MEHPLinearSolverConfig.in_place_rebuild_threshold
@@ -23,6 +24,7 @@ MEHPLinearSolverConfig
 
    .. rubric:: Attributes Documentation
 
+   .. autoattribute:: auto_amg_min_nr_of_links
    .. autoattribute:: cg_fallback_max_iterations
    .. autoattribute:: gradient_descent_learning_rate
    .. autoattribute:: in_place_rebuild_threshold

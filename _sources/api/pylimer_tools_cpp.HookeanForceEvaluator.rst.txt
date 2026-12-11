@@ -10,7 +10,9 @@ HookeanForceEvaluator
 
    .. autosummary::
 
+      ~HookeanForceEvaluator.evaluate_network_block_diagonal
       ~HookeanForceEvaluator.evaluate_network_energy_and_gradient
+      ~HookeanForceEvaluator.evaluate_network_hessian_vector_product
       ~HookeanForceEvaluator.evaluate_spring_energy
       ~HookeanForceEvaluator.evaluate_spring_force
       ~HookeanForceEvaluator.evaluate_spring_stiffness
@@ -21,7 +23,9 @@ HookeanForceEvaluator
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: evaluate_network_block_diagonal
    .. automethod:: evaluate_network_energy_and_gradient
+   .. automethod:: evaluate_network_hessian_vector_product
    .. automethod:: evaluate_spring_energy
    .. automethod:: evaluate_spring_force
    .. automethod:: evaluate_spring_stiffness

@@ -518,7 +518,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.995 seconds)
+**Total running time of the script:** (0 minutes 1.221 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 

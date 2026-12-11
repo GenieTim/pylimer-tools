@@ -384,6 +384,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -395,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -463,19 +465,19 @@
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.AUTO" title="pylimer_tools_cpp.NormalModeSolver.AUTO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUTO</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG" title="pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AMG_LOBPCG</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.CUDA" title="pylimer_tools_cpp.NormalModeSolver.CUDA"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CUDA</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.AUTO" title="pylimer_tools_cpp.NormalModeSolver.AUTO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUTO</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN" title="pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DENSE_EIGEN</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.CUDA" title="pylimer_tools_cpp.NormalModeSolver.CUDA"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CUDA</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK" title="pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DENSE_LAPACK</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN" title="pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DENSE_EIGEN</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.METAL" title="pylimer_tools_cpp.NormalModeSolver.METAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METAL</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK" title="pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DENSE_LAPACK</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING" title="pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SPARSE_SLICING</span></code></a></p></td>
@@ -485,6 +487,11 @@
 </table>
 </div>
 <p class="rubric">Attributes Documentation</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG">
+<span class="sig-name descname"><span class="pre">AMG_LOBPCG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeSolver.AUTO">
 <span class="sig-name descname"><span class="pre">AUTO</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeSolver.AUTO" title="Link to this definition">¶</a></dt>
@@ -503,11 +510,6 @@
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK">
 <span class="sig-name descname"><span class="pre">DENSE_LAPACK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeSolver.METAL">
-<span class="sig-name descname"><span class="pre">METAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeSolver.METAL" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -576,11 +578,11 @@
             <ul>
 <li><a class="reference internal" href="#">NormalModeSolver</a><ul>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver</span></code></a><ul>
+<li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.AMG_LOBPCG</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.AUTO"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.AUTO</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.CUDA"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.CUDA</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.DENSE_EIGEN</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.DENSE_LAPACK</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.METAL"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.METAL</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING"><code class="docutils literal notranslate"><span class="pre">NormalModeSolver.SPARSE_SLICING</span></code></a></li>
 </ul>
 </li>

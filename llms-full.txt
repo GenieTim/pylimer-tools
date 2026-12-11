@@ -1083,7 +1083,15 @@ Return a new Box obtained by composing simple shear onto this box.
 
 Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
-Hardware compute backend for approximate spectral methods
+Hardware compute backend for approximate spectral methods.
+
+For KPM on Apple Silicon, `ComputeBackend.METAL` enables GPU acceleration
+in `float32` precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
+well below stochastic trace estimation variance), yielding a ~2x–6x speedup
+over multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
+(especially with `batch_size=4` or `8`). `ComputeBackend.AUTO`
+automatically selects CPU for smaller networks ($N < 3000$) and Metal
+for larger ones ($N \ge 3000$).
 
 ### Attributes Summary
 
@@ -3336,17 +3344,23 @@ $E_s = \frac{\kappa}{2 N_s} \|\Delta\mathbf{r}_s\|^2$.
 
 ### Methods Summary
 
-| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)   | Evaluate total network elastic energy and optional link gradient.           |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`evaluate_spring_energy`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)     | Evaluate strain energy of a single spring.                                  |
-| [`evaluate_spring_force`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)      | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
-| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...)  | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
-| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_stress_contribution)(self, ...)           | Evaluate the (i, j) virial stress contribution of a single spring.          |
-| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])   | Evaluate the 3x3 virial stress tensor for the network.                      |
-| [`get_kappa`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.get_kappa)(self)                                   | Return the spring stiffness parameter kappa.                                |
-| [`is_linear`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.is_linear)(self)                                   | Indicate whether the constitutive force law is linear in displacement.      |
+| [`evaluate_network_block_diagonal`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_block_diagonal)(self, net, u)    | Evaluate per-link 3x3 diagonal blocks of the network Hessian.               |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)  | Evaluate total network elastic energy and optional link gradient.           |
+| [`evaluate_network_hessian_vector_product`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_hessian_vector_product)(...)     | Evaluate the network Hessian-vector product H(u) \* v.                      |
+| [`evaluate_spring_energy`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)    | Evaluate strain energy of a single spring.                                  |
+| [`evaluate_spring_force`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)     | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
+| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...) | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
+| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_stress_contribution)(self, ...)          | Evaluate the (i, j) virial stress contribution of a single spring.          |
+| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])  | Evaluate the 3x3 virial stress tensor for the network.                      |
+| [`get_kappa`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.get_kappa)(self)                                  | Return the spring stiffness parameter kappa.                                |
+| [`is_linear`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator.is_linear)(self)                                  | Indicate whether the constitutive force law is linear in displacement.      |
 
 ### Methods Documentation
+
+#### evaluate_network_block_diagonal(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 3]']]
+
+Evaluate per-link 3x3 diagonal blocks of the network Hessian.
 
 #### evaluate_network_energy_and_gradient(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), spring_vectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, compute_gradient: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
@@ -3359,6 +3373,10 @@ Evaluate total network elastic energy and optional link gradient.
   * **compute_gradient** – If True, compute and return link gradient ndarray.
 * **Returns:**
   Tuple (energy, gradient_or_none).
+
+#### evaluate_network_hessian_vector_product(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], v: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Evaluate the network Hessian-vector product H(u) \* v.
 
 #### evaluate_spring_energy(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), spring_vec: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[3, 1]'], contour_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -3427,6 +3445,15 @@ Configuration for Hybrid exact low-modes + deflated SLQ.
 Bases: `pybind11_object`
 
 Configuration for Kernel Polynomial Method (KPM) spectral approximation.
+
+On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
+(especially with `batch_size=4` or `8`). The Metal kernels run in
+`float32` precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
+well below stochastic trace estimation variance). With the default
+`backend=ComputeBackend.AUTO`, CPU is selected automatically for smaller
+networks ($N < 3000$) and Metal for larger networks ($N \ge 3000$).
+Use `ComputeBackend.METAL` to force Metal for any network size.
 
 ### Attributes Summary
 
@@ -4455,17 +4482,23 @@ To create a custom force evaluator in Python, subclass this class and implement:
 
 ### Methods Summary
 
-| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)   | Evaluate total network elastic energy and optional link gradient.           |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`evaluate_spring_energy`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)     | Evaluate strain energy of a single spring.                                  |
-| [`evaluate_spring_force`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)      | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
-| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...)  | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
-| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_stress_contribution)(self, ...)           | Evaluate the (i, j) virial stress contribution of a single spring.          |
-| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])   | Evaluate the 3x3 virial stress tensor for the network.                      |
-| [`get_kappa`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.get_kappa)(self)                                   | Return the spring stiffness parameter kappa.                                |
-| [`is_linear`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.is_linear)(self)                                   | Indicate whether the constitutive force law is linear in displacement.      |
+| [`evaluate_network_block_diagonal`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_block_diagonal)(self, net, u)    | Evaluate per-link 3x3 diagonal blocks of the network Hessian.               |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)  | Evaluate total network elastic energy and optional link gradient.           |
+| [`evaluate_network_hessian_vector_product`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_hessian_vector_product)(...)     | Evaluate the network Hessian-vector product H(u) \* v.                      |
+| [`evaluate_spring_energy`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)    | Evaluate strain energy of a single spring.                                  |
+| [`evaluate_spring_force`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)     | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
+| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...) | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
+| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_stress_contribution)(self, ...)          | Evaluate the (i, j) virial stress contribution of a single spring.          |
+| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])  | Evaluate the 3x3 virial stress tensor for the network.                      |
+| [`get_kappa`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.get_kappa)(self)                                  | Return the spring stiffness parameter kappa.                                |
+| [`is_linear`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator.is_linear)(self)                                  | Indicate whether the constitutive force law is linear in displacement.      |
 
 ### Methods Documentation
+
+#### evaluate_network_block_diagonal(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 3]']]
+
+Evaluate per-link 3x3 diagonal blocks of the network Hessian.
 
 #### evaluate_network_energy_and_gradient(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), spring_vectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, compute_gradient: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
@@ -4478,6 +4511,10 @@ Evaluate total network elastic energy and optional link gradient.
   * **compute_gradient** – If True, compute and return link gradient ndarray.
 * **Returns:**
   Tuple (energy, gradient_or_none).
+
+#### evaluate_network_hessian_vector_product(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], v: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Evaluate the network Hessian-vector product H(u) \* v.
 
 #### evaluate_spring_energy(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), spring_vec: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[3, 1]'], contour_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -4512,27 +4549,34 @@ Indicate whether the constitutive force law is linear in displacement.
 
 # MEHPLinearSolverConfig
 
-### *class* pylimer_tools_cpp.MEHPLinearSolverConfig(self: [pylimer_tools_cpp.MEHPLinearSolverConfig](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig), solver: [pylimer_tools_cpp.SLESolver](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver) = SLESolver.DEFAULT, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, residual_reduction: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, max_iterations: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, in_place_rebuild_threshold: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.15, cg_fallback_max_iterations: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 20000, gradient_descent_learning_rate: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.01, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.FIXED)
+### *class* pylimer_tools_cpp.MEHPLinearSolverConfig(self: [pylimer_tools_cpp.MEHPLinearSolverConfig](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig), solver: [pylimer_tools_cpp.SLESolver](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver) = SLESolver.DEFAULT, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, residual_reduction: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, max_iterations: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, in_place_rebuild_threshold: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.15, cg_fallback_max_iterations: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 20000, gradient_descent_learning_rate: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.01, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.FIXED, auto_amg_min_nr_of_links: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 300000)
 
 Bases: `pybind11_object`
 
 Configuration for the sparse linear-system MEHP equilibrium solver.
 
+When selecting `solver=SLESolver.METAL_CG` on Apple Silicon, GPU acceleration is beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (`residual_reduction >= 1e-6`), offering ~1.4x-3.3x speedup over CPU `CONJUGATE_GRADIENT` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (`< 1e-6`), prefer CPU `CONJUGATE_GRADIENT` (or `ACCELERATE_LDLT` on small/medium networks); `METAL_CG` automatically polishes in CPU float64 when the float32 residual floor is insufficient.
+
 ### Attributes Summary
 
-| [`cg_fallback_max_iterations`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.cg_fallback_max_iterations)     |    |
-|---------------------------------------------------------------------------------|----|
-| [`gradient_descent_learning_rate`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.gradient_descent_learning_rate) |    |
-| [`in_place_rebuild_threshold`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.in_place_rebuild_threshold)     |    |
-| [`inactive_removal_cutoff`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.inactive_removal_cutoff)        |    |
-| [`max_iterations`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.max_iterations)                 |    |
-| [`residual_reduction`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.residual_reduction)             |    |
-| [`simplification_mode`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.simplification_mode)            |    |
-| [`slip_mode`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.slip_mode)                      |    |
-| [`solver`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.solver)                         |    |
-| [`spring_breaking_length`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.spring_breaking_length)         |    |
+| [`auto_amg_min_nr_of_links`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.auto_amg_min_nr_of_links)       | With `solver` `DEFAULT` or `AUTO`, networks with at least this many links are solved with `AMG_PCG`, smaller ones with `CONJUGATE_GRADIENT`.   |
+|---------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`cg_fallback_max_iterations`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.cg_fallback_max_iterations)     |                                                                                                                                                |
+| [`gradient_descent_learning_rate`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.gradient_descent_learning_rate) |                                                                                                                                                |
+| [`in_place_rebuild_threshold`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.in_place_rebuild_threshold)     |                                                                                                                                                |
+| [`inactive_removal_cutoff`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.inactive_removal_cutoff)        |                                                                                                                                                |
+| [`max_iterations`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.max_iterations)                 |                                                                                                                                                |
+| [`residual_reduction`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.residual_reduction)             |                                                                                                                                                |
+| [`simplification_mode`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.simplification_mode)            |                                                                                                                                                |
+| [`slip_mode`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.slip_mode)                      |                                                                                                                                                |
+| [`solver`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.solver)                         |                                                                                                                                                |
+| [`spring_breaking_length`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig.spring_breaking_length)         |                                                                                                                                                |
 
 ### Attributes Documentation
+
+#### auto_amg_min_nr_of_links
+
+With `solver` `DEFAULT` or `AUTO`, networks with at least this many links are solved with `AMG_PCG`, smaller ones with `CONJUGATE_GRADIENT`.
 
 #### cg_fallback_max_iterations
 
@@ -4834,11 +4878,11 @@ Validate network dimensions, index mappings, and contour invariants.
 
 # MEHPNonlinearSolverConfig
 
-### *class* pylimer_tools_cpp.MEHPNonlinearSolverConfig(self: [pylimer_tools_cpp.MEHPNonlinearSolverConfig](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig), algorithm: [pylimer_tools_cpp.NLoptAlgorithm](api/pylimer_tools_cpp.NLoptAlgorithm.html.md#pylimer_tools_cpp.NLoptAlgorithm) = NLoptAlgorithm.LD_MMA, max_nr_of_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 250000, xtol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-12, ftol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-09, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.FIXED)
+### *class* pylimer_tools_cpp.MEHPNonlinearSolverConfig(self: [pylimer_tools_cpp.MEHPNonlinearSolverConfig](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig), algorithm: [pylimer_tools_cpp.NLoptAlgorithm](api/pylimer_tools_cpp.NLoptAlgorithm.html.md#pylimer_tools_cpp.NLoptAlgorithm) = NLoptAlgorithm.LD_MMA, max_nr_of_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 250000, xtol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-12, ftol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-09, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-06, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.FIXED, method: [pylimer_tools_cpp.NonlinearSolverMethod](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod) = NonlinearSolverMethod.NLOPT)
 
 Bases: `pybind11_object`
 
-Configuration for general nonlinear optimization MEHP equilibrium solving via NLopt.
+Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).
 
 ### Attributes Summary
 
@@ -4847,6 +4891,7 @@ Configuration for general nonlinear optimization MEHP equilibrium solving via NL
 | [`ftol`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.ftol)                    |    |
 | [`inactive_removal_cutoff`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.inactive_removal_cutoff) |    |
 | [`max_nr_of_steps`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.max_nr_of_steps)         |    |
+| [`method`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.method)                  |    |
 | [`simplification_mode`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.simplification_mode)     |    |
 | [`slip_mode`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.slip_mode)               |    |
 | [`spring_breaking_length`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig.spring_breaking_length)  |    |
@@ -4861,6 +4906,8 @@ Configuration for general nonlinear optimization MEHP equilibrium solving via NL
 #### inactive_removal_cutoff
 
 #### max_nr_of_steps
+
+#### method
 
 #### simplification_mode
 
@@ -5436,7 +5483,7 @@ Serialize simulator state to a restart file.
 
 # MEHPSlipLinkSolverConfig
 
-### *class* pylimer_tools_cpp.MEHPSlipLinkSolverConfig(self: [pylimer_tools_cpp.MEHPSlipLinkSolverConfig](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig), max_nr_of_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000, xtol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-05, initial_residual_to_use: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.001, do_inner_iterations: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, link_swapping_mode: [pylimer_tools_cpp.LinkSwappingMode](api/pylimer_tools_cpp.LinkSwappingMode.html.md#pylimer_tools_cpp.LinkSwappingMode) = LinkSwappingMode.NO_SWAPPING, swapping_frequency: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, one_over_spring_partition_upper_limit: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.SLIDING, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0)
+### *class* pylimer_tools_cpp.MEHPSlipLinkSolverConfig(self: [pylimer_tools_cpp.MEHPSlipLinkSolverConfig](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig), max_nr_of_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000, xtol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-05, initial_residual_to_use: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, simplification_mode: [pylimer_tools_cpp.StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) = StructureSimplificationMode.NO_SIMPLIFICATION, inactive_removal_cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.001, do_inner_iterations: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, link_swapping_mode: [pylimer_tools_cpp.LinkSwappingMode](api/pylimer_tools_cpp.LinkSwappingMode.html.md#pylimer_tools_cpp.LinkSwappingMode) = LinkSwappingMode.NO_SWAPPING, swapping_frequency: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, one_over_spring_partition_upper_limit: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1, slip_mode: [pylimer_tools_cpp.SlipMode](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode) = SlipMode.SLIDING, spring_breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, method: [pylimer_tools_cpp.SlipLinkRelaxationMethod](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod) = SlipLinkRelaxationMethod.GAUSS_SEIDEL)
 
 Bases: `pybind11_object`
 
@@ -5450,6 +5497,7 @@ Configuration for alternating coordinate/partition slip-link relaxation.
 | [`initial_residual_to_use`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.initial_residual_to_use)                    |    |
 | [`link_swapping_mode`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.link_swapping_mode)                         |    |
 | [`max_nr_of_steps`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.max_nr_of_steps)                            |    |
+| [`method`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.method)                                     |    |
 | [`nr_of_crosslink_swaps_allowed_per_sliplink`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.nr_of_crosslink_swaps_allowed_per_sliplink) |    |
 | [`one_over_spring_partition_upper_limit`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.one_over_spring_partition_upper_limit)      |    |
 | [`simplification_mode`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.simplification_mode)                        |    |
@@ -5469,6 +5517,8 @@ Configuration for alternating coordinate/partition slip-link relaxation.
 #### link_swapping_mode
 
 #### max_nr_of_steps
+
+#### method
 
 #### nr_of_crosslink_swaps_allowed_per_sliplink
 
@@ -6121,16 +6171,18 @@ Non-Gaussian freely-jointed-chain (inverse Langevin) spring evaluator.
 
 ### Methods Summary
 
-| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)   | Evaluate total network elastic energy and optional link gradient.           |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`evaluate_spring_energy`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)     | Evaluate strain energy of a single spring.                                  |
-| [`evaluate_spring_force`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)      | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
-| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...)  | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
-| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_stress_contribution)(self, ...)           | Evaluate the (i, j) virial stress contribution of a single spring.          |
-| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])   | Evaluate the 3x3 virial stress tensor for the network.                      |
-| [`get_kappa`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.get_kappa)(self)                                   | Return the spring stiffness parameter kappa.                                |
-| [`get_segment_length`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.get_segment_length)(self)                          | Return the Kuhn segment length l.                                           |
-| [`is_linear`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.is_linear)(self)                                   | Indicate whether the constitutive force law is linear in displacement.      |
+| [`evaluate_network_block_diagonal`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_block_diagonal)(self, net, u)    | Evaluate per-link 3x3 diagonal blocks of the network Hessian.               |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`evaluate_network_energy_and_gradient`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_energy_and_gradient)(self, ...)  | Evaluate total network elastic energy and optional link gradient.           |
+| [`evaluate_network_hessian_vector_product`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_hessian_vector_product)(...)     | Evaluate the network Hessian-vector product H(u) \* v.                      |
+| [`evaluate_spring_energy`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_energy)(self, spring_vec, ...)    | Evaluate strain energy of a single spring.                                  |
+| [`evaluate_spring_force`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_force)(self, spring_vec, ...)     | Evaluate spring force vector dE/d(spring_vec) for a single spring.          |
+| [`evaluate_spring_stiffness`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_spring_stiffness)(self, spring_vec, ...) | Evaluate 3x3 tangent stiffness matrix dF/d(spring_vec) for a single spring. |
+| [`evaluate_stress_contribution`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_stress_contribution)(self, ...)          | Evaluate the (i, j) virial stress contribution of a single spring.          |
+| [`evaluate_stress_tensor`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_stress_tensor)(self, net, ...[, is_2d])  | Evaluate the 3x3 virial stress tensor for the network.                      |
+| [`get_kappa`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.get_kappa)(self)                                  | Return the spring stiffness parameter kappa.                                |
+| [`get_segment_length`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.get_segment_length)(self)                         | Return the Kuhn segment length l.                                           |
+| [`is_linear`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.is_linear)(self)                                  | Indicate whether the constitutive force law is linear in displacement.      |
 
 ### Attributes Documentation
 
@@ -6139,6 +6191,10 @@ Non-Gaussian freely-jointed-chain (inverse Langevin) spring evaluator.
 Kuhn segment length l.
 
 ### Methods Documentation
+
+#### evaluate_network_block_diagonal(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 3]']]
+
+Evaluate per-link 3x3 diagonal blocks of the network Hessian.
 
 #### evaluate_network_energy_and_gradient(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), spring_vectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, compute_gradient: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
@@ -6151,6 +6207,10 @@ Evaluate total network elastic energy and optional link gradient.
   * **compute_gradient** – If True, compute and return link gradient ndarray.
 * **Returns:**
   Tuple (energy, gradient_or_none).
+
+#### evaluate_network_hessian_vector_product(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), net: [pylimer_tools_cpp.MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], v: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Evaluate the network Hessian-vector product H(u) \* v.
 
 #### evaluate_spring_energy(self: [pylimer_tools_cpp.MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator), spring_vec: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[3, 1]'], contour_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -6222,6 +6282,29 @@ General nonlinear energy minimization solver for MEHP networks using NLopt.
 Solve for equilibrium link displacements on net starting from u.
 
 
+# api/pylimer_tools_cpp.NonlinearSolverMethod.html.md
+
+# NonlinearSolverMethod
+
+### *class* pylimer_tools_cpp.NonlinearSolverMethod(\*values)
+
+Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+
+Optimization algorithm family for general nonlinear MEHP solving.
+
+### Attributes Summary
+
+| [`NEWTON_CG`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG)   |    |
+|--------------------------------------------------------------|----|
+| [`NLOPT`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NLOPT)       |    |
+
+### Attributes Documentation
+
+#### NEWTON_CG *= 1*
+
+#### NLOPT *= 0*
+
+
 # api/pylimer_tools_cpp.NormalModeAnalyzer.html.md
 
 # NormalModeAnalyzer
@@ -6279,6 +6362,14 @@ Dimension of the connectivity matrix.
 
 Compute Jackson-damped Chebyshev moments using KPM.
 
+On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
+(especially with `batch_size=4` or `8`), running in `float32`
+precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
+well below stochastic trace estimation variance). `ComputeBackend.AUTO`
+automatically selects CPU for $N < 3000$ and Metal for
+$N \ge 3000$.
+
 * **Parameters:**
   **config** – KPMConfig instance
 * **Returns:**
@@ -6326,10 +6417,10 @@ Compute an approximate / stochastic normal mode spectrum.
 Compute exact eigenvalues (and optionally eigenvectors).
 
 * **Parameters:**
-  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Ignored when `num_modes < size`.
+  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when `num_modes < size`.
   * **compute_eigenvectors** – Whether to also compute eigenvectors (default: False)
   * **decompose_components** – Whether to decompose into connected components (default: True). Ignored when `num_modes < size`.
-  * **num_modes** – Optional number of smallest modes to compute via Spectra sparse solver
+  * **num_modes** – Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)
 * **Returns:**
   NormalModeSpectrum instance
 
@@ -6346,15 +6437,17 @@ Exact eigenvalue solver algorithms for normal mode analysis
 
 ### Attributes Summary
 
-| [`AUTO`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.AUTO)           |    |
+| [`AMG_LOBPCG`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG)     |    |
 |-----------------------------------------------------------------|----|
+| [`AUTO`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.AUTO)           |    |
 | [`CUDA`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.CUDA)           |    |
 | [`DENSE_EIGEN`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN)    |    |
 | [`DENSE_LAPACK`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK)   |    |
-| [`METAL`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.METAL)          |    |
 | [`SPARSE_SLICING`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING) |    |
 
 ### Attributes Documentation
+
+#### AMG_LOBPCG *= 4*
 
 #### AUTO *= 0*
 
@@ -6363,8 +6456,6 @@ Exact eigenvalue solver algorithms for normal mode analysis
 #### DENSE_EIGEN *= 2*
 
 #### DENSE_LAPACK *= 1*
-
-#### METAL *= 4*
 
 #### SPARSE_SLICING *= 3*
 
@@ -7227,13 +7318,17 @@ Linear solver algorithm for implicit Rouse/Brownian time-stepping.
 
 Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
-Solver for sparse linear equation systems
+Solver for sparse linear equation systems.
+
+Notes on `METAL_CG` (Apple Silicon GPU):
+: Beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (`residual_reduction >= 1e-6`), delivering ~1.4x-3.3x speedup over CPU `CONJUGATE_GRADIENT` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (`< 1e-6`), CPU `CONJUGATE_GRADIENT` (or `ACCELERATE_LDLT` on small/medium networks) is recommended; `METAL_CG` automatically polishes in CPU float64 if the float32 residual floor is insufficient.
 
 ### Attributes Summary
 
 | [`ACCELERATE_LDLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT)                               |    |
 |------------------------------------------------------------------------------------------------|----|
 | [`ACCELERATE_LLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.ACCELERATE_LLT)                                |    |
+| [`AMG_PCG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.AMG_PCG)                                       |    |
 | [`AUTO`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.AUTO)                                          |    |
 | [`BICGSTAB`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.BICGSTAB)                                      |    |
 | [`BICGSTAB_DIAGONALIZED`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED)                         |    |
@@ -7251,7 +7346,6 @@ Solver for sparse linear equation systems
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT)              |    |
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED) |    |
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY)     |    |
-| [`METAL_BARZILAI_BORWEIN`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN)                        |    |
 | [`METAL_CG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_CG)                                      |    |
 | [`SIMPLICIAL_LDLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LDLT)                               |    |
 | [`SIMPLICIAL_LLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LLT)                                |    |
@@ -7263,6 +7357,8 @@ Solver for sparse linear equation systems
 #### ACCELERATE_LDLT *= 7*
 
 #### ACCELERATE_LLT *= 6*
+
+#### AMG_PCG *= 23*
 
 #### AUTO *= 1*
 
@@ -7298,9 +7394,7 @@ Solver for sparse linear equation systems
 
 #### LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY *= 14*
 
-#### METAL_BARZILAI_BORWEIN *= 24*
-
-#### METAL_CG *= 23*
+#### METAL_CG *= 24*
 
 #### SIMPLICIAL_LDLT *= 3*
 
@@ -7379,6 +7473,32 @@ Simple shear planes specifying displaced axis followed by gradient axis.
 #### ZX *= 2*
 
 #### ZY *= 5*
+
+
+# api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md
+
+# SlipLinkRelaxationMethod
+
+### *class* pylimer_tools_cpp.SlipLinkRelaxationMethod(\*values)
+
+Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+
+Coordinate/partition update strategy for slip-link relaxation.
+
+### Attributes Summary
+
+| [`ALTERNATING_AMG`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG)      |    |
+|-----------------------------------------------------------------------|----|
+| [`ANDERSON_ACCELERATED`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED) |    |
+| [`GAUSS_SEIDEL`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL)         |    |
+
+### Attributes Documentation
+
+#### ALTERNATING_AMG *= 2*
+
+#### ANDERSON_ACCELERATED *= 1*
+
+#### GAUSS_SEIDEL *= 0*
 
 
 # api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md
@@ -10038,7 +10158,7 @@ print(summary_df.to_string(index=False))
 0.94    89.2          2.33         5.17      0.76     0.91      6.06     4.68    0.0615   0.0348     0.2451    0.1774
 ```
 
-**Total running time of the script:** (0 minutes 1.222 seconds)
+**Total running time of the script:** (0 minutes 0.633 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>
 
@@ -10299,7 +10419,7 @@ plt.tight_layout(rect=(0.0, 0.04, 1.0, 0.94))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.724 seconds)
+**Total running time of the script:** (0 minutes 0.439 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
@@ -10470,7 +10590,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 4.080 seconds)
+**Total running time of the script:** (0 minutes 2.910 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
@@ -10644,7 +10764,7 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=14.814, NMA modes=1125, static MEHP plateau=0.4998
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=14.918, NMA modes=1125, static MEHP plateau=0.5001
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 147-152 -->
@@ -11083,7 +11203,7 @@ plt.tight_layout(rect=(0.0, 0.03, 1.0, 1.0))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.936 seconds)
+**Total running time of the script:** (0 minutes 1.061 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
@@ -11102,7 +11222,7 @@ plt.show()
 
 # Computation times
 
-**00:07.962** total execution time for 4 files **from auto_examples/dpd_simulations**:
+**00:05.043** total execution time for 4 files **from auto_examples/dpd_simulations**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -11119,10 +11239,10 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                             | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:04.080 |          0 |
-| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:01.936 |          0 |
-| [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:01.222 |          0 |
-| [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.724 |          0 |
+| [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:02.910 |          0 |
+| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:01.061 |          0 |
+| [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:00.633 |          0 |
+| [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.439 |          0 |
 
 
 # auto_examples/force_balance/index.html.md
@@ -11136,9 +11256,22 @@ This is useful for predicting the (phantom) equilibrium shear modulus of the net
 
 The unified architecture coordinates a canonical [`MEHPNetwork`](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork) (supporting phantom networks, fixed merged entanglement links via [`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS), and compliant coupling springs via [`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)), a stateless [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) ([`HookeanForceEvaluator`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator), [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator), or custom Python subclasses), and interchangeable [`MEHPSolver`](api/pylimer_tools_cpp.MEHPSolver.html.md#pylimer_tools_cpp.MEHPSolver) strategies inside [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator):
 
-- [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including optional GPU Metal backends).
-- [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)).
-- [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general NLopt-based energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks.
+- [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including [`AMG_PCG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.AMG_PCG) aggregation-based Algebraic Multigrid PCG, and optional GPU Metal acceleration via [`METAL_CG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_CG)).
+- [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)). Supports [`SlipLinkRelaxationMethod`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod) choices: [`GAUSS_SEIDEL`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL) (default), [`ANDERSON_ACCELERATED`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED) (DIIS fixed-point acceleration), and [`ALTERNATING_AMG`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG) (alternating global SA-AMG coordinate solves and closed-form partition updates).
+- [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks via [`NonlinearSolverMethod`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod): [`NLOPT`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NLOPT) (default, using [`NLoptAlgorithm`](api/pylimer_tools_cpp.NLoptAlgorithm.html.md#pylimer_tools_cpp.NLoptAlgorithm)) or [`NEWTON_CG`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG) (matrix-free $3\times 3$ block-Jacobi preconditioned truncated Newton-CG).
+
+#### NOTE
+**When to use** [`METAL_CG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_CG) **(Apple Silicon GPU):**
+`SLESolver.METAL_CG` is beneficial for large 3D polymer networks
+($N_{\text{links}} \gtrsim 15{,}000\text{--}30{,}000$) at moderate
+tolerances (`residual_reduction >= 1e-6`), delivering ~1.4x–3.3x speedup
+over CPU [`CONJUGATE_GRADIENT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) via
+`float32` 3D-block Jacobi-preconditioned Conjugate Gradient. For smaller
+networks or tighter tolerances (`< 1e-6`), CPU
+[`CONJUGATE_GRADIENT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) (or
+[`ACCELERATE_LDLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT) on small/medium
+networks) is recommended; `METAL_CG` automatically polishes in CPU
+`float64` if the `float32` residual floor is insufficient.
 
 ## Sampling Entanglements
 
@@ -11354,7 +11487,7 @@ plot_link_vs_spring_modulus(data)
 plot_link_vs_spring_dof(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.361 seconds)
+**Total running time of the script:** (0 minutes 0.198 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
@@ -11584,7 +11717,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 1.727 seconds)
+**Total running time of the script:** (0 minutes 0.934 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
@@ -11752,8 +11885,8 @@ plt.show()
 ```
 
 ```none
-Final residual (should be close to 0): 0.0002609384303496971
-Shear Modulus from Equilibrium [MPa]:  0.3137829505079023
+Final residual (should be close to 0): 0.0003057002004524643
+Shear Modulus from Equilibrium [MPa]:  0.24824431979592065
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 142-145 -->
@@ -11762,7 +11895,7 @@ Rather than using the nominal stress, you can also use the
 stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.273 seconds)
+**Total running time of the script:** (0 minutes 0.141 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>
 
@@ -12474,7 +12607,7 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 2.252 seconds)
+**Total running time of the script:** (0 minutes 1.223 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
@@ -12596,8 +12729,8 @@ gz = (
 ```
 
 ```none
-Final residual (should be close to 0): 0.0003041187720983111
-Shear Modulus [MPa]: 0.1481
+Final residual (should be close to 0): 0.001578830866737625
+Shear Modulus [MPa]: 0.1252
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 97-102 -->
@@ -12679,7 +12812,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.700 seconds)
+**Total running time of the script:** (0 minutes 0.330 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 
@@ -12836,9 +12969,9 @@ mehp_phantom.run(MEHPLinearSolverConfig())
 ```
 
 ```none
-Entangled final residual norm: 2.930e-04 (iterations: 211)
+Entangled final residual norm: 2.930e-04 (iterations: 72)
 
-<pylimer_tools_cpp.MEHPSolveResult object at 0x74de1e741df0>
+<pylimer_tools_cpp.MEHPSolveResult object at 0x7f047280e4f0>
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
@@ -12978,7 +13111,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.484 seconds)
+**Total running time of the script:** (0 minutes 0.247 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-2-py"></a>
 
@@ -13172,7 +13305,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.371 seconds)
+**Total running time of the script:** (0 minutes 0.200 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-relaxation-py"></a>
 
@@ -13578,7 +13711,7 @@ plt.tight_layout(rect=(0.0, 0.03, 1.0, 0.96))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.098 seconds)
+**Total running time of the script:** (0 minutes 0.562 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
@@ -13726,7 +13859,7 @@ plot_inactive_topological_fractions(data)
 plot_inactive_solver_complexity(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.874 seconds)
+**Total running time of the script:** (0 minutes 0.467 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>
 
@@ -14399,7 +14532,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 1.685 seconds)
+**Total running time of the script:** (0 minutes 0.901 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
@@ -15088,7 +15221,7 @@ a-PS*      | 2.58(  5) | 1.67( 11) | 1.27( 22) | 1.02( 43) | 0.91( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 3.449 seconds)
+**Total running time of the script:** (0 minutes 1.937 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
@@ -15215,7 +15348,7 @@ plot_polydispersity_modulus(data)
 plot_polydispersity_fractions(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.396 seconds)
+**Total running time of the script:** (0 minutes 0.211 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-polydispersity-study-py"></a>
 
@@ -15427,7 +15560,7 @@ uncertainty below 1–2%.
 plot_rve_sample_count_study(data)
 ```
 
-**Total running time of the script:** (0 minutes 3.162 seconds)
+**Total running time of the script:** (0 minutes 1.943 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
@@ -15526,8 +15659,8 @@ data = load_or_compute_cache(cache_path, run_sampling_cutoff_simulation)
 ```
 
 ```none
-r_cut=1.2: sampled=253, iterations=205
-r_cut=2.6: sampled=241, iterations=169
+r_cut=1.2: sampled=253, iterations=70
+r_cut=2.6: sampled=241, iterations=58
 Loading cached example data from sampling_cutoff_effect_cache.npz...
 ```
 
@@ -15572,7 +15705,7 @@ plot_cutoff_pair_distance_distribution(data)
 plot_cutoff_solver_iterations(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.956 seconds)
+**Total running time of the script:** (0 minutes 0.522 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>
 
@@ -15683,7 +15816,7 @@ data = load_or_compute_cache(cache_path, run_slipping_vs_fixed_simulation)
 ```
 
 ```none
-Iterations — fixed: 233, slipping: 713
+Iterations — fixed: 233, slipping: 1121
 Loading cached example data from slipping_vs_fixed_cache.npz...
 ```
 
@@ -15701,7 +15834,7 @@ plot_slipping_vs_fixed_modulus(data)
 plot_slipping_vs_fixed_iterations(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.418 seconds)
+**Total running time of the script:** (0 minutes 0.267 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>
 
@@ -15720,7 +15853,7 @@ plot_slipping_vs_fixed_iterations(data)
 
 # Computation times
 
-**00:18.205** total execution time for 15 files **from auto_examples/force_balance**:
+**00:10.085** total execution time for 15 files **from auto_examples/force_balance**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -15737,21 +15870,21 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                                                            | Time      |   Mem (MB) |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`) | 00:03.449 |          0 |
-| [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)                                                        | 00:03.162 |          0 |
-| [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)                                           | 00:02.252 |          0 |
-| [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`)                                                            | 00:01.727 |          0 |
-| [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)                 | 00:01.685 |          0 |
-| [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)                           | 00:01.098 |          0 |
-| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                                                                                      | 00:00.956 |          0 |
-| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`)                                                                    | 00:00.874 |          0 |
-| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                                                                                                  | 00:00.700 |          0 |
-| [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-2-py) (`plot_force_balance_2.py`)                                                                                                            | 00:00.484 |          0 |
-| [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                                                                      | 00:00.418 |          0 |
-| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                                                                                             | 00:00.396 |          0 |
-| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                                                                                    | 00:00.371 |          0 |
-| [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)                                                                     | 00:00.361 |          0 |
-| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                                                                                               | 00:00.273 |          0 |
+| [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)                                                        | 00:01.943 |          0 |
+| [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`) | 00:01.937 |          0 |
+| [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)                                           | 00:01.223 |          0 |
+| [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`)                                                            | 00:00.934 |          0 |
+| [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)                 | 00:00.901 |          0 |
+| [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)                           | 00:00.562 |          0 |
+| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                                                                                      | 00:00.522 |          0 |
+| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`)                                                                    | 00:00.467 |          0 |
+| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                                                                                                  | 00:00.330 |          0 |
+| [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                                                                      | 00:00.267 |          0 |
+| [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-2-py) (`plot_force_balance_2.py`)                                                                                                            | 00:00.247 |          0 |
+| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                                                                                             | 00:00.211 |          0 |
+| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                                                                                    | 00:00.200 |          0 |
+| [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)                                                                     | 00:00.198 |          0 |
+| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                                                                                               | 00:00.141 |          0 |
 
 
 # auto_examples/index.html.md
@@ -15821,9 +15954,22 @@ This is useful for predicting the (phantom) equilibrium shear modulus of the net
 
 The unified architecture coordinates a canonical [`MEHPNetwork`](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork) (supporting phantom networks, fixed merged entanglement links via [`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS), and compliant coupling springs via [`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)), a stateless [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) ([`HookeanForceEvaluator`](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md#pylimer_tools_cpp.HookeanForceEvaluator), [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator), or custom Python subclasses), and interchangeable [`MEHPSolver`](api/pylimer_tools_cpp.MEHPSolver.html.md#pylimer_tools_cpp.MEHPSolver) strategies inside [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator):
 
-- [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including optional GPU Metal backends).
-- [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)).
-- [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general NLopt-based energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks.
+- [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including [`AMG_PCG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.AMG_PCG) aggregation-based Algebraic Multigrid PCG, and optional GPU Metal acceleration via [`METAL_CG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_CG)).
+- [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)). Supports [`SlipLinkRelaxationMethod`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod) choices: [`GAUSS_SEIDEL`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL) (default), [`ANDERSON_ACCELERATED`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED) (DIIS fixed-point acceleration), and [`ALTERNATING_AMG`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG) (alternating global SA-AMG coordinate solves and closed-form partition updates).
+- [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks via [`NonlinearSolverMethod`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod): [`NLOPT`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NLOPT) (default, using [`NLoptAlgorithm`](api/pylimer_tools_cpp.NLoptAlgorithm.html.md#pylimer_tools_cpp.NLoptAlgorithm)) or [`NEWTON_CG`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG) (matrix-free $3\times 3$ block-Jacobi preconditioned truncated Newton-CG).
+
+#### NOTE
+**When to use** [`METAL_CG`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.METAL_CG) **(Apple Silicon GPU):**
+`SLESolver.METAL_CG` is beneficial for large 3D polymer networks
+($N_{\text{links}} \gtrsim 15{,}000\text{--}30{,}000$) at moderate
+tolerances (`residual_reduction >= 1e-6`), delivering ~1.4x–3.3x speedup
+over CPU [`CONJUGATE_GRADIENT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) via
+`float32` 3D-block Jacobi-preconditioned Conjugate Gradient. For smaller
+networks or tighter tolerances (`< 1e-6`), CPU
+[`CONJUGATE_GRADIENT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) (or
+[`ACCELERATE_LDLT`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT) on small/medium
+networks) is recommended; `METAL_CG` automatically polishes in CPU
+`float64` if the `float32` residual floor is insufficient.
 
 ### Sampling Entanglements
 
@@ -16009,6 +16155,39 @@ The corresponding class is [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalMo
 See [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) for a large-scale comparison of the Kernel Polynomial Method (KPM)
 against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
 on-demand entanglement sampling.
+
+### Metal GPU Acceleration for KPM and SLQ
+
+On Apple Silicon, both KPM ([`chebyshev_moments()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments),
+[`density_of_states()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states), and
+[`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with [`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig))
+and SLQ ([`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with
+[`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig)) support Metal GPU acceleration.
+
+* **Performance:** KPM uses the Chebyshev product identity
+  ($T_{2k}(x) = 2 T_k(x)^2 - 1$, $T_{2k+1}(x) = 2 T_k(x) T_{k+1}(x) - T_1(x)$)
+  to evaluate $M$ moments in $\lfloor M/2 \rfloor$ SpMM steps, followed by an
+  $O(Q \log Q)$ DCT-III quadrature reconstruction. Metal SLQ runs batched Lanczos
+  iterations on the GPU with `float64` tridiagonal eigensolve on the CPU.
+* **Precision:** Metal compute kernels execute in `float32` precision (using two-level
+  `simd_sum` reductions with `float64` CPU accumulation for KPM moments and tridiagonal
+  eigensolves), resulting in differences well below stochastic trace estimation variance.
+* **Automatic backend selection:** `ComputeBackend.AUTO` (the default in
+  [`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig) and [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig))
+  automatically uses CPU for smaller networks ($N < 3000$) to avoid GPU launch
+  overhead and dispatches to Metal for larger networks ($N \ge 3000$). Pass
+  `backend=ComputeBackend.METAL` to force Metal for any network size.
+
+### AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
+
+* **\`\`NormalModeSolver.AMG_LOBPCG\`\`:** Computes the lowest normal modes of large sparse
+  Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in `float64`,
+  handling disconnected components and analytical constant zero modes directly. With
+  `NormalModeSolver.AUTO` and `num_modes < size`, large sparse systems
+  ($N > 5000$) dispatch automatically to `AMG_LOBPCG`.
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
+  DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
+  `AccelerateLDLT` and `vDSP`).
 
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig).">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_normal_mode_analysis_thumb.png)
@@ -16520,7 +16699,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.102 seconds)
+**Total running time of the script:** (0 minutes 0.055 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-add-angles-py"></a>
 
@@ -16697,7 +16876,7 @@ ax.legend()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.415 seconds)
+**Total running time of the script:** (0 minutes 0.220 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
@@ -17690,7 +17869,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
 ```
 
-**Total running time of the script:** (0 minutes 2.194 seconds)
+**Total running time of the script:** (0 minutes 1.164 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
@@ -17820,11 +17999,11 @@ plt.show()
 ```
 
 ```none
-Time without max distance:  32.30 seconds
-Time with z-score max distance: 9.59 seconds
+Time without max distance:  22.75 seconds
+Time with z-score max distance: 6.36 seconds
 ```
 
-**Total running time of the script:** (0 minutes 42.131 seconds)
+**Total running time of the script:** (0 minutes 29.244 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 
@@ -17938,11 +18117,11 @@ writer.write_to_file("generated_structures/multi_component_polymer_network.data"
 ```
 
 ```none
-Starting network generation at 2026-12-10 06:40:06.672157
+Starting network generation at 2026-12-11 12:59:45.699959
 Adding crosslinkers...
 Adding solvent chains...
 Adding and linking polymer strands...
-Network generation completed at 2026-12-10 06:40:06.673975
+Network generation completed at 2026-12-11 12:59:45.701402
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 89-92 -->
@@ -17992,7 +18171,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.127 seconds)
+**Total running time of the script:** (0 minutes 0.066 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-multi-component-system-py"></a>
 
@@ -18110,7 +18289,7 @@ plt.title("Distribution of Strand Lengths in Polydisperse Network")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.315 seconds)
+**Total running time of the script:** (0 minutes 0.173 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-polydisperse-system-py"></a>
 
@@ -18212,7 +18391,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.088 seconds)
+**Total running time of the script:** (0 minutes 0.047 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-save-network-py"></a>
 
@@ -18336,7 +18515,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.123 seconds)
+**Total running time of the script:** (0 minutes 0.061 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-simple-crosslinked-network-py"></a>
 
@@ -18520,7 +18699,7 @@ print("Network saved to 'generated_structures/tetra_peg_network.data'")
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-10 06:40:07.543168
+Starting tetra-PEG network generation at 2026-12-11 12:59:46.381251
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -18540,7 +18719,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-10 06:40:07.564014
+Network generation completed at 2026-12-11 12:59:46.395352
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -18608,7 +18787,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.134 seconds)
+**Total running time of the script:** (0 minutes 0.068 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 
@@ -18748,7 +18927,7 @@ plt.title("Distribution of Strand Lengths in Vulcanized Network")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 19.659 seconds)
+**Total running time of the script:** (0 minutes 12.134 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
@@ -18767,7 +18946,7 @@ plt.show()
 
 # Computation times
 
-**01:05.287** total execution time for 10 files **from auto_examples/network_generator**:
+**00:43.232** total execution time for 10 files **from auto_examples/network_generator**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -18784,16 +18963,16 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:42.131 |          0 |
-| [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:19.659 |          0 |
-| [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:02.194 |          0 |
-| [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.415 |          0 |
-| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.315 |          0 |
-| [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                                                                            | 00:00.134 |          0 |
-| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)                                                                        | 00:00.127 |          0 |
-| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`)                                                            | 00:00.123 |          0 |
-| [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.102 |          0 |
-| [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md#sphx-glr-auto-examples-network-generator-plot-save-network-py) (`plot_save_network.py`)                                                                                            | 00:00.088 |          0 |
+| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:29.244 |          0 |
+| [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:12.134 |          0 |
+| [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.164 |          0 |
+| [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.220 |          0 |
+| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.173 |          0 |
+| [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                                                                            | 00:00.068 |          0 |
+| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)                                                                        | 00:00.066 |          0 |
+| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`)                                                            | 00:00.061 |          0 |
+| [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.055 |          0 |
+| [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md#sphx-glr-auto-examples-network-generator-plot-save-network-py) (`plot_save_network.py`)                                                                                            | 00:00.047 |          0 |
 
 
 # auto_examples/normal_mode_analysis/index.html.md
@@ -18810,6 +18989,39 @@ The corresponding class is [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalMo
 See [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) for a large-scale comparison of the Kernel Polynomial Method (KPM)
 against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
 on-demand entanglement sampling.
+
+## Metal GPU Acceleration for KPM and SLQ
+
+On Apple Silicon, both KPM ([`chebyshev_moments()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments),
+[`density_of_states()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states), and
+[`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with [`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig))
+and SLQ ([`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with
+[`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig)) support Metal GPU acceleration.
+
+* **Performance:** KPM uses the Chebyshev product identity
+  ($T_{2k}(x) = 2 T_k(x)^2 - 1$, $T_{2k+1}(x) = 2 T_k(x) T_{k+1}(x) - T_1(x)$)
+  to evaluate $M$ moments in $\lfloor M/2 \rfloor$ SpMM steps, followed by an
+  $O(Q \log Q)$ DCT-III quadrature reconstruction. Metal SLQ runs batched Lanczos
+  iterations on the GPU with `float64` tridiagonal eigensolve on the CPU.
+* **Precision:** Metal compute kernels execute in `float32` precision (using two-level
+  `simd_sum` reductions with `float64` CPU accumulation for KPM moments and tridiagonal
+  eigensolves), resulting in differences well below stochastic trace estimation variance.
+* **Automatic backend selection:** `ComputeBackend.AUTO` (the default in
+  [`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig) and [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig))
+  automatically uses CPU for smaller networks ($N < 3000$) to avoid GPU launch
+  overhead and dispatches to Metal for larger networks ($N \ge 3000$). Pass
+  `backend=ComputeBackend.METAL` to force Metal for any network size.
+
+## AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
+
+* **\`\`NormalModeSolver.AMG_LOBPCG\`\`:** Computes the lowest normal modes of large sparse
+  Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in `float64`,
+  handling disconnected components and analytical constant zero modes directly. With
+  `NormalModeSolver.AUTO` and `num_modes < size`, large sparse systems
+  ($N > 5000$) dispatch automatically to `AMG_LOBPCG`.
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
+  DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
+  `AccelerateLDLT` and `vDSP`).
 
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig).">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_normal_mode_analysis_thumb.png)
@@ -19505,7 +19717,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 5.373 seconds)
+**Total running time of the script:** (0 minutes 2.922 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
@@ -19696,10 +19908,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=84):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    7.605 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.148 |    51.5x |                  2.69 |                 9.99
-SLQ      |    0.048 |   157.8x |                  0.68 |                 4.79
-Hybrid   |    0.137 |    55.7x |                  0.64 |                 1.80
+Exact    |    7.174 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.037 |   193.0x |                  1.90 |                 6.89
+SLQ      |    0.030 |   239.9x |                  0.68 |                 4.79
+Hybrid   |    0.082 |    87.0x |                  0.64 |                 1.80
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -19871,7 +20083,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
 ```
 
-**Total running time of the script:** (0 minutes 11.464 seconds)
+**Total running time of the script:** (0 minutes 9.378 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
@@ -20026,10 +20238,10 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   12.767    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.088  144.9x                 20.36                87.70                   8.35                 54.80
-   SLQ    0.055  230.8x                  2.06                41.07                   1.03                  6.64
-Hybrid    0.222   57.6x                  0.44                 1.38                   0.49                  1.41
+ Exact   12.571    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.023  536.1x                 17.65                79.86                   6.99                 47.27
+   SLQ    0.035  358.5x                  2.06                41.07                   1.03                  6.64
+Hybrid    0.143   87.8x                  0.44                 1.38                   0.49                  1.41
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 124-131 -->
@@ -20068,7 +20280,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 14.055 seconds)
+**Total running time of the script:** (0 minutes 13.244 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
@@ -20087,7 +20299,7 @@ plt.show()
 
 # Computation times
 
-**00:30.892** total execution time for 3 files **from auto_examples/normal_mode_analysis**:
+**00:25.544** total execution time for 3 files **from auto_examples/normal_mode_analysis**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -20104,9 +20316,9 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                                                     | 00:14.055 |          0 |
-| [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                       | 00:11.464 |          0 |
-| [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`) | 00:05.373 |          0 |
+| [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                                                     | 00:13.244 |          0 |
+| [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                       | 00:09.378 |          0 |
+| [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`) | 00:02.922 |          0 |
 
 
 # auto_examples/readers_writers/index.html.md
@@ -20292,7 +20504,7 @@ plt.show()
 To convert it back to the molecule index relating to their current connectivity,
 simply repeat the process with `config_molecule_idx_for_swap(False)`
 
-**Total running time of the script:** (0 minutes 0.135 seconds)
+**Total running time of the script:** (0 minutes 0.068 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-for-bond-swapping-py"></a>
 
@@ -20397,7 +20609,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.144 seconds)
+**Total running time of the script:** (0 minutes 0.096 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py"></a>
 
@@ -20471,7 +20683,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.117 seconds)
+**Total running time of the script:** (0 minutes 0.065 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-correlated-averages-reader-py"></a>
 
@@ -20601,7 +20813,7 @@ If your data files don’t hint the atom style in the line that starts with “A
 you should specify it manually, see [`read()`](api/pylimer_tools_cpp.DataFileReader.html.md#pylimer_tools_cpp.DataFileReader.read)
 and [`set_data_file_atom_style()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.set_data_file_atom_style).
 
-**Total running time of the script:** (0 minutes 0.198 seconds)
+**Total running time of the script:** (0 minutes 0.103 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-reader-py"></a>
 
@@ -20760,7 +20972,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.151 seconds)
+**Total running time of the script:** (0 minutes 0.084 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py"></a>
 
@@ -20861,7 +21073,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.096 seconds)
+**Total running time of the script:** (0 minutes 0.053 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-dump-file-reader-py"></a>
 
@@ -20930,7 +21142,7 @@ plt.title(f"Density Distribution at Step {final_timestep}")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.070 seconds)
+**Total running time of the script:** (0 minutes 0.038 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-histogram-reader-py"></a>
 
@@ -21022,7 +21234,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.115 seconds)
+**Total running time of the script:** (0 minutes 0.062 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-log-thermo-file-reader-py"></a>
 
@@ -28551,8 +28763,8 @@ Processing frame 74310 with 32 atoms
 Processing frame 74320 with 32 atoms
 
 --- Memory Usage Report ---
-Memory before processing: 440.78 MB
-Memory after processing:  440.78 MB
+Memory before processing: 472.05 MB
+Memory after processing:  472.05 MB
 Memory used by script:    0.00 MB
 ```
 
@@ -28582,7 +28794,7 @@ print(f"Dump file size:           {dump_file_size / (1024 * 1024):.2f} MB")
 Dump file size:           83.32 MB
 ```
 
-**Total running time of the script:** (0 minutes 0.759 seconds)
+**Total running time of the script:** (0 minutes 0.302 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py"></a>
 
@@ -28666,7 +28878,7 @@ plt.ylabel("Time [s]")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.044 seconds)
+**Total running time of the script:** (0 minutes 0.029 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>
 
@@ -28740,7 +28952,7 @@ plt.ylabel("Temperature")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.054 seconds)
+**Total running time of the script:** (0 minutes 0.032 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py"></a>
 
@@ -28837,7 +29049,7 @@ for timestep, group in sectioned_data.groupby("TimeStep"):
     print(f"Timestep {timestep}: {len(group)} data points")
 ```
 
-**Total running time of the script:** (0 minutes 0.114 seconds)
+**Total running time of the script:** (0 minutes 0.063 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-time-averaged-data-reader-py"></a>
 
@@ -28943,7 +29155,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.476 seconds)
+**Total running time of the script:** (0 minutes 0.270 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-unit-conversion-py"></a>
 
@@ -28962,7 +29174,7 @@ plt.show()
 
 # Computation times
 
-**00:02.475** total execution time for 13 files **from auto_examples/readers_writers**:
+**00:01.267** total execution time for 13 files **from auto_examples/readers_writers**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -28979,19 +29191,19 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.759 |          0 |
-| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.476 |          0 |
-| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.198 |          0 |
-| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.151 |          0 |
-| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.144 |          0 |
-| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.135 |          0 |
-| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.117 |          0 |
-| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.115 |          0 |
-| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.114 |          0 |
-| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.096 |          0 |
-| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.070 |          0 |
-| [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.054 |          0 |
-| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.044 |          0 |
+| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.302 |          0 |
+| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.270 |          0 |
+| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.103 |          0 |
+| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.096 |          0 |
+| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.084 |          0 |
+| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.068 |          0 |
+| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.065 |          0 |
+| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.063 |          0 |
+| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.062 |          0 |
+| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.053 |          0 |
+| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.038 |          0 |
+| [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.032 |          0 |
+| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.029 |          0 |
 
 
 # auto_examples/rouse_simulations/index.html.md
@@ -29675,7 +29887,7 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 1.808 seconds)
+**Total running time of the script:** (0 minutes 1.010 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
@@ -30152,7 +30364,7 @@ plt.show()
 Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 3.151 seconds)
+**Total running time of the script:** (0 minutes 1.990 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
@@ -30171,7 +30383,7 @@ Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs
 
 # Computation times
 
-**00:04.958** total execution time for 2 files **from auto_examples/rouse_simulations**:
+**00:03.000** total execution time for 2 files **from auto_examples/rouse_simulations**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -30188,8 +30400,8 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                                              | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:03.151 |          0 |
-| [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                                                 | 00:01.808 |          0 |
+| [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:01.990 |          0 |
+| [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                                                 | 00:01.010 |          0 |
 
 
 # auto_examples/sg_execution_times.html.md
@@ -30434,7 +30646,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.056 seconds)
+**Total running time of the script:** (0 minutes 0.032 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
@@ -30530,7 +30742,7 @@ plt.ylabel("Frequency")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.115 seconds)
+**Total running time of the script:** (0 minutes 0.058 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-end-to-end-distribution-py"></a>
 
@@ -30622,7 +30834,7 @@ shortest_loop = universe.find_minimal_order_loop_from(loop_start=1, loop_step1=1
 print(f"Shortest loop involving atom 1: {shortest_loop}")
 ```
 
-**Total running time of the script:** (0 minutes 0.062 seconds)
+**Total running time of the script:** (0 minutes 0.037 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-analysis-py"></a>
 
@@ -31157,7 +31369,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.995 seconds)
+**Total running time of the script:** (0 minutes 1.221 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
@@ -31509,7 +31721,7 @@ plt.show()
 ```none
 Star polymer (N=21) matrix checks:
   ||L L+ L - L||_F           = 9.67e-15
-  ||L+ 1||_2                 = 5.06e-15
+  ||L+ 1||_2                 = 5.67e-15
   ||L_pinned X - I||_F       = 0.00e+00
   max |C - 2*M*R|            = 0.00e+00 (C(0,5) = 200.0 steps)
   max |tot_res - rowsum(R)|  = 0.00e+00
@@ -31825,19 +32037,19 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 56.87 ms
-  Batched multi-RHS: 44.84 ms (speedup: 1.27x)
+  Individual solves: 37.18 ms
+  Batched multi-RHS: 25.80 ms (speedup: 1.44x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   140.22 ms
-  All-pairs chunk_size=1:         0.66 ms
-  All-pairs chunk_size=128:       0.75 ms (vs loop: 187.4x, vs chunk=1: 0.88x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    14.52 ms
-  Kirchhoff fast (chunked):       0.75 ms (speedup: 19.5x, |diff|: 1.80e-07)
+  Pairwise loop (44,850 pairs):   87.77 ms
+  All-pairs chunk_size=1:         0.39 ms
+  All-pairs chunk_size=128:       0.48 ms (vs loop: 181.8x, vs chunk=1: 0.81x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    8.46 ms
+  Kirchhoff fast (chunked):       0.45 ms (speedup: 18.7x, |diff|: 1.80e-07)
 ```
 
-**Total running time of the script:** (0 minutes 1.660 seconds)
+**Total running time of the script:** (0 minutes 0.893 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
@@ -32614,7 +32826,7 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
 ```
 
-**Total running time of the script:** (0 minutes 2.003 seconds)
+**Total running time of the script:** (0 minutes 1.078 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
@@ -32724,7 +32936,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.062 seconds)
+**Total running time of the script:** (0 minutes 0.035 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
@@ -32952,7 +33164,7 @@ fig.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.160 seconds)
+**Total running time of the script:** (0 minutes 0.086 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
@@ -32971,7 +33183,7 @@ plt.show()
 
 # Computation times
 
-**00:06.113** total execution time for 8 files **from auto_examples/structure_analysis**:
+**00:03.441** total execution time for 8 files **from auto_examples/structure_analysis**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -32988,14 +33200,14 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`) | 00:02.003 |          0 |
-| [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`)      | 00:01.995 |          0 |
-| [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)                             | 00:01.660 |          0 |
-| [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)                          | 00:00.160 |          0 |
-| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                                                                       | 00:00.115 |          0 |
-| [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                                                         | 00:00.062 |          0 |
-| [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                                                                            | 00:00.062 |          0 |
-| [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                                                                             | 00:00.056 |          0 |
+| [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`)      | 00:01.221 |          0 |
+| [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`) | 00:01.078 |          0 |
+| [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)                             | 00:00.893 |          0 |
+| [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)                          | 00:00.086 |          0 |
+| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                                                                       | 00:00.058 |          0 |
+| [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                                                         | 00:00.037 |          0 |
+| [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                                                                            | 00:00.035 |          0 |
+| [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                                                                             | 00:00.032 |          0 |
 
 
 # auto_examples/trajectory_analysis/index.html.md
@@ -33168,7 +33380,7 @@ msd_result = tidynamics.msd(
  )
 ```
 
-**Total running time of the script:** (1 minutes 33.300 seconds)
+**Total running time of the script:** (0 minutes 57.819 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>
 
@@ -33187,7 +33399,7 @@ msd_result = tidynamics.msd(
 
 # Computation times
 
-**01:33.300** total execution time for 1 file **from auto_examples/trajectory_analysis**:
+**00:57.819** total execution time for 1 file **from auto_examples/trajectory_analysis**:
 
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -33204,7 +33416,7 @@ $(document).ready( function () {
 
 | Example                                                                                                                                                                   | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`) | 01:33.300 |          0 |
+| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`) | 00:57.819 |          0 |
 
 
 # cli.html.md
@@ -33242,7 +33454,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  apva | pi20 | pib | pbd98 | pe | app348 | pbd20 | pi7 | pc | pdms | app413 | pib413 | pi75 | pet | apams | spp | app | pi50 | aps | p6n | pe413 | ptfe | ips | cispbd | apea | apmma | pom | aphma | ipp | sbr | apma | cispi | peo | apoa | app463 | pi34
+  pib413 | apmma | pib | pi7 | pc | aps | pe | spp | cispi | apams | app463 | apea | pbd98 | apoa | pdms | app348 | pbd20 | app | pet | sbr | cispbd | pi50 | ipp | p6n | ptfe | pe413 | aphma | pi34 | app413 | pi20 | peo | apva | ips | pi75 | pom | apma
 
 ### --parameter-type <parameter_type>
 
@@ -33353,7 +33565,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  apva | pi20 | pib | pbd98 | pe | app348 | pbd20 | pi7 | pc | pdms | app413 | pib413 | pi75 | pet | apams | spp | app | pi50 | aps | p6n | pe413 | ptfe | ips | cispbd | apea | apmma | pom | aphma | ipp | sbr | apma | cispi | peo | apoa | app463 | pi34
+  pib413 | apmma | pib | pi7 | pc | aps | pe | spp | cispi | apams | app463 | apea | pbd98 | apoa | pdms | app348 | pbd20 | app | pet | sbr | cispbd | pi50 | ipp | p6n | ptfe | pe413 | aphma | pi34 | app413 | pi20 | peo | apva | ips | pi75 | pom | apma
 
 ### --parameter-type <parameter_type>
 
@@ -33435,6 +33647,9 @@ pip install pylimer-tools
 ```
 
 This will install the latest stable version with pre-compiled binaries for most platforms.
+
+#### NOTE
+On macOS, version 13.3 (Ventura) or newer is required.
 
 ## Development Installation
 
@@ -33801,6 +34016,8 @@ pip install pylimer-tools
         * [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator)
       * [NonlinearOptimizationSolver](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md)
         * [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver)
+      * [NonlinearSolverMethod](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md)
+        * [`NonlinearSolverMethod`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod)
       * [NormalModeAnalyzer](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md)
         * [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer)
       * [NormalModeSolver](api/pylimer_tools_cpp.NormalModeSolver.html.md)
@@ -33823,6 +34040,8 @@ pip install pylimer-tools
         * [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig)
       * [ShearPlane](api/pylimer_tools_cpp.ShearPlane.html.md)
         * [`ShearPlane`](api/pylimer_tools_cpp.ShearPlane.html.md#pylimer_tools_cpp.ShearPlane)
+      * [SlipLinkRelaxationMethod](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md)
+        * [`SlipLinkRelaxationMethod`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod)
       * [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md)
         * [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver)
       * [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md)
@@ -35934,7 +36153,7 @@ A collection of utility python functions for handling LAMMPS output and polymers
 | [`BackTrackStatus`](api/pylimer_tools_cpp.BackTrackStatus.html.md#pylimer_tools_cpp.BackTrackStatus)(\*values)                                         | Enum for controlling the strand linking process in linkStrandsCallback.                                                                                                                                                                                                                                                             |
 | [`BondLengthStats`](api/pylimer_tools_cpp.BondLengthStats.html.md#pylimer_tools_cpp.BondLengthStats)(self)                                             | Summary statistics for realized bond lengths.                                                                                                                                                                                                                                                                                       |
 | [`Box`](api/pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box)(\*args, \*\*kwargs)                                                       | Periodic simulation box supporting orthorhombic, LAMMPS triclinic, and general 3D parallelepiped cell matrices with exact Voronoi minimum-image periodic boundary conditions.                                                                                                                                                       |
-| [`ComputeBackend`](api/pylimer_tools_cpp.ComputeBackend.html.md#pylimer_tools_cpp.ComputeBackend)(\*values)                                           | Hardware compute backend for approximate spectral methods                                                                                                                                                                                                                                                                           |
+| [`ComputeBackend`](api/pylimer_tools_cpp.ComputeBackend.html.md#pylimer_tools_cpp.ComputeBackend)(\*values)                                           | Hardware compute backend for approximate spectral methods.                                                                                                                                                                                                                                                                          |
 | [`ComputedDoubleValues`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues)(\*values)                               | Floating point output quantities                                                                                                                                                                                                                                                                                                    |
 | [`ComputedIntValues`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues)(\*values)                                     | Integer output quantities                                                                                                                                                                                                                                                                                                           |
 | [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)(self[, num_correlators, p, m])                              | Multi-tau scalar autocorrelator computing $f(\tau) = \langle A(t) A(t + \tau) \rangle$.                                                                                                                                                                                                                                             |
@@ -35961,7 +36180,7 @@ A collection of utility python functions for handling LAMMPS output and polymers
 | [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator)(self)                                       | Stateless constitutive model interface for evaluating spring energies, forces, stiffnesses, and virial stress tensors in MEHP networks.                                                                                                                                                                                             |
 | [`MEHPLinearSolverConfig`](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)(self[, solver, ...])                | Configuration for the sparse linear-system MEHP equilibrium solver.                                                                                                                                                                                                                                                                 |
 | [`MEHPNetwork`](api/pylimer_tools_cpp.MEHPNetwork.html.md#pylimer_tools_cpp.MEHPNetwork)(self)                                                     | Canonical polymer network representation shared across MEHP linear-system, slip-link relaxation, and nonlinear optimization solvers.                                                                                                                                                                                                |
-| [`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)(self[, algorithm, ...])       | Configuration for general nonlinear optimization MEHP equilibrium solving via NLopt.                                                                                                                                                                                                                                                |
+| [`MEHPNonlinearSolverConfig`](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)(self[, algorithm, ...])       | Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).                                                                                                                                                                                                                         |
 | [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)(\*args, \*\*kwargs)                                   | Unified Mechanical Equilibrium of Heterogeneous Polymers (MEHP) simulator coordinating a canonical MEHPNetwork, a stateless MEHPForceEvaluator, and an interchangeable MEHPSolver strategy.                                                                                                                                         |
 | [`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)(self[, ...])                    | Configuration for alternating coordinate/partition slip-link relaxation.                                                                                                                                                                                                                                                            |
 | [`MEHPSolveResult`](api/pylimer_tools_cpp.MEHPSolveResult.html.md#pylimer_tools_cpp.MEHPSolveResult)(self)                                             | Diagnostic summary returned by an MEHPSolver execution.                                                                                                                                                                                                                                                                             |
@@ -35974,6 +36193,7 @@ A collection of utility python functions for handling LAMMPS output and polymers
 | [`NoMaxDistanceProvider`](api/pylimer_tools_cpp.NoMaxDistanceProvider.html.md#pylimer_tools_cpp.NoMaxDistanceProvider)(self)                                 | For MC generation, to disable the neighbour list usage.                                                                                                                                                                                                                                                                             |
 | [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator)(self[, kappa, l]) | Non-Gaussian freely-jointed-chain (inverse Langevin) spring evaluator.                                                                                                                                                                                                                                                              |
 | [`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md#pylimer_tools_cpp.NonlinearOptimizationSolver)(self[, config])           | General nonlinear energy minimization solver for MEHP networks using NLopt.                                                                                                                                                                                                                                                         |
+| [`NonlinearSolverMethod`](api/pylimer_tools_cpp.NonlinearSolverMethod.html.md#pylimer_tools_cpp.NonlinearSolverMethod)(\*values)                             | Optimization algorithm family for general nonlinear MEHP solving.                                                                                                                                                                                                                                                                   |
 | [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer)(self, spring_from, spring_to)               | Stateless graph Laplacian builder and normal mode solver.                                                                                                                                                                                                                                                                           |
 | [`NormalModeSolver`](api/pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver)(\*values)                                       | Exact eigenvalue solver algorithms for normal mode analysis                                                                                                                                                                                                                                                                         |
 | [`NormalModeSpectrum`](api/pylimer_tools_cpp.NormalModeSpectrum.html.md#pylimer_tools_cpp.NormalModeSpectrum)(self, eigenvalues[, ...])                   | Immutable normal mode spectrum and viscoelastic observable evaluator.                                                                                                                                                                                                                                                               |
@@ -35982,9 +36202,10 @@ A collection of utility python functions for handling LAMMPS output and polymers
 | [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md#pylimer_tools_cpp.RouseBrownianSimulator)(\*args, \*\*kwargs)                 | Implicit time-stepping Rouse and Brownian dynamics simulator for polymer chains and general spring networks.                                                                                                                                                                                                                        |
 | [`RouseSimulationResult`](api/pylimer_tools_cpp.RouseSimulationResult.html.md#pylimer_tools_cpp.RouseSimulationResult)                                       | Output container for Rouse dynamics simulation runs.                                                                                                                                                                                                                                                                                |
 | [`RouseSolverType`](api/pylimer_tools_cpp.RouseSolverType.html.md#pylimer_tools_cpp.RouseSolverType)(\*values)                                         | Linear solver algorithm for implicit Rouse/Brownian time-stepping.                                                                                                                                                                                                                                                                  |
-| [`SLESolver`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver)(\*values)                                                     | Solver for sparse linear equation systems                                                                                                                                                                                                                                                                                           |
+| [`SLESolver`](api/pylimer_tools_cpp.SLESolver.html.md#pylimer_tools_cpp.SLESolver)(\*values)                                                     | Solver for sparse linear equation systems.                                                                                                                                                                                                                                                                                          |
 | [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig)(self[, num_steps, ...])                                       | Configuration for Stochastic Lanczos Quadrature (SLQ).                                                                                                                                                                                                                                                                              |
 | [`ShearPlane`](api/pylimer_tools_cpp.ShearPlane.html.md#pylimer_tools_cpp.ShearPlane)(\*values)                                                   | Simple shear planes specifying displaced axis followed by gradient axis.                                                                                                                                                                                                                                                            |
+| [`SlipLinkRelaxationMethod`](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md#pylimer_tools_cpp.SlipLinkRelaxationMethod)(\*values)                       | Coordinate/partition update strategy for slip-link relaxation.                                                                                                                                                                                                                                                                      |
 | [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver)(self[, config])                 | Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.                                                                                                                                                                                                                                    |
 | [`SlipMode`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode)(\*values)                                                       | Mobility of entanglement links along polymer strands.                                                                                                                                                                                                                                                                               |
 | [`StrandCategory`](api/pylimer_tools_cpp.StrandCategory.html.md#pylimer_tools_cpp.StrandCategory)(\*values)                                           | Topological category of a strand in a CrosslinkerUniverse.                                                                                                                                                                                                                                                                          |

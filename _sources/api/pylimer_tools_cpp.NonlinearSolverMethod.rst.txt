@@ -1,0 +1,19 @@
+NonlinearSolverMethod
+=====================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: NonlinearSolverMethod
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~NonlinearSolverMethod.NEWTON_CG
+      ~NonlinearSolverMethod.NLOPT
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: NEWTON_CG
+   .. autoattribute:: NLOPT

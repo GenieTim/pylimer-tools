@@ -384,6 +384,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -395,6 +396,7 @@
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -458,7 +460,11 @@
 <dt class="sig sig-object py" id="pylimer_tools_cpp.SLESolver">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pylimer_tools_cpp.</span></span><span class="sig-name descname"><span class="pre">SLESolver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a></p>
-<p>Solver for sparse linear equation systems</p>
+<p>Solver for sparse linear equation systems.</p>
+<dl class="simple">
+<dt>Notes on <code class="docutils literal notranslate"><span class="pre">METAL_CG</span></code> (Apple Silicon GPU):</dt><dd><p>Beneficial for large 3D polymer networks (N_links &gt;= 15,000-30,000) at moderate tolerances (<code class="docutils literal notranslate"><span class="pre">residual_reduction</span> <span class="pre">&gt;=</span> <span class="pre">1e-6</span></code>), delivering ~1.4x-3.3x speedup over CPU <code class="docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code> via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (<code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">1e-6</span></code>), CPU <code class="docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code> (or <code class="docutils literal notranslate"><span class="pre">ACCELERATE_LDLT</span></code> on small/medium networks) is recommended; <code class="docutils literal notranslate"><span class="pre">METAL_CG</span></code> automatically polishes in CPU float64 if the float32 residual floor is insufficient.</p>
+</dd>
+</dl>
 <p class="rubric">Attributes Summary</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -469,58 +475,58 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.ACCELERATE_LLT" title="pylimer_tools_cpp.SLESolver.ACCELERATE_LLT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ACCELERATE_LLT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.AUTO" title="pylimer_tools_cpp.SLESolver.AUTO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUTO</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.AMG_PCG" title="pylimer_tools_cpp.SLESolver.AMG_PCG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AMG_PCG</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB" title="pylimer_tools_cpp.SLESolver.BICGSTAB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.AUTO" title="pylimer_tools_cpp.SLESolver.AUTO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUTO</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_DIAGONALIZED</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB" title="pylimer_tools_cpp.SLESolver.BICGSTAB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY" title="pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_IDENTITY</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_DIAGONALIZED</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU" title="pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_INCOMPLETE_LU</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY" title="pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_IDENTITY</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU" title="pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BICGSTAB_INCOMPLETE_LU</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_DIAGONALIZED</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_IDENTITY" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_IDENTITY</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_DIAGONALIZED</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_IDENTITY" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_IDENTITY</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.DEFAULT" title="pylimer_tools_cpp.SLESolver.DEFAULT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY" title="pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.DEFAULT" title="pylimer_tools_cpp.SLESolver.DEFAULT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT" title="pylimer_tools_cpp.SLESolver.GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN" title="pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METAL_BARZILAI_BORWEIN</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY" title="pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.METAL_CG" title="pylimer_tools_cpp.SLESolver.METAL_CG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METAL_CG</span></code></a></p></td>
@@ -550,6 +556,11 @@
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.SLESolver.ACCELERATE_LLT">
 <span class="sig-name descname"><span class="pre">ACCELERATE_LLT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6</span></span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver.ACCELERATE_LLT" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.SLESolver.AMG_PCG">
+<span class="sig-name descname"><span class="pre">AMG_PCG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">23</span></span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver.AMG_PCG" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -638,13 +649,8 @@
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN">
-<span class="sig-name descname"><span class="pre">METAL_BARZILAI_BORWEIN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">24</span></span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.SLESolver.METAL_CG">
-<span class="sig-name descname"><span class="pre">METAL_CG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">23</span></span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver.METAL_CG" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">METAL_CG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">24</span></span><a class="headerlink" href="#pylimer_tools_cpp.SLESolver.METAL_CG" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -730,6 +736,7 @@
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver"><code class="docutils literal notranslate"><span class="pre">SLESolver</span></code></a><ul>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT"><code class="docutils literal notranslate"><span class="pre">SLESolver.ACCELERATE_LDLT</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.ACCELERATE_LLT"><code class="docutils literal notranslate"><span class="pre">SLESolver.ACCELERATE_LLT</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.AMG_PCG"><code class="docutils literal notranslate"><span class="pre">SLESolver.AMG_PCG</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.AUTO"><code class="docutils literal notranslate"><span class="pre">SLESolver.AUTO</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB"><code class="docutils literal notranslate"><span class="pre">SLESolver.BICGSTAB</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED"><code class="docutils literal notranslate"><span class="pre">SLESolver.BICGSTAB_DIAGONALIZED</span></code></a></li>
@@ -747,7 +754,6 @@
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT"><code class="docutils literal notranslate"><span class="pre">SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED"><code class="docutils literal notranslate"><span class="pre">SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY"><code class="docutils literal notranslate"><span class="pre">SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN"><code class="docutils literal notranslate"><span class="pre">SLESolver.METAL_BARZILAI_BORWEIN</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.METAL_CG"><code class="docutils literal notranslate"><span class="pre">SLESolver.METAL_CG</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LDLT"><code class="docutils literal notranslate"><span class="pre">SLESolver.SIMPLICIAL_LDLT</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LLT"><code class="docutils literal notranslate"><span class="pre">SLESolver.SIMPLICIAL_LLT</span></code></a></li>

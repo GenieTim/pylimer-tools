@@ -20,7 +20,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="pylimer_tools_cpp.NormalModeAnalyzer.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="NormalModeSolver" href="pylimer_tools_cpp.NormalModeSolver.html"><link rel="prev" title="NonlinearOptimizationSolver" href="pylimer_tools_cpp.NonlinearOptimizationSolver.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="NormalModeSolver" href="pylimer_tools_cpp.NormalModeSolver.html"><link rel="prev" title="NonlinearSolverMethod" href="pylimer_tools_cpp.NonlinearSolverMethod.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>NormalModeAnalyzer - pylimer-tools</title>
@@ -384,6 +384,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -395,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -536,6 +538,13 @@
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments">
 <span class="sig-name descname"><span class="pre">chebyshev_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><span class="pre">pylimer_tools_cpp.NormalModeAnalyzer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><span class="pre">pylimer_tools_cpp.KPMConfig</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">KPMConfig()</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments" title="Link to this definition">¶</a></dt>
 <dd><p>Compute Jackson-damped Chebyshev moments using KPM.</p>
+<p>On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
+multi-threaded CPU for networks with <span class="math notranslate nohighlight">\(N \gtrsim 3000\)</span> nodes
+(especially with <code class="docutils literal notranslate"><span class="pre">batch_size=4</span></code> or <code class="docutils literal notranslate"><span class="pre">8</span></code>), running in <code class="docutils literal notranslate"><span class="pre">float32</span></code>
+precision (relative moment difference <span class="math notranslate nohighlight">\(\sim 10^{-6}\)</span>–<span class="math notranslate nohighlight">\(10^{-5}\)</span>,
+well below stochastic trace estimation variance). <code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code>
+automatically selects CPU for <span class="math notranslate nohighlight">\(N &lt; 3000\)</span> and Metal for
+<span class="math notranslate nohighlight">\(N \ge 3000\)</span>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments.params.config"></span><strong>config</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments.params.config">¶</a> – KPMConfig instance</p>
@@ -612,10 +621,10 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.solver"></span><strong>solver</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.solver">¶</a> – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Ignored when <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;</span> <span class="pre">size</span></code>.</p></li>
+<li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.solver"></span><strong>solver</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.solver">¶</a> – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;</span> <span class="pre">size</span></code>.</p></li>
 <li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.compute_eigenvectors"></span><strong>compute_eigenvectors</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.compute_eigenvectors">¶</a> – Whether to also compute eigenvectors (default: False)</p></li>
 <li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.decompose_components"></span><strong>decompose_components</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.decompose_components">¶</a> – Whether to decompose into connected components (default: True). Ignored when <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;</span> <span class="pre">size</span></code>.</p></li>
-<li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.num_modes"></span><strong>num_modes</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.num_modes">¶</a> – Optional number of smallest modes to compute via Spectra sparse solver</p></li>
+<li><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.num_modes"></span><strong>num_modes</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact.params.num_modes">¶</a> – Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -642,14 +651,14 @@
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="pylimer_tools_cpp.NonlinearOptimizationSolver.html">
+          <a class="prev-page" href="pylimer_tools_cpp.NonlinearSolverMethod.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">NonlinearOptimizationSolver</div>
+                <div class="title">NonlinearSolverMethod</div>
                 
               </div>
             </a>
@@ -714,5 +723,6 @@
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     </body>
 </html>

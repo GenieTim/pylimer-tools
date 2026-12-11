@@ -386,6 +386,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -397,6 +398,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -549,7 +551,7 @@
 <td><p>Periodic simulation box supporting orthorhombic, LAMMPS triclinic, and general 3D parallelepiped cell matrices with exact Voronoi minimum-image periodic boundary conditions.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend" title="pylimer_tools_cpp.ComputeBackend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ComputeBackend</span></code></a>(*values)</p></td>
-<td><p>Hardware compute backend for approximate spectral methods</p></td>
+<td><p>Hardware compute backend for approximate spectral methods.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ComputedDoubleValues.html#pylimer_tools_cpp.ComputedDoubleValues" title="pylimer_tools_cpp.ComputedDoubleValues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ComputedDoubleValues</span></code></a>(*values)</p></td>
 <td><p>Floating point output quantities</p></td>
@@ -630,7 +632,7 @@
 <td><p>Canonical polymer network representation shared across MEHP linear-system, slip-link relaxation, and nonlinear optimization solvers.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html#pylimer_tools_cpp.MEHPNonlinearSolverConfig" title="pylimer_tools_cpp.MEHPNonlinearSolverConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEHPNonlinearSolverConfig</span></code></a>(self[, algorithm, ...])</p></td>
-<td><p>Configuration for general nonlinear optimization MEHP equilibrium solving via NLopt.</p></td>
+<td><p>Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Unified Mechanical Equilibrium of Heterogeneous Polymers (MEHP) simulator coordinating a canonical MEHPNetwork, a stateless MEHPForceEvaluator, and an interchangeable MEHPSolver strategy.</p></td>
@@ -668,38 +670,44 @@
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html#pylimer_tools_cpp.NonlinearOptimizationSolver" title="pylimer_tools_cpp.NonlinearOptimizationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonlinearOptimizationSolver</span></code></a>(self[, config])</p></td>
 <td><p>General nonlinear energy minimization solver for MEHP networks using NLopt.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a>(self, spring_from, spring_to)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverMethod.html#pylimer_tools_cpp.NonlinearSolverMethod" title="pylimer_tools_cpp.NonlinearSolverMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonlinearSolverMethod</span></code></a>(*values)</p></td>
+<td><p>Optimization algorithm family for general nonlinear MEHP solving.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a>(self, spring_from, spring_to)</p></td>
 <td><p>Stateless graph Laplacian builder and normal mode solver.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver" title="pylimer_tools_cpp.NormalModeSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeSolver</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver" title="pylimer_tools_cpp.NormalModeSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeSolver</span></code></a>(*values)</p></td>
 <td><p>Exact eigenvalue solver algorithms for normal mode analysis</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum" title="pylimer_tools_cpp.NormalModeSpectrum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeSpectrum</span></code></a>(self, eigenvalues[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum" title="pylimer_tools_cpp.NormalModeSpectrum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeSpectrum</span></code></a>(self, eigenvalues[, ...])</p></td>
 <td><p>Immutable normal mode spectrum and viscoelastic observable evaluator.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration" title="pylimer_tools_cpp.OutputConfiguration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OutputConfiguration</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration" title="pylimer_tools_cpp.OutputConfiguration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OutputConfiguration</span></code></a>(self)</p></td>
 <td><p>A configuration object to configure the output values and frequency for simulation classes in this package.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Analysis of topological resistance distances, Kirchhoff index, and random-walk commute times on graph Laplacians.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator" title="pylimer_tools_cpp.RouseBrownianSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseBrownianSimulator</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator" title="pylimer_tools_cpp.RouseBrownianSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseBrownianSimulator</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Implicit time-stepping Rouse and Brownian dynamics simulator for polymer chains and general spring networks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html#pylimer_tools_cpp.RouseSimulationResult" title="pylimer_tools_cpp.RouseSimulationResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSimulationResult</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html#pylimer_tools_cpp.RouseSimulationResult" title="pylimer_tools_cpp.RouseSimulationResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSimulationResult</span></code></a></p></td>
 <td><p>Output container for Rouse dynamics simulation runs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html#pylimer_tools_cpp.RouseSolverType" title="pylimer_tools_cpp.RouseSolverType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html#pylimer_tools_cpp.RouseSolverType" title="pylimer_tools_cpp.RouseSolverType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a>(*values)</p></td>
 <td><p>Linear solver algorithm for implicit Rouse/Brownian time-stepping.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
-<td><p>Solver for sparse linear equation systems</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
+<td><p>Solver for sparse linear equation systems.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
 <td><p>Configuration for Stochastic Lanczos Quadrature (SLQ).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
 <td><p>Simple shear planes specifying displaced axis followed by gradient axis.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod" title="pylimer_tools_cpp.SlipLinkRelaxationMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationMethod</span></code></a>(*values)</p></td>
+<td><p>Coordinate/partition update strategy for slip-link relaxation.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>(self[, config])</p></td>
 <td><p>Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.</p></td>

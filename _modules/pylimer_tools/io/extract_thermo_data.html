@@ -366,6 +366,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -377,6 +378,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -432,17 +434,13 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">IO</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">IO</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.utils.cache_utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">PathLike</span><span class="p">,</span> <span class="n">do_cache</span><span class="p">,</span> <span class="n">load_cache</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_csv</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_numeric_string</span><span class="p">(</span><span class="n">test</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -493,38 +491,40 @@
         <span class="k">return</span> <span class="n">cache_content</span>
 
     <span class="n">lines_read</span> <span class="o">=</span> <span class="mi">0</span>
-    <span class="n">previous_line</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">previous_line</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">prev_tokens</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">results</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">skip_prefixes</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"Memory usage per processor"</span><span class="p">,</span>
+        <span class="s2">"Setting up Verlet run"</span><span class="p">,</span>
+        <span class="s2">"Dangerous builds"</span><span class="p">,</span>
+        <span class="s2">"&lt;"</span><span class="p">,</span>
+        <span class="s2">"Started at"</span><span class="p">,</span>
+        <span class="s2">"Terminated at"</span><span class="p">,</span>
+        <span class="s2">"Results reported at"</span><span class="p">,</span>
+        <span class="s2">"WARNING"</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
-            <span class="k">if</span> <span class="p">(</span>
-                <span class="n">previous_line</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-                <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-                <span class="ow">and</span> <span class="nb">sum</span><span class="p">([</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">previous_line</span><span class="o">.</span><span class="n">split</span><span class="p">()])</span>
-                <span class="o">&gt;</span> <span class="mf">0.74</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-                <span class="ow">and</span> <span class="nb">sum</span><span class="p">([</span><span class="n">_is_numeric_string</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()])</span>
-                <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-                <span class="ow">and</span> <span class="s2">"..."</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">previous_line</span>
-                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">2</span>
-                <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
-                    <span class="p">[</span>
-                        <span class="n">previous_line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
-                        <span class="k">for</span> <span class="n">val</span> <span class="ow">in</span> <span class="p">[</span>
-                            <span class="s2">"Memory usage per processor"</span><span class="p">,</span>
-                            <span class="s2">"Setting up Verlet run"</span><span class="p">,</span>
-                            <span class="s2">"Dangerous builds"</span><span class="p">,</span>
-                            <span class="s2">"&lt;"</span><span class="p">,</span>
-                            <span class="s2">"Started at"</span><span class="p">,</span>
-                            <span class="s2">"Terminated at"</span><span class="p">,</span>
-                            <span class="s2">"Results reported at"</span><span class="p">,</span>
-                            <span class="s2">"WARNING"</span><span class="p">,</span>
-                        <span class="p">]</span>
-                    <span class="p">]</span>
+            <span class="n">line_tokens</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">previous_line</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">prev_tokens</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">prev_hdr_len</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">len</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+                    <span class="k">if</span> <span class="n">previous_line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
+                    <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">prev_tokens</span><span class="p">)</span>
                 <span class="p">)</span>
-            <span class="p">):</span>
-                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="nb">len</span><span class="p">(</span><span class="n">line_tokens</span><span class="p">)</span> <span class="o">==</span> <span class="n">prev_hdr_len</span>
+                    <span class="ow">and</span> <span class="s2">"..."</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">previous_line</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">previous_line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">skip_prefixes</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">prev_tokens</span> <span class="k">if</span> <span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">())</span>
+                    <span class="o">&gt;</span> <span class="mf">0.74</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">prev_tokens</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">line_tokens</span> <span class="k">if</span> <span class="n">_is_numeric_string</span><span class="p">(</span><span class="n">w</span><span class="p">))</span>
+                    <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">line_tokens</span><span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">previous_line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
             <span class="n">previous_line</span> <span class="o">=</span> <span class="n">line</span>
+            <span class="n">prev_tokens</span> <span class="o">=</span> <span class="n">line_tokens</span>
             <span class="n">lines_read</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="n">lines_read</span> <span class="o">&gt;</span> <span class="n">max_nr_of_lines_to_read</span> <span class="ow">and</span> <span class="n">max_nr_of_lines_to_read</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="k">break</span>
@@ -601,10 +601,11 @@
                 <span class="p">)</span>
             <span class="p">)</span>
     <span class="c1"># found header. Take next few lines:</span>
-    <span class="n">header_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">output_csv</span><span class="o">.</span><span class="n">write</span><span class="p">((</span><span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">header_tokens</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="n">header_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_tokens</span><span class="p">)</span>
+    <span class="n">output_csv</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">header_tokens</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="n">n_lines</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">while</span> <span class="n">line</span> <span class="ow">and</span> <span class="n">n_lines</span> <span class="o">&lt;</span> <span class="n">additional_lines_skip</span><span class="p">:</span>
@@ -613,25 +614,24 @@
         <span class="n">n_lines</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">while</span> <span class="n">line</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"Loop time of"</span><span class="p">):</span>
         <span class="n">line</span> <span class="o">=</span> <span class="n">fp</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_line_len</span>
-            <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">!=</span> <span class="n">header_len</span><span class="p">)</span>
-            <span class="ow">or</span> <span class="p">(</span>
-                <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
-                <span class="ow">and</span> <span class="p">(</span>
-                    <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"WARNING"</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">()</span>
-                    <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">and</span> <span class="n">line</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">()</span> <span class="ow">or</span> <span class="n">line</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">())</span>
-                    <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"["</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="p">(</span><span class="s2">"src"</span> <span class="ow">in</span> <span class="n">line</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="p">(</span><span class="s2">"fene"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">")"</span> <span class="ow">in</span> <span class="n">line</span><span class="p">)</span>  <span class="c1"># from ":90)"</span>
-                <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_line_len</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"WARNING"</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">()</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">and</span> <span class="n">line</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">()</span> <span class="ow">or</span> <span class="n">line</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">())</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"["</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="s2">"src"</span> <span class="ow">in</span> <span class="n">line</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="s2">"fene"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">")"</span> <span class="ow">in</span> <span class="n">line</span><span class="p">)</span>  <span class="c1"># from ":90)"</span>
             <span class="p">)</span>
         <span class="p">):</span>
             <span class="c1"># skip line due to error, warning or similar</span>
             <span class="k">continue</span>
-        <span class="n">output_csv</span><span class="o">.</span><span class="n">write</span><span class="p">((</span><span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span> <span class="o">!=</span> <span class="n">header_len</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">output_csv</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">n_lines</span> <span class="o">+=</span> <span class="mi">1</span>
 
     <span class="k">if</span> <span class="n">n_lines</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
@@ -863,125 +863,120 @@
         <span class="n">best_sep</span> <span class="o">=</span> <span class="s2">" "</span>
         <span class="n">best_sep_count</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">sep</span> <span class="ow">in</span> <span class="n">possible_separators</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">first_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">best_sep_count</span><span class="p">:</span>
-                <span class="n">best_sep_count</span> <span class="o">=</span> <span class="n">first_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="n">first_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="n">best_sep_count</span><span class="p">:</span>
+                <span class="n">best_sep_count</span> <span class="o">=</span> <span class="n">count</span>
                 <span class="n">best_sep</span> <span class="o">=</span> <span class="n">sep</span>
         <span class="n">separator</span> <span class="o">=</span> <span class="n">best_sep</span>
 
-    <span class="n">sep_pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">separator</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"+"</span>
-    <span class="n">tmp_csv_files</span> <span class="o">=</span> <span class="n">split_csv</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">separator</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">split_tokens</span><span class="p">(</span><span class="n">line_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">separator</span> <span class="o">==</span> <span class="s2">" "</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">line_text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">tok</span> <span class="k">for</span> <span class="n">tok</span> <span class="ow">in</span> <span class="n">line_text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">separator</span><span class="p">)</span> <span class="k">if</span> <span class="n">tok</span><span class="p">]</span>
 
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tmp_csv_files</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">comment_char</span> <span class="o">=</span> <span class="n">comment</span> <span class="k">if</span> <span class="n">comment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"#"</span>
+    <span class="n">raw_sections</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">current_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">current_rows</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">previous_len</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">raw_line</span> <span class="ow">in</span> <span class="n">fp</span><span class="p">:</span>
+            <span class="n">hash_pos</span> <span class="o">=</span> <span class="n">raw_line</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">hash_pos</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+                <span class="n">raw_line</span> <span class="o">=</span> <span class="n">raw_line</span><span class="p">[:</span><span class="n">hash_pos</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">comment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">comment</span> <span class="o">!=</span> <span class="s2">"#"</span><span class="p">:</span>
+                <span class="n">c_pos</span> <span class="o">=</span> <span class="n">raw_line</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">comment_char</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">c_pos</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+                    <span class="n">raw_line</span> <span class="o">=</span> <span class="n">raw_line</span><span class="p">[:</span><span class="n">c_pos</span><span class="p">]</span>
+            <span class="n">cleaned</span> <span class="o">=</span> <span class="n">raw_line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="n">tokens</span> <span class="o">=</span> <span class="n">split_tokens</span><span class="p">(</span><span class="n">cleaned</span><span class="p">)</span> <span class="k">if</span> <span class="n">cleaned</span> <span class="k">else</span> <span class="p">[</span><span class="s2">""</span><span class="p">]</span>
+            <span class="n">new_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">new_len</span> <span class="o">!=</span> <span class="n">previous_len</span> <span class="ow">or</span> <span class="p">(</span><span class="n">tokens</span> <span class="ow">and</span> <span class="n">tokens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Step"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">current_headers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">raw_sections</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">current_headers</span><span class="p">,</span> <span class="n">current_rows</span><span class="p">))</span>
+                <span class="n">previous_len</span> <span class="o">=</span> <span class="n">new_len</span>
+                <span class="n">current_headers</span> <span class="o">=</span> <span class="n">tokens</span>
+                <span class="n">current_rows</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">current_headers</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">current_headers</span> <span class="o">=</span> <span class="n">tokens</span>
+                    <span class="n">current_rows</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">elif</span> <span class="n">tokens</span> <span class="o">==</span> <span class="n">current_headers</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">tokens</span> <span class="ow">and</span> <span class="n">tokens</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"Step"</span><span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="k">continue</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">current_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">current_headers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">raw_sections</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">current_headers</span><span class="p">,</span> <span class="n">current_rows</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">raw_sections</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
 
-    <span class="c1"># determine the columns we want to have in the end</span>
+    <span class="c1"># Validate sections, collect unified header list and dtypes in memory</span>
+    <span class="n">all_headers</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">all_headers_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">detected_dtypes</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">erronous_files</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">csv_file</span> <span class="ow">in</span> <span class="n">tmp_csv_files</span><span class="p">:</span>
-        <span class="n">header_line</span> <span class="o">=</span> <span class="s2">""</span>
-        <span class="n">first_line</span> <span class="o">=</span> <span class="s2">""</span>
-        <span class="n">got_err</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">csv_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">header_line</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">fp</span><span class="p">)</span>
-                <span class="n">first_line</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">fp</span><span class="p">)</span>
-            <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
-                <span class="n">erronous_files</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">csv_file</span><span class="p">)</span>
-                <span class="n">got_err</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">if</span> <span class="n">got_err</span><span class="p">:</span>
+    <span class="n">valid_sections</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">headers</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">raw_sections</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">headers</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">headers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">""</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">headers</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep_pattern</span><span class="p">,</span> <span class="n">header_line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-        <span class="k">if</span> <span class="nb">sum</span><span class="p">([</span><span class="n">_is_numeric_string</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">headers</span> <span class="k">if</span> <span class="n">_is_numeric_string</span><span class="p">(</span><span class="n">h</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">):</span>
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                 <span class="s2">"CSV file </span><span class="si">{}</span><span class="s2"> has header line </span><span class="si">{}</span><span class="s2">, which does not seem to be a header."</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                    <span class="n">csv_file</span><span class="p">,</span> <span class="n">header_line</span>
+                    <span class="n">file_path</span><span class="p">,</span> <span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span>
                 <span class="p">)</span>
             <span class="p">)</span>
-        <span class="n">first_line_split</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep_pattern</span><span class="p">,</span> <span class="n">first_line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">first_line_split</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">):</span>
+        <span class="n">first_row</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">first_row</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">skip_err</span><span class="p">:</span>
-                <span class="n">erronous_files</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">csv_file</span><span class="p">)</span>
                 <span class="k">continue</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"Headers and first line do not match in nr of values"</span><span class="p">,</span>
-                <span class="n">first_line</span><span class="p">,</span>
-                <span class="n">header_line</span><span class="p">,</span>
+                <span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">first_row</span><span class="p">),</span>
+                <span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">headers</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">h</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">headers</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">h</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">all_headers_set</span><span class="p">:</span>
-                <span class="k">if</span> <span class="nb">all</span><span class="p">([</span><span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">first_line_split</span><span class="p">[</span><span class="n">i</span><span class="p">]]):</span>
+                <span class="n">val</span> <span class="o">=</span> <span class="n">first_row</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">val</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">val</span><span class="p">):</span>
                     <span class="n">detected_dtypes</span><span class="p">[</span><span class="n">h</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
-                <span class="k">elif</span> <span class="nb">all</span><span class="p">(</span>
-                    <span class="p">[</span>
-                        <span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"."</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"e"</span> <span class="ow">or</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"E"</span>
-                        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">first_line_split</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-                    <span class="p">]</span>
-                <span class="p">):</span>
+                <span class="k">elif</span> <span class="n">val</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"-.eE"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">val</span><span class="p">):</span>
                     <span class="n">detected_dtypes</span><span class="p">[</span><span class="n">h</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span>
                 <span class="n">all_headers_set</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
-    <span class="n">all_headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">all_headers_set</span><span class="p">)</span>
-    <span class="n">csv_file_to_write</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">/</span><span class="si">{}</span><span class="s2">_</span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-        <span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">(),</span>
-        <span class="n">hashlib</span><span class="o">.</span><span class="n">md5</span><span class="p">(</span>
-            <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%m.</span><span class="si">%d</span><span class="s2">.%Y, %H:%M:%S.</span><span class="si">%f</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
-        <span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span>
-        <span class="s2">"tmp_mssv2_file.csv"</span><span class="p">,</span>
-    <span class="p">)</span>
+                <span class="n">all_headers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">valid_sections</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">headers</span><span class="p">,</span> <span class="n">rows</span><span class="p">))</span>
 
-    <span class="c1"># re-join the CSV files in one big file with all the columns</span>
-    <span class="c1"># put NaN where we do not have a value for a column</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">csv_file_to_write</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out_file</span><span class="p">:</span>
-        <span class="n">out_file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">all_headers</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">csv_file</span> <span class="ow">in</span> <span class="n">tmp_csv_files</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">csv_file</span> <span class="ow">in</span> <span class="n">erronous_files</span><span class="p">:</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">csv_file</span><span class="p">)</span>
-                <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Could not remove file </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">csv_file</span><span class="p">,</span> <span class="n">e</span><span class="p">))</span>
-                <span class="k">continue</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">csv_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
-                <span class="n">header_line</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">fp</span><span class="p">)</span>
-                <span class="n">split_header</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep_pattern</span><span class="p">,</span> <span class="n">header_line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-                <span class="n">map_to_col</span> <span class="o">=</span> <span class="p">[]</span>
-                <span class="n">n_found</span> <span class="o">=</span> <span class="mi">0</span>
-                <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">all_headers</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">split_header</span><span class="p">:</span>
-                        <span class="n">map_to_col</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">split_header</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">col</span><span class="p">))</span>
-                        <span class="n">n_found</span> <span class="o">+=</span> <span class="mi">1</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="n">map_to_col</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-                <span class="k">assert</span> <span class="n">n_found</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_header</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">fp</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">line</span> <span class="o">==</span> <span class="n">header_line</span> <span class="ow">or</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"Step"</span><span class="p">):</span>
-                        <span class="k">continue</span>
-                    <span class="n">split_line</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep_pattern</span><span class="p">,</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-                    <span class="n">str_to_write</span> <span class="o">=</span> <span class="n">separator</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                        <span class="p">[</span><span class="n">split_line</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span> <span class="k">else</span> <span class="s2">"NaN"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">map_to_col</span><span class="p">]</span>
-                    <span class="p">)</span>
-                    <span class="n">out_file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">str_to_write</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">csv_file</span><span class="p">)</span>
-            <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Could not remove file </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">csv_file</span><span class="p">,</span> <span class="n">e</span><span class="p">))</span>
-    <span class="c1"># read the csv files again</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">valid_sections</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">all_headers</span><span class="p">:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Data file '</span><span class="si">{}</span><span class="s2">' turned out to be empty"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">file_path</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
+
+    <span class="c1"># Assemble single tab-delimited in-memory buffer and parse with pandas C engine</span>
+    <span class="n">csv_buffer</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+    <span class="n">csv_buffer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">all_headers</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">headers</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">valid_sections</span><span class="p">:</span>
+        <span class="n">col_index_map</span> <span class="o">=</span> <span class="p">{</span><span class="n">col</span><span class="p">:</span> <span class="n">idx</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">headers</span><span class="p">)}</span>
+        <span class="n">map_to_col</span> <span class="o">=</span> <span class="p">[</span><span class="n">col_index_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">all_headers</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+            <span class="n">csv_buffer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span>
+                <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span> <span class="k">else</span> <span class="s2">"NaN"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">map_to_col</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+    <span class="n">csv_buffer</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span>
-            <span class="n">csv_file_to_write</span><span class="p">,</span>
-            <span class="n">sep</span><span class="o">=</span><span class="n">sep_pattern</span><span class="p">,</span>
-            <span class="n">engine</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span>
-            <span class="n">comment</span><span class="o">=</span><span class="n">comment</span><span class="p">,</span>
+            <span class="n">csv_buffer</span><span class="p">,</span>
+            <span class="n">sep</span><span class="o">=</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">engine</span><span class="o">=</span><span class="s2">"c"</span><span class="p">,</span>
             <span class="n">dtype</span><span class="o">=</span><span class="n">detected_dtypes</span><span class="p">,</span>  <span class="c1"># type: ignore[arg-type]</span>
             <span class="n">na_values</span><span class="o">=</span><span class="p">[</span><span class="s2">"NaN"</span><span class="p">],</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="n">pd</span><span class="o">.</span><span class="n">errors</span><span class="o">.</span><span class="n">EmptyDataError</span><span class="p">:</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Data file '</span><span class="si">{}</span><span class="s2">' turned out to be empty"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">file_path</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
-    <span class="k">finally</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">csv_file_to_write</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Could not remove file </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">csv_file_to_write</span><span class="p">,</span> <span class="n">e</span><span class="p">))</span>
     <span class="n">do_cache</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">file_path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">df</span></div>

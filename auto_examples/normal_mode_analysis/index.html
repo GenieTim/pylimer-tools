@@ -199,7 +199,7 @@
           <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
         </button>
       </div>
-      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
         <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
       </label>
     </div>
@@ -386,6 +386,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -397,6 +398,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -449,7 +451,7 @@
               <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
             </button>
           </div>
-          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
             <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
           </label>
         </div>
@@ -463,6 +465,41 @@ The corresponding class is <a class="reference internal" href="../../api/pylimer
 <p>See <a class="reference internal" href="plot_kpm_vs_exact_pdms.html"><span class="doc">KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</span></a> for a large-scale comparison of the Kernel Polynomial Method (KPM)
 against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
 on-demand entanglement sampling.</p>
+<section id="metal-gpu-acceleration-for-kpm-and-slq">
+<h2>Metal GPU Acceleration for KPM and SLQ<a class="headerlink" href="#metal-gpu-acceleration-for-kpm-and-slq" title="Link to this heading">¶</a></h2>
+<p>On Apple Silicon, both KPM (<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments" title="pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">chebyshev_moments()</span></code></a>,
+<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states" title="pylimer_tools_cpp.NormalModeAnalyzer.density_of_states"><code class="xref py py-meth docutils literal notranslate"><span class="pre">density_of_states()</span></code></a>, and
+<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve_approx()</span></code></a> with <a class="reference internal" href="../../api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a>)
+and SLQ (<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve_approx()</span></code></a> with
+<a class="reference internal" href="../../api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>) support Metal GPU acceleration.</p>
+<ul class="simple">
+<li><p><strong>Performance:</strong> KPM uses the Chebyshev product identity
+(<span class="math notranslate nohighlight">\(T_{2k}(x) = 2 T_k(x)^2 - 1\)</span>, <span class="math notranslate nohighlight">\(T_{2k+1}(x) = 2 T_k(x) T_{k+1}(x) - T_1(x)\)</span>)
+to evaluate <span class="math notranslate nohighlight">\(M\)</span> moments in <span class="math notranslate nohighlight">\(\lfloor M/2 \rfloor\)</span> SpMM steps, followed by an
+<span class="math notranslate nohighlight">\(O(Q \log Q)\)</span> DCT-III quadrature reconstruction. Metal SLQ runs batched Lanczos
+iterations on the GPU with <code class="docutils literal notranslate"><span class="pre">float64</span></code> tridiagonal eigensolve on the CPU.</p></li>
+<li><p><strong>Precision:</strong> Metal compute kernels execute in <code class="docutils literal notranslate"><span class="pre">float32</span></code> precision (using two-level
+<code class="docutils literal notranslate"><span class="pre">simd_sum</span></code> reductions with <code class="docutils literal notranslate"><span class="pre">float64</span></code> CPU accumulation for KPM moments and tridiagonal
+eigensolves), resulting in differences well below stochastic trace estimation variance.</p></li>
+<li><p><strong>Automatic backend selection:</strong> <code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code> (the default in
+<a class="reference internal" href="../../api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a> and <a class="reference internal" href="../../api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>)
+automatically uses CPU for smaller networks (<span class="math notranslate nohighlight">\(N &lt; 3000\)</span>) to avoid GPU launch
+overhead and dispatches to Metal for larger networks (<span class="math notranslate nohighlight">\(N \ge 3000\)</span>). Pass
+<code class="docutils literal notranslate"><span class="pre">backend=ComputeBackend.METAL</span></code> to force Metal for any network size.</p></li>
+</ul>
+</section>
+<section id="amg-preconditioned-lobpcg-and-accelerate-sparse-solvers">
+<h2>AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers<a class="headerlink" href="#amg-preconditioned-lobpcg-and-accelerate-sparse-solvers" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>``NormalModeSolver.AMG_LOBPCG``:</strong> Computes the lowest normal modes of large sparse
+Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in <code class="docutils literal notranslate"><span class="pre">float64</span></code>,
+handling disconnected components and analytical constant zero modes directly. With
+<code class="docutils literal notranslate"><span class="pre">NormalModeSolver.AUTO</span></code> and <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;</span> <span class="pre">size</span></code>, large sparse systems
+(<span class="math notranslate nohighlight">\(N &gt; 5000\)</span>) dispatch automatically to <code class="docutils literal notranslate"><span class="pre">AMG_LOBPCG</span></code>.</p></li>
+<li><p><strong>Apple Accelerate:</strong> On macOS, sparse shift-invert solves in Spectra and double-precision
+DCT-III transforms in KPM leverage Apple’s Accelerate framework (<code class="docutils literal notranslate"><span class="pre">AccelerateLLT</span></code> /
+<code class="docutils literal notranslate"><span class="pre">AccelerateLDLT</span></code> and <code class="docutils literal notranslate"><span class="pre">vDSP</span></code>).</p></li>
+</ul>
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig)."><img alt="" src="../../_images/sphx_glr_plot_normal_mode_analysis_thumb.png" />
 <p><a class="reference internal" href="plot_normal_mode_analysis.html"><span class="doc">Normal Mode Analysis (NMA)</span></a></p>
   <div class="sphx-glr-thumbnail-title">Normal Mode Analysis (NMA)</div>
@@ -474,6 +511,7 @@ on-demand entanglement sampling.</p>
   <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
 </div></div><div class="toctree-wrapper compound">
 </div>
+</section>
 </section>
 
         </article>
@@ -519,8 +557,28 @@ on-demand entanglement sampling.</p>
         
       </footer>
     </div>
-    <aside class="toc-drawer no-toc">
+    <aside class="toc-drawer">
       
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Normal Mode Analysis</a><ul>
+<li><a class="reference internal" href="#metal-gpu-acceleration-for-kpm-and-slq">Metal GPU Acceleration for KPM and SLQ</a></li>
+<li><a class="reference internal" href="#amg-preconditioned-lobpcg-and-accelerate-sparse-solvers">AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
       
       
     </aside>
@@ -532,5 +590,6 @@ on-demand entanglement sampling.</p>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     </body>
 </html>

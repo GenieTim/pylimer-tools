@@ -10,7 +10,9 @@ MEHPForceEvaluator
 
    .. autosummary::
 
+      ~MEHPForceEvaluator.evaluate_network_block_diagonal
       ~MEHPForceEvaluator.evaluate_network_energy_and_gradient
+      ~MEHPForceEvaluator.evaluate_network_hessian_vector_product
       ~MEHPForceEvaluator.evaluate_spring_energy
       ~MEHPForceEvaluator.evaluate_spring_force
       ~MEHPForceEvaluator.evaluate_spring_stiffness
@@ -21,7 +23,9 @@ MEHPForceEvaluator
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: evaluate_network_block_diagonal
    .. automethod:: evaluate_network_energy_and_gradient
+   .. automethod:: evaluate_network_hessian_vector_product
    .. automethod:: evaluate_spring_energy
    .. automethod:: evaluate_spring_force
    .. automethod:: evaluate_spring_stiffness

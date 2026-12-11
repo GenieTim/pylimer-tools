@@ -365,6 +365,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -376,6 +377,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
@@ -731,6 +733,14 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.StrandPairEntanglements.html#pylimer_tools_cpp.StrandPairEntanglements.alpha_2">alpha_2 (pylimer_tools_cpp.StrandPairEntanglements attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG">ALTERNATING_AMG (pylimer_tools_cpp.SlipLinkRelaxationMethod attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG">AMG_LOBPCG (pylimer_tools_cpp.NormalModeSolver attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.AMG_PCG">AMG_PCG (pylimer_tools_cpp.SLESolver attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED">ANDERSON_ACCELERATED (pylimer_tools_cpp.SlipLinkRelaxationMethod attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.ANGLE">ANGLE (pylimer_tools_cpp.AtomStyle attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.hash_angle_type.params.angle_from">angle_from (pylimer_tools_cpp.Universe.hash_angle_type parameter)</a>, <a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.hash_angle_type.params.angle_from">[1]</a>
@@ -785,10 +795,10 @@
           <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.cache_utility.load_cache.params.anyway">(pylimer_tools.utils.cache_utility.load_cache parameter)</a>
 </li>
         </ul></li>
-        <li><a href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration.append">append (pylimer_tools_cpp.OutputConfiguration attribute)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration.append">append (pylimer_tools_cpp.OutputConfiguration attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_deformation_gradient">apply_deformation_gradient() (pylimer_tools_cpp.Box method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_pbc">apply_pbc() (pylimer_tools_cpp.Box method)</a>
@@ -929,6 +939,8 @@
           <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.AUTO">(pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.MEHPLinearSolverConfig.html#pylimer_tools_cpp.MEHPLinearSolverConfig.auto_amg_min_nr_of_links">auto_amg_min_nr_of_links (pylimer_tools_cpp.MEHPLinearSolverConfig attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.autocorrelate_column">autocorrelate_column() (pylimer_tools_cpp.AveFileReader method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.autocorrelate_column_difference">autocorrelate_column_difference() (pylimer_tools_cpp.AveFileReader method)</a>
@@ -1871,12 +1883,8 @@
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_with_degree_is_dangling.params.degree_of_ineffectiveness">degree_of_ineffectiveness (pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_with_degree_is_dangling parameter)</a>
 </li>
-        <li><a href="pylimer_tools.io.html#pylimer_tools.io.extract_thermo_data.split_csv.params.delimiter">delimiter (pylimer_tools.io.extract_thermo_data.split_csv parameter)</a>
-
-        <ul>
-          <li><a href="api/pylimer_tools_cpp.split_csv.html#pylimer_tools_cpp.split_csv.params.delimiter">(pylimer_tools_cpp.split_csv parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.split_csv.params.delimiter">[1]</a>
+        <li><a href="api/pylimer_tools_cpp.split_csv.html#pylimer_tools_cpp.split_csv.params.delimiter">delimiter (pylimer_tools_cpp.split_csv parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.split_csv.params.delimiter">[1]</a>
 </li>
-        </ul></li>
         <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.autocorrelate_column.params.delta_indices">delta_indices (pylimer_tools_cpp.AveFileReader.autocorrelate_column parameter)</a>, <a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.autocorrelate_column.params.delta_indices">[1]</a>
 
         <ul>
@@ -2109,16 +2117,32 @@
           <li><a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.from_universe.params.entanglements">(pylimer_tools_cpp.MEHPNetwork.from_universe parameter)</a>, <a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.from_universe.params.entanglements">[1]</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.evaluate">evaluate() (pylimer_tools_cpp.Correlator method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.HookeanForceEvaluator.html#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_block_diagonal">evaluate_network_block_diagonal() (pylimer_tools_cpp.HookeanForceEvaluator method)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_block_diagonal">(pylimer_tools_cpp.MEHPForceEvaluator method)</a>
+</li>
+          <li><a href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_block_diagonal">(pylimer_tools_cpp.NonGaussianSpringForceEvaluator method)</a>
+</li>
+        </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.HookeanForceEvaluator.html#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_energy_and_gradient">evaluate_network_energy_and_gradient() (pylimer_tools_cpp.HookeanForceEvaluator method)</a>
 
         <ul>
           <li><a href="api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_energy_and_gradient">(pylimer_tools_cpp.MEHPForceEvaluator method)</a>
 </li>
           <li><a href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_energy_and_gradient">(pylimer_tools_cpp.NonGaussianSpringForceEvaluator method)</a>
+</li>
+        </ul></li>
+        <li><a href="api/pylimer_tools_cpp.HookeanForceEvaluator.html#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_network_hessian_vector_product">evaluate_network_hessian_vector_product() (pylimer_tools_cpp.HookeanForceEvaluator method)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_hessian_vector_product">(pylimer_tools_cpp.MEHPForceEvaluator method)</a>
+</li>
+          <li><a href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.evaluate_network_hessian_vector_product">(pylimer_tools_cpp.NonGaussianSpringForceEvaluator method)</a>
 </li>
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.HookeanForceEvaluator.html#pylimer_tools_cpp.HookeanForceEvaluator.evaluate_spring_energy">evaluate_spring_energy() (pylimer_tools_cpp.HookeanForceEvaluator method)</a>
@@ -2262,11 +2286,9 @@
           <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.write_restart_file.params.file">(pylimer_tools_cpp.DPDSimulator.write_restart_file parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.write_restart_file.params.file">[1]</a>
 </li>
         </ul></li>
-        <li><a href="pylimer_tools.io.html#pylimer_tools.io.extract_thermo_data.split_csv.params.file_path">file_path (pylimer_tools.io.extract_thermo_data.split_csv parameter)</a>
+        <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.params.file_path">file_path (pylimer_tools_cpp.AveFileReader parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.AveFileReader.params.file_path">[1]</a>
 
         <ul>
-          <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader.params.file_path">(pylimer_tools_cpp.AveFileReader parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.AveFileReader.params.file_path">[1]</a>
-</li>
           <li><a href="api/pylimer_tools_cpp.split_csv.html#pylimer_tools_cpp.split_csv.params.file_path">(pylimer_tools_cpp.split_csv parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.split_csv.params.file_path">[1]</a>
 </li>
         </ul></li>
@@ -2469,6 +2491,8 @@
           <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.from_universe.params.gamma">(pylimer_tools_cpp.RouseBrownianSimulator.from_universe parameter)</a>, <a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.from_universe.params.gamma">[1]</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL">GAUSS_SEIDEL (pylimer_tools_cpp.SlipLinkRelaxationMethod attribute)</a>
+</li>
         <li><a href="pylimer_tools.io.html#id0">GAUSSIAN (pylimer_tools.io.bead_spring_parameter_provider.ParameterType attribute)</a>, <a href="pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.NLoptAlgorithm.html#pylimer_tools_cpp.NLoptAlgorithm.GD_STOGO">GD_STOGO (pylimer_tools_cpp.NLoptAlgorithm attribute)</a>
@@ -2857,14 +2881,14 @@
           <li><a href="api/pylimer_tools_cpp.DataFileReader.html#pylimer_tools_cpp.DataFileReader.get_low_y">(pylimer_tools_cpp.DataFileReader method)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_low_z">get_low_z() (pylimer_tools_cpp.Box method)</a>
 
         <ul>
           <li><a href="api/pylimer_tools_cpp.DataFileReader.html#pylimer_tools_cpp.DataFileReader.get_low_z">(pylimer_tools_cpp.DataFileReader method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_lx">get_lx() (pylimer_tools_cpp.Box method)</a>
 
         <ul>
@@ -3869,15 +3893,15 @@
         <li><a href="api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS">MERGED_LINKS (pylimer_tools_cpp.EntanglementMode attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend.METAL">METAL (pylimer_tools_cpp.ComputeBackend attribute)</a>
-
-        <ul>
-          <li><a href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver.METAL">(pylimer_tools_cpp.NormalModeSolver attribute)</a>
-</li>
-        </ul></li>
-        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN">METAL_BARZILAI_BORWEIN (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.METAL_CG">METAL_CG (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html#pylimer_tools_cpp.MEHPNonlinearSolverConfig.method">method (pylimer_tools_cpp.MEHPNonlinearSolverConfig attribute)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.method">(pylimer_tools_cpp.MEHPSlipLinkSolverConfig attribute)</a>
+</li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.BondLengthStats.html#pylimer_tools_cpp.BondLengthStats.min_bond_length">min_bond_length (pylimer_tools_cpp.BondLengthStats attribute)</a>
 </li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.extract_thermo_data.extract_thermo_params.params.min_line_len">min_line_len (pylimer_tools.io.extract_thermo_data.extract_thermo_params parameter)</a>
@@ -4125,7 +4149,11 @@
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.replace_atom_type.params.new_type">new_type (pylimer_tools_cpp.Universe.replace_atom_type parameter)</a>, <a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.replace_atom_type.params.new_type">[1]</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.NonlinearSolverMethod.html#pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG">NEWTON_CG (pylimer_tools_cpp.NonlinearSolverMethod attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence.next">next() (pylimer_tools_cpp.UniverseSequence method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.NonlinearSolverMethod.html#pylimer_tools_cpp.NonlinearSolverMethod.NLOPT">NLOPT (pylimer_tools_cpp.NonlinearSolverMethod attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.NLoptAlgorithm.html#pylimer_tools_cpp.NLoptAlgorithm">NLoptAlgorithm (class in pylimer_tools_cpp)</a>
 </li>
@@ -4149,6 +4177,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html#pylimer_tools_cpp.NonlinearOptimizationSolver">NonlinearOptimizationSolver (class in pylimer_tools_cpp)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.NonlinearSolverMethod.html#pylimer_tools_cpp.NonlinearSolverMethod">NonlinearSolverMethod (class in pylimer_tools_cpp)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.evaluate.params.norm">norm (pylimer_tools_cpp.Correlator.evaluate parameter)</a>, <a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.evaluate.params.norm">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer">NormalModeAnalyzer (class in pylimer_tools_cpp)</a>
@@ -4157,10 +4187,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum">NormalModeSpectrum (class in pylimer_tools_cpp)</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.npcorr">npcorr (pylimer_tools_cpp.Correlator attribute)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.npcorr">npcorr (pylimer_tools_cpp.Correlator attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.BondLengthStats.html#pylimer_tools_cpp.BondLengthStats.nr_of_bonds">nr_of_bonds (pylimer_tools_cpp.BondLengthStats attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.get_gamma_factor.params.nr_of_chains">nr_of_chains (pylimer_tools_cpp.MEHPNetwork.get_gamma_factor parameter)</a>, <a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.get_gamma_factor.params.nr_of_chains">[1]</a>
@@ -5175,6 +5205,8 @@
           <li><a href="api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.slip_mode">(pylimer_tools_cpp.MEHPSlipLinkSolverConfig attribute)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod">SlipLinkRelaxationMethod (class in pylimer_tools_cpp)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver">SlipLinkRelaxationSolver (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.LinkSwappingMode.html#pylimer_tools_cpp.LinkSwappingMode.SLIPLINKS_ONLY">SLIPLINKS_ONLY (pylimer_tools_cpp.LinkSwappingMode attribute)</a>
@@ -5217,10 +5249,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.SPARSE_LU">SPARSE_LU (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.SPARSE_QR">SPARSE_QR (pylimer_tools_cpp.SLESolver attribute)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.SPARSE_QR">SPARSE_QR (pylimer_tools_cpp.SLESolver attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING">SPARSE_SLICING (pylimer_tools_cpp.NormalModeSolver attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_tdpd_species_count.params.species_count">species_count (pylimer_tools_cpp.DataFileWriter.config_tdpd_species_count parameter)</a>, <a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_tdpd_species_count.params.species_count">[1]</a>

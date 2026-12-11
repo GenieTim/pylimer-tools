@@ -4,13 +4,17 @@
 
 Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
-Solver for sparse linear equation systems
+Solver for sparse linear equation systems.
+
+Notes on `METAL_CG` (Apple Silicon GPU):
+: Beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (`residual_reduction >= 1e-6`), delivering ~1.4x-3.3x speedup over CPU `CONJUGATE_GRADIENT` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (`< 1e-6`), CPU `CONJUGATE_GRADIENT` (or `ACCELERATE_LDLT` on small/medium networks) is recommended; `METAL_CG` automatically polishes in CPU float64 if the float32 residual floor is insufficient.
 
 ### Attributes Summary
 
 | [`ACCELERATE_LDLT`](#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT)                               |    |
 |------------------------------------------------------------------------------------------------|----|
 | [`ACCELERATE_LLT`](#pylimer_tools_cpp.SLESolver.ACCELERATE_LLT)                                |    |
+| [`AMG_PCG`](#pylimer_tools_cpp.SLESolver.AMG_PCG)                                       |    |
 | [`AUTO`](#pylimer_tools_cpp.SLESolver.AUTO)                                          |    |
 | [`BICGSTAB`](#pylimer_tools_cpp.SLESolver.BICGSTAB)                                      |    |
 | [`BICGSTAB_DIAGONALIZED`](#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED)                         |    |
@@ -28,7 +32,6 @@ Solver for sparse linear equation systems
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT`](#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT)              |    |
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED`](#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED) |    |
 | [`LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY`](#pylimer_tools_cpp.SLESolver.LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY)     |    |
-| [`METAL_BARZILAI_BORWEIN`](#pylimer_tools_cpp.SLESolver.METAL_BARZILAI_BORWEIN)                        |    |
 | [`METAL_CG`](#pylimer_tools_cpp.SLESolver.METAL_CG)                                      |    |
 | [`SIMPLICIAL_LDLT`](#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LDLT)                               |    |
 | [`SIMPLICIAL_LLT`](#pylimer_tools_cpp.SLESolver.SIMPLICIAL_LLT)                                |    |
@@ -40,6 +43,8 @@ Solver for sparse linear equation systems
 #### ACCELERATE_LDLT *= 7*
 
 #### ACCELERATE_LLT *= 6*
+
+#### AMG_PCG *= 23*
 
 #### AUTO *= 1*
 
@@ -75,9 +80,7 @@ Solver for sparse linear equation systems
 
 #### LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY *= 14*
 
-#### METAL_BARZILAI_BORWEIN *= 24*
-
-#### METAL_CG *= 23*
+#### METAL_CG *= 24*
 
 #### SIMPLICIAL_LDLT *= 3*
 

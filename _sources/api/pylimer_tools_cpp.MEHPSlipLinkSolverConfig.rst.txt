@@ -15,6 +15,7 @@ MEHPSlipLinkSolverConfig
       ~MEHPSlipLinkSolverConfig.initial_residual_to_use
       ~MEHPSlipLinkSolverConfig.link_swapping_mode
       ~MEHPSlipLinkSolverConfig.max_nr_of_steps
+      ~MEHPSlipLinkSolverConfig.method
       ~MEHPSlipLinkSolverConfig.nr_of_crosslink_swaps_allowed_per_sliplink
       ~MEHPSlipLinkSolverConfig.one_over_spring_partition_upper_limit
       ~MEHPSlipLinkSolverConfig.simplification_mode
@@ -30,6 +31,7 @@ MEHPSlipLinkSolverConfig
    .. autoattribute:: initial_residual_to_use
    .. autoattribute:: link_swapping_mode
    .. autoattribute:: max_nr_of_steps
+   .. autoattribute:: method
    .. autoattribute:: nr_of_crosslink_swaps_allowed_per_sliplink
    .. autoattribute:: one_over_spring_partition_upper_limit
    .. autoattribute:: simplification_mode

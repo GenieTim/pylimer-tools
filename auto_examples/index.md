@@ -63,9 +63,22 @@ This is useful for predicting the (phantom) equilibrium shear modulus of the net
 
 The unified architecture coordinates a canonical [`MEHPNetwork`](../api/pylimer_tools_cpp.MEHPNetwork.md#pylimer_tools_cpp.MEHPNetwork) (supporting phantom networks, fixed merged entanglement links via [`MERGED_LINKS`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS), and compliant coupling springs via [`SPRING`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.SPRING)), a stateless [`MEHPForceEvaluator`](../api/pylimer_tools_cpp.MEHPForceEvaluator.md#pylimer_tools_cpp.MEHPForceEvaluator) ([`HookeanForceEvaluator`](../api/pylimer_tools_cpp.HookeanForceEvaluator.md#pylimer_tools_cpp.HookeanForceEvaluator), [`NonGaussianSpringForceEvaluator`](../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator), or custom Python subclasses), and interchangeable [`MEHPSolver`](../api/pylimer_tools_cpp.MEHPSolver.md#pylimer_tools_cpp.MEHPSolver) strategies inside [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator):
 
-- [`LinearSystemMEHPSolver`](../api/pylimer_tools_cpp.LinearSystemMEHPSolver.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](../api/pylimer_tools_cpp.MEHPLinearSolverConfig.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including optional GPU Metal backends).
-- [`SlipLinkRelaxationSolver`](../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](../api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)).
-- [`NonlinearOptimizationSolver`](../api/pylimer_tools_cpp.NonlinearOptimizationSolver.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](../api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general NLopt-based energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](../api/pylimer_tools_cpp.MEHPForceEvaluator.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks.
+- [`LinearSystemMEHPSolver`](../api/pylimer_tools_cpp.LinearSystemMEHPSolver.md#pylimer_tools_cpp.LinearSystemMEHPSolver) ([`MEHPLinearSolverConfig`](../api/pylimer_tools_cpp.MEHPLinearSolverConfig.md#pylimer_tools_cpp.MEHPLinearSolverConfig)): The fastest solver for linear Hookean networks with fixed entanglement links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) or springs, assembling and solving a sparse graph-Laplacian linear system (including [`AMG_PCG`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.AMG_PCG) aggregation-based Algebraic Multigrid PCG, and optional GPU Metal acceleration via [`METAL_CG`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.METAL_CG)).
+- [`SlipLinkRelaxationSolver`](../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](../api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)): An iterative alternating coordinate and contour-partition relaxation solver for Hookean networks that supports dynamic contour slipping ([`SLIDING`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) and slip-link swapping as well as fixed links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)). Supports [`SlipLinkRelaxationMethod`](../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.md#pylimer_tools_cpp.SlipLinkRelaxationMethod) choices: [`GAUSS_SEIDEL`](../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL) (default), [`ANDERSON_ACCELERATED`](../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED) (DIIS fixed-point acceleration), and [`ALTERNATING_AMG`](../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.md#pylimer_tools_cpp.SlipLinkRelaxationMethod.ALTERNATING_AMG) (alternating global SA-AMG coordinate solves and closed-form partition updates).
+- [`NonlinearOptimizationSolver`](../api/pylimer_tools_cpp.NonlinearOptimizationSolver.md#pylimer_tools_cpp.NonlinearOptimizationSolver) ([`MEHPNonlinearSolverConfig`](../api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.md#pylimer_tools_cpp.MEHPNonlinearSolverConfig)): A general energy minimization solver supporting linear and non-linear constitutive force potentials (e.g., [`NonGaussianSpringForceEvaluator`](../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) or custom Python [`MEHPForceEvaluator`](../api/pylimer_tools_cpp.MEHPForceEvaluator.md#pylimer_tools_cpp.MEHPForceEvaluator) subclasses) on phantom and fixed-entanglement networks via [`NonlinearSolverMethod`](../api/pylimer_tools_cpp.NonlinearSolverMethod.md#pylimer_tools_cpp.NonlinearSolverMethod): [`NLOPT`](../api/pylimer_tools_cpp.NonlinearSolverMethod.md#pylimer_tools_cpp.NonlinearSolverMethod.NLOPT) (default, using [`NLoptAlgorithm`](../api/pylimer_tools_cpp.NLoptAlgorithm.md#pylimer_tools_cpp.NLoptAlgorithm)) or [`NEWTON_CG`](../api/pylimer_tools_cpp.NonlinearSolverMethod.md#pylimer_tools_cpp.NonlinearSolverMethod.NEWTON_CG) (matrix-free $3\times 3$ block-Jacobi preconditioned truncated Newton-CG).
+
+#### NOTE
+**When to use** [`METAL_CG`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.METAL_CG) **(Apple Silicon GPU):**
+`SLESolver.METAL_CG` is beneficial for large 3D polymer networks
+($N_{\text{links}} \gtrsim 15{,}000\text{--}30{,}000$) at moderate
+tolerances (`residual_reduction >= 1e-6`), delivering ~1.4x–3.3x speedup
+over CPU [`CONJUGATE_GRADIENT`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) via
+`float32` 3D-block Jacobi-preconditioned Conjugate Gradient. For smaller
+networks or tighter tolerances (`< 1e-6`), CPU
+[`CONJUGATE_GRADIENT`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.CONJUGATE_GRADIENT) (or
+[`ACCELERATE_LDLT`](../api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.ACCELERATE_LDLT) on small/medium
+networks) is recommended; `METAL_CG` automatically polishes in CPU
+`float64` if the `float32` residual floor is insufficient.
 
 ### Sampling Entanglements
 
@@ -251,6 +264,39 @@ The corresponding class is [`NormalModeAnalyzer`](../api/pylimer_tools_cpp.Norma
 See [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](normal_mode_analysis/plot_kpm_vs_exact_pdms.md) for a large-scale comparison of the Kernel Polynomial Method (KPM)
 against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
 on-demand entanglement sampling.
+
+### Metal GPU Acceleration for KPM and SLQ
+
+On Apple Silicon, both KPM ([`chebyshev_moments()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments),
+[`density_of_states()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states), and
+[`solve_approx()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with [`KPMConfig`](../api/pylimer_tools_cpp.KPMConfig.md#pylimer_tools_cpp.KPMConfig))
+and SLQ ([`solve_approx()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) with
+[`SLQConfig`](../api/pylimer_tools_cpp.SLQConfig.md#pylimer_tools_cpp.SLQConfig)) support Metal GPU acceleration.
+
+* **Performance:** KPM uses the Chebyshev product identity
+  ($T_{2k}(x) = 2 T_k(x)^2 - 1$, $T_{2k+1}(x) = 2 T_k(x) T_{k+1}(x) - T_1(x)$)
+  to evaluate $M$ moments in $\lfloor M/2 \rfloor$ SpMM steps, followed by an
+  $O(Q \log Q)$ DCT-III quadrature reconstruction. Metal SLQ runs batched Lanczos
+  iterations on the GPU with `float64` tridiagonal eigensolve on the CPU.
+* **Precision:** Metal compute kernels execute in `float32` precision (using two-level
+  `simd_sum` reductions with `float64` CPU accumulation for KPM moments and tridiagonal
+  eigensolves), resulting in differences well below stochastic trace estimation variance.
+* **Automatic backend selection:** `ComputeBackend.AUTO` (the default in
+  [`KPMConfig`](../api/pylimer_tools_cpp.KPMConfig.md#pylimer_tools_cpp.KPMConfig) and [`SLQConfig`](../api/pylimer_tools_cpp.SLQConfig.md#pylimer_tools_cpp.SLQConfig))
+  automatically uses CPU for smaller networks ($N < 3000$) to avoid GPU launch
+  overhead and dispatches to Metal for larger networks ($N \ge 3000$). Pass
+  `backend=ComputeBackend.METAL` to force Metal for any network size.
+
+### AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
+
+* **\`\`NormalModeSolver.AMG_LOBPCG\`\`:** Computes the lowest normal modes of large sparse
+  Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in `float64`,
+  handling disconnected components and analytical constant zero modes directly. With
+  `NormalModeSolver.AUTO` and `num_modes < size`, large sparse systems
+  ($N > 5000$) dispatch automatically to `AMG_LOBPCG`.
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
+  DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
+  `AccelerateLDLT` and `vDSP`).
 
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
 <!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig).">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_normal_mode_analysis_thumb.png)

@@ -1,0 +1,21 @@
+SlipLinkRelaxationMethod
+========================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipLinkRelaxationMethod
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipLinkRelaxationMethod.ALTERNATING_AMG
+      ~SlipLinkRelaxationMethod.ANDERSON_ACCELERATED
+      ~SlipLinkRelaxationMethod.GAUSS_SEIDEL
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: ALTERNATING_AMG
+   .. autoattribute:: ANDERSON_ACCELERATED
+   .. autoattribute:: GAUSS_SEIDEL

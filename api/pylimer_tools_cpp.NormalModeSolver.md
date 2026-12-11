@@ -8,15 +8,17 @@ Exact eigenvalue solver algorithms for normal mode analysis
 
 ### Attributes Summary
 
-| [`AUTO`](#pylimer_tools_cpp.NormalModeSolver.AUTO)           |    |
+| [`AMG_LOBPCG`](#pylimer_tools_cpp.NormalModeSolver.AMG_LOBPCG)     |    |
 |-----------------------------------------------------------------|----|
+| [`AUTO`](#pylimer_tools_cpp.NormalModeSolver.AUTO)           |    |
 | [`CUDA`](#pylimer_tools_cpp.NormalModeSolver.CUDA)           |    |
 | [`DENSE_EIGEN`](#pylimer_tools_cpp.NormalModeSolver.DENSE_EIGEN)    |    |
 | [`DENSE_LAPACK`](#pylimer_tools_cpp.NormalModeSolver.DENSE_LAPACK)   |    |
-| [`METAL`](#pylimer_tools_cpp.NormalModeSolver.METAL)          |    |
 | [`SPARSE_SLICING`](#pylimer_tools_cpp.NormalModeSolver.SPARSE_SLICING) |    |
 
 ### Attributes Documentation
+
+#### AMG_LOBPCG *= 4*
 
 #### AUTO *= 0*
 
@@ -25,7 +27,5 @@ Exact eigenvalue solver algorithms for normal mode analysis
 #### DENSE_EIGEN *= 2*
 
 #### DENSE_LAPACK *= 1*
-
-#### METAL *= 4*
 
 #### SPARSE_SLICING *= 3*

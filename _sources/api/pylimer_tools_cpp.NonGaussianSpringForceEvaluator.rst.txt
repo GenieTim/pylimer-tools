@@ -16,7 +16,9 @@ NonGaussianSpringForceEvaluator
 
    .. autosummary::
 
+      ~NonGaussianSpringForceEvaluator.evaluate_network_block_diagonal
       ~NonGaussianSpringForceEvaluator.evaluate_network_energy_and_gradient
+      ~NonGaussianSpringForceEvaluator.evaluate_network_hessian_vector_product
       ~NonGaussianSpringForceEvaluator.evaluate_spring_energy
       ~NonGaussianSpringForceEvaluator.evaluate_spring_force
       ~NonGaussianSpringForceEvaluator.evaluate_spring_stiffness
@@ -32,7 +34,9 @@ NonGaussianSpringForceEvaluator
 
    .. rubric:: Methods Documentation
 
+   .. automethod:: evaluate_network_block_diagonal
    .. automethod:: evaluate_network_energy_and_gradient
+   .. automethod:: evaluate_network_hessian_vector_product
    .. automethod:: evaluate_spring_energy
    .. automethod:: evaluate_spring_force
    .. automethod:: evaluate_spring_stiffness

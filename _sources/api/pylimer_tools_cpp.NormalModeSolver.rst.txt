@@ -10,18 +10,18 @@ NormalModeSolver
 
    .. autosummary::
 
+      ~NormalModeSolver.AMG_LOBPCG
       ~NormalModeSolver.AUTO
       ~NormalModeSolver.CUDA
       ~NormalModeSolver.DENSE_EIGEN
       ~NormalModeSolver.DENSE_LAPACK
-      ~NormalModeSolver.METAL
       ~NormalModeSolver.SPARSE_SLICING
 
    .. rubric:: Attributes Documentation
 
+   .. autoattribute:: AMG_LOBPCG
    .. autoattribute:: AUTO
    .. autoattribute:: CUDA
    .. autoattribute:: DENSE_EIGEN
    .. autoattribute:: DENSE_LAPACK
-   .. autoattribute:: METAL
    .. autoattribute:: SPARSE_SLICING
