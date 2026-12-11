@@ -17,6 +17,10 @@ namespace {
   constexpr size_t kDefaultSimplificationFrequency = 10;
   constexpr int kMaxInnerIterations = 50;
   constexpr size_t kAndersonWindowSize = 6;
+  // Reduction of the force residual demanded from each linear solve while
+  // slip-links are sliding. Larger values save PCG iterations, but let the
+  // iteration settle further from the equilibrium found by exact solves.
+  constexpr double kSlidingLinearResidualReduction = 1e-3;
 
   void zeroZComponentsIf2D(Eigen::VectorXd& vec,
                            const size_t nrOfLinks,
@@ -45,34 +49,6 @@ namespace {
       deltaF.clear();
     }
   };
-
-  void equilibrateSpringPartitionsAtDisplacements(
-    MEHPNetwork& net,
-    const Eigen::VectorXd& u,
-    const double oneOverSpringPartitionUpperLimit,
-    const bool is2D,
-    const int maxSweeps)
-  {
-    if (net.nrOfSprings == 0 || net.nrOfLinks <= net.nrOfNodes) {
-      return;
-    }
-    Eigen::VectorXd prevPartitions;
-    for (int sweep = 0; sweep < maxSweeps; ++sweep) {
-      prevPartitions = net.springPartitions;
-      for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
-        if (!net.linkIsEntanglement[static_cast<Eigen::Index>(linkIdx)]) {
-          continue;
-        }
-        (void)net.updateSpringPartitionAtLink(
-          linkIdx, u, oneOverSpringPartitionUpperLimit, is2D);
-      }
-      const double maxDelta =
-        (net.springPartitions - prevPartitions).cwiseAbs().maxCoeff();
-      if (maxDelta <= 1e-13) {
-        break;
-      }
-    }
-  }
 
   bool computeAndersonCandidate(AndersonAccelerationState& aaState,
                                 const Eigen::VectorXd& u,
@@ -347,12 +323,10 @@ namespace {
     if (usedAaCandidate && useSlidingPass) {
       Eigen::VectorXd basePartitions = net.springPartitions;
       Eigen::VectorXd baseContour = net.springContourLength;
-      equilibrateSpringPartitionsAtDisplacements(
-        net,
-        nextU,
-        oneOverSpringPartitionUpperLimit,
-        is2D,
-        partitionEquilibrationSweeps);
+      net.equilibrateSpringPartitions(nextU,
+                                      oneOverSpringPartitionUpperLimit,
+                                      is2D,
+                                      partitionEquilibrationSweeps);
       nextRes =
         computeDisplacementResidualNorm(net,
                                         nextU,
@@ -741,13 +715,21 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
             }
           }
 
-          double amgTol = 1e-8;
+          double amgTol = 0.0;
           if (!useSlidingPass) {
             amgTol = std::clamp(
               std::max(this->config.xtol * 0.05, 1e-14), 1e-14, 1e-9);
           } else {
-            amgTol = std::clamp(
+            // The partitions change after this solve anyway, so solving to full
+            // precision is wasted effort while the outer residual is still
+            // large. `currentResidual` is the residual of this linear system at
+            // the warm start, whereas the PCG tolerance is relative to |B|.
+            const double tightestTol = std::clamp(
               std::max(this->config.xtol * 0.01, 1e-14), 1e-14, 1e-10);
+            amgTol = std::clamp(kSlidingLinearResidualReduction *
+                                  currentResidual / rhsB.norm(),
+                                tightestTol,
+                                1e-2);
           }
 
           int amgIters = 0;
@@ -769,8 +751,8 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
         }
 
         if (useSlidingPass) {
-          equilibrateSpringPartitionsAtDisplacements(
-            net, gOut, this->config.oneOverSpringPartitionUpperLimit, is2D, 8);
+          net.equilibrateSpringPartitions(
+            gOut, this->config.oneOverSpringPartitionUpperLimit, is2D, 8);
           applyAndersonStepWithSafeguard(
             net,
             aaState,

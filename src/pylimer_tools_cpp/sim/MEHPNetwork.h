@@ -376,6 +376,23 @@ struct MEHPNetwork
     bool is2D = false);
 
   /**
+   * @brief Gauss-Seidel sweeps of @ref updateSpringPartitionAtLink over all
+   * slip-links at fixed displacements @p u, until no partition changes by more
+   * than @p tolerance within a sweep.
+   *
+   * @param u Current displacements (unchanged)
+   * @param oneOverSpringPartitionUpperLimit Upper limit on `1 / N_part`
+   * @param is2D Treat system as 2D
+   * @param maxSweeps Maximum number of sweeps
+   * @param tolerance Maximum partition change considered converged
+   */
+  void equilibrateSpringPartitions(const Eigen::VectorXd& u,
+                                   double oneOverSpringPartitionUpperLimit,
+                                   bool is2D,
+                                   int maxSweeps,
+                                   double tolerance = 1e-13);
+
+  /**
    * @brief Displace all links one Jacobi-like step toward the weighted mean
    * equilibrium position of connected springs.
    *

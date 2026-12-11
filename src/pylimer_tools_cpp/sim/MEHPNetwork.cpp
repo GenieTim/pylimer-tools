@@ -71,6 +71,50 @@ namespace {
       oneOverSpringPartitionUpperLimit);
   }
 
+  /**
+   * @brief Contour fraction which equalizes the tension of two adjacent
+   * sub-springs with the given squared end-to-end distances.
+   */
+  double computeIdealPartitionFraction(const double distanceBackSquared,
+                                       const double distanceForwardSquared)
+  {
+    if (distanceBackSquared <= 0.0 && distanceForwardSquared <= 0.0) {
+      return 0.5;
+    }
+    if (distanceBackSquared <= 0.0) {
+      return 0.0;
+    }
+    if (distanceForwardSquared <= 0.0) {
+      return 1.0;
+    }
+    return 1.0 /
+           (1.0 + std::sqrt(distanceForwardSquared / distanceBackSquared));
+  }
+
+  /**
+   * @brief Restrict a partition fraction such that neither sub-spring gets
+   * shorter than allowed by @p oneOverSpringPartitionUpperLimit.
+   *
+   * @param totalL Sum of the two adjacent partitions
+   */
+  double clampPartitionFraction(const double fraction,
+                                const double totalL,
+                                const double strandN,
+                                const double oneOverSpringPartitionUpperLimit)
+  {
+    if (oneOverSpringPartitionUpperLimit > 0.0) {
+      const double limit =
+        (totalL * strandN > 0.0)
+          ? std::clamp(1.0 /
+                         (oneOverSpringPartitionUpperLimit * totalL * strandN),
+                       0.0,
+                       0.5)
+          : 0.5;
+      return std::clamp(fraction, limit, 1.0 - limit);
+    }
+    return std::clamp(fraction, 1e-12, 1.0 - 1e-12);
+  }
+
   struct CrosslinkHopCandidate
   {
     size_t strandIdx = 0;
@@ -2367,35 +2411,17 @@ MEHPNetwork::updateSpringPartitionAtLink(
         this->evaluateSpringVectorFrom(u, nextSpringIdx, linkIdx, is2D);
       const double distanceForward = vecForward.squaredNorm();
 
-      double idealValue = 0.5;
-      if (distanceBack <= 0.0 && distanceForward <= 0.0) {
-        idealValue = 0.5;
-      } else if (distanceBack <= 0.0) {
-        idealValue = 0.0;
-      } else if (distanceForward <= 0.0) {
-        idealValue = 1.0;
-      } else {
-        idealValue = 1.0 / (1.0 + std::sqrt(distanceForward / distanceBack));
-      }
-
       const double currentS = this->springPartitions[prevE];
       const double nextS = this->springPartitions[nextE];
       const double totalL = currentS + nextS;
       const double strandN =
         this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
 
-      if (oneOverSpringPartitionUpperLimit > 0.0) {
-        const double limit =
-          (totalL * strandN > 0.0)
-            ? std::clamp(
-                1.0 / (oneOverSpringPartitionUpperLimit * totalL * strandN),
-                0.0,
-                0.5)
-            : 0.5;
-        idealValue = std::clamp(idealValue, limit, 1.0 - limit);
-      } else {
-        idealValue = std::clamp(idealValue, 1e-12, 1.0 - 1e-12);
-      }
+      const double idealValue = clampPartitionFraction(
+        computeIdealPartitionFraction(distanceBack, distanceForward),
+        totalL,
+        strandN,
+        oneOverSpringPartitionUpperLimit);
 
       const double idealM1 = 1.0 - idealValue;
       const double newS = idealValue * totalL;
@@ -2421,6 +2447,95 @@ MEHPNetwork::updateSpringPartitionAtLink(
   return (contributions > 0)
            ? (residualNorm / static_cast<double>(contributions))
            : 0.0;
+}
+
+void
+MEHPNetwork::equilibrateSpringPartitions(
+  const Eigen::VectorXd& u,
+  const double oneOverSpringPartitionUpperLimit,
+  const bool is2D,
+  const int maxSweeps,
+  const double tolerance)
+{
+  INVALIDARG_EXP_IFN(
+    u.size() == static_cast<Eigen::Index>(3 * this->nrOfLinks),
+    "Displacement vector u size must match network nrOfLinks.");
+  if (maxSweeps <= 0 || this->nrOfSprings == 0) {
+    return;
+  }
+
+  // As `u` is fixed, so are the spring vectors and hence the unclamped ideal
+  // fractions: evaluate them once and reuse them in all sweeps. An update only
+  // modifies the partitions of its own strand, so the updates can be grouped by
+  // strand, as long as their order within the strand (by link index, as when
+  // sweeping over all links) is preserved.
+  struct PartitionUpdate
+  {
+    Eigen::Index prevSpring;
+    Eigen::Index nextSpring;
+    double idealFraction;
+    double strandN;
+  };
+  std::vector<PartitionUpdate> updates;
+  updates.reserve(this->nrOfSprings);
+  std::vector<std::pair<size_t, size_t>> linksAndPositions;
+
+  for (size_t strandIdx = 0; strandIdx < this->nrOfStrands; ++strandIdx) {
+    const std::vector<size_t>& links = this->linkIndicesOfStrand[strandIdx];
+    linksAndPositions.clear();
+    for (size_t pos = 1; pos + 1 < links.size(); ++pos) {
+      if (this->linkIsEntanglement[static_cast<Eigen::Index>(links[pos])]) {
+        linksAndPositions.emplace_back(links[pos], pos);
+      }
+    }
+    std::sort(linksAndPositions.begin(), linksAndPositions.end());
+
+    const double strandN =
+      this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
+    for (const std::pair<size_t, size_t>& linkAndPos : linksAndPositions) {
+      const size_t linkIdx = linkAndPos.first;
+      const size_t prevSpringIdx =
+        this->springIndicesOfStrand[strandIdx][linkAndPos.second - 1];
+      const size_t nextSpringIdx =
+        this->springIndicesOfStrand[strandIdx][linkAndPos.second];
+      const double distanceBack =
+        this->evaluateSpringVectorFrom(u, prevSpringIdx, linkIdx, is2D)
+          .squaredNorm();
+      const double distanceForward =
+        this->evaluateSpringVectorFrom(u, nextSpringIdx, linkIdx, is2D)
+          .squaredNorm();
+      updates.push_back(
+        { static_cast<Eigen::Index>(prevSpringIdx),
+          static_cast<Eigen::Index>(nextSpringIdx),
+          computeIdealPartitionFraction(distanceBack, distanceForward),
+          strandN });
+    }
+  }
+
+  Eigen::VectorXd previousPartitions;
+  for (int sweep = 0; sweep < maxSweeps; ++sweep) {
+    previousPartitions = this->springPartitions;
+    for (const PartitionUpdate& update : updates) {
+      const double totalL = this->springPartitions[update.prevSpring] +
+                            this->springPartitions[update.nextSpring];
+      const double fraction =
+        clampPartitionFraction(update.idealFraction,
+                               totalL,
+                               update.strandN,
+                               oneOverSpringPartitionUpperLimit);
+      const double newS = fraction * totalL;
+      const double compS = (1.0 - fraction) * totalL;
+      this->springPartitions[update.prevSpring] = newS;
+      this->springPartitions[update.nextSpring] = compS;
+      this->springContourLength[update.prevSpring] = newS * update.strandN;
+      this->springContourLength[update.nextSpring] = compS * update.strandN;
+    }
+    const double maxDelta =
+      (this->springPartitions - previousPartitions).cwiseAbs().maxCoeff();
+    if (maxDelta <= tolerance) {
+      break;
+    }
+  }
 }
 
 double
