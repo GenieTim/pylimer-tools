@@ -376,21 +376,21 @@ struct MEHPNetwork
     bool is2D = false);
 
   /**
-   * @brief Gauss-Seidel sweeps of @ref updateSpringPartitionAtLink over all
-   * slip-links at fixed displacements @p u, until no partition changes by more
-   * than @p tolerance within a sweep.
+   * @brief Minimize the (Hookean) energy over all contour partitions at fixed
+   * displacements @p u.
+   *
+   * Contour length is redistributed among all springs of a strand which are
+   * connected by slip-links at once. Exchanging it between adjacent springs
+   * only (as @ref updateSpringPartitionAtLink does) gets stuck as soon as a
+   * spring in between has reached its minimum length.
    *
    * @param u Current displacements (unchanged)
    * @param oneOverSpringPartitionUpperLimit Upper limit on `1 / N_part`
    * @param is2D Treat system as 2D
-   * @param maxSweeps Maximum number of sweeps
-   * @param tolerance Maximum partition change considered converged
    */
   void equilibrateSpringPartitions(const Eigen::VectorXd& u,
                                    double oneOverSpringPartitionUpperLimit,
-                                   bool is2D,
-                                   int maxSweeps,
-                                   double tolerance = 1e-13);
+                                   bool is2D);
 
   /**
    * @brief Displace all links one Jacobi-like step toward the weighted mean

@@ -3,8 +3,13 @@
 ## [main]
 
 ### Faster Sliding `ALTERNATING_AMG` Slip-Link Relaxation
-- Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep, with unchanged results.
+- Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep.
 - With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) now solves each linear system only to a thousandth of the current force residual instead of to full precision. Converged results change slightly; at ~1e5 links, the energy differed by less than $10^{-5}$ (relative) and the run was about twice as fast.
+
+### Sliding Slip-Links: Contour Equilibration
+- **Correctness**:
+  - Fix the three `SlipLinkRelaxationMethod`s converging to different, too high energies with sliding slip-links. Contour length was only exchanged between adjacent springs, which got stuck at any spring of minimum length; it is now distributed over all springs of a strand at once. Energies of affected networks are lower than before (about 0.3% in a test with 9e3 links).
+  - `ALTERNATING_AMG` no longer stalls above the requested residual for small `xtol`.
 
 ### Normal Mode Analysis
 - **Changes**:

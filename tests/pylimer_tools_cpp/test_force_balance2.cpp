@@ -6071,3 +6071,63 @@ TEST_CASE("MEHPForceBalance2 Metal Tight-Tolerance Mixed-Precision Refinement "
   CHECK(simMetal.getStressTensor().isApprox(simCpu.getStressTensor(), 1e-7));
 }
 #endif
+
+TEST_CASE("All sliding slip-link methods find the same energy minimum",
+          "[analysis][MEHPSimulator][SlipLink]")
+{
+  // The Hookean energy is convex in positions and contour partitions, hence the
+  // minimum is unique for a fixed topology.
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence(
+    { { std::string(PYLIMER_TEST_FIXTURES_DIR) +
+        "/structure/network_100_a_46.structure.out" } });
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universeSeq.atIndex(0),
+      50,
+      2.5,
+      0.0,
+      20,
+      2.0,
+      "med_bench_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  const pcm::SlipLinkRelaxationMethod method =
+    GENERATE(pcm::SlipLinkRelaxationMethod::GAUSS_SEIDEL,
+             pcm::SlipLinkRelaxationMethod::ANDERSON_ACCELERATED,
+             pcm::SlipLinkRelaxationMethod::ALTERNATING_AMG);
+  CAPTURE(method);
+
+  pcm::MEHPSlipLinkSolverConfig cfg;
+  cfg.method = method;
+  cfg.xtol = 1e-8;
+  pcm::MEHPSimulator sim(baseNet);
+  const pcm::MEHPSolveResult res = sim.run(cfg);
+  CHECK(res.exitReason == pcm::ExitReason::X_TOLERANCE);
+  CHECK_THAT(res.energy, Catch::Matchers::WithinRel(20.415307, 1e-6));
+
+  // along each strand, springs longer than the minimum must carry the highest
+  // tension of the strand
+  const pcm::MEHPNetwork& net = sim.getNetwork();
+  const Eigen::VectorXd springVectors =
+    net.evaluateSpringVectors(sim.getCurrentDisplacements(), false);
+  double worstTensionGap = 0.0;
+  for (const std::vector<size_t>& springs : net.springIndicesOfStrand) {
+    double maxTension = 0.0;
+    double minFreeTension = std::numeric_limits<double>::max();
+    for (const size_t spring : springs) {
+      const Eigen::Index s = static_cast<Eigen::Index>(spring);
+      const double length = net.springContourLength[s];
+      const double tension = springVectors.segment<3>(3 * s).norm() / length;
+      maxTension = std::max(maxTension, tension);
+      if (length > 1.0 + 1e-8) {
+        minFreeTension = std::min(minFreeTension, tension);
+      }
+    }
+    if (springs.size() > 1) {
+      worstTensionGap = std::max(worstTensionGap, maxTension - minFreeTension);
+    }
+  }
+  CHECK(worstTensionGap < 1e-6);
+}

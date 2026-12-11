@@ -307,7 +307,6 @@ namespace {
     const bool is2D,
     const bool useSlidingPass,
     const double oneOverSpringPartitionUpperLimit,
-    const int partitionEquilibrationSweeps,
     const double currentResidual,
     const double referenceResidual,
     const size_t iterationsDone,
@@ -323,10 +322,8 @@ namespace {
     if (usedAaCandidate && useSlidingPass) {
       Eigen::VectorXd basePartitions = net.springPartitions;
       Eigen::VectorXd baseContour = net.springContourLength;
-      net.equilibrateSpringPartitions(nextU,
-                                      oneOverSpringPartitionUpperLimit,
-                                      is2D,
-                                      partitionEquilibrationSweeps);
+      net.equilibrateSpringPartitions(
+        nextU, oneOverSpringPartitionUpperLimit, is2D);
       nextRes =
         computeDisplacementResidualNorm(net,
                                         nextU,
@@ -437,6 +434,12 @@ namespace {
                                    springIndicesOfLinks[linkIdx]);
       maxDistanceMoved = std::max(maxDistanceMoved, displacementDone);
     }
+
+    // The pairwise updates above cannot move contour length past a spring at
+    // its minimum length. Doing so last also means that the force residual is
+    // evaluated with the partitions in equilibrium.
+    net.equilibrateSpringPartitions(
+      u, cfg.oneOverSpringPartitionUpperLimit, is2D);
 
     return maxDistanceMoved;
   }
@@ -658,7 +661,6 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
           is2D,
           useSlidingPass,
           this->config.oneOverSpringPartitionUpperLimit,
-          /*partitionEquilibrationSweeps=*/5,
           currentResidual,
           referenceResidual,
           iterationsDone,
@@ -724,8 +726,12 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
             // precision is wasted effort while the outer residual is still
             // large. `currentResidual` is the residual of this linear system at
             // the warm start, whereas the PCG tolerance is relative to |B|.
+            // It must nevertheless allow to reach the requested outer
+            // residual, which can be far below 1e-10 |B|.
             const double tightestTol = std::clamp(
-              std::max(this->config.xtol * 0.01, 1e-14), 1e-14, 1e-10);
+              0.1 * this->config.xtol * referenceResidual / rhsB.norm(),
+              1e-14,
+              1e-10);
             amgTol = std::clamp(kSlidingLinearResidualReduction *
                                   currentResidual / rhsB.norm(),
                                 tightestTol,
@@ -752,7 +758,7 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
 
         if (useSlidingPass) {
           net.equilibrateSpringPartitions(
-            gOut, this->config.oneOverSpringPartitionUpperLimit, is2D, 8);
+            gOut, this->config.oneOverSpringPartitionUpperLimit, is2D);
           applyAndersonStepWithSafeguard(
             net,
             aaState,
@@ -762,7 +768,6 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
             is2D,
             /*useSlidingPass=*/true,
             this->config.oneOverSpringPartitionUpperLimit,
-            /*partitionEquilibrationSweeps=*/8,
             currentResidual,
             referenceResidual,
             iterationsDone,

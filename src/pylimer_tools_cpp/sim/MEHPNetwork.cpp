@@ -115,6 +115,54 @@ namespace {
     return std::clamp(fraction, 1e-12, 1.0 - 1e-12);
   }
 
+  /**
+   * @brief Replace the end-to-end distances `d_i` in @p values by the contour
+   * lengths `N_i` minimizing `sum(d_i^2 / N_i)` subject to `sum(N_i) =
+   * totalLength` and `N_i >= minLength`.
+   *
+   * The solution is `N_i = max(minLength, d_i * scale)`. Springs below the
+   * minimum are pinned to it, which only ever reduces `scale`, until no further
+   * spring gets pinned.
+   */
+  void distributeContourLength(std::vector<double>& values,
+                               const double totalLength,
+                               const double minLength)
+  {
+    const double nValues = static_cast<double>(values.size());
+    if (totalLength <= nValues * minLength) {
+      std::fill(values.begin(), values.end(), totalLength / nValues);
+      return;
+    }
+    double scale = 0.0;
+    size_t nPinned = 0;
+    bool pinnedMore = true;
+    while (pinnedMore) {
+      double freeDistance = 0.0;
+      size_t nPinnedNow = 0;
+      for (const double distance : values) {
+        // nothing is pinned in the first pass, where scale is still unknown
+        if (scale > 0.0 && distance * scale <= minLength) {
+          ++nPinnedNow;
+        } else {
+          freeDistance += distance;
+        }
+      }
+      if (freeDistance <= 0.0) {
+        // all springs have zero length: any distribution is optimal
+        std::fill(values.begin(), values.end(), totalLength / nValues);
+        return;
+      }
+      pinnedMore = (scale == 0.0) || (nPinnedNow > nPinned);
+      nPinned = nPinnedNow;
+      scale =
+        (totalLength - static_cast<double>(nPinned) * minLength) / freeDistance;
+    }
+
+    for (double& value : values) {
+      value = std::max(minLength, value * scale);
+    }
+  }
+
   struct CrosslinkHopCandidate
   {
     size_t strandIdx = 0;
@@ -2453,87 +2501,51 @@ void
 MEHPNetwork::equilibrateSpringPartitions(
   const Eigen::VectorXd& u,
   const double oneOverSpringPartitionUpperLimit,
-  const bool is2D,
-  const int maxSweeps,
-  const double tolerance)
+  const bool is2D)
 {
   INVALIDARG_EXP_IFN(
     u.size() == static_cast<Eigen::Index>(3 * this->nrOfLinks),
     "Displacement vector u size must match network nrOfLinks.");
-  if (maxSweeps <= 0 || this->nrOfSprings == 0) {
-    return;
-  }
 
-  // As `u` is fixed, so are the spring vectors and hence the unclamped ideal
-  // fractions: evaluate them once and reuse them in all sweeps. An update only
-  // modifies the partitions of its own strand, so the updates can be grouped by
-  // strand, as long as their order within the strand (by link index, as when
-  // sweeping over all links) is preserved.
-  struct PartitionUpdate
-  {
-    Eigen::Index prevSpring;
-    Eigen::Index nextSpring;
-    double idealFraction;
-    double strandN;
-  };
-  std::vector<PartitionUpdate> updates;
-  updates.reserve(this->nrOfSprings);
-  std::vector<std::pair<size_t, size_t>> linksAndPositions;
-
+  std::vector<double> lengths;
   for (size_t strandIdx = 0; strandIdx < this->nrOfStrands; ++strandIdx) {
     const std::vector<size_t>& links = this->linkIndicesOfStrand[strandIdx];
-    linksAndPositions.clear();
-    for (size_t pos = 1; pos + 1 < links.size(); ++pos) {
-      if (this->linkIsEntanglement[static_cast<Eigen::Index>(links[pos])]) {
-        linksAndPositions.emplace_back(links[pos], pos);
-      }
-    }
-    std::sort(linksAndPositions.begin(), linksAndPositions.end());
-
+    const std::vector<size_t>& springs = this->springIndicesOfStrand[strandIdx];
     const double strandN =
       this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
-    for (const std::pair<size_t, size_t>& linkAndPos : linksAndPositions) {
-      const size_t linkIdx = linkAndPos.first;
-      const size_t prevSpringIdx =
-        this->springIndicesOfStrand[strandIdx][linkAndPos.second - 1];
-      const size_t nextSpringIdx =
-        this->springIndicesOfStrand[strandIdx][linkAndPos.second];
-      const double distanceBack =
-        this->evaluateSpringVectorFrom(u, prevSpringIdx, linkIdx, is2D)
-          .squaredNorm();
-      const double distanceForward =
-        this->evaluateSpringVectorFrom(u, nextSpringIdx, linkIdx, is2D)
-          .squaredNorm();
-      updates.push_back(
-        { static_cast<Eigen::Index>(prevSpringIdx),
-          static_cast<Eigen::Index>(nextSpringIdx),
-          computeIdealPartitionFraction(distanceBack, distanceForward),
-          strandN });
+    if (springs.size() < 2 || strandN <= 0.0) {
+      continue;
     }
-  }
+    const double minLength = (oneOverSpringPartitionUpperLimit > 0.0)
+                               ? 1.0 / oneOverSpringPartitionUpperLimit
+                               : 1e-12 * strandN;
 
-  Eigen::VectorXd previousPartitions;
-  for (int sweep = 0; sweep < maxSweeps; ++sweep) {
-    previousPartitions = this->springPartitions;
-    for (const PartitionUpdate& update : updates) {
-      const double totalL = this->springPartitions[update.prevSpring] +
-                            this->springPartitions[update.nextSpring];
-      const double fraction =
-        clampPartitionFraction(update.idealFraction,
-                               totalL,
-                               update.strandN,
-                               oneOverSpringPartitionUpperLimit);
-      const double newS = fraction * totalL;
-      const double compS = (1.0 - fraction) * totalL;
-      this->springPartitions[update.prevSpring] = newS;
-      this->springPartitions[update.nextSpring] = compS;
-      this->springContourLength[update.prevSpring] = newS * update.strandN;
-      this->springContourLength[update.nextSpring] = compS * update.strandN;
-    }
-    const double maxDelta =
-      (this->springPartitions - previousPartitions).cwiseAbs().maxCoeff();
-    if (maxDelta <= tolerance) {
-      break;
+    // process each run of springs [first, last] connected by slip-links
+    for (size_t first = 0, last = 0; first < springs.size(); first = ++last) {
+      while (
+        last + 1 < springs.size() &&
+        this->linkIsEntanglement[static_cast<Eigen::Index>(links[last + 1])]) {
+        ++last;
+      }
+      if (last == first) {
+        continue;
+      }
+
+      lengths.clear();
+      double totalPartition = 0.0;
+      for (size_t i = first; i <= last; ++i) {
+        lengths.push_back(
+          this->evaluateSpringVector(u, springs[i], is2D).norm());
+        totalPartition +=
+          this->springPartitions[static_cast<Eigen::Index>(springs[i])];
+      }
+      distributeContourLength(lengths, totalPartition * strandN, minLength);
+
+      for (size_t i = first; i <= last; ++i) {
+        const Eigen::Index sE = static_cast<Eigen::Index>(springs[i]);
+        this->springContourLength[sE] = lengths[i - first];
+        this->springPartitions[sE] = lengths[i - first] / strandN;
+      }
     }
   }
 }
