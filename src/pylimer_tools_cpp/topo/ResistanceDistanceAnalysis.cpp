@@ -278,10 +278,9 @@ ResistanceDistanceAnalysis::solveIdentityChunked(const size_t chunkSize) const
   const Eigen::Index chunkSizeIdx = static_cast<Eigen::Index>(chunkSize);
   const Eigen::Index numChunks = (N + chunkSizeIdx - 1) / chunkSizeIdx;
 
-  // Level-3 BLAS chunked forward/back-substitutions:
-  // Solving in chunks of B columns converts triangular solves from memory-bound
-  // dtrsv (Level-2 BLAS) into compute-bound dtrsm (Level-3 BLAS), exploiting
-  // AMX/Accelerate
+  // Solve in chunks of columns to bound the size of the dense right-hand sides.
+  // Chunks are distributed over threads; the sparse triangular solves
+  // themselves do not use dense BLAS, hence, larger chunks are not faster.
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (N > 256 && numChunks > 1)
 #endif

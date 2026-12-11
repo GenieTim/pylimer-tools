@@ -862,7 +862,8 @@ TEST_CASE("Randomly functionalized chains collapse",
   // first with "incorrect" spring type
   pylimer_tools::sim::mehp::MEHPSimulator forceBalanceEasy =
     pylimer_tools::sim::mehp::MEHPSimulator(universe, {}, 6);
-  CHECK(forceBalanceEasy.getNrOfSprings() == 0);
+  // without crosslinkers, each chain remains as one free strand
+  CHECK(forceBalanceEasy.getNrOfSprings() == 20);
 
   forceBalanceEasy.run(pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig{});
 
@@ -1083,11 +1084,6 @@ TEST_CASE(
 
   pe::Universe universe = generator.getUniverse();
 
-  size_t nFreeStrands = 0;
-  for (const pe::Molecule& mol : universe.getChainsWithCrosslinker(2)) {
-    nFreeStrands += mol.getType() == pe::MoleculeType::FREE_CHAIN;
-  }
-
   CHECK(generator.getCurrentNrOfAtoms() == universe.getNrOfAtoms());
   CHECK(generator.getCurrentNrOfBonds() == universe.getNrOfBonds());
 
@@ -1101,26 +1097,23 @@ TEST_CASE(
       2,
       pylimer_tools::sim::mehp::EntanglementMode::NONE,
       nullptr,
-      false,
-      false,
-      false,
-      true);
+      false, // is2D
+      true,  // keep2FunctionalCrosslinkers, as the generator does
+      false, // removePrimaryLoops
+      true); // assumeBoxLargeEnough
 
   pylimer_tools::sim::mehp::MEHPSimulator relaxerFromGenerator =
     generator.getMEHPSimulator(
       {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
   relaxerFromGenerator.configAssumeBoxLargeEnough(true);
 
-  CHECK(forceRelaxer.getNrOfSprings() + nFreeStrands ==
-        relaxerFromGenerator.getNrOfSprings());
+  // both include the free strands
+  CHECK(forceRelaxer.getNrOfSprings() == relaxerFromGenerator.getNrOfSprings());
 
-  pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig nlConfig;
-  nlConfig.algorithm = pylimer_tools::sim::mehp::NLoptAlgorithm::LD_MMA;
-  nlConfig.maxNrOfSteps = 5000;
-  nlConfig.xtol = 1e-11;
-  nlConfig.ftol = 1e-8;
-  forceRelaxer.run(nlConfig);
-  relaxerFromGenerator.run(nlConfig);
+  // the linear solver, as LD_MMA stops too far from equilibrium here
+  const pylimer_tools::sim::mehp::MEHPLinearSolverConfig linCfg;
+  forceRelaxer.run(linCfg);
+  relaxerFromGenerator.run(linCfg);
 
   CHECK_THAT(
     0.31,
@@ -1141,7 +1134,7 @@ TEST_CASE(
 
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer2 =
     pylimer_tools::sim::mehp::MEHPSimulator(universe2);
-  forceRelaxer2.run(pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig{});
+  forceRelaxer2.run(linCfg);
 
   CHECK_THAT(
     0.,

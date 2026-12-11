@@ -108,9 +108,8 @@ public:
     size_t chunkSize = 128) const;
 
   /**
-   * @brief Solve L_pinned * X = I in multi-column chunks (Level-3 BLAS dtrsm)
-   * of specified chunk size B (e.g. 64 or 128), returning N x N solution matrix
-   * X.
+   * @brief Solve L_pinned * X = I in multi-column chunks, returning the N x N
+   * solution matrix X.
    *
    * @param chunkSize Number of columns to solve per chunk (defaults to 128)
    * @return Dense N x N solution matrix X
@@ -123,7 +122,7 @@ public:
    * Solves L X = I with pinned reference nodes, giving all pairwise resistances
    * R_ij = X_ii + X_jj - 2 * X_ij.
    *
-   * @param chunkSize Number of columns per solve chunk (Level-3 BLAS chunking)
+   * @param chunkSize Number of columns per solve chunk
    * @return Symmetric N x N matrix of effective resistances
    */
   Eigen::MatrixXd computeAllPairsEffectiveResistance(
@@ -151,7 +150,7 @@ public:
    *
    * Satisfies L L^+ L = L and L^+ 1 = 0.
    *
-   * @param chunkSize Number of columns per solve chunk (Level-3 BLAS chunking)
+   * @param chunkSize Number of columns per solve chunk
    */
   Eigen::MatrixXd computeMoorePenrosePseudoInverse(
     size_t chunkSize = 128) const;
