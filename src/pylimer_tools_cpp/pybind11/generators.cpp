@@ -156,7 +156,7 @@ init_pylimer_bound_generators(py::module_& m)
           type :obj:`pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`,
           there is no need to set :math:`C_{\infty}` in the MCUniverseGenerator methods,
           as the bead distance :math:`b` you set via :meth:`~pylimer_tools_cpp.MCUniverseGenerator.set_bead_distance`
-          from :meth:`pylimer_tools.io.bead_spring_parameter_provider.Parameters.get("<b>")`
+          from :meth:`pylimer_tools.io.bead_spring_parameter_provider.Parameters.get` (``get("<b>")``)
           already incorporates the characteristic ratio.
 
           This is the recommended way to use the MCUniverseGenerator, since using e.g.
@@ -608,7 +608,7 @@ init_pylimer_bound_generators(py::module_& m)
          .. warning::
 
             The strands are merged during this process, i.e., from two strands results one strand.
-            Consequently, calling :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_current_strands_conversion` after this method will not return
+            Consequently, calling :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_current_strand_conversion` after this method will not return
             the requested `target_strand_conversion`, since that one is taken relative to the number of strands when calling this method.
 
          .. caution::

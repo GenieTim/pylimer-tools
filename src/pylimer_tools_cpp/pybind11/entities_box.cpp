@@ -195,7 +195,7 @@ init_pylimer_bound_box(py::module_& m)
          &Box::getLammpsTiltReducedBox,
          R"pbdoc(
           Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts
-          (|xy| <= Lx/2, |xz| <= Lx/2, |yz| <= Ly/2).
+          (``|xy| <= Lx/2``, ``|xz| <= Lx/2``, ``|yz| <= Ly/2``).
 
           :return: Tilt-reduced Box
          )pbdoc")
@@ -296,7 +296,7 @@ init_pylimer_bound_box(py::module_& m)
             )pbdoc",
          py::arg("i"))
     .def("get_edge_lengths", &Box::getEdgeLengths, R"pbdoc(
-            Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.
+            Get Euclidean norms ``[||a||, ||b||, ||c||]`` of the three lattice vectors.
             )pbdoc")
     .def("get_perpendicular_thicknesses",
          &Box::getPerpendicularThicknesses,

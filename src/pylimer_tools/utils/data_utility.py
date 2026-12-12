@@ -46,8 +46,8 @@ def get_tail(
     :type min_n: int
     :param max_percentage: The maximum percentage of entries to extract (default: 0.5)
     :type max_percentage: float
-    :return: A subset of the input data containing the last entries according to the specified criteria
-    :rtype: Same type as input data
+    :return: A subset of the input data (of the same type) containing the last entries
+        according to the specified criteria
 
     The function returns a subset with at maximum max_percentage,
     at least min_n entries (assuming the initial data is as large),
@@ -84,9 +84,8 @@ def unify_data_stepsizes(
     :param step_size: The step size to use for filtering (if None, computed automatically)
     :type step_size: Optional[float]
     :param max_expected_step_size: Used to get a warning if the computed step-size is larger
-    :type max_expected_step_size: float, default=100
-    :return: A DataFrame with a consistent step-size
-    :rtype: Same type as input data
+    :type max_expected_step_size: float
+    :return: A DataFrame (of the same type as the input) with a consistent step-size
 
     NOTE: this function is rather unstable, as it has a few assumptions:
     - steps are modulo stepsize. Breaks e.g. with steps start with 1 and go up by step_size.

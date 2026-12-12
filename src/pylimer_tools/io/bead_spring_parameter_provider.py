@@ -11,15 +11,13 @@ from pylimer_tools.io.unit_styles import UnitStyleFactory
 class ParameterType(Enum):
     """
     Enum for parameter types used in the Parameters class.
-
-    Attributes:
-        GAUSSIAN: Gaussian chain model parameters for ideal bead-spring polymer chains
-        KG_LJ: Kremer-Grest model parameters with Lennard-Jones units
-        KUHN: Kuhn segment model parameters
     """
 
+    #: Gaussian chain model parameters for ideal bead-spring polymer chains
     GAUSSIAN = "Gaussian"
+    #: Kremer-Grest model parameters with Lennard-Jones units
     KG_LJ = "Kremer-Grest, Lennard-Jones"
+    #: Kuhn segment model parameters
     KUHN = "Kuhn"
 
 
@@ -31,29 +29,18 @@ class Parameters:
         This constructor initializes a Parameters object with a dictionary of polymer-related
         quantities, a unit registry for unit conversions, and an optional name.
 
-        Parameters:
-        ----------
-        data : dict
-            A dictionary containing polymer-related quantities. Each value in the dictionary
-            must be a Pint Quantity object. The dictionary must include the keys "Mw", "<b>",
-            "rho", "<b^2>", as these are required parameters.
-            Depending on the parametrization, additional parameters such as "R02", "kb", and "C_inf"
-            may also be included. If "R02" is not provided, it will be set to the value of "<b^2>".
-            If "kb" is not provided, it will be set to the Boltzmann constant value.
-            If "C_inf" is not provided, it will be set to 1.0.
-
-        ureg : UnitRegistry
-            A Pint UnitRegistry object used for unit conversions within the class.
-
-        name : str, optional
-            An optional name for this set of parameters. Defaults to an empty string.
-
-        Raises:
-        -------
-        AssertionError
-            If any value in the data dictionary is not a Quantity object, or if any of the
-            required parameters ("Mw", "<b>", "<b^2>", "rho") are missing from the data dictionary.
-
+        :param data: A dictionary containing polymer-related quantities. Each value must be
+            a Pint Quantity object. It must include the keys "Mw", "<b>", "rho" and "<b^2>".
+            Depending on the parametrization, additional parameters such as "R02", "kb" and
+            "C_inf" may also be included. If "R02" is not provided, it is set to the value
+            of "<b^2>"; "kb" defaults to the Boltzmann constant, and "C_inf" to 1.0.
+        :type data: dict
+        :param ureg: A Pint UnitRegistry used for unit conversions within the class.
+        :type ureg: UnitRegistry
+        :param name: An optional name for this set of parameters.
+        :type name: str
+        :raises AssertionError: If any value in the data dictionary is not a Quantity object,
+            or if any of the required parameters is missing.
         """
         data = dict(data)
         for key, value in data.items():

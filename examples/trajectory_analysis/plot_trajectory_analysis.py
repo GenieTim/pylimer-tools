@@ -106,7 +106,7 @@ plt.show()
 # many origins and long trajectories.
 #
 # If you want more origins or otherwise better performance,
-# consider using the :py:mod:`tidynamics` package instead like so:
+# consider using the ``tidynamics`` package instead like so:
 #
 # .. code-block:: python
 #

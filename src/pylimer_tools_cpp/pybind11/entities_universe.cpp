@@ -740,7 +740,7 @@ init_pylimer_bound_universe(py::module_& m)
             
             .. note::
                The integer values returned refer to the vertex IDs, not the atom IDs.
-               Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_idx` to translate them to atom IDs, or
+               Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx` to translate them to atom IDs, or
                :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
                
             :return: Dictionary with edge information
@@ -775,7 +775,7 @@ init_pylimer_bound_universe(py::module_& m)
 
            .. note::
                The integer values returned refer to the atom IDs, not the vertex IDs.
-               Use :meth:`~pylimer_tools_cpp.Universe.get_idx_by_atom_id` to translate them to vertex IDs.
+               Use :meth:`~pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id` to translate them to vertex IDs.
                
            :return: Dictionary with angle information
            )pbdoc")
@@ -908,8 +908,9 @@ init_pylimer_bound_universe(py::module_& m)
       },
       R"pbdoc(
           Detect dihedral angles in the network based on the current bonds.
-          Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_dihedral_angles`, 
-          but all dihedral angles that are detected in the network, rather than the ones already set.
+          Returns all dihedral angles that are detected in the network, rather than the ones already set,
+          as a dictionary with the keys ``dihedral_angle_from``, ``dihedral_angle_via1``,
+          ``dihedral_angle_via2``, ``dihedral_angle_to`` and ``dihedral_angle_type``.
           Note that the angle types are determined by 
           :meth:`~pylimer_tools_cpp.Universe.hash_dihedral_angle_type`,
           which serves angle types that should be mapped by you back to smaller numbers, 

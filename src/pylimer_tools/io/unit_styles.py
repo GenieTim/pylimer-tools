@@ -106,7 +106,7 @@ class UnitStyle(object):
 class UnitStyleFactory(object):
     """
     This is a factory to get multiple instances of different
-    :obj:`~pylimer_tools.io.UnitStyle`
+    :obj:`~pylimer_tools.io.unit_styles.UnitStyle`
     using the same UnitRegistry, such that they are compatible.
     """
 

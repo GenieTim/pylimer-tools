@@ -169,6 +169,14 @@ include(${CMAKE_CURRENT_LIST_DIR}/vendor/CMakeLists.txt)
 # ==============================================================================
 
 # Prepare pybind11 for Python bindings
+# For Clang, myCompilerDefaultFlags.cmake already sets up LTO. pybind11 would
+# append a plain -flto (also with THIN_LTO), which overrides -flto=thin.
+# Defining CMAKE_INTERPROCEDURAL_OPTIMIZATION stops pybind11 from adding flags.
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT BUILDING_WITH_PYODIDE
+        AND CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$"
+        AND NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
+endif ()
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/vendor/pybind11)
 
 # Add main library target

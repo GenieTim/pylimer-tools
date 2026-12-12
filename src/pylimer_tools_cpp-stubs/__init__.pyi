@@ -526,7 +526,7 @@ class Box:
         """
     def get_edge_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
-                    Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.
+                    Get Euclidean norms ``[||a||, ||b||, ||c||]`` of the three lattice vectors.
         """
     def get_high_x(self) -> float:
         """
@@ -563,7 +563,7 @@ class Box:
     def get_lammps_tilt_reduced_box(self) -> Box:
         """
                   Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts
-                  (|xy| <= Lx/2, |xz| <= Lx/2, |yz| <= Ly/2).
+                  (``|xy| <= Lx/2``, ``|xz| <= Lx/2``, ``|yz| <= Ly/2``).
         
                   :return: Tilt-reduced Box
         """
@@ -1058,7 +1058,7 @@ class DPDSimulator:
         
                   Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
         
-                  :param allow_relocation_in_network (bool): Whether to allow relocation in the network or not.
+                  :param allow_relocation_in_network: Whether to allow relocation in the network or not.
         """
     def config_assume_box_large_enough(self, assume: bool = True) -> None:
         """
@@ -1087,12 +1087,12 @@ class DPDSimulator:
         """
                   Configure how to do bond formation during the run.
         
-                  :param num_bonds_to_form (int): The nr of bonds to form in total. Use 0 to stop bond formation.
-                  :param max_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
-                  :param bond_formation_dist (float): The maximum distance allowed to form bonds
-                  :param attempt_bond_formation_every (int): attempt to form bonds every this many steps during the simulation run
-                  :param atom_type_form_from (int): The atom type to start forming bonds from.
-                  :param atom_type_form_to (int): The atom type to start forming bonds to.
+                  :param num_bonds_to_form: The nr of bonds to form in total. Use 0 to stop bond formation.
+                  :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
+                  :param bond_formation_dist: The maximum distance allowed to form bonds
+                  :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
+                  :param atom_type_form_from: The atom type to start forming bonds from.
+                  :param atom_type_form_to: The atom type to start forming bonds to.
         """
     def config_box_deformation(self, target_box: Box) -> None:
         """
@@ -1804,7 +1804,7 @@ class DataFileWriter:
                 - $nz
         
                 Additionally, you can use the keys used in
-                :meth:`~pylimer_tools_cpp.Universe.set_property_value`
+                :meth:`~pylimer_tools_cpp.Universe.set_vertex_property`
                 as placeholders (as long as they are alphanumeric or underscores only; prefix in the format with '$' as well).
                 Other placeholders are available if the universe was read from a LAMMPS data file with an
                 atom style with additional data.
@@ -2219,7 +2219,7 @@ class MCUniverseGenerator:
               type :obj:`pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`,
               there is no need to set :math:`C_{\\infty}` in the MCUniverseGenerator methods,
               as the bead distance :math:`b` you set via :meth:`~pylimer_tools_cpp.MCUniverseGenerator.set_bead_distance`
-              from :meth:`pylimer_tools.io.bead_spring_parameter_provider.Parameters.get("<b>")`
+              from :meth:`pylimer_tools.io.bead_spring_parameter_provider.Parameters.get` (``get("<b>")``)
               already incorporates the characteristic ratio.
     
               This is the recommended way to use the MCUniverseGenerator, since using e.g.
@@ -2639,7 +2639,7 @@ class MCUniverseGenerator:
                  .. warning::
         
                     The strands are merged during this process, i.e., from two strands results one strand.
-                    Consequently, calling :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_current_strands_conversion` after this method will not return
+                    Consequently, calling :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_current_strand_conversion` after this method will not return
                     the requested `target_strand_conversion`, since that one is taken relative to the number of strands when calling this method.
         
                  .. caution::
@@ -2971,11 +2971,11 @@ class MEHPNetwork:
         """
     def get_gamma_factors(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], b02: typing.SupportsFloat | typing.SupportsIndex = -1.0, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-        Compute per-spring phantom/affine Gamma factors |r_i|^2 / (N_i * b02).
+        Compute per-spring phantom/affine Gamma factors ``|r_i|^2 / (N_i * b02)``.
         """
     def get_gamma_factors_in_dir(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], b02: typing.SupportsFloat | typing.SupportsIndex, dir: Axis, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-        Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i * b02) along Cartesian axis dir.
+        Compute per-spring directional Gamma factors ``r_{i,dir}^2 / (N_i * b02)`` along Cartesian axis dir.
         """
     def get_spring_indices_of_link(self, link_idx: typing.SupportsInt | typing.SupportsIndex) -> list[int]:
         """
@@ -4028,7 +4028,7 @@ class Molecule:
                     
                     .. note::
                        The integer values returned refer to the vertex ids, not the atom ids.
-                       Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_idx` to translate them to atom ids, or 
+                       Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx` to translate them to atom ids, or 
                        :meth:`~pylimer_tools_cpp.Molecule.get_bonds` to have that done for you.
                        
                     :return: Dictionary with edge information
@@ -5506,8 +5506,9 @@ class Universe:
     def detect_dihedral_angles(self) -> dict[str, list[int]]:
         """
                   Detect dihedral angles in the network based on the current bonds.
-                  Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_dihedral_angles`, 
-                  but all dihedral angles that are detected in the network, rather than the ones already set.
+                  Returns all dihedral angles that are detected in the network, rather than the ones already set,
+                  as a dictionary with the keys ``dihedral_angle_from``, ``dihedral_angle_via1``,
+                  ``dihedral_angle_via2``, ``dihedral_angle_to`` and ``dihedral_angle_type``.
                   Note that the angle types are determined by 
                   :meth:`~pylimer_tools_cpp.Universe.hash_dihedral_angle_type`,
                   which serves angle types that should be mapped by you back to smaller numbers, 
@@ -5575,7 +5576,7 @@ class Universe:
         
                    .. note::
                        The integer values returned refer to the atom IDs, not the vertex IDs.
-                       Use :meth:`~pylimer_tools_cpp.Universe.get_idx_by_atom_id` to translate them to vertex IDs.
+                       Use :meth:`~pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id` to translate them to vertex IDs.
                        
                    :return: Dictionary with angle information
         """
@@ -5698,7 +5699,7 @@ class Universe:
                     
                     .. note::
                        The integer values returned refer to the vertex IDs, not the atom IDs.
-                       Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_idx` to translate them to atom IDs, or
+                       Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx` to translate them to atom IDs, or
                        :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
                        
                     :return: Dictionary with edge information
@@ -6128,7 +6129,7 @@ class UniverseSequence:
         """
                     Get all universes initialized back in a list.
                     For big dump files or lots of data files, this might lead to memory issues.
-                    Use :meth:`~pylimer_tools_cpp.UniverseSequence.__iter__`
+                    Iterate over the sequence (``for universe in sequence``)
                     or :meth:`~pylimer_tools_cpp.UniverseSequence.at_index`
                     and :meth:`~pylimer_tools_cpp.UniverseSequence.forget_at_index`
                     to craft a more memory-efficient retrieval mechanism.

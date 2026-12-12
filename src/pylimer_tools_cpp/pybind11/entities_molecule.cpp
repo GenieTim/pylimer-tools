@@ -243,7 +243,7 @@ init_pylimer_bound_molecule(py::module_& m)
             
             .. note::
                The integer values returned refer to the vertex ids, not the atom ids.
-               Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_idx` to translate them to atom ids, or 
+               Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx` to translate them to atom ids, or 
                :meth:`~pylimer_tools_cpp.Molecule.get_bonds` to have that done for you.
                
             :return: Dictionary with edge information

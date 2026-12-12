@@ -70,6 +70,13 @@ nitpick_ignore = [
     ("py:obj", "pd.DataFrame"),
     ("py:obj", "pd.Series"),
     ("py:obj", "UnitRegistry"),
+    # type aliases and type variables, which have no documented target
+    ("py:class", "PathLike"),
+    ("py:class", "pylimer_tools.utils.data_utility.T"),
+    ("py:class", "pylimer_tools.utils.data_utility.DataFrameLike"),
+    # polars is an optional dependency without an intersphinx inventory entry
+    ("py:class", "pl.DataFrame"),
+    ("py:class", "pl.Series"),
 ]
 
 nitpick_ignore_regex = [

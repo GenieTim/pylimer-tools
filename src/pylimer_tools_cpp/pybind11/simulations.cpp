@@ -797,15 +797,15 @@ the simulation or optimization procedure.)pbdoc")
          py::arg("is_2d") = false)
     .def("get_gamma_factors",
          &mehp::MEHPNetwork::getGammaFactors,
-         "Compute per-spring phantom/affine Gamma factors |r_i|^2 / (N_i * "
-         "b02).",
+         "Compute per-spring phantom/affine Gamma factors ``|r_i|^2 / (N_i * "
+         "b02)``.",
          py::arg("u"),
          py::arg("b02") = -1.0,
          py::arg("is_2d") = false)
     .def("get_gamma_factors_in_dir",
          &mehp::MEHPNetwork::getGammaFactorsInDir,
-         "Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i * "
-         "b02) along Cartesian axis dir.",
+         "Compute per-spring directional Gamma factors ``r_{i,dir}^2 / (N_i * "
+         "b02)`` along Cartesian axis dir.",
          py::arg("u"),
          py::arg("b02"),
          py::arg("dir"),
@@ -2093,12 +2093,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Configure how to do bond formation during the run.
 
-          :param num_bonds_to_form (int): The nr of bonds to form in total. Use 0 to stop bond formation.
-          :param max_bonds_per_atom_type (dict): The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
-          :param bond_formation_dist (float): The maximum distance allowed to form bonds
-          :param attempt_bond_formation_every (int): attempt to form bonds every this many steps during the simulation run
-          :param atom_type_form_from (int): The atom type to start forming bonds from.
-          :param atom_type_form_to (int): The atom type to start forming bonds to.
+          :param num_bonds_to_form: The nr of bonds to form in total. Use 0 to stop bond formation.
+          :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
+          :param bond_formation_dist: The maximum distance allowed to form bonds
+          :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
+          :param atom_type_form_from: The atom type to start forming bonds from.
+          :param atom_type_form_to: The atom type to start forming bonds to.
          )pbdoc",
          py::arg("num_bonds_to_form"),
          py::arg("max_bonds_per_atom_type"),
@@ -2118,7 +2118,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
 
           Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
 
-          :param allow_relocation_in_network (bool): Whether to allow relocation in the network or not.
+          :param allow_relocation_in_network: Whether to allow relocation in the network or not.
          )pbdoc",
          py::arg("allow_relocation_in_network") = false)
     .def("start_measuring_msd_for_atoms",

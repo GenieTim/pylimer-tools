@@ -130,7 +130,7 @@ init_pylimer_bound_universe_sequence(py::module_& m)
     .def("get_all", &UniverseSequence::getAll, R"pbdoc(
             Get all universes initialized back in a list.
             For big dump files or lots of data files, this might lead to memory issues.
-            Use :meth:`~pylimer_tools_cpp.UniverseSequence.__iter__`
+            Iterate over the sequence (``for universe in sequence``)
             or :meth:`~pylimer_tools_cpp.UniverseSequence.at_index`
             and :meth:`~pylimer_tools_cpp.UniverseSequence.forget_at_index`
             to craft a more memory-efficient retrieval mechanism.

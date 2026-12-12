@@ -186,7 +186,8 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
 
     # Enable more aggressive optimization for Release builds
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-        add_compile_options(-flto)  # Link-time optimization
+        add_compile_options(-flto=auto)  # Link-time optimization, run in parallel
+        add_link_options(-flto=auto)
     endif ()
 
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -215,9 +216,20 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     endif ()
 
 
-    # Enable LTO for Release builds
+    # Enable LTO for Release builds: ThinLTO for fast (incremental) links,
+    # full LTO if runtime performance matters more than build time
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-        add_compile_options(-flto)
+        if (HIGH_PERFORMANCE)
+            add_compile_options(-flto)
+            add_link_options(-flto)
+        else ()
+            add_compile_options(-flto=thin)
+            add_link_options(-flto=thin)
+            if (APPLE)
+                # Lets a relink redo code generation only for what has changed
+                add_link_options("LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
+            endif ()
+        endif ()
     endif ()
 
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")

@@ -79,7 +79,7 @@ def _plot_band(
 
 # %%
 # Quick API Demo: Analytical MMT vs. Single Spatial MC + MEHP Realization
-# ----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 # First, we evaluate a single stoichiometric PDMS network (:math:`N = 50`,
 # :math:`p = 0.92`) using both the analytical MMT functions and 3D spatial
 # MC + MEHP in phantom (``EntanglementMode.NONE``) and entangled
@@ -151,7 +151,7 @@ p_c_stoich = float(data["p_c_stoich"])
 
 # %%
 # 1. Conversion Sweep Across the Gel Point (:math:`p_c = 1/\sqrt{3}`)
-# ------------------------------------------------------------------
+# -------------------------------------------------------------------
 # At stoichiometric balance (:math:`r = 1.0`, :math:`f = 4`), mean-field theory
 # predicts gelation at :math:`p_c = [r(f - 1)]^{-1/2} \approx 0.5774`
 # (:cite:t:`venkataraman_critical_1989`). Above :math:`p_c`, MMT captures both the
