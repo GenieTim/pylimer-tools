@@ -1,6 +1,19 @@
 #include "MCUniverseGenerator.h"
 
 namespace pylimer_tools::utils {
+namespace {
+  std::vector<size_t> indicesOfSetFlagsDescending(
+    const std::vector<bool>& flags)
+  {
+    std::vector<size_t> indices;
+    for (size_t i = flags.size(); i > 0; --i) {
+      if (flags[i - 1]) {
+        indices.push_back(i - 1);
+      }
+    }
+    return indices;
+  }
+} // namespace
 void
 MCUniverseGenerator::setBeadDistance(const double newBeadDistance,
                                      const bool updateMeanSquared)
@@ -765,6 +778,8 @@ MCUniverseGenerator::linkStrandsCallback(
   availableStrandEnds.shrink_to_fit();
   std::ranges::shuffle(availableStrandEnds, this->rng);
 
+  // Each cross-linker is listed once per free site. Sites used up by partner
+  // selection stay listed, so draws from this list are thinned below.
   std::vector<size_t> availableCrosslinkSites;
   availableCrosslinkSites.reserve(
     static_cast<size_t>(this->nrOfAvailableCrosslinkSites));
@@ -774,9 +789,13 @@ MCUniverseGenerator::linkStrandsCallback(
     }
   }
   std::ranges::shuffle(availableCrosslinkSites, this->rng);
+  std::vector<long int> nrOfListedSites(
+    this->remainingCrossLinkerFunctionality.begin(),
+    this->remainingCrossLinkerFunctionality.end());
+  std::uniform_real_distribution<double> acceptanceDistribution(0., 1.);
 
-  std::stack<size_t> removedCrosslinkSites;
-  // removedCrosslinkSites.reserve(availableCrosslinkSites.size());
+  // sites taken from the list, and whether they were accepted, for backtracking
+  std::stack<std::pair<size_t, bool>> removedCrosslinkSites;
 
   // link one strand at a time until we reach the target conversion
   const size_t maxStep =
@@ -829,17 +848,25 @@ MCUniverseGenerator::linkStrandsCallback(
           static_cast<long int>(strandIdx));
         this->nrOfAvailableCrosslinkSites -= 1;
       } else {
-        // otherwise, randomly choose a free crosslink
-        size_t crosslinkIdxIdx;
-        do {
-          // find the next "available" crosslink
+        // otherwise, randomly choose a free crosslink site: accepting a listed
+        // site with probability "free sites / listed sites" of its
+        // cross-linker makes all free sites equally likely
+        size_t crosslinkIdxIdx = 0;
+        bool found = false;
+        while (!found && !availableCrosslinkSites.empty()) {
           crosslinkIdxIdx = availableCrosslinkSites.back();
-          removedCrosslinkSites.push(crosslinkIdxIdx);
           availableCrosslinkSites.pop_back();
-        } while (this->remainingCrossLinkerFunctionality[crosslinkIdxIdx] < 1 &&
-                 availableCrosslinkSites.size() > 0);
+          const long int nrFree =
+            this->remainingCrossLinkerFunctionality[crosslinkIdxIdx];
+          const long int nrListed = nrOfListedSites[crosslinkIdxIdx];
+          found = nrFree >= nrListed || acceptanceDistribution(this->rng) *
+                                            static_cast<double>(nrListed) <
+                                          static_cast<double>(nrFree);
+          nrOfListedSites[crosslinkIdxIdx] -= 1;
+          removedCrosslinkSites.emplace(crosslinkIdxIdx, found);
+        }
 
-        if (availableCrosslinkSites.size() == 0) {
+        if (!found) {
           std::cerr << "No more crosslink sites available." << std::endl;
           break;
         }
@@ -865,14 +892,21 @@ MCUniverseGenerator::linkStrandsCallback(
       } else {
         linkedXlink = this->simplifiedUniverse.strandFrom[strandIdx];
         this->simplifiedUniverse.strandFrom[strandIdx] = UNCONNECTED;
-        size_t lastRemoved;
         // need to re-fill the available crosslink sites for the
-        // first strand end
-        do {
-          lastRemoved = removedCrosslinkSites.top();
+        // first strand end: the accepted one, and the ones rejected before it
+        const auto relist = [&]() {
+          const size_t site = removedCrosslinkSites.top().first;
           removedCrosslinkSites.pop();
-          availableCrosslinkSites.push_back(lastRemoved);
-        } while (lastRemoved != static_cast<size_t>(linkedXlink));
+          availableCrosslinkSites.push_back(site);
+          nrOfListedSites[site] += 1;
+          return site;
+        };
+        while (relist() != static_cast<size_t>(linkedXlink)) {
+        }
+        while (!removedCrosslinkSites.empty() &&
+               !removedCrosslinkSites.top().second) {
+          relist();
+        }
       }
 
       const size_t linkedXlinkIdx = static_cast<size_t>(linkedXlink);
@@ -1020,54 +1054,58 @@ MCUniverseGenerator::removeStrand(const size_t strandIdx)
   INVALIDARG_EXP_IFN(strandIdx < this->simplifiedUniverse.strandFrom.size(),
                      "Strand to be removed is out of range.");
 
-  const long int strandIdxSigned = static_cast<long int>(strandIdx);
-  if (this->simplifiedUniverse.strandFrom[strandIdx] >= 0) {
-    // remove this strand from the crosslinker
-    const size_t xlink =
-      static_cast<size_t>(this->simplifiedUniverse.strandFrom[strandIdx]);
-    pylimer_tools::utils::removeIfContained<long int>(
-      this->simplifiedUniverse.strandsOfXlink[xlink], strandIdxSigned);
-    this->remainingCrossLinkerFunctionality[xlink] += 1;
-    this->nrOfAvailableCrosslinkSites += 1;
-  }
-  if (this->simplifiedUniverse.strandTo[strandIdx] >= 0) {
-    // remove this strand from the crosslinker
-    const size_t xlink =
-      static_cast<size_t>(this->simplifiedUniverse.strandTo[strandIdx]);
-    pylimer_tools::utils::removeIfContained<long int>(
-      this->simplifiedUniverse.strandsOfXlink[xlink], strandIdxSigned);
-    this->remainingCrossLinkerFunctionality[xlink] += 1;
-    this->nrOfAvailableCrosslinkSites += 1;
+  std::vector<bool> toRemove(this->simplifiedUniverse.strandFrom.size(), false);
+  toRemove[strandIdx] = true;
+  this->removeStrands(toRemove);
+}
+
+void
+MCUniverseGenerator::removeStrands(const std::vector<bool>& toRemove)
+{
+  CrosslinkerUniverse& cu = this->simplifiedUniverse;
+  const size_t nStrands = cu.strandFrom.size();
+  INVALIDARG_EXP_IFN(toRemove.size() == nStrands,
+                     "Removal mask does not match the number of strands.");
+
+  // new index of each strand, -1 for the removed ones
+  std::vector<long int> newIndex(nStrands, -1);
+  long int nKept = 0;
+  for (size_t i = 0; i < nStrands; ++i) {
+    if (!toRemove[i]) {
+      newIndex[i] = nKept++;
+      continue;
+    }
+    // free the sites this strand occupied on its crosslinkers
+    for (const long int xlink : { cu.strandFrom[i], cu.strandTo[i] }) {
+      if (xlink >= 0) {
+        this->remainingCrossLinkerFunctionality[static_cast<size_t>(xlink)] +=
+          1;
+        this->nrOfAvailableCrosslinkSites += 1;
+      }
+    }
   }
 
-  const std::ptrdiff_t strandDiff = static_cast<std::ptrdiff_t>(strandIdx);
-  this->simplifiedUniverse.strandFrom.erase(
-    this->simplifiedUniverse.strandFrom.begin() + strandDiff);
-  this->simplifiedUniverse.strandTo.erase(
-    this->simplifiedUniverse.strandTo.begin() + strandDiff);
-  this->simplifiedUniverse.beadsInStrand.erase(
-    this->simplifiedUniverse.beadsInStrand.begin() + strandDiff);
-  this->simplifiedUniverse.strandBeadType.erase(
-    this->simplifiedUniverse.strandBeadType.begin() + strandDiff);
-  this->simplifiedUniverse.beadDistanceInStrand.erase(
-    this->simplifiedUniverse.beadDistanceInStrand.begin() + strandDiff);
-  this->simplifiedUniverse.meanSquaredBeadDistanceInStrand.erase(
-    this->simplifiedUniverse.meanSquaredBeadDistanceInStrand.begin() +
-    strandDiff);
-  if (this->simplifiedUniverse.strandSeeds.size() > strandIdx) {
-    this->simplifiedUniverse.strandSeeds.erase(
-      this->simplifiedUniverse.strandSeeds.begin() + strandDiff);
+  std::vector<size_t> indices = indicesOfSetFlagsDescending(toRemove);
+  removeRows(cu.strandFrom, indices, true, true);
+  removeRows(cu.strandTo, indices, true, true);
+  removeRows(cu.beadsInStrand, indices, true, true);
+  removeRows(cu.strandBeadType, indices, true, true);
+  removeRows(cu.beadDistanceInStrand, indices, true, true);
+  removeRows(cu.meanSquaredBeadDistanceInStrand, indices, true, true);
+  if (!cu.strandSeeds.empty()) {
+    removeRows(cu.strandSeeds, indices, true, true);
   }
 
   // renumber the link from crosslinks to strands
-  for (size_t i = 0; i < this->simplifiedUniverse.xlinkTypes.size(); ++i) {
-    for (size_t j = 0; j < this->simplifiedUniverse.strandsOfXlink[i].size();
-         ++j) {
-      assert(this->simplifiedUniverse.strandsOfXlink[i][j] != strandIdxSigned);
-      if (this->simplifiedUniverse.strandsOfXlink[i][j] > strandIdxSigned) {
-        this->simplifiedUniverse.strandsOfXlink[i][j] -= 1;
+  for (std::vector<long int>& strands : cu.strandsOfXlink) {
+    size_t nStrandsOfXlink = 0;
+    for (const long int strandIdx : strands) {
+      const long int renumbered = newIndex[static_cast<size_t>(strandIdx)];
+      if (renumbered >= 0) {
+        strands[nStrandsOfXlink++] = renumbered;
       }
     }
+    strands.resize(nStrandsOfXlink);
   }
 }
 
@@ -1077,47 +1115,62 @@ MCUniverseGenerator::removeCrosslink(const size_t crosslinkIdx)
   INVALIDARG_EXP_IFN(crosslinkIdx < this->simplifiedUniverse.xlinkTypes.size(),
                      "Crosslink to be removed is out of range.");
 
-  const long int crosslinkIdxSigned = static_cast<long int>(crosslinkIdx);
-  // re-connect the strands to account for the removed crosslink
-  for (size_t i = 0; i < this->simplifiedUniverse.strandFrom.size(); ++i) {
-    INVALIDARG_EXP_IFN(
-      this->simplifiedUniverse.strandFrom[i] != crosslinkIdxSigned &&
-        this->simplifiedUniverse.strandTo[i] != crosslinkIdxSigned,
-      "The to-be removed crosslink is still connected.");
-    if (this->simplifiedUniverse.strandFrom[i] > crosslinkIdxSigned) {
-      this->simplifiedUniverse.strandFrom[i] -= 1;
+  std::vector<bool> toRemove(this->simplifiedUniverse.xlinkTypes.size(), false);
+  toRemove[crosslinkIdx] = true;
+  this->removeCrosslinks(toRemove);
+}
+
+void
+MCUniverseGenerator::removeCrosslinks(const std::vector<bool>& toRemove)
+{
+  CrosslinkerUniverse& cu = this->simplifiedUniverse;
+  const size_t nCrosslinks = cu.xlinkTypes.size();
+  INVALIDARG_EXP_IFN(toRemove.size() == nCrosslinks,
+                     "Removal mask does not match the number of crosslinks.");
+
+  std::vector<long int> newIndex(nCrosslinks, -1);
+  long int nKept = 0;
+  for (size_t i = 0; i < nCrosslinks; ++i) {
+    if (!toRemove[i]) {
+      newIndex[i] = nKept++;
     }
-    if (this->simplifiedUniverse.strandTo[i] > crosslinkIdxSigned) {
-      this->simplifiedUniverse.strandTo[i] -= 1;
+  }
+
+  // validate before modifying anything
+  for (size_t i = 0; i < cu.strandFrom.size(); ++i) {
+    for (const long int end : { cu.strandFrom[i], cu.strandTo[i] }) {
+      INVALIDARG_EXP_IFN(end < 0 || newIndex[static_cast<size_t>(end)] >= 0,
+                         "The to-be removed crosslink is still connected.");
+    }
+  }
+
+  // re-connect the strands to account for the removed crosslinks
+  for (size_t i = 0; i < cu.strandFrom.size(); ++i) {
+    for (long int* end : { &cu.strandFrom[i], &cu.strandTo[i] }) {
+      if (*end >= 0) {
+        *end = newIndex[static_cast<size_t>(*end)];
+      }
     }
   }
 
   // adjust sum of available crosslink sites
-  const size_t remainingFunctionality =
-    static_cast<size_t>(this->remainingCrossLinkerFunctionality[crosslinkIdx]);
-  const size_t originalFunctionality =
-    remainingFunctionality +
-    this->simplifiedUniverse.strandsOfXlink[crosslinkIdx].size();
-  this->nrOfAvailableCrosslinkSites -= remainingFunctionality;
-  this->originalNrOfAvailableCrosslinkSites -= originalFunctionality;
+  for (size_t i = 0; i < nCrosslinks; ++i) {
+    if (toRemove[i]) {
+      const long int remaining = this->remainingCrossLinkerFunctionality[i];
+      this->nrOfAvailableCrosslinkSites -= remaining;
+      this->originalNrOfAvailableCrosslinkSites -=
+        remaining + static_cast<long int>(cu.strandsOfXlink[i].size());
+    }
+  }
 
-  const std::ptrdiff_t crosslinkDiff =
-    static_cast<std::ptrdiff_t>(crosslinkIdx);
-  this->simplifiedUniverse.xlinkTypes.erase(
-    this->simplifiedUniverse.xlinkTypes.begin() + crosslinkDiff);
-  this->simplifiedUniverse.xlinkChainId.erase(
-    this->simplifiedUniverse.xlinkChainId.begin() + crosslinkDiff);
-  this->simplifiedUniverse.xlinkX.erase(
-    this->simplifiedUniverse.xlinkX.begin() + crosslinkDiff);
-  this->simplifiedUniverse.xlinkY.erase(
-    this->simplifiedUniverse.xlinkY.begin() + crosslinkDiff);
-  this->simplifiedUniverse.xlinkZ.erase(
-    this->simplifiedUniverse.xlinkZ.begin() + crosslinkDiff);
-  this->simplifiedUniverse.strandsOfXlink.erase(
-    this->simplifiedUniverse.strandsOfXlink.begin() + crosslinkDiff);
-
-  this->remainingCrossLinkerFunctionality.erase(
-    this->remainingCrossLinkerFunctionality.begin() + crosslinkDiff);
+  std::vector<size_t> indices = indicesOfSetFlagsDescending(toRemove);
+  removeRows(cu.xlinkTypes, indices, true, true);
+  removeRows(cu.xlinkChainId, indices, true, true);
+  removeRows(cu.xlinkX, indices, true, true);
+  removeRows(cu.xlinkY, indices, true, true);
+  removeRows(cu.xlinkZ, indices, true, true);
+  removeRows(cu.strandsOfXlink, indices, true, true);
+  removeRows(this->remainingCrossLinkerFunctionality, indices, true, true);
 }
 
 void
@@ -1131,16 +1184,12 @@ MCUniverseGenerator::removeSolubleFraction(const bool rescale)
                              nCrosslinks;
 
   // first, remove already the strands that we know will not be relevant
-  for (long int i =
-         static_cast<long int>(this->simplifiedUniverse.strandFrom.size()) - 1;
-       i >= 0;
-       --i) {
-    const size_t idx = static_cast<size_t>(i);
-    if (this->simplifiedUniverse.strandFrom[idx] < 0 &&
-        this->simplifiedUniverse.strandTo[idx] < 0) {
-      this->removeStrand(idx);
-    }
+  std::vector<bool> isFreeStrand(this->simplifiedUniverse.strandFrom.size());
+  for (size_t i = 0; i < isFreeStrand.size(); ++i) {
+    isFreeStrand[i] = this->simplifiedUniverse.strandFrom[i] < 0 &&
+                      this->simplifiedUniverse.strandTo[i] < 0;
   }
+  this->removeStrands(isFreeStrand);
 
   const pylimer_tools::sim::mehp::MEHPNetwork forceRelaxationNetwork =
     this->getMEHPNetwork({}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
@@ -1166,21 +1215,19 @@ MCUniverseGenerator::removeSolubleFraction(const bool rescale)
 
   // now that we know which springs and nodes are soluble,
   // we can remove them
-  for (long int i = activeSprings.size() - 1; i >= 0; --i) {
-    if (!activeSprings[i]) {
-      this->removeStrand(static_cast<size_t>(i));
-    }
+  std::vector<bool> isSolubleStrand(static_cast<size_t>(activeSprings.size()));
+  for (size_t i = 0; i < isSolubleStrand.size(); ++i) {
+    isSolubleStrand[i] = !activeSprings[static_cast<Eigen::Index>(i)];
   }
+  this->removeStrands(isSolubleStrand);
   // then, remove the w_sol crosslinks
-  for (long int i =
-         static_cast<long int>(this->simplifiedUniverse.xlinkTypes.size()) - 1;
-       i >= 0;
-       --i) {
-    assert(forceRelaxationNetwork.oldAtomIds(i) == i);
-    if (!activeNodes[i]) {
-      this->removeCrosslink(static_cast<size_t>(i));
-    }
+  std::vector<bool> isSolubleXlink(this->simplifiedUniverse.xlinkTypes.size());
+  for (size_t i = 0; i < isSolubleXlink.size(); ++i) {
+    assert(forceRelaxationNetwork.oldAtomIds(static_cast<Eigen::Index>(i)) ==
+           static_cast<Eigen::Index>(i));
+    isSolubleXlink[i] = !activeNodes[static_cast<Eigen::Index>(i)];
   }
+  this->removeCrosslinks(isSolubleXlink);
 
   // finally, rescale the box if requested
   if (rescale) {
@@ -1222,9 +1269,7 @@ MCUniverseGenerator::getMEHPNetwork(
       this->box,
       this->simplifiedUniverse,
       entanglements,
-      entanglements.strandIdx1.empty()
-        ? pylimer_tools::sim::mehp::EntanglementMode::NONE
-        : entanglementMode,
+      entanglementMode,
       removeDanglingChains,
       includeFreeChains);
   net.defaultBondLength = this->beadDistance;
@@ -1343,7 +1388,6 @@ MCUniverseGenerator::relaxCrosslinks()
   net.assumeBoxLargeEnough = true;
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer(net);
   pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig config;
-  config.algorithm = pylimer_tools::sim::mehp::NLoptAlgorithm::LD_MMA;
   config.maxNrOfSteps = 250000;
   config.xtol = 1e-12;
   config.ftol = 1e-9;
@@ -1828,7 +1872,9 @@ MCUniverseGenerator::resetNeighbourList()
   const double idealCutoff = this->getIdealCutoff();
   if (idealCutoff > 0.) {
     const Eigen::VectorXd newCoordinates = this->getCrosslinkCoordinates();
-    this->xlinkNeighbourList.initialize(newCoordinates, this->box, idealCutoff);
+    // several cells per cutoff, to scan less volume outside the cutoff sphere
+    this->xlinkNeighbourList.initialize(
+      newCoordinates, this->box, idealCutoff, 3.);
   }
 }
 

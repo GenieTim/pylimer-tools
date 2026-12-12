@@ -27,8 +27,10 @@ namespace utils {
                                            const double meanSquaredBeadDistance,
                                            std::mt19937& rng)
   {
-    std::uniform_real_distribution<double> angleDistribution =
-      std::uniform_real_distribution<double>(0, 2 * M_PI);
+    // bond directions uniform on the sphere: the azimuth and the *cosine* of
+    // the polar angle are uniformly distributed
+    std::uniform_real_distribution<double> azimuthDistribution(0, 2 * M_PI);
+    std::uniform_real_distribution<double> cosPolarDistribution(-1., 1.);
     const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
     const bool hasStepSizeVariance = variance > 1e-15;
     std::normal_distribution<double> stepSizeDistribution =
@@ -43,8 +45,9 @@ namespace utils {
     double stepSize = beadDistance;
 
     for (int i = 0; i < chainLen; ++i) {
-      const double alpha = angleDistribution(rng);
-      const double beta = angleDistribution(rng);
+      const double cosAlpha = cosPolarDistribution(rng);
+      const double sinAlpha = std::sqrt(1. - cosAlpha * cosAlpha);
+      const double beta = azimuthDistribution(rng);
 
       // TODO: adjust step size according to mean squared bead distance
       if (hasStepSizeVariance) {
@@ -54,10 +57,9 @@ namespace utils {
       // coordinate system conversion: confirmation e.g. in
       // https://math.stackexchange.com/a/1385150/738831 or
       // https://en.wikipedia.org/wiki/Spherical_coordinate_system
-      const Eigen::Vector3d displacement(
-        stepSize * std::cos(beta) * std::sin(alpha),
-        stepSize * std::sin(beta) * std::sin(alpha),
-        stepSize * std::cos(alpha));
+      const Eigen::Vector3d displacement(stepSize * std::cos(beta) * sinAlpha,
+                                         stepSize * std::sin(beta) * sinAlpha,
+                                         stepSize * cosAlpha);
       coordsMat.col(i) = lastPosition + displacement;
 
 #ifndef NDEBUG
@@ -114,9 +116,6 @@ namespace utils {
     std::mt19937& rng,
     const bool includeEnds = false)
   {
-    std::uniform_real_distribution<double> angleDistribution =
-      std::uniform_real_distribution<double>(0, 2 * M_PI);
-
     Eigen::Vector3d dist = to - from;
     box.handlePBC(dist);
 
@@ -124,7 +123,10 @@ namespace utils {
     Eigen::VectorXd coordinates = doRandomWalkChain(
       chainLen + 2, beadDistance, meanSquaredBeadDistance, rng);
     auto coordsMat = coordinates.reshaped(3, chainLen + 2);
-    coordsMat.colwise() += from;
+    // the walk's first position is already one step away from its origin:
+    // shift it onto `from`, so that the chain has exactly chainLen + 1 bonds
+    const Eigen::Vector3d walkStart = coordsMat.col(0);
+    coordsMat.colwise() += from - walkStart;
 
     assert(coordinates.size() == 3 * (chainLen + 2));
 

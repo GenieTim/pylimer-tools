@@ -500,71 +500,84 @@ the simulation or optimization procedure.)pbdoc")
            "partition updates.")
     .finalize();
 
-  py::native_enum<mehp::NonlinearSolverMethod>(
+  py::native_enum<mehp::NonConvergenceBehaviour>(
     m,
-    "NonlinearSolverMethod",
+    "NonConvergenceBehaviour",
     "enum.Enum",
-    "Optimization algorithm family for general nonlinear MEHP solving.")
-    .value("NLOPT",
-           mehp::NonlinearSolverMethod::NLOPT,
-           "NLopt library optimization algorithms.")
-    .value("NEWTON_CG",
-           mehp::NonlinearSolverMethod::NEWTON_CG,
-           "Matrix-free 3x3 block-Jacobi preconditioned Newton-CG.")
+    "What the NonlinearOptimizationSolver does if it stops without reaching "
+    "mechanical equilibrium.")
+    .value(
+      "THROW", mehp::NonConvergenceBehaviour::THROW, "Raise a RuntimeError.")
+    .value("RETURN",
+           mehp::NonConvergenceBehaviour::RETURN,
+           "Return, reporting the failure in the exit reason.")
     .finalize();
 
-  py::native_enum<mehp::NLoptAlgorithm>(
+  py::native_enum<mehp::NonlinearSolverAlgorithm>(
     m,
-    "NLoptAlgorithm",
+    "NonlinearSolverAlgorithm",
     "enum.Enum",
-    "Supported NLopt optimization algorithms for MEHP force relaxation.")
-    .value("LD_MMA", mehp::NLoptAlgorithm::LD_MMA, "NLopt LD_MMA algorithm.")
-    .value(
-      "LD_LBFGS", mehp::NLoptAlgorithm::LD_LBFGS, "NLopt LD_LBFGS algorithm.")
-    .value(
-      "LD_SLSQP", mehp::NLoptAlgorithm::LD_SLSQP, "NLopt LD_SLSQP algorithm.")
+    "Algorithms for nonlinear MEHP force relaxation.")
+    .value("NEWTON_CG",
+           mehp::NonlinearSolverAlgorithm::NEWTON_CG,
+           "Matrix-free 3x3 block-Jacobi preconditioned Newton-CG.")
+    .value("LD_MMA",
+           mehp::NonlinearSolverAlgorithm::LD_MMA,
+           "NLopt LD_MMA algorithm.")
+    .value("LD_LBFGS",
+           mehp::NonlinearSolverAlgorithm::LD_LBFGS,
+           "NLopt LD_LBFGS algorithm.")
+    .value("LD_SLSQP",
+           mehp::NonlinearSolverAlgorithm::LD_SLSQP,
+           "NLopt LD_SLSQP algorithm.")
     .value("LD_TNEWTON",
-           mehp::NLoptAlgorithm::LD_TNEWTON,
+           mehp::NonlinearSolverAlgorithm::LD_TNEWTON,
            "NLopt LD_TNEWTON algorithm.")
     .value("LD_TNEWTON_RESTART",
-           mehp::NLoptAlgorithm::LD_TNEWTON_RESTART,
+           mehp::NonlinearSolverAlgorithm::LD_TNEWTON_RESTART,
            "NLopt LD_TNEWTON_RESTART algorithm.")
     .value("LD_TNEWTON_PRECOND",
-           mehp::NLoptAlgorithm::LD_TNEWTON_PRECOND,
+           mehp::NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND,
            "NLopt LD_TNEWTON_PRECOND algorithm.")
     .value("LD_TNEWTON_PRECOND_RESTART",
-           mehp::NLoptAlgorithm::LD_TNEWTON_PRECOND_RESTART,
+           mehp::NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND_RESTART,
            "NLopt LD_TNEWTON_PRECOND_RESTART algorithm.")
-    .value("LD_VAR1", mehp::NLoptAlgorithm::LD_VAR1, "NLopt LD_VAR1 algorithm.")
-    .value("LD_VAR2", mehp::NLoptAlgorithm::LD_VAR2, "NLopt LD_VAR2 algorithm.")
-    .value(
-      "LN_SBPLX", mehp::NLoptAlgorithm::LN_SBPLX, "NLopt LN_SBPLX algorithm.")
+    .value("LD_VAR1",
+           mehp::NonlinearSolverAlgorithm::LD_VAR1,
+           "NLopt LD_VAR1 algorithm.")
+    .value("LD_VAR2",
+           mehp::NonlinearSolverAlgorithm::LD_VAR2,
+           "NLopt LD_VAR2 algorithm.")
+    .value("LN_SBPLX",
+           mehp::NonlinearSolverAlgorithm::LN_SBPLX,
+           "NLopt LN_SBPLX algorithm.")
     .value("LN_BOBYQA",
-           mehp::NLoptAlgorithm::LN_BOBYQA,
+           mehp::NonlinearSolverAlgorithm::LN_BOBYQA,
            "NLopt LN_BOBYQA algorithm.")
     .value("LN_NELDERMEAD",
-           mehp::NLoptAlgorithm::LN_NELDERMEAD,
+           mehp::NonlinearSolverAlgorithm::LN_NELDERMEAD,
            "NLopt LN_NELDERMEAD algorithm.")
     .value("LN_COBYLA",
-           mehp::NLoptAlgorithm::LN_COBYLA,
+           mehp::NonlinearSolverAlgorithm::LN_COBYLA,
            "NLopt LN_COBYLA algorithm.")
     .value("LN_NEWUOA",
-           mehp::NLoptAlgorithm::LN_NEWUOA,
+           mehp::NonlinearSolverAlgorithm::LN_NEWUOA,
            "NLopt LN_NEWUOA algorithm.")
     .value("LN_NEWUOA_BOUND",
-           mehp::NLoptAlgorithm::LN_NEWUOA_BOUND,
+           mehp::NonlinearSolverAlgorithm::LN_NEWUOA_BOUND,
            "NLopt LN_NEWUOA_BOUND algorithm.")
     .value("LN_PRAXIS",
-           mehp::NLoptAlgorithm::LN_PRAXIS,
+           mehp::NonlinearSolverAlgorithm::LN_PRAXIS,
            "NLopt LN_PRAXIS algorithm.")
     .value("GN_DIRECT",
-           mehp::NLoptAlgorithm::GN_DIRECT,
+           mehp::NonlinearSolverAlgorithm::GN_DIRECT,
            "NLopt GN_DIRECT algorithm.")
     .value("GN_CRS2_LM",
-           mehp::NLoptAlgorithm::GN_CRS2_LM,
+           mehp::NonlinearSolverAlgorithm::GN_CRS2_LM,
            "NLopt GN_CRS2_LM algorithm.")
-    .value(
-      "GD_STOGO", mehp::NLoptAlgorithm::GD_STOGO, "NLopt GD_STOGO algorithm.")
+    .value("GD_STOGO",
+           mehp::NonlinearSolverAlgorithm::GD_STOGO,
+           "NLopt GD_STOGO algorithm.")
     .finalize();
 
   ////////////////////////////////////////////////////////////////
@@ -651,7 +664,7 @@ the simulation or optimization procedure.)pbdoc")
         :param entanglements: Optional pre-sampled strand-pair entanglements.
         :param entanglement_mode: Entanglement representation mode.
         :param remove_dangling_chains: Omit dangling chains when True.
-        :param include_free_chains: Include free/soluble chains when True.
+        :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
         :param remove_primary_loops: Remove polymer primary loops upon construction.
         :param assume_box_large_enough: Assume box large enough for minimum-image PBC.
         :return: Constructed MEHPNetwork.
@@ -666,7 +679,7 @@ the simulation or optimization procedure.)pbdoc")
                 mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
       py::arg("remove_dangling_chains") = false,
-      py::arg("include_free_chains") = true,
+      py::arg("include_free_chains") = false,
       py::arg("remove_primary_loops") = false,
       py::arg("assume_box_large_enough") = false)
     .def_readwrite("nr_of_links", &mehp::MEHPNetwork::nrOfLinks)
@@ -1056,7 +1069,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
                    "StructureSimplificationMode.NO_SIMPLIFICATION"),
          py::arg("inactive_removal_cutoff") = 1e-6,
-         py::arg("residual_reduction") = 1e-6,
+         py::arg("residual_reduction") = 1e-9,
          py::arg("max_iterations") = 50000,
          py::arg("spring_breaking_length") = -1.0,
          py::arg("in_place_rebuild_threshold") = 0.15,
@@ -1170,40 +1183,45 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     m,
     "MEHPNonlinearSolverConfig",
     "Configuration for general nonlinear optimization MEHP equilibrium solving "
-    "(NLopt or matrix-free Newton-CG).")
-    .def(py::init([](const mehp::NLoptAlgorithm algorithm,
-                     const long int maxNrOfSteps,
-                     const double xtol,
-                     const double ftol,
-                     const mehp::StructureSimplificationMode simplificationMode,
-                     const double inactiveRemovalCutoff,
-                     const double springBreakingLength,
-                     const mehp::SlipMode slipMode,
-                     const mehp::NonlinearSolverMethod method) {
-           return mehp::MEHPNonlinearSolverConfig{ algorithm,
-                                                   maxNrOfSteps,
-                                                   xtol,
-                                                   ftol,
-                                                   simplificationMode,
-                                                   inactiveRemovalCutoff,
-                                                   springBreakingLength,
-                                                   slipMode,
-                                                   method };
-         }),
-         py::arg_v(
-           "algorithm", mehp::NLoptAlgorithm::LD_MMA, "NLoptAlgorithm.LD_MMA"),
-         py::arg("max_nr_of_steps") = 250000,
-         py::arg("xtol") = 1e-12,
-         py::arg("ftol") = 1e-9,
-         py::arg_v("simplification_mode",
-                   mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
-                   "StructureSimplificationMode.NO_SIMPLIFICATION"),
-         py::arg("inactive_removal_cutoff") = 1e-6,
-         py::arg("spring_breaking_length") = -1.0,
-         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
-         py::arg_v("method",
-                   mehp::NonlinearSolverMethod::NLOPT,
-                   "NonlinearSolverMethod.NLOPT"))
+    "(matrix-free Newton-CG, the default, or NLopt).")
+    .def(
+      py::init([](const mehp::NonlinearSolverAlgorithm algorithm,
+                  const long int maxNrOfSteps,
+                  const double xtol,
+                  const double ftol,
+                  const mehp::StructureSimplificationMode simplificationMode,
+                  const double inactiveRemovalCutoff,
+                  const double springBreakingLength,
+                  const mehp::SlipMode slipMode,
+                  const double maxRelativeResidual,
+                  const mehp::NonConvergenceBehaviour nonConvergenceBehaviour) {
+        return mehp::MEHPNonlinearSolverConfig{ algorithm,
+                                                maxNrOfSteps,
+                                                xtol,
+                                                ftol,
+                                                simplificationMode,
+                                                inactiveRemovalCutoff,
+                                                springBreakingLength,
+                                                slipMode,
+                                                maxRelativeResidual,
+                                                nonConvergenceBehaviour };
+      }),
+      py::arg_v("algorithm",
+                mehp::NonlinearSolverAlgorithm::NEWTON_CG,
+                "NonlinearSolverAlgorithm.NEWTON_CG"),
+      py::arg("max_nr_of_steps") = 250000,
+      py::arg("xtol") = 1e-12,
+      py::arg("ftol") = 1e-9,
+      py::arg_v("simplification_mode",
+                mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
+                "StructureSimplificationMode.NO_SIMPLIFICATION"),
+      py::arg("inactive_removal_cutoff") = 1e-6,
+      py::arg("spring_breaking_length") = -1.0,
+      py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
+      py::arg("max_relative_residual") = 1e-3,
+      py::arg_v("non_convergence_behaviour",
+                mehp::NonConvergenceBehaviour::THROW,
+                "NonConvergenceBehaviour.THROW"))
     .def_readwrite("algorithm", &mehp::MEHPNonlinearSolverConfig::algorithm)
     .def_readwrite("max_nr_of_steps",
                    &mehp::MEHPNonlinearSolverConfig::maxNrOfSteps)
@@ -1216,7 +1234,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_readwrite("spring_breaking_length",
                    &mehp::MEHPNonlinearSolverConfig::springBreakingLength)
     .def_readwrite("slip_mode", &mehp::MEHPNonlinearSolverConfig::slipMode)
-    .def_readwrite("method", &mehp::MEHPNonlinearSolverConfig::method);
+    .def_readwrite("max_relative_residual",
+                   &mehp::MEHPNonlinearSolverConfig::maxRelativeResidual)
+    .def_readwrite("non_convergence_behaviour",
+                   &mehp::MEHPNonlinearSolverConfig::nonConvergenceBehaviour);
 
   py::class_<mehp::MEHPSolveResult, py::smart_holder>(
     m,
@@ -1289,7 +1310,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
              py::smart_holder>(m,
                                "NonlinearOptimizationSolver",
                                "General nonlinear energy minimization solver "
-                               "for MEHP networks using NLopt.")
+                               "for MEHP networks using Newton-CG or NLopt.")
     .def(py::init<const mehp::MEHPNonlinearSolverConfig&>(),
          py::arg_v("config",
                    mehp::MEHPNonlinearSolverConfig{},
@@ -1375,7 +1396,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("force_evaluator") = nullptr,
       py::arg("is_2d") = false,
       py::arg("remove_dangling_chains") = false,
-      py::arg("include_free_chains") = true,
+      py::arg("include_free_chains") = false,
       py::arg("remove_primary_loops") = false,
       py::arg("assume_box_large_enough") = false)
     .def_static("construct_with_random_entanglements",

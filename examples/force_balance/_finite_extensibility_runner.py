@@ -49,8 +49,9 @@ from pylimer_tools_cpp import (  # noqa: E402
     MEHPLinearSolverConfig,
     MEHPNetwork,
     MEHPNonlinearSolverConfig,
+    NonConvergenceBehaviour,
     MEHPSimulator,
-    NLoptAlgorithm,
+    NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     SlipMode,
 )
@@ -86,11 +87,13 @@ class SolverPreset(Enum):
     MMA_LOOSE = "mma_loose"
 
 
-SOLVER_PRESET_SPECS: Dict[SolverPreset, Tuple[NLoptAlgorithm, float, float, int]] = {
-    SolverPreset.LBFGS_TIGHT: (NLoptAlgorithm.LD_LBFGS, 1e-12, 1e-9, 20000),
-    SolverPreset.LBFGS_LOOSE: (NLoptAlgorithm.LD_LBFGS, 1e-5, 1e-4, 200),
-    SolverPreset.MMA_TIGHT: (NLoptAlgorithm.LD_MMA, 1e-12, 1e-9, 20000),
-    SolverPreset.MMA_LOOSE: (NLoptAlgorithm.LD_MMA, 1e-5, 1e-4, 200),
+SOLVER_PRESET_SPECS: Dict[
+    SolverPreset, Tuple[NonlinearSolverAlgorithm, float, float, int]
+] = {
+    SolverPreset.LBFGS_TIGHT: (NonlinearSolverAlgorithm.LD_LBFGS, 1e-12, 1e-9, 20000),
+    SolverPreset.LBFGS_LOOSE: (NonlinearSolverAlgorithm.LD_LBFGS, 1e-5, 1e-4, 200),
+    SolverPreset.MMA_TIGHT: (NonlinearSolverAlgorithm.LD_MMA, 1e-12, 1e-9, 20000),
+    SolverPreset.MMA_LOOSE: (NonlinearSolverAlgorithm.LD_MMA, 1e-5, 1e-4, 200),
 }
 
 
@@ -384,6 +387,8 @@ def _make_nonlinear_config(preset: SolverPreset) -> MEHPNonlinearSolverConfig:
     cfg.ftol = ftol
     cfg.max_nr_of_steps = max_steps
     cfg.slip_mode = SlipMode.FIXED
+    # the presets are compared including those which do not converge
+    cfg.non_convergence_behaviour = NonConvergenceBehaviour.RETURN
     return cfg
 
 

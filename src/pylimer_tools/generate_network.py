@@ -28,7 +28,6 @@ from pylimer_tools_cpp import (
     MEHPLinearSolverConfig,
     MEHPNonlinearSolverConfig,
     MEHPSimulator,
-    NLoptAlgorithm,
     SLESolver,
     SlipMode,
     Universe,
@@ -220,7 +219,6 @@ def _run_mehp_force_balance(
         sim = create_simulator()
         sim.set_force_evaluator(HookeanForceEvaluator(1.0))
         nonlinear_config: MEHPNonlinearSolverConfig = MEHPNonlinearSolverConfig()
-        nonlinear_config.algorithm = NLoptAlgorithm.LD_MMA
         nonlinear_config.slip_mode = SlipMode.FIXED
         sim.run(nonlinear_config)
     return sim

@@ -2429,7 +2429,7 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
             << pu::duration_to_string(duration_fb2) << " " << std::endl;
 
   pcm::MEHPNonlinearSolverConfig nlCfg;
-  nlCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+  nlCfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_MMA;
   nlCfg.maxNrOfSteps = 50000;
   nlCfg.xtol = 1e-17;
   nlCfg.ftol = 1e-17;
@@ -4296,6 +4296,7 @@ TEST_CASE("MEHPForceBalance2 Cereal Serialization (1A.10)",
         std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.7, 0.9));
     pcm::MEHPNonlinearSolverConfig nlCfg;
     nlCfg.maxNrOfSteps = 200;
+    nlCfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     fb.run(nlCfg);
 
     std::string serialized = fb.serializeToString();
@@ -4528,7 +4529,7 @@ TEST_CASE("MEHPSimulator cross-solver parity on phantom and fixed-entanglement "
       pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
 
     pcm::MEHPNonlinearSolverConfig nlCfg;
-    nlCfg.algorithm = pcm::NLoptAlgorithm::LD_LBFGS;
+    nlCfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_LBFGS;
     nlCfg.maxNrOfSteps = 50000;
     nlCfg.xtol = 1e-14;
     nlCfg.ftol = 1e-14;
@@ -4653,7 +4654,7 @@ TEST_CASE("MEHPForceEvaluator stiffness and NonGaussian fixed-entanglement "
     const double initialResidual = sim.getResidualNorm();
 
     pcm::MEHPNonlinearSolverConfig nlCfg;
-    nlCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+    nlCfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_MMA;
     nlCfg.maxNrOfSteps = 20000;
     nlCfg.xtol = 1e-10;
     nlCfg.ftol = 1e-10;
@@ -5847,8 +5848,7 @@ TEST_CASE("NonlinearOptimizationSolver NEWTON_CG matches NLopt on FJC and "
 
   pcm::MEHPSimulator simNlopt(baseNet, fjcEval, is2DMode);
   pcm::MEHPNonlinearSolverConfig nloptCfg;
-  nloptCfg.method = pcm::NonlinearSolverMethod::NLOPT;
-  nloptCfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+  nloptCfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_MMA;
   nloptCfg.maxNrOfSteps = 50000;
   nloptCfg.xtol = 1e-12;
   nloptCfg.ftol = 1e-12;
@@ -5857,7 +5857,7 @@ TEST_CASE("NonlinearOptimizationSolver NEWTON_CG matches NLopt on FJC and "
 
   pcm::MEHPSimulator simNewton(baseNet, fjcEval, is2DMode);
   pcm::MEHPNonlinearSolverConfig newtonCfg;
-  newtonCfg.method = pcm::NonlinearSolverMethod::NEWTON_CG;
+  newtonCfg.algorithm = pcm::NonlinearSolverAlgorithm::NEWTON_CG;
   newtonCfg.maxNrOfSteps = 50000;
   newtonCfg.xtol = 1e-10;
   newtonCfg.ftol = 1e-12;

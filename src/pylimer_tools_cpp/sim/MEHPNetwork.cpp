@@ -412,6 +412,7 @@ namespace {
     size_t nCrosslinks = 0;
     size_t nDanglingEnds = 0;
     size_t nFreeEnds = 0;
+    size_t nrOfOmittedAtoms = 0;
     std::vector<size_t> includedStrandIndices;
     std::vector<size_t> danglingEndPartners;
     std::vector<int> danglingEndTypes;
@@ -425,6 +426,32 @@ namespace {
       return cu.strandBeadType[rawStrandIdx];
     }
     return 1;
+  }
+
+  /**
+   * @brief Remove the free chains of a network without entanglements, where
+   * they carry no stress. Their atoms remain accounted for in
+   * `nrOfOmittedAtoms`.
+   */
+  void removeFreeChains(MEHPNetwork& net, const int crossLinkerType)
+  {
+    const auto isFreeEnd = [&](const size_t linkIdx) {
+      return net.strandIndicesOfLink[linkIdx].size() == 1 &&
+             net.oldAtomTypes[static_cast<Eigen::Index>(linkIdx)] !=
+               crossLinkerType;
+    };
+    std::vector<size_t> springsToRemove;
+    for (size_t s = 0; s < net.nrOfStrands; ++s) {
+      const size_t endA = net.linkIndicesOfStrand[s].front();
+      const size_t endB = net.linkIndicesOfStrand[s].back();
+      if (endA != endB && isFreeEnd(endA) && isFreeEnd(endB)) {
+        pylimer_tools::utils::append(springsToRemove,
+                                     net.springIndicesOfStrand[s]);
+        net.nrOfOmittedAtoms += static_cast<size_t>(std::llround(
+          net.strandContourLength[static_cast<Eigen::Index>(s)] + 1.0));
+      }
+    }
+    net.removeSprings(springsToRemove, true, nullptr);
   }
 
   StrandEndpointSummary collectIncludedStrands(const CrosslinkerUniverse& cu,
@@ -468,7 +495,10 @@ namespace {
           summary.nDanglingEnds += 1;
         }
       } else {
-        if (includeFreeChains) {
+        if (!includeFreeChains) {
+          summary.nrOfOmittedAtoms +=
+            static_cast<size_t>(std::max(0, cu.beadsInStrand[s]));
+        } else {
           summary.includedStrandIndices.push_back(s);
           const int bType = getStrandBeadType(cu, s);
           summary.freeEndTypes.push_back(bType);
@@ -1364,6 +1394,9 @@ MEHPNetwork::fromUniverse(
   }
   net.recomputeMeanContourLengths();
   net.extractUniverseMetadata(universe);
+  if (entanglementMode == EntanglementMode::NONE) {
+    removeFreeChains(net, crossLinkerType);
+  }
 
   if (removePrimaryLoops) {
     removePrimaryLoopStrandsInternal(net);
@@ -1435,8 +1468,12 @@ MEHPNetwork::fromCrosslinkerUniverse(
 
   const size_t nRawStrands = cu.strandFrom.size();
   const bool includeDanglingChains = !removeDanglingChains;
-  const StrandEndpointSummary summary =
-    collectIncludedStrands(cu, includeDanglingChains, includeFreeChains);
+  // free chains may only be left out if they cannot be entangled
+  const StrandEndpointSummary summary = collectIncludedStrands(
+    cu,
+    includeDanglingChains,
+    includeFreeChains || entanglementMode != EntanglementMode::NONE);
+  net.nrOfOmittedAtoms = summary.nrOfOmittedAtoms;
 
   const size_t nCrosslinks = summary.nCrosslinks;
   const size_t nDanglingEnds = summary.nDanglingEnds;
@@ -1927,7 +1964,7 @@ MEHPNetwork::extractSelfMetadata()
 double
 MEHPNetwork::inferNrOfAtomsFromNetwork() const
 {
-  double nAtoms = static_cast<double>(this->nrOfNodes);
+  double nAtoms = static_cast<double>(this->nrOfNodes + this->nrOfOmittedAtoms);
   for (size_t s = 0; s < this->nrOfStrands; ++s) {
     if (!this->isEntanglementStrand(s)) {
       nAtoms += this->strandContourLength[static_cast<Eigen::Index>(s)] - 1.0;

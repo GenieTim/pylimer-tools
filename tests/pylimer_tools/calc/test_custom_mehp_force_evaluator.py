@@ -12,7 +12,7 @@ from pylimer_tools_cpp import (
     MEHPNetwork,
     MEHPNonlinearSolverConfig,
     MEHPSimulator,
-    NLoptAlgorithm,
+    NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     NonlinearOptimizationSolver,
     inverse_langevin,
@@ -169,7 +169,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         sim = MEHPSimulator(net, custom_evaluator, False)
 
         config = MEHPNonlinearSolverConfig()
-        config.algorithm = NLoptAlgorithm.LD_LBFGS
+        config.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
         config.max_nr_of_steps = 1000
         config.xtol = 1e-12
         config.ftol = 1e-9
@@ -188,7 +188,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         """Test that stateless custom evaluator matches HookeanForceEvaluator."""
         kappa = 1.0
         config = MEHPNonlinearSolverConfig()
-        config.algorithm = NLoptAlgorithm.LD_LBFGS
+        config.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
         config.max_nr_of_steps = 5000
         config.xtol = 1e-12
         config.ftol = 1e-12
@@ -255,7 +255,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         vec_eval.vectorized_call_count = 0
         sim_vec = MEHPSimulator(deformed_net, vec_eval, False)
         config = MEHPNonlinearSolverConfig()
-        config.algorithm = NLoptAlgorithm.LD_LBFGS
+        config.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
         config.max_nr_of_steps = 5000
         config.xtol = 1e-12
         config.ftol = 1e-12
@@ -391,8 +391,9 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
             )
 
         net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        # Newton-CG, as LBFGS steps into the overstretched regime here
         cfg = MEHPNonlinearSolverConfig()
-        cfg.algorithm = NLoptAlgorithm.LD_LBFGS
+        cfg.algorithm = NonlinearSolverAlgorithm.NEWTON_CG
         cfg.xtol = 1e-12
         cfg.ftol = 1e-12
 

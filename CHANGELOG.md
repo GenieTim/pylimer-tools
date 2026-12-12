@@ -2,9 +2,30 @@
 
 ## [main]
 
+### Random Walk, Cross-Linker Sampling & Solver Tolerance Fixes
+- **Correctness** (changes generated structures and results, also for the same seed):
+  - Random walks drew the polar angle instead of its cosine uniformly, so bonds were stretched along z (z had half of $\langle b^2 \rangle$, x and y a quarter each). Direction-dependent results of generated networks (e.g. entangled $G$ per direction) were affected.
+  - The first bond of a chain between two cross-linkers consisted of two steps.
+  - `MCUniverseGenerator` did not pick cross-linker sites uniformly, producing too many fully (and too few partially) reacted cross-linkers, and could skip the last link at full conversion.
+- **Breaking Changes**:
+  - The default `residual_reduction` of `MEHPLinearSolverConfig` is `1e-9` (previously `1e-6`): solver noise decided which strands counted as inactive, yielding too many active strands.
+- **Performance**:
+  - Removing the soluble fraction takes linear instead of quadratic time.
+  - The partner search of `MCUniverseGenerator` uses a finer neighbour grid.
+
 ### Faster Sliding `ALTERNATING_AMG` Slip-Link Relaxation
 - Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep.
 - With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) now solves each linear system only to a thousandth of the current force residual instead of to full precision. Converged results change slightly; at ~1e5 links, the energy differed by less than $10^{-5}$ (relative) and the run was about twice as fast.
+
+### Equilibrium Checks, Free Chains & Chunk Size
+- **Breaking Changes**:
+  - `NonlinearOptimizationSolver` raises a `RuntimeError` if the result is not in mechanical equilibrium, whatever made the optimizer stop (step limit included). Set the new `non_convergence_behaviour` to `NonConvergenceBehaviour.RETURN` for the previous behaviour; `max_relative_residual` sets the criterion. Before, e.g. `LD_MMA` could stop far from equilibrium and give wrong soluble fractions.
+  - `NLoptAlgorithm` is renamed to `NonlinearSolverAlgorithm` and gains `NEWTON_CG`, the new default of `MEHPNonlinearSolverConfig.algorithm` (previously `LD_MMA`). `MEHPNonlinearSolverConfig.method` and `NonlinearSolverMethod` are removed.
+  - With `EntanglementMode.NONE`, free chains are no longer part of `MEHPNetwork`, as they carry no stress (with the other modes they are kept, since slip-links may be added to them). Their atoms still count towards weight fractions, but strand, spring and link counts are lower and the default `get_gamma_factor` average is over fewer strands. `include_free_chains` now defaults to `False`.
+- **Changes**:
+  - NLopt algorithms are restarted if they stop before reaching equilibrium.
+  - `MEHPSimulator.run()` without a configuration uses `NEWTON_CG` for nonlinear force evaluators (previously `LD_MMA`), as does the fallback of `pylimer-generate-network`.
+  - The default `chunk_size` of `ResistanceDistanceAnalysis` is 8 (previously 128), which is faster.
 
 ### Sliding Slip-Links: Contour Equilibration
 - **Correctness**:

@@ -526,6 +526,20 @@ public:
   void removeCrosslink(size_t crosslinkIdx);
 
   /**
+   * @brief Remove several strands at once, in linear time
+   *
+   * @param toRemove one flag per strand
+   */
+  void removeStrands(const std::vector<bool>& toRemove);
+
+  /**
+   * @brief Remove several (unconnected) crosslinks at once, in linear time
+   *
+   * @param toRemove one flag per crosslink
+   */
+  void removeCrosslinks(const std::vector<bool>& toRemove);
+
+  /**
    * @brief Remove soluble parts from the current state
    *
    * @param rescale whether to rescale the box and coordinates, keeping the
@@ -592,7 +606,8 @@ public:
    * @param entanglements Optional pre-sampled strand-pair entanglements
    * @param entanglementMode Entanglement representation mode
    * @param removeDanglingChains Omit dangling chains when true
-   * @param includeFreeChains Include free/soluble chains when true
+   * @param includeFreeChains Include free chains also with
+   * EntanglementMode::NONE
    * @return pylimer_tools::sim::mehp::MEHPNetwork
    */
   [[nodiscard]] pylimer_tools::sim::mehp::MEHPNetwork getMEHPNetwork(
@@ -601,7 +616,7 @@ public:
     pylimer_tools::sim::mehp::EntanglementMode entanglementMode =
       pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
     bool removeDanglingChains = false,
-    bool includeFreeChains = true) const;
+    bool includeFreeChains = false) const;
 
   /**
    * @brief Construct a unified @ref pylimer_tools::sim::mehp::MEHPSimulator
@@ -615,7 +630,8 @@ public:
    * @param is2D Treat system as 2D when true
    * @param crossLinkerType Atom type identifying crosslinkers
    * @param removeDanglingChains Omit dangling chains when true
-   * @param includeFreeChains Include free/soluble chains when true
+   * @param includeFreeChains Include free chains also with
+   * EntanglementMode::NONE
    * @return pylimer_tools::sim::mehp::MEHPSimulator
    */
   [[nodiscard]] pylimer_tools::sim::mehp::MEHPSimulator getMEHPSimulator(
@@ -628,7 +644,7 @@ public:
     bool is2D = false,
     int crossLinkerType = 2,
     bool removeDanglingChains = false,
-    bool includeFreeChains = true) const;
+    bool includeFreeChains = false) const;
 
   /**
    * @brief Sample random entanglements from the simplified universe and

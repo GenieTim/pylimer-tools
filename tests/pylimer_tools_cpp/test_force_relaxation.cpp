@@ -249,7 +249,7 @@ TEST_CASE("MEHP Force Relaxation does not collapse",
   const pcm::MEHPNonlinearSolverConfig nlConfig;
   REQUIRE_NOTHROW(forceRelaxer.run(nlConfig));
   REQUIRE(forceRelaxer.getNrOfIterations() > 0);
-  CHECK(forceRelaxer.getExitReason() == pcm::ExitReason::F_TOLERANCE);
+  CHECK(forceRelaxer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
   CHECK(forceRelaxer.getNrOfActiveSprings() == forceRelaxer.getNrOfSprings());
 
   // compare to what we expect
@@ -406,8 +406,9 @@ TEST_CASE("MEHP Force Relaxation2 runs",
     REQUIRE(forceRelaxer.getNetwork().vol ==
             Catch::Approx(universe.getVolume()));
     pcm::MEHPNonlinearSolverConfig shortConfig;
-    shortConfig.algorithm = pcm::NLoptAlgorithm::LD_LBFGS;
+    shortConfig.algorithm = pcm::NonlinearSolverAlgorithm::LD_LBFGS;
     shortConfig.maxNrOfSteps = 5;
+    shortConfig.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     forceRelaxer.run(shortConfig);
     REQUIRE(forceRelaxer.getNrOfNodes() != universe.getNrOfAtoms());
     REQUIRE(forceRelaxer.getNrOfIterations() <= 5);
@@ -426,7 +427,7 @@ TEST_CASE("MEHP Force Relaxation2 runs",
                          false,
                          false);
     pcm::MEHPNonlinearSolverConfig fullConfig;
-    fullConfig.algorithm = pcm::NLoptAlgorithm::LD_LBFGS;
+    fullConfig.algorithm = pcm::NonlinearSolverAlgorithm::LD_LBFGS;
     fullConfig.maxNrOfSteps = 10000;
     fullConfig.xtol = 1e-5;
     fullConfig.ftol = 1e-18;
@@ -473,10 +474,9 @@ TEST_CASE("MEHP Force Relaxation2 runs",
                          true,
                          false,
                          false);
-    // free chains are kept as springs, but none of them stays active
-    CHECK(forceRelaxer.getNrOfSprings() == 100);
+    // without entanglements, free chains are left out
+    CHECK(forceRelaxer.getNrOfSprings() == 0);
     forceRelaxer.run(pcm::MEHPNonlinearSolverConfig{});
-    CHECK(forceRelaxer.getNrOfActiveSprings() == 0);
     CHECK(forceRelaxer.getSolubleWeightFraction() == 1.);
   }
 }
@@ -643,19 +643,13 @@ TEST_CASE("MEHP Force Relaxation returns the crosslinker universe",
                          true,
                          false,
                          false);
-    CHECK(forceRelaxer.getNrOfNodes() == 83 * 2);
-    CHECK(forceRelaxer.getNrOfSprings() == 83);
-    forceRelaxer.run();
-    CHECK(forceRelaxer.getNrOfActiveSprings() == 0);
-    CHECK(forceRelaxer.getResidualNorm() < 1e-9);
-    CHECK(forceRelaxer.getEnergy() < 1e-9);
-
-    const Eigen::Matrix3d stressTensor = forceRelaxer.getStressTensor();
-    CHECK(stressTensor.isZero(1e-9));
-
-    const size_t nRemoved = forceRelaxer.removeInactiveLinks();
-    CHECK(nRemoved == 83 * 2);
+    // without entanglements, free chains carry no stress and are left out
+    CHECK(forceRelaxer.getNrOfNodes() == 0);
     CHECK(forceRelaxer.getNrOfSprings() == 0);
+    CHECK(forceRelaxer.getSolubleWeightFraction() == Catch::Approx(1.0));
+    // the empty network must still be usable
+    forceRelaxer.run();
+    CHECK(forceRelaxer.getStressTensor().isZero(1e-9));
     const pe::Universe crossLinkUniverse = forceRelaxer.getCrosslinkerVerse();
     CHECK(crossLinkUniverse.getNrOfAtoms() == 0);
     CHECK(crossLinkUniverse.getNrOfBonds() == 0);

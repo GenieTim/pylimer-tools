@@ -7,19 +7,20 @@
 namespace pylimer_tools::sim::mehp {
 
 /**
- * @brief Convert an @ref NLoptAlgorithm enumerator to its @c nlopt::algorithm
- * equivalent.
+ * @brief Convert an @ref NonlinearSolverAlgorithm enumerator to its @c
+ * nlopt::algorithm equivalent.
  *
  * @param alg Strongly-typed NLopt algorithm enumerator.
  * @return nlopt::algorithm Matching NLopt backend algorithm constant.
- * @throws std::invalid_argument if @p alg is not a supported enumerator.
+ * @throws std::invalid_argument if @p alg is not an NLopt
+ * algorithm (such as `NEWTON_CG`).
  */
 [[nodiscard]] nlopt::algorithm
-nloptAlgorithmToNlopt(NLoptAlgorithm alg);
+nloptAlgorithmToNlopt(NonlinearSolverAlgorithm alg);
 
 /**
  * @brief General nonlinear energy minimization solver for MEHP networks using
- * NLopt.
+ * matrix-free Newton-CG (default) or NLopt.
  *
  * Supports fixed entanglement links (`SlipMode::FIXED`) with any
  * @ref EntanglementMode (`NONE`, `MERGED_LINKS`, `SPRING`), arbitrary linear or
@@ -36,7 +37,7 @@ public:
    * @brief Construct a nonlinear optimization MEHP solver with the given
    * configuration.
    *
-   * @param config NLopt algorithm, tolerances, step limit, and simplification
+   * @param config Method, tolerances, step limit, and simplification
    *        configuration.
    */
   explicit NonlinearOptimizationSolver(
@@ -57,7 +58,7 @@ public:
   void setConfig(const MEHPNonlinearSolverConfig& newConfig);
 
   /**
-   * @brief Solve for static energy minimum on an @ref MEHPNetwork using NLopt.
+   * @brief Solve for static energy minimum on an @ref MEHPNetwork.
    *
    * @param net Canonical polymer network (modified in-place if strand breaking
    *        or topology simplification is enabled).

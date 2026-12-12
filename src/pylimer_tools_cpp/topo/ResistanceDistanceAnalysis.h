@@ -20,6 +20,9 @@ namespace pylimer_tools::topo {
 class ResistanceDistanceAnalysis
 {
 public:
+  /// number of right-hand sides solved at once; small values are the fastest
+  static constexpr size_t DEFAULT_CHUNK_SIZE = 8;
+
   /**
    * @brief Construct from edge lists (springFrom, springTo), optional edge
    * weights, and optional number of nodes.
@@ -100,21 +103,22 @@ public:
    *        L [v_1, ..., v_c] = [b_1, ..., b_c].
    *
    * @param pairs Vector of (i, j) node index pairs
-   * @param chunkSize Number of columns to solve per chunk (defaults to 128)
+   * @param chunkSize Number of columns to solve per chunk
    * @return Vector of effective resistances for each query pair
    */
   Eigen::VectorXd computeEffectiveResistanceBatched(
     const std::vector<std::pair<size_t, size_t>>& pairs,
-    size_t chunkSize = 128) const;
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Solve L_pinned * X = I in multi-column chunks, returning the N x N
    * solution matrix X.
    *
-   * @param chunkSize Number of columns to solve per chunk (defaults to 128)
+   * @param chunkSize Number of columns to solve per chunk
    * @return Dense N x N solution matrix X
    */
-  Eigen::MatrixXd solveIdentityChunked(size_t chunkSize = 128) const;
+  Eigen::MatrixXd solveIdentityChunked(
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute all-pairs effective resistance matrix R of size N x N.
@@ -126,7 +130,7 @@ public:
    * @return Symmetric N x N matrix of effective resistances
    */
   Eigen::MatrixXd computeAllPairsEffectiveResistance(
-    size_t chunkSize = 128) const;
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute total Kirchhoff index K(G) = sum_{i < j} R_ij.
@@ -134,9 +138,9 @@ public:
    * For connected graphs, K(G) = N * Tr(L^+) = N * sum_{k=2}^N (1 / lambda_k).
    * Returns infinity if the graph is disconnected.
    *
-   * @param chunkSize Number of columns per solve chunk (defaults to 128)
+   * @param chunkSize Number of columns per solve chunk
    */
-  double computeKirchhoffIndex(size_t chunkSize = 128) const;
+  double computeKirchhoffIndex(size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute Kirchhoff index from Laplacian non-zero eigenvalues for
@@ -153,7 +157,7 @@ public:
    * @param chunkSize Number of columns per solve chunk
    */
   Eigen::MatrixXd computeMoorePenrosePseudoInverse(
-    size_t chunkSize = 128) const;
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute random-walk commute time between node i and node j:
@@ -164,26 +168,29 @@ public:
   /**
    * @brief Compute all-pairs commute time matrix: C = 2 * M * R.
    *
-   * @param chunkSize Number of columns per solve chunk (defaults to 128)
+   * @param chunkSize Number of columns per solve chunk
    */
-  Eigen::MatrixXd computeAllPairsCommuteTime(size_t chunkSize = 128) const;
+  Eigen::MatrixXd computeAllPairsCommuteTime(
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute total effective resistance from each node to all other
    * nodes: S_i = sum_{j} R_ij.
    *
-   * @param chunkSize Number of columns per solve chunk (defaults to 128)
+   * @param chunkSize Number of columns per solve chunk
    */
-  Eigen::VectorXd computeTotalResistancePerNode(size_t chunkSize = 128) const;
+  Eigen::VectorXd computeTotalResistancePerNode(
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
   /**
    * @brief Compute resistance centrality for each node: (N - 1) / sum_{j != i}
    * R_ij. Higher values indicate nodes closer to all other nodes in resistance
    * distance.
    *
-   * @param chunkSize Number of columns per solve chunk (defaults to 128)
+   * @param chunkSize Number of columns per solve chunk
    */
-  Eigen::VectorXd computeResistanceCentrality(size_t chunkSize = 128) const;
+  Eigen::VectorXd computeResistanceCentrality(
+    size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
 private:
   size_t numNodes_{ 0 };

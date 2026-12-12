@@ -53,7 +53,7 @@ from pylimer_tools_cpp import (  # noqa: E402
     MEHPNonlinearSolverConfig,
     MEHPSimulator,
     MEHPSlipLinkSolverConfig,
-    NLoptAlgorithm,
+    NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     ShearPlane,
     SlipMode,
@@ -126,7 +126,7 @@ def _build_pdms_kuhn_universe(
 
 def _make_nl_config() -> MEHPNonlinearSolverConfig:
     cfg = MEHPNonlinearSolverConfig()
-    cfg.algorithm = NLoptAlgorithm.LD_LBFGS
+    cfg.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
     cfg.xtol = 1e-12
     cfg.ftol = 1e-10
     cfg.max_nr_of_steps = 20000

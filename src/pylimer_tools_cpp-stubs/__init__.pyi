@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NLoptAlgorithm', 'NoMaxDistanceProvider', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverMethod', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -2498,18 +2498,18 @@ class MCUniverseGenerator:
         
                   :return: The currently configured mean squared distance between beads
         """
-    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = True) -> MEHPNetwork:
+    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPNetwork:
         """
                  Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
         
                  :param entanglements: Optional pre-sampled strand-pair entanglements.
                  :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
                  :param remove_dangling_chains: Omit dangling chains when True (default: False).
-                 :param include_free_chains: Include free/soluble chains when True (default: True).
+                 :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
                  :return: Configured MEHPNetwork instance.
         """
     @typing.overload
-    def get_mehp_simulator(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = True) -> MEHPSimulator:
+    def get_mehp_simulator(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPSimulator:
         """
               Construct a unified MEHPSimulator from the current simplified universe and optional pre-sampled entanglements,
               bypassing the creation of a Universe.
@@ -2520,7 +2520,7 @@ class MCUniverseGenerator:
               :param is_2d: Treat system as 2D when True (default: False).
               :param crosslinker_type: Atom type identifying crosslinkers (default: 2).
               :param remove_dangling_chains: Omit dangling chains when True (default: False).
-              :param include_free_chains: Include free/soluble chains when True (default: True).
+              :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
               :return: Configured MEHPSimulator instance.
         """
     @typing.overload
@@ -2792,7 +2792,7 @@ class MEHPLinearSolverConfig:
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
     solver: SLESolver
-    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-06, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000) -> None:
+    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-09, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000) -> None:
         ...
     @property
     def auto_amg_min_nr_of_links(self) -> int:
@@ -2854,7 +2854,7 @@ class MEHPNetwork:
     assume_box_large_enough: bool
     assume_complete: bool
     @staticmethod
-    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = True, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
+    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
         """
                 Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
         
@@ -2863,7 +2863,7 @@ class MEHPNetwork:
                 :param entanglements: Optional pre-sampled strand-pair entanglements.
                 :param entanglement_mode: Entanglement representation mode.
                 :param remove_dangling_chains: Omit dangling chains when True.
-                :param include_free_chains: Include free/soluble chains when True.
+                :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
                 :param remove_primary_loops: Remove polymer primary loops upon construction.
                 :param assume_box_large_enough: Assume box large enough for minimum-image PBC.
                 :return: Constructed MEHPNetwork.
@@ -3147,13 +3147,13 @@ class MEHPNetwork:
         ...
 class MEHPNonlinearSolverConfig:
     """
-    Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).
+    Configuration for general nonlinear optimization MEHP equilibrium solving (matrix-free Newton-CG, the default, or NLopt).
     """
-    algorithm: NLoptAlgorithm
-    method: NonlinearSolverMethod
+    algorithm: NonlinearSolverAlgorithm
+    non_convergence_behaviour: NonConvergenceBehaviour
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, algorithm: NLoptAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ..., method: NonlinearSolverMethod = ...) -> None:
+    def __init__(self, algorithm: NonlinearSolverAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ..., max_relative_residual: typing.SupportsFloat | typing.SupportsIndex = 0.001, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
         ...
     @property
     def ftol(self) -> float:
@@ -3172,6 +3172,12 @@ class MEHPNonlinearSolverConfig:
         ...
     @max_nr_of_steps.setter
     def max_nr_of_steps(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
+        ...
+    @property
+    def max_relative_residual(self) -> float:
+        ...
+    @max_relative_residual.setter
+    def max_relative_residual(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None:
         ...
     @property
     def spring_breaking_length(self) -> float:
@@ -3225,7 +3231,7 @@ class MEHPSimulator:
         Instantiate MEHPSimulator from an atomistic Universe.
         """
     @typing.overload
-    def __init__(self, box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = True, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
+    def __init__(self, box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
         """
         Instantiate MEHPSimulator from a Box and a CrosslinkerUniverse.
         """
@@ -4103,29 +4109,6 @@ class MoleculeType(enum.Enum):
     NETWORK_STRAND: typing.ClassVar[MoleculeType]  # value = <MoleculeType.NETWORK_STRAND: 1>
     PRIMARY_LOOP: typing.ClassVar[MoleculeType]  # value = <MoleculeType.PRIMARY_LOOP: 2>
     UNDEFINED: typing.ClassVar[MoleculeType]  # value = <MoleculeType.UNDEFINED: 0>
-class NLoptAlgorithm(enum.Enum):
-    """
-    Supported NLopt optimization algorithms for MEHP force relaxation.
-    """
-    GD_STOGO: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.GD_STOGO: 18>
-    GN_CRS2_LM: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.GN_CRS2_LM: 17>
-    GN_DIRECT: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.GN_DIRECT: 16>
-    LD_LBFGS: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_LBFGS: 1>
-    LD_MMA: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_MMA: 0>
-    LD_SLSQP: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_SLSQP: 2>
-    LD_TNEWTON: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_TNEWTON: 3>
-    LD_TNEWTON_PRECOND: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_TNEWTON_PRECOND: 5>
-    LD_TNEWTON_PRECOND_RESTART: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_TNEWTON_PRECOND_RESTART: 6>
-    LD_TNEWTON_RESTART: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_TNEWTON_RESTART: 4>
-    LD_VAR1: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_VAR1: 7>
-    LD_VAR2: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LD_VAR2: 8>
-    LN_BOBYQA: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_BOBYQA: 10>
-    LN_COBYLA: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_COBYLA: 12>
-    LN_NELDERMEAD: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_NELDERMEAD: 11>
-    LN_NEWUOA: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_NEWUOA: 13>
-    LN_NEWUOA_BOUND: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_NEWUOA_BOUND: 14>
-    LN_PRAXIS: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_PRAXIS: 15>
-    LN_SBPLX: typing.ClassVar[NLoptAlgorithm]  # value = <NLoptAlgorithm.LN_SBPLX: 9>
 class NoMaxDistanceProvider(MaxDistanceProvider):
     """
     
@@ -4147,6 +4130,12 @@ class NoMaxDistanceProvider(MaxDistanceProvider):
                  :param N: Number of segments (ignored).
                  :return: Always returns -1 to disable maximum distance checks.
         """
+class NonConvergenceBehaviour(enum.Enum):
+    """
+    What the NonlinearOptimizationSolver does if it stops without reaching mechanical equilibrium.
+    """
+    RETURN: typing.ClassVar[NonConvergenceBehaviour]  # value = <NonConvergenceBehaviour.RETURN: 1>
+    THROW: typing.ClassVar[NonConvergenceBehaviour]  # value = <NonConvergenceBehaviour.THROW: 0>
 class NonGaussianSpringForceEvaluator(MEHPForceEvaluator):
     """
     
@@ -4173,7 +4162,7 @@ class NonGaussianSpringForceEvaluator(MEHPForceEvaluator):
         """
 class NonlinearOptimizationSolver(MEHPSolver):
     """
-    General nonlinear energy minimization solver for MEHP networks using NLopt.
+    General nonlinear energy minimization solver for MEHP networks using Newton-CG or NLopt.
     """
     config: MEHPNonlinearSolverConfig
     def __init__(self, config: MEHPNonlinearSolverConfig = ...) -> None:
@@ -4182,12 +4171,30 @@ class NonlinearOptimizationSolver(MEHPSolver):
         ...
     def set_config(self, config: MEHPNonlinearSolverConfig) -> None:
         ...
-class NonlinearSolverMethod(enum.Enum):
+class NonlinearSolverAlgorithm(enum.Enum):
     """
-    Optimization algorithm family for general nonlinear MEHP solving.
+    Algorithms for nonlinear MEHP force relaxation.
     """
-    NEWTON_CG: typing.ClassVar[NonlinearSolverMethod]  # value = <NonlinearSolverMethod.NEWTON_CG: 1>
-    NLOPT: typing.ClassVar[NonlinearSolverMethod]  # value = <NonlinearSolverMethod.NLOPT: 0>
+    GD_STOGO: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.GD_STOGO: 19>
+    GN_CRS2_LM: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.GN_CRS2_LM: 18>
+    GN_DIRECT: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.GN_DIRECT: 17>
+    LD_LBFGS: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_LBFGS: 2>
+    LD_MMA: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_MMA: 1>
+    LD_SLSQP: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_SLSQP: 3>
+    LD_TNEWTON: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_TNEWTON: 4>
+    LD_TNEWTON_PRECOND: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_TNEWTON_PRECOND: 6>
+    LD_TNEWTON_PRECOND_RESTART: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_TNEWTON_PRECOND_RESTART: 7>
+    LD_TNEWTON_RESTART: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_TNEWTON_RESTART: 5>
+    LD_VAR1: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_VAR1: 8>
+    LD_VAR2: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LD_VAR2: 9>
+    LN_BOBYQA: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_BOBYQA: 11>
+    LN_COBYLA: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_COBYLA: 13>
+    LN_NELDERMEAD: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_NELDERMEAD: 12>
+    LN_NEWUOA: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_NEWUOA: 14>
+    LN_NEWUOA_BOUND: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_NEWUOA_BOUND: 15>
+    LN_PRAXIS: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_PRAXIS: 16>
+    LN_SBPLX: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.LN_SBPLX: 10>
+    NEWTON_CG: typing.ClassVar[NonlinearSolverAlgorithm]  # value = <NonlinearSolverAlgorithm.NEWTON_CG: 0>
 class NormalModeAnalyzer:
     """
     
@@ -4528,18 +4535,18 @@ class ResistanceDistanceAnalysis:
         
                    :param universe: Universe instance
         """
-    def compute_all_pairs_commute_time(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
+    def compute_all_pairs_commute_time(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
         """
                    Compute the N x N matrix of all-pairs random-walk commute times.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: N x N matrix of commute times
         """
-    def compute_all_pairs_effective_resistance(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
+    def compute_all_pairs_effective_resistance(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
         """
                    Compute the N x N symmetric matrix of all-pairs effective resistances.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: N x N matrix of effective resistances
         """
     def compute_commute_time(self, i: typing.SupportsInt | typing.SupportsIndex, j: typing.SupportsInt | typing.SupportsIndex) -> float:
@@ -4558,19 +4565,19 @@ class ResistanceDistanceAnalysis:
                    :param j: Second node index
                    :return: Effective resistance R_ij (or inf if in different components)
         """
-    def compute_effective_resistance_batched(self, pairs: collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]], chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_effective_resistance_batched(self, pairs: collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]], chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                    Compute the effective resistance for a batch of node pairs using chunked multi-RHS solves.
         
                    :param pairs: List of (i, j) node index pairs
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: Vector of effective resistances for each pair
         """
-    def compute_kirchhoff_index(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> float:
+    def compute_kirchhoff_index(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> float:
         """
                 Compute the Kirchhoff index K(G) = sum_{i < j} R_ij without allocating the full N x N matrix.
         
-                :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                :param chunk_size: Number of columns per solve chunk
                 :return: Kirchhoff index (or inf if disconnected)
         """
     def compute_kirchhoff_index_spectral(self) -> float:
@@ -4579,25 +4586,25 @@ class ResistanceDistanceAnalysis:
         
                    :return: Kirchhoff index (or inf if disconnected)
         """
-    def compute_moore_penrose_pseudo_inverse(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
+    def compute_moore_penrose_pseudo_inverse(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
         """
                    Compute the Moore-Penrose pseudo-inverse L^+ of the graph Laplacian.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: N x N Moore-Penrose pseudo-inverse matrix
         """
-    def compute_resistance_centrality(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_resistance_centrality(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                    Compute the resistance centrality (N - 1) / sum_{j != i} R_ij for each node.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: Vector of resistance centralities
         """
-    def compute_total_resistance_per_node(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_total_resistance_per_node(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                    Compute the sum of effective resistances from each node to all other nodes.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: Vector of total resistance per node
         """
     def get_connected_components(self) -> list[list[int]]:
@@ -4648,11 +4655,11 @@ class ResistanceDistanceAnalysis:
         
                    :return: True if connected, False otherwise
         """
-    def solve_identity_chunked(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 128) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
+    def solve_identity_chunked(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
         """
                    Solve L_pinned * X = I in multi-column chunks.
         
-                   :param chunk_size: Number of columns per solve chunk (defaults to 128)
+                   :param chunk_size: Number of columns per solve chunk
                    :return: N x N solution matrix X
         """
 class RouseBrownianSimulator:

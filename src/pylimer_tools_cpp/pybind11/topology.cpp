@@ -624,50 +624,55 @@ init_pylimer_bound_topo(py::module_& m)
            Compute the effective resistance for a batch of node pairs using chunked multi-RHS solves.
 
            :param pairs: List of (i, j) node index pairs
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: Vector of effective resistances for each pair
          )pbdoc",
          py::arg("pairs"),
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_all_pairs_effective_resistance",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeAllPairsEffectiveResistance,
          R"pbdoc(
            Compute the N x N symmetric matrix of all-pairs effective resistances.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: N x N matrix of effective resistances
          )pbdoc",
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_moore_penrose_pseudo_inverse",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeMoorePenrosePseudoInverse,
          R"pbdoc(
            Compute the Moore-Penrose pseudo-inverse L^+ of the graph Laplacian.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: N x N Moore-Penrose pseudo-inverse matrix
          )pbdoc",
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("solve_identity_chunked",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::solveIdentityChunked,
          R"pbdoc(
            Solve L_pinned * X = I in multi-column chunks.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: N x N solution matrix X
          )pbdoc",
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def(
       "compute_kirchhoff_index",
       &pylimer_tools::topo::ResistanceDistanceAnalysis::computeKirchhoffIndex,
       R"pbdoc(
         Compute the Kirchhoff index K(G) = sum_{i < j} R_ij without allocating the full N x N matrix.
 
-        :param chunk_size: Number of columns per solve chunk (defaults to 128)
+        :param chunk_size: Number of columns per solve chunk
         :return: Kirchhoff index (or inf if disconnected)
       )pbdoc",
-      py::arg("chunk_size") = 128)
+      py::arg("chunk_size") =
+        pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_kirchhoff_index_spectral",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeKirchhoffIndexSpectral,
@@ -682,20 +687,22 @@ init_pylimer_bound_topo(py::module_& m)
          R"pbdoc(
            Compute the sum of effective resistances from each node to all other nodes.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: Vector of total resistance per node
          )pbdoc",
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_resistance_centrality",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeResistanceCentrality,
          R"pbdoc(
            Compute the resistance centrality (N - 1) / sum_{j != i} R_ij for each node.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: Vector of resistance centralities
          )pbdoc",
-         py::arg("chunk_size") = 128)
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_commute_time",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::computeCommuteTime,
          R"pbdoc(
@@ -713,10 +720,11 @@ init_pylimer_bound_topo(py::module_& m)
          R"pbdoc(
            Compute the N x N matrix of all-pairs random-walk commute times.
 
-           :param chunk_size: Number of columns per solve chunk (defaults to 128)
+           :param chunk_size: Number of columns per solve chunk
            :return: N x N matrix of commute times
          )pbdoc",
-         py::arg("chunk_size") = 128);
+         py::arg("chunk_size") =
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE);
 };
 // }
 

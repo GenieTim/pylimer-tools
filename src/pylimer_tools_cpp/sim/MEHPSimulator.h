@@ -129,7 +129,8 @@ public:
    * @param evaluator Force evaluator (defaults to Hookean when null).
    * @param is2D If true, constrain z-coordinates and z-displacements to zero.
    * @param removeDanglingChains Omit dangling chains when true.
-   * @param includeFreeChains Include free/soluble chains when true.
+   * @param includeFreeChains Include free chains also with
+   * EntanglementMode::NONE.
    * @param removePrimaryLoops Remove polymer primary loops upon construction.
    * @param assumeBoxLargeEnough Assume box large enough for minimum-image PBC.
    */
@@ -143,7 +144,7 @@ public:
     std::shared_ptr<MEHPForceEvaluator> evaluator = nullptr,
     bool is2D = false,
     bool removeDanglingChains = false,
-    bool includeFreeChains = true,
+    bool includeFreeChains = false,
     bool removePrimaryLoops = false,
     bool assumeBoxLargeEnough = false);
 

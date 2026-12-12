@@ -280,7 +280,7 @@ ResistanceDistanceAnalysis::solveIdentityChunked(const size_t chunkSize) const
 
   // Solve in chunks of columns to bound the size of the dense right-hand sides.
   // Chunks are distributed over threads; the sparse triangular solves
-  // themselves do not use dense BLAS, hence, larger chunks are not faster.
+  // themselves do not use dense BLAS, hence, small chunks are the fastest.
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (N > 256 && numChunks > 1)
 #endif

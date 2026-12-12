@@ -176,19 +176,22 @@ enum class SlipLinkRelaxationMethod
 };
 
 /**
- * @brief Optimization algorithm family for general nonlinear MEHP solving.
+ * @brief What the NonlinearOptimizationSolver does if it stops without
+ * reaching mechanical equilibrium.
  */
-enum class NonlinearSolverMethod
+enum class NonConvergenceBehaviour
 {
-  NLOPT,    ///< NLopt library optimization algorithms
-  NEWTON_CG ///< Matrix-free 3x3 block-Jacobi preconditioned Newton-CG
+  THROW, ///< Raise std::runtime_error
+  RETURN ///< Return, reporting the failure in the exit reason
 };
 
 /**
- * @brief Supported NLopt optimization algorithms for MEHP force relaxation.
+ * @brief Algorithms for nonlinear MEHP force relaxation.
  */
-enum class NLoptAlgorithm
+enum class NonlinearSolverAlgorithm
 {
+  NEWTON_CG, ///< Matrix-free 3x3 block-Jacobi preconditioned Newton-CG
+  // all others are provided by NLopt
   LD_MMA,
   LD_LBFGS,
   LD_SLSQP,
@@ -211,65 +214,67 @@ enum class NLoptAlgorithm
 };
 
 namespace detail {
-  inline constexpr std::array<std::pair<NLoptAlgorithm, std::string_view>, 19>
-    kNLoptAlgorithmNames = { {
-      { NLoptAlgorithm::LD_MMA, "LD_MMA" },
-      { NLoptAlgorithm::LD_LBFGS, "LD_LBFGS" },
-      { NLoptAlgorithm::LD_SLSQP, "LD_SLSQP" },
-      { NLoptAlgorithm::LD_TNEWTON, "LD_TNEWTON" },
-      { NLoptAlgorithm::LD_TNEWTON_RESTART, "LD_TNEWTON_RESTART" },
-      { NLoptAlgorithm::LD_TNEWTON_PRECOND, "LD_TNEWTON_PRECOND" },
-      { NLoptAlgorithm::LD_TNEWTON_PRECOND_RESTART,
-        "LD_TNEWTON_PRECOND_RESTART" },
-      { NLoptAlgorithm::LD_VAR1, "LD_VAR1" },
-      { NLoptAlgorithm::LD_VAR2, "LD_VAR2" },
-      { NLoptAlgorithm::LN_SBPLX, "LN_SBPLX" },
-      { NLoptAlgorithm::LN_BOBYQA, "LN_BOBYQA" },
-      { NLoptAlgorithm::LN_NELDERMEAD, "LN_NELDERMEAD" },
-      { NLoptAlgorithm::LN_COBYLA, "LN_COBYLA" },
-      { NLoptAlgorithm::LN_NEWUOA, "LN_NEWUOA" },
-      { NLoptAlgorithm::LN_NEWUOA_BOUND, "LN_NEWUOA_BOUND" },
-      { NLoptAlgorithm::LN_PRAXIS, "LN_PRAXIS" },
-      { NLoptAlgorithm::GN_DIRECT, "GN_DIRECT" },
-      { NLoptAlgorithm::GN_CRS2_LM, "GN_CRS2_LM" },
-      { NLoptAlgorithm::GD_STOGO, "GD_STOGO" },
-    } };
+  inline constexpr std::
+    array<std::pair<NonlinearSolverAlgorithm, std::string_view>, 20>
+      kNonlinearSolverAlgorithmNames = { {
+        { NonlinearSolverAlgorithm::NEWTON_CG, "NEWTON_CG" },
+        { NonlinearSolverAlgorithm::LD_MMA, "LD_MMA" },
+        { NonlinearSolverAlgorithm::LD_LBFGS, "LD_LBFGS" },
+        { NonlinearSolverAlgorithm::LD_SLSQP, "LD_SLSQP" },
+        { NonlinearSolverAlgorithm::LD_TNEWTON, "LD_TNEWTON" },
+        { NonlinearSolverAlgorithm::LD_TNEWTON_RESTART, "LD_TNEWTON_RESTART" },
+        { NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND, "LD_TNEWTON_PRECOND" },
+        { NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND_RESTART,
+          "LD_TNEWTON_PRECOND_RESTART" },
+        { NonlinearSolverAlgorithm::LD_VAR1, "LD_VAR1" },
+        { NonlinearSolverAlgorithm::LD_VAR2, "LD_VAR2" },
+        { NonlinearSolverAlgorithm::LN_SBPLX, "LN_SBPLX" },
+        { NonlinearSolverAlgorithm::LN_BOBYQA, "LN_BOBYQA" },
+        { NonlinearSolverAlgorithm::LN_NELDERMEAD, "LN_NELDERMEAD" },
+        { NonlinearSolverAlgorithm::LN_COBYLA, "LN_COBYLA" },
+        { NonlinearSolverAlgorithm::LN_NEWUOA, "LN_NEWUOA" },
+        { NonlinearSolverAlgorithm::LN_NEWUOA_BOUND, "LN_NEWUOA_BOUND" },
+        { NonlinearSolverAlgorithm::LN_PRAXIS, "LN_PRAXIS" },
+        { NonlinearSolverAlgorithm::GN_DIRECT, "GN_DIRECT" },
+        { NonlinearSolverAlgorithm::GN_CRS2_LM, "GN_CRS2_LM" },
+        { NonlinearSolverAlgorithm::GD_STOGO, "GD_STOGO" },
+      } };
 } // namespace detail
 
 /**
- * @brief Convert an @ref NLoptAlgorithm enumerator to its canonical string
- * name.
+ * @brief Convert an @ref NonlinearSolverAlgorithm enumerator to its canonical
+ * string name.
  *
- * @param alg The NLopt algorithm enumerator.
+ * @param alg The algorithm enumerator.
  * @return Canonical string representation (e.g. "LD_LBFGS").
  * @throws std::invalid_argument if @p alg is not a valid enumerator.
  */
 [[nodiscard]] inline std::string
-nloptAlgorithmToString(const NLoptAlgorithm alg)
+nonlinearSolverAlgorithmToString(const NonlinearSolverAlgorithm alg)
 {
-  for (const std::pair<NLoptAlgorithm, std::string_view>& entry :
-       detail::kNLoptAlgorithmNames) {
+  for (const std::pair<NonlinearSolverAlgorithm, std::string_view>& entry :
+       detail::kNonlinearSolverAlgorithmNames) {
     if (entry.first == alg) {
       return std::string(entry.second);
     }
   }
   throw std::invalid_argument(
-    "Unknown NLoptAlgorithm enumerator with integer value " +
+    "Unknown NonlinearSolverAlgorithm enumerator with integer value " +
     std::to_string(static_cast<int>(alg)) + ".");
 }
 
 /**
- * @brief Parse an @ref NLoptAlgorithm enumerator from a string name.
+ * @brief Parse an @ref NonlinearSolverAlgorithm enumerator from a string name.
  *
  * Accepts canonical names (case-insensitive) with an optional "NLOPT_" prefix.
  *
  * @param name Algorithm name string.
- * @return Matching @ref NLoptAlgorithm enumerator.
+ * @return Matching @ref NonlinearSolverAlgorithm enumerator.
  * @throws std::invalid_argument if @p name does not match any supported
  * algorithm.
  */
-[[nodiscard]] inline NLoptAlgorithm
-nloptAlgorithmFromString(const std::string_view name)
+[[nodiscard]] inline NonlinearSolverAlgorithm
+nonlinearSolverAlgorithmFromString(const std::string_view name)
 {
   std::string normalized;
   normalized.reserve(name.size());
@@ -282,14 +287,14 @@ nloptAlgorithmFromString(const std::string_view name)
   if (lookup.starts_with(nloptPrefix)) {
     lookup.remove_prefix(nloptPrefix.size());
   }
-  for (const std::pair<NLoptAlgorithm, std::string_view>& entry :
-       detail::kNLoptAlgorithmNames) {
+  for (const std::pair<NonlinearSolverAlgorithm, std::string_view>& entry :
+       detail::kNonlinearSolverAlgorithmNames) {
     if (entry.second == lookup) {
       return entry.first;
     }
   }
-  throw std::invalid_argument("Unknown NLopt algorithm: '" + std::string(name) +
-                              "'.");
+  throw std::invalid_argument("Unknown nonlinear solver algorithm: '" +
+                              std::string(name) + "'.");
 }
 
 /**

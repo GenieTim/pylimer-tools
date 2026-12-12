@@ -539,8 +539,7 @@ TEST_CASE("MEHP Large Network Solver Benchmarks (AMG_PCG, Block-CG, CG, "
   {
     pcm::MEHPSimulator sim(medNet, fjcEval);
     pcm::MEHPNonlinearSolverConfig cfg;
-    cfg.method = pcm::NonlinearSolverMethod::NLOPT;
-    cfg.algorithm = pcm::NLoptAlgorithm::LD_MMA;
+    cfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_MMA;
     cfg.xtol = 1e-8;
     cfg.ftol = 1e-8;
     sim.run(cfg);
@@ -551,7 +550,7 @@ TEST_CASE("MEHP Large Network Solver Benchmarks (AMG_PCG, Block-CG, CG, "
   {
     pcm::MEHPSimulator sim(medNet, fjcEval);
     pcm::MEHPNonlinearSolverConfig cfg;
-    cfg.method = pcm::NonlinearSolverMethod::NEWTON_CG;
+    cfg.algorithm = pcm::NonlinearSolverAlgorithm::NEWTON_CG;
     cfg.xtol = 1e-8;
     cfg.ftol = 1e-8;
     sim.run(cfg);

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <exception>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -17,13 +18,13 @@ namespace pylimer_tools::sim::mehp {
 
 namespace {
 
-  [[nodiscard]] bool requiresFiniteBounds(const NLoptAlgorithm alg)
+  [[nodiscard]] bool requiresFiniteBounds(const NonlinearSolverAlgorithm alg)
   {
     switch (alg) {
-      case NLoptAlgorithm::LD_MMA:
-      case NLoptAlgorithm::GN_DIRECT:
-      case NLoptAlgorithm::GN_CRS2_LM:
-      case NLoptAlgorithm::GD_STOGO:
+      case NonlinearSolverAlgorithm::LD_MMA:
+      case NonlinearSolverAlgorithm::GN_DIRECT:
+      case NonlinearSolverAlgorithm::GN_CRS2_LM:
+      case NonlinearSolverAlgorithm::GD_STOGO:
         return true;
       default:
         return false;
@@ -160,6 +161,53 @@ namespace {
       ctx->opt.force_stop();
       return HUGE_VAL;
     }
+  }
+
+  /**
+   * @brief Norm of the net forces on the links (`residual`), and the largest
+   * one which still counts as mechanical equilibrium (`limit`): a fraction of
+   * the spring forces acting on the links.
+   */
+  struct ForceBalance
+  {
+    double residual;
+    double limit;
+  };
+
+  [[nodiscard]] ForceBalance evaluateForceBalance(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const MEHPForceEvaluator& forceEvaluator,
+    const double maxRelativeResidual,
+    const bool is2D)
+  {
+    const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
+    Eigen::VectorXd gradient(u.size());
+    (void)forceEvaluator.evaluateNetworkEnergyAndGradient(
+      net, springVectors, is2D, gradient.data());
+    zeroZDisplacementsIf2D(gradient, net.nrOfLinks, is2D);
+
+    Eigen::VectorXd tension =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(net.nrOfLinks));
+    for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
+         ++s) {
+      // a looping spring exerts no net force
+      if (net.springIndexA[s] == net.springIndexB[s]) {
+        continue;
+      }
+      const double magnitude =
+        forceEvaluator
+          .evaluateSpringForce(springVectors.segment<3>(3 * s),
+                               net.springContourLength[s])
+          .norm();
+      tension[net.springIndexA[s]] += magnitude;
+      tension[net.springIndexB[s]] += magnitude;
+    }
+    // the absolute term covers networks which collapse entirely
+    return { gradient.norm(),
+             std::max(maxRelativeResidual * tension.norm(),
+                      1e-6 * forceEvaluator.getKappa() *
+                        std::sqrt(static_cast<double>(net.nrOfLinks))) };
   }
 
   [[nodiscard]] std::vector<Eigen::Matrix3d> buildRegularizedInverseBlocks(
@@ -539,50 +587,50 @@ namespace {
 } // namespace
 
 nlopt::algorithm
-nloptAlgorithmToNlopt(const NLoptAlgorithm alg)
+nloptAlgorithmToNlopt(const NonlinearSolverAlgorithm alg)
 {
   switch (alg) {
-    case NLoptAlgorithm::LD_MMA:
+    case NonlinearSolverAlgorithm::LD_MMA:
       return nlopt::LD_MMA;
-    case NLoptAlgorithm::LD_LBFGS:
+    case NonlinearSolverAlgorithm::LD_LBFGS:
       return nlopt::LD_LBFGS;
-    case NLoptAlgorithm::LD_SLSQP:
+    case NonlinearSolverAlgorithm::LD_SLSQP:
       return nlopt::LD_SLSQP;
-    case NLoptAlgorithm::LD_TNEWTON:
+    case NonlinearSolverAlgorithm::LD_TNEWTON:
       return nlopt::LD_TNEWTON;
-    case NLoptAlgorithm::LD_TNEWTON_RESTART:
+    case NonlinearSolverAlgorithm::LD_TNEWTON_RESTART:
       return nlopt::LD_TNEWTON_RESTART;
-    case NLoptAlgorithm::LD_TNEWTON_PRECOND:
+    case NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND:
       return nlopt::LD_TNEWTON_PRECOND;
-    case NLoptAlgorithm::LD_TNEWTON_PRECOND_RESTART:
+    case NonlinearSolverAlgorithm::LD_TNEWTON_PRECOND_RESTART:
       return nlopt::LD_TNEWTON_PRECOND_RESTART;
-    case NLoptAlgorithm::LD_VAR1:
+    case NonlinearSolverAlgorithm::LD_VAR1:
       return nlopt::LD_VAR1;
-    case NLoptAlgorithm::LD_VAR2:
+    case NonlinearSolverAlgorithm::LD_VAR2:
       return nlopt::LD_VAR2;
-    case NLoptAlgorithm::LN_SBPLX:
+    case NonlinearSolverAlgorithm::LN_SBPLX:
       return nlopt::LN_SBPLX;
-    case NLoptAlgorithm::LN_BOBYQA:
+    case NonlinearSolverAlgorithm::LN_BOBYQA:
       return nlopt::LN_BOBYQA;
-    case NLoptAlgorithm::LN_NELDERMEAD:
+    case NonlinearSolverAlgorithm::LN_NELDERMEAD:
       return nlopt::LN_NELDERMEAD;
-    case NLoptAlgorithm::LN_COBYLA:
+    case NonlinearSolverAlgorithm::LN_COBYLA:
       return nlopt::LN_COBYLA;
-    case NLoptAlgorithm::LN_NEWUOA:
+    case NonlinearSolverAlgorithm::LN_NEWUOA:
       return nlopt::LN_NEWUOA;
-    case NLoptAlgorithm::LN_NEWUOA_BOUND:
+    case NonlinearSolverAlgorithm::LN_NEWUOA_BOUND:
       return nlopt::LN_NEWUOA_BOUND;
-    case NLoptAlgorithm::LN_PRAXIS:
+    case NonlinearSolverAlgorithm::LN_PRAXIS:
       return nlopt::LN_PRAXIS;
-    case NLoptAlgorithm::GN_DIRECT:
+    case NonlinearSolverAlgorithm::GN_DIRECT:
       return nlopt::GN_DIRECT;
-    case NLoptAlgorithm::GN_CRS2_LM:
+    case NonlinearSolverAlgorithm::GN_CRS2_LM:
       return nlopt::GN_CRS2_LM;
-    case NLoptAlgorithm::GD_STOGO:
+    case NonlinearSolverAlgorithm::GD_STOGO:
       return nlopt::GD_STOGO;
     default:
       throw std::invalid_argument(
-        "Unsupported NLoptAlgorithm enumerator with integer value " +
+        "Unsupported NonlinearSolverAlgorithm enumerator with integer value " +
         std::to_string(static_cast<int>(alg)) + ".");
   }
 }
@@ -641,16 +689,16 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
   INVALIDARG_EXP_IFN(std::isfinite(this->config.ftol) &&
                        this->config.ftol >= 0.0,
                      "ftol must be finite and non-negative.");
+  INVALIDARG_EXP_IFN(std::isfinite(this->config.maxRelativeResidual) &&
+                       this->config.maxRelativeResidual > 0.0,
+                     "maxRelativeResidual must be finite and positive.");
 
-  nlopt::algorithm nloptAlg = nlopt::LD_MMA;
-  switch (this->config.method) {
-    case NonlinearSolverMethod::NLOPT:
-      nloptAlg = nloptAlgorithmToNlopt(this->config.algorithm);
-      break;
-    case NonlinearSolverMethod::NEWTON_CG:
-      break;
-    default:
-      throw std::invalid_argument("Unsupported NonlinearSolverMethod.");
+  const bool useNewtonCg =
+    this->config.algorithm == NonlinearSolverAlgorithm::NEWTON_CG;
+  // throws for unknown algorithms
+  std::optional<nlopt::algorithm> nloptAlg;
+  if (!useNewtonCg) {
+    nloptAlg = nloptAlgorithmToNlopt(this->config.algorithm);
   }
 
   net.validate(u);
@@ -668,14 +716,20 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
     net.assumeComplete = false;
   }
 
-  const bool boundedDomain =
-    (this->config.method == NonlinearSolverMethod::NLOPT) &&
-    requiresFiniteBounds(this->config.algorithm);
+  const bool boundedDomain = requiresFiniteBounds(this->config.algorithm);
   const int maxEvalsPerPass = static_cast<int>(std::min<long int>(
     this->config.maxNrOfSteps, std::numeric_limits<int>::max()));
 
   size_t totalEvaluations = 0;
   bool wasInterrupted = false;
+  // evaluations and residual since the last topology change
+  size_t evalsAtRoundStart = 0;
+  double previousResidual = std::numeric_limits<double>::infinity();
+  const auto remainingEvaluations = [&]() -> size_t {
+    const size_t used = totalEvaluations - evalsAtRoundStart;
+    const size_t budget = static_cast<size_t>(maxEvalsPerPass);
+    return used < budget ? budget - used : 0;
+  };
 
   do {
     if (net.nrOfLinks == 0 || net.nrOfSprings == 0 || net.nrOfStrands == 0) {
@@ -688,7 +742,7 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
       break;
     }
 
-    if (this->config.method == NonlinearSolverMethod::NEWTON_CG) {
+    if (useNewtonCg) {
       result.exitReason =
         solveNewtonCgPass(net,
                           u,
@@ -726,14 +780,15 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
         }
       }
 
-      nlopt::opt opt(nloptAlg, static_cast<unsigned int>(nDofs));
+      nlopt::opt opt(nloptAlg.value(), static_cast<unsigned int>(nDofs));
       opt.set_exceptions_enabled(false);
       opt.set_lower_bounds(lowerBounds);
       opt.set_upper_bounds(upperBounds);
       opt.set_xtol_rel(this->config.xtol);
       opt.set_ftol_rel(this->config.ftol);
       opt.set_ftol_abs(0.0);
-      opt.set_maxeval(maxEvalsPerPass);
+      opt.set_maxeval(static_cast<int>(static_cast<size_t>(maxEvalsPerPass) -
+                                       (totalEvaluations - evalsAtRoundStart)));
 
       ObjectiveContext ctx(
         net, forceEvaluator, callbacks, opt, u, is2D, totalEvaluations);
@@ -759,6 +814,35 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
       }
     }
 
+    // NLopt's tolerances are on the step size and energy change, which can be
+    // tiny far from equilibrium, hence, check the forces
+    const ForceBalance balance = evaluateForceBalance(
+      net, u, forceEvaluator, this->config.maxRelativeResidual, is2D);
+    if (!(balance.residual <= balance.limit)) {
+      // restarting resets the optimizer's internal state, which often helps
+      if (!useNewtonCg && result.exitReason != ExitReason::MAX_STEPS &&
+          remainingEvaluations() > 0 &&
+          balance.residual < 0.9 * previousResidual) {
+        previousResidual = balance.residual;
+        continue;
+      }
+      if (this->config.nonConvergenceBehaviour ==
+          NonConvergenceBehaviour::THROW) {
+        throw std::runtime_error(
+          "Nonlinear optimization did not reach mechanical equilibrium: "
+          "force residual " +
+          std::to_string(balance.residual) + " exceeds " +
+          std::to_string(balance.limit) + " after " +
+          std::to_string(totalEvaluations) +
+          " evaluations. Increase maxNrOfSteps, use another algorithm, or "
+          "set nonConvergenceBehaviour to RETURN.");
+      }
+      // report the failure, but still apply the requested topology changes
+      if (result.exitReason != ExitReason::MAX_STEPS) {
+        result.exitReason = ExitReason::FAILURE;
+      }
+    }
+
     size_t nTopologyChanges = 0;
     if (this->config.simplificationMode !=
           StructureSimplificationMode::NO_SIMPLIFICATION ||
@@ -776,6 +860,8 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
     if (nTopologyChanges == 0) {
       break;
     }
+    evalsAtRoundStart = totalEvaluations;
+    previousResidual = std::numeric_limits<double>::infinity();
   } while (net.nrOfStrands > 0 && net.nrOfLinks > 0 && net.nrOfSprings > 0);
 
   net.validate(u);

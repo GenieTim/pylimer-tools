@@ -98,6 +98,7 @@ struct MEHPNetwork
   // Lightweight cluster / Universe metadata (no stored Universe copy)
   // ===========================================================================
   size_t universeNrOfAtoms = 0;
+  size_t nrOfOmittedAtoms = 0; ///< in free chains left out of the network
   double defaultBondLength = 0.0;
   double defaultR02 = 1.0;
   std::vector<size_t> clusterSizes;
@@ -189,7 +190,8 @@ struct MEHPNetwork
    * @param entanglements Optional pre-sampled strand-pair entanglements
    * @param entanglementMode Entanglement representation mode
    * @param removeDanglingChains Omit dangling chains when true
-   * @param includeFreeChains Include free/soluble chains when true
+   * @param includeFreeChains Include free chains also with
+   * EntanglementMode::NONE
    * @param removePrimaryLoops Remove polymer primary loops upon construction
    * @param assumeBoxLargeEnough Assume box large enough for minimum-image PBC
    * @return MEHPNetwork
@@ -201,7 +203,7 @@ struct MEHPNetwork
       entanglements = {},
     EntanglementMode entanglementMode = EntanglementMode::MERGED_LINKS,
     bool removeDanglingChains = false,
-    bool includeFreeChains = true,
+    bool includeFreeChains = false,
     bool removePrimaryLoops = false,
     bool assumeBoxLargeEnough = false);
 
@@ -1271,7 +1273,8 @@ struct MEHPNetwork
        defaultBondLength,
        defaultR02,
        clusterSizes,
-       atomIdToClusterIdx);
+       atomIdToClusterIdx,
+       nrOfOmittedAtoms);
   }
 #endif
 

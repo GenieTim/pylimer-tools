@@ -16,6 +16,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
 #include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <iostream>
 #include <map>
@@ -432,9 +433,15 @@ TEST_CASE("Universe can crosslink up to w_sol",
   CHECK_THAT(activeClusteredAtomsFromUniverse,
              Catch::Matchers::WithinRel(activeClusteredAtomsFromNetwork, 0.01));
 
+  // including the free chains, to compare the clusters with the universe
   pylimer_tools::sim::mehp::MEHPSimulator forceBalance2Generator =
-    generator.getMEHPSimulator(
-      {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+    generator.getMEHPSimulator({},
+                               pylimer_tools::sim::mehp::EntanglementMode::NONE,
+                               nullptr,
+                               false, // is2D
+                               2,     // crossLinkerType
+                               false, // removeDanglingChains
+                               true); // includeFreeChains
   forceBalance2Generator.run();
   CHECK_THAT(forceBalance2Generator.getSolubleWeightFraction(),
              Catch::Matchers::WithinRel(
@@ -862,7 +869,8 @@ TEST_CASE("Randomly functionalized chains collapse",
   // first with "incorrect" spring type
   pylimer_tools::sim::mehp::MEHPSimulator forceBalanceEasy =
     pylimer_tools::sim::mehp::MEHPSimulator(universe, {}, 6);
-  // without crosslinkers, each chain remains as one free strand
+  // without crosslinkers, each chain remains as one free strand, as it could
+  // still get entangled
   CHECK(forceBalanceEasy.getNrOfSprings() == 20);
 
   forceBalanceEasy.run(pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig{});
@@ -1107,10 +1115,21 @@ TEST_CASE(
       {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
   relaxerFromGenerator.configAssumeBoxLargeEnough(true);
 
-  // both include the free strands
+  // both omit the free strands
   CHECK(forceRelaxer.getNrOfSprings() == relaxerFromGenerator.getNrOfSprings());
 
-  // the linear solver, as LD_MMA stops too far from equilibrium here
+  // too few steps for LD_MMA: it must not return a result off equilibrium
+  pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig mmaConfig;
+  mmaConfig.algorithm =
+    pylimer_tools::sim::mehp::NonlinearSolverAlgorithm::LD_MMA;
+  mmaConfig.maxNrOfSteps = 50;
+  pylimer_tools::sim::mehp::MEHPSimulator mmaRelaxer = forceRelaxer;
+  CHECK_THROWS_AS(mmaRelaxer.run(mmaConfig), std::runtime_error);
+  mmaConfig.nonConvergenceBehaviour =
+    pylimer_tools::sim::mehp::NonConvergenceBehaviour::RETURN;
+  CHECK(mmaRelaxer.run(mmaConfig).exitReason ==
+        pylimer_tools::sim::mehp::ExitReason::MAX_STEPS);
+
   const pylimer_tools::sim::mehp::MEHPLinearSolverConfig linCfg;
   forceRelaxer.run(linCfg);
   relaxerFromGenerator.run(linCfg);
@@ -1223,7 +1242,10 @@ TEST_CASE("Universe generator uses correct w_sol even for strange structures",
   generator.linkStrandsToSolubleFraction(0.31);
 
   const pylimer_tools::sim::mehp::MEHPNetwork net1 = generator.getMEHPNetwork(
-    {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+    {},
+    pylimer_tools::sim::mehp::EntanglementMode::NONE,
+    false, // removeDanglingChains
+    true); // includeFreeChains, to compare the counts with the universe
 
   const pe::Universe universe = generator.getUniverse();
 
@@ -1278,14 +1300,17 @@ TEST_CASE("Universe generator uses correct w_sol even for strange structures",
     forceRelaxer.configAssumeBoxLargeEnough(false);
     forceRelaxer.configAssumeNetworkIsComplete(true);
 
-    forceRelaxer.run(pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig{});
+    pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig nlConfig;
+    nlConfig.algorithm =
+      pylimer_tools::sim::mehp::NonlinearSolverAlgorithm::NEWTON_CG;
+    forceRelaxer.run(nlConfig);
 
     CHECK_THAT(forceRelaxer.getSolubleWeightFraction(),
                Catch::Matchers::WithinAbs(0.31, 0.05));
 
     INFO("Now with assuming box large enough");
     forceRelaxer.configAssumeBoxLargeEnough(true);
-    forceRelaxer.run(pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig{});
+    forceRelaxer.run(nlConfig);
 
     CHECK_THAT(forceRelaxer.getSolubleWeightFraction(),
                Catch::Matchers::WithinAbs(0.31, 0.05));
@@ -2362,4 +2387,188 @@ TEST_CASE("MCUniverseGenerator supports triclinic/shifted boxes, blue noise, "
                                              1e-10));
   CHECK(
     rescaledBox.getOrigin().isApprox(cbrtRatio * triBox.getOrigin(), 1e-10));
+}
+
+TEST_CASE("Random walk bond directions are isotropic",
+          "[topo][RandomWalker][regression]")
+{
+  const double meanSquaredBeadDistance = GENERATE(1.0, 1.5);
+  CAPTURE(meanSquaredBeadDistance);
+  constexpr int chainLen = 200000;
+  std::mt19937 rng(1234);
+  const Eigen::VectorXd coordinates =
+    pu::doRandomWalkChain(chainLen, 1.0, meanSquaredBeadDistance, rng);
+
+  const Eigen::Matrix3Xd positions = coordinates.reshaped(3, chainLen);
+  const Eigen::Matrix3Xd bonds =
+    positions.rightCols(chainLen - 1) - positions.leftCols(chainLen - 1);
+  const Eigen::Matrix3d secondMoments =
+    bonds * bonds.transpose() / static_cast<double>(chainLen - 1);
+
+  for (int i = 0; i < 3; ++i) {
+    CHECK(bonds.row(i).mean() == Catch::Approx(0.).margin(0.01));
+    for (int j = 0; j < 3; ++j) {
+      CHECK(
+        secondMoments(i, j) ==
+        Catch::Approx(i == j ? meanSquaredBeadDistance / 3. : 0.).margin(0.01));
+    }
+  }
+}
+
+TEST_CASE("Bridged random walks have statistically identical bonds",
+          "[topo][RandomWalker][regression]")
+{
+  const pe::Box box(100.0, 100.0, 100.0);
+  const Eigen::Vector3d from(1.0, 2.0, 3.0);
+  constexpr int chainLen = 4;
+  constexpr int nrOfBonds = chainLen + 1;
+  constexpr int nrOfSamples = 100000;
+  std::mt19937 rng(4321);
+
+  Eigen::VectorXd meanSquaredLengths = Eigen::VectorXd::Zero(nrOfBonds);
+  for (int sample = 0; sample < nrOfSamples; ++sample) {
+    const Eigen::VectorXd coordinates = pu::doRandomWalkChainFromTo(
+      box, from, from, chainLen, 1.0, 1.0, rng, true);
+    const Eigen::Matrix3Xd positions = coordinates.reshaped(3, chainLen + 2);
+    REQUIRE((positions.col(0) - from).norm() < 1e-10);
+    REQUIRE((positions.col(chainLen + 1) - from).norm() < 1e-10);
+    meanSquaredLengths +=
+      (positions.rightCols(nrOfBonds) - positions.leftCols(nrOfBonds))
+        .colwise()
+        .squaredNorm()
+        .transpose();
+  }
+  meanSquaredLengths /= static_cast<double>(nrOfSamples);
+
+  // closing the bridge removes 1/nrOfBonds of the variance of every bond
+  for (int i = 0; i < nrOfBonds; ++i) {
+    CAPTURE(i);
+    CHECK(meanSquaredLengths(i) ==
+          Catch::Approx(1. - 1. / nrOfBonds).epsilon(0.02));
+  }
+}
+
+TEST_CASE("Cross-linker sites are picked uniformly",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  constexpr int nrOfCrosslinkers = 5000;
+  constexpr int functionality = 4;
+  const double conversion = 0.5;
+
+  pu::MCUniverseGenerator generator = pu::MCUniverseGenerator(60.0, 60.0, 60.0);
+  generator.setSeed(8804);
+  generator.configNrOfMCSteps(0);
+  // all cross-linkers at the same spot: distance plays no role in which one is
+  // chosen, so only the sampling of the sites determines the degrees
+  generator.addCrosslinkersAt(
+    Eigen::VectorXd::Constant(3 * nrOfCrosslinkers, 1.0), functionality, 2);
+  generator.addStrands(2 * nrOfCrosslinkers, 10, 1);
+  generator.linkStrandsToConversion(conversion);
+
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& crosslinkerUniverse =
+    generator.getCrosslinkerUniverse();
+  std::vector<double> fractionWithDegree(functionality + 1, 0.);
+  for (const std::vector<long int>& strands :
+       crosslinkerUniverse.strandsOfXlink) {
+    REQUIRE(strands.size() <= functionality);
+    fractionWithDegree[strands.size()] += 1. / nrOfCrosslinkers;
+  }
+
+  // binomial distribution of the degrees if all sites are equally likely
+  const double binomialCoefficients[] = { 1., 4., 6., 4., 1. };
+  // about 3.5 standard deviations each, as measured over many seeds
+  const double margins[] = { 0.008, 0.016, 0.022, 0.016, 0.011 };
+  for (int degree = 0; degree <= functionality; ++degree) {
+    CAPTURE(degree);
+    CHECK(fractionWithDegree[degree] ==
+          Catch::Approx(binomialCoefficients[degree] *
+                        std::pow(conversion, degree) *
+                        std::pow(1. - conversion, functionality - degree))
+            .margin(margins[degree]));
+  }
+}
+
+TEST_CASE("Full conversion uses every cross-linker site",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  const int seed = GENERATE(Catch::Generators::range(1, 21));
+  CAPTURE(seed);
+
+  pu::MCUniverseGenerator generator = pu::MCUniverseGenerator(20.0, 20.0, 20.0);
+  generator.setSeed(seed);
+  generator.addCrosslinkers(20, 4, 2);
+  generator.addStrands(40, 10, 1);
+  generator.linkStrandsToConversion(1.);
+
+  CHECK(generator.getCurrentNrOfAvailableCrosslinkSites() == 0);
+}
+
+TEST_CASE("Batch removal matches removing strands one by one",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  auto makeGenerator = []() {
+    pu::MCUniverseGenerator generator =
+      pu::MCUniverseGenerator(20.0, 20.0, 20.0);
+    generator.setSeed(8804);
+    generator.configNrOfMCSteps(0);
+    generator.addCrosslinkers(200, 4, 2);
+    generator.addStrands(400, 10, 1);
+    generator.linkStrandsToConversion(0.8);
+    return generator;
+  };
+  pu::MCUniverseGenerator batch = makeGenerator();
+  pu::MCUniverseGenerator sequential = makeGenerator();
+
+  std::vector<bool> toRemove(400, false);
+  for (size_t i = 0; i < toRemove.size(); ++i) {
+    toRemove[i] = i % 3 == 0;
+  }
+  batch.removeStrands(toRemove);
+  for (size_t i = toRemove.size(); i > 0; --i) {
+    if (toRemove[i - 1]) {
+      sequential.removeStrand(i - 1);
+    }
+  }
+
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& a =
+    batch.getCrosslinkerUniverse();
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& b =
+    sequential.getCrosslinkerUniverse();
+  CHECK(a.strandFrom == b.strandFrom);
+  CHECK(a.strandTo == b.strandTo);
+  CHECK(a.strandSeeds == b.strandSeeds);
+  CHECK(a.strandsOfXlink == b.strandsOfXlink);
+  CHECK(batch.getCurrentNrOfAvailableCrosslinkSites() ==
+        sequential.getCurrentNrOfAvailableCrosslinkSites());
+  // debug builds validate the internal state here
+  CHECK_NOTHROW(batch.getUniverse());
+}
+
+TEST_CASE("Default linear solver settings resolve inactive strands",
+          "[generator][MCUniverseGenerator][mehp][regression]")
+{
+  pu::MCUniverseGenerator generator = pu::MCUniverseGenerator(62.0, 62.0, 62.0);
+  generator.setSeed(8804);
+  generator.configNrOfMCSteps(0);
+  generator.addCrosslinkers(5000, 4, 2);
+  generator.addStrands(10000, 20, 1);
+  generator.useZScoreMaxDistance(3., 1.);
+  generator.linkStrandsToConversion(0.9);
+
+  auto countActiveStrands = [&generator](const double residualReduction) {
+    pylimer_tools::sim::mehp::MEHPSimulator sim = generator.getMEHPSimulator(
+      {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+    pylimer_tools::sim::mehp::MEHPLinearSolverConfig config;
+    if (residualReduction > 0.) {
+      config.residualReduction = residualReduction;
+    }
+    config.simplificationMode =
+      pylimer_tools::sim::mehp::StructureSimplificationMode::INACTIVE_THEN_X2F;
+    (void)sim.run(config);
+    return sim.getNetwork().nrOfStrands;
+  };
+
+  const size_t nrOfActiveStrands = countActiveStrands(1e-13);
+  REQUIRE(nrOfActiveStrands > 0);
+  CHECK(countActiveStrands(-1.) == nrOfActiveStrands);
 }

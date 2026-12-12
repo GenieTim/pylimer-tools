@@ -788,7 +788,7 @@ init_pylimer_bound_generators(py::module_& m)
          :param entanglements: Optional pre-sampled strand-pair entanglements.
          :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
          :param remove_dangling_chains: Omit dangling chains when True (default: False).
-         :param include_free_chains: Include free/soluble chains when True (default: True).
+         :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
          :return: Configured MEHPNetwork instance.
          )pbdoc",
       py::arg_v(
@@ -799,7 +799,7 @@ init_pylimer_bound_generators(py::module_& m)
                 pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
       py::arg("remove_dangling_chains") = false,
-      py::arg("include_free_chains") = true)
+      py::arg("include_free_chains") = false)
     .def(
       "get_mehp_simulator",
       py::overload_cast<
@@ -821,7 +821,7 @@ init_pylimer_bound_generators(py::module_& m)
       :param is_2d: Treat system as 2D when True (default: False).
       :param crosslinker_type: Atom type identifying crosslinkers (default: 2).
       :param remove_dangling_chains: Omit dangling chains when True (default: False).
-      :param include_free_chains: Include free/soluble chains when True (default: True).
+      :param include_free_chains: Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
       :return: Configured MEHPSimulator instance.
       )pbdoc",
       py::arg_v(
@@ -835,7 +835,7 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg("is_2d") = false,
       py::arg("crosslinker_type") = 2,
       py::arg("remove_dangling_chains") = false,
-      py::arg("include_free_chains") = true)
+      py::arg("include_free_chains") = false)
     .def("get_mehp_simulator",
          py::overload_cast<
            size_t,

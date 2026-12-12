@@ -22,7 +22,12 @@ struct MEHPLinearSolverConfig
   StructureSimplificationMode simplificationMode =
     StructureSimplificationMode::NO_SIMPLIFICATION;
   double inactiveRemovalCutoff = 1e-6;
-  double residualReduction = 1e-6;
+  /**
+   * Relative residual at which the iterative solvers stop. It must be well
+   * below `inactiveRemovalCutoff`, else solver noise decides which strands
+   * count as inactive.
+   */
+  double residualReduction = 1e-9;
   int maxIterations = 50000;
   double springBreakingLength = -1.0;
   double inPlaceRebuildThreshold = 0.15;
@@ -64,7 +69,7 @@ struct MEHPSlipLinkSolverConfig
 
 /**
  * @brief Configuration for general nonlinear optimization MEHP equilibrium
- * solving via NLopt.
+ * solving (matrix-free Newton-CG or NLopt).
  *
  * Precondition: requires `slipMode == SlipMode::FIXED`. Supports both Hookean
  * and arbitrary nonlinear constitutive models on phantom and fixed-entanglement
@@ -72,16 +77,29 @@ struct MEHPSlipLinkSolverConfig
  */
 struct MEHPNonlinearSolverConfig
 {
-  NLoptAlgorithm algorithm = NLoptAlgorithm::LD_MMA;
+  /**
+   * Newton-CG needs the spring stiffness. Custom force evaluators which do not
+   * provide it get it by finite differences, which is slow on large networks.
+   */
+  NonlinearSolverAlgorithm algorithm = NonlinearSolverAlgorithm::NEWTON_CG;
   long int maxNrOfSteps = 250000;
+  /** NLopt: relative step tolerance. Newton-CG: relative gradient tolerance. */
   double xtol = 1e-12;
+  /** Relative tolerance on the change in energy. */
   double ftol = 1e-9;
   StructureSimplificationMode simplificationMode =
     StructureSimplificationMode::NO_SIMPLIFICATION;
   double inactiveRemovalCutoff = 1e-6;
   double springBreakingLength = -1.0;
   SlipMode slipMode = SlipMode::FIXED;
-  NonlinearSolverMethod method = NonlinearSolverMethod::NLOPT;
+  /**
+   * The result counts as equilibrium if the net forces on the links are at
+   * most this fraction of the spring forces acting on them, independent of the
+   * reason why the optimizer stopped.
+   */
+  double maxRelativeResidual = 1e-3;
+  NonConvergenceBehaviour nonConvergenceBehaviour =
+    NonConvergenceBehaviour::THROW;
 };
 
 /**
