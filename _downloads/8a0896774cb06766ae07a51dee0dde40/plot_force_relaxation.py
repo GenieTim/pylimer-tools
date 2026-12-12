@@ -27,7 +27,7 @@ from pylimer_tools_cpp import (
     MEHPNetwork,
     MEHPNonlinearSolverConfig,
     MEHPSimulator,
-    NLoptAlgorithm,
+    NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     NonlinearOptimizationSolver,
     Universe,
@@ -101,7 +101,7 @@ print(f"Phantom Shear Modulus [MPa] (Hookean): {shear_modulus_linear:.4f}")
 
 # 2. MEHPSimulator with Langevin (non-Gaussian) force evaluator and nonlinear solver
 nonlinear_cfg = MEHPNonlinearSolverConfig()
-nonlinear_cfg.algorithm = NLoptAlgorithm.LD_MMA
+nonlinear_cfg.algorithm = NonlinearSolverAlgorithm.LD_MMA
 sim_langevin = MEHPSimulator(base_net, NonGaussianSpringForceEvaluator())
 sim_langevin.run(nonlinear_cfg)
 shear_modulus_langevin = (
@@ -113,7 +113,7 @@ print(f"Phantom Shear Modulus [MPa] (Langevin): {shear_modulus_langevin:.4f}")
 
 # 3. MEHPSimulator with Custom Python Force Evaluator and explicit solver strategy
 lbfgs_cfg = MEHPNonlinearSolverConfig()
-lbfgs_cfg.algorithm = NLoptAlgorithm.LD_LBFGS
+lbfgs_cfg.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
 custom_evaluator = CustomForceEvaluator(kappa=1.0)
 sim_custom = MEHPSimulator(base_net, custom_evaluator)
 sim_custom.run(NonlinearOptimizationSolver(lbfgs_cfg))

@@ -18,7 +18,7 @@ Instantiate MEHPSimulator from an existing MEHPNetwork.
 
 Instantiate MEHPSimulator from an atomistic Universe.
 
-1. \_\_init_\_(self: pylimer_tools_cpp.MEHPSimulator, box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, entanglements: pylimer_tools_cpp.StrandPairEntanglements = StrandPairEntanglements(), crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: pylimer_tools_cpp.EntanglementMode = EntanglementMode.MERGED_LINKS, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator = None, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = True, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None
+1. \_\_init_\_(self: pylimer_tools_cpp.MEHPSimulator, box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, entanglements: pylimer_tools_cpp.StrandPairEntanglements = StrandPairEntanglements(), crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: pylimer_tools_cpp.EntanglementMode = EntanglementMode.MERGED_LINKS, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator = None, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None
 
 Instantiate MEHPSimulator from a Box and a CrosslinkerUniverse.
 

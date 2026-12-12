@@ -119,7 +119,7 @@ without sampled entanglements.
 
  .. code-block:: none
 
-    Active fraction: 0.863, Dangling fraction: 0.132
+    Active fraction: 0.849, Dangling fraction: 0.146
     Loading cached example data from polydispersity_study_cache.npz...
 
 
@@ -167,7 +167,7 @@ remain remarkably stable because :math:`\langle N \rangle` is held constant.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.211 seconds)
+   **Total running time of the script:** (0 minutes 0.287 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_polydispersity_study.py:

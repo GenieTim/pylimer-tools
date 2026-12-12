@@ -164,8 +164,8 @@ Pass ``--recompute`` or set ``PYLIMER_RECOMPUTE_CACHE=1`` to regenerate.
 
     Loading cached example data from dpd_dynamic_curing_vs_mc_cache.npz...
     System: 100 f=4 crosslinkers + 200 strands (N=20), L=11.10, rho=3.0, 6 seeds
-    Equilibrated DPD melt: <b^2> = 1.643 +/- 0.034 (ideal 3kT/k = 1.500), C_inf_eff = 1.066 +/- 0.082
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
+    Equilibrated DPD melt: <b^2> = 1.638 +/- 0.022 (ideal 3kT/k = 1.500), C_inf_eff = 1.014 +/- 0.071
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 
 
 
@@ -789,11 +789,11 @@ across all five conversion snapshots (mean across 6 seeds).
  .. code-block:: none
 
        p  t_cure  Loops(1) DPD  Loops(1) MC  Fano DPD  Fano MC  R_ee DPD  R_ee MC  G_ph DPD  G_ph MC  G_ent DPD  G_ent MC
-    0.55     9.4          0.67         1.67      0.81     1.04      6.06     4.47    0.0003   0.0002     0.1102    0.0967
-    0.70    16.2          1.33         1.50      0.62     1.08      6.01     4.69    0.0073   0.0031     0.1565    0.1271
-    0.80    26.2          1.83         4.00      0.61     0.93      6.06     4.63    0.0256   0.0105     0.1927    0.1525
-    0.88    43.3          2.33         3.67      0.76     1.07      6.11     4.59    0.0440   0.0222     0.2155    0.1688
-    0.94    89.2          2.33         5.17      0.76     0.91      6.06     4.68    0.0615   0.0348     0.2451    0.1774
+    0.55     9.0          1.00         1.00      0.81     1.04      6.00     4.58    0.0005   0.0000     0.1094    0.0942
+    0.70    15.6          1.33         1.67      0.71     1.08      5.93     4.58    0.0073   0.0037     0.1552    0.1302
+    0.80    25.8          2.17         4.00      0.83     0.93      5.85     4.71    0.0235   0.0118     0.1895    0.1490
+    0.88    41.2          2.50         2.83      0.63     1.07      5.85     4.66    0.0396   0.0237     0.2114    0.1608
+    0.94    87.5          2.67         4.00      0.69     0.91      5.94     4.62    0.0574   0.0312     0.2328    0.1756
 
 
 
@@ -801,7 +801,7 @@ across all five conversion snapshots (mean across 6 seeds).
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.633 seconds)
+   **Total running time of the script:** (0 minutes 0.860 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_dynamic_curing_vs_mc.py:

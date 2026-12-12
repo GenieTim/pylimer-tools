@@ -135,8 +135,8 @@ print(f"  Final conversion: {final_conversion:.3f} and w_sol: {wsol_values[-1]:.
 ```
 
 ```none
-Target conversion 0.9 or soluble fraction 0.2 reached at step 1473.
-Final conversion: 0.736 and w_sol: 0.198
+Target conversion 0.9 or soluble fraction 0.2 reached at step 1464.
+Final conversion: 0.732 and w_sol: 0.199
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 125-130 -->
@@ -160,7 +160,7 @@ ax.legend()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.220 seconds)
+**Total running time of the script:** (0 minutes 0.337 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 

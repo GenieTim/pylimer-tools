@@ -1,0 +1,55 @@
+NonlinearSolverAlgorithm
+========================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: NonlinearSolverAlgorithm
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~NonlinearSolverAlgorithm.GD_STOGO
+      ~NonlinearSolverAlgorithm.GN_CRS2_LM
+      ~NonlinearSolverAlgorithm.GN_DIRECT
+      ~NonlinearSolverAlgorithm.LD_LBFGS
+      ~NonlinearSolverAlgorithm.LD_MMA
+      ~NonlinearSolverAlgorithm.LD_SLSQP
+      ~NonlinearSolverAlgorithm.LD_TNEWTON
+      ~NonlinearSolverAlgorithm.LD_TNEWTON_PRECOND
+      ~NonlinearSolverAlgorithm.LD_TNEWTON_PRECOND_RESTART
+      ~NonlinearSolverAlgorithm.LD_TNEWTON_RESTART
+      ~NonlinearSolverAlgorithm.LD_VAR1
+      ~NonlinearSolverAlgorithm.LD_VAR2
+      ~NonlinearSolverAlgorithm.LN_BOBYQA
+      ~NonlinearSolverAlgorithm.LN_COBYLA
+      ~NonlinearSolverAlgorithm.LN_NELDERMEAD
+      ~NonlinearSolverAlgorithm.LN_NEWUOA
+      ~NonlinearSolverAlgorithm.LN_NEWUOA_BOUND
+      ~NonlinearSolverAlgorithm.LN_PRAXIS
+      ~NonlinearSolverAlgorithm.LN_SBPLX
+      ~NonlinearSolverAlgorithm.NEWTON_CG
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: GD_STOGO
+   .. autoattribute:: GN_CRS2_LM
+   .. autoattribute:: GN_DIRECT
+   .. autoattribute:: LD_LBFGS
+   .. autoattribute:: LD_MMA
+   .. autoattribute:: LD_SLSQP
+   .. autoattribute:: LD_TNEWTON
+   .. autoattribute:: LD_TNEWTON_PRECOND
+   .. autoattribute:: LD_TNEWTON_PRECOND_RESTART
+   .. autoattribute:: LD_TNEWTON_RESTART
+   .. autoattribute:: LD_VAR1
+   .. autoattribute:: LD_VAR2
+   .. autoattribute:: LN_BOBYQA
+   .. autoattribute:: LN_COBYLA
+   .. autoattribute:: LN_NELDERMEAD
+   .. autoattribute:: LN_NEWUOA
+   .. autoattribute:: LN_NEWUOA_BOUND
+   .. autoattribute:: LN_PRAXIS
+   .. autoattribute:: LN_SBPLX
+   .. autoattribute:: NEWTON_CG

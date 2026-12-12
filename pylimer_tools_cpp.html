@@ -382,11 +382,11 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Molecule.html">Molecule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.MoleculeIterator.html">MoleculeIterator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.MoleculeType.html">MoleculeType</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NLoptAlgorithm.html">NLoptAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonConvergenceBehaviour.html">NonConvergenceBehaviour</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html">NonlinearSolverAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -632,7 +632,7 @@
 <td><p>Canonical polymer network representation shared across MEHP linear-system, slip-link relaxation, and nonlinear optimization solvers.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html#pylimer_tools_cpp.MEHPNonlinearSolverConfig" title="pylimer_tools_cpp.MEHPNonlinearSolverConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEHPNonlinearSolverConfig</span></code></a>(self[, algorithm, ...])</p></td>
-<td><p>Configuration for general nonlinear optimization MEHP equilibrium solving (NLopt or matrix-free Newton-CG).</p></td>
+<td><p>Configuration for general nonlinear optimization MEHP equilibrium solving (matrix-free Newton-CG, the default, or NLopt).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Unified Mechanical Equilibrium of Heterogeneous Polymers (MEHP) simulator coordinating a canonical MEHPNetwork, a stateless MEHPForceEvaluator, and an interchangeable MEHPSolver strategy.</p></td>
@@ -658,20 +658,20 @@
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MoleculeType.html#pylimer_tools_cpp.MoleculeType" title="pylimer_tools_cpp.MoleculeType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MoleculeType</span></code></a>(*values)</p></td>
 <td><p>An enum representing the type of molecule/chain/strand.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NLoptAlgorithm.html#pylimer_tools_cpp.NLoptAlgorithm" title="pylimer_tools_cpp.NLoptAlgorithm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NLoptAlgorithm</span></code></a>(*values)</p></td>
-<td><p>Supported NLopt optimization algorithms for MEHP force relaxation.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NoMaxDistanceProvider.html#pylimer_tools_cpp.NoMaxDistanceProvider" title="pylimer_tools_cpp.NoMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NoMaxDistanceProvider</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NoMaxDistanceProvider.html#pylimer_tools_cpp.NoMaxDistanceProvider" title="pylimer_tools_cpp.NoMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NoMaxDistanceProvider</span></code></a>(self)</p></td>
 <td><p>For MC generation, to disable the neighbour list usage.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonConvergenceBehaviour.html#pylimer_tools_cpp.NonConvergenceBehaviour" title="pylimer_tools_cpp.NonConvergenceBehaviour"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonConvergenceBehaviour</span></code></a>(*values)</p></td>
+<td><p>What the NonlinearOptimizationSolver does if it stops without reaching mechanical equilibrium.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator" title="pylimer_tools_cpp.NonGaussianSpringForceEvaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonGaussianSpringForceEvaluator</span></code></a>(self[, kappa, l])</p></td>
 <td><p>Non-Gaussian freely-jointed-chain (inverse Langevin) spring evaluator.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html#pylimer_tools_cpp.NonlinearOptimizationSolver" title="pylimer_tools_cpp.NonlinearOptimizationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonlinearOptimizationSolver</span></code></a>(self[, config])</p></td>
-<td><p>General nonlinear energy minimization solver for MEHP networks using NLopt.</p></td>
+<td><p>General nonlinear energy minimization solver for MEHP networks using Newton-CG or NLopt.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverMethod.html#pylimer_tools_cpp.NonlinearSolverMethod" title="pylimer_tools_cpp.NonlinearSolverMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonlinearSolverMethod</span></code></a>(*values)</p></td>
-<td><p>Optimization algorithm family for general nonlinear MEHP solving.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html#pylimer_tools_cpp.NonlinearSolverAlgorithm" title="pylimer_tools_cpp.NonlinearSolverAlgorithm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NonlinearSolverAlgorithm</span></code></a>(*values)</p></td>
+<td><p>Algorithms for nonlinear MEHP force relaxation.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a>(self, spring_from, spring_to)</p></td>
 <td><p>Stateless graph Laplacian builder and normal mode solver.</p></td>

@@ -382,11 +382,11 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Molecule.html">Molecule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeIterator.html">MoleculeIterator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeType.html">MoleculeType</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NLoptAlgorithm.html">NLoptAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonConvergenceBehaviour.html">NonConvergenceBehaviour</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html">NonlinearSolverAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -668,9 +668,9 @@ a-PMMA     Stiff / glassy-melt     413      0.39      9949.4       598.0  16.72
 a-PS*      Stiff / glassy-melt     413      0.25     13309.7       725.3  18.35
 
 Single-network cross-model check for PDMS* at Mc = 25 Mk (N_strands = 300):
-  GAUSSIAN | du=1.000 nm | N=29 | G_ph=0.0862 MPa | G_en=0.3292 MPa
-  KUHN     | du=1.000 nm | N=25 | G_ph=0.0981 MPa | G_en=0.3423 MPa
-  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.0978 MPa | G_en=0.3455 MPa
+  GAUSSIAN | du=1.000 nm | N=29 | G_ph=0.1039 MPa | G_en=0.3166 MPa
+  KUHN     | du=1.000 nm | N=25 | G_ph=0.0937 MPa | G_en=0.3200 MPa
+  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.1062 MPa | G_en=0.3209 MPa
 Loading cached example data from multichemistry_and_coarse_graining_cache.npz...
 </pre></div>
 </div>
@@ -1078,22 +1078,22 @@ compared to <span class="math notranslate nohighlight">\(1.0\)</span> for <code 
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>=== Part 1 Summary: Universal Crossover G_en / G_e (Mean +/- 95% CI) ===
 Polymer    | tgt=0.25 | tgt=0.50 | tgt=1.00 | tgt=2.00 | tgt=4.00 | tgt=8.00
 ----------------------------------------------------------------------------
-PE         | 1.83(  2) | 1.82(  2) | 1.61(  3) | 1.26(  7) | 1.12( 13) | 1.02( 27)
-cis-PBd    | 2.47(  8) | 1.85( 15) | 1.38( 31) | 1.12( 61) | 1.00(122) | 0.95(244)
-PDMS*      | 2.47(  9) | 1.70( 18) | 1.23( 37) | 1.05( 73) | 0.91(146) | 0.85(293)
-a-PMMA     | 2.45(  5) | 1.67( 10) | 1.25( 20) | 1.05( 39) | 0.91( 78) | 0.87(157)
-a-PS*      | 2.58(  5) | 1.67( 11) | 1.27( 22) | 1.02( 43) | 0.91( 86) | 0.84(173)
+PE         | 1.63(  2) | 1.63(  2) | 1.40(  3) | 1.15(  7) | 1.05( 13) | 0.99( 27)
+cis-PBd    | 2.46(  8) | 1.79( 15) | 1.32( 31) | 1.12( 61) | 0.99(122) | 0.93(244)
+PDMS*      | 2.42(  9) | 1.66( 18) | 1.22( 37) | 1.00( 73) | 0.90(146) | 0.85(293)
+a-PMMA     | 2.31(  5) | 1.64( 10) | 1.21( 20) | 1.03( 39) | 0.91( 78) | 0.86(157)
+a-PS*      | 2.42(  5) | 1.60( 11) | 1.22( 22) | 1.01( 43) | 0.89( 86) | 0.83(173)
 
 === Part 2 Summary: G_en [MPa] at Short (2 Mk) vs. Long (40 Mk) Strands ===
-  cis-PBd  Mc = 2 Mk : GAUSSIAN(N= 2)=6.034+/-0.157 | KUHN(N= 2)=6.134+/-0.555 | KG_LJ(N= 4)=6.061+/-0.256
-  cis-PBd  Mc = 40 Mk: GAUSSIAN(N=47)=1.167+/-0.021 | KUHN(N=40)=1.117+/-0.041 | KG_LJ(N=84)=1.102+/-0.012
-  PDMS*    Mc = 2 Mk : GAUSSIAN(N= 2)=1.741+/-0.116 | KUHN(N= 2)=1.783+/-0.123 | KG_LJ(N= 4)=1.654+/-0.144
-  PDMS*    Mc = 40 Mk: GAUSSIAN(N=47)=0.293+/-0.013 | KUHN(N=40)=0.296+/-0.012 | KG_LJ(N=77)=0.286+/-0.008
+  cis-PBd  Mc = 2 Mk : GAUSSIAN(N= 2)=6.108+/-0.214 | KUHN(N= 2)=6.055+/-0.377 | KG_LJ(N= 4)=5.753+/-0.394
+  cis-PBd  Mc = 40 Mk: GAUSSIAN(N=47)=1.121+/-0.035 | KUHN(N=40)=1.107+/-0.054 | KG_LJ(N=84)=1.135+/-0.036
+  PDMS*    Mc = 2 Mk : GAUSSIAN(N= 2)=1.632+/-0.147 | KUHN(N= 2)=1.630+/-0.122 | KG_LJ(N= 4)=1.628+/-0.100
+  PDMS*    Mc = 40 Mk: GAUSSIAN(N=47)=0.284+/-0.008 | KUHN(N=40)=0.281+/-0.009 | KG_LJ(N=77)=0.283+/-0.010
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.937 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 2.443 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/fd429a46181b7d0621c84b1ad144c1e1/plot_multichemistry_and_coarse_graining.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_multichemistry_and_coarse_graining.ipynb</span></code></a></p>

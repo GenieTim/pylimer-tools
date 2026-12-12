@@ -119,7 +119,7 @@ data = load_or_compute_cache(cache_path, run_representative_volume_pdms_study)
 ```
 
 ```none
-Demo PDMS box (L=25 nm, N_strands=346): G = 0.2404 MPa, w_active = 0.899
+Demo PDMS box (L=25 nm, N_strands=346): G = 0.2157 MPa, w_active = 0.899
 Loading cached example data from representative_volume_pdms_cache.npz...
 ```
 
@@ -195,7 +195,7 @@ uncertainty below 1–2%.
 plot_rve_sample_count_study(data)
 ```
 
-**Total running time of the script:** (0 minutes 1.943 seconds)
+**Total running time of the script:** (0 minutes 2.340 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 

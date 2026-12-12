@@ -198,13 +198,13 @@ KPM moduli.
 
  .. code-block:: none
 
-    Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=84):
+    Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=86):
     Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
     -----------------------------------------------------------------------------
-    Exact    |    7.174 |     1.0x |                  0.00 |                 0.00
-    KPM      |    0.037 |   193.0x |                  1.90 |                 6.89
-    SLQ      |    0.030 |   239.9x |                  0.68 |                 4.79
-    Hybrid   |    0.082 |    87.0x |                  0.64 |                 1.80
+    Exact    |    9.280 |     1.0x |                  0.00 |                 0.00
+    KPM      |    0.049 |   189.7x |                  1.76 |                 6.40
+    SLQ      |    0.037 |   247.8x |                  0.51 |                 3.91
+    Hybrid   |    0.102 |    90.9x |                  0.24 |                 0.61
     Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 
 
@@ -396,26 +396,26 @@ target 95% confidence interval.
     Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):
     Method   | Study         | Mean Err G' [%] | Max Err G' [%] | Mean Err G'' [%] | Max Err G'' [%]
     ----------------------------------------------------------------------------------------------
-    KPM      | Chain Length  |           21.84 |         410.09 |             2.91 |           26.84
-    KPM      | Conversion    |           10.95 |          81.63 |             3.97 |           39.65
-    KPM      | Stoichiometry |           10.51 |          81.34 |             4.14 |           39.08
-    SLQ      | Chain Length  |            1.91 |          47.49 |             0.51 |            5.12
-    SLQ      | Conversion    |            2.16 |          41.90 |             0.54 |            3.81
-    SLQ      | Stoichiometry |            1.93 |          38.16 |             0.61 |           10.84
-    Hybrid   | Chain Length  |            0.15 |           0.68 |             0.19 |            0.74
-    Hybrid   | Conversion    |            0.20 |           0.73 |             0.25 |            0.64
-    Hybrid   | Stoichiometry |            0.17 |           0.68 |             0.22 |            0.67
+    KPM      | Chain Length  |           20.30 |         490.03 |             2.32 |           27.36
+    KPM      | Conversion    |            9.91 |          94.08 |             3.28 |           33.71
+    KPM      | Stoichiometry |            8.78 |          71.17 |             3.26 |           30.08
+    SLQ      | Chain Length  |            2.14 |          45.57 |             0.58 |            4.82
+    SLQ      | Conversion    |            2.24 |          44.60 |             0.58 |            5.87
+    SLQ      | Stoichiometry |            1.98 |          38.23 |             0.69 |           11.73
+    Hybrid   | Chain Length  |            0.16 |           0.72 |             0.20 |            0.68
+    Hybrid   | Conversion    |            0.19 |           0.82 |             0.26 |            0.69
+    Hybrid   | Stoichiometry |            0.16 |           0.69 |             0.22 |            0.67
 
     Runtime comparison per network (single-threaded worker, mean over repeats):
      L [nm] |  N_atoms |  N_ent |  Exact [s] |   KPM [s] |   SLQ [s] | Hybrid [s]
     -------------------------------------------------------------------------
-         10 |     2211 |     50 |      1.97s |    0.063s |    0.106s |     0.201s
-         12 |     3819 |     86 |     12.60s |    0.079s |    0.157s |     0.470s
-         14 |     6130 |    130 |     11.38s |    0.071s |    0.223s |     0.799s
-         16 |     9146 |    213 |     40.31s |    0.076s |    0.322s |     1.155s
-         20 |    17788 |    383 |    265.90s |    0.088s |    0.557s |     2.581s
-         28 |    48843 |   1095 |    skipped |    0.128s |    3.130s |    13.573s
-         36 |   103816 |   2324 |    skipped |    0.520s |    6.345s |    28.113s
+         10 |     2211 |     51 |      1.75s |    0.120s |    0.133s |     0.203s
+         12 |     3819 |     85 |     11.97s |    0.040s |    0.127s |     0.453s
+         14 |     6130 |    132 |     10.87s |    0.050s |    0.110s |     0.527s
+         16 |     9146 |    211 |     27.57s |    0.038s |    0.092s |     0.632s
+         20 |    17788 |    386 |    164.50s |    0.045s |    0.105s |     1.657s
+         28 |    48843 |   1093 |    skipped |    0.060s |    0.116s |     4.078s
+         36 |   103816 |   2322 |    skipped |    0.183s |    0.244s |    13.410s
 
 
 
@@ -441,7 +441,7 @@ Benchmark Hardware
 
  .. code-block:: none
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 
 
 
@@ -449,7 +449,7 @@ Benchmark Hardware
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 9.378 seconds)
+   **Total running time of the script:** (0 minutes 12.076 seconds)
 
 
 .. _sphx_glr_download_auto_examples_normal_mode_analysis_plot_kpm_vs_exact_pdms.py:

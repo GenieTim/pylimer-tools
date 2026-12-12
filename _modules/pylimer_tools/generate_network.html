@@ -362,11 +362,11 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Molecule.html">Molecule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeIterator.html">MoleculeIterator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeType.html">MoleculeType</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NLoptAlgorithm.html">NLoptAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonConvergenceBehaviour.html">NonConvergenceBehaviour</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html">NonlinearSolverAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -457,7 +457,6 @@
     <span class="n">MEHPLinearSolverConfig</span><span class="p">,</span>
     <span class="n">MEHPNonlinearSolverConfig</span><span class="p">,</span>
     <span class="n">MEHPSimulator</span><span class="p">,</span>
-    <span class="n">NLoptAlgorithm</span><span class="p">,</span>
     <span class="n">SLESolver</span><span class="p">,</span>
     <span class="n">SlipMode</span><span class="p">,</span>
     <span class="n">Universe</span><span class="p">,</span>
@@ -655,7 +654,6 @@
         <span class="n">sim</span> <span class="o">=</span> <span class="n">create_simulator</span><span class="p">()</span>
         <span class="n">sim</span><span class="o">.</span><span class="n">set_force_evaluator</span><span class="p">(</span><span class="n">HookeanForceEvaluator</span><span class="p">(</span><span class="mf">1.0</span><span class="p">))</span>
         <span class="n">nonlinear_config</span><span class="p">:</span> <span class="n">MEHPNonlinearSolverConfig</span> <span class="o">=</span> <span class="n">MEHPNonlinearSolverConfig</span><span class="p">()</span>
-        <span class="n">nonlinear_config</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">NLoptAlgorithm</span><span class="o">.</span><span class="n">LD_MMA</span>
         <span class="n">nonlinear_config</span><span class="o">.</span><span class="n">slip_mode</span> <span class="o">=</span> <span class="n">SlipMode</span><span class="o">.</span><span class="n">FIXED</span>
         <span class="n">sim</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nonlinear_config</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">sim</span>

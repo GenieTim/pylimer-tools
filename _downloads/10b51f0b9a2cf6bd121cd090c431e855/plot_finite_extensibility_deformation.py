@@ -120,7 +120,7 @@ gen.link_strands_to_conversion(0.95)
 demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
 
 nl_cfg = pt.MEHPNonlinearSolverConfig()
-nl_cfg.algorithm = pt.NLoptAlgorithm.LD_LBFGS
+nl_cfg.algorithm = pt.NonlinearSolverAlgorithm.LD_LBFGS
 nl_cfg.xtol = 1e-12
 nl_cfg.ftol = 1e-9
 assert nl_cfg.slip_mode == pt.SlipMode.FIXED

@@ -164,7 +164,7 @@ p_c_stoich = float(data["p_c_stoich"])
 ```
 
 ```none
-p_c = 0.5774 | G_ph: MEHP=0.0562 vs MMT=0.0628 MPa | G_tot: MEHP=0.2379 vs MMT=0.2392 MPa
+p_c = 0.5774 | G_ph: MEHP=0.0496 vs MMT=0.0628 MPa | G_tot: MEHP=0.2323 vs MMT=0.2392 MPa
 Loading cached example data from mmt_vs_mehp_gelation_and_loops_cache.npz...
 ```
 
@@ -653,10 +653,10 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 ```
 
-**Total running time of the script:** (0 minutes 0.901 seconds)
+**Total running time of the script:** (0 minutes 1.462 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 

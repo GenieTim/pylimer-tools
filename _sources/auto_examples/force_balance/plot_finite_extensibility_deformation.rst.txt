@@ -155,7 +155,7 @@ finite extensibility and sliding slip-links are not simultaneously supported).
     demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
 
     nl_cfg = pt.MEHPNonlinearSolverConfig()
-    nl_cfg.algorithm = pt.NLoptAlgorithm.LD_LBFGS
+    nl_cfg.algorithm = pt.NonlinearSolverAlgorithm.LD_LBFGS
     nl_cfg.xtol = 1e-12
     nl_cfg.ftol = 1e-9
     assert nl_cfg.slip_mode == pt.SlipMode.FIXED
@@ -215,9 +215,9 @@ finite extensibility and sliding slip-links are not simultaneously supported).
 
  .. code-block:: none
 
-    Hookean                    | sigma_eng(lam=2)=0.1148 MPa | exit=X_TOLERANCE
-    NonGaussian (Pade)         | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
-    SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
+    Hookean                    | sigma_eng(lam=2)=0.1108 MPa | exit=X_TOLERANCE
+    NonGaussian (Pade)         | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
+    SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
     Loading cached example data from finite_extensibility_deformation_cache.npz...
     SlipMode check — default FIXED: True, FIXED converged: True, SLIDING rejected: True (NonlinearOptimizationSolver only supports SlipMode::FIXED.)
 
@@ -784,7 +784,7 @@ regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.223 seconds)
+   **Total running time of the script:** (0 minutes 1.484 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_finite_extensibility_deformation.py:

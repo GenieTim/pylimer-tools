@@ -92,7 +92,7 @@ data = load_or_compute_cache(cache_path, run_polydispersity_simulation)
 ```
 
 ```none
-Active fraction: 0.863, Dangling fraction: 0.132
+Active fraction: 0.849, Dangling fraction: 0.146
 Loading cached example data from polydispersity_study_cache.npz...
 ```
 
@@ -110,7 +110,7 @@ plot_polydispersity_modulus(data)
 plot_polydispersity_fractions(data)
 ```
 
-**Total running time of the script:** (0 minutes 0.211 seconds)
+**Total running time of the script:** (0 minutes 0.287 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-polydispersity-study-py"></a>
 

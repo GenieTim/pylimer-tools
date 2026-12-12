@@ -146,7 +146,7 @@ length :math:`L = 25\,\text{nm}`, sample entanglements on demand, and evaluate
 
  .. code-block:: none
 
-    Demo PDMS box (L=25 nm, N_strands=346): G = 0.2404 MPa, w_active = 0.899
+    Demo PDMS box (L=25 nm, N_strands=346): G = 0.2157 MPa, w_active = 0.899
     Loading cached example data from representative_volume_pdms_cache.npz...
 
 
@@ -282,7 +282,7 @@ uncertainty below 1–2%.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.943 seconds)
+   **Total running time of the script:** (0 minutes 2.340 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_representative_volume_pdms.py:

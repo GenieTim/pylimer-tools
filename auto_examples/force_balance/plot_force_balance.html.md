@@ -105,8 +105,8 @@ gz = (
 ```
 
 ```none
-Final residual (should be close to 0): 0.001578830866737625
-Shear Modulus [MPa]: 0.1252
+Final residual (should be close to 0): 0.001162457002173001
+Shear Modulus [MPa]: 0.1363
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 97-102 -->
@@ -188,7 +188,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.330 seconds)
+**Total running time of the script:** (0 minutes 0.426 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 

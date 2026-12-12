@@ -366,7 +366,7 @@ Get the currently configured mean squared bead distance.
 * **Returns:**
   The currently configured mean squared distance between beads
 
-#### get_mehp_network(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [pylimer_tools_cpp.MEHPNetwork](pylimer_tools_cpp.MEHPNetwork.md#pylimer_tools_cpp.MEHPNetwork)
+#### get_mehp_network(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [pylimer_tools_cpp.MEHPNetwork](pylimer_tools_cpp.MEHPNetwork.md#pylimer_tools_cpp.MEHPNetwork)
 
 Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
 
@@ -374,7 +374,7 @@ Build a canonical MEHPNetwork from the current simplified universe and optional 
   * **entanglements** – Optional pre-sampled strand-pair entanglements.
   * **entanglement_mode** – Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
   * **remove_dangling_chains** – Omit dangling chains when True (default: False).
-  * **include_free_chains** – Include free/soluble chains when True (default: True).
+  * **include_free_chains** – Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
 * **Returns:**
   Configured MEHPNetwork instance.
 
@@ -382,7 +382,7 @@ Build a canonical MEHPNetwork from the current simplified universe and optional 
 
 Overloaded function.
 
-1. get_mehp_simulator(self: pylimer_tools_cpp.MCUniverseGenerator, entanglements: pylimer_tools_cpp.StrandPairEntanglements = StrandPairEntanglements(), entanglement_mode: pylimer_tools_cpp.EntanglementMode = EntanglementMode.MERGED_LINKS, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = True) -> pylimer_tools_cpp.MEHPSimulator
+1. get_mehp_simulator(self: pylimer_tools_cpp.MCUniverseGenerator, entanglements: pylimer_tools_cpp.StrandPairEntanglements = StrandPairEntanglements(), entanglement_mode: pylimer_tools_cpp.EntanglementMode = EntanglementMode.MERGED_LINKS, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = False) -> pylimer_tools_cpp.MEHPSimulator
    > Construct a unified MEHPSimulator from the current simplified universe and optional pre-sampled entanglements,
    > bypassing the creation of a Universe.
    > * **param entanglements:**
@@ -398,7 +398,7 @@ Overloaded function.
    > * **param remove_dangling_chains:**
    >   Omit dangling chains when True (default: False).
    > * **param include_free_chains:**
-   >   Include free/soluble chains when True (default: True).
+   >   Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
    > * **return:**
    >   Configured MEHPSimulator instance.
 2. get_mehp_simulator(self: pylimer_tools_cpp.MCUniverseGenerator, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filter_dangling_and_soluble: bool = True, entanglement_mode: pylimer_tools_cpp.EntanglementMode = EntanglementMode.MERGED_LINKS, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> pylimer_tools_cpp.MEHPSimulator

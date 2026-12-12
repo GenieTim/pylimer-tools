@@ -49,7 +49,7 @@ without slip-links or entanglements.
         MEHPNetwork,
         MEHPNonlinearSolverConfig,
         MEHPSimulator,
-        NLoptAlgorithm,
+        NonlinearSolverAlgorithm,
         NonGaussianSpringForceEvaluator,
         NonlinearOptimizationSolver,
         Universe,
@@ -123,7 +123,7 @@ without slip-links or entanglements.
 
     # 2. MEHPSimulator with Langevin (non-Gaussian) force evaluator and nonlinear solver
     nonlinear_cfg = MEHPNonlinearSolverConfig()
-    nonlinear_cfg.algorithm = NLoptAlgorithm.LD_MMA
+    nonlinear_cfg.algorithm = NonlinearSolverAlgorithm.LD_MMA
     sim_langevin = MEHPSimulator(base_net, NonGaussianSpringForceEvaluator())
     sim_langevin.run(nonlinear_cfg)
     shear_modulus_langevin = (
@@ -135,7 +135,7 @@ without slip-links or entanglements.
 
     # 3. MEHPSimulator with Custom Python Force Evaluator and explicit solver strategy
     lbfgs_cfg = MEHPNonlinearSolverConfig()
-    lbfgs_cfg.algorithm = NLoptAlgorithm.LD_LBFGS
+    lbfgs_cfg.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
     custom_evaluator = CustomForceEvaluator(kappa=1.0)
     sim_custom = MEHPSimulator(base_net, custom_evaluator)
     sim_custom.run(NonlinearOptimizationSolver(lbfgs_cfg))
@@ -213,7 +213,7 @@ force evaluator.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.200 seconds)
+   **Total running time of the script:** (0 minutes 0.262 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_force_relaxation.py:

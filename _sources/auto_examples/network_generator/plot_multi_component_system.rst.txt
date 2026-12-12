@@ -115,11 +115,11 @@ Create complex systems with multiple components:
 
  .. code-block:: none
 
-    Starting network generation at 2026-12-11 12:59:45.699959
+    Starting network generation at 2026-12-12 08:13:40.789196
     Adding crosslinkers...
     Adding solvent chains...
     Adding and linking polymer strands...
-    Network generation completed at 2026-12-11 12:59:45.701402
+    Network generation completed at 2026-12-12 08:13:40.790724
 
 
 
@@ -187,7 +187,7 @@ We plot the distribution of atoms across all network components:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.066 seconds)
+   **Total running time of the script:** (0 minutes 0.089 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_multi_component_system.py:

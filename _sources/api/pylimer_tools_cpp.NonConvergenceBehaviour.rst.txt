@@ -1,0 +1,19 @@
+NonConvergenceBehaviour
+=======================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: NonConvergenceBehaviour
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~NonConvergenceBehaviour.RETURN
+      ~NonConvergenceBehaviour.THROW
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: RETURN
+   .. autoattribute:: THROW

@@ -131,7 +131,7 @@ data = load_or_compute_cache(cache_path, run_all_benchmarks)
 ```
 
 ```none
-On-demand links: 226, Discrete links: 232
+On-demand links: 231, Discrete links: 227
 Loading cached example data from entanglement_sampling_comparison_cache.npz...
 ```
 
@@ -210,10 +210,10 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-29).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 ```
 
-**Total running time of the script:** (0 minutes 0.934 seconds)
+**Total running time of the script:** (0 minutes 1.205 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 

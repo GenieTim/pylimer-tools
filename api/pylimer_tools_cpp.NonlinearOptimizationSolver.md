@@ -4,7 +4,7 @@
 
 Bases: [`MEHPSolver`](pylimer_tools_cpp.MEHPSolver.md#pylimer_tools_cpp.MEHPSolver)
 
-General nonlinear energy minimization solver for MEHP networks using NLopt.
+General nonlinear energy minimization solver for MEHP networks using Newton-CG or NLopt.
 
 ### Attributes Summary
 

@@ -353,14 +353,13 @@ for (u, v), val in zip(disc_pairs, disc_res):
     print(f"  Pair ({u}, {v}): R = {val}")
 
 # %%
-# Crosslinked Polymer Network (Universe) & Batched / Level-3 BLAS Performance
-# ---------------------------------------------------------------------------
+# Crosslinked Polymer Network (Universe) & Batched / Chunked Solve Performance
+# ----------------------------------------------------------------------------
 # Finally, we load an equilibrated bead-spring polymer network from a LAMMPS
 # structure file, construct :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis`
 # via :meth:`~pylimer_tools_cpp.ResistanceDistanceAnalysis.from_universe`,
 # compare effective resistance against shortest-path bond distance between
-# crosslinkers, and benchmark multi-RHS batching and Level-3 BLAS chunked
-# solves.
+# crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
 
 def _find_fixtures_dir() -> Path:

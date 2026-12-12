@@ -157,7 +157,7 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=14.918, NMA modes=1125, static MEHP plateau=0.5001
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=17.058, NMA modes=1125, static MEHP plateau=0.5363
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 147-152 -->
@@ -275,13 +275,13 @@ def _plot_band(
 
 ```none
                    Condition    <T>  <b^2>      G_MEHP [kBT]   G_deform(t>250)
-         Melt (no SS, Rouse) 1.0018 1.6338 0.0000 +/- 0.0000 0.0059 +/- 0.0141
-         Melt + SS (MC=True) 0.9908 1.6390 0.4859 +/- 0.0269 0.1608 +/- 0.0243
-Melt + SS (MC=False, frozen)      — 1.6224                 — 0.6589 +/- 0.0675
-    Network (no SS, phantom) 1.0014 1.6235 0.0104 +/- 0.0025 0.0253 +/- 0.0245
-  Network + SS (reloc=False) 0.9917 1.6252 0.5225 +/- 0.0256 0.3876 +/- 0.0351
-   Network + SS (reloc=True)      — 1.6149 0.5443 +/- 0.0285 0.2536 +/- 0.0500
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
+         Melt (no SS, Rouse) 1.0019 1.6501 0.0000 +/- 0.0000 0.0029 +/- 0.0183
+         Melt + SS (MC=True) 1.0002 1.6423 0.5338 +/- 0.0224 0.0942 +/- 0.0522
+Melt + SS (MC=False, frozen)      — 1.6473                 — 0.5576 +/- 0.0911
+    Network (no SS, phantom) 1.0015 1.6216 0.0097 +/- 0.0022 0.0660 +/- 0.0320
+  Network + SS (reloc=False) 0.9998 1.6354 0.5592 +/- 0.0276 0.2356 +/- 0.0915
+   Network + SS (reloc=True)      — 1.6456 0.5873 +/- 0.0325 0.1833 +/- 0.0870
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 250-263 -->
@@ -596,7 +596,7 @@ plt.tight_layout(rect=(0.0, 0.03, 1.0, 1.0))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.061 seconds)
+**Total running time of the script:** (0 minutes 1.404 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 

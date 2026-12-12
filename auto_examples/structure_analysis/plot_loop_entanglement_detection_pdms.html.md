@@ -230,7 +230,7 @@ Hopf link (|Lk|=1)     |             4 |            1 |            1
 Reverse poke (Lk=0)    |             4 |            0 |            0
 3-strand cage dedup    |             2 |            2 |            1
 
-Live PDMS box (L=15 nm, N=60, p=0.92): 25 MCB cycles, rho_loop(d <= d_c) = 0.0726 nm^-3 (vs rho_ent_PDMS = 0.0608 nm^-3)
+Live PDMS box (L=15 nm, N=60, p=0.92): 23 MCB cycles, rho_loop(d <= d_c) = 0.0569 nm^-3 (vs rho_ent_PDMS = 0.0608 nm^-3)
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 213-227 -->
@@ -518,7 +518,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.221 seconds)
+**Total running time of the script:** (0 minutes 1.418 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 

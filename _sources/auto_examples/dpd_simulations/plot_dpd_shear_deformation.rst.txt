@@ -301,7 +301,7 @@ Plot Shear Stress Relaxation, Poynting N1, & Modulus Cross-Validation
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.439 seconds)
+   **Total running time of the script:** (0 minutes 0.601 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_shear_deformation.py:

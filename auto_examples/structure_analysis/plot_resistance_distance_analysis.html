@@ -382,11 +382,11 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Molecule.html">Molecule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeIterator.html">MoleculeIterator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.MoleculeType.html">MoleculeType</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NLoptAlgorithm.html">NLoptAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NoMaxDistanceProvider.html">NoMaxDistanceProvider</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonConvergenceBehaviour.html">NonConvergenceBehaviour</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html">NonGaussianSpringForceEvaluator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearOptimizationSolver.html">NonlinearOptimizationSolver</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverMethod.html">NonlinearSolverMethod</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html">NonlinearSolverAlgorithm</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html">NormalModeAnalyzer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
@@ -831,14 +831,13 @@ Disconnected graph: is_connected=False, components=4 -&gt; [[0, 1, 2, 3], [4, 5]
 </pre></div>
 </div>
 </section>
-<section id="crosslinked-polymer-network-universe-batched-level-3-blas-performance">
-<h2>Crosslinked Polymer Network (Universe) &amp; Batched / Level-3 BLAS Performance<a class="headerlink" href="#crosslinked-polymer-network-universe-batched-level-3-blas-performance" title="Link to this heading">¶</a></h2>
+<section id="crosslinked-polymer-network-universe-batched-chunked-solve-performance">
+<h2>Crosslinked Polymer Network (Universe) &amp; Batched / Chunked Solve Performance<a class="headerlink" href="#crosslinked-polymer-network-universe-batched-chunked-solve-performance" title="Link to this heading">¶</a></h2>
 <p>Finally, we load an equilibrated bead-spring polymer network from a LAMMPS
 structure file, construct <a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a>
 via <a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.from_universe" title="pylimer_tools_cpp.ResistanceDistanceAnalysis.from_universe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_universe()</span></code></a>,
 compare effective resistance against shortest-path bond distance between
-crosslinkers, and benchmark multi-RHS batching and Level-3 BLAS chunked
-solves.</p>
+crosslinkers, and benchmark multi-RHS batching and chunked solves.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="k">def</span><span class="w"> </span><span class="nf">_find_fixtures_dir</span><span class="p">(</span><span class="p">)</span> <span class="o">-</span><span class="o">&gt;</span> <a class="sphx-glr-backref-module-pathlib sphx-glr-backref-type-py-class reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="pathlib.Path"><span class="n">Path</span></a><span class="p">:</span><span class="w">
 </span>    <span class="k">for</span> <span class="n">cur</span> <span class="ow">in</span> <span class="p">(</span><span class="w">
 </span>        <span class="p">[</span><a class="sphx-glr-backref-module-pathlib sphx-glr-backref-type-py-class reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="pathlib.Path"><span class="n">Path</span></a><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="p">]</span> <span class="k">if</span> <span class="s2">&quot;</span><span class="s2">__file__</span><span class="s2">&quot;</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">(</span><span class="p">)</span> <span class="k">else</span> <span class="p">[</span><span class="p">]</span><span class="w">
@@ -1071,19 +1070,19 @@ solves.</p>
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_resistance_distance_analysis_003.png" srcset="../../_images/sphx_glr_plot_resistance_distance_analysis_003.png" alt="Parallel Network Pathways Lower Resistance Below $d_{\mathrm{graph}}$, Crosslinker Resistance Distribution & Solver Speedup" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 37.18 ms
-  Batched multi-RHS: 25.80 ms (speedup: 1.44x)
+  Individual solves: 46.56 ms
+  Batched multi-RHS: 18.10 ms (speedup: 2.57x)
   Max difference:    0.00e+00
 
 All-pairs &amp; Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   87.77 ms
-  All-pairs chunk_size=1:         0.39 ms
-  All-pairs chunk_size=128:       0.48 ms (vs loop: 181.8x, vs chunk=1: 0.81x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    8.46 ms
-  Kirchhoff fast (chunked):       0.45 ms (speedup: 18.7x, |diff|: 1.80e-07)
+  Pairwise loop (44,850 pairs):   117.63 ms
+  All-pairs chunk_size=1:         0.46 ms
+  All-pairs chunk_size=128:       0.54 ms (vs loop: 216.1x, vs chunk=1: 0.85x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    11.05 ms
+  Kirchhoff fast (chunked):       0.57 ms (speedup: 19.4x, |diff|: 1.80e-07)
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.893 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.261 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/6e97a52096dbb670ad83c28e1d77a6f9/plot_resistance_distance_analysis.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_resistance_distance_analysis.ipynb</span></code></a></p>
@@ -1158,7 +1157,7 @@ All-pairs &amp; Kirchhoff benchmarks on 300-node crosslinked ring:
 <li><a class="reference internal" href="#canonical-polymer-architectures-analytical-verification">Canonical Polymer Architectures &amp; Analytical Verification</a></li>
 <li><a class="reference internal" href="#node-centrality-commute-times-moore-penrose-pseudo-inverse">Node Centrality, Commute Times &amp; Moore-Penrose Pseudo-Inverse</a></li>
 <li><a class="reference internal" href="#weighted-springs-parallel-loops-disconnected-polymer-networks">Weighted Springs, Parallel Loops &amp; Disconnected Polymer Networks</a></li>
-<li><a class="reference internal" href="#crosslinked-polymer-network-universe-batched-level-3-blas-performance">Crosslinked Polymer Network (Universe) &amp; Batched / Level-3 BLAS Performance</a></li>
+<li><a class="reference internal" href="#crosslinked-polymer-network-universe-batched-chunked-solve-performance">Crosslinked Polymer Network (Universe) &amp; Batched / Chunked Solve Performance</a></li>
 </ul>
 </li>
 </ul>

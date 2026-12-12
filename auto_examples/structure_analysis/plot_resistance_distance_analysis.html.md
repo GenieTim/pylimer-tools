@@ -404,18 +404,17 @@ Disconnected graph: is_connected=False, components=4 -> [[0, 1, 2, 3], [4, 5], [
   Pair (4, 9): R = inf
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 356-364 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 356-363 -->
 
-## Crosslinked Polymer Network (Universe) & Batched / Level-3 BLAS Performance
+## Crosslinked Polymer Network (Universe) & Batched / Chunked Solve Performance
 
 Finally, we load an equilibrated bead-spring polymer network from a LAMMPS
 structure file, construct [`ResistanceDistanceAnalysis`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis)
 via [`from_universe()`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis.from_universe),
 compare effective resistance against shortest-path bond distance between
-crosslinkers, and benchmark multi-RHS batching and Level-3 BLAS chunked
-solves.
+crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 364-595 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 363-594 -->
 ```Python
 def _find_fixtures_dir() -> Path:
     for cur in (
@@ -651,19 +650,19 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 37.18 ms
-  Batched multi-RHS: 25.80 ms (speedup: 1.44x)
+  Individual solves: 46.56 ms
+  Batched multi-RHS: 18.10 ms (speedup: 2.57x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   87.77 ms
-  All-pairs chunk_size=1:         0.39 ms
-  All-pairs chunk_size=128:       0.48 ms (vs loop: 181.8x, vs chunk=1: 0.81x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    8.46 ms
-  Kirchhoff fast (chunked):       0.45 ms (speedup: 18.7x, |diff|: 1.80e-07)
+  Pairwise loop (44,850 pairs):   117.63 ms
+  All-pairs chunk_size=1:         0.46 ms
+  All-pairs chunk_size=128:       0.54 ms (vs loop: 216.1x, vs chunk=1: 0.85x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    11.05 ms
+  Kirchhoff fast (chunked):       0.57 ms (speedup: 19.4x, |diff|: 1.80e-07)
 ```
 
-**Total running time of the script:** (0 minutes 0.893 seconds)
+**Total running time of the script:** (0 minutes 1.261 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 

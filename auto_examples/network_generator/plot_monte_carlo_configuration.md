@@ -113,11 +113,11 @@ plt.show()
 ```
 
 ```none
-Time without max distance:  22.75 seconds
-Time with z-score max distance: 6.36 seconds
+Time without max distance:  28.48 seconds
+Time with z-score max distance: 2.92 seconds
 ```
 
-**Total running time of the script:** (0 minutes 29.244 seconds)
+**Total running time of the script:** (0 minutes 31.561 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 

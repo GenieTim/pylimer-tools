@@ -12,7 +12,7 @@
 - [NOTE](plot_dpd_shear_deformation.html.md): Go to the end
 - [NOTE](plot_dpd_slipspring_rheology.html.md): Go to the end
 - [NOTE](plot_dpd_dynamic_curing_vs_mc.html.md): Go to the end
-- [Computation times](sg_execution_times.html.md): &#42;&#42;00:05.043&#42;&#42; total execution time for 4 files &#42;&#42;from auto_examples/dpd_simulations&#42;&#42;:
+- [Computation times](sg_execution_times.html.md): &#42;&#42;00:06.380&#42;&#42; total execution time for 4 files &#42;&#42;from auto_examples/dpd_simulations&#42;&#42;:
 
 ## Optional
 

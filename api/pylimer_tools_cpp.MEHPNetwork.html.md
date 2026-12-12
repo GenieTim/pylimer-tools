@@ -174,7 +174,7 @@ Return boolean mask of active strands.
 
 Return boolean mask of strands elastically active along Cartesian axis dir.
 
-#### *static* from_crosslinker_universe(box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box), crosslinker_universe: [pylimer_tools_cpp.CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.html.md#pylimer_tools_cpp.CrosslinkerUniverse), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, remove_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork)
+#### *static* from_crosslinker_universe(box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box), crosslinker_universe: [pylimer_tools_cpp.CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.html.md#pylimer_tools_cpp.CrosslinkerUniverse), entanglements: [pylimer_tools_cpp.StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md#pylimer_tools_cpp.StrandPairEntanglements) = StrandPairEntanglements(), entanglement_mode: [pylimer_tools_cpp.EntanglementMode](pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode) = EntanglementMode.MERGED_LINKS, remove_dangling_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, include_free_chains: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, remove_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork)
 
 Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
 
@@ -184,7 +184,7 @@ Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and opti
   * **entanglements** – Optional pre-sampled strand-pair entanglements.
   * **entanglement_mode** – Entanglement representation mode.
   * **remove_dangling_chains** – Omit dangling chains when True.
-  * **include_free_chains** – Include free/soluble chains when True.
+  * **include_free_chains** – Include free chains also with EntanglementMode.NONE (they are always included with the other modes).
   * **remove_primary_loops** – Remove polymer primary loops upon construction.
   * **assume_box_large_enough** – Assume box large enough for minimum-image PBC.
 * **Returns:**

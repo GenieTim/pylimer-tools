@@ -132,7 +132,7 @@ gen.link_strands_to_conversion(0.95)
 demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
 
 nl_cfg = pt.MEHPNonlinearSolverConfig()
-nl_cfg.algorithm = pt.NLoptAlgorithm.LD_LBFGS
+nl_cfg.algorithm = pt.NonlinearSolverAlgorithm.LD_LBFGS
 nl_cfg.xtol = 1e-12
 nl_cfg.ftol = 1e-9
 assert nl_cfg.slip_mode == pt.SlipMode.FIXED
@@ -186,9 +186,9 @@ print(
 ```
 
 ```none
-Hookean                    | sigma_eng(lam=2)=0.1148 MPa | exit=X_TOLERANCE
-NonGaussian (Pade)         | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
-SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1179 MPa | exit=F_TOLERANCE
+Hookean                    | sigma_eng(lam=2)=0.1108 MPa | exit=X_TOLERANCE
+NonGaussian (Pade)         | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
+SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
 Loading cached example data from finite_extensibility_deformation_cache.npz...
 SlipMode check — default FIXED: True, FIXED converged: True, SLIDING rejected: True (NonlinearOptimizationSolver only supports SlipMode::FIXED.)
 ```
@@ -695,7 +695,7 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.223 seconds)
+**Total running time of the script:** (0 minutes 1.484 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 

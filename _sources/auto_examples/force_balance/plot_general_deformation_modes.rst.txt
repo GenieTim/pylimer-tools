@@ -168,9 +168,9 @@ round-tripping on a LAMMPS triclinic box.
 
  .. code-block:: none
 
-    Equilibrium phantom modulus G = 0.0677 MPa
+    Equilibrium phantom modulus G = 0.0733 MPa
     F_shear(1.25, XY) determinant = 1.000000
-    SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 5.817e-17 MPa
+    SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 7.748e-17 MPa
 
 
 
@@ -204,7 +204,7 @@ Load Multi-Seed General Deformation Study
  .. code-block:: none
 
     Loading cached example data from general_deformation_modes_cache.npz...
-    Ensemble (5 seeds) max SO(3) objectivity residual: 9.172e-12 MPa
+    Ensemble (5 seeds) max SO(3) objectivity residual: 2.529e-16 MPa
 
 
 
@@ -446,7 +446,7 @@ Multi-Mode Collapse, Simple Shear, Slip-Links, and 6-DOF Triclinic Stress
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.562 seconds)
+   **Total running time of the script:** (0 minutes 0.718 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_general_deformation_modes.py:

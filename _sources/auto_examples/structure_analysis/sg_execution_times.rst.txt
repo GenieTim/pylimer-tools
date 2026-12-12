@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:03.441** total execution time for 8 files **from auto_examples/structure_analysis**:
+**00:04.546** total execution time for 8 files **from auto_examples/structure_analysis**:
 
 .. container::
 
@@ -32,27 +32,27 @@ Computation times
    * - Example
      - Time
      - Mem (MB)
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_entanglement_detection_pdms.py` (``plot_loop_entanglement_detection_pdms.py``)
-     - 00:01.221
-     - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_vs_mehp_stress.py` (``plot_resistance_vs_mehp_stress.py``)
-     - 00:01.078
+     - 00:01.540
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_entanglement_detection_pdms.py` (``plot_loop_entanglement_detection_pdms.py``)
+     - 00:01.418
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_distance_analysis.py` (``plot_resistance_distance_analysis.py``)
-     - 00:00.893
+     - 00:01.261
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_topological_leaf_pruning_vs_pbc.py` (``plot_topological_leaf_pruning_vs_pbc.py``)
-     - 00:00.086
+     - 00:00.114
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_end_to_end_distribution.py` (``plot_end_to_end_distribution.py``)
-     - 00:00.058
+     - 00:00.077
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_analysis.py` (``plot_loop_analysis.py``)
-     - 00:00.037
+     - 00:00.049
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_structure_analysis.py` (``plot_structure_analysis.py``)
-     - 00:00.035
+     - 00:00.045
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_decompose_structure.py` (``plot_decompose_structure.py``)
-     - 00:00.032
+     - 00:00.041
      - 0.0

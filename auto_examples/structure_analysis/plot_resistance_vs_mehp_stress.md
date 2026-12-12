@@ -203,7 +203,7 @@ print(
 ```
 
 ```none
-Quick demo (N_strands=250, p=0.70): bridges=177 (max gamma=3.75e-11), active=71, mean(gamma + w*R_AB)|active=0.969
+Quick demo (N_strands=233, p=0.70): bridges=148 (max gamma=7.92e-17), active=81, mean(gamma + w*R_AB)|active=0.924
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 191-197 -->
@@ -742,25 +742,25 @@ print(f"\n{format_benchmark_footnote(cache)}")
 === Study 7 Ensemble Summary (8 Seeds, 95% Student-t CI) ===
 
 Near-Percolation (p=0.68, N=50):
-  GCC active sum rule:  <gamma>=0.1264 +/- 0.0199, <1-w*R>=0.1384 +/- 0.0129, sum=0.9880
-  Shear modulus G:      Phantom=0.0035 MPa, Merged=0.0104 MPa
-  Primary loops active: 0.0% (Phantom) -> 30.0% +/- 12.7% (Merged)
-  leverage        : rho(gamma_eq)=-0.213 (r=-0.313) | rho(dgamma)=+0.114 (r=+0.115) | rho(||F||)=-0.131 (r=-0.087)
-  stiffness       : rho(gamma_eq)=-0.159 (r=-0.238) | rho(dgamma)=+0.039 (r=+0.032) | rho(||F||)=+0.051 (r=+0.046)
-  mean_centrality : rho(gamma_eq)=+0.290 (r=+0.236) | rho(dgamma)=-0.114 (r=-0.023) | rho(||F||)=+0.323 (r=+0.312)
+  GCC active sum rule:  <gamma>=0.1174 +/- 0.0206, <1-w*R>=0.1354 +/- 0.0134, sum=0.9820
+  Shear modulus G:      Phantom=0.0030 MPa, Merged=0.0099 MPa
+  Primary loops active: 0.0% (Phantom) -> 38.5% +/- 16.8% (Merged)
+  leverage        : rho(gamma_eq)=-0.234 (r=-0.285) | rho(dgamma)=+0.000 (r=-0.017) | rho(||F||)=-0.131 (r=-0.065)
+  stiffness       : rho(gamma_eq)=-0.196 (r=-0.287) | rho(dgamma)=-0.000 (r=-0.085) | rho(||F||)=+0.031 (r=+0.033)
+  mean_centrality : rho(gamma_eq)=+0.316 (r=+0.253) | rho(dgamma)=-0.118 (r=-0.038) | rho(||F||)=+0.345 (r=+0.334)
 
 Bimodal + Defects (p=0.92, N=15/90):
-  GCC active sum rule:  <gamma>=0.3453 +/- 0.0208, <1-w*R>=0.3653 +/- 0.0040, sum=0.9800
-  Shear modulus G:      Phantom=0.0394 MPa, Merged=0.1772 MPa
-  Primary loops active: 0.0% (Phantom) -> 45.0% +/- 4.9% (Merged)
-  leverage        : rho(gamma_eq)=-0.411 (r=-0.407) | rho(dgamma)=-0.005 (r=-0.119) | rho(||F||)=+0.184 (r=+0.235)
-  stiffness       : rho(gamma_eq)=-0.490 (r=-0.441) | rho(dgamma)=-0.008 (r=-0.119) | rho(||F||)=+0.245 (r=+0.275)
-  mean_centrality : rho(gamma_eq)=+0.022 (r=+0.043) | rho(dgamma)=+0.000 (r=+0.026) | rho(||F||)=+0.357 (r=+0.375)
+  GCC active sum rule:  <gamma>=0.3360 +/- 0.0112, <1-w*R>=0.3601 +/- 0.0038, sum=0.9759
+  Shear modulus G:      Phantom=0.0385 MPa, Merged=0.1755 MPa
+  Primary loops active: 0.0% (Phantom) -> 49.6% +/- 4.7% (Merged)
+  leverage        : rho(gamma_eq)=-0.436 (r=-0.424) | rho(dgamma)=-0.011 (r=-0.124) | rho(||F||)=+0.155 (r=+0.208)
+  stiffness       : rho(gamma_eq)=-0.510 (r=-0.448) | rho(dgamma)=-0.022 (r=-0.136) | rho(||F||)=+0.218 (r=+0.252)
+  mean_centrality : rho(gamma_eq)=+0.041 (r=+0.056) | rho(dgamma)=-0.011 (r=+0.007) | rho(||F||)=+0.380 (r=+0.395)
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-11-26).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
 ```
 
-**Total running time of the script:** (0 minutes 1.078 seconds)
+**Total running time of the script:** (0 minutes 1.540 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
