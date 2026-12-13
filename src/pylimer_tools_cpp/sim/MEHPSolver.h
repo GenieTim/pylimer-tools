@@ -39,6 +39,9 @@ struct MEHPLinearSolverConfig
    * links are solved with `AMG_PCG`, smaller ones with `CONJUGATE_GRADIENT`.
    */
   size_t autoAmgMinNrOfLinks = 300000;
+  /** What to do if a linear solve stops before it has converged. */
+  NonConvergenceBehaviour nonConvergenceBehaviour =
+    NonConvergenceBehaviour::THROW;
 };
 
 /**
@@ -65,6 +68,9 @@ struct MEHPSlipLinkSolverConfig
   SlipMode slipMode = SlipMode::SLIDING;
   double springBreakingLength = -1.0;
   SlipLinkRelaxationMethod method = SlipLinkRelaxationMethod::GAUSS_SEIDEL;
+  /** What to do if `maxNrOfSteps` is reached before `xtol`. */
+  NonConvergenceBehaviour nonConvergenceBehaviour =
+    NonConvergenceBehaviour::THROW;
 };
 
 /**

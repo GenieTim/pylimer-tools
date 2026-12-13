@@ -12,6 +12,9 @@ you may want to check whether your system violates one of these assumptions.
 
 1. Network strands and their atoms are at maximum bifunctional
 2. There is only ever one atom type that is a crosslink
+3. Entanglements do not bond molecules: in MEHP computations, a molecule that is only entangled with the network
+   (and not chemically bonded to it) counts towards the soluble fraction, unless it is under tension itself
+   (e.g. a ring held by two entanglements)
 
 
 Periodic Boundary Conditions

@@ -98,7 +98,10 @@ struct MEHPNetwork
   // Lightweight cluster / Universe metadata (no stored Universe copy)
   // ===========================================================================
   size_t universeNrOfAtoms = 0;
-  size_t nrOfOmittedAtoms = 0; ///< in free chains left out of the network
+  size_t nrOfOmittedAtoms = 0; ///< not represented by any strand or node
+  /// The part of `nrOfOmittedAtoms` still bonded to a node (from removed
+  /// primary loops and broken strands), keyed by the node's atom ID
+  std::unordered_map<long int, size_t> omittedAtomsAtNode;
   double defaultBondLength = 0.0;
   double defaultR02 = 1.0;
   std::vector<size_t> clusterSizes;
@@ -141,7 +144,8 @@ struct MEHPNetwork
    * @param nrOfEntanglementsToSample Target number of entanglements to sample
    * @param upperSamplingCutoff Upper distance cutoff for pair sampling
    * @param lowerSamplingCutoff Lower distance cutoff for pair sampling
-   * @param minNrOfEntanglements Minimum entanglements required if possible
+   * @param minNrOfEntanglements Minimum entanglements required; raises if fewer
+   * are found
    * @param sameStrandCutoff Minimum chemical distance for same-strand pairs
    * @param seed PRNG seed string (empty for random seed)
    * @param crossLinkerType Atom type identifying crosslinker beads
@@ -326,7 +330,8 @@ struct MEHPNetwork
    *
    * @param nrOfEntanglementsToSample Target number of slip-links to sample
    * @param cutoff Upper distance cutoff
-   * @param minNrOfEntanglements Minimum entanglements required if possible
+   * @param minNrOfEntanglements Minimum entanglements required; raises if fewer
+   * are found
    * @param sameStrandCutoff Minimum bead separation along the same strand
    * @param crossLinkerType Atom type treated as fixed crosslinker endpoint
    * @param seed PRNG seed string
@@ -1046,8 +1051,8 @@ struct MEHPNetwork
                                                bool is2D = false) const;
 
   /**
-   * @brief Find all springs and links belonging to any connected component
-   * containing at least one active strand.
+   * @brief Find all springs and links chemically connected to at least one
+   * active strand. Entanglement links and springs do not connect molecules.
    *
    * @param u Current displacements (`3 * nrOfLinks`)
    * @param tolerance Activity tolerance
@@ -1061,8 +1066,8 @@ struct MEHPNetwork
                                        bool is2D = false) const;
 
   /**
-   * @brief Find all strands and non-entanglement nodes belonging to any
-   * connected component containing at least one active strand.
+   * @brief Find all strands and non-entanglement nodes chemically connected to
+   * at least one active strand, see `findSpringsAndLinksClusteredToActive`.
    *
    * @param u Current displacements (`3 * nrOfLinks`)
    * @param tolerance Activity tolerance
@@ -1274,11 +1279,40 @@ struct MEHPNetwork
        defaultR02,
        clusterSizes,
        atomIdToClusterIdx,
-       nrOfOmittedAtoms);
+       nrOfOmittedAtoms,
+       omittedAtomsAtNode);
   }
 #endif
 
+  /**
+   * @brief Account for strands which are about to break: their atoms stay
+   * bonded to the strand ends, and clusters falling apart are split.
+   * Must be called before the springs are removed.
+   *
+   * @param springIndices Springs about to be removed due to breaking
+   */
+  void recordStrandBreaking(const std::vector<size_t>& springIndices);
+
+  /**
+   * @brief Count `nrOfAtoms` as no longer represented by strands, but still
+   * bonded to the link @p linkIdx.
+   */
+  void omitAtomsAtLink(size_t linkIdx, size_t nrOfAtoms);
+
 private:
+  /** @brief Number of atoms in `omittedAtomsAtNode` for a non-entanglement */
+  [[nodiscard]] size_t getNrOfOmittedAtomsAtLink(size_t linkIdx) const;
+
+  /**
+   * @brief Collect the nodes chemically connected to @p startLink via strands
+   * not yet marked as visited.
+   *
+   * @return double Number of atoms in this cluster
+   */
+  double collectChemicalCluster(size_t startLink,
+                                std::vector<bool>& linkVisited,
+                                std::vector<bool>& strandVisited,
+                                std::vector<size_t>& nodeLinks) const;
   [[nodiscard]] double resolveDefaultB02(double b02) const;
   size_t removeLinks(const std::vector<bool>& toRemove, Eigen::VectorXd* u);
 };

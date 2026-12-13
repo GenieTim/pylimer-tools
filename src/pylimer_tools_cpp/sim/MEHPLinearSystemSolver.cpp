@@ -17,6 +17,9 @@
 #include <Eigen/SparseCore>
 #include <Eigen/SparseLU>
 #include <Eigen/SparseQR>
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 #ifdef __APPLE__
 #include <Eigen/AccelerateSupport>
 #endif
@@ -378,6 +381,194 @@ namespace {
     }
   }
 
+  struct BlockCgResult
+  {
+    bool allConverged = true;
+    size_t iterations = 0; ///< of the column which needed the most
+  };
+
+  /**
+   * @brief Jacobi-preconditioned conjugate gradient for NumCols right hand
+   * sides at once.
+   *
+   * Each column has its own step sizes and stops by itself, such that the
+   * iterates are those of NumCols separate solves. The shared matrix product
+   * loads the matrix only once per iteration.
+   *
+   * @param matrix Symmetric definite (or semi-definite, consistent) matrix
+   * @param sol Initial guess, overwritten with the solution. Columns with a
+   * vanishing right hand side are solved by zero.
+   */
+  template<int NumCols>
+  [[nodiscard]] BlockCgResult solveBlockJacobiCg(
+    const Eigen::SparseMatrix<double>& matrix,
+    const Eigen::MatrixX3d& rhs,
+    Eigen::MatrixX3d& sol,
+    const double tolerance,
+    const int maxIterations)
+  {
+    using Block =
+      Eigen::Matrix<double, Eigen::Dynamic, NumCols, Eigen::RowMajor>;
+    using Row = Eigen::Array<double, 1, NumCols>;
+
+    const Eigen::Index n = matrix.rows();
+    const int* const outer = matrix.outerIndexPtr();
+    const int* const inner = matrix.innerIndexPtr();
+    const double* const values = matrix.valuePtr();
+    Eigen::VectorXd invDiagonal = matrix.diagonal();
+    invDiagonal =
+      (invDiagonal.array() != 0.0).select(invDiagonal.cwiseInverse(), 1.0);
+
+    const auto b = rhs.template leftCols<NumCols>();
+    Block x = sol.template leftCols<NumCols>();
+    Eigen::Array<bool, 1, NumCols> active;
+    for (int col = 0; col < NumCols; ++col) {
+      // a vanishing right hand side (or mere round-off) is solved by zero
+      active[col] = !b.col(col).isZero(1e-15);
+      if (!active[col] || !x.col(col).allFinite()) {
+        x.col(col).setZero();
+      }
+    }
+    Block r(n, NumCols);
+    Block p(n, NumCols);
+    Block q(n, NumCols);
+
+#ifdef OPENMP_FOUND
+    // with more threads, synchronisation costs more than is gained
+    const int nrOfThreads = std::min(4, omp_get_max_threads());
+#endif
+
+    // out = matrix * in, returning the column-wise dot products of in and out.
+    // The matrix is symmetric, hence its columns are its rows.
+    const auto multiply = [&](const Block& in, Block& out) -> Row {
+      const double* const inData = in.data();
+      double* const outData = out.data();
+      double dotSums[NumCols] = {};
+#ifdef OPENMP_FOUND
+#pragma omp parallel for num_threads(nrOfThreads) schedule(static)             \
+  reduction(+ : dotSums) if (n > 4096)
+#endif
+      for (Eigen::Index i = 0; i < n; ++i) {
+        double sum[NumCols] = {};
+        for (int k = outer[i]; k < outer[i + 1]; ++k) {
+          const double value = values[k];
+          const double* const row = inData + NumCols * inner[k];
+          for (int col = 0; col < NumCols; ++col) {
+            sum[col] += value * row[col];
+          }
+        }
+        for (int col = 0; col < NumCols; ++col) {
+          outData[NumCols * i + col] = sum[col];
+          dotSums[col] += sum[col] * inData[NumCols * i + col];
+        }
+      }
+      return Eigen::Map<const Row>(dotSums);
+    };
+
+    const Row rhsNormSq = b.colwise().squaredNorm().array();
+    const Row threshold = (tolerance * tolerance * rhsNormSq)
+                            .max((std::numeric_limits<double>::min)());
+
+    multiply(x, q);
+    r = b - q;
+    p = invDiagonal.asDiagonal() * r;
+    Row residualNormSq = r.colwise().squaredNorm().array();
+    Row rz = r.cwiseProduct(p).colwise().sum().array();
+
+    BlockCgResult result;
+    int nrActive = 0;
+    for (int col = 0; col < NumCols; ++col) {
+      active[col] = active[col] && !(residualNormSq[col] < threshold[col]);
+      nrActive += static_cast<int>(active[col]);
+    }
+
+    for (int iteration = 0; iteration < maxIterations && nrActive > 0;
+         ++iteration) {
+      const Row pq = multiply(p, q);
+      result.iterations = static_cast<size_t>(iteration);
+      Row alpha = Row::Zero();
+      for (int col = 0; col < NumCols; ++col) {
+        if (active[col]) {
+          alpha[col] = rz[col] / pq[col];
+        }
+      }
+
+      double rrSums[NumCols] = {};
+      double rzSums[NumCols] = {};
+      double* const xData = x.data();
+      double* const rData = r.data();
+      double* const pData = p.data();
+      const double* const qData = q.data();
+      const double* const invDiagonalData = invDiagonal.data();
+#ifdef OPENMP_FOUND
+#pragma omp parallel for num_threads(nrOfThreads) schedule(static)             \
+  reduction(+ : rrSums, rzSums) if (n > 4096)
+#endif
+      for (Eigen::Index i = 0; i < n; ++i) {
+        for (int col = 0; col < NumCols; ++col) {
+          const Eigen::Index k = NumCols * i + col;
+          xData[k] += alpha[col] * pData[k];
+          rData[k] -= alpha[col] * qData[k];
+          const double squared = rData[k] * rData[k];
+          rrSums[col] += squared;
+          rzSums[col] += squared * invDiagonalData[i];
+        }
+      }
+
+      Row beta = Row::Zero();
+      for (int col = 0; col < NumCols; ++col) {
+        if (!active[col]) {
+          continue;
+        }
+        if (rrSums[col] < threshold[col]) {
+          active[col] = false;
+          nrActive -= 1;
+          continue;
+        }
+        beta[col] = rzSums[col] / rz[col];
+        rz[col] = rzSums[col];
+      }
+      if (nrActive > 0) {
+        result.iterations += 1;
+      }
+
+      // finished columns have alpha = 0 from now on, so their search direction
+      // is not used anymore
+#ifdef OPENMP_FOUND
+#pragma omp parallel for num_threads(nrOfThreads) schedule(static) if (n > 4096)
+#endif
+      for (Eigen::Index i = 0; i < n; ++i) {
+        for (int col = 0; col < NumCols; ++col) {
+          const Eigen::Index k = NumCols * i + col;
+          pData[k] = invDiagonalData[i] * rData[k] + beta[col] * pData[k];
+        }
+      }
+    }
+
+    result.allConverged = nrActive == 0;
+    sol.template leftCols<NumCols>() = x;
+    return result;
+  }
+
+  /**
+   * @brief Whether the coordinates solve the linear system to the requested
+   * tolerance, irrespective of how many iterations that took.
+   */
+  [[nodiscard]] bool solvesLinearSystem(
+    const Eigen::SparseMatrix<double>& sysMatrix,
+    const Eigen::VectorXd& constants,
+    const Eigen::VectorXd& solution,
+    const double tolerance,
+    const bool is2D)
+  {
+    const Eigen::Index nLinks = sysMatrix.rows();
+    const int numCols = is2D ? 2 : 3;
+    const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
+    const Eigen::MatrixX3d sol = unpackVectorToMatrixX3(solution, nLinks);
+    return (sysMatrix * sol.leftCols(numCols) - rhs.leftCols(numCols)).norm() <=
+           tolerance * rhs.leftCols(numCols).norm();
+  }
+
   [[nodiscard]] Eigen::VectorXd solveConjugateGradientWithFallback(
     const Eigen::SparseMatrix<double>& sysMatrix,
     const Eigen::VectorXd& constants,
@@ -407,78 +598,14 @@ namespace {
                              ? std::min(maxIterations, cgFallbackMaxIterations)
                              : maxIterations;
 
-    std::array<bool, 3> colFallback = { false, false, false };
-    std::array<bool, 3> colNoConvergence = { false, false, false };
-    std::array<bool, 3> colFatal = { false, false, false };
-    std::array<Eigen::ComputationInfo, 3> colInfo = { Eigen::Success,
-                                                      Eigen::Success,
-                                                      Eigen::Success };
-    std::array<size_t, 3> colIters = { 0, 0, 0 };
+    const BlockCgResult cg =
+      is2D ? solveBlockJacobiCg<2>(sysMatrix, rhs, sol, targetTol, cgMaxIters)
+           : solveBlockJacobiCg<3>(sysMatrix, rhs, sol, targetTol, cgMaxIters);
 
-#ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(static) if (numCols > 1 && nLinks > 512)
-#endif
-    for (int col = 0; col < numCols; ++col) {
-      const size_t sc = static_cast<size_t>(col);
-      if (rhs.col(col).isZero(1e-15)) {
-        sol.col(col).setZero();
-        continue;
-      }
+    bool anyNoConvergence = !cg.allConverged;
+    iterationsDone += cg.iterations;
 
-      Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                               Eigen::Lower | Eigen::Upper,
-                               Eigen::DiagonalPreconditioner<double>>
-        cgSolver;
-      cgSolver.setTolerance(targetTol);
-      cgSolver.setMaxIterations(cgMaxIters);
-      cgSolver.compute(sysMatrix);
-      if (cgSolver.info() != Eigen::Success) {
-        if (cgFallbackMaxIterations > 0) {
-          colFallback[sc] = true;
-        } else {
-          colFatal[sc] = true;
-          colInfo[sc] = cgSolver.info();
-        }
-        continue;
-      }
-
-      const bool useGuess = sol.col(col).allFinite() && !sol.col(col).isZero();
-      if (useGuess) {
-        sol.col(col) = cgSolver.solveWithGuess(rhs.col(col), sol.col(col));
-      } else {
-        sol.col(col) = cgSolver.solve(rhs.col(col));
-      }
-      colIters[sc] = static_cast<size_t>(cgSolver.iterations());
-
-      if (cgFallbackMaxIterations > 0 &&
-          (cgSolver.info() != Eigen::Success ||
-           (cgSolver.iterations() >= cgMaxIters &&
-            cgSolver.error() > targetTol))) {
-        colFallback[sc] = true;
-      } else if (cgSolver.info() == Eigen::NoConvergence) {
-        colNoConvergence[sc] = true;
-      } else if (cgSolver.info() != Eigen::Success) {
-        colFatal[sc] = true;
-        colInfo[sc] = cgSolver.info();
-      }
-    }
-
-    bool fallbackNeeded = false;
-    bool anyNoConvergence = false;
-    size_t maxColIters = 0;
-    for (int col = 0; col < numCols; ++col) {
-      const size_t sc = static_cast<size_t>(col);
-      if (colFatal[sc]) {
-        throwSolverFailure(
-          "System could not be solved", effectiveSolverChoice, colInfo[sc]);
-      }
-      fallbackNeeded = fallbackNeeded || colFallback[sc];
-      anyNoConvergence = anyNoConvergence || colNoConvergence[sc];
-      maxColIters = std::max(maxColIters, colIters[sc]);
-    }
-    iterationsDone += maxColIters;
-
-    if (fallbackNeeded) {
+    if (anyNoConvergence && cgFallbackMaxIterations > 0) {
       solveBicgstabFallback(sysMatrix,
                             rhs,
                             sol,
@@ -1141,6 +1268,28 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
     u = finalCoordinates - net.coordinates;
     zeroZDisplacementsIf2D(u, net.nrOfLinks, is2D);
 
+    // some solvers only report the number of iterations, which can reach the
+    // limit even though the last one (or a fallback) solved the system
+    if (result.exitReason == ExitReason::MAX_STEPS && !interruptRequested &&
+        solvesLinearSystem(sysMatrix,
+                           constants,
+                           finalCoordinates,
+                           this->config.residualReduction,
+                           is2D)) {
+      result.exitReason = ExitReason::X_TOLERANCE;
+    }
+
+    if (result.exitReason == ExitReason::MAX_STEPS && !interruptRequested &&
+        this->config.nonConvergenceBehaviour ==
+          NonConvergenceBehaviour::THROW) {
+      throw std::runtime_error(
+        "Linear solver " + SLESolverNames[effectiveSolverChoice] +
+        " did not converge within " +
+        std::to_string(this->config.maxIterations) +
+        " iterations. Increase maxIterations or residualReduction, use another "
+        "solver, or set nonConvergenceBehaviour to RETURN.");
+    }
+
     iterationsDone += 1;
 
     if (interruptRequested) {
@@ -1188,6 +1337,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
             u, this->config.springBreakingLength, is2D, &nBrokenStrands);
         nRemovedInIteration += nBrokenStrands;
         if (!brokenSpringIndices.empty()) {
+          net.recordStrandBreaking(brokenSpringIndices);
           const std::vector<BrokenSpringInfo> brokenUpdates =
             net.removeSpringsAndCollectMatrixUpdates(
               brokenSpringIndices, kappa, &constants, is2D);

@@ -264,7 +264,7 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
 
     slip_cfg = MEHPSlipLinkSolverConfig()
     slip_cfg.slip_mode = SlipMode.SLIDING
-    slip_cfg.max_nr_of_steps = 2000
+    slip_cfg.max_nr_of_steps = 100000
     slip_cfg.xtol = 1e-7
     sim_ent_slide_eq = MEHPSimulator(sim_ent_base.get_network(), hookean_eval, False)
     sim_ent_slide_eq.run(slip_cfg)

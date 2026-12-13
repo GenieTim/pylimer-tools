@@ -10,7 +10,10 @@
 #include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
 #include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
 #include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
+#include "../../src/pylimer_tools_cpp/utils/FastRng.h"
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
+#include <algorithm>
+#include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -18,8 +21,10 @@
 #include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <iostream>
 #include <map>
+#include <set>
 #include <vector>
 
 namespace pe = pylimer_tools::entities;
@@ -1776,7 +1781,7 @@ TEST_CASE(
           fb.getNrOfStrands() + 2 * entanglements.size());
 
     pylimer_tools::sim::mehp::MEHPSlipLinkSolverConfig slConfig;
-    slConfig.maxNrOfSteps = 5000;
+    slConfig.maxNrOfSteps = 100000;
     slConfig.xtol = 1e-9;
     fb.run(slConfig);
     CHECK_NOTHROW(fb.validateNetwork());
@@ -2571,4 +2576,413 @@ TEST_CASE("Default linear solver settings resolve inactive strands",
   const size_t nrOfActiveStrands = countActiveStrands(1e-13);
   REQUIRE(nrOfActiveStrands > 0);
   CHECK(countActiveStrands(-1.) == nrOfActiveStrands);
+}
+
+TEST_CASE("Partners are sampled with their end-to-end probability",
+          "[generator][MCUniverseGenerator]")
+{
+  // the generator samples the partners from neighbour list cells; their
+  // frequencies must be those of the weights of all candidates
+  const bool triclinic = GENERATE(false, true);
+  CAPTURE(triclinic);
+
+  constexpr int nrOfCrosslinks = 300;
+  constexpr int nrOfSamples = 200000;
+  // large enough that the used sites do not change the distribution
+  constexpr int functionality = 5000000;
+  const double side = 40.;
+  pylimer_tools::entities::Box box(side, side, side);
+  if (triclinic) {
+    Eigen::Matrix3d cell;
+    cell << side, 12., -7., 0., side, 9., 0., 0., side;
+    box = pylimer_tools::entities::Box(cell);
+  }
+
+  std::mt19937 positionRng(3);
+  std::uniform_real_distribution<double> unitDist(0., 1.);
+  Eigen::VectorXd coordinates(3 * nrOfCrosslinks);
+  for (Eigen::Index i = 0; i < nrOfCrosslinks; ++i) {
+    coordinates.segment<3>(3 * i) = box.fromFractional(Eigen::Vector3d(
+      unitDist(positionRng), unitDist(positionRng), unitDist(positionRng)));
+  }
+
+  pylimer_tools::utils::MCUniverseGenerator generator(box);
+  generator.setSeed(5);
+  // strands without beads are single bonds, with R02 = b^2
+  generator.setMeanSquaredBeadDistance(16.);
+  generator.configPrimaryLoopProbability(0.);
+  generator.useZScoreMaxDistance(3., 16.);
+  const double maxDistance = 3. * std::sqrt(16.);
+  generator.addCrosslinkersAt(coordinates, functionality);
+  generator.addStrands(nrOfSamples, 0);
+  for (size_t strand = 0; strand < nrOfSamples; ++strand) {
+    generator.linkStrandTo(strand, 0);
+    generator.linkStrand(strand);
+  }
+
+  const pylimer_tools::entities::Universe universe = generator.getUniverse();
+  std::map<long int, long int> nrOfLinksTo;
+  const auto bonds = universe.getBonds();
+  REQUIRE(bonds.from.size() == nrOfSamples);
+  for (size_t i = 0; i < bonds.from.size(); ++i) {
+    const size_t a = universe.getIdxByAtomId(bonds.from[i]);
+    const size_t b = universe.getIdxByAtomId(bonds.to[i]);
+    nrOfLinksTo[static_cast<long int>(std::max(a, b))] += 1;
+  }
+
+  std::vector<double> weights(nrOfCrosslinks, 0.);
+  double totalWeight = 0.;
+  for (Eigen::Index i = 1; i < nrOfCrosslinks; ++i) {
+    Eigen::Vector3d distance =
+      coordinates.segment<3>(3 * i) - coordinates.segment<3>(0);
+    box.handlePBC(distance);
+    if (distance.norm() < maxDistance) {
+      weights[i] = std::exp(-1.5 * distance.squaredNorm() / 16.);
+      totalWeight += weights[i];
+    }
+  }
+
+  // chi-squared statistic, with the rare partners pooled into one class
+  double chiSquared = 0.;
+  double rareExpected = 0.;
+  double rareObserved = 0.;
+  int nrOfClasses = 0;
+  for (long int i = 1; i < nrOfCrosslinks; ++i) {
+    const double expected = nrOfSamples * weights[i] / totalWeight;
+    const double observed =
+      nrOfLinksTo.count(i) ? static_cast<double>(nrOfLinksTo.at(i)) : 0.;
+    if (weights[i] == 0.) {
+      CHECK(observed == 0.);
+    } else if (expected < 10.) {
+      rareExpected += expected;
+      rareObserved += observed;
+    } else {
+      chiSquared += std::pow(observed - expected, 2) / expected;
+      nrOfClasses += 1;
+    }
+  }
+  if (rareExpected > 0.) {
+    chiSquared += std::pow(rareObserved - rareExpected, 2) / rareExpected;
+    nrOfClasses += 1;
+  }
+  const double degreesOfFreedom = nrOfClasses - 1;
+  CAPTURE(degreesOfFreedom, chiSquared);
+  REQUIRE(degreesOfFreedom > 10);
+  // five standard deviations above the mean
+  CHECK(chiSquared < degreesOfFreedom + 5. * std::sqrt(2. * degreesOfFreedom));
+}
+
+TEST_CASE("Weight fractions of simulators from the generator survive "
+          "simplification",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  namespace pcm = pylimer_tools::sim::mehp;
+  const pcm::EntanglementMode mode =
+    GENERATE(pcm::EntanglementMode::NONE, pcm::EntanglementMode::MERGED_LINKS);
+  CAPTURE(mode);
+
+  pylimer_tools::utils::MCUniverseGenerator generator(10., 10., 10.);
+  generator.setSeed(42);
+  generator.setMeanSquaredBeadDistance(1.);
+  generator.configNrOfMCSteps(0);
+  generator.addCrosslinkers(100, 4);
+  generator.addStrands(160, 20);
+  generator.addMonofunctionalStrands(60, 10);
+  generator.linkStrandsToConversion(0.75);
+  generator.addStrands(20, 20); // never linked, i.e., free chains
+
+  pcm::MEHPSimulator fromUniverse(generator.getUniverse());
+  pcm::MEHPSimulator fromGenerator = generator.getMEHPSimulator({}, mode);
+  for (pcm::MEHPSimulator* simulator : { &fromUniverse, &fromGenerator }) {
+    simulator->run();
+    simulator->simplifyNetwork(
+      pcm::StructureSimplificationMode::INACTIVE_THEN_X2F);
+  }
+
+  // the network must be partially gelled for the comparison to be meaningful
+  REQUIRE(fromUniverse.getSolubleWeightFraction() > 0.05);
+  REQUIRE(fromUniverse.getDanglingWeightFraction() > 0.05);
+  REQUIRE(fromUniverse.getActiveWeightFraction() > 0.05);
+
+  CHECK_THAT(
+    fromGenerator.getSolubleWeightFraction(),
+    Catch::Matchers::WithinAbs(fromUniverse.getSolubleWeightFraction(), 1e-9));
+  CHECK_THAT(
+    fromGenerator.getDanglingWeightFraction(),
+    Catch::Matchers::WithinAbs(fromUniverse.getDanglingWeightFraction(), 1e-9));
+  CHECK_THAT(
+    fromGenerator.getActiveWeightFraction(),
+    Catch::Matchers::WithinAbs(fromUniverse.getActiveWeightFraction(), 1e-9));
+}
+
+TEST_CASE("FastRng Xoshiro256StarStar and FastNormalSampler produce valid "
+          "uniform and normal distributions",
+          "[topo][FastRng]")
+{
+  SECTION("Seed 0 produces non-zero, non-constant, deterministic output")
+  {
+    pu::Xoshiro256StarStar rngA(0ULL);
+    pu::Xoshiro256StarStar rngB(0ULL);
+    std::set<uint64_t> distinctValues;
+    bool hasNonZero = false;
+    for (int i = 0; i < 16; ++i) {
+      const uint64_t a = rngA.next();
+      const uint64_t b = rngB.next();
+      CHECK(a == b);
+      distinctValues.insert(a);
+      if (a != 0ULL) {
+        hasNonZero = true;
+      }
+    }
+    CHECK(hasNonZero);
+    CHECK(distinctValues.size() > 1);
+  }
+
+  SECTION("Uniform double samplers satisfy bounds, mean, and variance")
+  {
+    constexpr size_t nSamples = 100000;
+    pu::Xoshiro256StarStar rng(1337ULL);
+
+    const auto checkUniformMoments = [&](auto&& sampler,
+                                         const double low,
+                                         const double high,
+                                         const double expectedMean,
+                                         const double expectedVar) {
+      double sum = 0.0;
+      double sumSq = 0.0;
+      for (size_t i = 0; i < nSamples; ++i) {
+        const double v = sampler();
+        REQUIRE(v >= low);
+        REQUIRE(v < high);
+        sum += v;
+        sumSq += v * v;
+      }
+      const double mean = sum / static_cast<double>(nSamples);
+      const double var = sumSq / static_cast<double>(nSamples) - mean * mean;
+      CHECK_THAT(mean, Catch::Matchers::WithinAbs(expectedMean, 0.015));
+      CHECK_THAT(var, Catch::Matchers::WithinAbs(expectedVar, 0.01));
+    };
+
+    checkUniformMoments(
+      [&rng]() { return rng.uniform01(); }, 0.0, 1.0, 0.5, 1.0 / 12.0);
+    checkUniformMoments([&rng]() { return rng.uniformMinusOneToOne(); },
+                        -1.0,
+                        1.0,
+                        0.0,
+                        1.0 / 3.0);
+    checkUniformMoments([&rng]() { return rng.uniformMinusHalfToHalf(); },
+                        -0.5,
+                        0.5,
+                        0.0,
+                        1.0 / 12.0);
+  }
+
+  SECTION("uniformBounded handles edge bounds and passes chi-squared")
+  {
+    pu::Xoshiro256StarStar rng(2025ULL);
+    CHECK(rng.uniformBounded(0ULL) == 0ULL);
+    CHECK(rng.uniformBounded(1ULL) == 0ULL);
+
+    const auto checkBoundedChi2 = [&](const uint64_t bound,
+                                      const double maxChi2) {
+      constexpr size_t nDraws = 100000;
+      std::vector<size_t> counts(static_cast<size_t>(bound), 0);
+      for (size_t i = 0; i < nDraws; ++i) {
+        const uint64_t val = rng.uniformBounded(bound);
+        REQUIRE(val < bound);
+        counts[static_cast<size_t>(val)] += 1;
+      }
+      const double expected =
+        static_cast<double>(nDraws) / static_cast<double>(bound);
+      double chi2 = 0.0;
+      for (const size_t c : counts) {
+        const double diff = static_cast<double>(c) - expected;
+        chi2 += (diff * diff) / expected;
+      }
+      CHECK(chi2 < maxChi2);
+    };
+
+    checkBoundedChi2(7ULL, 25.0);
+    checkBoundedChi2(13ULL, 32.0);
+  }
+
+  SECTION("FastNormalSampler matches target normal moments and "
+          "Anderson-Darling test")
+  {
+    constexpr size_t nSamples = 50000;
+    constexpr size_t nSubSamples = 2000;
+    const double targetMean = 2.5;
+    const double targetStd = 1.3;
+
+    pu::Xoshiro256StarStar rng(98765ULL);
+    pu::FastNormalSampler normalSampler;
+
+    Eigen::VectorXd subSamples(static_cast<Eigen::Index>(nSubSamples));
+    double sum = 0.0;
+    double sumSq = 0.0;
+    for (size_t i = 0; i < nSamples; ++i) {
+      const double x = normalSampler.sample(rng, targetMean, targetStd);
+      if (i < nSubSamples) {
+        subSamples[static_cast<Eigen::Index>(i)] = x;
+      }
+      sum += x;
+      sumSq += x * x;
+    }
+
+    const double empMean = sum / static_cast<double>(nSamples);
+    const double empVar =
+      (sumSq - static_cast<double>(nSamples) * empMean * empMean) /
+      static_cast<double>(nSamples - 1);
+    const double empStd = std::sqrt(empVar);
+    CHECK_THAT(empMean, Catch::Matchers::WithinAbs(targetMean, 0.03));
+    CHECK_THAT(empStd, Catch::Matchers::WithinAbs(targetStd, 0.03));
+    CHECK(andersonDarlingNormalDistributionTest(
+      subSamples, targetMean, targetStd * targetStd));
+  }
+}
+
+TEST_CASE(
+  "RandomWalker in-place bridge and MCSimulator with Xoshiro256StarStar "
+  "preserve exact geometry and equilibrium",
+  "[topo][RandomWalker][MCSimulator]")
+{
+  SECTION("includeEnds=true interior slice matches includeEnds=false "
+          "bit-for-bit and chainLen=0")
+  {
+    const pe::Box box(10.0, 10.0, 10.0);
+    const Eigen::Vector3d from(1.0, 2.0, 3.0);
+    const Eigen::Vector3d to(4.5, 5.5, 6.5);
+    const int chainLen = 12;
+
+    pu::Xoshiro256StarStar rngFalse(42ULL);
+    const Eigen::VectorXd walkFalse = pu::doRandomWalkChainFromTo(
+      box, from, to, chainLen, 0.96, 1.0, rngFalse, false);
+
+    pu::Xoshiro256StarStar rngTrue(42ULL);
+    const Eigen::VectorXd walkTrue = pu::doRandomWalkChainFromTo(
+      box, from, to, chainLen, 0.96, 1.0, rngTrue, true);
+
+    REQUIRE(walkFalse.size() == 3 * chainLen);
+    REQUIRE(walkTrue.size() == 3 * (chainLen + 2));
+    for (Eigen::Index i = 0; i < walkFalse.size(); ++i) {
+      CHECK(walkTrue[3 + i] == walkFalse[i]);
+    }
+
+    pu::Xoshiro256StarStar rngZero(42ULL);
+    const Eigen::VectorXd zeroFalse =
+      pu::doRandomWalkChainFromTo(box, from, to, 0, 0.96, 1.0, rngZero, false);
+    CHECK(zeroFalse.size() == 0);
+
+    const Eigen::VectorXd zeroTrue =
+      pu::doRandomWalkChainFromTo(box, from, to, 0, 0.96, 1.0, rngZero, true);
+    REQUIRE(zeroTrue.size() == 6);
+    Eigen::Vector3d expectedDelta = to - from;
+    box.handlePBC(expectedDelta);
+    CHECK((zeroTrue.segment<3>(0) - from).norm() < 1e-12);
+    CHECK((zeroTrue.segment<3>(3) - (from + expectedDelta)).norm() < 1e-12);
+  }
+
+  SECTION("Periodic Brownian bridge preserves endpoints and mean bond vector "
+          "on orthogonal and sheared boxes")
+  {
+    const bool useSheared = GENERATE(false, true);
+    CAPTURE(useSheared);
+    const pe::Box box = useSheared
+                          ? pe::Box(10.0, 10.0, 10.0).withSimpleShear(0.4)
+                          : pe::Box(10.0, 10.0, 10.0);
+
+    const Eigen::Vector3d from(9.5, 9.2, 0.3);
+    const Eigen::Vector3d to(0.8, 0.4, 9.6);
+    const int chainLen = 6;
+    const int nBonds = chainLen + 1;
+
+    Eigen::Vector3d expectedDisp = to - from;
+    box.handlePBC(expectedDisp);
+    const Eigen::Vector3d expectedStep =
+      expectedDisp / static_cast<double>(nBonds);
+
+    pu::Xoshiro256StarStar rng(777ULL);
+    constexpr size_t nBridges = 2000;
+    std::vector<Eigen::Vector3d> bondSums(static_cast<size_t>(nBonds),
+                                          Eigen::Vector3d::Zero());
+    Eigen::VectorXd coords(3 * (chainLen + 2));
+
+    for (size_t b = 0; b < nBridges; ++b) {
+      pu::doRandomWalkChainFromToInto(
+        coords.data(), box, from, to, chainLen, 0.6, 0.36, rng, true);
+
+      CHECK((coords.segment<3>(0) - from).norm() < 1e-12);
+      CHECK((coords.segment<3>(3 * nBonds) - (from + expectedDisp)).norm() <
+            1e-12);
+
+      for (int k = 0; k < nBonds; ++k) {
+        const Eigen::Vector3d step =
+          coords.segment<3>(3 * (k + 1)) - coords.segment<3>(3 * k);
+        bondSums[static_cast<size_t>(k)] += step;
+      }
+    }
+
+    Eigen::Vector3d totalMeanStep = Eigen::Vector3d::Zero();
+    for (int k = 0; k < nBonds; ++k) {
+      const Eigen::Vector3d meanStepK =
+        bondSums[static_cast<size_t>(k)] / static_cast<double>(nBridges);
+      CHECK((meanStepK - expectedStep).norm() < 0.03);
+      totalMeanStep += meanStepK;
+    }
+    totalMeanStep /= static_cast<double>(nBonds);
+    CHECK((totalMeanStep - expectedStep).norm() < 0.03);
+  }
+
+  SECTION("equilibrateChainWithMC with Xoshiro256StarStar equilibrates mean "
+          "squared bond length")
+  {
+    const bool fixLast = GENERATE(false, true);
+    CAPTURE(fixLast);
+
+    constexpr size_t nChains = 120;
+    constexpr size_t nBeads = 20;
+    constexpr double targetB2 = 1.5;
+    constexpr size_t nSteps = 200;
+
+    const pe::Box eqBox(50.0, 50.0, 50.0);
+    const Eigen::Vector3d fromPt = Eigen::Vector3d::Zero();
+    const Eigen::Vector3d toPt(
+      std::sqrt(static_cast<double>(nBeads - 1) * targetB2), 0.0, 0.0);
+
+    pu::Xoshiro256StarStar rng(fixLast ? 5555ULL : 1234ULL);
+    Eigen::VectorXd coords(3 * nBeads);
+    double sumB2 = 0.0;
+    size_t nTotalBonds = 0;
+
+    for (size_t c = 0; c < nChains; ++c) {
+      if (fixLast) {
+        pu::doRandomWalkChainFromToInto(coords.data(),
+                                        eqBox,
+                                        fromPt,
+                                        toPt,
+                                        static_cast<int>(nBeads - 2),
+                                        1.0,
+                                        1.0,
+                                        rng,
+                                        true);
+      } else {
+        pu::doRandomWalkChainInto(
+          coords.data(), static_cast<int>(nBeads), 1.0, 1.0, rng);
+      }
+
+      pylimer_tools::sim::equilibrateChainWithMC(
+        coords, targetB2, rng, true, fixLast, nSteps);
+
+      for (size_t i = 1; i < nBeads; ++i) {
+        const Eigen::Vector3d bond =
+          coords.segment<3>(3 * static_cast<Eigen::Index>(i)) -
+          coords.segment<3>(3 * static_cast<Eigen::Index>(i - 1));
+        sumB2 += bond.squaredNorm();
+        nTotalBonds += 1;
+      }
+    }
+
+    const double meanB2 = sumB2 / static_cast<double>(nTotalBonds);
+    CHECK_THAT(meanB2, Catch::Matchers::WithinAbs(targetB2, 0.15));
+  }
 }

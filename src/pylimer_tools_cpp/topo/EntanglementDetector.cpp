@@ -4,23 +4,32 @@
 #include "../entities/Universe.h"
 #include "../topo/ActiveNetwork.h"
 #include "../topo/TopologyCalc.h"
+#include "../utils/FastRng.h"
 #include "../utils/RandomWalker.h"
 #include "../utils/StringUtils.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <limits>
-#include <list>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <random>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pylimer_tools::topo::entanglement_detection {
 
@@ -55,6 +64,16 @@ namespace {
       "Expected lower cut-off to be smaller than upper cut-off, got " +
         std::to_string(lowerCutoff) + " >= " + std::to_string(upperCutoff) +
         ".");
+  }
+
+  void requireMinimumNrOfEntanglements(const size_t nrOfEntanglements,
+                                       const size_t minimumNrOfEntanglements)
+  {
+    RUNTIME_EXP_IFN(nrOfEntanglements >= minimumNrOfEntanglements,
+                    "Could only sample " + std::to_string(nrOfEntanglements) +
+                      " entanglements, fewer than the minimum of " +
+                      std::to_string(minimumNrOfEntanglements) +
+                      ". Lower the minimum or relax the cutoffs.");
   }
 
   std::mt19937 initializeRng(const std::string& seed)
@@ -298,6 +317,12 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
   size_t numLinksFoundInIteration = 1;
   Eigen::ArrayXi neighbourIndices = Eigen::ArrayXi::Zero(12);
   size_t numEntanglementsSampled = 0;
+  // pruned upfront, only the recorded ones count, else all sampled ones
+  const auto nrFound = [&]() -> size_t {
+    return (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
+             ? pairsOfAtoms.size()
+             : numEntanglementsSampled;
+  };
 
   do {
     numLinksFoundInIteration = 0;
@@ -441,26 +466,18 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
       numEntanglementsSampled += 1;
       numLinksFoundInIteration += 1;
 
-      const size_t targetCount =
-        (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-          ? pairsOfAtoms.size()
-          : numEntanglementsSampled;
-      if (targetCount >= nrOfEntanglementsToSample) {
+      if (nrFound() >= nrOfEntanglementsToSample) {
         break;
       }
     }
 
-    const size_t targetCount =
-      (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-        ? pairsOfAtoms.size()
-        : numEntanglementsSampled;
-    if (targetCount >= nrOfEntanglementsToSample) {
+    if (nrFound() >= nrOfEntanglementsToSample) {
       break;
     }
-  } while (((filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-              ? pairsOfAtoms.size() < minimumNrOfEntanglements
-              : numEntanglementsSampled < minimumNrOfEntanglements) &&
+  } while (nrFound() < minimumNrOfEntanglements &&
            numLinksFoundInIteration > 0);
+
+  requireMinimumNrOfEntanglements(nrFound(), minimumNrOfEntanglements);
 
   for (long int& i : pairOfAtom) {
     if (i == -2) {
@@ -469,8 +486,8 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
   }
 
   AtomPairEntanglements result;
-  result.pairsOfAtoms = pairsOfAtoms;
-  result.pairOfAtom = pairOfAtom;
+  result.pairsOfAtoms = std::move(pairsOfAtoms);
+  result.pairOfAtom = std::move(pairOfAtom);
   return result;
 }
 
@@ -600,118 +617,1518 @@ peelTopologicalLeaves(
 
 namespace {
 
-  struct StrandBoundingBox
+  const double* sampleStrandBeadsInto(
+    const pylimer_tools::entities::Box& box,
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+    const size_t strandIdx,
+    const uint64_t strandSeed,
+    const int nMcSteps,
+    Eigen::VectorXd& scratch)
   {
-    Eigen::Vector3d center = Eigen::Vector3d::Zero();
-    Eigen::Vector3d halfExtents = Eigen::Vector3d::Zero();
-    double radius = 0.0;
-    uint64_t seed = 0;
+    const int nBeads = cu.beadsInStrand[strandIdx];
+    if (nBeads <= 0) {
+      return nullptr;
+    }
+    const double beadDist = cu.beadDistanceInStrand.size() > strandIdx
+                              ? cu.beadDistanceInStrand[strandIdx]
+                              : 1.0;
+    const double meanSqDist =
+      cu.meanSquaredBeadDistanceInStrand.size() > strandIdx
+        ? cu.meanSquaredBeadDistanceInStrand[strandIdx]
+        : 1.0;
+
+    pylimer_tools::utils::Xoshiro256StarStar strandRng(strandSeed);
+    const long int from = cu.strandFrom[strandIdx];
+    const long int to = cu.strandTo[strandIdx];
+
+    if (from >= 0 && to >= 0) {
+      const size_t fromIdx = static_cast<size_t>(from);
+      const size_t toIdx = static_cast<size_t>(to);
+      const Eigen::Vector3d rFrom(
+        cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
+      const Eigen::Vector3d rTo(
+        cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
+      // the Monte Carlo moves also need the fixed ends
+      const bool equilibrate = nMcSteps > 0;
+      const int nPoints = equilibrate ? nBeads + 2 : nBeads;
+      const Eigen::Index needed = static_cast<Eigen::Index>(3 * nPoints);
+      if (scratch.size() < needed) {
+        scratch.resize(needed);
+      }
+      pylimer_tools::utils::doRandomWalkChainFromToInto(scratch.data(),
+                                                        box,
+                                                        rFrom,
+                                                        rTo,
+                                                        nBeads,
+                                                        beadDist,
+                                                        meanSqDist,
+                                                        strandRng,
+                                                        equilibrate);
+      if (!equilibrate) {
+        return scratch.data();
+      }
+      pylimer_tools::sim::equilibrateChainWithMC(scratch.data(),
+                                                 static_cast<size_t>(nPoints),
+                                                 meanSqDist,
+                                                 strandRng,
+                                                 true,
+                                                 true,
+                                                 static_cast<size_t>(nMcSteps));
+      return scratch.data() + 3;
+    }
+
+    const Eigen::Index needed = static_cast<Eigen::Index>(3 * nBeads);
+    if (scratch.size() < needed) {
+      scratch.resize(needed);
+    }
+
+    Eigen::Vector3d rFrom = Eigen::Vector3d::Zero();
+    if (from >= 0 || to >= 0) {
+      const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
+      rFrom = Eigen::Vector3d(
+        cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+    } else {
+      const double fx = strandRng.uniform01();
+      const double fy = strandRng.uniform01();
+      const double fz = strandRng.uniform01();
+      rFrom = box.fromFractional(Eigen::Vector3d(fx, fy, fz));
+    }
+
+    pylimer_tools::utils::doRandomWalkChainInto(
+      scratch.data(), nBeads, beadDist, meanSqDist, strandRng);
+    if (nMcSteps > 0) {
+      pylimer_tools::sim::equilibrateChainWithMC(scratch.data(),
+                                                 static_cast<size_t>(nBeads),
+                                                 meanSqDist,
+                                                 strandRng,
+                                                 true,
+                                                 false,
+                                                 static_cast<size_t>(nMcSteps));
+    }
+    double* const data = scratch.data();
+    for (int i = 0; i < nBeads; ++i) {
+      data[3 * i + 0] += rFrom[0];
+      data[3 * i + 1] += rFrom[1];
+      data[3 * i + 2] += rFrom[2];
+    }
+    return data;
+  }
+
+  struct StrandMeta
+  {
     uint32_t nInternalBeads = 0;
     uint32_t firstBeadOffset = 0;
     uint32_t nBonds = 1;
     bool isPrimaryLoop = false;
-    bool isIgnored = false;
   };
 
-  inline bool isAABBWithinCutoff(const Eigen::Vector3d& point,
-                                 const Eigen::Vector3d& aabbCenter,
-                                 const Eigen::Vector3d& aabbHalfExtents,
-                                 const pylimer_tools::entities::Box& box,
-                                 const double cutoff)
-  {
-    Eigen::Vector3d delta = aabbCenter - point;
-    box.handlePBC(delta);
-    double distSq = 0.0;
-    for (int d = 0; d < 3; ++d) {
-      const double excess = std::abs(delta[d]) - aabbHalfExtents[d];
-      if (excess > 0.0) {
-        distSq += excess * excess;
-      }
-    }
-    return distSq <= cutoff * cutoff;
-  }
-
-  /**
-   * @brief Bead-budgeted LRU cache for regenerated strand coordinates.
-   */
-  class StrandCache
+  class CompactBitset
   {
   public:
-    explicit StrandCache(const size_t maxBeads = 250000)
-      : maxBeads_(std::max<size_t>(1, maxBeads))
+    explicit CompactBitset(const size_t nBits = 0)
+      : words_((nBits + 63) / 64, 0ULL)
     {
     }
 
-    template<typename Generator>
-    const Eigen::VectorXd& get(const size_t strandIdx, Generator&& gen)
+    [[nodiscard]] bool test(const size_t idx) const noexcept
     {
-      const std::unordered_map<size_t, std::list<Entry>::iterator>::iterator
-        it = indexMap_.find(strandIdx);
-      if (it != indexMap_.end()) {
-        if (it->second != entries_.begin()) {
-          entries_.splice(entries_.begin(), entries_, it->second);
+      return (this->words_[idx >> 6] & (uint64_t{ 1 } << (idx & 63))) != 0ULL;
+    }
+
+    bool setIfUnset(const size_t idx) noexcept
+    {
+      uint64_t& word = this->words_[idx >> 6];
+      const uint64_t mask = uint64_t{ 1 } << (idx & 63);
+      if ((word & mask) != 0ULL) {
+        return false;
+      }
+      word |= mask;
+      return true;
+    }
+
+    void collectUnsetIndices(const size_t nBits, std::vector<size_t>& out) const
+    {
+      out.clear();
+      if (nBits == 0) {
+        return;
+      }
+      const size_t nWords = (nBits + 63) / 64;
+      for (size_t w = 0; w < nWords; ++w) {
+        uint64_t inv = ~this->words_[w];
+        if (w + 1 == nWords && (nBits & 63) != 0) {
+          const uint64_t validMask = (uint64_t{ 1 } << (nBits & 63)) - 1ULL;
+          inv &= validMask;
         }
-        return entries_.front().coords;
+        const size_t base = w << 6;
+        while (inv != 0ULL) {
+          const unsigned int bit =
+            static_cast<unsigned int>(std::countr_zero(inv));
+          out.push_back(base + static_cast<size_t>(bit));
+          inv &= (inv - 1ULL);
+        }
       }
-      Eigen::VectorXd coords = gen();
-      const size_t nBeads = static_cast<size_t>(coords.size() / 3);
-      while (cachedBeads_ + nBeads > maxBeads_ && !entries_.empty()) {
-        cachedBeads_ -= static_cast<size_t>(entries_.back().coords.size() / 3);
-        indexMap_.erase(entries_.back().strandIdx);
-        entries_.pop_back();
-      }
-      cachedBeads_ += nBeads;
-      entries_.push_front(Entry{ strandIdx, std::move(coords) });
-      indexMap_[strandIdx] = entries_.begin();
-      return entries_.front().coords;
-    }
-
-    void putIfFits(const size_t strandIdx, Eigen::VectorXd&& coords)
-    {
-      if (indexMap_.find(strandIdx) != indexMap_.end()) {
-        return;
-      }
-      const size_t nBeads = static_cast<size_t>(coords.size() / 3);
-      if (cachedBeads_ + nBeads > maxBeads_) {
-        return;
-      }
-      cachedBeads_ += nBeads;
-      entries_.push_front(Entry{ strandIdx, std::move(coords) });
-      indexMap_[strandIdx] = entries_.begin();
     }
 
   private:
-    struct Entry
-    {
-      size_t strandIdx;
-      Eigen::VectorXd coords;
-    };
-    size_t maxBeads_;
-    size_t cachedBeads_ = 0;
-    std::list<Entry> entries_;
-    std::unordered_map<size_t, std::list<Entry>::iterator> indexMap_;
+    std::vector<uint64_t> words_;
   };
 
   /**
-   * @brief Periodic 3D spatial grid storing strand indices in all cells
-   *        overlapped by each strand's padded AABB using flat 2-pass CSR
+   * @brief Dilated 3D spatial grid storing query bead indices in every cell
+   *        within `upperCutoff` of each query position using 2-pass flat CSR
+   *        storage and optional zero-PBC SoA float coordinates.
+   */
+  class DilatedQueryGrid
+  {
+  public:
+    void build(const pylimer_tools::entities::Box& box,
+               const double* const qx,
+               const double* const qy,
+               const double* const qz,
+               double* const qxW,
+               double* const qyW,
+               double* const qzW,
+               const size_t nQueries,
+               const double upperCutoff)
+    {
+      this->perpL_ = box.getReducedPerpendicularThicknesses();
+      this->HredInv_ = box.getReducedInverseCellMatrix();
+      this->origin_ = box.getOrigin();
+      this->isOrthogonal_ = box.isOrthogonal();
+
+      const double safeCellSize = std::max(1e-3, upperCutoff);
+      for (int d = 0; d < 3; ++d) {
+        const double ratio = this->perpL_[d] / safeCellSize;
+        this->nCells_[d] = (std::isfinite(ratio) && ratio >= 1.0)
+                             ? static_cast<size_t>(std::floor(ratio))
+                             : 1;
+      }
+      const size_t maxCells =
+        std::min<size_t>(2000000, std::max<size_t>(4096, 16 * nQueries));
+      const double prodD = static_cast<double>(this->nCells_[0]) *
+                           static_cast<double>(this->nCells_[1]) *
+                           static_cast<double>(this->nCells_[2]);
+      if (prodD > static_cast<double>(maxCells)) {
+        const double scale = std::cbrt(prodD / static_cast<double>(maxCells));
+        for (int d = 0; d < 3; ++d) {
+          this->nCells_[d] =
+            std::max<size_t>(1,
+                             static_cast<size_t>(std::floor(
+                               static_cast<double>(this->nCells_[d]) / scale)));
+        }
+        while (this->nCells_[0] * this->nCells_[1] * this->nCells_[2] >
+               maxCells) {
+          int maxAxis = 0;
+          if (this->nCells_[1] > this->nCells_[maxAxis]) {
+            maxAxis = 1;
+          }
+          if (this->nCells_[2] > this->nCells_[maxAxis]) {
+            maxAxis = 2;
+          }
+          if (this->nCells_[maxAxis] <= 1) {
+            break;
+          }
+          this->nCells_[maxAxis] =
+            std::max<size_t>(1, this->nCells_[maxAxis] / 2);
+        }
+      }
+
+      this->totalCells_ =
+        this->nCells_[0] * this->nCells_[1] * this->nCells_[2];
+      for (int d = 0; d < 3; ++d) {
+        this->cellWidth_[d] =
+          this->perpL_[d] / static_cast<double>(this->nCells_[d]);
+        this->invL_[d] = 1.0 / box.getL(d);
+        this->nCellsD_[d] = static_cast<double>(this->nCells_[d]);
+        this->invCellWidth_[d] = this->nCellsD_[d] * this->invL_[d];
+      }
+
+      const double minL =
+        std::min({ this->perpL_[0], this->perpL_[1], this->perpL_[2] });
+      this->noPbcFastPath_ = this->isOrthogonal_ && this->nCells_[0] >= 3 &&
+                             this->nCells_[1] >= 3 && this->nCells_[2] >= 3 &&
+                             (2.0 * (upperCutoff + 1e-3) < minL);
+
+      const double maxL =
+        std::max({ this->perpL_[0], this->perpL_[1], this->perpL_[2], 1.0 });
+      const float coordScaleF = static_cast<float>(maxL);
+      const float filterMarginF = std::max(
+        1e-3f, 8.0f * std::numeric_limits<float>::epsilon() * coordScaleF);
+      this->filterCutoffSqF_ =
+        (static_cast<float>(upperCutoff) + filterMarginF) *
+        (static_cast<float>(upperCutoff) + filterMarginF);
+
+      this->cellOffsets_.assign(this->totalCells_ + 1, 0);
+      if (nQueries == 0) {
+        this->entryQ_.clear();
+        this->entryX_.clear();
+        this->entryY_.clear();
+        this->entryZ_.clear();
+        return;
+      }
+
+      size_t totalEntries = 0;
+      this->forEachOverlappedCell(qx,
+                                  qy,
+                                  qz,
+                                  qxW,
+                                  qyW,
+                                  qzW,
+                                  nQueries,
+                                  upperCutoff,
+                                  true,
+                                  [&](const size_t cell,
+                                      const size_t /*q*/,
+                                      const float /*imgX*/,
+                                      const float /*imgY*/,
+                                      const float /*imgZ*/) {
+                                    this->cellOffsets_[cell + 1] += 1;
+                                    ++totalEntries;
+                                  });
+
+      for (size_t c = 0; c < this->totalCells_; ++c) {
+        this->cellOffsets_[c + 1] += this->cellOffsets_[c];
+      }
+      this->cursor_.assign(this->cellOffsets_.begin(),
+                           this->cellOffsets_.begin() +
+                             static_cast<std::ptrdiff_t>(this->totalCells_));
+      this->entryQ_.resize(totalEntries);
+      const size_t nCoordinates = this->noPbcFastPath_ ? totalEntries : 0;
+      this->entryX_.resize(nCoordinates);
+      this->entryY_.resize(nCoordinates);
+      this->entryZ_.resize(nCoordinates);
+      this->forEachOverlappedCell(qx,
+                                  qy,
+                                  qz,
+                                  qxW,
+                                  qyW,
+                                  qzW,
+                                  nQueries,
+                                  upperCutoff,
+                                  false,
+                                  [&](const size_t cell,
+                                      const size_t q,
+                                      const float imgX,
+                                      const float imgY,
+                                      const float imgZ) {
+                                    const uint32_t pos = this->cursor_[cell]++;
+                                    this->entryQ_[pos] =
+                                      static_cast<uint32_t>(q);
+                                    if (this->noPbcFastPath_) {
+                                      this->entryX_[pos] = imgX;
+                                      this->entryY_[pos] = imgY;
+                                      this->entryZ_[pos] = imgZ;
+                                    }
+                                  });
+    }
+
+    [[nodiscard]] bool hasNoPbcFastPath() const noexcept
+    {
+      return this->noPbcFastPath_;
+    }
+
+    [[nodiscard]] float filterCutoffSqF() const noexcept
+    {
+      return this->filterCutoffSqF_;
+    }
+
+    [[nodiscard]] const uint32_t* entryQ() const noexcept
+    {
+      return this->entryQ_.data();
+    }
+
+    [[nodiscard]] const float* entryX() const noexcept
+    {
+      return this->entryX_.data();
+    }
+
+    [[nodiscard]] const float* entryY() const noexcept
+    {
+      return this->entryY_.data();
+    }
+
+    [[nodiscard]] const float* entryZ() const noexcept
+    {
+      return this->entryZ_.data();
+    }
+
+    [[nodiscard]] const uint32_t* cellOffsets() const noexcept
+    {
+      return this->cellOffsets_.data();
+    }
+
+    [[nodiscard]] size_t cellIndexFromWrappedOrthogonal(
+      const double r2Wx,
+      const double r2Wy,
+      const double r2Wz) const noexcept
+    {
+      const size_t ix =
+        std::min<size_t>(static_cast<size_t>(r2Wx * this->invCellWidth_[0]),
+                         this->nCells_[0] - 1);
+      const size_t iy =
+        std::min<size_t>(static_cast<size_t>(r2Wy * this->invCellWidth_[1]),
+                         this->nCells_[1] - 1);
+      const size_t iz =
+        std::min<size_t>(static_cast<size_t>(r2Wz * this->invCellWidth_[2]),
+                         this->nCells_[2] - 1);
+      return this->flatIndex(ix, iy, iz);
+    }
+
+    [[nodiscard]] size_t cellIndexOrthogonal(const double x,
+                                             const double y,
+                                             const double z) const noexcept
+    {
+      double fx = (x - this->origin_[0]) * this->invL_[0];
+      fx -= std::floor(fx);
+      if (fx >= 1.0 || fx < 0.0) {
+        fx = 0.0;
+      }
+      double fy = (y - this->origin_[1]) * this->invL_[1];
+      fy -= std::floor(fy);
+      if (fy >= 1.0 || fy < 0.0) {
+        fy = 0.0;
+      }
+      double fz = (z - this->origin_[2]) * this->invL_[2];
+      fz -= std::floor(fz);
+      if (fz >= 1.0 || fz < 0.0) {
+        fz = 0.0;
+      }
+      const size_t ix = std::min<size_t>(
+        static_cast<size_t>(fx * this->nCellsD_[0]), this->nCells_[0] - 1);
+      const size_t iy = std::min<size_t>(
+        static_cast<size_t>(fy * this->nCellsD_[1]), this->nCells_[1] - 1);
+      const size_t iz = std::min<size_t>(
+        static_cast<size_t>(fz * this->nCellsD_[2]), this->nCells_[2] - 1);
+      return this->flatIndex(ix, iy, iz);
+    }
+
+    [[nodiscard]] size_t cellIndexTriclinic(const double x,
+                                            const double y,
+                                            const double z) const noexcept
+    {
+      const Eigen::Vector3d d(
+        x - this->origin_[0], y - this->origin_[1], z - this->origin_[2]);
+      Eigen::Array3d frac = (this->HredInv_ * d).array();
+      frac -= frac.floor();
+      size_t idx[3];
+      for (int axis = 0; axis < 3; ++axis) {
+        if (frac[axis] >= 1.0 || frac[axis] < 0.0) {
+          frac[axis] = 0.0;
+        }
+        const long int raw =
+          static_cast<long int>(std::floor(frac[axis] * this->nCellsD_[axis]));
+        idx[axis] = static_cast<size_t>(std::clamp<long int>(
+          raw, 0, static_cast<long int>(this->nCells_[axis]) - 1));
+      }
+      return this->flatIndex(idx[0], idx[1], idx[2]);
+    }
+
+    [[nodiscard]] std::pair<const uint32_t*, const uint32_t*> cellRange(
+      const size_t c) const noexcept
+    {
+      const uint32_t* const base = this->entryQ_.data();
+      return { base + this->cellOffsets_[c], base + this->cellOffsets_[c + 1] };
+    }
+
+  private:
+    template<typename Callback>
+    void forEachOverlappedCell(const double* const qx,
+                               const double* const qy,
+                               const double* const qz,
+                               double* const qxW,
+                               double* const qyW,
+                               double* const qzW,
+                               const size_t nQueries,
+                               const double upperCutoff,
+                               const bool writeWrapped,
+                               Callback&& cb) const
+    {
+      const double pad = upperCutoff + 1e-9;
+      const double padSq = pad * pad;
+
+      for (size_t q = 0; q < nQueries; ++q) {
+        const Eigen::Vector3d dPos(qx[q] - this->origin_[0],
+                                   qy[q] - this->origin_[1],
+                                   qz[q] - this->origin_[2]);
+        double rel[3];
+        if (this->isOrthogonal_) {
+          for (int d = 0; d < 3; ++d) {
+            double w =
+              dPos[d] - this->perpL_[d] * std::floor(dPos[d] * this->invL_[d]);
+            if (w >= this->perpL_[d] || w < 0.0) {
+              w = 0.0;
+            }
+            rel[d] = w;
+          }
+          if (writeWrapped && qxW != nullptr) {
+            qxW[q] = rel[0];
+            qyW[q] = rel[1];
+            qzW[q] = rel[2];
+          }
+        } else {
+          Eigen::Array3d frac = (this->HredInv_ * dPos).array();
+          frac -= frac.floor();
+          for (int d = 0; d < 3; ++d) {
+            if (frac[d] >= 1.0 || frac[d] < 0.0) {
+              frac[d] = 0.0;
+            }
+            rel[d] = frac[d] * this->perpL_[d];
+          }
+        }
+
+        long int lo[3];
+        long int hi[3];
+        bool fullAxis[3];
+        for (int d = 0; d < 3; ++d) {
+          lo[d] = static_cast<long int>(
+            std::floor((rel[d] - pad) / this->cellWidth_[d]));
+          hi[d] = static_cast<long int>(
+            std::floor((rel[d] + pad) / this->cellWidth_[d]));
+          fullAxis[d] =
+            !this->noPbcFastPath_ &&
+            (hi[d] - lo[d] + 1 >= static_cast<long int>(this->nCells_[d]));
+          if (fullAxis[d]) {
+            lo[d] = 0;
+            hi[d] = static_cast<long int>(this->nCells_[d]) - 1;
+          }
+        }
+
+        for (long int ix = lo[0]; ix <= hi[0]; ++ix) {
+          double dx = 0.0;
+          if (this->isOrthogonal_ && !fullAxis[0]) {
+            const double cLo = static_cast<double>(ix) * this->cellWidth_[0];
+            const double cHi =
+              static_cast<double>(ix + 1) * this->cellWidth_[0];
+            if (rel[0] < cLo) {
+              dx = cLo - rel[0];
+            } else if (rel[0] > cHi) {
+              dx = rel[0] - cHi;
+            }
+          }
+          const double dx2 = dx * dx;
+          if (this->isOrthogonal_ && dx2 > padSq) {
+            continue;
+          }
+          const size_t wx = wrapIndex(ix, this->nCells_[0]);
+          const long int wrapCyclesX = (static_cast<long int>(wx) - ix) /
+                                       static_cast<long int>(this->nCells_[0]);
+          const float imgX = static_cast<float>(
+            rel[0] + static_cast<double>(wrapCyclesX) * this->perpL_[0]);
+
+          for (long int iy = lo[1]; iy <= hi[1]; ++iy) {
+            double dy = 0.0;
+            if (this->isOrthogonal_ && !fullAxis[1]) {
+              const double cLo = static_cast<double>(iy) * this->cellWidth_[1];
+              const double cHi =
+                static_cast<double>(iy + 1) * this->cellWidth_[1];
+              if (rel[1] < cLo) {
+                dy = cLo - rel[1];
+              } else if (rel[1] > cHi) {
+                dy = rel[1] - cHi;
+              }
+            }
+            const double dxy2 = dx2 + dy * dy;
+            if (this->isOrthogonal_ && dxy2 > padSq) {
+              continue;
+            }
+            const size_t wy = wrapIndex(iy, this->nCells_[1]);
+            const long int wrapCyclesY =
+              (static_cast<long int>(wy) - iy) /
+              static_cast<long int>(this->nCells_[1]);
+            const float imgY = static_cast<float>(
+              rel[1] + static_cast<double>(wrapCyclesY) * this->perpL_[1]);
+
+            for (long int iz = lo[2]; iz <= hi[2]; ++iz) {
+              if (this->isOrthogonal_) {
+                double dz = 0.0;
+                if (!fullAxis[2]) {
+                  const double cLo =
+                    static_cast<double>(iz) * this->cellWidth_[2];
+                  const double cHi =
+                    static_cast<double>(iz + 1) * this->cellWidth_[2];
+                  if (rel[2] < cLo) {
+                    dz = cLo - rel[2];
+                  } else if (rel[2] > cHi) {
+                    dz = rel[2] - cHi;
+                  }
+                }
+                if (dxy2 + dz * dz > padSq) {
+                  continue;
+                }
+              }
+              const size_t wz = wrapIndex(iz, this->nCells_[2]);
+              const long int wrapCyclesZ =
+                (static_cast<long int>(wz) - iz) /
+                static_cast<long int>(this->nCells_[2]);
+              const float imgZ = static_cast<float>(
+                rel[2] + static_cast<double>(wrapCyclesZ) * this->perpL_[2]);
+              const size_t cell = this->flatIndex(wx, wy, wz);
+              cb(cell, q, imgX, imgY, imgZ);
+            }
+          }
+        }
+      }
+    }
+
+    static size_t wrapIndex(const long int idx, const size_t n) noexcept
+    {
+      const long int m = static_cast<long int>(n);
+      const long int r = idx % m;
+      return static_cast<size_t>(r < 0 ? r + m : r);
+    }
+
+    [[nodiscard]] size_t flatIndex(const size_t x,
+                                   const size_t y,
+                                   const size_t z) const noexcept
+    {
+      return (x * this->nCells_[1] + y) * this->nCells_[2] + z;
+    }
+
+    Eigen::Array3d perpL_ = Eigen::Array3d::Ones();
+    Eigen::Matrix3d HredInv_ = Eigen::Matrix3d::Identity();
+    Eigen::Vector3d origin_ = Eigen::Vector3d::Zero();
+    bool isOrthogonal_ = true;
+    bool noPbcFastPath_ = false;
+    float filterCutoffSqF_ = 0.0f;
+    size_t nCells_[3] = { 1, 1, 1 };
+    size_t totalCells_ = 1;
+    Eigen::Array3d cellWidth_ = Eigen::Array3d::Ones();
+    Eigen::Array3d invL_ = Eigen::Array3d::Ones();
+    Eigen::Array3d nCellsD_ = Eigen::Array3d::Ones();
+    Eigen::Array3d invCellWidth_ = Eigen::Array3d::Ones();
+    std::vector<uint32_t> cellOffsets_;
+    std::vector<uint32_t> entryQ_;
+    std::vector<float> entryX_;
+    std::vector<float> entryY_;
+    std::vector<float> entryZ_;
+    std::vector<uint32_t> cursor_;
+  };
+
+  /**
+   * @brief Keeps the first exception thrown in an OpenMP region, which must not
+   * leave the region, to rethrow it afterwards.
+   */
+  class ParallelExceptionGuard
+  {
+  public:
+    template<typename Function>
+    void run(Function&& function) noexcept
+    {
+      try {
+        function();
+      } catch (...) {
+#ifdef OPENMP_FOUND
+#pragma omp critical(entanglementDetectorException)
+#endif
+        if (!this->exception_) {
+          this->exception_ = std::current_exception();
+        }
+      }
+    }
+
+    void rethrow() const
+    {
+      if (this->exception_) {
+        std::rethrow_exception(this->exception_);
+      }
+    }
+
+  private:
+    std::exception_ptr exception_;
+  };
+
+  constexpr size_t kTopK = 4;
+  constexpr size_t kNumStripeLocks = 4096;
+
+  struct QueryHotState
+  {
+    uint64_t hashSeed = 0;
+    std::atomic<uint64_t> fastRejectPrio{
+      std::numeric_limits<uint64_t>::max()
+    };
+  };
+
+  struct TopKCandidate
+  {
+    uint64_t prio = 0;
+    uint32_t strandIdx = 0;
+    uint32_t beadIdx = 0;
+    double dx = 0.0;
+    double dy = 0.0;
+    double dz = 0.0;
+
+    bool operator<(const TopKCandidate& other) const noexcept
+    {
+      if (this->prio != other.prio) {
+        return this->prio < other.prio;
+      }
+      if (this->strandIdx != other.strandIdx) {
+        return this->strandIdx < other.strandIdx;
+      }
+      return this->beadIdx < other.beadIdx;
+    }
+  };
+
+  struct alignas(64) PaddedSpinLock
+  {
+    std::atomic_flag flag = ATOMIC_FLAG_INIT;
+
+    void lock() noexcept
+    {
+      while (this->flag.test_and_set(std::memory_order_acquire)) {
+      }
+    }
+
+    void unlock() noexcept { this->flag.clear(std::memory_order_release); }
+  };
+
+  template<bool UseLocks>
+  inline void considerCandidate(const size_t q,
+                                const uint64_t prio,
+                                const uint32_t strandIdx,
+                                const uint32_t beadIdx,
+                                const double dx,
+                                const double dy,
+                                const double dz,
+                                TopKCandidate* const topK,
+                                uint8_t* const topKCount,
+                                QueryHotState* const qHot,
+                                uint8_t* const hasOverflow,
+                                PaddedSpinLock* const stripeLocks) noexcept
+  {
+    if (prio > qHot[q].fastRejectPrio.load(std::memory_order_relaxed)) {
+      return;
+    }
+
+    const TopKCandidate cand{ prio, strandIdx, beadIdx, dx, dy, dz };
+    if constexpr (UseLocks) {
+      stripeLocks[q & (kNumStripeLocks - 1)].lock();
+    }
+    TopKCandidate* const slot = topK + q * kTopK;
+    uint8_t cnt = topKCount[q];
+    if (cnt < kTopK) {
+      slot[cnt] = cand;
+      cnt += 1;
+      topKCount[q] = cnt;
+      if (cnt == kTopK) {
+        std::sort(slot, slot + kTopK);
+      }
+    } else {
+      hasOverflow[q] = 1;
+      if (cand < slot[kTopK - 1]) {
+        size_t pos = kTopK - 1;
+        while (pos > 0 && cand < slot[pos - 1]) {
+          slot[pos] = slot[pos - 1];
+          --pos;
+        }
+        slot[pos] = cand;
+      }
+      qHot[q].fastRejectPrio.store(slot[kTopK - 1].prio,
+                                   std::memory_order_relaxed);
+    }
+    if constexpr (UseLocks) {
+      stripeLocks[q & (kNumStripeLocks - 1)].unlock();
+    }
+  }
+
+} // anonymous namespace
+
+Eigen::VectorXd
+sampleStrandBeadsOnDemand(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  const size_t strandIdx,
+  const uint64_t strandSeed,
+  const int nMcSteps)
+{
+  const int nBeads = cu.beadsInStrand[strandIdx];
+  if (nBeads <= 0) {
+    return Eigen::VectorXd(0);
+  }
+  Eigen::VectorXd scratch;
+  const double* const ptr =
+    sampleStrandBeadsInto(box, cu, strandIdx, strandSeed, nMcSteps, scratch);
+  if (ptr == nullptr) {
+    return Eigen::VectorXd(0);
+  }
+  const Eigen::Index needed = static_cast<Eigen::Index>(3 * nBeads);
+  if (ptr == scratch.data() && scratch.size() == needed) {
+    return scratch;
+  }
+  return Eigen::Map<const Eigen::VectorXd>(ptr, needed);
+}
+
+StrandPairEntanglements
+randomlyFindEntanglementsOnDemand(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& crosslinkerUniverse,
+  const size_t nrOfEntanglementsToSample,
+  const double upperCutoff,
+  const double lowerCutoff,
+  const size_t minimumNrOfEntanglements,
+  const double sameStrandCutoff,
+  const std::string& seed,
+  const EntanglementFilteringMode filteringMode,
+  const int nMcSteps)
+{
+  const size_t nCrosslinks = crosslinkerUniverse.xlinkX.size();
+  const size_t nStrands = crosslinkerUniverse.beadsInStrand.size();
+  INVALIDARG_EXP_IFN(crosslinkerUniverse.xlinkY.size() == nCrosslinks &&
+                       crosslinkerUniverse.xlinkZ.size() == nCrosslinks,
+                     "Crosslinker coordinate vectors xlinkX, xlinkY, xlinkZ "
+                     "must have matching sizes.");
+  INVALIDARG_EXP_IFN(crosslinkerUniverse.strandFrom.size() == nStrands &&
+                       crosslinkerUniverse.strandTo.size() == nStrands,
+                     "Strand connectivity vectors strandFrom, strandTo, "
+                     "beadsInStrand must have matching sizes.");
+  INVALIDARG_EXP_IFN(
+    crosslinkerUniverse.meanSquaredBeadDistanceInStrand.empty() ||
+      crosslinkerUniverse.meanSquaredBeadDistanceInStrand.size() == nStrands,
+    "meanSquaredBeadDistanceInStrand must be empty or match the number of "
+    "strands.");
+
+  size_t totalAtoms = nCrosslinks;
+  for (size_t s = 0; s < nStrands; ++s) {
+    totalAtoms += static_cast<size_t>(
+      std::max<int>(0, crosslinkerUniverse.beadsInStrand[s]));
+  }
+
+  validateEntanglementParameters(totalAtoms,
+                                 nrOfEntanglementsToSample,
+                                 minimumNrOfEntanglements,
+                                 upperCutoff,
+                                 lowerCutoff);
+
+  StrandPairEntanglements result;
+  if (nrOfEntanglementsToSample == 0 || nStrands == 0) {
+    requireMinimumNrOfEntanglements(0, minimumNrOfEntanglements);
+    return result;
+  }
+
+  std::vector<bool> strandIsIgnored(nStrands, false);
+  if (filteringMode != EntanglementFilteringMode::NONE) {
+    strandIsIgnored = peelTopologicalLeaves(crosslinkerUniverse);
+  }
+
+  std::mt19937 masterRng = initializeRng(seed);
+
+  std::vector<uint64_t> strandSeeds(nStrands);
+  if (seed.empty() && crosslinkerUniverse.strandSeeds.size() == nStrands) {
+    strandSeeds = crosslinkerUniverse.strandSeeds;
+  } else {
+    std::uniform_int_distribution<uint64_t> seedDist(
+      0, std::numeric_limits<uint64_t>::max());
+    for (size_t s = 0; s < nStrands; ++s) {
+      strandSeeds[s] = seedDist(masterRng);
+    }
+  }
+
+  std::vector<StrandMeta> strandMeta(nStrands);
+  std::vector<size_t> strandInternalOffset(nStrands + 1, 0);
+  std::vector<size_t> activeStrands;
+  activeStrands.reserve(nStrands);
+
+  for (size_t s = 0; s < nStrands; ++s) {
+    const int nBeads = crosslinkerUniverse.beadsInStrand[s];
+    const long int from = crosslinkerUniverse.strandFrom[s];
+    const long int to = crosslinkerUniverse.strandTo[s];
+
+    int nInternalBeads = 0;
+    int firstBeadOffset = 0;
+    int nBonds = 1;
+    if (from >= 0 && to >= 0) {
+      nInternalBeads = std::max(0, nBeads);
+      firstBeadOffset = 0;
+      nBonds = std::max(1, nBeads + 1);
+    } else if (from >= 0 || to >= 0) {
+      // Last bead is the degree-1 dangling chain end
+      nInternalBeads = std::max(0, nBeads - 1);
+      firstBeadOffset = 0;
+      nBonds = std::max(1, nBeads);
+    } else {
+      // First and last beads are the degree-1 free chain ends
+      nInternalBeads = std::max(0, nBeads - 2);
+      firstBeadOffset = 1;
+      nBonds = std::max(1, nBeads - 1);
+    }
+
+    strandMeta[s].nInternalBeads = static_cast<uint32_t>(nInternalBeads);
+    strandMeta[s].firstBeadOffset = static_cast<uint32_t>(firstBeadOffset);
+    strandMeta[s].nBonds = static_cast<uint32_t>(nBonds);
+    strandMeta[s].isPrimaryLoop = (from >= 0 && from == to);
+
+    const bool ignoreInOffset =
+      (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT &&
+       strandIsIgnored[s]) ||
+      nInternalBeads <= 0;
+    strandInternalOffset[s + 1] =
+      strandInternalOffset[s] +
+      (ignoreInOffset ? 0 : static_cast<size_t>(nInternalBeads));
+
+    if (!ignoreInOffset) {
+      activeStrands.push_back(s);
+    }
+  }
+
+  const size_t totalInternalBeads = strandInternalOffset[nStrands];
+  if (totalInternalBeads < 2) {
+    requireMinimumNrOfEntanglements(0, minimumNrOfEntanglements);
+    return result;
+  }
+
+  std::uniform_int_distribution<uint64_t> batchSeedDist(
+    0, std::numeric_limits<uint64_t>::max());
+  pylimer_tools::utils::Xoshiro256StarStar batchRng(batchSeedDist(masterRng));
+
+  CompactBitset beadUnavailable(totalInternalBeads);
+  size_t totalUnavailable = 0;
+
+  std::vector<Eigen::Vector3d> sampledPos1;
+  std::vector<Eigen::Vector3d> sampledPos2;
+  std::vector<Eigen::Vector3d> sampledMidpoints;
+  result.strandIdx1.reserve(nrOfEntanglementsToSample);
+  result.strandIdx2.reserve(nrOfEntanglementsToSample);
+  result.alpha1.reserve(nrOfEntanglementsToSample);
+  result.alpha2.reserve(nrOfEntanglementsToSample);
+  result.beadIdx1.reserve(nrOfEntanglementsToSample);
+  result.beadIdx2.reserve(nrOfEntanglementsToSample);
+  sampledPos1.reserve(nrOfEntanglementsToSample);
+  sampledPos2.reserve(nrOfEntanglementsToSample);
+  sampledMidpoints.reserve(nrOfEntanglementsToSample);
+
+  size_t numEntanglementsSampled = 0;
+  // pruned upfront, only the recorded ones count, else all sampled ones
+  const auto nrFound = [&]() -> size_t {
+    return (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
+             ? result.size()
+             : numEntanglementsSampled;
+  };
+
+  static constexpr size_t kMaxBatchSize = 200000;
+  static constexpr size_t kEmptySlot = std::numeric_limits<size_t>::max();
+  size_t prevBatchSize = 0;
+  size_t prevLinksFound = 0;
+
+  std::vector<size_t> batchGlobals;
+  std::vector<size_t> hashTable;
+  std::vector<size_t> unsetScratch;
+  std::vector<std::pair<size_t, uint32_t>> sortedQueries;
+  std::vector<size_t> queryGlobalIdx;
+  std::vector<uint32_t> queryStrandIdx;
+  std::vector<uint32_t> queryBeadIdx;
+  std::vector<double> qx;
+  std::vector<double> qy;
+  std::vector<double> qz;
+  std::vector<double> qxW;
+  std::vector<double> qyW;
+  std::vector<double> qzW;
+
+  struct QueryStrandGroup
+  {
+    size_t strandIdx = 0;
+    uint32_t startInSorted = 0;
+    uint32_t count = 0;
+  };
+  std::vector<QueryStrandGroup> uniqueQueryStrands;
+
+  DilatedQueryGrid queryGrid;
+
+  std::vector<TopKCandidate> topK;
+  std::vector<uint8_t> topKCount;
+  std::unique_ptr<QueryHotState[]> qHot;
+  std::vector<uint8_t> hasOverflow;
+  size_t reservoirCapacity = 0;
+  std::vector<PaddedSpinLock> stripeLocks(kNumStripeLocks);
+
+  const double upperCutoffSq = upperCutoff * upperCutoff;
+  const double lowerCutoffSq = lowerCutoff * lowerCutoff;
+  const bool boxIsOrthogonal = box.isOrthogonal();
+  const Eigen::Vector3d origin = box.getOrigin();
+  const double ox = origin[0];
+  const double oy = origin[1];
+  const double oz = origin[2];
+  const double lx = box.getLx();
+  const double ly = box.getLy();
+  const double lz = box.getLz();
+  const double halfLx = 0.5 * lx;
+  const double halfLy = 0.5 * ly;
+  const double halfLz = 0.5 * lz;
+  const double invLx = 1.0 / lx;
+  const double invLy = 1.0 / ly;
+  const double invLz = 1.0 / lz;
+
+  while (nrFound() < nrOfEntanglementsToSample) {
+    const size_t totalRemaining = totalInternalBeads - totalUnavailable;
+    if (totalRemaining < 2) {
+      break;
+    }
+
+    const size_t remainingNeeded = nrOfEntanglementsToSample - nrFound();
+    const size_t maxAllowed = std::min(totalRemaining, kMaxBatchSize);
+    size_t batchSize = 0;
+    if (prevBatchSize == 0) {
+      const double collisionFactor =
+        std::min(0.35,
+                 2.0 * static_cast<double>(remainingNeeded) /
+                   static_cast<double>(totalRemaining));
+      const double oversample = 1.0 + std::max(0.08, collisionFactor);
+      batchSize =
+        std::max<size_t>(remainingNeeded + 16,
+                         static_cast<size_t>(std::ceil(
+                           oversample * static_cast<double>(remainingNeeded))));
+    } else if (prevLinksFound == 0) {
+      batchSize = std::max<size_t>(remainingNeeded * 4, prevBatchSize * 4);
+    } else {
+      const double hitRate = static_cast<double>(prevLinksFound) /
+                             static_cast<double>(prevBatchSize);
+      const double est =
+        (1.35 * static_cast<double>(remainingNeeded)) / std::max(1e-4, hitRate);
+      batchSize = static_cast<size_t>(std::ceil(est));
+    }
+    batchSize = std::clamp<size_t>(batchSize, 1, maxAllowed);
+
+    // Step 1: Draw batchSize distinct unpaired g1 indices
+    batchGlobals.clear();
+    batchGlobals.reserve(batchSize);
+    if (totalRemaining > totalInternalBeads / 4 &&
+        batchSize <= totalRemaining / 2) {
+      const size_t tableSize =
+        std::bit_ceil(std::max<size_t>(16, 4 * batchSize));
+      const size_t tableMask = tableSize - 1;
+      hashTable.assign(tableSize, kEmptySlot);
+      while (batchGlobals.size() < batchSize) {
+        const size_t g =
+          static_cast<size_t>(batchRng.uniformBounded(totalInternalBeads));
+        if (beadUnavailable.test(g)) {
+          continue;
+        }
+        size_t pos = static_cast<size_t>(pylimer_tools::utils::splitMix64Hash(
+                       static_cast<uint64_t>(g))) &
+                     tableMask;
+        bool duplicate = false;
+        while (hashTable[pos] != kEmptySlot) {
+          if (hashTable[pos] == g) {
+            duplicate = true;
+            break;
+          }
+          pos = (pos + 1) & tableMask;
+        }
+        if (duplicate) {
+          continue;
+        }
+        hashTable[pos] = g;
+        batchGlobals.push_back(g);
+      }
+    } else {
+      beadUnavailable.collectUnsetIndices(totalInternalBeads, unsetScratch);
+      for (size_t i = 0; i < batchSize; ++i) {
+        const size_t j =
+          i +
+          static_cast<size_t>(batchRng.uniformBounded(unsetScratch.size() - i));
+        std::swap(unsetScratch[i], unsetScratch[j]);
+        batchGlobals.push_back(unsetScratch[i]);
+      }
+    }
+
+    // Prepare bottom-K reservoir table and QueryHotState
+    if (batchSize > reservoirCapacity) {
+      topK.resize(batchSize * kTopK);
+      topKCount.resize(batchSize);
+      qHot = std::make_unique<QueryHotState[]>(batchSize);
+      hasOverflow.resize(batchSize);
+      reservoirCapacity = batchSize;
+    }
+    std::fill(topKCount.begin(),
+              topKCount.begin() + static_cast<std::ptrdiff_t>(batchSize),
+              uint8_t{ 0 });
+    std::fill(hasOverflow.begin(),
+              hasOverflow.begin() + static_cast<std::ptrdiff_t>(batchSize),
+              uint8_t{ 0 });
+
+    // Step 2: Map g1 -> (s1, m1), group by s1, generate query coordinates
+    sortedQueries.resize(batchSize);
+    queryGlobalIdx.resize(batchSize);
+    queryStrandIdx.resize(batchSize);
+    queryBeadIdx.resize(batchSize);
+    qx.resize(batchSize);
+    qy.resize(batchSize);
+    qz.resize(batchSize);
+    if (boxIsOrthogonal) {
+      qxW.resize(batchSize);
+      qyW.resize(batchSize);
+      qzW.resize(batchSize);
+    }
+
+    for (size_t q = 0; q < batchSize; ++q) {
+      const size_t g1 = batchGlobals[q];
+      queryGlobalIdx[q] = g1;
+      qHot[q].hashSeed = batchRng.next();
+      qHot[q].fastRejectPrio.store(std::numeric_limits<uint64_t>::max(),
+                                   std::memory_order_relaxed);
+      sortedQueries[q] = { g1, static_cast<uint32_t>(q) };
+    }
+
+    std::sort(
+      sortedQueries.begin(),
+      sortedQueries.end(),
+      [](const std::pair<size_t, uint32_t>& a,
+         const std::pair<size_t, uint32_t>& b) { return a.first < b.first; });
+
+    uniqueQueryStrands.clear();
+    std::vector<size_t>::const_iterator offIt = strandInternalOffset.cbegin();
+    size_t currentStrand = std::numeric_limits<size_t>::max();
+    for (size_t idx = 0; idx < batchSize; ++idx) {
+      const size_t g1 = sortedQueries[idx].first;
+      const uint32_t q = sortedQueries[idx].second;
+      if (offIt + 1 == strandInternalOffset.cend() || g1 >= *(offIt + 1)) {
+        offIt = std::upper_bound(offIt, strandInternalOffset.cend(), g1) - 1;
+      }
+      const size_t s1 = static_cast<size_t>(
+        std::distance(strandInternalOffset.cbegin(), offIt));
+      const size_t m1 = g1 - *offIt;
+      queryStrandIdx[q] = static_cast<uint32_t>(s1);
+      queryBeadIdx[q] = static_cast<uint32_t>(m1);
+
+      if (s1 != currentStrand) {
+        uniqueQueryStrands.push_back(
+          QueryStrandGroup{ s1, static_cast<uint32_t>(idx), 1 });
+        currentStrand = s1;
+      } else {
+        uniqueQueryStrands.back().count += 1;
+      }
+    }
+
+    ParallelExceptionGuard exceptionGuard;
+#ifdef OPENMP_FOUND
+#pragma omp parallel if (uniqueQueryStrands.size() >= 64)
+#endif
+    {
+      Eigen::VectorXd scratch;
+#ifdef OPENMP_FOUND
+#pragma omp for schedule(dynamic, 32)
+#endif
+      for (size_t gIdx = 0; gIdx < uniqueQueryStrands.size(); ++gIdx) {
+        exceptionGuard.run([&]() {
+          const QueryStrandGroup& grp = uniqueQueryStrands[gIdx];
+          const size_t s1 = grp.strandIdx;
+          const double* const coords = sampleStrandBeadsInto(
+            box, crosslinkerUniverse, s1, strandSeeds[s1], nMcSteps, scratch);
+          const size_t firstOff =
+            static_cast<size_t>(strandMeta[s1].firstBeadOffset);
+          for (uint32_t i = 0; i < grp.count; ++i) {
+            const uint32_t q = sortedQueries[grp.startInSorted + i].second;
+            const size_t k1 = firstOff + static_cast<size_t>(queryBeadIdx[q]);
+            qx[q] = coords[3 * k1 + 0];
+            qy[q] = coords[3 * k1 + 1];
+            qz[q] = coords[3 * k1 + 2];
+          }
+        });
+      }
+    }
+    exceptionGuard.rethrow();
+
+    // Step 3: Build dilated query grid
+    queryGrid.build(box,
+                    qx.data(),
+                    qy.data(),
+                    qz.data(),
+                    boxIsOrthogonal ? qxW.data() : nullptr,
+                    boxIsOrthogonal ? qyW.data() : nullptr,
+                    boxIsOrthogonal ? qzW.data() : nullptr,
+                    batchSize,
+                    upperCutoff);
+
+    // Step 4: Parallel single-pass scan over all active strands
+    TopKCandidate* const topKPtr = topK.data();
+    uint8_t* const topKCountPtr = topKCount.data();
+    QueryHotState* const qHotPtr = qHot.get();
+    uint8_t* const hasOverflowPtr = hasOverflow.data();
+    PaddedSpinLock* const locksPtr = stripeLocks.data();
+    const size_t nActiveStrands = activeStrands.size();
+    const bool useNoPbcFastPath = queryGrid.hasNoPbcFastPath();
+    const float filterCutoffSqF = queryGrid.filterCutoffSqF();
+    const uint32_t* const eq = queryGrid.entryQ();
+    const float* const ex = queryGrid.entryX();
+    const float* const ey = queryGrid.entryY();
+    const float* const ez = queryGrid.entryZ();
+    const uint32_t* const cellOffsets = queryGrid.cellOffsets();
+    const double* const qxWPtr = qxW.data();
+    const double* const qyWPtr = qyW.data();
+    const double* const qzWPtr = qzW.data();
+
+    const auto scanStrand = [&](const auto useLocksTag,
+                                const size_t s2,
+                                Eigen::VectorXd& scratch) -> void {
+      constexpr bool UseLocks = decltype(useLocksTag)::value;
+      const StrandMeta& meta = strandMeta[s2];
+      const size_t nInternalBeads2 = static_cast<size_t>(meta.nInternalBeads);
+      const size_t baseOffset2 = strandInternalOffset[s2];
+
+      bool anyUnpaired = false;
+      for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
+        if (!beadUnavailable.test(baseOffset2 + m2)) {
+          anyUnpaired = true;
+          break;
+        }
+      }
+      if (!anyUnpaired) {
+        return;
+      }
+
+      const double* const coords2 = sampleStrandBeadsInto(
+        box, crosslinkerUniverse, s2, strandSeeds[s2], nMcSteps, scratch);
+      const size_t firstOffset2 = static_cast<size_t>(meta.firstBeadOffset);
+
+      const uint64_t strandKey =
+        static_cast<uint64_t>(s2) * 0x9e3779b97f4a7c15ULL;
+      const auto computePriority = [&](const uint32_t q,
+                                       const size_t m2) -> uint64_t {
+        return pylimer_tools::utils::splitMix64Hash(
+                 qHotPtr[q].hashSeed ^
+                 (strandKey + static_cast<uint64_t>(m2))) >>
+               1;
+      };
+      // everything which decides about a pair, except for its distance
+      const auto isEligiblePair = [&](const uint32_t q,
+                                      const uint64_t prio,
+                                      const size_t m2,
+                                      const size_t g2) -> bool {
+        if (prio > qHotPtr[q].fastRejectPrio.load(std::memory_order_relaxed) ||
+            g2 == queryGlobalIdx[q]) {
+          return false;
+        }
+        if (s2 != static_cast<size_t>(queryStrandIdx[q]) ||
+            sameStrandCutoff <= 0.0) {
+          return true;
+        }
+        double bondDist = std::abs(static_cast<double>(queryBeadIdx[q]) -
+                                   static_cast<double>(m2));
+        if (meta.isPrimaryLoop) {
+          bondDist =
+            std::min(bondDist, static_cast<double>(meta.nBonds) - bondDist);
+        }
+        return bondDist >= sameStrandCutoff;
+      };
+      const auto consider = [&](const uint32_t q,
+                                const uint64_t prio,
+                                const size_t m2,
+                                const double dx,
+                                const double dy,
+                                const double dz) -> void {
+        considerCandidate<UseLocks>(q,
+                                    prio,
+                                    static_cast<uint32_t>(s2),
+                                    static_cast<uint32_t>(m2),
+                                    dx,
+                                    dy,
+                                    dz,
+                                    topKPtr,
+                                    topKCountPtr,
+                                    qHotPtr,
+                                    hasOverflowPtr,
+                                    locksPtr);
+      };
+
+      if (useNoPbcFastPath) {
+        for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
+          const size_t g2 = baseOffset2 + m2;
+          if (beadUnavailable.test(g2)) {
+            continue;
+          }
+          const size_t k2 = firstOffset2 + m2;
+          const double rx = coords2[3 * k2 + 0];
+          const double ry = coords2[3 * k2 + 1];
+          const double rz = coords2[3 * k2 + 2];
+
+          double r2Wx = rx - ox;
+          r2Wx -= lx * std::floor(r2Wx * invLx);
+          if (r2Wx >= lx || r2Wx < 0.0) {
+            r2Wx = 0.0;
+          }
+          double r2Wy = ry - oy;
+          r2Wy -= ly * std::floor(r2Wy * invLy);
+          if (r2Wy >= ly || r2Wy < 0.0) {
+            r2Wy = 0.0;
+          }
+          double r2Wz = rz - oz;
+          r2Wz -= lz * std::floor(r2Wz * invLz);
+          if (r2Wz >= lz || r2Wz < 0.0) {
+            r2Wz = 0.0;
+          }
+
+          const size_t cell =
+            queryGrid.cellIndexFromWrappedOrthogonal(r2Wx, r2Wy, r2Wz);
+          const float r2Wxf = static_cast<float>(r2Wx);
+          const float r2Wyf = static_cast<float>(r2Wy);
+          const float r2Wzf = static_cast<float>(r2Wz);
+
+          const uint32_t start = cellOffsets[cell];
+          const uint32_t end = cellOffsets[cell + 1];
+          for (uint32_t idx = start; idx < end; ++idx) {
+            const float fdx = r2Wxf - ex[idx];
+            const float fdy = r2Wyf - ey[idx];
+            const float fdz = r2Wzf - ez[idx];
+            if (fdx * fdx + fdy * fdy + fdz * fdz > filterCutoffSqF) {
+              continue;
+            }
+            const uint32_t q = eq[idx];
+            const uint64_t prio = computePriority(q, m2);
+            if (!isEligiblePair(q, prio, m2, g2)) {
+              continue;
+            }
+
+            double dx = r2Wx - qxWPtr[q];
+            if (dx > halfLx) {
+              dx -= lx;
+            } else if (dx < -halfLx) {
+              dx += lx;
+            }
+            const double dx2 = dx * dx;
+            if (dx2 > upperCutoffSq) {
+              continue;
+            }
+            double dy = r2Wy - qyWPtr[q];
+            if (dy > halfLy) {
+              dy -= ly;
+            } else if (dy < -halfLy) {
+              dy += ly;
+            }
+            const double dxy2 = dx2 + dy * dy;
+            if (dxy2 > upperCutoffSq) {
+              continue;
+            }
+            double dz = r2Wz - qzWPtr[q];
+            if (dz > halfLz) {
+              dz -= lz;
+            } else if (dz < -halfLz) {
+              dz += lz;
+            }
+            const double d2 = dxy2 + dz * dz;
+            if (d2 > upperCutoffSq || d2 < lowerCutoffSq) {
+              continue;
+            }
+
+            consider(q, prio, m2, dx, dy, dz);
+          }
+        }
+      } else if (boxIsOrthogonal) {
+        for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
+          const size_t g2 = baseOffset2 + m2;
+          if (beadUnavailable.test(g2)) {
+            continue;
+          }
+          const size_t k2 = firstOffset2 + m2;
+          const double rx = coords2[3 * k2 + 0];
+          const double ry = coords2[3 * k2 + 1];
+          const double rz = coords2[3 * k2 + 2];
+
+          const size_t cell = queryGrid.cellIndexOrthogonal(rx, ry, rz);
+          const std::pair<const uint32_t*, const uint32_t*> range =
+            queryGrid.cellRange(cell);
+          for (const uint32_t* it = range.first; it != range.second; ++it) {
+            const uint32_t q = *it;
+            const uint64_t prio = computePriority(q, m2);
+            if (!isEligiblePair(q, prio, m2, g2)) {
+              continue;
+            }
+
+            double dx = rx - qx[q];
+            dx -= lx * std::nearbyint(dx * invLx);
+            const double dx2 = dx * dx;
+            if (dx2 > upperCutoffSq) {
+              continue;
+            }
+            double dy = ry - qy[q];
+            dy -= ly * std::nearbyint(dy * invLy);
+            const double dxy2 = dx2 + dy * dy;
+            if (dxy2 > upperCutoffSq) {
+              continue;
+            }
+            double dz = rz - qz[q];
+            dz -= lz * std::nearbyint(dz * invLz);
+            const double d2 = dxy2 + dz * dz;
+            if (d2 > upperCutoffSq || d2 < lowerCutoffSq) {
+              continue;
+            }
+
+            consider(q, prio, m2, dx, dy, dz);
+          }
+        }
+      } else {
+        for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
+          const size_t g2 = baseOffset2 + m2;
+          if (beadUnavailable.test(g2)) {
+            continue;
+          }
+          const size_t k2 = firstOffset2 + m2;
+          const double rx = coords2[3 * k2 + 0];
+          const double ry = coords2[3 * k2 + 1];
+          const double rz = coords2[3 * k2 + 2];
+
+          const size_t cell = queryGrid.cellIndexTriclinic(rx, ry, rz);
+          const std::pair<const uint32_t*, const uint32_t*> range =
+            queryGrid.cellRange(cell);
+          for (const uint32_t* it = range.first; it != range.second; ++it) {
+            const uint32_t q = *it;
+            const uint64_t prio = computePriority(q, m2);
+            if (!isEligiblePair(q, prio, m2, g2)) {
+              continue;
+            }
+
+            Eigen::Vector3d delta(rx - qx[q], ry - qy[q], rz - qz[q]);
+            box.handlePBC(delta);
+            const double d2 = delta.squaredNorm();
+            if (d2 > upperCutoffSq || d2 < lowerCutoffSq) {
+              continue;
+            }
+
+            consider(q, prio, m2, delta[0], delta[1], delta[2]);
+          }
+        }
+      }
+    };
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel if (totalInternalBeads >= 8192 && nStrands >= 32)
+    {
+      Eigen::VectorXd scratch;
+      const bool useLocks = (omp_get_num_threads() > 1);
+#pragma omp for schedule(dynamic, 32)
+      for (size_t aIdx = 0; aIdx < nActiveStrands; ++aIdx) {
+        exceptionGuard.run([&]() {
+          if (useLocks) {
+            scanStrand(std::true_type{}, activeStrands[aIdx], scratch);
+          } else {
+            scanStrand(std::false_type{}, activeStrands[aIdx], scratch);
+          }
+        });
+      }
+    }
+    exceptionGuard.rethrow();
+#else
+    {
+      Eigen::VectorXd scratch;
+      for (size_t aIdx = 0; aIdx < nActiveStrands; ++aIdx) {
+        scanStrand(std::false_type{}, activeStrands[aIdx], scratch);
+      }
+    }
+#endif
+
+    // Step 5: Sort incomplete top-K slices and commit serially
+    for (size_t q = 0; q < batchSize; ++q) {
+      const uint8_t cnt = topKCount[q];
+      if (cnt > 1 && cnt < kTopK) {
+        TopKCandidate* const slot = topK.data() + q * kTopK;
+        std::sort(slot, slot + cnt);
+      }
+    }
+
+    size_t numLinksFoundInBatch = 0;
+    for (size_t q = 0; q < batchSize; ++q) {
+      if (nrFound() >= nrOfEntanglementsToSample) {
+        break;
+      }
+      const size_t g1 = queryGlobalIdx[q];
+      if (beadUnavailable.test(g1)) {
+        continue;
+      }
+
+      const uint8_t cnt = topKCount[q];
+      const TopKCandidate* const slot = topK.data() + q * kTopK;
+      bool paired = false;
+      for (uint8_t idx = 0; idx < cnt; ++idx) {
+        const TopKCandidate& chosen = slot[idx];
+        const size_t s2 = static_cast<size_t>(chosen.strandIdx);
+        const size_t m2 = static_cast<size_t>(chosen.beadIdx);
+        const size_t g2 = strandInternalOffset[s2] + m2;
+        if (beadUnavailable.test(g2)) {
+          continue;
+        }
+
+        beadUnavailable.setIfUnset(g1);
+        beadUnavailable.setIfUnset(g2);
+        totalUnavailable += 2;
+
+        const size_t s1 = static_cast<size_t>(queryStrandIdx[q]);
+        const size_t m1 = static_cast<size_t>(queryBeadIdx[q]);
+
+        if (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT ||
+            filteringMode == EntanglementFilteringMode::NONE ||
+            (!strandIsIgnored[s1] && !strandIsIgnored[s2])) {
+          const size_t k1 =
+            static_cast<size_t>(strandMeta[s1].firstBeadOffset) + m1;
+          const size_t k2 =
+            static_cast<size_t>(strandMeta[s2].firstBeadOffset) + m2;
+          result.strandIdx1.push_back(s1);
+          result.strandIdx2.push_back(s2);
+          result.alpha1.push_back(static_cast<double>(m1 + 1) /
+                                  static_cast<double>(strandMeta[s1].nBonds));
+          result.alpha2.push_back(static_cast<double>(m2 + 1) /
+                                  static_cast<double>(strandMeta[s2].nBonds));
+          result.beadIdx1.push_back(k1);
+          result.beadIdx2.push_back(k2);
+
+          const Eigen::Vector3d pos1(qx[q], qy[q], qz[q]);
+          const Eigen::Vector3d delta(chosen.dx, chosen.dy, chosen.dz);
+          const Eigen::Vector3d pos2 = pos1 + delta;
+          Eigen::Vector3d mid = pos1 + 0.5 * delta;
+          box.handlePBC(mid);
+          sampledPos1.push_back(pos1);
+          sampledPos2.push_back(pos2);
+          sampledMidpoints.push_back(mid);
+        }
+
+        numEntanglementsSampled += 1;
+        numLinksFoundInBatch += 1;
+        paired = true;
+        break;
+      }
+
+      if (!paired && hasOverflow[q] == 0) {
+        if (beadUnavailable.setIfUnset(g1)) {
+          totalUnavailable += 1;
+        }
+      }
+    }
+
+    prevBatchSize = batchSize;
+    prevLinksFound = numLinksFoundInBatch;
+    if (numLinksFoundInBatch == 0 && batchSize == totalRemaining) {
+      break;
+    }
+  }
+
+  requireMinimumNrOfEntanglements(nrFound(), minimumNrOfEntanglements);
+
+  const size_t nRecorded = result.strandIdx1.size();
+  const Eigen::Index nRecordedIdx = static_cast<Eigen::Index>(nRecorded);
+  result.x.resize(nRecordedIdx);
+  result.y.resize(nRecordedIdx);
+  result.z.resize(nRecordedIdx);
+  result.position1.resize(3 * nRecordedIdx);
+  result.position2.resize(3 * nRecordedIdx);
+  for (size_t e = 0; e < nRecorded; ++e) {
+    const Eigen::Index eIdx = static_cast<Eigen::Index>(e);
+    result.x[eIdx] = sampledMidpoints[e].x();
+    result.y[eIdx] = sampledMidpoints[e].y();
+    result.z[eIdx] = sampledMidpoints[e].z();
+    result.position1.segment<3>(3 * eIdx) = sampledPos1[e];
+    result.position2.segment<3>(3 * eIdx) = sampledPos2[e];
+  }
+
+  return result;
+}
+
+namespace {
+
+  /**
+   * @brief Periodic 3D spatial grid storing cycle indices in all cells
+   *        overlapped by each cycle's padded AABB using flat 2-pass CSR
    *        storage and shear-aware coordinate mapping.
-   *
-   * Eliminates global max-radius sensitivity, inner-vector heap fragmentation,
-   * and small-box 1x1x1 bucket collapse: a point query only inspects the single
-   * cell containing the point.
    */
   class StrandSpatialGrid
   {
   public:
-    struct CellSlice
-    {
-      const size_t* ptr = nullptr;
-      size_t count = 0;
-      [[nodiscard]] const size_t* begin() const noexcept { return ptr; }
-      [[nodiscard]] const size_t* end() const noexcept { return ptr + count; }
-    };
-
     StrandSpatialGrid(const pylimer_tools::entities::Box& box,
                       const double targetCellSize,
                       const size_t nStrands)
@@ -802,28 +2219,6 @@ namespace {
       pendingEntries_.shrink_to_fit();
     }
 
-    size_t cellIndexForPoint(const Eigen::Vector3d& pt) const
-    {
-      Eigen::Array3d frac = (HredInv_ * (pt - origin_)).array();
-      frac -= frac.floor();
-      size_t idx[3];
-      for (int d = 0; d < 3; ++d) {
-        const long int raw = static_cast<long int>(
-          std::floor(frac[d] * static_cast<double>(nCells_[d])));
-        idx[d] = static_cast<size_t>(
-          std::clamp<long int>(raw, 0, static_cast<long int>(nCells_[d]) - 1));
-      }
-      return flatIndex(idx[0], idx[1], idx[2]);
-    }
-
-    CellSlice queryPoint(const Eigen::Vector3d& pt) const
-    {
-      const size_t c = cellIndexForPoint(pt);
-      const size_t start = cellOffsets_[c];
-      const size_t end = cellOffsets_[c + 1];
-      return CellSlice{ flatEntries_.data() + start, end - start };
-    }
-
     template<typename Callback>
     void forEachInAABB(const Eigen::Vector3d& center,
                        const Eigen::Vector3d& halfExtents,
@@ -870,8 +2265,6 @@ namespace {
       }
     }
 
-    size_t numCells() const { return totalCells_; }
-
   private:
     static size_t wrapIndex(const long int idx, const size_t n)
     {
@@ -895,532 +2288,6 @@ namespace {
     std::vector<size_t> cellOffsets_;
     std::vector<size_t> flatEntries_;
   };
-
-} // anonymous namespace
-
-Eigen::VectorXd
-sampleStrandBeadsOnDemand(
-  const pylimer_tools::entities::Box& box,
-  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-  const size_t strandIdx,
-  const uint64_t strandSeed,
-  const int nMcSteps)
-{
-  const int nBeads = cu.beadsInStrand[strandIdx];
-  if (nBeads <= 0) {
-    return Eigen::VectorXd(0);
-  }
-  const double beadDist = cu.beadDistanceInStrand.size() > strandIdx
-                            ? cu.beadDistanceInStrand[strandIdx]
-                            : 1.0;
-  const double meanSqDist =
-    cu.meanSquaredBeadDistanceInStrand.size() > strandIdx
-      ? cu.meanSquaredBeadDistanceInStrand[strandIdx]
-      : 1.0;
-
-  std::mt19937 strandRng(static_cast<std::mt19937::result_type>(strandSeed));
-  const long int from = cu.strandFrom[strandIdx];
-  const long int to = cu.strandTo[strandIdx];
-
-  if (from >= 0 && to >= 0) {
-    const size_t fromIdx = static_cast<size_t>(from);
-    const size_t toIdx = static_cast<size_t>(to);
-    const Eigen::Vector3d rFrom(
-      cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
-    const Eigen::Vector3d rTo(
-      cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
-    Eigen::VectorXd positions = pylimer_tools::utils::doRandomWalkChainFromTo(
-      box, rFrom, rTo, nBeads, beadDist, meanSqDist, strandRng, true);
-    if (nMcSteps > 0) {
-      pylimer_tools::sim::equilibrateChainWithMC(positions,
-                                                 meanSqDist,
-                                                 strandRng,
-                                                 true,
-                                                 true,
-                                                 static_cast<size_t>(nMcSteps));
-    }
-    return positions.segment(3, 3 * nBeads);
-  } else if (from >= 0 || to >= 0) {
-    const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
-    const Eigen::Vector3d rAnchor(
-      cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
-    Eigen::VectorXd positions = pylimer_tools::utils::doRandomWalkChain(
-      nBeads, beadDist, meanSqDist, strandRng);
-    if (nMcSteps > 0) {
-      pylimer_tools::sim::equilibrateChainWithMC(positions,
-                                                 meanSqDist,
-                                                 strandRng,
-                                                 true,
-                                                 false,
-                                                 static_cast<size_t>(nMcSteps));
-    }
-    positions.reshaped(3, nBeads).colwise() += rAnchor;
-    return positions;
-  } else {
-    std::uniform_real_distribution<double> distUnit(0.0, 1.0);
-    const Eigen::Vector3d rFrom = box.fromFractional(Eigen::Vector3d(
-      distUnit(strandRng), distUnit(strandRng), distUnit(strandRng)));
-    Eigen::VectorXd positions = pylimer_tools::utils::doRandomWalkChain(
-      nBeads, beadDist, meanSqDist, strandRng);
-    if (nMcSteps > 0) {
-      pylimer_tools::sim::equilibrateChainWithMC(positions,
-                                                 meanSqDist,
-                                                 strandRng,
-                                                 true,
-                                                 false,
-                                                 static_cast<size_t>(nMcSteps));
-    }
-    positions.reshaped(3, nBeads).colwise() += rFrom;
-    return positions;
-  }
-}
-
-StrandPairEntanglements
-randomlyFindEntanglementsOnDemand(
-  const pylimer_tools::entities::Box& box,
-  const pylimer_tools::sim::mehp::CrosslinkerUniverse& crosslinkerUniverse,
-  const size_t nrOfEntanglementsToSample,
-  const double upperCutoff,
-  const double lowerCutoff,
-  const size_t minimumNrOfEntanglements,
-  const double sameStrandCutoff,
-  const std::string& seed,
-  const EntanglementFilteringMode filteringMode,
-  const int nMcSteps)
-{
-  const size_t nCrosslinks = crosslinkerUniverse.xlinkX.size();
-  const size_t nStrands = crosslinkerUniverse.beadsInStrand.size();
-  INVALIDARG_EXP_IFN(crosslinkerUniverse.xlinkY.size() == nCrosslinks &&
-                       crosslinkerUniverse.xlinkZ.size() == nCrosslinks,
-                     "Crosslinker coordinate vectors xlinkX, xlinkY, xlinkZ "
-                     "must have matching sizes.");
-  INVALIDARG_EXP_IFN(crosslinkerUniverse.strandFrom.size() == nStrands &&
-                       crosslinkerUniverse.strandTo.size() == nStrands,
-                     "Strand connectivity vectors strandFrom, strandTo, "
-                     "beadsInStrand must have matching sizes.");
-  INVALIDARG_EXP_IFN(
-    crosslinkerUniverse.meanSquaredBeadDistanceInStrand.empty() ||
-      crosslinkerUniverse.meanSquaredBeadDistanceInStrand.size() == nStrands,
-    "meanSquaredBeadDistanceInStrand must be empty or match the number of "
-    "strands.");
-
-  size_t totalAtoms = nCrosslinks;
-  for (size_t s = 0; s < nStrands; ++s) {
-    totalAtoms += static_cast<size_t>(
-      std::max<int>(0, crosslinkerUniverse.beadsInStrand[s]));
-  }
-
-  validateEntanglementParameters(totalAtoms,
-                                 nrOfEntanglementsToSample,
-                                 minimumNrOfEntanglements,
-                                 upperCutoff,
-                                 lowerCutoff);
-
-  StrandPairEntanglements result;
-  if (nrOfEntanglementsToSample == 0 || nStrands == 0) {
-    return result;
-  }
-
-  std::vector<bool> strandIsIgnored(nStrands, false);
-  if (filteringMode != EntanglementFilteringMode::NONE) {
-    strandIsIgnored = peelTopologicalLeaves(crosslinkerUniverse);
-  }
-
-  std::mt19937 masterRng = initializeRng(seed);
-
-  std::vector<uint64_t> strandSeeds(nStrands);
-  if (seed.empty() && crosslinkerUniverse.strandSeeds.size() == nStrands) {
-    strandSeeds = crosslinkerUniverse.strandSeeds;
-  } else {
-    std::uniform_int_distribution<uint64_t> seedDist(
-      0, std::numeric_limits<uint64_t>::max());
-    for (size_t s = 0; s < nStrands; ++s) {
-      strandSeeds[s] = seedDist(masterRng);
-    }
-  }
-
-  std::vector<StrandBoundingBox> bboxes(nStrands);
-  std::vector<size_t> strandInternalOffset(nStrands + 1, 0);
-  StrandCache cache(250000);
-
-  for (size_t s = 0; s < nStrands; ++s) {
-    const int nBeads = crosslinkerUniverse.beadsInStrand[s];
-    const long int from = crosslinkerUniverse.strandFrom[s];
-    const long int to = crosslinkerUniverse.strandTo[s];
-
-    int nInternalBeads = 0;
-    int firstBeadOffset = 0;
-    int nBonds = 1;
-    if (from >= 0 && to >= 0) {
-      nInternalBeads = std::max(0, nBeads);
-      firstBeadOffset = 0;
-      nBonds = std::max(1, nBeads + 1);
-    } else if (from >= 0 || to >= 0) {
-      // Last bead is the degree-1 dangling chain end
-      nInternalBeads = std::max(0, nBeads - 1);
-      firstBeadOffset = 0;
-      nBonds = std::max(1, nBeads);
-    } else {
-      // First and last beads are the degree-1 free chain ends
-      nInternalBeads = std::max(0, nBeads - 2);
-      firstBeadOffset = 1;
-      nBonds = std::max(1, nBeads - 1);
-    }
-
-    bboxes[s].seed = strandSeeds[s];
-    bboxes[s].nInternalBeads = static_cast<uint32_t>(nInternalBeads);
-    bboxes[s].firstBeadOffset = static_cast<uint32_t>(firstBeadOffset);
-    bboxes[s].nBonds = static_cast<uint32_t>(nBonds);
-    bboxes[s].isPrimaryLoop = (from >= 0 && from == to);
-    bboxes[s].isIgnored = strandIsIgnored[s];
-
-    const bool ignoreInOffset =
-      (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT &&
-       strandIsIgnored[s]) ||
-      nInternalBeads <= 0;
-    strandInternalOffset[s + 1] =
-      strandInternalOffset[s] +
-      (ignoreInOffset ? 0 : static_cast<size_t>(nInternalBeads));
-
-    if (ignoreInOffset) {
-      continue;
-    }
-
-    Eigen::VectorXd coords = sampleStrandBeadsOnDemand(
-      box, crosslinkerUniverse, s, strandSeeds[s], nMcSteps);
-    if (coords.size() < 3 * nBeads) {
-      continue;
-    }
-
-    const auto beadBlock =
-      coords.segment(3 * firstBeadOffset, 3 * nInternalBeads)
-        .reshaped(3, nInternalBeads);
-    const Eigen::Vector3d minCoord = beadBlock.rowwise().minCoeff();
-    const Eigen::Vector3d maxCoord = beadBlock.rowwise().maxCoeff();
-
-    Eigen::Vector3d unwrappedCenter = 0.5 * (minCoord + maxCoord);
-    bboxes[s].halfExtents = 0.5 * (maxCoord - minCoord);
-    bboxes[s].center = unwrappedCenter;
-    box.handlePBC(bboxes[s].center);
-    bboxes[s].radius = bboxes[s].halfExtents.norm();
-    cache.putIfFits(s, std::move(coords));
-  }
-
-  const size_t totalInternalBeads = strandInternalOffset[nStrands];
-  if (totalInternalBeads < 2) {
-    return result;
-  }
-
-  // Build spatial grid over strand AABBs using median radius for cell sizing
-  std::vector<double> activeRadii;
-  activeRadii.reserve(nStrands);
-  for (size_t s = 0; s < nStrands; ++s) {
-    if (bboxes[s].nInternalBeads == 0 ||
-        (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT &&
-         bboxes[s].isIgnored)) {
-      continue;
-    }
-    activeRadii.push_back(bboxes[s].radius);
-  }
-  double medianRadius = 0.0;
-  if (!activeRadii.empty()) {
-    const size_t midIdx = activeRadii.size() / 2;
-    std::nth_element(activeRadii.begin(),
-                     activeRadii.begin() + static_cast<std::ptrdiff_t>(midIdx),
-                     activeRadii.end());
-    medianRadius = activeRadii[midIdx];
-  }
-  StrandSpatialGrid strandGrid(box, 2.0 * medianRadius + upperCutoff, nStrands);
-  std::vector<size_t> strandCell(nStrands, 0);
-  for (size_t s = 0; s < nStrands; ++s) {
-    if (bboxes[s].nInternalBeads == 0 ||
-        (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT &&
-         bboxes[s].isIgnored)) {
-      continue;
-    }
-    strandGrid.insertAABB(
-      s, bboxes[s].center, bboxes[s].halfExtents, upperCutoff);
-    strandCell[s] = strandGrid.cellIndexForPoint(bboxes[s].center);
-  }
-  strandGrid.finalize();
-
-  std::vector<uint8_t> beadIsPaired(totalInternalBeads, 0);
-  std::vector<size_t> candidateOrder;
-  candidateOrder.reserve(totalInternalBeads);
-
-  struct BatchCandidate
-  {
-    size_t cellIdx;
-    size_t strandIdx;
-    size_t beadIdx;
-    size_t globalIdx;
-  };
-  std::vector<BatchCandidate> batchCandidates;
-
-  std::vector<Eigen::Vector3d> sampledPos1;
-  std::vector<Eigen::Vector3d> sampledPos2;
-  std::vector<Eigen::Vector3d> sampledMidpoints;
-  result.strandIdx1.reserve(nrOfEntanglementsToSample);
-  result.strandIdx2.reserve(nrOfEntanglementsToSample);
-  result.alpha1.reserve(nrOfEntanglementsToSample);
-  result.alpha2.reserve(nrOfEntanglementsToSample);
-  result.beadIdx1.reserve(nrOfEntanglementsToSample);
-  result.beadIdx2.reserve(nrOfEntanglementsToSample);
-  sampledPos1.reserve(nrOfEntanglementsToSample);
-  sampledPos2.reserve(nrOfEntanglementsToSample);
-  sampledMidpoints.reserve(nrOfEntanglementsToSample);
-
-  struct PartnerCandidate
-  {
-    size_t strandIdx;
-    size_t beadIdx;
-    size_t globalIdx;
-    Eigen::Vector3d delta;
-  };
-  std::vector<PartnerCandidate> candidatePartners;
-  candidatePartners.reserve(32);
-
-  size_t numEntanglementsSampled = 0;
-  size_t numLinksFoundInIteration = 0;
-
-  do {
-    numLinksFoundInIteration = 0;
-    // Shuffle all unpaired beads globally so every spatial region is sampled
-    // uniformly, then process in batches bounded by remainingNeeded and sorted
-    // by spatial cell so nearby strands stay hot in the LRU cache.
-    candidateOrder.clear();
-    for (size_t g = 0; g < totalInternalBeads; ++g) {
-      if (!beadIsPaired[g]) {
-        candidateOrder.push_back(g);
-      }
-    }
-    std::ranges::shuffle(candidateOrder, masterRng);
-
-    for (size_t candidatePos = 0; candidatePos < candidateOrder.size();) {
-      const size_t currentTargetCount =
-        (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-          ? result.size()
-          : numEntanglementsSampled;
-      if (currentTargetCount >= nrOfEntanglementsToSample) {
-        break;
-      }
-      const size_t remainingNeeded =
-        nrOfEntanglementsToSample - currentTargetCount;
-      const size_t batchEnd =
-        std::min(candidateOrder.size(), candidatePos + remainingNeeded);
-
-      batchCandidates.clear();
-      batchCandidates.reserve(batchEnd - candidatePos);
-      for (size_t idx = candidatePos; idx < batchEnd; ++idx) {
-        const size_t g1 = candidateOrder[idx];
-        if (beadIsPaired[g1]) {
-          continue;
-        }
-        const std::vector<size_t>::const_iterator it1 =
-          std::upper_bound(
-            strandInternalOffset.cbegin(), strandInternalOffset.cend(), g1) -
-          1;
-        const size_t s1 = static_cast<size_t>(
-          std::distance(strandInternalOffset.cbegin(), it1));
-        const size_t m1 = g1 - *it1;
-        batchCandidates.push_back(BatchCandidate{ strandCell[s1], s1, m1, g1 });
-      }
-      candidatePos = batchEnd;
-
-      std::sort(batchCandidates.begin(),
-                batchCandidates.end(),
-                [](const BatchCandidate& a, const BatchCandidate& b) {
-                  if (a.cellIdx != b.cellIdx) {
-                    return a.cellIdx < b.cellIdx;
-                  }
-                  return a.strandIdx < b.strandIdx;
-                });
-
-      for (const BatchCandidate& cand : batchCandidates) {
-        const size_t g1 = cand.globalIdx;
-        if (beadIsPaired[g1]) {
-          continue;
-        }
-        const size_t s1 = cand.strandIdx;
-        const size_t m1 = cand.beadIdx;
-        const size_t firstOffset1 =
-          static_cast<size_t>(bboxes[s1].firstBeadOffset);
-        const size_t k1 = firstOffset1 + m1;
-        const size_t baseOffset1 = strandInternalOffset[s1];
-
-        const Eigen::VectorXd& coords1 = cache.get(s1, [&]() {
-          return sampleStrandBeadsOnDemand(
-            box, crosslinkerUniverse, s1, strandSeeds[s1], nMcSteps);
-        });
-        const Eigen::Vector3d r1 =
-          coords1.segment<3>(static_cast<Eigen::Index>(3 * k1));
-        Eigen::Vector3d r1Wrapped = r1;
-        box.handlePBC(r1Wrapped);
-
-        candidatePartners.clear();
-
-        // 1. Same-strand candidate beads
-        const size_t nInternalBeads1 =
-          static_cast<size_t>(bboxes[s1].nInternalBeads);
-        for (size_t m2 = 0; m2 < nInternalBeads1; ++m2) {
-          if (m1 == m2) {
-            continue;
-          }
-          if (sameStrandCutoff > 0.0) {
-            double bondDist =
-              std::abs(static_cast<double>(m1) - static_cast<double>(m2));
-            if (bboxes[s1].isPrimaryLoop) {
-              bondDist = std::min(
-                bondDist, static_cast<double>(bboxes[s1].nBonds) - bondDist);
-            }
-            if (bondDist < sameStrandCutoff) {
-              continue;
-            }
-          }
-          const size_t g2 = baseOffset1 + m2;
-          if (beadIsPaired[g2]) {
-            continue;
-          }
-          const Eigen::Vector3d r2 = coords1.segment<3>(
-            static_cast<Eigen::Index>(3 * (firstOffset1 + m2)));
-          Eigen::Vector3d delta = r2 - r1;
-          box.handlePBC(delta);
-          const double d2 = delta.squaredNorm();
-          if (d2 <= upperCutoff * upperCutoff &&
-              d2 >= lowerCutoff * lowerCutoff) {
-            candidatePartners.push_back({ s1, m2, g2, delta });
-          }
-        }
-
-        // 2. Different-strand candidate beads
-        const StrandSpatialGrid::CellSlice nearbyStrands =
-          strandGrid.queryPoint(r1Wrapped);
-
-        for (const size_t s2 : nearbyStrands) {
-          if (s2 == s1 ||
-              (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT &&
-               bboxes[s2].isIgnored) ||
-              bboxes[s2].nInternalBeads == 0) {
-            continue;
-          }
-          if (!isAABBWithinCutoff(r1Wrapped,
-                                  bboxes[s2].center,
-                                  bboxes[s2].halfExtents,
-                                  box,
-                                  upperCutoff)) {
-            continue;
-          }
-
-          const Eigen::VectorXd& coords2 = cache.get(s2, [&]() {
-            return sampleStrandBeadsOnDemand(
-              box, crosslinkerUniverse, s2, strandSeeds[s2], nMcSteps);
-          });
-          const size_t nInternalBeads2 =
-            static_cast<size_t>(bboxes[s2].nInternalBeads);
-          const size_t firstOffset2 =
-            static_cast<size_t>(bboxes[s2].firstBeadOffset);
-          const size_t baseOffset2 = strandInternalOffset[s2];
-
-          for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
-            const size_t g2 = baseOffset2 + m2;
-            if (beadIsPaired[g2]) {
-              continue;
-            }
-            const Eigen::Vector3d r2 = coords2.segment<3>(
-              static_cast<Eigen::Index>(3 * (firstOffset2 + m2)));
-            Eigen::Vector3d delta = r2 - r1;
-            box.handlePBC(delta);
-            const double d2 = delta.squaredNorm();
-            if (d2 <= upperCutoff * upperCutoff &&
-                d2 >= lowerCutoff * lowerCutoff) {
-              candidatePartners.push_back({ s2, m2, g2, delta });
-            }
-          }
-        }
-
-        if (candidatePartners.empty()) {
-          beadIsPaired[g1] = 1;
-          continue;
-        }
-
-        const size_t chosenIdx = std::uniform_int_distribution<size_t>{
-          0, candidatePartners.size() - 1
-        }(masterRng);
-        const PartnerCandidate& chosen = candidatePartners[chosenIdx];
-
-        beadIsPaired[g1] = 1;
-        beadIsPaired[chosen.globalIdx] = 1;
-
-        if (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT ||
-            filteringMode == EntanglementFilteringMode::NONE ||
-            (!strandIsIgnored[s1] && !strandIsIgnored[chosen.strandIdx])) {
-          const size_t s2 = chosen.strandIdx;
-          const size_t m2 = chosen.beadIdx;
-          const size_t k2 =
-            static_cast<size_t>(bboxes[s2].firstBeadOffset) + m2;
-          result.strandIdx1.push_back(s1);
-          result.strandIdx2.push_back(s2);
-          result.alpha1.push_back(static_cast<double>(m1 + 1) /
-                                  static_cast<double>(bboxes[s1].nBonds));
-          result.alpha2.push_back(static_cast<double>(m2 + 1) /
-                                  static_cast<double>(bboxes[s2].nBonds));
-          result.beadIdx1.push_back(k1);
-          result.beadIdx2.push_back(k2);
-
-          const Eigen::Vector3d pos1 = r1;
-          const Eigen::Vector3d pos2 = r1 + chosen.delta;
-          Eigen::Vector3d mid = r1 + 0.5 * chosen.delta;
-          box.handlePBC(mid);
-          sampledPos1.push_back(pos1);
-          sampledPos2.push_back(pos2);
-          sampledMidpoints.push_back(mid);
-        }
-
-        numEntanglementsSampled += 1;
-        numLinksFoundInIteration += 1;
-
-        const size_t targetCount =
-          (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-            ? result.size()
-            : numEntanglementsSampled;
-        if (targetCount >= nrOfEntanglementsToSample) {
-          break;
-        }
-      }
-    }
-
-    const size_t targetCount =
-      (filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-        ? result.size()
-        : numEntanglementsSampled;
-    if (targetCount >= nrOfEntanglementsToSample) {
-      break;
-    }
-  } while (((filteringMode == EntanglementFilteringMode::PRUNE_UPFRONT)
-              ? result.size() < minimumNrOfEntanglements
-              : numEntanglementsSampled < minimumNrOfEntanglements) &&
-           numLinksFoundInIteration > 0);
-
-  const size_t nRecorded = result.strandIdx1.size();
-  const Eigen::Index nRecordedIdx = static_cast<Eigen::Index>(nRecorded);
-  result.x.resize(nRecordedIdx);
-  result.y.resize(nRecordedIdx);
-  result.z.resize(nRecordedIdx);
-  result.position1.resize(3 * nRecordedIdx);
-  result.position2.resize(3 * nRecordedIdx);
-  for (size_t e = 0; e < nRecorded; ++e) {
-    const Eigen::Index eIdx = static_cast<Eigen::Index>(e);
-    result.x[eIdx] = sampledMidpoints[e].x();
-    result.y[eIdx] = sampledMidpoints[e].y();
-    result.z[eIdx] = sampledMidpoints[e].z();
-    result.position1.segment<3>(3 * eIdx) = sampledPos1[e];
-    result.position2.segment<3>(3 * eIdx) = sampledPos2[e];
-  }
-
-  return result;
-}
-
-namespace {
 
   struct ReducedStrand
   {

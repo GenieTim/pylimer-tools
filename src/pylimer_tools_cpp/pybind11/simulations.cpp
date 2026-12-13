@@ -504,8 +504,8 @@ the simulation or optimization procedure.)pbdoc")
     m,
     "NonConvergenceBehaviour",
     "enum.Enum",
-    "What the NonlinearOptimizationSolver does if it stops without reaching "
-    "mechanical equilibrium.")
+    "What an MEHPSolver does if it stops without reaching mechanical "
+    "equilibrium.")
     .value(
       "THROW", mehp::NonConvergenceBehaviour::THROW, "Raise a RuntimeError.")
     .value("RETURN",
@@ -625,7 +625,7 @@ the simulation or optimization procedure.)pbdoc")
         :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
         :param upper_sampling_cutoff: Upper distance cutoff for pair sampling.
         :param lower_sampling_cutoff: Lower distance cutoff for pair sampling.
-        :param min_nr_of_entanglements: Minimum entanglements required if possible.
+        :param min_nr_of_entanglements: Minimum entanglements required; raises if fewer are found.
         :param same_strand_cutoff: Minimum chemical distance for same-strand pairs.
         :param seed: PRNG seed string (empty for random seed).
         :param crosslinker_type: Atom type identifying crosslinker beads.
@@ -1041,42 +1041,48 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     "``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on small/medium networks); "
     "``METAL_CG`` automatically polishes in CPU float64 when the float32 "
     "residual floor is insufficient.")
-    .def(py::init([](const mehp::SLESolver solver,
-                     const mehp::StructureSimplificationMode simplificationMode,
-                     const double inactiveRemovalCutoff,
-                     const double residualReduction,
-                     const int maxIterations,
-                     const double springBreakingLength,
-                     const double inPlaceRebuildThreshold,
-                     const int cgFallbackMaxIterations,
-                     const double gradientDescentLearningRate,
-                     const mehp::SlipMode slipMode,
-                     const size_t autoAmgMinNrOfLinks) {
-           return mehp::MEHPLinearSolverConfig{ solver,
-                                                simplificationMode,
-                                                inactiveRemovalCutoff,
-                                                residualReduction,
-                                                maxIterations,
-                                                springBreakingLength,
-                                                inPlaceRebuildThreshold,
-                                                cgFallbackMaxIterations,
-                                                gradientDescentLearningRate,
-                                                slipMode,
-                                                autoAmgMinNrOfLinks };
-         }),
-         py::arg_v("solver", mehp::SLESolver::DEFAULT, "SLESolver.DEFAULT"),
-         py::arg_v("simplification_mode",
-                   mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
-                   "StructureSimplificationMode.NO_SIMPLIFICATION"),
-         py::arg("inactive_removal_cutoff") = 1e-6,
-         py::arg("residual_reduction") = 1e-9,
-         py::arg("max_iterations") = 50000,
-         py::arg("spring_breaking_length") = -1.0,
-         py::arg("in_place_rebuild_threshold") = 0.15,
-         py::arg("cg_fallback_max_iterations") = 20000,
-         py::arg("gradient_descent_learning_rate") = 0.01,
-         py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
-         py::arg("auto_amg_min_nr_of_links") = 300000)
+    .def(
+      py::init([](const mehp::SLESolver solver,
+                  const mehp::StructureSimplificationMode simplificationMode,
+                  const double inactiveRemovalCutoff,
+                  const double residualReduction,
+                  const int maxIterations,
+                  const double springBreakingLength,
+                  const double inPlaceRebuildThreshold,
+                  const int cgFallbackMaxIterations,
+                  const double gradientDescentLearningRate,
+                  const mehp::SlipMode slipMode,
+                  const size_t autoAmgMinNrOfLinks,
+                  const mehp::NonConvergenceBehaviour nonConvergenceBehaviour) {
+        return mehp::MEHPLinearSolverConfig{ solver,
+                                             simplificationMode,
+                                             inactiveRemovalCutoff,
+                                             residualReduction,
+                                             maxIterations,
+                                             springBreakingLength,
+                                             inPlaceRebuildThreshold,
+                                             cgFallbackMaxIterations,
+                                             gradientDescentLearningRate,
+                                             slipMode,
+                                             autoAmgMinNrOfLinks,
+                                             nonConvergenceBehaviour };
+      }),
+      py::arg_v("solver", mehp::SLESolver::DEFAULT, "SLESolver.DEFAULT"),
+      py::arg_v("simplification_mode",
+                mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
+                "StructureSimplificationMode.NO_SIMPLIFICATION"),
+      py::arg("inactive_removal_cutoff") = 1e-6,
+      py::arg("residual_reduction") = 1e-9,
+      py::arg("max_iterations") = 50000,
+      py::arg("spring_breaking_length") = -1.0,
+      py::arg("in_place_rebuild_threshold") = 0.15,
+      py::arg("cg_fallback_max_iterations") = 20000,
+      py::arg("gradient_descent_learning_rate") = 0.01,
+      py::arg_v("slip_mode", mehp::SlipMode::FIXED, "SlipMode.FIXED"),
+      py::arg("auto_amg_min_nr_of_links") = 300000,
+      py::arg_v("non_convergence_behaviour",
+                mehp::NonConvergenceBehaviour::THROW,
+                "NonConvergenceBehaviour.THROW"))
     .def_readwrite("solver", &mehp::MEHPLinearSolverConfig::solver)
     .def_readwrite("simplification_mode",
                    &mehp::MEHPLinearSolverConfig::simplificationMode)
@@ -1099,60 +1105,68 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    &mehp::MEHPLinearSolverConfig::autoAmgMinNrOfLinks,
                    "With ``solver`` ``DEFAULT`` or ``AUTO``, networks with at "
                    "least this many links are solved with ``AMG_PCG``, smaller "
-                   "ones with ``CONJUGATE_GRADIENT``.");
+                   "ones with ``CONJUGATE_GRADIENT``.")
+    .def_readwrite("non_convergence_behaviour",
+                   &mehp::MEHPLinearSolverConfig::nonConvergenceBehaviour);
 
   py::class_<mehp::MEHPSlipLinkSolverConfig, py::smart_holder>(
     m,
     "MEHPSlipLinkSolverConfig",
     "Configuration for alternating coordinate/partition slip-link relaxation.")
-    .def(py::init([](const long int maxNrOfSteps,
-                     const double xtol,
-                     const double initialResidualToUse,
-                     const mehp::StructureSimplificationMode simplificationMode,
-                     const double inactiveRemovalCutoff,
-                     const bool doInnerIterations,
-                     const mehp::LinkSwappingMode linkSwappingMode,
-                     const int swappingFrequency,
-                     const double oneOverSpringPartitionUpperLimit,
-                     const int nrOfCrosslinkSwapsAllowedPerSlipLink,
-                     const mehp::SlipMode slipMode,
-                     const double springBreakingLength,
-                     const mehp::SlipLinkRelaxationMethod method) {
-           return mehp::MEHPSlipLinkSolverConfig{
-             maxNrOfSteps,
-             xtol,
-             initialResidualToUse,
-             simplificationMode,
-             inactiveRemovalCutoff,
-             doInnerIterations,
-             linkSwappingMode,
-             swappingFrequency,
-             oneOverSpringPartitionUpperLimit,
-             nrOfCrosslinkSwapsAllowedPerSlipLink,
-             slipMode,
-             springBreakingLength,
-             method
-           };
-         }),
-         py::arg("max_nr_of_steps") = 50000,
-         py::arg("xtol") = 1e-5,
-         py::arg("initial_residual_to_use") = -1.0,
-         py::arg_v("simplification_mode",
-                   mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
-                   "StructureSimplificationMode.NO_SIMPLIFICATION"),
-         py::arg("inactive_removal_cutoff") = 1e-3,
-         py::arg("do_inner_iterations") = false,
-         py::arg_v("link_swapping_mode",
-                   mehp::LinkSwappingMode::NO_SWAPPING,
-                   "LinkSwappingMode.NO_SWAPPING"),
-         py::arg("swapping_frequency") = 10,
-         py::arg("one_over_spring_partition_upper_limit") = 1.0,
-         py::arg("nr_of_crosslink_swaps_allowed_per_sliplink") = -1,
-         py::arg_v("slip_mode", mehp::SlipMode::SLIDING, "SlipMode.SLIDING"),
-         py::arg("spring_breaking_length") = -1.0,
-         py::arg_v("method",
-                   mehp::SlipLinkRelaxationMethod::GAUSS_SEIDEL,
-                   "SlipLinkRelaxationMethod.GAUSS_SEIDEL"))
+    .def(
+      py::init([](const long int maxNrOfSteps,
+                  const double xtol,
+                  const double initialResidualToUse,
+                  const mehp::StructureSimplificationMode simplificationMode,
+                  const double inactiveRemovalCutoff,
+                  const bool doInnerIterations,
+                  const mehp::LinkSwappingMode linkSwappingMode,
+                  const int swappingFrequency,
+                  const double oneOverSpringPartitionUpperLimit,
+                  const int nrOfCrosslinkSwapsAllowedPerSlipLink,
+                  const mehp::SlipMode slipMode,
+                  const double springBreakingLength,
+                  const mehp::SlipLinkRelaxationMethod method,
+                  const mehp::NonConvergenceBehaviour nonConvergenceBehaviour) {
+        return mehp::MEHPSlipLinkSolverConfig{
+          maxNrOfSteps,
+          xtol,
+          initialResidualToUse,
+          simplificationMode,
+          inactiveRemovalCutoff,
+          doInnerIterations,
+          linkSwappingMode,
+          swappingFrequency,
+          oneOverSpringPartitionUpperLimit,
+          nrOfCrosslinkSwapsAllowedPerSlipLink,
+          slipMode,
+          springBreakingLength,
+          method,
+          nonConvergenceBehaviour
+        };
+      }),
+      py::arg("max_nr_of_steps") = 50000,
+      py::arg("xtol") = 1e-5,
+      py::arg("initial_residual_to_use") = -1.0,
+      py::arg_v("simplification_mode",
+                mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
+                "StructureSimplificationMode.NO_SIMPLIFICATION"),
+      py::arg("inactive_removal_cutoff") = 1e-3,
+      py::arg("do_inner_iterations") = false,
+      py::arg_v("link_swapping_mode",
+                mehp::LinkSwappingMode::NO_SWAPPING,
+                "LinkSwappingMode.NO_SWAPPING"),
+      py::arg("swapping_frequency") = 10,
+      py::arg("one_over_spring_partition_upper_limit") = 1.0,
+      py::arg("nr_of_crosslink_swaps_allowed_per_sliplink") = -1,
+      py::arg_v("slip_mode", mehp::SlipMode::SLIDING, "SlipMode.SLIDING"),
+      py::arg("spring_breaking_length") = -1.0,
+      py::arg_v("method",
+                mehp::SlipLinkRelaxationMethod::GAUSS_SEIDEL,
+                "SlipLinkRelaxationMethod.GAUSS_SEIDEL"),
+      py::arg_v("non_convergence_behaviour",
+                mehp::NonConvergenceBehaviour::THROW,
+                "NonConvergenceBehaviour.THROW"))
     .def_readwrite("max_nr_of_steps",
                    &mehp::MEHPSlipLinkSolverConfig::maxNrOfSteps)
     .def_readwrite("xtol", &mehp::MEHPSlipLinkSolverConfig::xtol)
@@ -1177,7 +1191,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_readwrite("slip_mode", &mehp::MEHPSlipLinkSolverConfig::slipMode)
     .def_readwrite("spring_breaking_length",
                    &mehp::MEHPSlipLinkSolverConfig::springBreakingLength)
-    .def_readwrite("method", &mehp::MEHPSlipLinkSolverConfig::method);
+    .def_readwrite("method", &mehp::MEHPSlipLinkSolverConfig::method)
+    .def_readwrite("non_convergence_behaviour",
+                   &mehp::MEHPSlipLinkSolverConfig::nonConvergenceBehaviour);
 
   py::class_<mehp::MEHPNonlinearSolverConfig, py::smart_holder>(
     m,
@@ -1454,7 +1470,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &mehp::MEHPSimulator::configAssumeNetworkIsComplete,
          "Configure whether the network represents the complete polymer "
          "system.",
-         py::arg("assume") = false)
+         py::arg("assume") = true)
     .def_property("is_2d",
                   &mehp::MEHPSimulator::getIs2D,
                   &mehp::MEHPSimulator::setIs2D,

@@ -4,6 +4,8 @@
 #include "Box.h"
 #include <Eigen/Dense>
 #include <array>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace pylimer_tools {
@@ -236,6 +238,44 @@ namespace entities {
       const double queryCutoff) const;
 
     /**
+     * @brief The number of buckets the coordinates are binned in
+     */
+    [[nodiscard]] size_t getTotalNrOfBuckets() const noexcept
+    {
+      return this->totalNrOfBuckets;
+    }
+
+    /**
+     * @brief The bucket in which the given coordinates are binned
+     *
+     * @param coordinates Physical 3D coordinates
+     * @return size_t Linear bucket index in [0, getTotalNrOfBuckets())
+     */
+    [[nodiscard]] size_t getBucketForCoordinates(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
+
+    /**
+     * @brief The indices binned in one bucket
+     *
+     * @param bucket Linear bucket index in [0, getTotalNrOfBuckets())
+     */
+    [[nodiscard]] std::span<const int> getBucketContents(size_t bucket) const;
+
+    /**
+     * @brief Find every bucket which may hold points closer than `maxDistance`
+     * to `coordinates`, together with a lower bound on that distance
+     *
+     * @param coordinates Query coordinates
+     * @param maxDistance Positive distance
+     * @param result Cleared, then filled with one pair of (bucket index,
+     * squared lower bound of the PBC distance to any point of the bucket) each
+     */
+    void getBucketsWithMinDistances(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+      double maxDistance,
+      std::vector<std::pair<size_t, double>>& result) const;
+
+    /**
      * @brief For debugging/test purposes: The actual buckets
      *
      * @return std::vector<std::vector<coordinate_idx_t>>
@@ -321,6 +361,14 @@ namespace entities {
      * @return bucket_idx_t
      */
     bucket_idx_t getBucketIndexForTriplet(Eigen::Array3li ind) const;
+
+    /**
+     * @brief Fractional coordinates in the reduced cell, wrapped into [0, 1)
+     *
+     * @param coordinates Physical 3D coordinates
+     */
+    [[nodiscard]] Eigen::Array3d getWrappedFractional(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates) const;
 
     /**
      * @brief Map physical coordinates to an unnormalized bucket triplet

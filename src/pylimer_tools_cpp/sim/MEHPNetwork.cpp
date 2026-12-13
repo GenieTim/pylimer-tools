@@ -10,6 +10,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <map>
 #include <optional>
 #include <stack>
 
@@ -384,6 +385,15 @@ namespace {
     }
   }
 
+  /** @brief Number of atoms between the two ends of a strand. */
+  size_t getNrOfInteriorAtoms(const MEHPNetwork& net, const size_t strandIdx)
+  {
+    return static_cast<size_t>(std::max(
+      0LL,
+      std::llround(
+        net.strandContourLength[static_cast<Eigen::Index>(strandIdx)] - 1.0)));
+  }
+
   /**
    * @brief Remove all polymer primary loop strands (along with attached
    * entanglement coupling springs), preserving existing crosslink node indices.
@@ -401,6 +411,8 @@ namespace {
       }
       pylimer_tools::utils::append(
         springsToRemove, net.getEntanglementSpringsAtStrand(strandIdx));
+      net.omitAtomsAtLink(net.linkIndicesOfStrand[strandIdx].front(),
+                          getNrOfInteriorAtoms(net, strandIdx));
     }
     if (!springsToRemove.empty()) {
       net.removeSprings(springsToRemove, false, nullptr);
@@ -799,6 +811,21 @@ namespace {
     }
 
     recomputeStrandPartitionsFromContourLengths(net, keptStrandIdx);
+
+    // atoms bonded to a node which disappears move to an end of its strand
+    if (isStrandMerger &&
+        !net.linkIsEntanglement[static_cast<Eigen::Index>(linkToReduce)]) {
+      const std::unordered_map<long int, size_t>::const_iterator omitted =
+        net.omittedAtomsAtNode.find(
+          net.oldAtomIds[static_cast<Eigen::Index>(linkToReduce)]);
+      if (omitted != net.omittedAtomsAtNode.end()) {
+        const size_t nrOfAtoms = omitted->second;
+        const size_t endLink = net.linkIndicesOfStrand[keptStrandIdx].front();
+        net.omittedAtomsAtNode.erase(omitted);
+        net.omittedAtomsAtNode[net.oldAtomIds[static_cast<Eigen::Index>(
+          endLink)]] += nrOfAtoms;
+      }
+    }
 
     const Eigen::Vector3d distanceAfter =
       (keptIsA ? -1.0 : 1.0) * net.evaluateSpringVector(u, keptSpringIdx, is2D);
@@ -1439,6 +1466,10 @@ MEHPNetwork::fromUniverseWithRandomEntanglements(
         crossLinkerType,
         withCrosslinkers,
         filterDanglingAndSoluble);
+  } else {
+    RUNTIME_EXP_IFN(minNrOfEntanglements == 0,
+                    "Cannot reach the minimum number of entanglements without "
+                    "sampling any.");
   }
   return MEHPNetwork::fromUniverse(universe,
                                    entanglements,
@@ -1894,8 +1925,7 @@ MEHPNetwork::extractSelfMetadata()
 
   std::vector<bool> linkVisited(this->nrOfLinks, false);
   std::vector<bool> strandVisited(this->nrOfStrands, false);
-  std::vector<size_t> queue;
-  queue.reserve(this->nrOfLinks);
+  std::vector<size_t> nodeLinks;
 
   for (size_t startLink = 0; startLink < this->nrOfLinks; ++startLink) {
     if (linkVisited[startLink] ||
@@ -1903,61 +1933,144 @@ MEHPNetwork::extractSelfMetadata()
       continue;
     }
 
-    const size_t clusterIdx = this->clusterSizes.size();
-    double clusterAtomCount = 0.0;
-    queue.clear();
-    linkVisited[startLink] = true;
-    queue.push_back(startLink);
-
-    size_t qHead = 0;
-    while (qHead < queue.size()) {
-      const size_t currLink = queue[qHead++];
-      const Eigen::Index currLinkE = static_cast<Eigen::Index>(currLink);
-      if (!this->linkIsEntanglement[currLinkE]) {
-        clusterAtomCount += 1.0;
-        if (currLink < static_cast<size_t>(this->oldAtomIds.size()) &&
-            this->oldAtomIds[currLinkE] >= 0) {
-          this->atomIdToClusterIdx[this->oldAtomIds[currLinkE]] = clusterIdx;
-        }
+    const double clusterAtomCount = this->collectChemicalCluster(
+      startLink, linkVisited, strandVisited, nodeLinks);
+    for (const size_t linkIdx : nodeLinks) {
+      const long int atomId =
+        this->oldAtomIds[static_cast<Eigen::Index>(linkIdx)];
+      if (atomId >= 0) {
+        this->atomIdToClusterIdx[atomId] = this->clusterSizes.size();
       }
+    }
+    this->clusterSizes.push_back(
+      static_cast<size_t>(std::max(0.0, std::round(clusterAtomCount))));
+  }
+}
 
-      for (const size_t sIdx : this->strandIndicesOfLink[currLink]) {
-        if (sIdx >= this->nrOfStrands || strandVisited[sIdx]) {
-          continue;
-        }
-        const std::vector<size_t>& springs = this->springIndicesOfStrand[sIdx];
-        if (springs.empty() || this->isEntanglementStrand(sIdx)) {
-          continue;
-        }
-        strandVisited[sIdx] = true;
-        double strandBonds = 0.0;
-        for (const size_t spIdx : springs) {
-          strandBonds +=
-            this->springContourLength[static_cast<Eigen::Index>(spIdx)];
-        }
-        clusterAtomCount += (strandBonds - 1.0);
+double
+MEHPNetwork::collectChemicalCluster(const size_t startLink,
+                                    std::vector<bool>& linkVisited,
+                                    std::vector<bool>& strandVisited,
+                                    std::vector<size_t>& nodeLinks) const
+{
+  nodeLinks.clear();
+  linkVisited[startLink] = true;
+  nodeLinks.push_back(startLink);
+  double nAtoms = 0.0;
 
-        const std::vector<size_t>& strandLinks =
-          this->linkIndicesOfStrand[sIdx];
-        if (!strandLinks.empty()) {
-          const size_t endA = strandLinks.front();
-          const size_t endB = strandLinks.back();
-          if (endA < this->nrOfLinks && !linkVisited[endA] &&
-              !this->linkIsEntanglement[static_cast<Eigen::Index>(endA)]) {
-            linkVisited[endA] = true;
-            queue.push_back(endA);
-          }
-          if (endB < this->nrOfLinks && !linkVisited[endB] &&
-              !this->linkIsEntanglement[static_cast<Eigen::Index>(endB)]) {
-            linkVisited[endB] = true;
-            queue.push_back(endB);
-          }
+  for (size_t head = 0; head < nodeLinks.size(); ++head) {
+    const size_t currLink = nodeLinks[head];
+    nAtoms +=
+      static_cast<double>(1 + this->getNrOfOmittedAtomsAtLink(currLink));
+
+    for (const size_t sIdx : this->strandIndicesOfLink[currLink]) {
+      if (strandVisited[sIdx] || this->springIndicesOfStrand[sIdx].empty() ||
+          this->isEntanglementStrand(sIdx)) {
+        continue;
+      }
+      strandVisited[sIdx] = true;
+      nAtoms +=
+        this->strandContourLength[static_cast<Eigen::Index>(sIdx)] - 1.0;
+
+      for (const size_t endLink : { this->linkIndicesOfStrand[sIdx].front(),
+                                    this->linkIndicesOfStrand[sIdx].back() }) {
+        if (!linkVisited[endLink] &&
+            !this->linkIsEntanglement[static_cast<Eigen::Index>(endLink)]) {
+          linkVisited[endLink] = true;
+          nodeLinks.push_back(endLink);
         }
       }
     }
+  }
+  return nAtoms;
+}
 
-    this->clusterSizes.push_back(
-      static_cast<size_t>(std::max(0.0, std::round(clusterAtomCount))));
+void
+MEHPNetwork::omitAtomsAtLink(const size_t linkIdx, const size_t nrOfAtoms)
+{
+  const Eigen::Index lIdx = static_cast<Eigen::Index>(linkIdx);
+  this->nrOfOmittedAtoms += nrOfAtoms;
+  if (!this->linkIsEntanglement[lIdx]) {
+    this->omittedAtomsAtNode[this->oldAtomIds[lIdx]] += nrOfAtoms;
+  }
+}
+
+size_t
+MEHPNetwork::getNrOfOmittedAtomsAtLink(const size_t linkIdx) const
+{
+  const std::unordered_map<long int, size_t>::const_iterator omitted =
+    this->omittedAtomsAtNode.find(
+      this->oldAtomIds[static_cast<Eigen::Index>(linkIdx)]);
+  return (omitted != this->omittedAtomsAtNode.end()) ? omitted->second : 0;
+}
+
+void
+MEHPNetwork::recordStrandBreaking(const std::vector<size_t>& springIndices)
+{
+  std::vector<bool> strandVisited(this->nrOfStrands, false);
+  std::vector<size_t> endLinks;
+  for (const size_t springIdx : springIndices) {
+    const size_t strandIdx = static_cast<size_t>(
+      this->strandIndexOfSpring[static_cast<Eigen::Index>(springIdx)]);
+    // each strand only once; entanglements are not chemical bonds
+    if (strandVisited[strandIdx] || this->isEntanglementStrand(strandIdx)) {
+      continue;
+    }
+    strandVisited[strandIdx] = true;
+
+    const size_t nrOfStrandAtoms = getNrOfInteriorAtoms(*this, strandIdx);
+    const size_t endA = this->linkIndicesOfStrand[strandIdx].front();
+    const size_t endB = this->linkIndicesOfStrand[strandIdx].back();
+    // without knowledge of where it broke, half stays on either side
+    this->omitAtomsAtLink(endA, nrOfStrandAtoms - nrOfStrandAtoms / 2);
+    this->omitAtomsAtLink(endB, nrOfStrandAtoms / 2);
+    for (const size_t endLink : { endA, endB }) {
+      if (!this->linkIsEntanglement[static_cast<Eigen::Index>(endLink)]) {
+        endLinks.push_back(endLink);
+      }
+    }
+  }
+
+  if (this->clusterSizes.empty() || endLinks.empty()) {
+    return;
+  }
+
+  // collect the pieces of the clusters which had a strand break
+  std::vector<bool> linkVisited(this->nrOfLinks, false);
+  std::map<size_t, std::vector<std::pair<double, std::vector<size_t>>>> pieces;
+  std::vector<size_t> nodeLinks;
+  for (const size_t endLink : endLinks) {
+    if (linkVisited[endLink]) {
+      continue;
+    }
+    const std::unordered_map<long int, size_t>::const_iterator cluster =
+      this->atomIdToClusterIdx.find(
+        this->oldAtomIds[static_cast<Eigen::Index>(endLink)]);
+    if (cluster == this->atomIdToClusterIdx.end()) {
+      continue;
+    }
+    const double nAtoms = this->collectChemicalCluster(
+      endLink, linkVisited, strandVisited, nodeLinks);
+    pieces[cluster->second].emplace_back(nAtoms, std::move(nodeLinks));
+  }
+
+  // the largest piece keeps the cluster, the others become new ones
+  for (auto& [clusterIdx, clusterPieces] : pieces) {
+    std::stable_sort(
+      clusterPieces.begin(),
+      clusterPieces.end(),
+      [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (size_t i = 1; i < clusterPieces.size(); ++i) {
+      const size_t pieceSize = std::min(
+        this->clusterSizes[clusterIdx],
+        static_cast<size_t>(std::max(0.0, std::round(clusterPieces[i].first))));
+      this->clusterSizes[clusterIdx] -= pieceSize;
+      for (const size_t linkIdx : clusterPieces[i].second) {
+        this->atomIdToClusterIdx[this->oldAtomIds[static_cast<Eigen::Index>(
+          linkIdx)]] = this->clusterSizes.size();
+      }
+      this->clusterSizes.push_back(pieceSize);
+    }
   }
 }
 
@@ -2224,6 +2337,9 @@ MEHPNetwork::randomlyAddSlipLinks(const size_t nrOfEntanglementsToSample,
                                   const bool clampAlpha)
 {
   if (nrOfEntanglementsToSample == 0 || this->nrOfStrands == 0) {
+    RUNTIME_EXP_IFN(minNrOfEntanglements == 0,
+                    "Cannot add the minimum number of slip-links: there is "
+                    "nothing to sample.");
     return 0;
   }
   if (u != nullptr) {
@@ -2261,6 +2377,9 @@ MEHPNetwork::randomlyAddSlipLinks(const size_t nrOfEntanglementsToSample,
   }
 
   if (includedNetworkStrands.empty()) {
+    RUNTIME_EXP_IFN(minNrOfEntanglements == 0,
+                    "Cannot add the minimum number of slip-links: there are no "
+                    "strands to place them on.");
     return 0;
   }
 
@@ -3498,6 +3617,7 @@ MEHPNetwork::breakTooLongStrands(const Eigen::VectorXd& u,
   const std::vector<size_t> springsToRemove =
     this->findTooLongStrandSprings(u, breakingLength, is2D, &numBroken);
   if (!springsToRemove.empty()) {
+    this->recordStrandBreaking(springsToRemove);
     this->removeSprings(springsToRemove, false, nullptr);
   }
   return numBroken;
@@ -4386,6 +4506,10 @@ MEHPNetwork::findSpringsAndLinksClusteredToActive(const Eigen::VectorXd& u,
   size_t head = 0;
   while (head < linkQueue.size()) {
     const size_t linkIdx = linkQueue[head++];
+    // entanglements do not bond: only crosslinks and chain ends connect strands
+    if (this->linkIsEntanglement[static_cast<Eigen::Index>(linkIdx)]) {
+      continue;
+    }
     for (const size_t strandIdx : this->strandIndicesOfLink[linkIdx]) {
       if (!strandIsActive[static_cast<Eigen::Index>(strandIdx)]) {
         strandIsActive[static_cast<Eigen::Index>(strandIdx)] = true;
@@ -4534,8 +4658,21 @@ MEHPNetwork::countActiveClusteredAtoms(const Eigen::VectorXd& u,
           this->strandContourLength[static_cast<Eigen::Index>(s)] - 1.0;
       }
     }
+    double nOmittedAtomsAtClusteredNodes = 0.0;
+    size_t nodeIdx = 0;
+    for (size_t i = 0; i < this->nrOfLinks; ++i) {
+      const Eigen::Index lIdx = static_cast<Eigen::Index>(i);
+      if (this->linkIsEntanglement[lIdx]) {
+        continue;
+      }
+      if (clusteredNodes[static_cast<Eigen::Index>(nodeIdx++)]) {
+        nOmittedAtomsAtClusteredNodes +=
+          static_cast<double>(this->getNrOfOmittedAtomsAtLink(i));
+      }
+    }
     return nAtomsInClusteredStrands +
-           static_cast<double>(clusteredNodes.count());
+           static_cast<double>(clusteredNodes.count()) +
+           nOmittedAtomsAtClusteredNodes;
   }
 
   RUNTIME_EXP_IFN(this->universeNrOfAtoms >= this->nrOfNodes,

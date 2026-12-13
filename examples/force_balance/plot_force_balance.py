@@ -57,7 +57,7 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     nr_of_entanglements_to_sample=int(params.get_entanglement_density() * vol),
     upper_sampling_cutoff=params.get_sampling_cutoff(),
 )
-mehp_fb.run(MEHPSlipLinkSolverConfig(max_nr_of_steps=1000, slip_mode=SlipMode.SLIDING))
+mehp_fb.run(MEHPSlipLinkSolverConfig(slip_mode=SlipMode.SLIDING))
 
 print(
     "Final residual (should be close to 0):",

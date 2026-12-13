@@ -3,6 +3,8 @@
 #include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
 #include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
 #include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
+#include "../../src/pylimer_tools_cpp/utils/FastRng.h"
+#include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #include "../../src/pylimer_tools_cpp/utils/RandomWalker.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -10,8 +12,16 @@
 #include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
 #include <iostream>
+#include <set>
 #include <tuple>
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;
@@ -1153,5 +1163,1174 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     REQUIRE_NOTHROW(simSpring.validateNetwork());
     simSpring.run();
     CHECK(simSpring.getNrOfActiveSprings(1e-4) > phantomActiveSprings);
+  }
+}
+
+namespace {
+pylimer_tools::sim::mehp::CrosslinkerUniverse
+buildSyntheticCrosslinkerUniverse(const pe::Box& box,
+                                  const size_t nCrosslinks,
+                                  const size_t nCrosslinkedStrands,
+                                  const int beadsPerStrand,
+                                  const size_t nPrimaryLoops = 0,
+                                  const size_t nDangling = 0,
+                                  const size_t nFree = 0)
+{
+  pylimer_tools::sim::mehp::CrosslinkerUniverse cu;
+  cu.xlinkTypes.assign(nCrosslinks, 2);
+  cu.xlinkChainId.assign(nCrosslinks, -1);
+  cu.strandsOfXlink.resize(nCrosslinks);
+
+  for (size_t c = 0; c < nCrosslinks; ++c) {
+    const double fx = static_cast<double>((c * 37 + 5) % 100) / 100.0;
+    const double fy = static_cast<double>((c * 53 + 11) % 100) / 100.0;
+    const double fz = static_cast<double>((c * 71 + 19) % 100) / 100.0;
+    const Eigen::Vector3d pos = box.fromFractional(Eigen::Vector3d(fx, fy, fz));
+    cu.xlinkX.push_back(pos.x());
+    cu.xlinkY.push_back(pos.y());
+    cu.xlinkZ.push_back(pos.z());
+  }
+
+  const auto appendStrand = [&](const long int from, const long int to) {
+    const size_t sIdx = cu.strandFrom.size();
+    cu.strandFrom.push_back(from);
+    cu.strandTo.push_back(to);
+    cu.beadsInStrand.push_back(beadsPerStrand);
+    cu.strandBeadType.push_back(1);
+    cu.beadDistanceInStrand.push_back(0.96);
+    cu.meanSquaredBeadDistanceInStrand.push_back(1.0);
+    cu.strandSeeds.push_back(10000ULL + static_cast<uint64_t>(sIdx) * 7919ULL);
+    if (from >= 0) {
+      cu.strandsOfXlink[static_cast<size_t>(from)].push_back(
+        static_cast<long int>(sIdx));
+    }
+    if (to >= 0 && to != from) {
+      cu.strandsOfXlink[static_cast<size_t>(to)].push_back(
+        static_cast<long int>(sIdx));
+    }
+  };
+
+  for (size_t s = 0; s < nCrosslinkedStrands; ++s) {
+    const long int from = static_cast<long int>(s % nCrosslinks);
+    const long int to =
+      static_cast<long int>((s + 1 + (s / nCrosslinks)) % nCrosslinks);
+    appendStrand(from, (to == from) ? ((from + 1) % nCrosslinks) : to);
+  }
+  for (size_t s = 0; s < nPrimaryLoops; ++s) {
+    const long int x = static_cast<long int>(s % nCrosslinks);
+    appendStrand(x, x);
+  }
+  for (size_t s = 0; s < nDangling; ++s) {
+    const long int x = static_cast<long int>(s % nCrosslinks);
+    appendStrand(x, -1);
+  }
+  for (size_t s = 0; s < nFree; ++s) {
+    appendStrand(-1, -1);
+  }
+  return cu;
+}
+
+void
+verifyEntanglementInvariants(
+  const pe::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  const pt::StrandPairEntanglements& es,
+  const double lowerCutoff,
+  const double upperCutoff,
+  const double sameStrandCutoff)
+{
+  std::set<std::pair<size_t, size_t>> usedBeads;
+  for (size_t e = 0; e < es.size(); ++e) {
+    const size_t s1 = es.strandIdx1[e];
+    const size_t s2 = es.strandIdx2[e];
+    const size_t k1 = es.beadIdx1[e];
+    const size_t k2 = es.beadIdx2[e];
+
+    CHECK(usedBeads.insert({ s1, k1 }).second);
+    CHECK(usedBeads.insert({ s2, k2 }).second);
+
+    if (s1 == s2 && sameStrandCutoff > 0.0) {
+      double bondDist =
+        std::abs(static_cast<double>(k1) - static_cast<double>(k2));
+      const long int from = cu.strandFrom[s1];
+      const long int to = cu.strandTo[s1];
+      if (from >= 0 && from == to) {
+        const int nBonds = std::max(1, cu.beadsInStrand[s1] + 1);
+        bondDist = std::min(bondDist, static_cast<double>(nBonds) - bondDist);
+      }
+      CHECK(bondDist >= sameStrandCutoff);
+    }
+
+    const Eigen::Vector3d p1 =
+      es.position1.segment<3>(3 * static_cast<Eigen::Index>(e));
+    const Eigen::Vector3d p2 =
+      es.position2.segment<3>(3 * static_cast<Eigen::Index>(e));
+    const Eigen::Vector3d rawDelta = p2 - p1;
+    Eigen::Vector3d pbcDelta = rawDelta;
+    box.handlePBC(pbcDelta);
+    CHECK((rawDelta - pbcDelta).norm() < 1e-10);
+    const double dist = pbcDelta.norm();
+    CHECK(dist >= lowerCutoff - 1e-12);
+    CHECK(dist <= upperCutoff + 1e-12);
+
+    Eigen::Vector3d expectedMid = p1 + 0.5 * pbcDelta;
+    box.handlePBC(expectedMid);
+    const Eigen::Vector3d actualMid(es.x[static_cast<Eigen::Index>(e)],
+                                    es.y[static_cast<Eigen::Index>(e)],
+                                    es.z[static_cast<Eigen::Index>(e)]);
+    CHECK((actualMid - expectedMid).norm() < 1e-12);
+  }
+}
+
+template<typename Container>
+double
+computeChiSquared(const Container& counts, const double expected)
+{
+  double chi2 = 0.0;
+  for (const size_t c : counts) {
+    const double diff = static_cast<double>(c) - expected;
+    chi2 += (diff * diff) / expected;
+  }
+  return chi2;
+}
+
+double
+computeTwoSampleChiSquared(const std::vector<size_t>& countsA,
+                           const std::vector<size_t>& countsB)
+{
+  REQUIRE(countsA.size() == countsB.size());
+  double chi2 = 0.0;
+  for (size_t i = 0; i < countsA.size(); ++i) {
+    const double sum = static_cast<double>(countsA[i] + countsB[i]);
+    if (sum > 0.0) {
+      const double diff =
+        static_cast<double>(countsA[i]) - static_cast<double>(countsB[i]);
+      chi2 += (diff * diff) / sum;
+    }
+  }
+  return chi2;
+}
+
+pylimer_tools::sim::mehp::CrosslinkerUniverse
+buildLatticeCrosslinkerUniverse(const pe::Box& box,
+                                const size_t gridSize,
+                                const int beadsPerStrand,
+                                const uint64_t seed)
+{
+  const size_t nCrosslinks = gridSize * gridSize * gridSize;
+  pylimer_tools::sim::mehp::CrosslinkerUniverse cu;
+  cu.xlinkTypes.assign(nCrosslinks, 2);
+  cu.xlinkChainId.assign(nCrosslinks, -1);
+  cu.strandsOfXlink.resize(nCrosslinks);
+
+  const auto nodeIdx =
+    [gridSize](const size_t ix, const size_t iy, const size_t iz) -> size_t {
+    return (ix * gridSize + iy) * gridSize + iz;
+  };
+
+  for (size_t ix = 0; ix < gridSize; ++ix) {
+    for (size_t iy = 0; iy < gridSize; ++iy) {
+      for (size_t iz = 0; iz < gridSize; ++iz) {
+        const Eigen::Vector3d frac(
+          (static_cast<double>(ix) + 0.5) / static_cast<double>(gridSize),
+          (static_cast<double>(iy) + 0.5) / static_cast<double>(gridSize),
+          (static_cast<double>(iz) + 0.5) / static_cast<double>(gridSize));
+        const Eigen::Vector3d pos = box.fromFractional(frac);
+        cu.xlinkX.push_back(pos.x());
+        cu.xlinkY.push_back(pos.y());
+        cu.xlinkZ.push_back(pos.z());
+      }
+    }
+  }
+
+  pu::Xoshiro256StarStar rng(seed);
+  const auto addLatticeStrand = [&](const size_t fromIdx, const size_t toIdx) {
+    const size_t sIdx = cu.strandFrom.size();
+    const long int from = static_cast<long int>(fromIdx);
+    const long int to = static_cast<long int>(toIdx);
+    cu.strandFrom.push_back(from);
+    cu.strandTo.push_back(to);
+    cu.beadsInStrand.push_back(beadsPerStrand);
+    cu.strandBeadType.push_back(1);
+    cu.beadDistanceInStrand.push_back(0.96);
+    cu.meanSquaredBeadDistanceInStrand.push_back(1.0);
+    cu.strandSeeds.push_back(rng.next());
+    cu.strandsOfXlink[fromIdx].push_back(static_cast<long int>(sIdx));
+    if (toIdx != fromIdx) {
+      cu.strandsOfXlink[toIdx].push_back(static_cast<long int>(sIdx));
+    }
+  };
+
+  for (size_t ix = 0; ix < gridSize; ++ix) {
+    for (size_t iy = 0; iy < gridSize; ++iy) {
+      for (size_t iz = 0; iz < gridSize; ++iz) {
+        const size_t fromIdx = nodeIdx(ix, iy, iz);
+        addLatticeStrand(fromIdx, nodeIdx((ix + 1) % gridSize, iy, iz));
+        addLatticeStrand(fromIdx, nodeIdx(ix, (iy + 1) % gridSize, iz));
+        addLatticeStrand(fromIdx, nodeIdx(ix, iy, (iz + 1) % gridSize));
+      }
+    }
+  }
+  return cu;
+}
+
+void
+assertExhaustedMatchesBruteForce(
+  const pe::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  const double upperCutoff,
+  const double lowerCutoff,
+  const double sameStrandCutoff)
+{
+  size_t totalAtoms = cu.xlinkX.size();
+  for (const int nBeads : cu.beadsInStrand) {
+    totalAtoms += static_cast<size_t>(std::max(0, nBeads));
+  }
+  const size_t maxRequest = (totalAtoms / 2) - 1;
+
+  // Empty seed uses cu.strandSeeds deterministically so we can match exact
+  // bead coordinates via sampleStrandBeadsOnDemand.
+  const pt::StrandPairEntanglements es =
+    pt::randomlyFindEntanglementsOnDemand(box,
+                                          cu,
+                                          maxRequest,
+                                          upperCutoff,
+                                          lowerCutoff,
+                                          0,
+                                          sameStrandCutoff,
+                                          "",
+                                          pt::EntanglementFilteringMode::NONE,
+                                          0);
+  REQUIRE(es.size() > 0);
+  verifyEntanglementInvariants(
+    box, cu, es, lowerCutoff, upperCutoff, sameStrandCutoff);
+
+  // Generate all bead coordinates and compare against brute force
+  const size_t nStrands = cu.beadsInStrand.size();
+  std::vector<Eigen::VectorXd> allCoords(nStrands);
+  std::vector<std::vector<bool>> isPaired(nStrands);
+  for (size_t s = 0; s < nStrands; ++s) {
+    allCoords[s] =
+      pt::sampleStrandBeadsOnDemand(box, cu, s, cu.strandSeeds[s], 0);
+    isPaired[s].assign(static_cast<size_t>(cu.beadsInStrand[s]), false);
+  }
+
+  for (size_t e = 0; e < es.size(); ++e) {
+    const size_t s1 = es.strandIdx1[e];
+    const size_t s2 = es.strandIdx2[e];
+    const size_t k1 = es.beadIdx1[e];
+    const size_t k2 = es.beadIdx2[e];
+    isPaired[s1][k1] = true;
+    isPaired[s2][k2] = true;
+
+    const Eigen::Vector3d expectedPos1 =
+      allCoords[s1].segment<3>(3 * static_cast<Eigen::Index>(k1));
+    const Eigen::Vector3d actualPos1 =
+      es.position1.segment<3>(3 * static_cast<Eigen::Index>(e));
+    CHECK((actualPos1 - expectedPos1).norm() < 1e-12);
+
+    Eigen::Vector3d expectedDelta =
+      allCoords[s2].segment<3>(3 * static_cast<Eigen::Index>(k2)) -
+      expectedPos1;
+    box.handlePBC(expectedDelta);
+    const Eigen::Vector3d actualPos2 =
+      es.position2.segment<3>(3 * static_cast<Eigen::Index>(e));
+    CHECK((actualPos2 - (expectedPos1 + expectedDelta)).norm() < 1e-12);
+  }
+
+  if (es.size() < maxRequest) {
+    struct InternalBead
+    {
+      size_t s;
+      size_t k;
+      int nBonds;
+      bool isPrimaryLoop;
+      Eigen::Vector3d pos;
+    };
+    std::vector<InternalBead> unpairedInternal;
+    for (size_t s = 0; s < nStrands; ++s) {
+      const int nBeads = cu.beadsInStrand[s];
+      const long int from = cu.strandFrom[s];
+      const long int to = cu.strandTo[s];
+      const size_t firstOff = (from < 0 && to < 0) ? 1 : 0;
+      const size_t endOff = (from >= 0 && to >= 0)
+                              ? static_cast<size_t>(nBeads)
+                              : static_cast<size_t>(std::max(0, nBeads - 1));
+      const int nBonds = (from >= 0 && to >= 0)
+                           ? std::max(1, nBeads + 1)
+                           : ((from >= 0 || to >= 0) ? std::max(1, nBeads)
+                                                     : std::max(1, nBeads - 1));
+      const bool isLoop = (from >= 0 && from == to);
+      for (size_t k = firstOff; k < endOff; ++k) {
+        if (!isPaired[s][k]) {
+          unpairedInternal.push_back(InternalBead{
+            s,
+            k,
+            nBonds,
+            isLoop,
+            allCoords[s].segment<3>(3 * static_cast<Eigen::Index>(k)) });
+        }
+      }
+    }
+
+    // No valid pair should remain among unpaired internal beads
+    for (size_t i = 0; i < unpairedInternal.size(); ++i) {
+      for (size_t j = i + 1; j < unpairedInternal.size(); ++j) {
+        const InternalBead& a = unpairedInternal[i];
+        const InternalBead& b = unpairedInternal[j];
+        if (a.s == b.s && sameStrandCutoff > 0.0) {
+          double bondDist =
+            std::abs(static_cast<double>(a.k) - static_cast<double>(b.k));
+          if (a.isPrimaryLoop) {
+            bondDist =
+              std::min(bondDist, static_cast<double>(a.nBonds) - bondDist);
+          }
+          if (bondDist < sameStrandCutoff) {
+            continue;
+          }
+        }
+        Eigen::Vector3d d = b.pos - a.pos;
+        box.handlePBC(d);
+        const double dist = d.norm();
+        const bool validPair = (dist <= upperCutoff && dist >= lowerCutoff);
+        CHECK_FALSE(validPair);
+      }
+    }
+  }
+}
+} // namespace
+
+#ifdef OPENMP_FOUND
+namespace {
+struct OmpMaxThreadsGuard
+{
+  int prevMaxThreads;
+  OmpMaxThreadsGuard()
+    : prevMaxThreads(omp_get_max_threads())
+  {
+  }
+  ~OmpMaxThreadsGuard() { omp_set_num_threads(this->prevMaxThreads); }
+};
+}
+
+TEST_CASE("On-demand entanglement detector is invariant to OpenMP thread count",
+          "[analysis][EntanglementDetector][on_demand][openmp]")
+{
+  const OmpMaxThreadsGuard ompGuard;
+  const pe::Box box(22.0, 22.0, 22.0);
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+    buildSyntheticCrosslinkerUniverse(box, 60, 280, 30, 10, 10, 10);
+
+  omp_set_num_threads(1);
+  const pt::StrandPairEntanglements es1 = pt::randomlyFindEntanglementsOnDemand(
+    box,
+    cu,
+    600,
+    2.8,
+    0.2,
+    50,
+    3.0,
+    "omp_invariance_seed",
+    pt::EntanglementFilteringMode::OMIT_INACTIVE,
+    0);
+
+  omp_set_num_threads(4);
+  const pt::StrandPairEntanglements es4 = pt::randomlyFindEntanglementsOnDemand(
+    box,
+    cu,
+    600,
+    2.8,
+    0.2,
+    50,
+    3.0,
+    "omp_invariance_seed",
+    pt::EntanglementFilteringMode::OMIT_INACTIVE,
+    0);
+
+  REQUIRE(es1.size() >= 50);
+  REQUIRE(es1.size() == es4.size());
+  CHECK(es1.strandIdx1 == es4.strandIdx1);
+  CHECK(es1.strandIdx2 == es4.strandIdx2);
+  CHECK(es1.beadIdx1 == es4.beadIdx1);
+  CHECK(es1.beadIdx2 == es4.beadIdx2);
+  CHECK(es1.alpha1 == es4.alpha1);
+  CHECK(es1.alpha2 == es4.alpha2);
+  CHECK(es1.x == es4.x);
+  CHECK(es1.y == es4.y);
+  CHECK(es1.z == es4.z);
+  CHECK(es1.position1 == es4.position1);
+  CHECK(es1.position2 == es4.position2);
+}
+#endif
+
+TEST_CASE("On-demand entanglement detector handles sheared and general "
+          "triclinic boxes exactly",
+          "[analysis][EntanglementDetector][on_demand][triclinic]")
+{
+  const double lowerCutoff = 0.4;
+  const double upperCutoff = 3.2;
+  const double sameStrandCutoff = 3.0;
+
+  SECTION("Simple shear box with loops, dangling, and free strands")
+  {
+    const pe::Box shearedBox = pe::Box(12.0, 12.0, 12.0).withSimpleShear(0.45);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(shearedBox, 24, 40, 20, 6, 4, 4);
+
+    const pt::StrandPairEntanglements es =
+      pt::randomlyFindEntanglementsOnDemand(shearedBox,
+                                            cu,
+                                            150,
+                                            upperCutoff,
+                                            lowerCutoff,
+                                            20,
+                                            sameStrandCutoff,
+                                            "sheared_seed_1",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    REQUIRE(es.size() >= 20);
+    verifyEntanglementInvariants(
+      shearedBox, cu, es, lowerCutoff, upperCutoff, sameStrandCutoff);
+  }
+
+  SECTION("General triclinic box with negative origin and brute-force "
+          "cross-check")
+  {
+    Eigen::Matrix3d H;
+    H << 11.0, 2.2, 1.1, 0.5, 10.5, -1.8, -0.3, 0.7, 11.5;
+    const pe::Box generalBox =
+      pe::Box::fromCellMatrix(H, Eigen::Vector3d(-4.5, -3.0, -6.0));
+
+    // Small system: 20 strands x 15 beads (crosslinked + loops + dangling +
+    // free)
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(generalBox, 8, 12, 15, 3, 3, 2);
+
+    assertExhaustedMatchesBruteForce(
+      generalBox, cu, upperCutoff, lowerCutoff, sameStrandCutoff);
+  }
+}
+
+TEST_CASE("On-demand entanglement detector supports multi-batch near capacity "
+          "and MC equilibration",
+          "[analysis][EntanglementDetector][on_demand]")
+{
+  SECTION("Multi-batch sampling close to capacity")
+  {
+    const pe::Box denseBox(8.0, 8.0, 8.0);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(denseBox, 16, 40, 20);
+    // 40 * 20 = 800 internal beads + 16 crosslinks = 816 totalAtoms (< 408)
+    const size_t targetNr = 390;
+    const double lowerCutoff = 0.2;
+    const double upperCutoff = 3.5;
+    const double sameStrandCutoff = 3.0;
+
+    const pt::StrandPairEntanglements es1 =
+      pt::randomlyFindEntanglementsOnDemand(
+        denseBox,
+        cu,
+        targetNr,
+        upperCutoff,
+        lowerCutoff,
+        300,
+        sameStrandCutoff,
+        "multi_batch_seed",
+        pt::EntanglementFilteringMode::PRUNE_UPFRONT,
+        0);
+    const pt::StrandPairEntanglements es2 =
+      pt::randomlyFindEntanglementsOnDemand(
+        denseBox,
+        cu,
+        targetNr,
+        upperCutoff,
+        lowerCutoff,
+        300,
+        sameStrandCutoff,
+        "multi_batch_seed",
+        pt::EntanglementFilteringMode::PRUNE_UPFRONT,
+        0);
+
+    REQUIRE(es1.size() >= 300);
+    CHECK(es1.size() <= targetNr);
+    REQUIRE(es1.size() == es2.size());
+    CHECK(es1.strandIdx1 == es2.strandIdx1);
+    CHECK(es1.strandIdx2 == es2.strandIdx2);
+    CHECK(es1.beadIdx1 == es2.beadIdx1);
+    CHECK(es1.beadIdx2 == es2.beadIdx2);
+    CHECK(es1.position1 == es2.position1);
+    CHECK(es1.position2 == es2.position2);
+    verifyEntanglementInvariants(
+      denseBox, cu, es1, lowerCutoff, upperCutoff, sameStrandCutoff);
+  }
+
+  SECTION("nMcSteps > 0 produces deterministic and exact bead positions")
+  {
+    const pe::Box box(14.0, 14.0, 14.0);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(box, 12, 24, 18, 4, 4, 4);
+    const int nMcSteps = 10;
+    const double lowerCutoff = 0.1;
+    const double upperCutoff = 3.5;
+    const double sameStrandCutoff = 3.0;
+
+    const pt::StrandPairEntanglements esA =
+      pt::randomlyFindEntanglementsOnDemand(box,
+                                            cu,
+                                            50,
+                                            upperCutoff,
+                                            lowerCutoff,
+                                            10,
+                                            sameStrandCutoff,
+                                            "mc_seed_10",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            nMcSteps);
+    const pt::StrandPairEntanglements esB =
+      pt::randomlyFindEntanglementsOnDemand(box,
+                                            cu,
+                                            50,
+                                            upperCutoff,
+                                            lowerCutoff,
+                                            10,
+                                            sameStrandCutoff,
+                                            "mc_seed_10",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            nMcSteps);
+    REQUIRE(esA.size() >= 10);
+    REQUIRE(esA.size() == esB.size());
+    CHECK(esA.strandIdx1 == esB.strandIdx1);
+    CHECK(esA.strandIdx2 == esB.strandIdx2);
+    CHECK(esA.beadIdx1 == esB.beadIdx1);
+    CHECK(esA.beadIdx2 == esB.beadIdx2);
+    CHECK(esA.position1 == esB.position1);
+    CHECK(esA.position2 == esB.position2);
+
+    // Empty seed uses cu.strandSeeds so position1 matches
+    // sampleStrandBeadsOnDemand
+    const pt::StrandPairEntanglements esDirect =
+      pt::randomlyFindEntanglementsOnDemand(box,
+                                            cu,
+                                            50,
+                                            upperCutoff,
+                                            lowerCutoff,
+                                            10,
+                                            sameStrandCutoff,
+                                            "",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            nMcSteps);
+    REQUIRE(esDirect.size() >= 10);
+    verifyEntanglementInvariants(
+      box, cu, esDirect, lowerCutoff, upperCutoff, sameStrandCutoff);
+
+    for (size_t e = 0; e < esDirect.size(); ++e) {
+      const size_t s1 = esDirect.strandIdx1[e];
+      const size_t s2 = esDirect.strandIdx2[e];
+      const size_t k1 = esDirect.beadIdx1[e];
+      const size_t k2 = esDirect.beadIdx2[e];
+      const Eigen::VectorXd coords1 = pt::sampleStrandBeadsOnDemand(
+        box, cu, s1, cu.strandSeeds[s1], nMcSteps);
+      const Eigen::VectorXd coords2 = pt::sampleStrandBeadsOnDemand(
+        box, cu, s2, cu.strandSeeds[s2], nMcSteps);
+      const Eigen::Vector3d expectedPos1 =
+        coords1.segment<3>(3 * static_cast<Eigen::Index>(k1));
+      const Eigen::Vector3d actualPos1 =
+        esDirect.position1.segment<3>(3 * static_cast<Eigen::Index>(e));
+      CHECK((actualPos1 - expectedPos1).norm() < 1e-12);
+
+      Eigen::Vector3d expectedDelta =
+        coords2.segment<3>(3 * static_cast<Eigen::Index>(k2)) - expectedPos1;
+      box.handlePBC(expectedDelta);
+      const Eigen::Vector3d actualPos2 =
+        esDirect.position2.segment<3>(3 * static_cast<Eigen::Index>(e));
+      CHECK((actualPos2 - (expectedPos1 + expectedDelta)).norm() < 1e-12);
+    }
+  }
+}
+
+TEST_CASE("On-demand entanglement sampling is spatially, contour-, and "
+          "distance-homogeneous",
+          "[analysis][EntanglementDetector][on_demand][homogeneity]")
+{
+  const auto wrapReducedFractional = [](const pe::Box& box,
+                                        const Eigen::Vector3d& point) {
+    const Eigen::Matrix3d& invReduced = box.getReducedInverseCellMatrix();
+    const Eigen::Vector3d origin = box.getOrigin();
+    Eigen::Vector3d f = invReduced * (point - origin);
+    f -= f.array().floor().matrix();
+    for (int d = 0; d < 3; ++d) {
+      if (f[d] >= 1.0 || f[d] < 0.0) {
+        f[d] = 0.0;
+      }
+    }
+    return f;
+  };
+
+  SECTION("Cubic melt homogeneity (spatial, boundary-vs-interior, alpha, and "
+          "r^3)")
+  {
+    pu::MCUniverseGenerator gen(28.31, 28.31, 28.31);
+    gen.configNrOfMCSteps(0);
+    gen.setSeed(2026);
+    gen.setBeadDistance(0.969);
+    gen.setMeanSquaredBeadDistance(0.969 * 0.969);
+    gen.addStrands(1000, std::vector<int>(1000, 50));
+    gen.addCrosslinkers(500, 4);
+    gen.linkStrandsToConversion(1.0);
+
+    const size_t nTarget = 4000;
+    const double upperCutoff = 2.59;
+    const double lowerCutoff = 0.5;
+    const double sameStrandCutoff = 3.0;
+    const pt::StrandPairEntanglements es =
+      gen.sampleEntanglements(nTarget,
+                              upperCutoff,
+                              lowerCutoff,
+                              0,
+                              sameStrandCutoff,
+                              "homogeneity_cubic",
+                              pt::EntanglementFilteringMode::NONE);
+    REQUIRE(es.size() == nTarget);
+    const pe::Box& box = gen.getBox();
+    verifyEntanglementInvariants(box,
+                                 gen.getCrosslinkerUniverse(),
+                                 es,
+                                 lowerCutoff,
+                                 upperCutoff,
+                                 sameStrandCutoff);
+
+    std::vector<size_t> cellCounts(27, 0);
+    std::array<size_t, 3> boundaryCounts{ 0, 0, 0 };
+    std::array<std::vector<size_t>, 3> axisBins{ std::vector<size_t>(10, 0),
+                                                 std::vector<size_t>(10, 0),
+                                                 std::vector<size_t>(10, 0) };
+    std::vector<size_t> alpha1Bins(10, 0);
+    std::vector<size_t> alpha2Bins(10, 0);
+    std::vector<size_t> uBins(10, 0);
+    double sumAlpha1 = 0.0;
+    double sumAlpha2 = 0.0;
+    double sumU = 0.0;
+    double sumR = 0.0;
+
+    const double rMin3 = lowerCutoff * lowerCutoff * lowerCutoff;
+    const double rMax3 = upperCutoff * upperCutoff * upperCutoff;
+    const double r3Span = rMax3 - rMin3;
+
+    for (size_t e = 0; e < es.size(); ++e) {
+      const Eigen::Vector3d mid(es.x[static_cast<Eigen::Index>(e)],
+                                es.y[static_cast<Eigen::Index>(e)],
+                                es.z[static_cast<Eigen::Index>(e)]);
+      const Eigen::Vector3d f = wrapReducedFractional(box, mid);
+
+      const size_t ix = std::min<size_t>(2, static_cast<size_t>(f[0] * 3.0));
+      const size_t iy = std::min<size_t>(2, static_cast<size_t>(f[1] * 3.0));
+      const size_t iz = std::min<size_t>(2, static_cast<size_t>(f[2] * 3.0));
+      cellCounts[ix * 9 + iy * 3 + iz] += 1;
+
+      for (int d = 0; d < 3; ++d) {
+        if (f[d] < 0.15 || f[d] > 0.85) {
+          boundaryCounts[static_cast<size_t>(d)] += 1;
+        }
+        const size_t bin =
+          std::min<size_t>(9, static_cast<size_t>(f[d] * 10.0));
+        axisBins[static_cast<size_t>(d)][bin] += 1;
+      }
+
+      const double a1 = es.alpha1[e];
+      const double a2 = es.alpha2[e];
+      sumAlpha1 += a1;
+      sumAlpha2 += a2;
+      alpha1Bins[std::min<size_t>(
+        9, static_cast<size_t>(std::max(0.0, a1) * 10.0))] += 1;
+      alpha2Bins[std::min<size_t>(
+        9, static_cast<size_t>(std::max(0.0, a2) * 10.0))] += 1;
+
+      Eigen::Vector3d delta =
+        es.position2.segment<3>(3 * static_cast<Eigen::Index>(e)) -
+        es.position1.segment<3>(3 * static_cast<Eigen::Index>(e));
+      box.handlePBC(delta);
+      const double r = delta.norm();
+      sumR += r;
+      const double u = std::clamp((r * r * r - rMin3) / r3Span, 0.0, 1.0);
+      sumU += u;
+      uBins[std::min<size_t>(9, static_cast<size_t>(u * 10.0))] += 1;
+    }
+
+    for (size_t d = 0; d < 3; ++d) {
+      const double boundaryFrac =
+        static_cast<double>(boundaryCounts[d]) / static_cast<double>(nTarget);
+      CHECK_THAT(boundaryFrac, Catch::Matchers::WithinAbs(0.30, 0.03));
+    }
+
+    CHECK(computeChiSquared(alpha1Bins, static_cast<double>(nTarget) / 10.0) <
+          28.0);
+    CHECK(computeChiSquared(alpha2Bins, static_cast<double>(nTarget) / 10.0) <
+          28.0);
+    const double meanAlpha1 = sumAlpha1 / static_cast<double>(nTarget);
+    const double meanAlpha2 = sumAlpha2 / static_cast<double>(nTarget);
+    CHECK(meanAlpha1 >= 0.47);
+    CHECK(meanAlpha1 <= 0.53);
+    CHECK(meanAlpha2 >= 0.47);
+    CHECK(meanAlpha2 <= 0.53);
+
+    CHECK(uBins[9] > 300);
+    const double meanU = sumU / static_cast<double>(nTarget);
+    CHECK(meanU >= 0.46);
+    CHECK(meanU <= 0.54);
+
+    const double meanR = sumR / static_cast<double>(nTarget);
+    const pe::Universe universe = gen.getUniverse();
+    const pt::AtomPairEntanglements disc =
+      pt::randomlyFindEntanglements(universe,
+                                    nTarget,
+                                    upperCutoff,
+                                    lowerCutoff,
+                                    0,
+                                    sameStrandCutoff,
+                                    "homogeneity_cubic_disc",
+                                    2,
+                                    true,
+                                    pt::EntanglementFilteringMode::NONE);
+    REQUIRE(disc.pairsOfAtoms.size() > 0);
+    std::vector<size_t> discCellCounts(27, 0);
+    std::array<std::vector<size_t>, 3> discAxisBins{ std::vector<size_t>(10, 0),
+                                                     std::vector<size_t>(10, 0),
+                                                     std::vector<size_t>(10,
+                                                                         0) };
+    double sumRDisc = 0.0;
+    for (const std::pair<size_t, size_t>& pair : disc.pairsOfAtoms) {
+      const Eigen::Vector3d p1 = universe.getAtom(pair.first).getCoordinates();
+      Eigen::Vector3d delta =
+        universe.getAtom(pair.second).getCoordinates() - p1;
+      box.handlePBC(delta);
+      sumRDisc += delta.norm();
+      Eigen::Vector3d midDisc = p1 + 0.5 * delta;
+      box.handlePBC(midDisc);
+      const Eigen::Vector3d fDisc = wrapReducedFractional(box, midDisc);
+      const size_t ixD =
+        std::min<size_t>(2, static_cast<size_t>(fDisc[0] * 3.0));
+      const size_t iyD =
+        std::min<size_t>(2, static_cast<size_t>(fDisc[1] * 3.0));
+      const size_t izD =
+        std::min<size_t>(2, static_cast<size_t>(fDisc[2] * 3.0));
+      discCellCounts[ixD * 9 + iyD * 3 + izD] += 1;
+      for (int d = 0; d < 3; ++d) {
+        const size_t binD =
+          std::min<size_t>(9, static_cast<size_t>(fDisc[d] * 10.0));
+        discAxisBins[static_cast<size_t>(d)][binD] += 1;
+      }
+    }
+    const double meanRDisc =
+      sumRDisc / static_cast<double>(disc.pairsOfAtoms.size());
+    CHECK_THAT(meanR, Catch::Matchers::WithinRel(meanRDisc, 0.02));
+    CHECK(computeTwoSampleChiSquared(cellCounts, discCellCounts) < 65.0);
+    for (size_t d = 0; d < 3; ++d) {
+      CHECK(computeTwoSampleChiSquared(axisBins[d], discAxisBins[d]) < 30.0);
+    }
+
+    // Flat-expectation spatial homogeneity on a regular 8x8x8 crosslinker
+    // lattice (512 crosslinkers, 1536 strands x 30 beads)
+    const pe::Box latBox(28.0, 28.0, 28.0);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse latCu =
+      buildLatticeCrosslinkerUniverse(latBox, 8, 30, 202601ULL);
+    const double latUpperCutoff = 2.6;
+    const pt::StrandPairEntanglements esLat =
+      pt::randomlyFindEntanglementsOnDemand(latBox,
+                                            latCu,
+                                            nTarget,
+                                            latUpperCutoff,
+                                            0.0,
+                                            0,
+                                            sameStrandCutoff,
+                                            "homogeneity_cubic_lattice",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    REQUIRE(esLat.size() == nTarget);
+    verifyEntanglementInvariants(
+      latBox, latCu, esLat, 0.0, latUpperCutoff, sameStrandCutoff);
+
+    std::vector<size_t> latCellCounts(27, 0);
+    std::array<std::vector<size_t>, 3> latAxisBins{ std::vector<size_t>(10, 0),
+                                                    std::vector<size_t>(10, 0),
+                                                    std::vector<size_t>(10,
+                                                                        0) };
+    for (size_t e = 0; e < esLat.size(); ++e) {
+      const Eigen::Vector3d mid(esLat.x[static_cast<Eigen::Index>(e)],
+                                esLat.y[static_cast<Eigen::Index>(e)],
+                                esLat.z[static_cast<Eigen::Index>(e)]);
+      const Eigen::Vector3d f = wrapReducedFractional(latBox, mid);
+      const size_t ix = std::min<size_t>(2, static_cast<size_t>(f[0] * 3.0));
+      const size_t iy = std::min<size_t>(2, static_cast<size_t>(f[1] * 3.0));
+      const size_t iz = std::min<size_t>(2, static_cast<size_t>(f[2] * 3.0));
+      latCellCounts[ix * 9 + iy * 3 + iz] += 1;
+      for (int d = 0; d < 3; ++d) {
+        const size_t bin =
+          std::min<size_t>(9, static_cast<size_t>(f[d] * 10.0));
+        latAxisBins[static_cast<size_t>(d)][bin] += 1;
+      }
+    }
+    CHECK(computeChiSquared(latCellCounts,
+                            static_cast<double>(nTarget) / 27.0) < 55.0);
+    for (size_t d = 0; d < 3; ++d) {
+      CHECK(computeChiSquared(latAxisBins[d],
+                              static_cast<double>(nTarget) / 10.0) < 28.0);
+    }
+  }
+
+  SECTION("Shifted-origin & sheared triclinic spatial homogeneity")
+  {
+    const bool useSheared = GENERATE(false, true);
+    CAPTURE(useSheared);
+    const pe::Box box = useSheared
+                          ? pe::Box(28.0, 28.0, 28.0).withSimpleShear(0.35)
+                          : pe::Box(-12.0, 16.0, -7.0, 21.0, 5.0, 33.0);
+
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildLatticeCrosslinkerUniverse(box, 6, 30, 7777ULL);
+
+    const size_t nTarget = 2500;
+    const double upperCutoff = 2.8;
+    const double lowerCutoff = 0.0;
+    const double sameStrandCutoff = 3.0;
+    const pt::StrandPairEntanglements es =
+      pt::randomlyFindEntanglementsOnDemand(box,
+                                            cu,
+                                            nTarget,
+                                            upperCutoff,
+                                            lowerCutoff,
+                                            0,
+                                            sameStrandCutoff,
+                                            "homogeneity_shifted_tri",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    REQUIRE(es.size() == nTarget);
+    verifyEntanglementInvariants(
+      box, cu, es, lowerCutoff, upperCutoff, sameStrandCutoff);
+
+    std::vector<size_t> octantCounts(8, 0);
+    std::array<size_t, 3> boundaryCounts{ 0, 0, 0 };
+    for (size_t e = 0; e < es.size(); ++e) {
+      const Eigen::Vector3d mid(es.x[static_cast<Eigen::Index>(e)],
+                                es.y[static_cast<Eigen::Index>(e)],
+                                es.z[static_cast<Eigen::Index>(e)]);
+      const Eigen::Vector3d f = wrapReducedFractional(box, mid);
+
+      const size_t ix = (f[0] >= 0.5) ? 1 : 0;
+      const size_t iy = (f[1] >= 0.5) ? 1 : 0;
+      const size_t iz = (f[2] >= 0.5) ? 1 : 0;
+      octantCounts[ix * 4 + iy * 2 + iz] += 1;
+
+      for (int d = 0; d < 3; ++d) {
+        if (f[d] < 0.15 || f[d] > 0.85) {
+          boundaryCounts[static_cast<size_t>(d)] += 1;
+        }
+      }
+    }
+
+    CHECK(computeChiSquared(octantCounts, static_cast<double>(nTarget) / 8.0) <
+          25.0);
+    for (size_t d = 0; d < 3; ++d) {
+      const double boundaryFrac =
+        static_cast<double>(boundaryCounts[d]) / static_cast<double>(nTarget);
+      CHECK_THAT(boundaryFrac, Catch::Matchers::WithinAbs(0.30, 0.04));
+    }
+  }
+}
+
+TEST_CASE("On-demand entanglement sampling respects polydisperse strand-length "
+          "proportionality and zero-bead strands",
+          "[analysis][EntanglementDetector][on_demand][homogeneity]")
+{
+  const pe::Box box(26.0, 26.0, 26.0);
+  const size_t nCrosslinks = 150;
+  pylimer_tools::sim::mehp::CrosslinkerUniverse cu;
+  cu.xlinkTypes.assign(nCrosslinks, 2);
+  cu.xlinkChainId.assign(nCrosslinks, -1);
+  cu.strandsOfXlink.resize(nCrosslinks);
+
+  pu::Xoshiro256StarStar rng(8888ULL);
+  for (size_t c = 0; c < nCrosslinks; ++c) {
+    const Eigen::Vector3d frac(
+      rng.uniform01(), rng.uniform01(), rng.uniform01());
+    const Eigen::Vector3d pos = box.fromFractional(frac);
+    cu.xlinkX.push_back(pos.x());
+    cu.xlinkY.push_back(pos.y());
+    cu.xlinkZ.push_back(pos.z());
+  }
+
+  const auto appendStrands = [&](const size_t count, const int nBeads) {
+    for (size_t i = 0; i < count; ++i) {
+      const size_t sIdx = cu.strandFrom.size();
+      const long int from = static_cast<long int>(sIdx % nCrosslinks);
+      long int to =
+        static_cast<long int>((sIdx + 1 + (sIdx / nCrosslinks)) % nCrosslinks);
+      if (to == from) {
+        to =
+          static_cast<long int>((static_cast<size_t>(from) + 1) % nCrosslinks);
+      }
+      cu.strandFrom.push_back(from);
+      cu.strandTo.push_back(to);
+      cu.beadsInStrand.push_back(nBeads);
+      cu.strandBeadType.push_back(1);
+      cu.beadDistanceInStrand.push_back(0.96);
+      cu.meanSquaredBeadDistanceInStrand.push_back(1.0);
+      cu.strandSeeds.push_back(rng.next());
+      cu.strandsOfXlink[static_cast<size_t>(from)].push_back(
+        static_cast<long int>(sIdx));
+      cu.strandsOfXlink[static_cast<size_t>(to)].push_back(
+        static_cast<long int>(sIdx));
+    }
+  };
+
+  appendStrands(200, 20);
+  appendStrands(200, 80);
+  appendStrands(20, 0);
+
+  const size_t nTarget = 2000;
+  const pt::StrandPairEntanglements es =
+    pt::randomlyFindEntanglementsOnDemand(box,
+                                          cu,
+                                          nTarget,
+                                          3.0,
+                                          0.0,
+                                          0,
+                                          3.0,
+                                          "polydisperse_seed",
+                                          pt::EntanglementFilteringMode::NONE,
+                                          0);
+  REQUIRE(es.size() == nTarget);
+  verifyEntanglementInvariants(box, cu, es, 0.0, 3.0, 3.0);
+
+  size_t zeroBeadEndpoints = 0;
+  size_t longStrandEndpoints = 0;
+  for (size_t e = 0; e < es.size(); ++e) {
+    for (const size_t s : { es.strandIdx1[e], es.strandIdx2[e] }) {
+      if (s >= 400) {
+        zeroBeadEndpoints += 1;
+      } else if (s >= 200) {
+        longStrandEndpoints += 1;
+      }
+    }
+  }
+
+  CHECK(zeroBeadEndpoints == 0);
+  const double longFrac = static_cast<double>(longStrandEndpoints) /
+                          static_cast<double>(2 * es.size());
+  CHECK(longFrac >= 0.76);
+  CHECK(longFrac <= 0.84);
+}
+
+TEST_CASE("On-demand bottom-K reservoir selects partners uniformly across "
+          ">kTopK candidates and PBC corners",
+          "[analysis][EntanglementDetector][on_demand][homogeneity]")
+{
+  const bool useSheared = GENERATE(false, true);
+  CAPTURE(useSheared);
+  const pe::Box box = useSheared
+                        ? pe::Box(20.0, 20.0, 20.0).withSimpleShear(0.4)
+                        : pe::Box(20.0, 20.0, 20.0);
+
+  const double phi = (1.0 + std::sqrt(5.0)) / 2.0;
+  const double scale = 1.95 / std::sqrt(1.0 + phi * phi);
+  const std::array<Eigen::Vector3d, 12> vertices{
+    Eigen::Vector3d(0.0, 1.0, phi) * scale,
+    Eigen::Vector3d(0.0, -1.0, phi) * scale,
+    Eigen::Vector3d(0.0, 1.0, -phi) * scale,
+    Eigen::Vector3d(0.0, -1.0, -phi) * scale,
+    Eigen::Vector3d(1.0, phi, 0.0) * scale,
+    Eigen::Vector3d(-1.0, phi, 0.0) * scale,
+    Eigen::Vector3d(1.0, -phi, 0.0) * scale,
+    Eigen::Vector3d(-1.0, -phi, 0.0) * scale,
+    Eigen::Vector3d(phi, 0.0, 1.0) * scale,
+    Eigen::Vector3d(-phi, 0.0, 1.0) * scale,
+    Eigen::Vector3d(phi, 0.0, -1.0) * scale,
+    Eigen::Vector3d(-phi, 0.0, -1.0) * scale
+  };
+
+  constexpr size_t nStrands = 13;
+  pylimer_tools::sim::mehp::CrosslinkerUniverse cu;
+  cu.xlinkTypes.assign(nStrands, 2);
+  cu.xlinkChainId.assign(nStrands, -1);
+  cu.strandsOfXlink.resize(nStrands);
+
+  cu.xlinkX.push_back(0.0);
+  cu.xlinkY.push_back(0.0);
+  cu.xlinkZ.push_back(0.0);
+  for (const Eigen::Vector3d& v : vertices) {
+    cu.xlinkX.push_back(v.x());
+    cu.xlinkY.push_back(v.y());
+    cu.xlinkZ.push_back(v.z());
+  }
+
+  for (size_t s = 0; s < nStrands; ++s) {
+    const long int x = static_cast<long int>(s);
+    cu.strandFrom.push_back(x);
+    cu.strandTo.push_back(x);
+    cu.beadsInStrand.push_back(1);
+    cu.strandBeadType.push_back(1);
+    cu.beadDistanceInStrand.push_back(1e-7);
+    cu.meanSquaredBeadDistanceInStrand.push_back(1e-14);
+    cu.strandSeeds.push_back(1000ULL + static_cast<uint64_t>(s));
+    cu.strandsOfXlink[s].push_back(x);
+  }
+
+  std::vector<size_t> counts(12, 0);
+  constexpr size_t nTrials = 2400;
+  for (size_t trial = 0; trial < nTrials; ++trial) {
+    const pt::StrandPairEntanglements es =
+      pt::randomlyFindEntanglementsOnDemand(box,
+                                            cu,
+                                            1,
+                                            2.0,
+                                            0.0,
+                                            1,
+                                            0.0,
+                                            "ico_" + std::to_string(trial),
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    REQUIRE(es.size() == 1);
+    const size_t s1 = es.strandIdx1[0];
+    const size_t s2 = es.strandIdx2[0];
+    REQUIRE(
+      ((s1 == 0 && s2 >= 1 && s2 <= 12) || (s2 == 0 && s1 >= 1 && s1 <= 12)));
+    const size_t partner = (s1 == 0) ? s2 : s1;
+    counts[partner - 1] += 1;
+  }
+
+  CHECK(computeChiSquared(counts, 200.0) < 32.0);
+}
+
+TEST_CASE("On-demand entanglement detector matches brute-force completeness on "
+          "fast-path and small-box orthogonal regimes and all filtering modes",
+          "[analysis][EntanglementDetector][on_demand]")
+{
+  SECTION("Orthogonal noPbcFastPath_ == true brute-force exhaustion")
+  {
+    const pe::Box fastBox(12.0, 12.0, 12.0);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(fastBox, 8, 12, 15, 3, 3, 2);
+    assertExhaustedMatchesBruteForce(fastBox, cu, 2.8, 0.4, 3.0);
+  }
+
+  SECTION("Small orthogonal box noPbcFastPath_ == false brute-force "
+          "exhaustion & OpenMP invariance")
+  {
+    const pe::Box smallBox(5.5, 5.5, 5.5);
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
+      buildSyntheticCrosslinkerUniverse(smallBox, 8, 12, 15, 3, 3, 2);
+    assertExhaustedMatchesBruteForce(smallBox, cu, 2.8, 0.4, 3.0);
+
+#ifdef OPENMP_FOUND
+    const OmpMaxThreadsGuard ompGuard;
+    omp_set_num_threads(1);
+    const pt::StrandPairEntanglements es1 =
+      pt::randomlyFindEntanglementsOnDemand(smallBox,
+                                            cu,
+                                            100,
+                                            2.8,
+                                            0.4,
+                                            0,
+                                            3.0,
+                                            "small_omp_seed",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    omp_set_num_threads(4);
+    const pt::StrandPairEntanglements es4 =
+      pt::randomlyFindEntanglementsOnDemand(smallBox,
+                                            cu,
+                                            100,
+                                            2.8,
+                                            0.4,
+                                            0,
+                                            3.0,
+                                            "small_omp_seed",
+                                            pt::EntanglementFilteringMode::NONE,
+                                            0);
+    REQUIRE(es1.size() > 0);
+    REQUIRE(es1.size() == es4.size());
+    CHECK(es1.strandIdx1 == es4.strandIdx1);
+    CHECK(es1.strandIdx2 == es4.strandIdx2);
+    CHECK(es1.beadIdx1 == es4.beadIdx1);
+    CHECK(es1.beadIdx2 == es4.beadIdx2);
+    CHECK(es1.alpha1 == es4.alpha1);
+    CHECK(es1.alpha2 == es4.alpha2);
+    CHECK(es1.x == es4.x);
+    CHECK(es1.y == es4.y);
+    CHECK(es1.z == es4.z);
+    CHECK(es1.position1 == es4.position1);
+    CHECK(es1.position2 == es4.position2);
+#endif
+  }
+
+  SECTION(
+    "All 3 EntanglementFilteringModes (NONE, OMIT_INACTIVE, PRUNE_UPFRONT)")
+  {
+    pu::MCUniverseGenerator gen(16.0, 16.0, 16.0);
+    gen.configNrOfMCSteps(0);
+    gen.setSeed(3033);
+    gen.addStrands(300, 30);
+    gen.addCrosslinkers(150, 4);
+    gen.linkStrandsToConversion(0.85);
+    gen.addSolventChains(20, 20);
+
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+      gen.getCrosslinkerUniverse();
+    const std::vector<bool> strandIsIgnored = pt::peelTopologicalLeaves(cu);
+
+    const size_t targetNr = 400;
+    const double upperCutoff = 2.6;
+    const pt::StrandPairEntanglements esPrune =
+      gen.sampleEntanglements(targetNr,
+                              upperCutoff,
+                              0.0,
+                              0,
+                              3.0,
+                              "filt_modes",
+                              pt::EntanglementFilteringMode::PRUNE_UPFRONT);
+    const pt::StrandPairEntanglements esOmit =
+      gen.sampleEntanglements(targetNr,
+                              upperCutoff,
+                              0.0,
+                              0,
+                              3.0,
+                              "filt_modes",
+                              pt::EntanglementFilteringMode::OMIT_INACTIVE);
+    const pt::StrandPairEntanglements esNone =
+      gen.sampleEntanglements(targetNr,
+                              upperCutoff,
+                              0.0,
+                              0,
+                              3.0,
+                              "filt_modes",
+                              pt::EntanglementFilteringMode::NONE);
+
+    const auto countIgnoredEndpoints =
+      [&strandIsIgnored](const pt::StrandPairEntanglements& es) {
+        size_t ignored = 0;
+        for (size_t e = 0; e < es.size(); ++e) {
+          if (strandIsIgnored[es.strandIdx1[e]]) {
+            ignored += 1;
+          }
+          if (strandIsIgnored[es.strandIdx2[e]]) {
+            ignored += 1;
+          }
+        }
+        return ignored;
+      };
+
+    CHECK(esPrune.size() == targetNr);
+    CHECK(countIgnoredEndpoints(esPrune) == 0);
+    verifyEntanglementInvariants(
+      gen.getBox(), cu, esPrune, 0.0, upperCutoff, 3.0);
+
+    CHECK(esOmit.size() > 0);
+    CHECK(esOmit.size() < targetNr);
+    CHECK(countIgnoredEndpoints(esOmit) == 0);
+    verifyEntanglementInvariants(
+      gen.getBox(), cu, esOmit, 0.0, upperCutoff, 3.0);
+
+    CHECK(esNone.size() == targetNr);
+    CHECK(countIgnoredEndpoints(esNone) > 0);
+    verifyEntanglementInvariants(
+      gen.getBox(), cu, esNone, 0.0, upperCutoff, 3.0);
   }
 }

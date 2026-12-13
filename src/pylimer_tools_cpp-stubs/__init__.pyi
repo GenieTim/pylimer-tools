@@ -2532,7 +2532,7 @@ class MCUniverseGenerator:
               :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
               :param upper_cutoff: Upper pair sampling cutoff.
               :param lower_cutoff: Lower pair sampling cutoff (default: 0.0).
-              :param minimum_nr_of_entanglements: Minimum entanglements required if possible (default: 0).
+              :param minimum_nr_of_entanglements: Minimum entanglements required; raises if fewer are found (default: 0).
               :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
               :param seed: PRNG seed string (empty uses generator seed).
               :param filter_dangling_and_soluble: Omit entanglements on inactive strands (default: True).
@@ -2669,7 +2669,7 @@ class MCUniverseGenerator:
                  :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
                  :param upper_cutoff: Upper cutoff distance between entangled beads.
                  :param lower_cutoff: Lower cutoff distance between entangled beads (default: 0.0).
-                 :param minimum_nr_of_entanglements: Minimum number of entanglements required (default: 0).
+                 :param minimum_nr_of_entanglements: Minimum number of entanglements required; raises if fewer are found (default: 0).
                  :param same_strand_cutoff: Minimum contour separation on the same strand (default: 3.0).
                  :param seed: Optional random seed (uses generator RNG if empty).
                  :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
@@ -2789,10 +2789,11 @@ class MEHPLinearSolverConfig:
     
     When selecting ``solver=SLESolver.METAL_CG`` on Apple Silicon, GPU acceleration is beneficial for large 3D polymer networks (N_links >= 15,000-30,000) at moderate tolerances (``residual_reduction >= 1e-6``), offering ~1.4x-3.3x speedup over CPU ``CONJUGATE_GRADIENT`` via float32 3D-block Jacobi-preconditioned CG. For smaller networks or tighter tolerances (``< 1e-6``), prefer CPU ``CONJUGATE_GRADIENT`` (or ``ACCELERATE_LDLT`` on small/medium networks); ``METAL_CG`` automatically polishes in CPU float64 when the float32 residual floor is insufficient.
     """
+    non_convergence_behaviour: NonConvergenceBehaviour
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
     solver: SLESolver
-    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-09, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000) -> None:
+    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-09, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
         ...
     @property
     def auto_amg_min_nr_of_links(self) -> int:
@@ -2891,7 +2892,7 @@ class MEHPNetwork:
                 :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
                 :param upper_sampling_cutoff: Upper distance cutoff for pair sampling.
                 :param lower_sampling_cutoff: Lower distance cutoff for pair sampling.
-                :param min_nr_of_entanglements: Minimum entanglements required if possible.
+                :param min_nr_of_entanglements: Minimum entanglements required; raises if fewer are found.
                 :param same_strand_cutoff: Minimum chemical distance for same-strand pairs.
                 :param seed: PRNG seed string (empty for random seed).
                 :param crosslinker_type: Atom type identifying crosslinker beads.
@@ -3275,7 +3276,7 @@ class MEHPSimulator:
         """
         Configure minimum-image PBC evaluation (assume_box_large_enough).
         """
-    def config_assume_network_is_complete(self, assume: bool = False) -> None:
+    def config_assume_network_is_complete(self, assume: bool = True) -> None:
         """
         Configure whether the network represents the complete polymer system.
         """
@@ -3668,9 +3669,10 @@ class MEHPSlipLinkSolverConfig:
     do_inner_iterations: bool
     link_swapping_mode: LinkSwappingMode
     method: SlipLinkRelaxationMethod
+    non_convergence_behaviour: NonConvergenceBehaviour
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, method: SlipLinkRelaxationMethod = ...) -> None:
+    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, method: SlipLinkRelaxationMethod = ..., non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
         ...
     @property
     def inactive_removal_cutoff(self) -> float:
@@ -4132,7 +4134,7 @@ class NoMaxDistanceProvider(MaxDistanceProvider):
         """
 class NonConvergenceBehaviour(enum.Enum):
     """
-    What the NonlinearOptimizationSolver does if it stops without reaching mechanical equilibrium.
+    What an MEHPSolver does if it stops without reaching mechanical equilibrium.
     """
     RETURN: typing.ClassVar[NonConvergenceBehaviour]  # value = <NonConvergenceBehaviour.RETURN: 1>
     THROW: typing.ClassVar[NonConvergenceBehaviour]  # value = <NonConvergenceBehaviour.THROW: 0>
@@ -6302,7 +6304,7 @@ def randomly_sample_entanglements(universe: Universe, nr_of_samples: typing.Supp
         :param nr_of_samples: The number of pairs of atoms to randomly sample.
         :param upper_cutoff: The maximum distance between atoms for a pair to be considered a potential entanglement.
         :param lower_cutoff: The minimum distance between atoms for a pair to be considered a potential entanglement.
-        :param minimum_nr_of_samples: The minimum number of entanglements to be found.
+        :param minimum_nr_of_samples: The minimum number of entanglements to be found; raises if fewer are found.
         :param same_strand_cutoff: The minimum shortest path distance on the graph between atoms for an entanglement.
         :param seed: A seed for the random number generator.
         :param crosslinker_type: Atom type ID representing crosslinkers.
@@ -6328,7 +6330,7 @@ def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: Cros
         :param nr_of_samples: The number of entanglement pairs to randomly sample.
         :param upper_cutoff: The maximum distance between two beads to be considered an entanglement.
         :param lower_cutoff: The minimum distance between two beads to be considered an entanglement.
-        :param minimum_nr_of_samples: The minimum number of entanglements to be found.
+        :param minimum_nr_of_samples: The minimum number of entanglements to be found; raises if fewer are found.
         :param same_strand_cutoff: The minimum contour separation (in beads) between two beads on the same strand.
         :param seed: A seed for the random number generator.
         :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).

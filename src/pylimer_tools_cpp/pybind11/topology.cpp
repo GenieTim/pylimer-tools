@@ -170,7 +170,7 @@ init_pylimer_bound_topo(py::module_& m)
     :param nr_of_samples: The number of entanglement pairs to randomly sample.
     :param upper_cutoff: The maximum distance between two beads to be considered an entanglement.
     :param lower_cutoff: The minimum distance between two beads to be considered an entanglement.
-    :param minimum_nr_of_samples: The minimum number of entanglements to be found.
+    :param minimum_nr_of_samples: The minimum number of entanglements to be found; raises if fewer are found.
     :param same_strand_cutoff: The minimum contour separation (in beads) between two beads on the same strand.
     :param seed: A seed for the random number generator.
     :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
@@ -244,7 +244,7 @@ init_pylimer_bound_topo(py::module_& m)
     :param nr_of_samples: The number of pairs of atoms to randomly sample.
     :param upper_cutoff: The maximum distance between atoms for a pair to be considered a potential entanglement.
     :param lower_cutoff: The minimum distance between atoms for a pair to be considered a potential entanglement.
-    :param minimum_nr_of_samples: The minimum number of entanglements to be found.
+    :param minimum_nr_of_samples: The minimum number of entanglements to be found; raises if fewer are found.
     :param same_strand_cutoff: The minimum shortest path distance on the graph between atoms for an entanglement.
     :param seed: A seed for the random number generator.
     :param crosslinker_type: Atom type ID representing crosslinkers.

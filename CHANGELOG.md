@@ -2,6 +2,32 @@
 
 ## [main]
 
+### Soluble Fraction of Entangled Molecules
+- **Correctness** (changes results):
+  - With `config_assume_network_is_complete(True)`, molecules held only by entanglements (entanglement links, entanglement springs or slip-links) counted as part of the network, such that the soluble weight fraction was too low and the dangling weight fraction too high. They now count as soluble, as with the default setting.
+  - Atoms of removed primary loops (`remove_primary_loops`) dropped out of the total with `config_assume_network_is_complete(True)`, raising the soluble weight fraction. They now remain dangling (or soluble) material of their cross-linker, as with the default setting.
+  - Breaking too long strands (`spring_breaking_length`, `break_too_long_strands`) did not update the chemical clusters: parts of the network falling apart were not counted as soluble. With `config_assume_network_is_complete(True)`, the atoms of broken strands dropped out of the total instead. Half of a broken strand now stays attached to either of its ends.
+
+### `config_assume_network_is_complete` Default
+- **Breaking Changes**:
+  - `config_assume_network_is_complete()` now enables the setting when called without an argument (`assume` defaults to `True`, previously `False`), like `config_assume_box_large_enough()`. The setting itself is still `False` until configured.
+
+### Weight Fractions of Generated Networks
+- **Correctness** (changes results):
+  - Fix wrong soluble, dangling and active weight fractions after simplifying a network from `MCUniverseGenerator.get_mehp_simulator` or `get_mehp_network`. The atom count was inferred from the remaining strands instead of the generated system, giving e.g. $W_{dang} = 0$ after `INACTIVE_THEN_X2F`. These networks now report the same weight fractions as `MEHPSimulator(generator.get_universe())`, without needing `config_assume_network_is_complete(False)`. With `EntanglementMode.SPRING`, results may also differ before simplification: chains held only by entanglements now count as soluble.
+
+### Errors Instead of Silent Failures, Faster Partner Search and CG
+- **Breaking Changes**:
+  - `LinearSystemMEHPSolver` and `SlipLinkRelaxationSolver` raise a `RuntimeError` if they stop before converging. Set `non_convergence_behaviour = NonConvergenceBehaviour.RETURN` in their configuration to get the previous behaviour.
+  - Entanglement sampling raises a `RuntimeError` if fewer than the requested minimum (`min_nr_of_entanglements` and its variants) can be placed.
+  - `MCUniverseGenerator` draws partners in a different way: the distribution is unchanged, but the same seed yields different networks.
+  - Strand conformations and on-demand entanglement sampling use a different random number generator: the same seed yields different bead coordinates and entanglements.
+  - On-demand entanglement sampling continues until the requested number of entanglements is reached or no pairs are left. Before, it could stop earlier if the minimum was met.
+  - `SlipLinkRelaxationSolver` counts a force residual at round-off level (1e-12 of the spring tensions) as converged, such that rerunning an equilibrated network does not fail.
+- **Performance**:
+  - With a maximum distance configured (e.g. `use_zscore_max_distance`), the partner search of `MCUniverseGenerator` samples a neighbour list cell first and accepts or rejects a site in it, instead of evaluating every crosslink in range. Linking 1e5 strands of equal length took under 0.2 s instead of 2 s (N=100) or 6 s (N=1000). The gain is smaller for mixed strand lengths, and nearly gone if a few strands are much longer than all others.
+  - Jacobi-CG solves x, y and z with one shared matrix product, on up to four threads: about twice as fast on networks of 7e4 to 1e5 links, with no clear difference at 1e4 links.
+
 ### Random Walk, Cross-Linker Sampling & Solver Tolerance Fixes
 - **Correctness** (changes generated structures and results, also for the same seed):
   - Random walks drew the polar angle instead of its cosine uniformly, so bonds were stretched along z (z had half of $\langle b^2 \rangle$, x and y a quarter each). Direction-dependent results of generated networks (e.g. entangled $G$ per direction) were affected.

@@ -212,7 +212,7 @@ public:
    * @brief Configure whether the network represents the complete polymer
    * system (`assumeComplete`) when inferring total atom counts.
    */
-  void configAssumeNetworkIsComplete(bool assume = false);
+  void configAssumeNetworkIsComplete(bool assume = true);
 
   /**
    * @brief Toggle 2D mode; when enabled, zeroes z-coordinates and

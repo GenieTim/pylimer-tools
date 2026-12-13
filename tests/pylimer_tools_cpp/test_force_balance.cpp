@@ -938,6 +938,7 @@ TEST_CASE("MEHPSimulator slip-link balance runs",
     CHECK(forceBalancer.getVolume() == Catch::Approx(universe.getVolume()));
     pcm::MEHPSlipLinkSolverConfig step5Config;
     step5Config.maxNrOfSteps = 5;
+    step5Config.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     forceBalancer.run(step5Config);
     CHECK(forceBalancer.getNrOfNodes() != universe.getNrOfAtoms());
     CHECK(forceBalancer.getNrOfIterations() <= 5);
@@ -1302,6 +1303,7 @@ TEST_CASE("MEHP Force Balance can run with swapping slip-links",
     forceBalancer.configAssumeBoxLargeEnough(assumeBoxLargeEnough);
     pcm::MEHPSlipLinkSolverConfig cfg;
     cfg.maxNrOfSteps = 100;
+    cfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     cfg.xtol = xtol;
     cfg.simplificationMode =
       pcm::StructureSimplificationMode::INACTIVE_THEN_X2F;
@@ -1370,6 +1372,7 @@ TEST_CASE("MEHP Force Balance can randomly add and remove slip-links",
     }
     pcm::MEHPSlipLinkSolverConfig slConfig;
     slConfig.maxNrOfSteps = maxNrOfStepsFirst;
+    slConfig.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     forceBalancer.run(slConfig);
     net = forceBalancer.getNetwork();
     displacements = forceBalancer.getCurrentDisplacements();
@@ -2988,6 +2991,7 @@ TEST_CASE("Force Balance can be run without slipping",
   Eigen::VectorXd springPartitions = forceBalancer.getSpringPartitions();
   pcm::MEHPSlipLinkSolverConfig cfg;
   cfg.maxNrOfSteps = 500;
+  cfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
   cfg.xtol = 1e-9;
   cfg.simplificationMode = pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
   cfg.inactiveRemovalCutoff = 0.01;

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <deque>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,6 +22,18 @@ namespace {
   // slip-links are sliding. Larger values save PCG iterations, but let the
   // iteration settle further from the equilibrium found by exact solves.
   constexpr double kSlidingLinearResidualReduction = 1e-3;
+
+  /**
+   * @brief The contour length of the strand a spring belongs to, or of the
+   * spring itself if it belongs to none
+   */
+  [[nodiscard]] double strandContourLengthOfSpring(const MEHPNetwork& net,
+                                                   const Eigen::Index springIdx)
+  {
+    const long int strandIdx = net.strandIndexOfSpring[springIdx];
+    return strandIdx >= 0 ? net.strandContourLength[strandIdx]
+                          : net.springContourLength[springIdx];
+  }
 
   void zeroZComponentsIf2D(Eigen::VectorXd& vec,
                            const size_t nrOfLinks,
@@ -147,10 +160,7 @@ namespace {
         (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
          net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
            1);
-      const double strandN =
-        (strandIdxInt >= 0)
-          ? net.strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-          : net.springContourLength[sE];
+      const double strandN = strandContourLengthOfSpring(net, sE);
       const double invContour =
         MEHPNetwork::computeClampedInverseSpringContourLength(
           isPartial,
@@ -273,10 +283,7 @@ namespace {
         (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
          net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
            1);
-      const double strandN =
-        (strandIdxInt >= 0)
-          ? net.strandContourLength[static_cast<Eigen::Index>(strandIdxInt)]
-          : net.springContourLength[sE];
+      const double strandN = strandContourLengthOfSpring(net, sE);
       const double invContour =
         MEHPNetwork::computeClampedInverseSpringContourLength(
           isPartial,
@@ -291,6 +298,30 @@ namespace {
     }
 
     return forcesScratch.norm();
+  }
+
+  /**
+   * @brief The force residual which is indistinguishable from zero, given the
+   * tensions of the springs.
+   */
+  [[nodiscard]] double computeRoundOffResidual(const MEHPNetwork& net,
+                                               const Eigen::VectorXd& u,
+                                               const double kappa,
+                                               const bool is2D)
+  {
+    constexpr double relativeRoundOff = 1e-12;
+    const Eigen::VectorXd vectors = net.evaluateSpringVectors(u, is2D);
+    double squaredTensions = 0.0;
+    for (size_t springIdx = 0; springIdx < net.nrOfSprings; ++springIdx) {
+      const Eigen::Index sIdx = static_cast<Eigen::Index>(springIdx);
+      // the full strand, to not overestimate the tension of short partitions
+      const double contourLength = strandContourLengthOfSpring(net, sIdx);
+      if (contourLength > 0.0) {
+        squaredTensions += vectors.segment<3>(3 * sIdx).squaredNorm() /
+                           (contourLength * contourLength);
+      }
+    }
+    return relativeRoundOff * kappa * std::sqrt(squaredTensions);
   }
 
   /**
@@ -552,6 +583,12 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
                                ? this->config.initialResidualToUse
                                : actualInitialResidual;
   double currentResidual = actualInitialResidual;
+  // Forces cannot be balanced better than round-off allows. Without this floor,
+  // a relative `xtol` is unreachable when starting from an equilibrium.
+  const double roundOffResidual = computeRoundOffResidual(net, u, kappa, is2D);
+  const auto targetResidual = [&]() {
+    return std::max(this->config.xtol * referenceResidual, roundOffResidual);
+  };
 
   size_t iterationsDone = 0;
   bool wasInterrupted = false;
@@ -791,7 +828,7 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
       iterationsDone += 1;
 
       const bool convergedBeforeSimplification =
-        (currentResidual <= this->config.xtol * referenceResidual);
+        (currentResidual <= targetResidual());
       if (hasSimplification &&
           ((iterationsDone % kDefaultSimplificationFrequency) == 0 ||
            convergedBeforeSimplification)) {
@@ -831,7 +868,7 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
         wasInterrupted = true;
         break;
       }
-    } while (currentResidual > this->config.xtol * referenceResidual &&
+    } while (currentResidual > targetResidual() &&
              static_cast<long int>(iterationsDone) <
                this->config.maxNrOfSteps &&
              net.nrOfSprings > 0);
@@ -855,11 +892,20 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
     if (callbacks.cleanupInterrupt) {
       callbacks.cleanupInterrupt();
     }
-  } else if (net.nrOfSprings == 0 ||
-             currentResidual <= this->config.xtol * referenceResidual) {
+  } else if (net.nrOfSprings == 0 || currentResidual <= targetResidual()) {
     result.exitReason = ExitReason::X_TOLERANCE;
   } else {
     result.exitReason = ExitReason::MAX_STEPS;
+    if (this->config.nonConvergenceBehaviour ==
+        NonConvergenceBehaviour::THROW) {
+      std::ostringstream message;
+      message << "Slip-link relaxation did not converge: force residual "
+              << currentResidual << " exceeds " << targetResidual() << " after "
+              << iterationsDone
+              << " steps. Increase maxNrOfSteps or xtol, or set "
+                 "nonConvergenceBehaviour to RETURN.";
+      throw std::runtime_error(message.str());
+    }
   }
 
   return result;

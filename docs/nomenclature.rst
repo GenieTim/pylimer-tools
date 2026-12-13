@@ -142,7 +142,7 @@ Parameter Conventions
 ---------------------
 
 **Default Values**
-    Configuration methods that expose a default argument (such as ``config_assume_network_is_complete()`` or ``DPDSimulator.config_*()``) apply that default when called with no arguments. Note that ``config_assume_box_large_enough()`` defaults its ``assume`` argument to ``True`` even though constructors default ``assume_box_large_enough`` to ``False``.
+    Configuration methods that expose a default argument (such as ``config_assume_network_is_complete()`` or ``DPDSimulator.config_*()``) apply that default when called with no arguments. Note that ``config_assume_box_large_enough()`` and ``config_assume_network_is_complete()`` default their ``assume`` argument to ``True`` even though the corresponding settings are ``False`` until configured.
 
 **Index Conventions**
     - Atom indices: Based on LAMMPS atom IDs (typically 1-based, but can be arbitrary integers, not necessarily contiguous)

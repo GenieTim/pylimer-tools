@@ -2,8 +2,11 @@
 
 #include "../entities/Box.h"
 #include "../sim/MCSimulator.h"
+#include "FastRng.h"
 #include <Eigen/Dense>
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <random>
 #include <string>
@@ -13,63 +16,114 @@
 
 namespace pylimer_tools {
 namespace utils {
+  namespace detail {
+    template<typename Rng>
+      requires std::uniform_random_bit_generator<Rng>
+    inline void sampleRandomSphereStep(Rng& rng,
+                                       FastNormalSampler& normalSampler,
+                                       const double beadDistance,
+                                       const bool hasStepSizeVariance,
+                                       const double stepStd,
+                                       double& dx,
+                                       double& dy,
+                                       double& dz)
+    {
+      double u1 = 0.0;
+      double u2 = 0.0;
+      double s = 0.0;
+      do {
+        u1 = uniformMinusOneToOne(rng);
+        u2 = uniformMinusOneToOne(rng);
+        s = u1 * u1 + u2 * u2;
+      } while (s >= 1.0);
+
+      const double stepSize =
+        hasStepSizeVariance ? normalSampler.sample(rng, beadDistance, stepStd)
+                            : beadDistance;
+      const double factor = 2.0 * stepSize * std::sqrt(1.0 - s);
+      dx = u1 * factor;
+      dy = u2 * factor;
+      dz = stepSize * (1.0 - 2.0 * s);
+    }
+  }
+
+  /**
+   * @brief Do a random walk of certain length in-place into a flat buffer.
+   *
+   * @tparam Rng Uniform random bit generator type.
+   * @param out Output buffer of size 3 * chainLen.
+   * @param chainLen Number of beads to generate.
+   * @param beadDistance Mean step length between consecutive beads.
+   * @param meanSquaredBeadDistance Mean squared step length between beads.
+   * @param rng Random number generator.
+   */
+  template<typename Rng>
+    requires std::uniform_random_bit_generator<Rng>
+  inline void doRandomWalkChainInto(double* const out,
+                                    const int chainLen,
+                                    const double beadDistance,
+                                    const double meanSquaredBeadDistance,
+                                    Rng& rng)
+  {
+    if (chainLen <= 0) {
+      return;
+    }
+
+    const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
+    const bool hasStepSizeVariance = variance > 1e-15;
+    const double stepStd = hasStepSizeVariance ? std::sqrt(variance) : 0.0;
+    FastNormalSampler normalSampler;
+
+    double posX = 0.0;
+    double posY = 0.0;
+    double posZ = 0.0;
+
+    for (int i = 0; i < chainLen; ++i) {
+      double dx = 0.0;
+      double dy = 0.0;
+      double dz = 0.0;
+      detail::sampleRandomSphereStep(rng,
+                                     normalSampler,
+                                     beadDistance,
+                                     hasStepSizeVariance,
+                                     stepStd,
+                                     dx,
+                                     dy,
+                                     dz);
+      posX += dx;
+      posY += dy;
+      posZ += dz;
+      assert(std::isfinite(posX) && std::isfinite(posY) && std::isfinite(posZ));
+
+      const int base = 3 * i;
+      out[base + 0] = posX;
+      out[base + 1] = posY;
+      out[base + 2] = posZ;
+    }
+  }
+
   /**
    * @brief Do a random walk of certain length from a certain starting point
    *
-   * @param from the atom to start the random walk from
-   * @param chainLen the number of atoms to add in between from and to
+   * @param chainLen the number of atoms to generate
    * @param beadDistance
    * @param meanSquaredBeadDistance
    * @param rng
    */
+  template<typename Rng>
+    requires std::uniform_random_bit_generator<Rng>
   inline Eigen::VectorXd doRandomWalkChain(const int chainLen,
                                            const double beadDistance,
                                            const double meanSquaredBeadDistance,
-                                           std::mt19937& rng)
+                                           Rng& rng)
   {
-    // bond directions uniform on the sphere: the azimuth and the *cosine* of
-    // the polar angle are uniformly distributed
-    std::uniform_real_distribution<double> azimuthDistribution(0, 2 * M_PI);
-    std::uniform_real_distribution<double> cosPolarDistribution(-1., 1.);
-    const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
-    const bool hasStepSizeVariance = variance > 1e-15;
-    std::normal_distribution<double> stepSizeDistribution =
-      std::normal_distribution<double>(
-        beadDistance, hasStepSizeVariance ? std::sqrt(variance) : 1.0);
-
-    Eigen::VectorXd coordinates(3 * chainLen);
-    auto coordsMat = coordinates.reshaped(3, chainLen);
-
-    Eigen::Vector3d lastPosition = Eigen::Vector3d::Zero();
-
-    double stepSize = beadDistance;
-
-    for (int i = 0; i < chainLen; ++i) {
-      const double cosAlpha = cosPolarDistribution(rng);
-      const double sinAlpha = std::sqrt(1. - cosAlpha * cosAlpha);
-      const double beta = azimuthDistribution(rng);
-
-      // TODO: adjust step size according to mean squared bead distance
-      if (hasStepSizeVariance) {
-        stepSize = stepSizeDistribution(rng);
-      }
-
-      // coordinate system conversion: confirmation e.g. in
-      // https://math.stackexchange.com/a/1385150/738831 or
-      // https://en.wikipedia.org/wiki/Spherical_coordinate_system
-      const Eigen::Vector3d displacement(stepSize * std::cos(beta) * sinAlpha,
-                                         stepSize * std::sin(beta) * sinAlpha,
-                                         stepSize * cosAlpha);
-      coordsMat.col(i) = lastPosition + displacement;
-
-#ifndef NDEBUG
-      assert(APPROX_EQUAL(displacement.norm(), std::abs(stepSize), 1e-10));
-#endif
-
-      lastPosition = coordsMat.col(i);
-      assert(!lastPosition.hasNaN());
+    if (chainLen <= 0) {
+      return Eigen::VectorXd(0);
     }
 
+    Eigen::VectorXd coordinates(3 * chainLen);
+    doRandomWalkChainInto(
+      coordinates.data(), chainLen, beadDistance, meanSquaredBeadDistance, rng);
     return coordinates;
   }
 
@@ -94,6 +148,109 @@ namespace utils {
   }
 
   /**
+   * @brief Do a Brownian-bridge random walk between two endpoints in-place.
+   *
+   * @tparam Rng Uniform random bit generator type.
+   * @param out Output buffer of size 3 * (includeEnds ? chainLen + 2 :
+   * chainLen).
+   * @param box Simulation box for PBC.
+   * @param from Starting endpoint position.
+   * @param to Target endpoint position.
+   * @param chainLen Number of interior beads between from and to.
+   * @param beadDistance Mean step length between consecutive beads.
+   * @param meanSquaredBeadDistance Mean squared step length between beads.
+   * @param rng Random number generator.
+   * @param includeEnds Whether to write endpoints into out.
+   */
+  template<typename Rng>
+    requires std::uniform_random_bit_generator<Rng>
+  inline void doRandomWalkChainFromToInto(
+    double* const out,
+    const pylimer_tools::entities::Box& box,
+    const Eigen::Vector3d& from,
+    const Eigen::Vector3d& to,
+    const int chainLen,
+    const double beadDistance,
+    const double meanSquaredBeadDistance,
+    Rng& rng,
+    const bool includeEnds = false)
+  {
+    Eigen::Vector3d dist = to - from;
+    box.handlePBC(dist);
+
+    if (chainLen <= 0) {
+      if (includeEnds) {
+        out[0] = from.x();
+        out[1] = from.y();
+        out[2] = from.z();
+        out[3] = from.x() + dist.x();
+        out[4] = from.y() + dist.y();
+        out[5] = from.z() + dist.z();
+      }
+      return;
+    }
+
+    const int nBonds = chainLen + 1;
+    const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
+    const bool hasStepSizeVariance = variance > 1e-15;
+    const double stepStd = hasStepSizeVariance ? std::sqrt(variance) : 0.0;
+    FastNormalSampler normalSampler;
+
+    double sumX = 0.0;
+    double sumY = 0.0;
+    double sumZ = 0.0;
+
+    // Sweep 1: sample nBonds steps and record partial sums for interior beads
+    for (int k = 1; k <= nBonds; ++k) {
+      double dx = 0.0;
+      double dy = 0.0;
+      double dz = 0.0;
+      detail::sampleRandomSphereStep(rng,
+                                     normalSampler,
+                                     beadDistance,
+                                     hasStepSizeVariance,
+                                     stepStd,
+                                     dx,
+                                     dy,
+                                     dz);
+      sumX += dx;
+      sumY += dy;
+      sumZ += dz;
+
+      if (k <= chainLen) {
+        const int base = 3 * (includeEnds ? k : k - 1);
+        out[base + 0] = sumX;
+        out[base + 1] = sumY;
+        out[base + 2] = sumZ;
+      }
+    }
+
+    // Sweep 2: apply Brownian bridge linear drift and shift by from
+    const double invNBonds = 1.0 / static_cast<double>(nBonds);
+    const double driftX = (dist.x() - sumX) * invNBonds;
+    const double driftY = (dist.y() - sumY) * invNBonds;
+    const double driftZ = (dist.z() - sumZ) * invNBonds;
+
+    if (includeEnds) {
+      out[0] = from.x();
+      out[1] = from.y();
+      out[2] = from.z();
+      const int endBase = 3 * (chainLen + 1);
+      out[endBase + 0] = from.x() + dist.x();
+      out[endBase + 1] = from.y() + dist.y();
+      out[endBase + 2] = from.z() + dist.z();
+    }
+
+    for (int k = 1; k <= chainLen; ++k) {
+      const int base = 3 * (includeEnds ? k : k - 1);
+      const double kd = static_cast<double>(k);
+      out[base + 0] += from.x() + kd * driftX;
+      out[base + 1] += from.y() + kd * driftY;
+      out[base + 2] += from.z() + kd * driftZ;
+    }
+  }
+
+  /**
    * @brief Do a random walk of certain length to add a chain from one to
    * another atom
    *
@@ -106,6 +263,8 @@ namespace utils {
    * @param rng the random number generator
    * @param includeEnds whether to include the first and the last positions
    */
+  template<typename Rng>
+    requires std::uniform_random_bit_generator<Rng>
   inline Eigen::VectorXd doRandomWalkChainFromTo(
     const pylimer_tools::entities::Box& box,
     const Eigen::Vector3d& from,
@@ -113,38 +272,21 @@ namespace utils {
     const int chainLen,
     const double beadDistance,
     const double meanSquaredBeadDistance,
-    std::mt19937& rng,
+    Rng& rng,
     const bool includeEnds = false)
   {
-    Eigen::Vector3d dist = to - from;
-    box.handlePBC(dist);
-
-    // include the first and the last positions
-    Eigen::VectorXd coordinates = doRandomWalkChain(
-      chainLen + 2, beadDistance, meanSquaredBeadDistance, rng);
-    auto coordsMat = coordinates.reshaped(3, chainLen + 2);
-    // the walk's first position is already one step away from its origin:
-    // shift it onto `from`, so that the chain has exactly chainLen + 1 bonds
-    const Eigen::Vector3d walkStart = coordsMat.col(0);
-    coordsMat.colwise() += from - walkStart;
-
-    assert(coordinates.size() == 3 * (chainLen + 2));
-
-    // at this point, it was a "normal" random walk,
-    // but now, we need to close the Brownian bridge
-    // note that the bond size gets a bit destroyed
-    // inspiration:
-    // https://medium.com/@christopher.tabori/bridging-the-gap-an-introduction-to-brownian-bridge-simulations-10655b0baf02
-    const Eigen::Vector3d bridgeShift =
-      (from + dist) - coordsMat.col(chainLen + 1);
-    coordsMat.noalias() +=
-      bridgeShift * Eigen::RowVectorXd::LinSpaced(chainLen + 2, 0.0, 1.0);
-
-    if (includeEnds) {
-      return coordinates;
-    }
-    // omit first and last positions
-    return coordinates.segment(3, coordinates.size() - 6);
+    const int nOutBeads = std::max(chainLen, 0) + (includeEnds ? 2 : 0);
+    Eigen::VectorXd coordinates(3 * nOutBeads);
+    doRandomWalkChainFromToInto(coordinates.data(),
+                                box,
+                                from,
+                                to,
+                                chainLen,
+                                beadDistance,
+                                meanSquaredBeadDistance,
+                                rng,
+                                includeEnds);
+    return coordinates;
   }
 
   inline Eigen::VectorXd doRandomWalkChainFromTo(
@@ -182,6 +324,8 @@ namespace utils {
    * @param rng the random number generator
    * @param numIterations
    */
+  template<typename Rng>
+    requires std::uniform_random_bit_generator<Rng>
   inline Eigen::VectorXd doRandomWalkChainFromToMC(
     const pylimer_tools::entities::Box& box,
     const Eigen::Vector3d& from,
@@ -189,31 +333,37 @@ namespace utils {
     const int chainLen,
     const double beadDistance,
     const double meanSquaredBeadDistance,
-    std::mt19937& rng,
+    Rng& rng,
     const int numIterations)
   {
+    if (chainLen <= 0) {
+      return Eigen::VectorXd(0);
+    }
+
     // first, do a random walk already for initial guesses
-    Eigen::VectorXd coordinates =
-      doRandomWalkChainFromTo(box,
-                              from,
-                              to,
-                              chainLen,
-                              beadDistance,
-                              meanSquaredBeadDistance,
-                              rng,
-                              true);
+    Eigen::VectorXd coordinates(3 * (chainLen + 2));
+    doRandomWalkChainFromToInto(coordinates.data(),
+                                box,
+                                from,
+                                to,
+                                chainLen,
+                                beadDistance,
+                                meanSquaredBeadDistance,
+                                rng,
+                                true);
 
     // then, do some MC steps to equilibrate the bond lengths
     pylimer_tools::sim::equilibrateChainWithMC(
-      coordinates,
+      coordinates.data(),
+      static_cast<size_t>(chainLen + 2),
       meanSquaredBeadDistance,
       rng,
       true,
       true,
-      static_cast<size_t>(numIterations));
+      static_cast<size_t>(std::max(0, numIterations)));
 
     // omit first and last positions
-    return coordinates.segment(3, coordinates.size() - 6);
+    return coordinates.segment(3, 3 * chainLen);
   }
 
   inline Eigen::VectorXd doRandomWalkChainFromToMC(

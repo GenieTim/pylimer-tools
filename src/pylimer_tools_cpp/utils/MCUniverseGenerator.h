@@ -859,6 +859,12 @@ private:
   long int nrOfAvailableCrosslinkSites = 0;
   std::vector<int> remainingCrossLinkerFunctionality;
   pylimer_tools::entities::EigenNeighbourList xlinkNeighbourList;
+  // Free crosslink sites per neighbour list bucket, for partner sampling.
+  // Empty if outdated, i.e., after any change of the crosslinks other than
+  // changeFreeSites().
+  std::vector<long int> freeSitesPerBucket;
+  std::vector<std::pair<size_t, double>> nearbyBuckets;
+  std::vector<double> cumulativeBucketWeights;
   pylimer_tools::entities::Box box;
 
   /**
@@ -953,6 +959,30 @@ private:
   long int findAppropriateLink(size_t from,
                                const double desiredR02,
                                const double maxDistance);
+
+  /**
+   * @brief Sample a partner like findAppropriateLink() does, but without
+   * evaluating every crosslink within maxDistance: choose a neighbour list
+   * bucket, then a free site in it, and accept it with its weight relative to
+   * the bound used to choose the bucket.
+   *
+   * @return long int the partner, negative if none was accepted
+   */
+  long int samplePartnerFromBuckets(size_t from,
+                                    double normalisationFactorInExponential,
+                                    double maxDistance);
+
+  [[nodiscard]] Eigen::Vector3d getCrosslinkPosition(size_t crosslinkIdx) const;
+
+  /**
+   * @brief Sum the free sites of the crosslinks in each neighbour list bucket
+   */
+  [[nodiscard]] std::vector<long int> computeFreeSitesPerBucket() const;
+
+  /**
+   * @brief Change the nr of free sites of one crosslink, and the totals
+   */
+  void changeFreeSites(size_t crosslinkIdx, int delta);
 
   double evaluatePartnerProbability(
     size_t from,

@@ -614,6 +614,85 @@ namespace entities {
     return resultsIdx;
   }
 
+  size_t EigenNeighbourList::getBucketForCoordinates(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    return static_cast<size_t>(this->getBucketIndexForTriplet(
+      this->getBucketTripletForCoordinates(coordinates)));
+  }
+
+  std::span<const int> EigenNeighbourList::getBucketContents(
+    const size_t bucket) const
+  {
+    assert(bucket < this->totalNrOfBuckets);
+    return std::span<const int>(
+      this->flatBuckets.data() + this->bucketOffsets[bucket],
+      this->bucketOffsets[bucket + 1] - this->bucketOffsets[bucket]);
+  }
+
+  void EigenNeighbourList::getBucketsWithMinDistances(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+    const double maxDistance,
+    std::vector<std::pair<size_t, double>>& result) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying buckets.");
+    INVALIDARG_EXP_IFN(maxDistance > 0.0, "Expected a distance > 0.");
+    result.clear();
+
+    const BucketSpan stencil = this->computeBucketSpanForExtents(
+      coordinates, this->computeQueryHalfExtents(maxDistance));
+    const Eigen::Array3d frac = this->getWrappedFractional(coordinates);
+
+    // per axis: the bucket indices and their squared distance along the normal
+    // of the lattice planes
+    std::array<std::vector<std::pair<long int, double>>, 3> axes;
+    for (size_t d = 0; d < 3; ++d) {
+      const Eigen::Index dIdx = static_cast<Eigen::Index>(d);
+      const long int nB = this->nrOfBuckets[dIdx];
+      const double position = frac[dIdx] * static_cast<double>(nB);
+      axes[d].reserve(static_cast<size_t>(stencil.span[dIdx]));
+      for (long int k = 0; k < stencil.span[dIdx]; ++k) {
+        const long int idx =
+          stencil.fullAxis[d]
+            ? k
+            : this->normalizeBucketIndex(stencil.start[dIdx] + k,
+                                         static_cast<size_t>(nB));
+        // distance from `position` to [idx, idx + 1] on a circle of length nB
+        double offset = position - static_cast<double>(idx);
+        offset -= std::floor(offset / static_cast<double>(nB)) *
+                  static_cast<double>(nB);
+        const double gap =
+          offset <= 1.0
+            ? 0.0
+            : std::min(offset - 1.0, static_cast<double>(nB) - offset) *
+                this->bucketWidths[dIdx];
+        axes[d].emplace_back(idx, gap * gap);
+      }
+    }
+
+    const Eigen::Matrix3d cell = this->box.getReducedCellMatrix();
+    const bool isOrthogonal = cell.isDiagonal();
+    const double maxDistanceSq = maxDistance * maxDistance;
+    const long int nB0 = this->nrOfBuckets[0];
+    const long int nB0x1 = nB0 * this->nrOfBuckets[1];
+    for (const auto& [z, gapZ] : axes[2]) {
+      for (const auto& [y, gapY] : axes[1]) {
+        for (const auto& [x, gapX] : axes[0]) {
+          // the distance to each pair of lattice planes is a lower bound, their
+          // squares only add up if the planes are perpendicular
+          const double minDistanceSq =
+            isOrthogonal ? gapX + gapY + gapZ : std::max({ gapX, gapY, gapZ });
+          if (minDistanceSq < maxDistanceSq) {
+            result.emplace_back(static_cast<size_t>(x + y * nB0 + z * nB0x1),
+                                minDistanceSq);
+          }
+        }
+      }
+    }
+  }
+
   std::vector<std::vector<coordinate_idx_t>>
   EigenNeighbourList::getNeighbourBuckets() const
   {
@@ -779,13 +858,20 @@ namespace entities {
            ind[2] * this->nrOfBuckets[0] * this->nrOfBuckets[1];
   }
 
-  Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(
+  Eigen::Array3d EigenNeighbourList::getWrappedFractional(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
   {
     Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
                            (coordinates - this->box.getOrigin()))
                             .array();
     frac -= frac.floor();
+    return frac;
+  }
+
+  Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
+  {
+    const Eigen::Array3d frac = this->getWrappedFractional(coordinates);
     const Eigen::Array3li idx =
       (frac * this->nrOfBuckets.cast<double>()).floor().cast<long int>();
     return idx.cwiseMax(0).cwiseMin(this->nrOfBuckets - 1);
@@ -806,10 +892,7 @@ namespace entities {
     const Eigen::Vector3d& halfExtents) const
   {
     const Eigen::Array3d perpL = this->box.getReducedPerpendicularThicknesses();
-    Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
-                           (coordinates - this->box.getOrigin()))
-                            .array();
-    frac -= frac.floor();
+    const Eigen::Array3d frac = this->getWrappedFractional(coordinates);
     const Eigen::Array3d rel = frac * perpL;
 
     BucketSpan result;

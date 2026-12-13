@@ -763,7 +763,7 @@ init_pylimer_bound_generators(py::module_& m)
          :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
          :param upper_cutoff: Upper cutoff distance between entangled beads.
          :param lower_cutoff: Lower cutoff distance between entangled beads (default: 0.0).
-         :param minimum_nr_of_entanglements: Minimum number of entanglements required (default: 0).
+         :param minimum_nr_of_entanglements: Minimum number of entanglements required; raises if fewer are found (default: 0).
          :param same_strand_cutoff: Minimum contour separation on the same strand (default: 3.0).
          :param seed: Optional random seed (uses generator RNG if empty).
          :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
@@ -856,7 +856,7 @@ init_pylimer_bound_generators(py::module_& m)
       :param nr_of_entanglements_to_sample: Target number of entanglements to sample.
       :param upper_cutoff: Upper pair sampling cutoff.
       :param lower_cutoff: Lower pair sampling cutoff (default: 0.0).
-      :param minimum_nr_of_entanglements: Minimum entanglements required if possible (default: 0).
+      :param minimum_nr_of_entanglements: Minimum entanglements required; raises if fewer are found (default: 0).
       :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
       :param seed: PRNG seed string (empty uses generator seed).
       :param filter_dangling_and_soluble: Omit entanglements on inactive strands (default: True).
@@ -895,9 +895,16 @@ init_pylimer_bound_generators(py::module_& m)
       return MCUniverseGenerator(gen);
     });
 
-  m.def("do_random_walk",
-        py::overload_cast<int, double, double, std::string>(&doRandomWalkChain),
-        R"pbdoc(
+  m.def(
+    "do_random_walk",
+    [](const int chainLen,
+       const double beadDistance,
+       const double meanSquaredBeadDistance,
+       const std::string& seed) {
+      return doRandomWalkChain(
+        chainLen, beadDistance, meanSquaredBeadDistance, seed);
+    },
+    R"pbdoc(
             Do a random walk, return the coordinates of each point visited.
 
             :param chain_len: Length of the chain to generate.
@@ -906,10 +913,10 @@ init_pylimer_bound_generators(py::module_& m)
             :param seed: Random seed for reproducibility (default: empty string for random seed).
             :return: Coordinates of each point as a flat array (i.e., [x1, y1, z1, x2, y2, z2, ...]).
             )pbdoc",
-        py::arg("chain_len"),
-        py::arg("bead_distance") = 1.,
-        py::arg("mean_squared_bead_distance") = 1.,
-        py::arg("seed") = "");
+    py::arg("chain_len"),
+    py::arg("bead_distance") = 1.,
+    py::arg("mean_squared_bead_distance") = 1.,
+    py::arg("seed") = "");
   m.def(
     "do_random_walk_chain_from_to_mc",
     [](pe::Box& b,

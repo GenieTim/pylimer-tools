@@ -176,8 +176,8 @@ enum class SlipLinkRelaxationMethod
 };
 
 /**
- * @brief What the NonlinearOptimizationSolver does if it stops without
- * reaching mechanical equilibrium.
+ * @brief What an MEHPSolver does if it stops without reaching mechanical
+ * equilibrium.
  */
 enum class NonConvergenceBehaviour
 {

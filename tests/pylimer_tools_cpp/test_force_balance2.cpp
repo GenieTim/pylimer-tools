@@ -2555,6 +2555,7 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
 
   pcm::MEHPSlipLinkSolverConfig slCfg;
   slCfg.maxNrOfSteps = 5000;
+  slCfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
   slCfg.xtol = 1e-9 / std::max(forceBalance.getResidual(), 1.0);
   slCfg.initialResidualToUse = -1.;
   slCfg.simplificationMode =
@@ -4468,7 +4469,13 @@ TEST_CASE("MEHPForceBalance2 Adaptive Solver Fallback (CG to BiCGSTAB)",
     stalledCfg.residualReduction = 1e-12;
     stalledCfg.maxIterations = 25;
     stalledCfg.cgFallbackMaxIterations = 0;
+    // a separate simulator, since the failed run keeps its partial solution
+    pcm::MEHPSimulator fbThrowing(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    CHECK_THROWS_AS(fbThrowing.run(stalledCfg), std::runtime_error);
+    stalledCfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
     fbStalled.run(stalledCfg);
+    CHECK(fbStalled.getExitReason() == pcm::ExitReason::MAX_STEPS);
     CHECK(!fbStalled.getLastSolveResult().cgFallbackTriggered);
     CHECK(fbStalled.getLastSolveResult().effectiveSLESolver ==
           pcm::SLESolver::CONJUGATE_GRADIENT);

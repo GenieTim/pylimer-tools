@@ -22,6 +22,7 @@ from pylimer_tools_cpp import (
     LinkSwappingMode,
     MCUniverseGenerator,
     MEHPForceEvaluator,
+    NonConvergenceBehaviour,
     MEHPLinearSolverConfig,
     MEHPNetwork,
     MEHPNonlinearSolverConfig,
@@ -510,7 +511,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         sl_sliding_cfg = MEHPSlipLinkSolverConfig()
         sl_sliding_cfg.slip_mode = SlipMode.SLIDING
         sl_sliding_cfg.xtol = 1e-10
-        sl_sliding_cfg.max_nr_of_steps = 10000
+        sl_sliding_cfg.max_nr_of_steps = 100000
         sim_sliding.run(sl_sliding_cfg)
         self.assertLessEqual(
             sim_sliding.get_energy(), sim_sliplink_fixed.get_energy() + 1e-6
@@ -1221,3 +1222,38 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             sim_gamma.set_current_displacements(bad_u)
         with self.assertRaises(TypeError):
             sim_gamma.get_gamma_factors_in_dir(0)  # type: ignore[arg-type]
+
+    def test_unconverged_solvers_raise_unless_asked_to_return(self):
+        for config in (
+            MEHPLinearSolverConfig(max_iterations=1, cg_fallback_max_iterations=0),
+            MEHPSlipLinkSolverConfig(max_nr_of_steps=1),
+        ):
+            with self.subTest(config=type(config).__name__):
+                generator = MCUniverseGenerator(10.0, 10.0, 10.0)
+                generator.set_seed(4)
+                generator.add_crosslinkers(50, 4)
+                generator.add_strands(100, [20] * 100)
+                generator.link_strands_to_conversion(0.9)
+                net = MEHPNetwork.from_universe(generator.get_universe())
+
+                with self.assertRaisesRegex(RuntimeError, "did not converge"):
+                    MEHPSimulator(net).run(config)
+
+                config.non_convergence_behaviour = NonConvergenceBehaviour.RETURN
+                sim = MEHPSimulator(net)
+                sim.run(config)
+                self.assertEqual(sim.get_exit_reason(), ExitReason.MAX_STEPS)
+
+    def test_unmet_minimum_nr_of_entanglements_raises(self):
+        generator = MCUniverseGenerator(100.0, 100.0, 100.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(10, 4)
+        generator.add_strands(20, [20] * 20)
+        generator.link_strands_to_conversion(0.9)
+        universe = generator.get_universe()
+
+        # hardly any beads are within this distance of each other
+        with self.assertRaisesRegex(RuntimeError, "fewer than the minimum"):
+            MEHPNetwork.from_universe_with_random_entanglements(
+                universe, 100, 0.01, min_nr_of_entanglements=100, seed="1"
+            )

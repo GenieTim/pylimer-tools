@@ -728,10 +728,9 @@ MCUniverseGenerator::linkStrand(const size_t strandIdx, const double cInfinity)
 
     const size_t partnerIdx = static_cast<size_t>(partnerCrosslinker);
     this->simplifiedUniverse.strandTo[strandIdx] = partnerCrosslinker;
-    this->remainingCrossLinkerFunctionality[partnerIdx] -= 1;
+    this->changeFreeSites(partnerIdx, -1);
     this->simplifiedUniverse.strandsOfXlink[partnerIdx].push_back(
       static_cast<long int>(strandIdx));
-    this->nrOfAvailableCrosslinkSites -= 1;
   } else {
     // sample random crosslink site
     std::discrete_distribution<long int> xlinkIdxDist(
@@ -743,10 +742,9 @@ MCUniverseGenerator::linkStrand(const size_t strandIdx, const double cInfinity)
 
     // link to this crosslink
     this->simplifiedUniverse.strandFrom[strandIdx] = matchingCrosslink;
-    this->remainingCrossLinkerFunctionality[matchingIdx] -= 1;
+    this->changeFreeSites(matchingIdx, -1);
     this->simplifiedUniverse.strandsOfXlink[matchingIdx].push_back(
       static_cast<long int>(strandIdx));
-    this->nrOfAvailableCrosslinkSites -= 1;
   }
 }
 
@@ -843,10 +841,9 @@ MCUniverseGenerator::linkStrandsCallback(
 
         const size_t partnerIdx = static_cast<size_t>(partnerCrosslinker);
         this->simplifiedUniverse.strandTo[strandIdx] = partnerCrosslinker;
-        this->remainingCrossLinkerFunctionality[partnerIdx] -= 1;
+        this->changeFreeSites(partnerIdx, -1);
         this->simplifiedUniverse.strandsOfXlink[partnerIdx].push_back(
           static_cast<long int>(strandIdx));
-        this->nrOfAvailableCrosslinkSites -= 1;
       } else {
         // otherwise, randomly choose a free crosslink site: accepting a listed
         // site with probability "free sites / listed sites" of its
@@ -874,10 +871,9 @@ MCUniverseGenerator::linkStrandsCallback(
         // link to this crosslink
         this->simplifiedUniverse.strandFrom[strandIdx] =
           static_cast<long int>(crosslinkIdxIdx);
-        this->remainingCrossLinkerFunctionality[crosslinkIdxIdx] -= 1;
+        this->changeFreeSites(crosslinkIdxIdx, -1);
         this->simplifiedUniverse.strandsOfXlink[crosslinkIdxIdx].push_back(
           static_cast<long int>(strandIdx));
-        this->nrOfAvailableCrosslinkSites -= 1;
       }
     } else {
       assert(status == BackTrackStatus::TRACK_BACKWARD);
@@ -910,9 +906,8 @@ MCUniverseGenerator::linkStrandsCallback(
       }
 
       const size_t linkedXlinkIdx = static_cast<size_t>(linkedXlink);
-      this->remainingCrossLinkerFunctionality[linkedXlinkIdx] += 1;
+      this->changeFreeSites(linkedXlinkIdx, 1);
       this->simplifiedUniverse.strandsOfXlink[linkedXlinkIdx].pop_back();
-      this->nrOfAvailableCrosslinkSites += 1;
 
       // one step back more, since the iteration will iterate anyway
       sampleIdx -= 1;
@@ -1078,9 +1073,7 @@ MCUniverseGenerator::removeStrands(const std::vector<bool>& toRemove)
     // free the sites this strand occupied on its crosslinkers
     for (const long int xlink : { cu.strandFrom[i], cu.strandTo[i] }) {
       if (xlink >= 0) {
-        this->remainingCrossLinkerFunctionality[static_cast<size_t>(xlink)] +=
-          1;
-        this->nrOfAvailableCrosslinkSites += 1;
+        this->changeFreeSites(static_cast<size_t>(xlink), 1);
       }
     }
   }
@@ -1171,6 +1164,7 @@ MCUniverseGenerator::removeCrosslinks(const std::vector<bool>& toRemove)
   removeRows(cu.xlinkZ, indices, true, true);
   removeRows(cu.strandsOfXlink, indices, true, true);
   removeRows(this->remainingCrossLinkerFunctionality, indices, true, true);
+  this->updateNeighbourListCoordinates();
 }
 
 void
@@ -1274,7 +1268,6 @@ MCUniverseGenerator::getMEHPNetwork(
       includeFreeChains);
   net.defaultBondLength = this->beadDistance;
   net.defaultR02 = this->meanSquaredBeadDistance;
-  net.assumeComplete = true;
   return net;
 }
 
@@ -1533,6 +1526,12 @@ MCUniverseGenerator::validateInternalState() const
                       "origin and destination for empty length strands.");
     }
   }
+
+  if (!this->freeSitesPerBucket.empty()) {
+    RUNTIME_EXP_IFN(this->computeFreeSitesPerBucket() ==
+                      this->freeSitesPerBucket,
+                    "Free sites per bucket are outdated.");
+  }
 }
 
 void
@@ -1559,8 +1558,7 @@ MCUniverseGenerator::linkStrandToCrosslink(const size_t strandIdx,
                          0,
                        "The crosslink " + std::to_string(crosslinkIdx) +
                          " is already fully linked.");
-    this->remainingCrossLinkerFunctionality[crosslinkIdx] -= 1;
-    this->nrOfAvailableCrosslinkSites -= 1;
+    this->changeFreeSites(crosslinkIdx, -1);
     this->simplifiedUniverse.strandsOfXlink[crosslinkIdx].push_back(
       static_cast<long int>(strandIdx));
   }
@@ -1737,17 +1735,22 @@ MCUniverseGenerator::findAppropriateLink(const size_t from,
     }
   } else {
     // else: use a neighbour list instead, to improve performance
-    // we could possibly improve this further by pre-allocating the result
-    // array
     if (!this->xlinkNeighbourList.isInitialized()) {
       this->resetNeighbourList();
     }
+    // the bucket bounds assume that loop weights can only reduce a weight
+    if (this->primaryLoopProbability <= 1. &&
+        this->secondaryLoopProbability <= 1.) {
+      const long int partner = this->samplePartnerFromBuckets(
+        from, normalisationFactorInExponential, maxDistance);
+      if (partner >= 0) {
+        return partner;
+      }
+    }
+    // rarely accepted or no partner at all: evaluate all candidates
     Eigen::ArrayXi acceptableIndices =
       this->xlinkNeighbourList.getIndicesCloseToCoordinates(
-        Eigen::Vector3d(this->simplifiedUniverse.xlinkX[from],
-                        this->simplifiedUniverse.xlinkY[from],
-                        this->simplifiedUniverse.xlinkZ[from]),
-        maxDistance);
+        this->getCrosslinkPosition(from), maxDistance);
     suitableMatches.reserve(static_cast<size_t>(acceptableIndices.size()));
     matchWeights.reserve(static_cast<size_t>(acceptableIndices.size()));
     for (Eigen::Index i = 0; i < acceptableIndices.size(); ++i) {
@@ -1776,6 +1779,113 @@ MCUniverseGenerator::findAppropriateLink(const size_t from,
                                                   matchWeights.end());
   return static_cast<long int>(
     suitableMatches[static_cast<size_t>(weightDist(this->rng))]);
+}
+
+long int
+MCUniverseGenerator::samplePartnerFromBuckets(
+  const size_t from,
+  const double normalisationFactorInExponential,
+  const double maxDistance)
+{
+  // any number gives the same distribution; more are slower than evaluating
+  // all candidates if acceptance is very unlikely
+  constexpr int maxNrOfTrials = 64;
+
+  if (this->freeSitesPerBucket.empty()) {
+    this->freeSitesPerBucket = this->computeFreeSitesPerBucket();
+  }
+
+  this->xlinkNeighbourList.getBucketsWithMinDistances(
+    this->getCrosslinkPosition(from), maxDistance, this->nearbyBuckets);
+  this->cumulativeBucketWeights.clear();
+  double totalWeight = 0.;
+  for (const auto& [bucket, minDistanceSq] : this->nearbyBuckets) {
+    const long int nrFree = this->freeSitesPerBucket[bucket];
+    if (nrFree > 0) {
+      totalWeight += static_cast<double>(nrFree) *
+                     std::exp(minDistanceSq * normalisationFactorInExponential);
+    }
+    this->cumulativeBucketWeights.push_back(totalWeight);
+  }
+  if (!(totalWeight > 0.)) {
+    return -1;
+  }
+
+  std::uniform_real_distribution<double> unitDistribution(0., 1.);
+  for (int trial = 0; trial < maxNrOfTrials; ++trial) {
+    // the first cumulative weight above the drawn one, hence never a bucket
+    // without weight
+    const auto chosen =
+      std::upper_bound(this->cumulativeBucketWeights.begin(),
+                       this->cumulativeBucketWeights.end(),
+                       unitDistribution(this->rng) * totalWeight);
+    if (chosen == this->cumulativeBucketWeights.end()) {
+      continue;
+    }
+    const auto& [bucket, minDistanceSq] =
+      this->nearbyBuckets[static_cast<size_t>(
+        chosen - this->cumulativeBucketWeights.begin())];
+    // all free sites of the bucket are equally likely
+    long int site = std::uniform_int_distribution<long int>(
+      0, this->freeSitesPerBucket[bucket] - 1)(this->rng);
+    long int partner = -1;
+    for (const int crosslinkIdx :
+         this->xlinkNeighbourList.getBucketContents(bucket)) {
+      site -= this->remainingCrossLinkerFunctionality[static_cast<size_t>(
+        crosslinkIdx)];
+      if (site < 0) {
+        partner = crosslinkIdx;
+        break;
+      }
+    }
+    RUNTIME_EXP_IFN(partner >= 0, "Free sites per bucket are outdated.");
+
+    const size_t partnerIdx = static_cast<size_t>(partner);
+    const double weight = this->evaluatePartnerProbability(
+      from, partnerIdx, normalisationFactorInExponential, maxDistance);
+    const double bound =
+      static_cast<double>(this->remainingCrossLinkerFunctionality[partnerIdx]) *
+      std::exp(minDistanceSq * normalisationFactorInExponential);
+    if (weight > 0. && unitDistribution(this->rng) * bound < weight) {
+      return partner;
+    }
+  }
+  return -1;
+}
+
+Eigen::Vector3d
+MCUniverseGenerator::getCrosslinkPosition(const size_t crosslinkIdx) const
+{
+  return Eigen::Vector3d(this->simplifiedUniverse.xlinkX[crosslinkIdx],
+                         this->simplifiedUniverse.xlinkY[crosslinkIdx],
+                         this->simplifiedUniverse.xlinkZ[crosslinkIdx]);
+}
+
+std::vector<long int>
+MCUniverseGenerator::computeFreeSitesPerBucket() const
+{
+  std::vector<long int> result(this->xlinkNeighbourList.getTotalNrOfBuckets(),
+                               0);
+  for (size_t bucket = 0; bucket < result.size(); ++bucket) {
+    for (const int crosslinkIdx :
+         this->xlinkNeighbourList.getBucketContents(bucket)) {
+      result[bucket] +=
+        this->remainingCrossLinkerFunctionality[static_cast<size_t>(
+          crosslinkIdx)];
+    }
+  }
+  return result;
+}
+
+void
+MCUniverseGenerator::changeFreeSites(const size_t crosslinkIdx, const int delta)
+{
+  this->remainingCrossLinkerFunctionality[crosslinkIdx] += delta;
+  this->nrOfAvailableCrosslinkSites += delta;
+  if (!this->freeSitesPerBucket.empty()) {
+    this->freeSitesPerBucket[this->xlinkNeighbourList.getBucketForCoordinates(
+      this->getCrosslinkPosition(crosslinkIdx))] += delta;
+  }
 }
 
 double
@@ -1869,6 +1979,7 @@ MCUniverseGenerator::getIdealCutoff() const
 void
 MCUniverseGenerator::resetNeighbourList()
 {
+  this->freeSitesPerBucket.clear();
   const double idealCutoff = this->getIdealCutoff();
   if (idealCutoff > 0.) {
     const Eigen::VectorXd newCoordinates = this->getCrosslinkCoordinates();
@@ -1881,6 +1992,7 @@ MCUniverseGenerator::resetNeighbourList()
 void
 MCUniverseGenerator::updateNeighbourListCoordinates()
 {
+  this->freeSitesPerBucket.clear();
   const double idealCutoff = this->getIdealCutoff();
   if (idealCutoff > 0.) {
     if (!this->xlinkNeighbourList.isInitialized() ||
