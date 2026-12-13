@@ -142,7 +142,7 @@ Placeholder options are:
 - $nz
 
 Additionally, you can use the keys used in
-`set_property_value()`
+[`set_vertex_property()`](pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.set_vertex_property)
 as placeholders (as long as they are alphanumeric or underscores only; prefix in the format with ‘$’ as well).
 Other placeholders are available if the universe was read from a LAMMPS data file with an
 atom style with additional data.

@@ -28,7 +28,7 @@ example investigates two fundamental questions for predictive network modeling:
    ($0.25\,\text{MPa}$), and stiff/glassy-melt references `a-PMMA`
    ($0.39\,\text{MPa}$, $413\,\text{K}$) and `a-PS*`
    ($0.25\,\text{MPa}$, $413\,\text{K}$) — are simulated with
-   [`GAUSSIAN`](../../pylimer_tools.io.md#id0)
+   [`GAUSSIAN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN)
    across $M_c / M_e \in [0.25, 8.0]$ ($f = 4$, $r = 1.0$,
    $p = 0.95$, $N_{\text{strands}} = 1000$, 6 seeds). When normalized
    as $G / G_e$ vs. $M_c / M_e$, all five chemistries collapse onto a
@@ -39,9 +39,9 @@ example investigates two fundamental questions for predictive network modeling:
    and `PDMS*`, the *same physical network* (matched physical $M_c$,
    $r = 1.0$, $p = 0.95$, and matched physical box volume in
    $\text{nm}^3$) is modeled using all three parameterizations —
-   [`GAUSSIAN`](../../pylimer_tools.io.md#id0),
-   [`KUHN`](../../pylimer_tools.io.md#id2), and
-   [`KG_LJ`](../../pylimer_tools.io.md#id1)
+   [`GAUSSIAN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN),
+   [`KUHN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN), and
+   [`KG_LJ`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ)
    (in LJ $\sigma$ reduced units) — from ultra-short strands
    ($M_c = 1.5\,M_k$, $N_{\text{beads}} = 2\text{–}3$) up to long
    Gaussian strands ($M_c = 40\,M_k$). This verifies unit-converted modulus
@@ -227,9 +227,9 @@ a-PMMA     Stiff / glassy-melt     413      0.39      9949.4       598.0  16.72
 a-PS*      Stiff / glassy-melt     413      0.25     13309.7       725.3  18.35
 
 Single-network cross-model check for PDMS* at Mc = 25 Mk (N_strands = 300):
-  GAUSSIAN | du=1.000 nm | N=29 | G_ph=0.1039 MPa | G_en=0.3166 MPa
-  KUHN     | du=1.000 nm | N=25 | G_ph=0.0937 MPa | G_en=0.3200 MPa
-  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.1062 MPa | G_en=0.3209 MPa
+  GAUSSIAN | du=1.000 nm | N=29 | G_ph=0.1039 MPa | G_en=0.3521 MPa
+  KUHN     | du=1.000 nm | N=25 | G_ph=0.0937 MPa | G_en=0.3286 MPa
+  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.1062 MPa | G_en=0.3040 MPa
 Loading cached example data from multichemistry_and_coarse_graining_cache.npz...
 ```
 
@@ -657,22 +657,22 @@ print("\n" + format_benchmark_footnote(data))
 === Part 1 Summary: Universal Crossover G_en / G_e (Mean +/- 95% CI) ===
 Polymer    | tgt=0.25 | tgt=0.50 | tgt=1.00 | tgt=2.00 | tgt=4.00 | tgt=8.00
 ----------------------------------------------------------------------------
-PE         | 1.63(  2) | 1.63(  2) | 1.40(  3) | 1.15(  7) | 1.05( 13) | 0.99( 27)
-cis-PBd    | 2.46(  8) | 1.79( 15) | 1.32( 31) | 1.12( 61) | 0.99(122) | 0.93(244)
-PDMS*      | 2.42(  9) | 1.66( 18) | 1.22( 37) | 1.00( 73) | 0.90(146) | 0.85(293)
-a-PMMA     | 2.31(  5) | 1.64( 10) | 1.21( 20) | 1.03( 39) | 0.91( 78) | 0.86(157)
-a-PS*      | 2.42(  5) | 1.60( 11) | 1.22( 22) | 1.01( 43) | 0.89( 86) | 0.83(173)
+PE         | 1.61(  2) | 1.65(  2) | 1.40(  3) | 1.14(  7) | 1.06( 13) | 0.99( 27)
+cis-PBd    | 2.46(  8) | 1.80( 15) | 1.32( 31) | 1.10( 61) | 1.00(122) | 0.94(244)
+PDMS*      | 2.40(  9) | 1.60( 18) | 1.22( 37) | 1.02( 73) | 0.90(146) | 0.85(293)
+a-PMMA     | 2.35(  5) | 1.54( 10) | 1.23( 20) | 1.02( 39) | 0.91( 78) | 0.87(157)
+a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(173)
 
 === Part 2 Summary: G_en [MPa] at Short (2 Mk) vs. Long (40 Mk) Strands ===
-  cis-PBd  Mc = 2 Mk : GAUSSIAN(N= 2)=6.108+/-0.214 | KUHN(N= 2)=6.055+/-0.377 | KG_LJ(N= 4)=5.753+/-0.394
-  cis-PBd  Mc = 40 Mk: GAUSSIAN(N=47)=1.121+/-0.035 | KUHN(N=40)=1.107+/-0.054 | KG_LJ(N=84)=1.135+/-0.036
-  PDMS*    Mc = 2 Mk : GAUSSIAN(N= 2)=1.632+/-0.147 | KUHN(N= 2)=1.630+/-0.122 | KG_LJ(N= 4)=1.628+/-0.100
-  PDMS*    Mc = 40 Mk: GAUSSIAN(N=47)=0.284+/-0.008 | KUHN(N=40)=0.281+/-0.009 | KG_LJ(N=77)=0.283+/-0.010
+  cis-PBd  Mc = 2 Mk : GAUSSIAN(N= 2)=6.036+/-0.275 | KUHN(N= 2)=5.889+/-0.345 | KG_LJ(N= 4)=5.757+/-0.313
+  cis-PBd  Mc = 40 Mk: GAUSSIAN(N=47)=1.110+/-0.052 | KUHN(N=40)=1.122+/-0.028 | KG_LJ(N=84)=1.125+/-0.023
+  PDMS*    Mc = 2 Mk : GAUSSIAN(N= 2)=1.553+/-0.126 | KUHN(N= 2)=1.632+/-0.066 | KG_LJ(N= 4)=1.622+/-0.095
+  PDMS*    Mc = 40 Mk: GAUSSIAN(N=47)=0.284+/-0.009 | KUHN(N=40)=0.288+/-0.015 | KG_LJ(N=77)=0.272+/-0.014
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 2.443 seconds)
+**Total running time of the script:** (0 minutes 3.375 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 

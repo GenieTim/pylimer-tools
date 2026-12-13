@@ -79,9 +79,8 @@ Extract the last few entries of a list, DataFrame, or Series.
   * **min_n** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – The minimum number of entries to extract (default: 25)
   * **max_percentage** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – The maximum percentage of entries to extract (default: 0.5)
 * **Returns:**
-  A subset of the input data containing the last entries according to the specified criteria
-* **Return type:**
-  Same type as input data
+  A subset of the input data (of the same type) containing the last entries
+  according to the specified criteria
 
 The function returns a subset with at maximum max_percentage,
 at least min_n entries (assuming the initial data is as large),
@@ -95,11 +94,9 @@ Get a DataFrame where all data points have the same step between the values in c
   * **data** (*pd.DataFrame* *or* *pl.DataFrame*) – The DataFrame to unify the step-size for (pandas or polars DataFrame)
   * **key** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – The column name indicating the column containing the step-nr
   * **step_size** (*Optional* *[*[*float*](https://docs.python.org/3/builtins/functions.html#float) *]*) – The step size to use for filtering (if None, computed automatically)
-  * **max_expected_step_size** ([*float*](https://docs.python.org/3/builtins/functions.html#float) *,* *default=100*) – Used to get a warning if the computed step-size is larger
+  * **max_expected_step_size** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Used to get a warning if the computed step-size is larger
 * **Returns:**
-  A DataFrame with a consistent step-size
-* **Return type:**
-  Same type as input data
+  A DataFrame (of the same type as the input) with a consistent step-size
 
 NOTE: this function is rather unstable, as it has a few assumptions:
 - steps are modulo stepsize. Breaks e.g. with steps start with 1 and go up by step_size.

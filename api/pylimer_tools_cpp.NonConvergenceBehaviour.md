@@ -4,7 +4,7 @@
 
 Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
-What the NonlinearOptimizationSolver does if it stops without reaching mechanical equilibrium.
+What an MEHPSolver does if it stops without reaching mechanical equilibrium.
 
 ### Attributes Summary
 

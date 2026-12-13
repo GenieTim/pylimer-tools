@@ -60,8 +60,8 @@ Construct an empty MEHPNetwork.
 | [`from_universe_with_random_entanglements`](#pylimer_tools_cpp.MEHPNetwork.from_universe_with_random_entanglements)(...)     | Sample random entanglements from an atomistic Universe and build a canonical MEHPNetwork.                     |
 | [`get_crosslinker_verse`](#pylimer_tools_cpp.MEHPNetwork.get_crosslinker_verse)(self[, u])                 | Reconstruct a coarse-grained Universe of crosslinker nodes bonded by polymer strands.                         |
 | [`get_gamma_factor`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factor)(self, u[, b02, ...])            | Compute the average topological Gamma factor `sum(gamma_factors) / denom`.                                    |
-| [`get_gamma_factors`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors)(self, u[, b02, is_2d])         | Compute per-spring phantom/affine Gamma factors <br/><br/>```<br/>|<br/>```<br/><br/>r_i|^2 / (N_i \* b02).   |
-| [`get_gamma_factors_in_dir`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors_in_dir)(self, u, b02, dir)      | Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i \* b02) along Cartesian axis dir.             |
+| [`get_gamma_factors`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors)(self, u[, b02, is_2d])         | Compute per-spring phantom/affine Gamma factors `|r_i|^2 / (N_i * b02)`.                                      |
+| [`get_gamma_factors_in_dir`](#pylimer_tools_cpp.MEHPNetwork.get_gamma_factors_in_dir)(self, u, b02, dir)      | Compute per-spring directional Gamma factors `r_{i,dir}^2 / (N_i * b02)` along Cartesian axis dir.            |
 | [`get_spring_indices_of_link`](#pylimer_tools_cpp.MEHPNetwork.get_spring_indices_of_link)(self, link_idx)       | Return all active spring indices incident to link_idx.                                                        |
 | [`simplify`](#pylimer_tools_cpp.MEHPNetwork.simplify)(self, u, mode[, tolerance, is_2d, ...]) | Run iterative topology simplification until convergence.                                                      |
 | [`validate`](#pylimer_tools_cpp.MEHPNetwork.validate)(self[, u])                              | Validate network dimensions, index mappings, and contour invariants.                                          |
@@ -214,7 +214,7 @@ Sample random entanglements from an atomistic Universe and build a canonical MEH
   * **nr_of_entanglements_to_sample** – Target number of entanglements to sample.
   * **upper_sampling_cutoff** – Upper distance cutoff for pair sampling.
   * **lower_sampling_cutoff** – Lower distance cutoff for pair sampling.
-  * **min_nr_of_entanglements** – Minimum entanglements required if possible.
+  * **min_nr_of_entanglements** – Minimum entanglements required; raises if fewer are found.
   * **same_strand_cutoff** – Minimum chemical distance for same-strand pairs.
   * **seed** – PRNG seed string (empty for random seed).
   * **crosslinker_type** – Atom type identifying crosslinker beads.
@@ -246,17 +246,11 @@ Compute the average topological Gamma factor `sum(gamma_factors) / denom`.
 
 #### get_gamma_factors(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], b02: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute per-spring phantom/affine Gamma factors 
-
-```
-|
-```
-
-r_i|^2 / (N_i \* b02).
+Compute per-spring phantom/affine Gamma factors `|r_i|^2 / (N_i * b02)`.
 
 #### get_gamma_factors_in_dir(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], b02: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), dir: [pylimer_tools_cpp.Axis](pylimer_tools_cpp.Axis.md#pylimer_tools_cpp.Axis), is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute per-spring directional Gamma factors r_{i,dir}^2 / (N_i \* b02) along Cartesian axis dir.
+Compute per-spring directional Gamma factors `r_{i,dir}^2 / (N_i * b02)` along Cartesian axis dir.
 
 #### get_spring_indices_of_link(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), link_idx: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
 

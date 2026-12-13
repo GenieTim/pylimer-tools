@@ -17,54 +17,54 @@ Overloaded function.
 
 ### Methods Summary
 
-| [`adjust_positions_to`](#pylimer_tools_cpp.Box.adjust_positions_to)(self, positions, new_box)     | Affinely map flattened 3N point positions from this box to new_box.                                                                                                                                                         |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`adjust_vectors_to`](#pylimer_tools_cpp.Box.adjust_vectors_to)(self, vectors, new_box)         | Linearly map flattened 3N displacement/offset vectors from this box to new_box.                                                                                                                                             |
-| [`apply_deformation_gradient`](#pylimer_tools_cpp.Box.apply_deformation_gradient)(self, F)               | Deform this box in-place by a 3x3 deformation gradient F (det(F) > 0).                                                                                                                                                      |
-| [`apply_pbc`](#pylimer_tools_cpp.Box.apply_pbc)(self, distances)                        | Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.                                                                                                                               |
-| [`apply_simple_shear`](#pylimer_tools_cpp.Box.apply_simple_shear)(\*args, \*\*kwargs)            | Overloaded function.                                                                                                                                                                                                        |
-| [`deformed_by`](#pylimer_tools_cpp.Box.deformed_by)(self, F)                              | Return a new Box deformed by the 3x3 deformation gradient F (det(F) > 0).                                                                                                                                                   |
-| [`from_cell_matrix`](#pylimer_tools_cpp.Box.from_cell_matrix)(cell_matrix[, origin])           | Construct a Box from a 3x3 column-major cell matrix H = [a, b, c] and an optional origin.                                                                                                                                   |
-| [`from_fractional`](#pylimer_tools_cpp.Box.from_fractional)(self, frac)                       | Convert fractional box coordinates to a Cartesian point r0 + H \* s.                                                                                                                                                        |
-| [`from_lattice_vectors`](#pylimer_tools_cpp.Box.from_lattice_vectors)(a, b, c[, origin])           | Construct a Box from three lattice vectors a, b, c and an optional origin.                                                                                                                                                  |
-| [`get_bounding_box`](#pylimer_tools_cpp.Box.get_bounding_box)(self)                            | Get an orthogonal box that encloses all 8 corners of this box.                                                                                                                                                              |
-| [`get_cell_matrix`](#pylimer_tools_cpp.Box.get_cell_matrix)(self)                             | Get the 3x3 cell matrix H = [a, b, c].                                                                                                                                                                                      |
-| [`get_deformation_gradient_to`](#pylimer_tools_cpp.Box.get_deformation_gradient_to)(self, new_box)        | Compute the 3x3 deformation gradient F = H_new @ H_old^{-1} mapping this box to new_box.                                                                                                                                    |
-| [`get_edge_lengths`](#pylimer_tools_cpp.Box.get_edge_lengths)(self)                            | Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.                                                                                                                                                     |
-| [`get_high_x`](#pylimer_tools_cpp.Box.get_high_x)(self)                                  | Get the upper bound of the box in x direction.                                                                                                                                                                              |
-| [`get_high_y`](#pylimer_tools_cpp.Box.get_high_y)(self)                                  | Get the upper bound of the box in y direction.                                                                                                                                                                              |
-| [`get_high_z`](#pylimer_tools_cpp.Box.get_high_z)(self)                                  | Get the upper bound of the box in z direction.                                                                                                                                                                              |
-| [`get_image_offset`](#pylimer_tools_cpp.Box.get_image_offset)(self, nx, ny, nz)                | Compute periodic lattice displacement H \* [nx, ny, nz].                                                                                                                                                                    |
-| [`get_inverse_cell_matrix`](#pylimer_tools_cpp.Box.get_inverse_cell_matrix)(self)                     | Get the inverse 3x3 cell matrix H^{-1}.                                                                                                                                                                                     |
-| [`get_l`](#pylimer_tools_cpp.Box.get_l)(self)                                       | Get the three characteristic lengths of the box in an array/list.                                                                                                                                                           |
-| [`get_lammps_tilt_reduced_box`](#pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box)(self)                 | Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts (<br/><br/>```<br/>|xy|<br/>```<br/><br/> <= Lx/2, <br/><br/>```<br/>|xz|<br/>```<br/><br/> <= Lx/2, <br/><br/>```<br/>|yz|<br/>```<br/><br/> <= Ly/2). |
-| [`get_lattice_vector`](#pylimer_tools_cpp.Box.get_lattice_vector)(self, i)                       | Get lattice vector i (0, 1, or 2) as a 3D vector.                                                                                                                                                                           |
-| [`get_low_x`](#pylimer_tools_cpp.Box.get_low_x)(self)                                   | Get the lower bound of the box in x direction.                                                                                                                                                                              |
-| [`get_low_y`](#pylimer_tools_cpp.Box.get_low_y)(self)                                   | Get the lower bound of the box in y direction.                                                                                                                                                                              |
-| [`get_low_z`](#pylimer_tools_cpp.Box.get_low_z)(self)                                   | Get the lower bound of the box in z direction.                                                                                                                                                                              |
-| [`get_lx`](#pylimer_tools_cpp.Box.get_lx)(self)                                      | Get the length of the box in x direction.                                                                                                                                                                                   |
-| [`get_ly`](#pylimer_tools_cpp.Box.get_ly)(self)                                      | Get the length of the box in y direction.                                                                                                                                                                                   |
-| [`get_lz`](#pylimer_tools_cpp.Box.get_lz)(self)                                      | Get the length of the box in z direction.                                                                                                                                                                                   |
-| [`get_min_perpendicular_thickness`](#pylimer_tools_cpp.Box.get_min_perpendicular_thickness)(self)             | Get minimum perpendicular thickness of the LLL/Minkowski-reduced cell.                                                                                                                                                      |
-| [`get_offset`](#pylimer_tools_cpp.Box.get_offset)(self, distances)                       | Compute the offset required to compensate for periodic boundary conditions.                                                                                                                                                 |
-| [`get_origin`](#pylimer_tools_cpp.Box.get_origin)(self)                                  | Get the origin vector r0 of the box.                                                                                                                                                                                        |
-| [`get_perpendicular_thicknesses`](#pylimer_tools_cpp.Box.get_perpendicular_thicknesses)(self)               | Get perpendicular thicknesses between opposite parallel faces of H.                                                                                                                                                         |
-| [`get_reduced_cell_matrix`](#pylimer_tools_cpp.Box.get_reduced_cell_matrix)(self)                     | Get the LLL/Minkowski-reduced 3x3 lattice basis matrix.                                                                                                                                                                     |
-| [`get_shear_direction`](#pylimer_tools_cpp.Box.get_shear_direction)(self)                         | Get legacy single-axis cyclic shear direction (0, 1, or 2), or -1 otherwise.                                                                                                                                                |
-| [`get_shear_magnitude`](#pylimer_tools_cpp.Box.get_shear_magnitude)(self)                         | Get legacy single-axis cyclic simple shear magnitude, or 0.0 otherwise.                                                                                                                                                     |
-| [`get_tilt_xy`](#pylimer_tools_cpp.Box.get_tilt_xy)(self)                                 | Get the xy triclinic tilt entry H[0, 1].                                                                                                                                                                                    |
-| [`get_tilt_xz`](#pylimer_tools_cpp.Box.get_tilt_xz)(self)                                 | Get the xz triclinic tilt entry H[0, 2].                                                                                                                                                                                    |
-| [`get_tilt_yz`](#pylimer_tools_cpp.Box.get_tilt_yz)(self)                                 | Get the yz triclinic tilt entry H[1, 2].                                                                                                                                                                                    |
-| [`get_volume`](#pylimer_tools_cpp.Box.get_volume)(self)                                  | Compute the volume of the box.                                                                                                                                                                                              |
-| [`interpolate`](#pylimer_tools_cpp.Box.interpolate)(self, other, f)                       | Interpolate smoothly (with linear volume evolution) between this box and another box.                                                                                                                                       |
-| [`is_lammps_triclinic`](#pylimer_tools_cpp.Box.is_lammps_triclinic)(self)                         | Check whether the cell matrix is upper-triangular with positive diagonal (LAMMPS convention).                                                                                                                               |
-| [`is_orthogonal`](#pylimer_tools_cpp.Box.is_orthogonal)(self)                               | Check whether the box is purely orthorhombic (zero off-diagonal entries).                                                                                                                                                   |
-| [`is_sheared`](#pylimer_tools_cpp.Box.is_sheared)(self)                                  | Check whether the box is non-orthogonal (sheared or triclinic).                                                                                                                                                             |
-| [`is_triclinic`](#pylimer_tools_cpp.Box.is_triclinic)(self)                                | Check whether the box has non-zero off-diagonal triclinic entries.                                                                                                                                                          |
-| [`is_valid_offset`](#pylimer_tools_cpp.Box.is_valid_offset)(self, potential_offset[, ...])    | Check whether the passed offset is a valid lattice offset in this box.                                                                                                                                                      |
-| [`simple_shear_deformation_gradient`](#pylimer_tools_cpp.Box.simple_shear_deformation_gradient)(...[, plane])   | Build the 3x3 deformation gradient F = I + gamma \* e_disp \* e_grad^T for simple shear.                                                                                                                                    |
-| [`to_fractional`](#pylimer_tools_cpp.Box.to_fractional)(self, point)                        | Convert a Cartesian point to fractional box coordinates H^{-1} (r - r0).                                                                                                                                                    |
-| [`with_simple_shear`](#pylimer_tools_cpp.Box.with_simple_shear)(self, shear_magnitude[, plane]) | Return a new Box obtained by composing simple shear onto this box.                                                                                                                                                          |
+| [`adjust_positions_to`](#pylimer_tools_cpp.Box.adjust_positions_to)(self, positions, new_box)     | Affinely map flattened 3N point positions from this box to new_box.                                                   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`adjust_vectors_to`](#pylimer_tools_cpp.Box.adjust_vectors_to)(self, vectors, new_box)         | Linearly map flattened 3N displacement/offset vectors from this box to new_box.                                       |
+| [`apply_deformation_gradient`](#pylimer_tools_cpp.Box.apply_deformation_gradient)(self, F)               | Deform this box in-place by a 3x3 deformation gradient F (det(F) > 0).                                                |
+| [`apply_pbc`](#pylimer_tools_cpp.Box.apply_pbc)(self, distances)                        | Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.                         |
+| [`apply_simple_shear`](#pylimer_tools_cpp.Box.apply_simple_shear)(\*args, \*\*kwargs)            | Overloaded function.                                                                                                  |
+| [`deformed_by`](#pylimer_tools_cpp.Box.deformed_by)(self, F)                              | Return a new Box deformed by the 3x3 deformation gradient F (det(F) > 0).                                             |
+| [`from_cell_matrix`](#pylimer_tools_cpp.Box.from_cell_matrix)(cell_matrix[, origin])           | Construct a Box from a 3x3 column-major cell matrix H = [a, b, c] and an optional origin.                             |
+| [`from_fractional`](#pylimer_tools_cpp.Box.from_fractional)(self, frac)                       | Convert fractional box coordinates to a Cartesian point r0 + H \* s.                                                  |
+| [`from_lattice_vectors`](#pylimer_tools_cpp.Box.from_lattice_vectors)(a, b, c[, origin])           | Construct a Box from three lattice vectors a, b, c and an optional origin.                                            |
+| [`get_bounding_box`](#pylimer_tools_cpp.Box.get_bounding_box)(self)                            | Get an orthogonal box that encloses all 8 corners of this box.                                                        |
+| [`get_cell_matrix`](#pylimer_tools_cpp.Box.get_cell_matrix)(self)                             | Get the 3x3 cell matrix H = [a, b, c].                                                                                |
+| [`get_deformation_gradient_to`](#pylimer_tools_cpp.Box.get_deformation_gradient_to)(self, new_box)        | Compute the 3x3 deformation gradient F = H_new @ H_old^{-1} mapping this box to new_box.                              |
+| [`get_edge_lengths`](#pylimer_tools_cpp.Box.get_edge_lengths)(self)                            | Get Euclidean norms `[||a||, ||b||, ||c||]` of the three lattice vectors.                                             |
+| [`get_high_x`](#pylimer_tools_cpp.Box.get_high_x)(self)                                  | Get the upper bound of the box in x direction.                                                                        |
+| [`get_high_y`](#pylimer_tools_cpp.Box.get_high_y)(self)                                  | Get the upper bound of the box in y direction.                                                                        |
+| [`get_high_z`](#pylimer_tools_cpp.Box.get_high_z)(self)                                  | Get the upper bound of the box in z direction.                                                                        |
+| [`get_image_offset`](#pylimer_tools_cpp.Box.get_image_offset)(self, nx, ny, nz)                | Compute periodic lattice displacement H \* [nx, ny, nz].                                                              |
+| [`get_inverse_cell_matrix`](#pylimer_tools_cpp.Box.get_inverse_cell_matrix)(self)                     | Get the inverse 3x3 cell matrix H^{-1}.                                                                               |
+| [`get_l`](#pylimer_tools_cpp.Box.get_l)(self)                                       | Get the three characteristic lengths of the box in an array/list.                                                     |
+| [`get_lammps_tilt_reduced_box`](#pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box)(self)                 | Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts (`|xy| <= Lx/2`, `|xz| <= Lx/2`, `|yz| <= Ly/2`). |
+| [`get_lattice_vector`](#pylimer_tools_cpp.Box.get_lattice_vector)(self, i)                       | Get lattice vector i (0, 1, or 2) as a 3D vector.                                                                     |
+| [`get_low_x`](#pylimer_tools_cpp.Box.get_low_x)(self)                                   | Get the lower bound of the box in x direction.                                                                        |
+| [`get_low_y`](#pylimer_tools_cpp.Box.get_low_y)(self)                                   | Get the lower bound of the box in y direction.                                                                        |
+| [`get_low_z`](#pylimer_tools_cpp.Box.get_low_z)(self)                                   | Get the lower bound of the box in z direction.                                                                        |
+| [`get_lx`](#pylimer_tools_cpp.Box.get_lx)(self)                                      | Get the length of the box in x direction.                                                                             |
+| [`get_ly`](#pylimer_tools_cpp.Box.get_ly)(self)                                      | Get the length of the box in y direction.                                                                             |
+| [`get_lz`](#pylimer_tools_cpp.Box.get_lz)(self)                                      | Get the length of the box in z direction.                                                                             |
+| [`get_min_perpendicular_thickness`](#pylimer_tools_cpp.Box.get_min_perpendicular_thickness)(self)             | Get minimum perpendicular thickness of the LLL/Minkowski-reduced cell.                                                |
+| [`get_offset`](#pylimer_tools_cpp.Box.get_offset)(self, distances)                       | Compute the offset required to compensate for periodic boundary conditions.                                           |
+| [`get_origin`](#pylimer_tools_cpp.Box.get_origin)(self)                                  | Get the origin vector r0 of the box.                                                                                  |
+| [`get_perpendicular_thicknesses`](#pylimer_tools_cpp.Box.get_perpendicular_thicknesses)(self)               | Get perpendicular thicknesses between opposite parallel faces of H.                                                   |
+| [`get_reduced_cell_matrix`](#pylimer_tools_cpp.Box.get_reduced_cell_matrix)(self)                     | Get the LLL/Minkowski-reduced 3x3 lattice basis matrix.                                                               |
+| [`get_shear_direction`](#pylimer_tools_cpp.Box.get_shear_direction)(self)                         | Get legacy single-axis cyclic shear direction (0, 1, or 2), or -1 otherwise.                                          |
+| [`get_shear_magnitude`](#pylimer_tools_cpp.Box.get_shear_magnitude)(self)                         | Get legacy single-axis cyclic simple shear magnitude, or 0.0 otherwise.                                               |
+| [`get_tilt_xy`](#pylimer_tools_cpp.Box.get_tilt_xy)(self)                                 | Get the xy triclinic tilt entry H[0, 1].                                                                              |
+| [`get_tilt_xz`](#pylimer_tools_cpp.Box.get_tilt_xz)(self)                                 | Get the xz triclinic tilt entry H[0, 2].                                                                              |
+| [`get_tilt_yz`](#pylimer_tools_cpp.Box.get_tilt_yz)(self)                                 | Get the yz triclinic tilt entry H[1, 2].                                                                              |
+| [`get_volume`](#pylimer_tools_cpp.Box.get_volume)(self)                                  | Compute the volume of the box.                                                                                        |
+| [`interpolate`](#pylimer_tools_cpp.Box.interpolate)(self, other, f)                       | Interpolate smoothly (with linear volume evolution) between this box and another box.                                 |
+| [`is_lammps_triclinic`](#pylimer_tools_cpp.Box.is_lammps_triclinic)(self)                         | Check whether the cell matrix is upper-triangular with positive diagonal (LAMMPS convention).                         |
+| [`is_orthogonal`](#pylimer_tools_cpp.Box.is_orthogonal)(self)                               | Check whether the box is purely orthorhombic (zero off-diagonal entries).                                             |
+| [`is_sheared`](#pylimer_tools_cpp.Box.is_sheared)(self)                                  | Check whether the box is non-orthogonal (sheared or triclinic).                                                       |
+| [`is_triclinic`](#pylimer_tools_cpp.Box.is_triclinic)(self)                                | Check whether the box has non-zero off-diagonal triclinic entries.                                                    |
+| [`is_valid_offset`](#pylimer_tools_cpp.Box.is_valid_offset)(self, potential_offset[, ...])    | Check whether the passed offset is a valid lattice offset in this box.                                                |
+| [`simple_shear_deformation_gradient`](#pylimer_tools_cpp.Box.simple_shear_deformation_gradient)(...[, plane])   | Build the 3x3 deformation gradient F = I + gamma \* e_disp \* e_grad^T for simple shear.                              |
+| [`to_fractional`](#pylimer_tools_cpp.Box.to_fractional)(self, point)                        | Convert a Cartesian point to fractional box coordinates H^{-1} (r - r0).                                              |
+| [`with_simple_shear`](#pylimer_tools_cpp.Box.with_simple_shear)(self, shear_magnitude[, plane]) | Return a new Box obtained by composing simple shear onto this box.                                                    |
 
 ### Methods Documentation
 
@@ -186,7 +186,7 @@ Compute the 3x3 deformation gradient F = H_new @ H_old^{-1} mapping this box to 
 
 #### get_edge_lengths(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']
 
-Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.
+Get Euclidean norms `[||a||, ||b||, ||c||]` of the three lattice vectors.
 
 #### get_high_x(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -227,25 +227,7 @@ Get the three characteristic lengths of the box in an array/list.
 #### get_lammps_tilt_reduced_box(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)
 
 Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts
-(
-
-```
-|xy|
-```
-
- <= Lx/2, 
-
-```
-|xz|
-```
-
- <= Lx/2, 
-
-```
-|yz|
-```
-
- <= Ly/2).
+(`|xy| <= Lx/2`, `|xz| <= Lx/2`, `|yz| <= Ly/2`).
 
 * **Returns:**
   Tilt-reduced Box

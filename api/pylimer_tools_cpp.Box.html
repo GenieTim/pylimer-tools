@@ -511,7 +511,7 @@ minimum-image periodic boundary conditions.</p>
 <td><p>Compute the 3x3 deformation gradient F = H_new &#64; H_old^{-1} mapping this box to new_box.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Box.get_edge_lengths" title="pylimer_tools_cpp.Box.get_edge_lengths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_edge_lengths</span></code></a>(self)</p></td>
-<td><p>Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.</p></td>
+<td><p>Get Euclidean norms <code class="docutils literal notranslate"><span class="pre">[||a||,</span> <span class="pre">||b||,</span> <span class="pre">||c||]</span></code> of the three lattice vectors.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Box.get_high_x" title="pylimer_tools_cpp.Box.get_high_x"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_high_x</span></code></a>(self)</p></td>
 <td><p>Get the upper bound of the box in x direction.</p></td>
@@ -532,7 +532,7 @@ minimum-image periodic boundary conditions.</p>
 <td><p>Get the three characteristic lengths of the box in an array/list.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box" title="pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_lammps_tilt_reduced_box</span></code></a>(self)</p></td>
-<td><p>Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts (<a href="#id1"><span class="problematic" id="id2">|xy|</span></a> &lt;= Lx/2, <a href="#id3"><span class="problematic" id="id4">|xz|</span></a> &lt;= Lx/2, <a href="#id5"><span class="problematic" id="id6">|yz|</span></a> &lt;= Ly/2).</p></td>
+<td><p>Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts (<code class="docutils literal notranslate"><span class="pre">|xy|</span> <span class="pre">&lt;=</span> <span class="pre">Lx/2</span></code>, <code class="docutils literal notranslate"><span class="pre">|xz|</span> <span class="pre">&lt;=</span> <span class="pre">Lx/2</span></code>, <code class="docutils literal notranslate"><span class="pre">|yz|</span> <span class="pre">&lt;=</span> <span class="pre">Ly/2</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Box.get_lattice_vector" title="pylimer_tools_cpp.Box.get_lattice_vector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_lattice_vector</span></code></a>(self, i)</p></td>
 <td><p>Get lattice vector i (0, 1, or 2) as a 3D vector.</p></td>
@@ -807,7 +807,7 @@ and an optional origin.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Box.get_edge_lengths">
 <span class="sig-name descname"><span class="pre">get_edge_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Box" title="pylimer_tools_cpp.Box"><span class="pre">pylimer_tools_cpp.Box</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[3,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Box.get_edge_lengths" title="Link to this definition">¶</a></dt>
-<dd><p>Get Euclidean norms [||a||, ||b||, ||c||] of the three lattice vectors.</p>
+<dd><p>Get Euclidean norms <code class="docutils literal notranslate"><span class="pre">[||a||,</span> <span class="pre">||b||,</span> <span class="pre">||c||]</span></code> of the three lattice vectors.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -870,7 +870,7 @@ and an optional origin.</p>
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box">
 <span class="sig-name descname"><span class="pre">get_lammps_tilt_reduced_box</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Box" title="pylimer_tools_cpp.Box"><span class="pre">pylimer_tools_cpp.Box</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#pylimer_tools_cpp.Box" title="pylimer_tools_cpp.Box"><span class="pre">pylimer_tools_cpp.Box</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Box.get_lammps_tilt_reduced_box" title="Link to this definition">¶</a></dt>
 <dd><p>Return a lattice-equivalent LAMMPS triclinic Box with reduced tilts
-(<a href="#id7"><span class="problematic" id="id8">|xy|</span></a> &lt;= Lx/2, <a href="#id9"><span class="problematic" id="id10">|xz|</span></a> &lt;= Lx/2, <a href="#id11"><span class="problematic" id="id12">|yz|</span></a> &lt;= Ly/2).</p>
+(<code class="docutils literal notranslate"><span class="pre">|xy|</span> <span class="pre">&lt;=</span> <span class="pre">Lx/2</span></code>, <code class="docutils literal notranslate"><span class="pre">|xz|</span> <span class="pre">&lt;=</span> <span class="pre">Lx/2</span></code>, <code class="docutils literal notranslate"><span class="pre">|yz|</span> <span class="pre">&lt;=</span> <span class="pre">Ly/2</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Tilt-reduced Box</p>

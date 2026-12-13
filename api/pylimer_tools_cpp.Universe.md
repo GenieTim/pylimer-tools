@@ -432,8 +432,9 @@ if you want to have them written e.g. for LAMMPS.
 #### detect_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
 
 Detect dihedral angles in the network based on the current bonds.
-Return the result in the same format as `get_dihedral_angles()`,
-but all dihedral angles that are detected in the network, rather than the ones already set.
+Returns all dihedral angles that are detected in the network, rather than the ones already set,
+as a dictionary with the keys `dihedral_angle_from`, `dihedral_angle_via1`,
+`dihedral_angle_via2`, `dihedral_angle_to` and `dihedral_angle_type`.
 Note that the angle types are determined by
 [`hash_dihedral_angle_type()`](#pylimer_tools_cpp.Universe.hash_dihedral_angle_type),
 which serves angle types that should be mapped by you back to smaller numbers,
@@ -508,7 +509,7 @@ Returns a dict with three properties: ‘angle_from’, ‘angle_via’ and ‘a
 
 #### NOTE
 The integer values returned refer to the atom IDs, not the vertex IDs.
-Use `get_idx_by_atom_id()` to translate them to vertex IDs.
+Use [`get_vertex_idx_by_atom_id()`](#pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id) to translate them to vertex IDs.
 
 * **Returns:**
   Dictionary with angle information
@@ -654,7 +655,7 @@ The order is not necessarily related to any structural characteristic.
 
 #### NOTE
 The integer values returned refer to the vertex IDs, not the atom IDs.
-Use `get_atom_id_by_idx()` to translate them to atom IDs, or
+Use [`get_atom_id_by_vertex_idx()`](#pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx) to translate them to atom IDs, or
 [`get_bonds()`](#pylimer_tools_cpp.Universe.get_bonds) to have that done for you.
 
 * **Returns:**

@@ -10,10 +10,10 @@ This generator creates phantom bead-spring polymer networks with crosslinkers an
 #### NOTE
 A note on the characteristic ratio $C_{\infty}$ and the bead distance $b$:
 If you use parameters from [`pylimer_tools.io.bead_spring_parameter_provider`](../pylimer_tools.io.md#module-pylimer_tools.io.bead_spring_parameter_provider) with
-type [`pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`](../pylimer_tools.io.md#id0),
+type [`pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`](../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN),
 there is no need to set $C_{\infty}$ in the MCUniverseGenerator methods,
 as the bead distance $b$ you set via [`set_bead_distance()`](#pylimer_tools_cpp.MCUniverseGenerator.set_bead_distance)
-from `pylimer_tools.io.bead_spring_parameter_provider.Parameters.get("<b>")()`
+from [`pylimer_tools.io.bead_spring_parameter_provider.Parameters.get()`](../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters.get) (`get("<b>")`)
 already incorporates the characteristic ratio.
 
 This is the recommended way to use the MCUniverseGenerator, since using e.g.
@@ -411,7 +411,7 @@ Overloaded function.
    > * **param lower_cutoff:**
    >   Lower pair sampling cutoff (default: 0.0).
    > * **param minimum_nr_of_entanglements:**
-   >   Minimum entanglements required if possible (default: 0).
+   >   Minimum entanglements required; raises if fewer are found (default: 0).
    > * **param same_strand_cutoff:**
    >   Minimum chemical distance for same-strand pairs (default: 3.0).
    > * **param seed:**
@@ -533,7 +533,7 @@ until the specified conversion of free strand ends is achieved.
 
 #### WARNING
 The strands are merged during this process, i.e., from two strands results one strand.
-Consequently, calling `get_current_strands_conversion()` after this method will not return
+Consequently, calling [`get_current_strand_conversion()`](#pylimer_tools_cpp.MCUniverseGenerator.get_current_strand_conversion) after this method will not return
 the requested target_strand_conversion, since that one is taken relative to the number of strands when calling this method.
 
 #### CAUTION
@@ -565,7 +565,7 @@ resampling without constructing a full Universe.
   * **nr_of_entanglements_to_sample** – Target number of entanglements to sample.
   * **upper_cutoff** – Upper cutoff distance between entangled beads.
   * **lower_cutoff** – Lower cutoff distance between entangled beads (default: 0.0).
-  * **minimum_nr_of_entanglements** – Minimum number of entanglements required (default: 0).
+  * **minimum_nr_of_entanglements** – Minimum number of entanglements required; raises if fewer are found (default: 0).
   * **same_strand_cutoff** – Minimum contour separation on the same strand (default: 3.0).
   * **seed** – Optional random seed (uses generator RNG if empty).
   * **filtering_mode** – Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).

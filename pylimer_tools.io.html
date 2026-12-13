@@ -470,36 +470,21 @@
 <p>Enum for parameter types used in the Parameters class.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN">
-<span class="sig-name descname"><span class="pre">GAUSSIAN</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">GAUSSIAN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Gaussian'</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN" title="Link to this definition">¶</a></dt>
 <dd><p>Gaussian chain model parameters for ideal bead-spring polymer chains</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ">
-<span class="sig-name descname"><span class="pre">KG_LJ</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">KG_LJ</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Kremer-Grest,</span> <span class="pre">Lennard-Jones'</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ" title="Link to this definition">¶</a></dt>
 <dd><p>Kremer-Grest model parameters with Lennard-Jones units</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN">
-<span class="sig-name descname"><span class="pre">KUHN</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">KUHN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Kuhn'</span></span><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN" title="Link to this definition">¶</a></dt>
 <dd><p>Kuhn segment model parameters</p>
 </dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id0">
-<span class="sig-name descname"><span class="pre">GAUSSIAN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Gaussian'</span></span><a class="headerlink" href="#id0" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id1">
-<span class="sig-name descname"><span class="pre">KG_LJ</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Kremer-Grest,</span> <span class="pre">Lennard-Jones'</span></span><a class="headerlink" href="#id1" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id2">
-<span class="sig-name descname"><span class="pre">KUHN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Kuhn'</span></span><a class="headerlink" href="#id2" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 </dd></dl>
 
@@ -510,28 +495,21 @@
 <p>Initialize a Parameters object with polymer-related data.</p>
 <p>This constructor initializes a Parameters object with a dictionary of polymer-related
 quantities, a unit registry for unit conversions, and an optional name.</p>
-<section id="parameters">
-<h3>Parameters:<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h3>
-<dl class="simple">
-<dt>data<span class="classifier">dict</span></dt><dd><p>A dictionary containing polymer-related quantities. Each value in the dictionary
-must be a Pint Quantity object. The dictionary must include the keys “Mw”, “&lt;b&gt;”,
-“rho”, “&lt;b^2&gt;”, as these are required parameters.
-Depending on the parametrization, additional parameters such as “R02”, “kb”, and “C_inf”
-may also be included. If “R02” is not provided, it will be set to the value of “&lt;b^2&gt;”.
-If “kb” is not provided, it will be set to the Boltzmann constant value.
-If “C_inf” is not provided, it will be set to 1.0.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.data">¶</a> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – A dictionary containing polymer-related quantities. Each value must be
+a Pint Quantity object. It must include the keys “Mw”, “&lt;b&gt;”, “rho” and “&lt;b^2&gt;”.
+Depending on the parametrization, additional parameters such as “R02”, “kb” and
+“C_inf” may also be included. If “R02” is not provided, it is set to the value
+of “&lt;b^2&gt;”; “kb” defaults to the Boltzmann constant, and “C_inf” to 1.0.</p></li>
+<li><p><span class="target" id="pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.ureg"></span><strong>ureg</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.ureg">¶</a> (<em>UnitRegistry</em>) – A Pint UnitRegistry used for unit conversions within the class.</p></li>
+<li><p><span class="target" id="pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.name"></span><strong>name</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.Parameters.params.name">¶</a> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – An optional name for this set of parameters.</p></li>
+</ul>
 </dd>
-<dt>ureg<span class="classifier">UnitRegistry</span></dt><dd><p>A Pint UnitRegistry object used for unit conversions within the class.</p>
-</dd>
-<dt>name<span class="classifier">str, optional</span></dt><dd><p>An optional name for this set of parameters. Defaults to an empty string.</p>
-</dd>
-</dl>
-</section>
-<section id="raises">
-<h3>Raises:<a class="headerlink" href="#raises" title="Link to this heading">¶</a></h3>
-<dl class="simple">
-<dt>AssertionError</dt><dd><p>If any value in the data dictionary is not a Quantity object, or if any of the
-required parameters (“Mw”, “&lt;b&gt;”, “&lt;b^2&gt;”, “rho”) are missing from the data dictionary.</p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#AssertionError" title="(in Python v3.15)"><strong>AssertionError</strong></a> – If any value in the data dictionary is not a Quantity object,
+or if any of the required parameters is missing.</p>
 </dd>
 </dl>
 <dl class="py method">
@@ -600,7 +578,6 @@ using the appropriate <cite>b02</cite>, which can be obtained from the parameter
 <span class="sig-name descname"><span class="pre">get_unit_registry</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry" title="(in pint v0.1.dev50+gaf817a609)"><span class="pre">UnitRegistry</span></a></span></span><a class="reference internal" href="_modules/pylimer_tools/io/bead_spring_parameter_provider.html#Parameters.get_unit_registry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pylimer_tools.io.bead_spring_parameter_provider.Parameters.get_unit_registry" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-</section>
 </dd></dl>
 
 <dl class="py function">
@@ -1284,7 +1261,7 @@ but in SI units
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pylimer_tools.io.unit_styles.</span></span><span class="sig-name descname"><span class="pre">UnitStyleFactory</span></span><a class="reference internal" href="_modules/pylimer_tools/io/unit_styles.html#UnitStyleFactory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pylimer_tools.io.unit_styles.UnitStyleFactory" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>This is a factory to get multiple instances of different
-<code class="xref py py-obj docutils literal notranslate"><span class="pre">UnitStyle</span></code>
+<a class="reference internal" href="#pylimer_tools.io.unit_styles.UnitStyle" title="pylimer_tools.io.unit_styles.UnitStyle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UnitStyle</span></code></a>
 using the same UnitRegistry, such that they are compatible.</p>
 <p>Initialize the UnitStyleFactory with a new UnitRegistry.</p>
 <dl class="py method">
@@ -1438,9 +1415,6 @@ LAMMPS and pylimer_tools in- and output files.</p>
 <li><a class="reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN"><code class="docutils literal notranslate"><span class="pre">ParameterType.GAUSSIAN</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KG_LJ"><code class="docutils literal notranslate"><span class="pre">ParameterType.KG_LJ</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN"><code class="docutils literal notranslate"><span class="pre">ParameterType.KUHN</span></code></a></li>
-<li><a class="reference internal" href="#id0"><code class="docutils literal notranslate"><span class="pre">ParameterType.GAUSSIAN</span></code></a></li>
-<li><a class="reference internal" href="#id1"><code class="docutils literal notranslate"><span class="pre">ParameterType.KG_LJ</span></code></a></li>
-<li><a class="reference internal" href="#id2"><code class="docutils literal notranslate"><span class="pre">ParameterType.KUHN</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#pylimer_tools.io.bead_spring_parameter_provider.Parameters"><code class="docutils literal notranslate"><span class="pre">Parameters</span></code></a><ul>

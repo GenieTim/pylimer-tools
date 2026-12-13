@@ -167,7 +167,7 @@ Please beware that the MSD is computed in an :math:`N^2` manner, which can be sl
 many origins and long trajectories.
 
 If you want more origins or otherwise better performance,
-consider using the :py:mod:`tidynamics` package instead like so:
+consider using the ``tidynamics`` package instead like so:
 
 .. code-block:: python
 
@@ -193,7 +193,7 @@ consider using the :py:mod:`tidynamics` package instead like so:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (1 minutes 16.806 seconds)
+   **Total running time of the script:** (1 minutes 32.874 seconds)
 
 
 .. _sphx_glr_download_auto_examples_trajectory_analysis_plot_trajectory_analysis.py:

@@ -36,7 +36,7 @@ $$
 
 In the small-strain limit ($x \ll 1$),
 $\mathbf{F}_s \to \frac{3\kappa}{N_s l^2}\Delta\mathbf{r}_s$. Choosing PDMS Kuhn
-parameters ([`KUHN`](../../pylimer_tools.io.md#id2),
+parameters ([`KUHN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.KUHN),
 $b = l_K = 1.142\,\text{nm}$) with `kappa = 1.0`, `l = b` and pairing with
 `HookeanForceEvaluator(kappa=3.0 / l**2)` ensures that both models share the exact
 same Gaussian small-strain stiffness and stress scale ($k_B T / \text{nm}^3$).
@@ -695,7 +695,7 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.484 seconds)
+**Total running time of the script:** (0 minutes 2.102 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 

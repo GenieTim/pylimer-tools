@@ -67,7 +67,7 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     nr_of_entanglements_to_sample=int(params.get_entanglement_density() * vol),
     upper_sampling_cutoff=params.get_sampling_cutoff(),
 )
-mehp_fb.run(MEHPSlipLinkSolverConfig(max_nr_of_steps=1000, slip_mode=SlipMode.SLIDING))
+mehp_fb.run(MEHPSlipLinkSolverConfig(slip_mode=SlipMode.SLIDING))
 
 print(
     "Final residual (should be close to 0):",
@@ -105,8 +105,8 @@ gz = (
 ```
 
 ```none
-Final residual (should be close to 0): 0.001162457002173001
-Shear Modulus [MPa]: 0.1363
+Final residual (should be close to 0): 0.000261834868321118
+Shear Modulus [MPa]: 0.1506
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 97-102 -->
@@ -188,7 +188,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.426 seconds)
+**Total running time of the script:** (0 minutes 0.956 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 

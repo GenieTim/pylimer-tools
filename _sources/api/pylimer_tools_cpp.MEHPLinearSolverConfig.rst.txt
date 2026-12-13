@@ -16,6 +16,7 @@ MEHPLinearSolverConfig
       ~MEHPLinearSolverConfig.in_place_rebuild_threshold
       ~MEHPLinearSolverConfig.inactive_removal_cutoff
       ~MEHPLinearSolverConfig.max_iterations
+      ~MEHPLinearSolverConfig.non_convergence_behaviour
       ~MEHPLinearSolverConfig.residual_reduction
       ~MEHPLinearSolverConfig.simplification_mode
       ~MEHPLinearSolverConfig.slip_mode
@@ -30,6 +31,7 @@ MEHPLinearSolverConfig
    .. autoattribute:: in_place_rebuild_threshold
    .. autoattribute:: inactive_removal_cutoff
    .. autoattribute:: max_iterations
+   .. autoattribute:: non_convergence_behaviour
    .. autoattribute:: residual_reduction
    .. autoattribute:: simplification_mode
    .. autoattribute:: slip_mode

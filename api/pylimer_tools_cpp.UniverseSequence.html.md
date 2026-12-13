@@ -104,7 +104,7 @@ sequence given by the dump file).
 
 Get all universes initialized back in a list.
 For big dump files or lots of data files, this might lead to memory issues.
-Use `__iter__()`
+Iterate over the sequence (`for universe in sequence`)
 or [`at_index()`](#pylimer_tools_cpp.UniverseSequence.at_index)
 and [`forget_at_index()`](#pylimer_tools_cpp.UniverseSequence.forget_at_index)
 to craft a more memory-efficient retrieval mechanism.

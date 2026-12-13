@@ -599,7 +599,7 @@ via <a class="reference internal" href="../../api/pylimer_tools_cpp.Correlator.h
 </span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="s2">static MEHP plateau=</span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">_g_mehp_demo</span></a><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Demo melt (N_atoms=1125, SS=225): G_GK(0)=17.058, NMA modes=1125, static MEHP plateau=0.5363
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Demo melt (N_atoms=1125, SS=225): G_GK(0)=17.154, NMA modes=1125, static MEHP plateau=0.5151
 </pre></div>
 </div>
 </section>
@@ -706,13 +706,13 @@ are loaded from cache (pass <code class="docutils literal notranslate"><span cla
 </span>    <span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">y_lo</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">y_hi</span></a><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.18</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>                   Condition    &lt;T&gt;  &lt;b^2&gt;      G_MEHP [kBT]   G_deform(t&gt;250)
-         Melt (no SS, Rouse) 1.0019 1.6501 0.0000 +/- 0.0000 0.0029 +/- 0.0183
-         Melt + SS (MC=True) 1.0002 1.6423 0.5338 +/- 0.0224 0.0942 +/- 0.0522
-Melt + SS (MC=False, frozen)      — 1.6473                 — 0.5576 +/- 0.0911
-    Network (no SS, phantom) 1.0015 1.6216 0.0097 +/- 0.0022 0.0660 +/- 0.0320
-  Network + SS (reloc=False) 0.9998 1.6354 0.5592 +/- 0.0276 0.2356 +/- 0.0915
-   Network + SS (reloc=True)      — 1.6456 0.5873 +/- 0.0325 0.1833 +/- 0.0870
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
+         Melt (no SS, Rouse) 1.0016 1.6468 0.0000 +/- 0.0000 0.0171 +/- 0.0153
+         Melt + SS (MC=True) 1.0006 1.6462 0.5142 +/- 0.0238 0.0971 +/- 0.0433
+Melt + SS (MC=False, frozen)      — 1.6518                 — 0.5507 +/- 0.0434
+    Network (no SS, phantom) 1.0016 1.6022 0.0096 +/- 0.0025 0.0305 +/- 0.0275
+  Network + SS (reloc=False) 1.0005 1.6520 0.5603 +/- 0.0271 0.2472 +/- 0.0568
+   Network + SS (reloc=True)      — 1.6352 0.5767 +/- 0.0162 0.1614 +/- 0.0574
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 </pre></div>
 </div>
 </section>
@@ -1010,7 +1010,7 @@ modulus <span class="math notranslate nohighlight">\(G_{\text{MEHP}}\)</span> ac
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.tight_layout.html#matplotlib.pyplot.tight_layout" title="matplotlib.pyplot.tight_layout"><span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span></a><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.03</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html#matplotlib.pyplot.show" title="matplotlib.pyplot.show"><span class="n">plt</span><span class="o">.</span><span class="n">show</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_dpd_slipspring_rheology_004.png" srcset="../../_images/sphx_glr_plot_dpd_slipspring_rheology_004.png" alt="Late-Time DPD Modulus vs. Static MEHP Prediction (6 seeds, 95% CI)" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.404 seconds)</p>
+<img src="../../_images/sphx_glr_plot_dpd_slipspring_rheology_004.png" srcset="../../_images/sphx_glr_plot_dpd_slipspring_rheology_004.png" alt="Late-Time DPD Modulus vs. Static MEHP Prediction (6 seeds, 95% CI)" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.918 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/4fe1ae55cc8fa64d5e813dfb05ceef37/plot_dpd_slipspring_rheology.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_dpd_slipspring_rheology.ipynb</span></code></a></p>

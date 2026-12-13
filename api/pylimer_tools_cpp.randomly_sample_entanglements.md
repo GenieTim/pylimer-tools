@@ -15,7 +15,7 @@ Overloaded function.
    > * **param lower_cutoff:**
    >   The minimum distance between atoms for a pair to be considered a potential entanglement.
    > * **param minimum_nr_of_samples:**
-   >   The minimum number of entanglements to be found.
+   >   The minimum number of entanglements to be found; raises if fewer are found.
    > * **param same_strand_cutoff:**
    >   The minimum shortest path distance on the graph between atoms for an entanglement.
    > * **param seed:**

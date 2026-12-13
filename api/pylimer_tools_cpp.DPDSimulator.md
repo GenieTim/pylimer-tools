@@ -98,7 +98,7 @@ Configure whether a relocation step may happen when a slip-spring has ended at a
 Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
 
 * **Parameters:**
-  **config_allow_relocation_in_network.****(****bool****)** (*allow_relocation_in_network*) – Whether to allow relocation in the network or not.
+  **allow_relocation_in_network** – Whether to allow relocation in the network or not.
 
 #### config_assume_box_large_enough(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), assume: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -130,12 +130,12 @@ Set which values to compute averages for.
 Configure how to do bond formation during the run.
 
 * **Parameters:**
-  * **config_bond_formation.****(****int****)** (*atom_type_form_to*) – The nr of bonds to form in total. Use 0 to stop bond formation.
-  * **config_bond_formation.****(****dict****)** (*max_bonds_per_atom_type*) – The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
-  * **config_bond_formation.****(****float****)** (*bond_formation_dist*) – The maximum distance allowed to form bonds
-  * **config_bond_formation.****(****int****)** – attempt to form bonds every this many steps during the simulation run
-  * **config_bond_formation.****(****int****)** – The atom type to start forming bonds from.
-  * **config_bond_formation.****(****int****)** – The atom type to start forming bonds to.
+  * **num_bonds_to_form** – The nr of bonds to form in total. Use 0 to stop bond formation.
+  * **max_bonds_per_atom_type** – The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
+  * **bond_formation_dist** – The maximum distance allowed to form bonds
+  * **attempt_bond_formation_every** – attempt to form bonds every this many steps during the simulation run
+  * **atom_type_form_from** – The atom type to start forming bonds from.
+  * **atom_type_form_to** – The atom type to start forming bonds to.
 
 #### config_box_deformation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), target_box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

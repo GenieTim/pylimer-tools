@@ -10,23 +10,17 @@ Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
 Enum for parameter types used in the Parameters class.
 
-#### GAUSSIAN
+#### GAUSSIAN *= 'Gaussian'*
 
 Gaussian chain model parameters for ideal bead-spring polymer chains
 
-#### KG_LJ
+#### KG_LJ *= 'Kremer-Grest, Lennard-Jones'*
 
 Kremer-Grest model parameters with Lennard-Jones units
 
-#### KUHN
+#### KUHN *= 'Kuhn'*
 
 Kuhn segment model parameters
-
-#### GAUSSIAN *= 'Gaussian'*
-
-#### KG_LJ *= 'Kremer-Grest, Lennard-Jones'*
-
-#### KUHN *= 'Kuhn'*
 
 ### *class* pylimer_tools.io.bead_spring_parameter_provider.Parameters(data: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry), name: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '')
 
@@ -37,28 +31,17 @@ Initialize a Parameters object with polymer-related data.
 This constructor initializes a Parameters object with a dictionary of polymer-related
 quantities, a unit registry for unit conversions, and an optional name.
 
-### Parameters:
-
-data
-: A dictionary containing polymer-related quantities. Each value in the dictionary
-  must be a Pint Quantity object. The dictionary must include the keys “Mw”, “<b>”,
-  “rho”, “<b^2>”, as these are required parameters.
-  Depending on the parametrization, additional parameters such as “R02”, “kb”, and “C_inf”
-  may also be included. If “R02” is not provided, it will be set to the value of “<b^2>”.
-  If “kb” is not provided, it will be set to the Boltzmann constant value.
-  If “C_inf” is not provided, it will be set to 1.0.
-
-ureg
-: A Pint UnitRegistry object used for unit conversions within the class.
-
-name
-: An optional name for this set of parameters. Defaults to an empty string.
-
-### Raises:
-
-AssertionError
-: If any value in the data dictionary is not a Quantity object, or if any of the
-  required parameters (“Mw”, “<b>”, “<b^2>”, “rho”) are missing from the data dictionary.
+* **Parameters:**
+  * **data** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – A dictionary containing polymer-related quantities. Each value must be
+    a Pint Quantity object. It must include the keys “Mw”, “<b>”, “rho” and “<b^2>”.
+    Depending on the parametrization, additional parameters such as “R02”, “kb” and
+    “C_inf” may also be included. If “R02” is not provided, it is set to the value
+    of “<b^2>”; “kb” defaults to the Boltzmann constant, and “C_inf” to 1.0.
+  * **ureg** (*UnitRegistry*) – A Pint UnitRegistry used for unit conversions within the class.
+  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – An optional name for this set of parameters.
+* **Raises:**
+  [**AssertionError**](https://docs.python.org/3/builtins/exceptions.html#AssertionError) – If any value in the data dictionary is not a Quantity object,
+  or if any of the required parameters is missing.
 
 #### get(name: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
@@ -606,7 +589,7 @@ Get the underlying Pint unit registry.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 This is a factory to get multiple instances of different
-`UnitStyle`
+[`UnitStyle`](#pylimer_tools.io.unit_styles.UnitStyle)
 using the same UnitRegistry, such that they are compatible.
 
 Initialize the UnitStyleFactory with a new UnitRegistry.

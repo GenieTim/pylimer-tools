@@ -109,7 +109,7 @@ Student's :math:`t` confidence intervals), we investigate four regimes:
 .. GENERATED FROM PYTHON SOURCE LINES 81-87
 
 Quick API Demo: Analytical MMT vs. Single Spatial MC + MEHP Realization
-----------------------------------------------------------------------
+-----------------------------------------------------------------------
 First, we evaluate a single stoichiometric PDMS network (:math:`N = 50`,
 :math:`p = 0.92`) using both the analytical MMT functions and 3D spatial
 MC + MEHP in phantom (``EntanglementMode.NONE``) and entangled
@@ -192,7 +192,7 @@ MC + MEHP in phantom (``EntanglementMode.NONE``) and entangled
 
  .. code-block:: none
 
-    p_c = 0.5774 | G_ph: MEHP=0.0496 vs MMT=0.0628 MPa | G_tot: MEHP=0.2323 vs MMT=0.2392 MPa
+    p_c = 0.5774 | G_ph: MEHP=0.0496 vs MMT=0.0628 MPa | G_tot: MEHP=0.2180 vs MMT=0.2392 MPa
     Loading cached example data from mmt_vs_mehp_gelation_and_loops_cache.npz...
 
 
@@ -201,7 +201,7 @@ MC + MEHP in phantom (``EntanglementMode.NONE``) and entangled
 .. GENERATED FROM PYTHON SOURCE LINES 153-167
 
 1. Conversion Sweep Across the Gel Point (:math:`p_c = 1/\sqrt{3}`)
-------------------------------------------------------------------
+-------------------------------------------------------------------
 At stoichiometric balance (:math:`r = 1.0`, :math:`f = 4`), mean-field theory
 predicts gelation at :math:`p_c = [r(f - 1)]^{-1/2} \approx 0.5774`
 (:cite:t:`venkataraman_critical_1989`). Above :math:`p_c`, MMT captures both the
@@ -747,7 +747,7 @@ or experimental networks, keep the following built-in scope limits in mind:
 
  .. code-block:: none
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 
 
 
@@ -755,7 +755,7 @@ or experimental networks, keep the following built-in scope limits in mind:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.462 seconds)
+   **Total running time of the script:** (0 minutes 1.613 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_mmt_vs_mehp_gelation_and_loops.py:

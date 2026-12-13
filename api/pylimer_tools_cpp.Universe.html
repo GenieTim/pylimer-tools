@@ -1252,8 +1252,9 @@ if you want to have them written e.g. for LAMMPS.</p>
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Universe.detect_dihedral_angles">
 <span class="sig-name descname"><span class="pre">detect_dihedral_angles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><span class="pre">pylimer_tools_cpp.Universe</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Universe.detect_dihedral_angles" title="Link to this definition">¶</a></dt>
 <dd><p>Detect dihedral angles in the network based on the current bonds.
-Return the result in the same format as <code class="xref py py-meth docutils literal notranslate"><span class="pre">get_dihedral_angles()</span></code>,
-but all dihedral angles that are detected in the network, rather than the ones already set.
+Returns all dihedral angles that are detected in the network, rather than the ones already set,
+as a dictionary with the keys <code class="docutils literal notranslate"><span class="pre">dihedral_angle_from</span></code>, <code class="docutils literal notranslate"><span class="pre">dihedral_angle_via1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">dihedral_angle_via2</span></code>, <code class="docutils literal notranslate"><span class="pre">dihedral_angle_to</span></code> and <code class="docutils literal notranslate"><span class="pre">dihedral_angle_type</span></code>.
 Note that the angle types are determined by
 <a class="reference internal" href="#pylimer_tools_cpp.Universe.hash_dihedral_angle_type" title="pylimer_tools_cpp.Universe.hash_dihedral_angle_type"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hash_dihedral_angle_type()</span></code></a>,
 which serves angle types that should be mapped by you back to smaller numbers,
@@ -1356,7 +1357,7 @@ Use a negative value to find all loops and paths.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The integer values returned refer to the atom IDs, not the vertex IDs.
-Use <code class="xref py py-meth docutils literal notranslate"><span class="pre">get_idx_by_atom_id()</span></code> to translate them to vertex IDs.</p>
+Use <a class="reference internal" href="#pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id" title="pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_vertex_idx_by_atom_id()</span></code></a> to translate them to vertex IDs.</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1577,7 +1578,7 @@ The order is not necessarily related to any structural characteristic.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The integer values returned refer to the vertex IDs, not the atom IDs.
-Use <code class="xref py py-meth docutils literal notranslate"><span class="pre">get_atom_id_by_idx()</span></code> to translate them to atom IDs, or
+Use <a class="reference internal" href="#pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx" title="pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_atom_id_by_vertex_idx()</span></code></a> to translate them to atom IDs, or
 <a class="reference internal" href="#pylimer_tools_cpp.Universe.get_bonds" title="pylimer_tools_cpp.Universe.get_bonds"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_bonds()</span></code></a> to have that done for you.</p>
 </div>
 <dl class="field-list simple">

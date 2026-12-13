@@ -301,7 +301,7 @@ The order is not necessarily related to any structural property.
 
 #### NOTE
 The integer values returned refer to the vertex ids, not the atom ids.
-Use `get_atom_id_by_idx()` to translate them to atom ids, or
+Use [`get_atom_id_by_vertex_idx()`](#pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx) to translate them to atom ids, or
 [`get_bonds()`](#pylimer_tools_cpp.Molecule.get_bonds) to have that done for you.
 
 * **Returns:**

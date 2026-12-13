@@ -46,7 +46,7 @@ exactness for speed or implementation simplicity:
    shear modulus $G$.
 
 Using realistic PDMS Gaussian bead-spring parameters
-([`GAUSSIAN`](../../pylimer_tools.io.html.md#id0),
+([`GAUSSIAN`](../../pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN),
 Gusev and Schwarz [[GS22](../../acknowledgements.html.md#id21)]), we quantify both failure modes and establish
 safe operating thresholds ($z \gtrsim 3.0$ with
 `in_sqrt_multiplier=<b^2>`, and $L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0$
@@ -950,22 +950,22 @@ print("\n" + format_benchmark_footnote(data))
 === Part 1: MC MaxDistanceProvider Summary ===
 Config     |  Time (s) |  Speedup |  Conv p | <R^2>/R02 |  Prim % |   Sec % | G_ph (MPa) | G_ent (MPa)
 -------------------------------------------------------------------------------------------------
-z=1.0      |     0.061 |   97.57x |  0.9500 |    0.5051 |    4.87 |    6.40 |     0.0491 |      0.2208
-z=1.5      |     0.122 |   48.61x |  0.9500 |    0.8432 |    3.22 |    3.16 |     0.0904 |      0.2966
-z=2.0      |     0.231 |   25.58x |  0.9500 |    0.9943 |    2.90 |    2.74 |     0.1085 |      0.3302
-z=2.5      |     0.425 |   13.92x |  0.9500 |    1.0194 |    2.93 |    2.67 |     0.1116 |      0.3344
-z=3.0      |     0.620 |    9.55x |  0.9500 |    1.0186 |    2.88 |    2.80 |     0.1108 |      0.3339
-z=3.5      |     0.986 |    6.01x |  0.9500 |    1.0221 |    2.96 |    2.63 |     0.1119 |      0.3345
-z=4.0      |     1.594 |    3.71x |  0.9500 |    1.0222 |    2.90 |    2.74 |     0.1115 |      0.3332
-lin=0.25   |     0.294 |   20.76x |  0.9500 |    0.7390 |    3.50 |    3.68 |     0.0778 |      0.2738
-lin=0.60   |     1.795 |    3.30x |  0.9500 |    1.0161 |    3.07 |    2.84 |     0.1098 |      0.3311
-disabled   |     5.917 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3319
+z=1.0      |     0.048 |   51.93x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
+z=1.5      |     0.050 |   50.72x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
+z=2.0      |     0.048 |   52.86x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
+z=2.5      |     0.048 |   52.26x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
+z=3.0      |     0.050 |   50.59x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
+z=3.5      |     0.051 |   49.36x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
+z=4.0      |     0.056 |   44.69x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
+lin=0.25   |     0.052 |   48.20x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
+lin=0.60   |     0.052 |   48.12x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
+disabled   |     2.513 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
 
 === Part 2: MEHP assume_box_large_enough Summary ===
 L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 --------------------------------------------------------------------------
    0.80 |        0.1123 |       0.0301 |   0.304 |        77.9 |        64.0
-   1.00 |        0.0889 |       0.0352 |   0.421 |        67.2 |        52.7
+   1.00 |        0.0889 |       0.0352 |   0.421 |        67.6 |        53.4
    1.20 |        0.0772 |       0.0452 |   0.599 |        51.4 |        34.0
    1.40 |        0.0730 |       0.0542 |   0.761 |        36.2 |        21.5
    1.70 |        0.0694 |       0.0607 |   0.877 |        19.0 |         9.3
@@ -973,10 +973,10 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
    2.50 |        0.0702 |       0.0693 |   0.987 |         2.5 |         1.0
    3.00 |        0.0682 |       0.0679 |   0.996 |         0.7 |         0.2
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.568 seconds)
+**Total running time of the script:** (0 minutes 2.236 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 

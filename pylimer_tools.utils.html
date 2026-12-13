@@ -575,10 +575,8 @@ as if it were current.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A subset of the input data containing the last entries according to the specified criteria</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Same type as input data</p>
+<dd class="field-even"><p>A subset of the input data (of the same type) containing the last entries
+according to the specified criteria</p>
 </dd>
 </dl>
 <p>The function returns a subset with at maximum max_percentage,
@@ -596,14 +594,11 @@ but ideally <cite>percentage</cite> many percentage of the last entries.</p>
 <li><p><span class="target" id="pylimer_tools.utils.data_utility.unify_data_stepsizes.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.utils.data_utility.unify_data_stepsizes.params.data">¶</a> (<em>pd.DataFrame</em><em> or </em><em>pl.DataFrame</em>) – The DataFrame to unify the step-size for (pandas or polars DataFrame)</p></li>
 <li><p><span class="target" id="pylimer_tools.utils.data_utility.unify_data_stepsizes.params.key"></span><strong>key</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.utils.data_utility.unify_data_stepsizes.params.key">¶</a> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The column name indicating the column containing the step-nr</p></li>
 <li><p><span class="target" id="pylimer_tools.utils.data_utility.unify_data_stepsizes.params.step_size"></span><strong>step_size</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.utils.data_utility.unify_data_stepsizes.params.step_size">¶</a> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – The step size to use for filtering (if None, computed automatically)</p></li>
-<li><p><span class="target" id="pylimer_tools.utils.data_utility.unify_data_stepsizes.params.max_expected_step_size"></span><strong>max_expected_step_size</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.utils.data_utility.unify_data_stepsizes.params.max_expected_step_size">¶</a> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>default=100</em>) – Used to get a warning if the computed step-size is larger</p></li>
+<li><p><span class="target" id="pylimer_tools.utils.data_utility.unify_data_stepsizes.params.max_expected_step_size"></span><strong>max_expected_step_size</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools.utils.data_utility.unify_data_stepsizes.params.max_expected_step_size">¶</a> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Used to get a warning if the computed step-size is larger</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A DataFrame with a consistent step-size</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Same type as input data</p>
+<dd class="field-even"><p>A DataFrame (of the same type as the input) with a consistent step-size</p>
 </dd>
 </dl>
 <p>NOTE: this function is rather unstable, as it has a few assumptions:

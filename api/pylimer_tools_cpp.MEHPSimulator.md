@@ -182,7 +182,7 @@ Break and remove strands exceeding breaking_length.
 
 Configure minimum-image PBC evaluation (assume_box_large_enough).
 
-#### config_assume_network_is_complete(self: [pylimer_tools_cpp.MEHPSimulator](#pylimer_tools_cpp.MEHPSimulator), assume: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### config_assume_network_is_complete(self: [pylimer_tools_cpp.MEHPSimulator](#pylimer_tools_cpp.MEHPSimulator), assume: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure whether the network represents the complete polymer system.
 

@@ -20,7 +20,7 @@ Overloaded function.
    > * **param lower_cutoff:**
    >   The minimum distance between two beads to be considered an entanglement.
    > * **param minimum_nr_of_samples:**
-   >   The minimum number of entanglements to be found.
+   >   The minimum number of entanglements to be found; raises if fewer are found.
    > * **param same_strand_cutoff:**
    >   The minimum contour separation (in beads) between two beads on the same strand.
    > * **param seed:**

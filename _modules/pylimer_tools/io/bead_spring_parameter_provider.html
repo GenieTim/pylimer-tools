@@ -442,15 +442,13 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">ParameterType</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Enum for parameter types used in the Parameters class.</span>
-
-<span class="sd">    Attributes:</span>
-<span class="sd">        GAUSSIAN: Gaussian chain model parameters for ideal bead-spring polymer chains</span>
-<span class="sd">        KG_LJ: Kremer-Grest model parameters with Lennard-Jones units</span>
-<span class="sd">        KUHN: Kuhn segment model parameters</span>
 <span class="sd">    """</span>
 
+    <span class="c1">#: Gaussian chain model parameters for ideal bead-spring polymer chains</span>
     <span class="n">GAUSSIAN</span> <span class="o">=</span> <span class="s2">"Gaussian"</span>
+    <span class="c1">#: Kremer-Grest model parameters with Lennard-Jones units</span>
     <span class="n">KG_LJ</span> <span class="o">=</span> <span class="s2">"Kremer-Grest, Lennard-Jones"</span>
+    <span class="c1">#: Kuhn segment model parameters</span>
     <span class="n">KUHN</span> <span class="o">=</span> <span class="s2">"Kuhn"</span></div>
 
 
@@ -465,29 +463,18 @@
 <span class="sd">        This constructor initializes a Parameters object with a dictionary of polymer-related</span>
 <span class="sd">        quantities, a unit registry for unit conversions, and an optional name.</span>
 
-<span class="sd">        Parameters:</span>
-<span class="sd">        ----------</span>
-<span class="sd">        data : dict</span>
-<span class="sd">            A dictionary containing polymer-related quantities. Each value in the dictionary</span>
-<span class="sd">            must be a Pint Quantity object. The dictionary must include the keys "Mw", "&lt;b&gt;",</span>
-<span class="sd">            "rho", "&lt;b^2&gt;", as these are required parameters.</span>
-<span class="sd">            Depending on the parametrization, additional parameters such as "R02", "kb", and "C_inf"</span>
-<span class="sd">            may also be included. If "R02" is not provided, it will be set to the value of "&lt;b^2&gt;".</span>
-<span class="sd">            If "kb" is not provided, it will be set to the Boltzmann constant value.</span>
-<span class="sd">            If "C_inf" is not provided, it will be set to 1.0.</span>
-
-<span class="sd">        ureg : UnitRegistry</span>
-<span class="sd">            A Pint UnitRegistry object used for unit conversions within the class.</span>
-
-<span class="sd">        name : str, optional</span>
-<span class="sd">            An optional name for this set of parameters. Defaults to an empty string.</span>
-
-<span class="sd">        Raises:</span>
-<span class="sd">        -------</span>
-<span class="sd">        AssertionError</span>
-<span class="sd">            If any value in the data dictionary is not a Quantity object, or if any of the</span>
-<span class="sd">            required parameters ("Mw", "&lt;b&gt;", "&lt;b^2&gt;", "rho") are missing from the data dictionary.</span>
-
+<span class="sd">        :param data: A dictionary containing polymer-related quantities. Each value must be</span>
+<span class="sd">            a Pint Quantity object. It must include the keys "Mw", "&lt;b&gt;", "rho" and "&lt;b^2&gt;".</span>
+<span class="sd">            Depending on the parametrization, additional parameters such as "R02", "kb" and</span>
+<span class="sd">            "C_inf" may also be included. If "R02" is not provided, it is set to the value</span>
+<span class="sd">            of "&lt;b^2&gt;"; "kb" defaults to the Boltzmann constant, and "C_inf" to 1.0.</span>
+<span class="sd">        :type data: dict</span>
+<span class="sd">        :param ureg: A Pint UnitRegistry used for unit conversions within the class.</span>
+<span class="sd">        :type ureg: UnitRegistry</span>
+<span class="sd">        :param name: An optional name for this set of parameters.</span>
+<span class="sd">        :type name: str</span>
+<span class="sd">        :raises AssertionError: If any value in the data dictionary is not a Quantity object,</span>
+<span class="sd">            or if any of the required parameters is missing.</span>
 <span class="sd">        """</span>
         <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>

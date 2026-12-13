@@ -248,16 +248,16 @@ _plot_regime_moduli_and_error(
 
 ```none
 === Near-Percolation PDMS (L=14 nm, N=50, p=0.65, r=1.0, n=8) ===
-Mean N_atoms=6110, N_ent=5.1, zero_modes=28.2, w_active=0.046, w_dangling=0.181, w_soluble=0.774
+Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    5.775 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.127 |            97.02 |                   79.84 |             71.02 |           71.02
-KPM (M=1024)         |    0.026 |            93.51 |                   56.74 |             48.43 |           48.43
-KPM (M=4096)         |    0.071 |            97.65 |                   74.10 |             60.35 |           60.35
-SLQ (200 steps)      |    0.082 |            89.10 |                   42.71 |             35.02 |           35.02
-Hybrid (50 modes)    |    0.354 |             0.00 |                    0.03 |              0.07 |            0.49
-Hybrid (100 modes)   |    0.514 |             0.00 |                    0.00 |              0.02 |            0.45
+Exact                |    7.503 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.110 |            96.76 |                   79.33 |             70.22 |           70.22
+KPM (M=1024)         |    0.038 |            92.97 |                   55.67 |             47.06 |           47.06
+KPM (M=4096)         |    0.079 |            97.45 |                   73.52 |             59.27 |           59.27
+SLQ (200 steps)      |    0.098 |            88.60 |                   42.35 |             34.35 |           34.35
+Hybrid (50 modes)    |    0.468 |             0.00 |                    0.02 |              0.08 |            0.44
+Hybrid (100 modes)   |    0.684 |             0.00 |                    0.00 |              0.01 |            0.38
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 228-236 -->
@@ -287,16 +287,16 @@ _plot_regime_moduli_and_error(
 
 ```none
 === Dangling-Brush PDMS (L=14 nm, N_bb=35, N_dangle=150, b2=0.7, p=0.92, n=8) ===
-Mean N_atoms=6121, N_ent=4.8, zero_modes=6.5, w_active=0.079, w_dangling=0.590, w_soluble=0.331
+Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   17.754 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.021 |            96.61 |                   87.21 |             78.29 |           78.29
-KPM (M=1024)         |    0.033 |            93.18 |                   74.34 |             63.14 |           63.14
-KPM (M=4096)         |    0.075 |            97.46 |                   84.28 |             70.63 |           70.63
-SLQ (200 steps)      |    0.086 |            76.21 |                   34.24 |             25.75 |           25.75
-Hybrid (50 modes)    |    0.245 |             0.01 |                    0.07 |              0.15 |            0.87
-Hybrid (100 modes)   |    0.534 |             0.00 |                    0.01 |              0.05 |            0.70
+Exact                |   23.186 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.062 |            96.89 |                   87.32 |             78.50 |           78.50
+KPM (M=1024)         |    0.033 |            93.71 |                   74.51 |             63.47 |           63.47
+KPM (M=4096)         |    0.074 |            97.66 |                   84.31 |             70.89 |           70.89
+SLQ (200 steps)      |    0.088 |            77.70 |                   34.59 |             26.04 |           26.04
+Hybrid (50 modes)    |    0.238 |             0.02 |                    0.12 |              0.19 |            0.79
+Hybrid (100 modes)   |    0.622 |             0.00 |                    0.00 |              0.03 |            0.72
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 249-267 -->
@@ -462,15 +462,15 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
 
 ```none
 Softest 10 nonzero modes localization (representative Dangling-Brush realization):
-  mode  1: lambda=1.018e-05, IPR=0.0007 (N_eff=1486.7), w_dangle= 86.7%, w_backbone= 13.0%
-  mode  2: lambda=1.424e-05, IPR=0.0006 (N_eff=1587.9), w_dangle= 83.9%, w_backbone= 15.7%
-  mode  3: lambda=2.896e-05, IPR=0.0006 (N_eff=1738.1), w_dangle= 88.7%, w_backbone= 11.0%
-  mode  4: lambda=5.508e-05, IPR=0.0010 (N_eff= 974.7), w_dangle= 91.5%, w_backbone=  8.3%
-  mode  5: lambda=5.712e-05, IPR=0.0022 (N_eff= 450.3), w_dangle= 93.3%, w_backbone=  6.6%
-  mode  6: lambda=6.468e-05, IPR=0.0016 (N_eff= 641.6), w_dangle= 90.9%, w_backbone=  8.9%
-  mode  7: lambda=7.083e-05, IPR=0.0029 (N_eff= 340.5), w_dangle= 93.7%, w_backbone=  6.2%
-  mode  8: lambda=7.874e-05, IPR=0.0014 (N_eff= 698.5), w_dangle= 98.3%, w_backbone=  1.6%
-  mode  9: lambda=7.913e-05, IPR=0.0014 (N_eff= 720.4), w_dangle= 98.3%, w_backbone=  1.7%
+  mode  1: lambda=1.027e-05, IPR=0.0007 (N_eff=1521.8), w_dangle= 86.1%, w_backbone= 13.6%
+  mode  2: lambda=1.711e-05, IPR=0.0006 (N_eff=1717.6), w_dangle= 83.6%, w_backbone= 16.1%
+  mode  3: lambda=3.193e-05, IPR=0.0006 (N_eff=1599.6), w_dangle= 91.4%, w_backbone=  8.4%
+  mode  4: lambda=5.377e-05, IPR=0.0018 (N_eff= 559.8), w_dangle= 92.6%, w_backbone=  7.2%
+  mode  5: lambda=5.561e-05, IPR=0.0011 (N_eff= 935.3), w_dangle= 91.7%, w_backbone=  8.1%
+  mode  6: lambda=6.505e-05, IPR=0.0016 (N_eff= 632.6), w_dangle= 91.0%, w_backbone=  8.8%
+  mode  7: lambda=7.079e-05, IPR=0.0029 (N_eff= 341.6), w_dangle= 93.7%, w_backbone=  6.2%
+  mode  8: lambda=7.891e-05, IPR=0.0018 (N_eff= 568.8), w_dangle= 98.2%, w_backbone=  1.8%
+  mode  9: lambda=7.926e-05, IPR=0.0017 (N_eff= 600.8), w_dangle= 98.5%, w_backbone=  1.4%
   mode 10: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
 ```
 
@@ -649,9 +649,9 @@ for idx, c_key in enumerate(data["boundary_case_names"]):
 === Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
 Sampled entanglements: 133.0 | PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
   melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
-  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.820e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.4244 MPa
+  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.3877 MPa
   net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
-  net_static_ent    : N_zero=  1.0, min_nz_lambda=5.390e-04, G_MEHP(gen)=0.3146 MPa, G_MEHP(static_bonds)=0.5811 MPa
+  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2555 MPa, G_MEHP(static_bonds)=0.5299 MPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 575-579 -->
@@ -667,10 +667,10 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-12).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 3.806 seconds)
+**Total running time of the script:** (0 minutes 5.456 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
