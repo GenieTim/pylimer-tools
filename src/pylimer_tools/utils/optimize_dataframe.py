@@ -7,11 +7,24 @@ Heavily inspired by the following sources:
 - https://stackoverflow.com/questions/57531388/how-can-i-reduce-the-memory-of-a-pandas-dataframe
 """
 
+from __future__ import annotations
+
 import gc
-from typing import List, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
+
+_INT_DOWNCAST_DTYPES: tuple[type[np.integer[Any]], ...] = (
+    np.int8,
+    np.uint8,
+    np.int16,
+    np.uint16,
+    np.int32,
+    np.uint32,
+    np.int64,
+    np.uint64,
+)
 
 
 def reduce_mem_usage(
@@ -56,48 +69,27 @@ def reduce_mem_usage(
             or isinstance(col_type, pd.CategoricalDtype)
             or pd.api.types.is_datetime64_any_dtype(col_type)
             or pd.api.types.is_timedelta64_dtype(col_type)
+            or pd.api.types.is_complex_dtype(col_type)
         ):
             continue
 
         if pd.api.types.is_numeric_dtype(col_type) and col_type != object:
-            c_min = df[col].min()
-            c_max = df[col].max()
+            if df[col].empty:
+                continue
 
             if pd.api.types.is_integer_dtype(col_type):
-                if c_min >= np.iinfo(np.int8).min and c_max <= np.iinfo(np.int8).max:
-                    df[col] = df[col].astype(np.int8)
-                elif (
-                    c_min >= np.iinfo(np.uint8).min and c_max <= np.iinfo(np.uint8).max
-                ):
-                    df[col] = df[col].astype(np.uint8)
-                elif (
-                    c_min >= np.iinfo(np.int16).min and c_max <= np.iinfo(np.int16).max
-                ):
-                    df[col] = df[col].astype(np.int16)
-                elif (
-                    c_min >= np.iinfo(np.uint16).min
-                    and c_max <= np.iinfo(np.uint16).max
-                ):
-                    df[col] = df[col].astype(np.uint16)
-                elif (
-                    c_min >= np.iinfo(np.int32).min and c_max <= np.iinfo(np.int32).max
-                ):
-                    df[col] = df[col].astype(np.int32)
-                elif (
-                    c_min >= np.iinfo(np.uint32).min
-                    and c_max <= np.iinfo(np.uint32).max
-                ):
-                    df[col] = df[col].astype(np.uint32)
-                elif (
-                    c_min >= np.iinfo(np.int64).min and c_max <= np.iinfo(np.int64).max
-                ):
-                    df[col] = df[col].astype(np.int64)
-                elif (
-                    c_min >= np.iinfo(np.uint64).min
-                    and c_max <= np.iinfo(np.uint64).max
-                ):
-                    df[col] = df[col].astype(np.uint64)
-            else:
+                if df[col].isna().any():
+                    continue
+                c_min = df[col].min()
+                c_max = df[col].max()
+                for dtype in _INT_DOWNCAST_DTYPES:
+                    info = np.iinfo(dtype)
+                    if c_min >= info.min and c_max <= info.max:
+                        df[col] = df[col].astype(dtype)
+                        break
+            elif col_type != np.float16:
+                c_min = df[col].min()
+                c_max = df[col].max()
                 if (
                     c_min >= np.finfo(np.float32).min
                     and c_max <= np.finfo(np.float32).max
@@ -111,7 +103,8 @@ def reduce_mem_usage(
     end_mem = df.memory_usage().sum() / 1024**2
     if print_stats:
         print("Memory usage after optimization is: {:.3f} MB".format(end_mem))
-        print("Decreased by {:.1f}%".format(100 * (start_mem - end_mem) / start_mem))
+        pct_decrease = 100 * (start_mem - end_mem) / start_mem if start_mem > 0 else 0.0
+        print("Decreased by {:.1f}%".format(pct_decrease))
 
     return df
 

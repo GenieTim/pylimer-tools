@@ -1206,13 +1206,7 @@ DataFileParser::readVelocities(const char*& cursor,
                                errMsg);
     });
 
-  bool inOrder = true;
-  for (size_t k = 0; k < nAtomsSz; ++k) {
-    if (parsedAtomIds[k] != this->atomIds[k]) {
-      inOrder = false;
-      break;
-    }
-  }
+  const bool inOrder = (parsedAtomIds == this->atomIds);
 
   if (inOrder) {
     this->additionalAtomData["vx"] = std::move(parsedVx);
@@ -1278,13 +1272,7 @@ DataFileParser::finalizePendingVelocities(
          : std::string()) +
       ").");
 
-  bool inOrder = true;
-  for (size_t i = 0; i < nAtomsSz; ++i) {
-    if (pendingVelAtomIds[i] != this->atomIds[i]) {
-      inOrder = false;
-      break;
-    }
-  }
+  const bool inOrder = (pendingVelAtomIds == this->atomIds);
   if (inOrder) {
     this->additionalAtomData["vx"] = pendingVx;
     this->additionalAtomData["vy"] = pendingVy;

@@ -154,3 +154,28 @@ class TestOptimizeDf(PandasComparingTestCase):
         self.assertEqual(opt["str_col"].dtype, "category")
         self.assertTrue(pd.api.types.is_bool_dtype(opt["flag"].dtype))
         self.assertEqual(opt["float_col"].dtype, np.float32)
+
+    def test_empty_nullable_float16_and_complex_dtypes(self) -> None:
+        truly_empty_df = pd.DataFrame()
+        reduced_truly_empty = reduce_mem_usage(
+            truly_empty_df, inplace=False, print_stats=True
+        )
+        self.assertTrue(reduced_truly_empty.empty)
+
+        empty_df = pd.DataFrame({"a": pd.Series([], dtype=np.int64)})
+        reduced_empty = reduce_mem_usage(empty_df, inplace=False, print_stats=True)
+        self.assertTrue(reduced_empty.empty)
+        self.assertEqual(reduced_empty["a"].dtype, np.int64)
+
+        df = pd.DataFrame(
+            {
+                "nullable_int": pd.Series([1, pd.NA, 3], dtype="Int64"),
+                "f16": np.array([1.5, 2.5, 3.5], dtype=np.float16),
+                "cplx": np.array([1 + 2j, 3 + 4j, 5 + 6j], dtype=np.complex128),
+            }
+        )
+        reduced = reduce_mem_usage(df, inplace=False)
+        self.assertEqual(reduced["nullable_int"].dtype, pd.Int64Dtype())
+        self.assertTrue(pd.isna(reduced["nullable_int"].iloc[1]))
+        self.assertEqual(reduced["f16"].dtype, np.float16)
+        self.assertEqual(reduced["cplx"].dtype, np.complex128)

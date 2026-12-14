@@ -1,7 +1,5 @@
 #pragma once
 
-#include <fstream>
-
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 
@@ -42,24 +40,6 @@ operator==(const Eigen::DenseBase<Derived>& eigenVec,
   }
 
   return true;
-}
-
-/**
- * @brief Equality comparison between std::vector and Eigen vector
- *
- * @tparam T The scalar type of the std::vector
- * @tparam Derived The derived Eigen type
- * @param stdVec The std::vector
- * @param eigenVec The Eigen vector
- * @return true if vectors are equal
- * @return false otherwise
- */
-template<typename T, typename Derived>
-bool
-operator==(const std::vector<T>& stdVec,
-           const Eigen::DenseBase<Derived>& eigenVec)
-{
-  return eigenVec == stdVec;
 }
 
 template<typename Derived>
@@ -103,41 +83,6 @@ isSelfAdjoint(const SparseMatrix<double>& mat, const double tol = 1e-9)
     }
   }
   return true;
-}
-
-static inline void
-saveSparseMatrix(const Eigen::SparseMatrix<double>& mat,
-                 const std::string& filename)
-{
-  std::ofstream file(filename);
-  if (!file.is_open())
-    return;
-
-  file << "%%MatrixMarket matrix coordinate real general\n";
-  file << mat.rows() << " " << mat.cols() << " " << mat.nonZeros() << "\n";
-
-  for (int k = 0; k < mat.outerSize(); ++k) {
-    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, k); it; ++it) {
-      file << (it.row() + 1) << " " << (it.col() + 1) << " " << it.value()
-           << "\n";
-    }
-  }
-
-  file.close();
-}
-
-static inline void
-saveDenseVector(const Eigen::VectorXd& vec, const std::string& filename)
-{
-  std::ofstream file(filename);
-  if (!file.is_open())
-    return;
-
-  for (const double i : vec) {
-    file << i << "\n";
-  }
-
-  file.close();
 }
 
 }

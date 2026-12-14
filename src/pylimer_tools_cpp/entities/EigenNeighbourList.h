@@ -70,14 +70,6 @@ namespace entities {
     bool operator==(const EigenNeighbourList& other) const;
 
     /**
-     * @brief Inequality operator to compare two EigenNeighbourList instances
-     *
-     * @param other The other EigenNeighbourList to compare with
-     * @return bool True if the two instances are not equal
-     */
-    bool operator!=(const EigenNeighbourList& other) const;
-
-    /**
      * @brief Initialize or re-initialize the neighbour list with a new box,
      * cutoff, and coordinates
      *

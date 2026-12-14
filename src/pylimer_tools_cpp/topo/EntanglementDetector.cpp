@@ -4,9 +4,17 @@
 #include "../entities/Universe.h"
 #include "../topo/ActiveNetwork.h"
 #include "../topo/TopologyCalc.h"
+#include "../topo/TwoCorePeeling.h"
 #include "../utils/FastRng.h"
+#include "../utils/ParallelExceptionGuard.h"
+#include "../utils/PeriodicGridUtils.h"
 #include "../utils/RandomWalker.h"
 #include "../utils/StringUtils.h"
+#if defined(__x86_64__) || defined(_M_X64)
+#include <immintrin.h>
+#elif defined(_M_ARM64)
+#include <intrin.h>
+#endif
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -15,6 +23,7 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -543,68 +552,17 @@ peelTopologicalLeavesDetailed(
 {
   const size_t nCrosslinks = crosslinkerUniverse.xlinkX.size();
   const size_t nStrands = crosslinkerUniverse.beadsInStrand.size();
+  pylimer_tools::topo::MultigraphTwoCoreResult twoCore =
+    pylimer_tools::topo::peelMultigraphTwoCore(
+      nCrosslinks,
+      nStrands,
+      [&crosslinkerUniverse](const size_t s) -> std::pair<long int, long int> {
+        return { crosslinkerUniverse.strandFrom[s],
+                 crosslinkerUniverse.strandTo[s] };
+      });
   TopologicalLeafPeelingResult result;
-  result.strandIsIgnored.assign(nStrands, false);
-  result.crosslinkerIsIgnored.assign(nCrosslinks, false);
-  std::vector<std::vector<size_t>> incidentStrands(nCrosslinks);
-  std::vector<size_t> activeNonLoopDegree(nCrosslinks, 0);
-  std::vector<size_t> primaryLoopCount(nCrosslinks, 0);
-
-  for (size_t s = 0; s < nStrands; ++s) {
-    const long int u = crosslinkerUniverse.strandFrom[s];
-    const long int v = crosslinkerUniverse.strandTo[s];
-    if (u < 0 || v < 0) {
-      result.strandIsIgnored[s] = true;
-    } else {
-      const size_t uIdx = static_cast<size_t>(u);
-      const size_t vIdx = static_cast<size_t>(v);
-      INVALIDARG_EXP_IFN(
-        uIdx < nCrosslinks && vIdx < nCrosslinks,
-        "Crosslinker index out of bounds in strandFrom / strandTo.");
-      if (uIdx == vIdx) {
-        primaryLoopCount[uIdx] += 1;
-      } else {
-        incidentStrands[uIdx].push_back(s);
-        incidentStrands[vIdx].push_back(s);
-        activeNonLoopDegree[uIdx] += 1;
-        activeNonLoopDegree[vIdx] += 1;
-      }
-    }
-  }
-
-  std::vector<size_t> peelQueue;
-  peelQueue.reserve(nCrosslinks);
-  for (size_t xl = 0; xl < nCrosslinks; ++xl) {
-    if (activeNonLoopDegree[xl] <= 1 && primaryLoopCount[xl] == 0) {
-      peelQueue.push_back(xl);
-      result.crosslinkerIsIgnored[xl] = true;
-    }
-  }
-
-  size_t qHead = 0;
-  while (qHead < peelQueue.size()) {
-    const size_t xl = peelQueue[qHead++];
-    for (const size_t s : incidentStrands[xl]) {
-      if (result.strandIsIgnored[s]) {
-        continue;
-      }
-      result.strandIsIgnored[s] = true;
-      const size_t u = static_cast<size_t>(crosslinkerUniverse.strandFrom[s]);
-      const size_t v = static_cast<size_t>(crosslinkerUniverse.strandTo[s]);
-      const size_t other = (u == xl) ? v : u;
-      if (activeNonLoopDegree[xl] > 0) {
-        activeNonLoopDegree[xl] -= 1;
-      }
-      if (activeNonLoopDegree[other] > 0) {
-        activeNonLoopDegree[other] -= 1;
-        if (activeNonLoopDegree[other] <= 1 && primaryLoopCount[other] == 0 &&
-            !result.crosslinkerIsIgnored[other]) {
-          peelQueue.push_back(other);
-          result.crosslinkerIsIgnored[other] = true;
-        }
-      }
-    }
-  }
+  result.strandIsIgnored = std::move(twoCore.edgeIsPeeled);
+  result.crosslinkerIsIgnored = std::move(twoCore.nodeIsPeeled);
   return result;
 }
 
@@ -722,57 +680,6 @@ namespace {
     bool isPrimaryLoop = false;
   };
 
-  class CompactBitset
-  {
-  public:
-    explicit CompactBitset(const size_t nBits = 0)
-      : words_((nBits + 63) / 64, 0ULL)
-    {
-    }
-
-    [[nodiscard]] bool test(const size_t idx) const noexcept
-    {
-      return (this->words_[idx >> 6] & (uint64_t{ 1 } << (idx & 63))) != 0ULL;
-    }
-
-    bool setIfUnset(const size_t idx) noexcept
-    {
-      uint64_t& word = this->words_[idx >> 6];
-      const uint64_t mask = uint64_t{ 1 } << (idx & 63);
-      if ((word & mask) != 0ULL) {
-        return false;
-      }
-      word |= mask;
-      return true;
-    }
-
-    void collectUnsetIndices(const size_t nBits, std::vector<size_t>& out) const
-    {
-      out.clear();
-      if (nBits == 0) {
-        return;
-      }
-      const size_t nWords = (nBits + 63) / 64;
-      for (size_t w = 0; w < nWords; ++w) {
-        uint64_t inv = ~this->words_[w];
-        if (w + 1 == nWords && (nBits & 63) != 0) {
-          const uint64_t validMask = (uint64_t{ 1 } << (nBits & 63)) - 1ULL;
-          inv &= validMask;
-        }
-        const size_t base = w << 6;
-        while (inv != 0ULL) {
-          const unsigned int bit =
-            static_cast<unsigned int>(std::countr_zero(inv));
-          out.push_back(base + static_cast<size_t>(bit));
-          inv &= (inv - 1ULL);
-        }
-      }
-    }
-
-  private:
-    std::vector<uint64_t> words_;
-  };
-
   /**
    * @brief Dilated 3D spatial grid storing query bead indices in every cell
    *        within `upperCutoff` of each query position using 2-pass flat CSR
@@ -791,66 +698,25 @@ namespace {
                const size_t nQueries,
                const double upperCutoff)
     {
-      this->perpL_ = box.getReducedPerpendicularThicknesses();
-      this->HredInv_ = box.getReducedInverseCellMatrix();
-      this->origin_ = box.getOrigin();
-      this->isOrthogonal_ = box.isOrthogonal();
-
       const double safeCellSize = std::max(1e-3, upperCutoff);
-      for (int d = 0; d < 3; ++d) {
-        const double ratio = this->perpL_[d] / safeCellSize;
-        this->nCells_[d] = (std::isfinite(ratio) && ratio >= 1.0)
-                             ? static_cast<size_t>(std::floor(ratio))
-                             : 1;
-      }
       const size_t maxCells =
         std::min<size_t>(2000000, std::max<size_t>(4096, 16 * nQueries));
-      const double prodD = static_cast<double>(this->nCells_[0]) *
-                           static_cast<double>(this->nCells_[1]) *
-                           static_cast<double>(this->nCells_[2]);
-      if (prodD > static_cast<double>(maxCells)) {
-        const double scale = std::cbrt(prodD / static_cast<double>(maxCells));
-        for (int d = 0; d < 3; ++d) {
-          this->nCells_[d] =
-            std::max<size_t>(1,
-                             static_cast<size_t>(std::floor(
-                               static_cast<double>(this->nCells_[d]) / scale)));
-        }
-        while (this->nCells_[0] * this->nCells_[1] * this->nCells_[2] >
-               maxCells) {
-          int maxAxis = 0;
-          if (this->nCells_[1] > this->nCells_[maxAxis]) {
-            maxAxis = 1;
-          }
-          if (this->nCells_[2] > this->nCells_[maxAxis]) {
-            maxAxis = 2;
-          }
-          if (this->nCells_[maxAxis] <= 1) {
-            break;
-          }
-          this->nCells_[maxAxis] =
-            std::max<size_t>(1, this->nCells_[maxAxis] / 2);
-        }
-      }
+      const std::array<size_t, 3> nCells =
+        pylimer_tools::utils::computePeriodicGridDims(
+          box.getReducedPerpendicularThicknesses(), safeCellSize, maxCells);
+      this->geom_ = pylimer_tools::utils::PeriodicGridGeometry(box, nCells);
 
-      this->totalCells_ =
-        this->nCells_[0] * this->nCells_[1] * this->nCells_[2];
-      for (int d = 0; d < 3; ++d) {
-        this->cellWidth_[d] =
-          this->perpL_[d] / static_cast<double>(this->nCells_[d]);
-        this->invL_[d] = 1.0 / box.getL(d);
-        this->nCellsD_[d] = static_cast<double>(this->nCells_[d]);
-        this->invCellWidth_[d] = this->nCellsD_[d] * this->invL_[d];
-      }
+      const double minL = std::min(
+        { this->geom_.perpL[0], this->geom_.perpL[1], this->geom_.perpL[2] });
+      this->noPbcFastPath_ =
+        this->geom_.isOrthogonal && this->geom_.nCells[0] >= 3 &&
+        this->geom_.nCells[1] >= 3 && this->geom_.nCells[2] >= 3 &&
+        (2.0 * (upperCutoff + 1e-3) < minL);
 
-      const double minL =
-        std::min({ this->perpL_[0], this->perpL_[1], this->perpL_[2] });
-      this->noPbcFastPath_ = this->isOrthogonal_ && this->nCells_[0] >= 3 &&
-                             this->nCells_[1] >= 3 && this->nCells_[2] >= 3 &&
-                             (2.0 * (upperCutoff + 1e-3) < minL);
-
-      const double maxL =
-        std::max({ this->perpL_[0], this->perpL_[1], this->perpL_[2], 1.0 });
+      const double maxL = std::max({ this->geom_.perpL[0],
+                                     this->geom_.perpL[1],
+                                     this->geom_.perpL[2],
+                                     1.0 });
       const float coordScaleF = static_cast<float>(maxL);
       const float filterMarginF = std::max(
         1e-3f, 8.0f * std::numeric_limits<float>::epsilon() * coordScaleF);
@@ -858,7 +724,7 @@ namespace {
         (static_cast<float>(upperCutoff) + filterMarginF) *
         (static_cast<float>(upperCutoff) + filterMarginF);
 
-      this->cellOffsets_.assign(this->totalCells_ + 1, 0);
+      this->cellOffsets_.assign(this->geom_.totalCells + 1, 0);
       if (nQueries == 0) {
         this->entryQ_.clear();
         this->entryX_.clear();
@@ -886,12 +752,13 @@ namespace {
                                     ++totalEntries;
                                   });
 
-      for (size_t c = 0; c < this->totalCells_; ++c) {
-        this->cellOffsets_[c + 1] += this->cellOffsets_[c];
-      }
-      this->cursor_.assign(this->cellOffsets_.begin(),
-                           this->cellOffsets_.begin() +
-                             static_cast<std::ptrdiff_t>(this->totalCells_));
+      std::partial_sum(this->cellOffsets_.begin(),
+                       this->cellOffsets_.end(),
+                       this->cellOffsets_.begin());
+      this->cursor_.assign(
+        this->cellOffsets_.begin(),
+        this->cellOffsets_.begin() +
+          static_cast<std::ptrdiff_t>(this->geom_.totalCells));
       this->entryQ_.resize(totalEntries);
       const size_t nCoordinates = this->noPbcFastPath_ ? totalEntries : 0;
       this->entryX_.resize(nCoordinates);
@@ -957,70 +824,10 @@ namespace {
       return this->cellOffsets_.data();
     }
 
-    [[nodiscard]] size_t cellIndexFromWrappedOrthogonal(
-      const double r2Wx,
-      const double r2Wy,
-      const double r2Wz) const noexcept
+    [[nodiscard]] const pylimer_tools::utils::PeriodicGridGeometry& geometry()
+      const noexcept
     {
-      const size_t ix =
-        std::min<size_t>(static_cast<size_t>(r2Wx * this->invCellWidth_[0]),
-                         this->nCells_[0] - 1);
-      const size_t iy =
-        std::min<size_t>(static_cast<size_t>(r2Wy * this->invCellWidth_[1]),
-                         this->nCells_[1] - 1);
-      const size_t iz =
-        std::min<size_t>(static_cast<size_t>(r2Wz * this->invCellWidth_[2]),
-                         this->nCells_[2] - 1);
-      return this->flatIndex(ix, iy, iz);
-    }
-
-    [[nodiscard]] size_t cellIndexOrthogonal(const double x,
-                                             const double y,
-                                             const double z) const noexcept
-    {
-      double fx = (x - this->origin_[0]) * this->invL_[0];
-      fx -= std::floor(fx);
-      if (fx >= 1.0 || fx < 0.0) {
-        fx = 0.0;
-      }
-      double fy = (y - this->origin_[1]) * this->invL_[1];
-      fy -= std::floor(fy);
-      if (fy >= 1.0 || fy < 0.0) {
-        fy = 0.0;
-      }
-      double fz = (z - this->origin_[2]) * this->invL_[2];
-      fz -= std::floor(fz);
-      if (fz >= 1.0 || fz < 0.0) {
-        fz = 0.0;
-      }
-      const size_t ix = std::min<size_t>(
-        static_cast<size_t>(fx * this->nCellsD_[0]), this->nCells_[0] - 1);
-      const size_t iy = std::min<size_t>(
-        static_cast<size_t>(fy * this->nCellsD_[1]), this->nCells_[1] - 1);
-      const size_t iz = std::min<size_t>(
-        static_cast<size_t>(fz * this->nCellsD_[2]), this->nCells_[2] - 1);
-      return this->flatIndex(ix, iy, iz);
-    }
-
-    [[nodiscard]] size_t cellIndexTriclinic(const double x,
-                                            const double y,
-                                            const double z) const noexcept
-    {
-      const Eigen::Vector3d d(
-        x - this->origin_[0], y - this->origin_[1], z - this->origin_[2]);
-      Eigen::Array3d frac = (this->HredInv_ * d).array();
-      frac -= frac.floor();
-      size_t idx[3];
-      for (int axis = 0; axis < 3; ++axis) {
-        if (frac[axis] >= 1.0 || frac[axis] < 0.0) {
-          frac[axis] = 0.0;
-        }
-        const long int raw =
-          static_cast<long int>(std::floor(frac[axis] * this->nCellsD_[axis]));
-        idx[axis] = static_cast<size_t>(std::clamp<long int>(
-          raw, 0, static_cast<long int>(this->nCells_[axis]) - 1));
-      }
-      return this->flatIndex(idx[0], idx[1], idx[2]);
+      return this->geom_;
     }
 
     [[nodiscard]] std::pair<const uint32_t*, const uint32_t*> cellRange(
@@ -1045,124 +852,120 @@ namespace {
     {
       const double pad = upperCutoff + 1e-9;
       const double padSq = pad * pad;
+      const Eigen::Vector3d padExtents = Eigen::Vector3d::Constant(pad);
+      const bool collapseFullAxis = !this->noPbcFastPath_;
+      const bool isOrtho = this->geom_.isOrthogonal;
 
       for (size_t q = 0; q < nQueries; ++q) {
-        const Eigen::Vector3d dPos(qx[q] - this->origin_[0],
-                                   qy[q] - this->origin_[1],
-                                   qz[q] - this->origin_[2]);
-        double rel[3];
-        if (this->isOrthogonal_) {
-          for (int d = 0; d < 3; ++d) {
-            double w =
-              dPos[d] - this->perpL_[d] * std::floor(dPos[d] * this->invL_[d]);
-            if (w >= this->perpL_[d] || w < 0.0) {
-              w = 0.0;
-            }
-            rel[d] = w;
-          }
+        Eigen::Vector3d rel = Eigen::Vector3d::Zero();
+        if (isOrtho) {
+          rel[0] =
+            pylimer_tools::utils::wrapPeriodicCoord(qx[q],
+                                                    this->geom_.origin[0],
+                                                    this->geom_.perpL[0],
+                                                    this->geom_.invL[0]);
+          rel[1] =
+            pylimer_tools::utils::wrapPeriodicCoord(qy[q],
+                                                    this->geom_.origin[1],
+                                                    this->geom_.perpL[1],
+                                                    this->geom_.invL[1]);
+          rel[2] =
+            pylimer_tools::utils::wrapPeriodicCoord(qz[q],
+                                                    this->geom_.origin[2],
+                                                    this->geom_.perpL[2],
+                                                    this->geom_.invL[2]);
           if (writeWrapped && qxW != nullptr) {
             qxW[q] = rel[0];
             qyW[q] = rel[1];
             qzW[q] = rel[2];
           }
         } else {
-          Eigen::Array3d frac = (this->HredInv_ * dPos).array();
-          frac -= frac.floor();
-          for (int d = 0; d < 3; ++d) {
-            if (frac[d] >= 1.0 || frac[d] < 0.0) {
-              frac[d] = 0.0;
-            }
-            rel[d] = frac[d] * this->perpL_[d];
-          }
+          const Eigen::Array3d frac =
+            this->geom_.wrappedFractional(Eigen::Vector3d(qx[q], qy[q], qz[q]));
+          rel = (frac * this->geom_.perpL).matrix();
         }
 
-        long int lo[3];
-        long int hi[3];
-        bool fullAxis[3];
-        for (int d = 0; d < 3; ++d) {
-          lo[d] = static_cast<long int>(
-            std::floor((rel[d] - pad) / this->cellWidth_[d]));
-          hi[d] = static_cast<long int>(
-            std::floor((rel[d] + pad) / this->cellWidth_[d]));
-          fullAxis[d] =
-            !this->noPbcFastPath_ &&
-            (hi[d] - lo[d] + 1 >= static_cast<long int>(this->nCells_[d]));
-          if (fullAxis[d]) {
-            lo[d] = 0;
-            hi[d] = static_cast<long int>(this->nCells_[d]) - 1;
-          }
-        }
+        const pylimer_tools::utils::AxisCellRange range =
+          this->geom_.normalExtentCellRange(
+            rel, padExtents, false, collapseFullAxis);
 
-        for (long int ix = lo[0]; ix <= hi[0]; ++ix) {
-          double dx = 0.0;
-          if (this->isOrthogonal_ && !fullAxis[0]) {
-            const double cLo = static_cast<double>(ix) * this->cellWidth_[0];
+        for (long int iz = range.lo[2]; iz <= range.hi[2]; ++iz) {
+          double dz = 0.0;
+          if (isOrtho && !range.fullAxis[2]) {
+            const double cLo =
+              static_cast<double>(iz) * this->geom_.cellWidth[2];
             const double cHi =
-              static_cast<double>(ix + 1) * this->cellWidth_[0];
-            if (rel[0] < cLo) {
-              dx = cLo - rel[0];
-            } else if (rel[0] > cHi) {
-              dx = rel[0] - cHi;
+              static_cast<double>(iz + 1) * this->geom_.cellWidth[2];
+            if (rel[2] < cLo) {
+              dz = cLo - rel[2];
+            } else if (rel[2] > cHi) {
+              dz = rel[2] - cHi;
             }
           }
-          const double dx2 = dx * dx;
-          if (this->isOrthogonal_ && dx2 > padSq) {
+          const double dz2 = dz * dz;
+          if (isOrtho && dz2 > padSq) {
             continue;
           }
-          const size_t wx = wrapIndex(ix, this->nCells_[0]);
-          const long int wrapCyclesX = (static_cast<long int>(wx) - ix) /
-                                       static_cast<long int>(this->nCells_[0]);
-          const float imgX = static_cast<float>(
-            rel[0] + static_cast<double>(wrapCyclesX) * this->perpL_[0]);
+          const size_t wz =
+            pylimer_tools::utils::wrapCellIndex(iz, this->geom_.nCells[2]);
+          const long int wrapCyclesZ =
+            (static_cast<long int>(wz) - iz) /
+            static_cast<long int>(this->geom_.nCells[2]);
+          const float imgZ = static_cast<float>(
+            rel[2] + static_cast<double>(wrapCyclesZ) * this->geom_.perpL[2]);
 
-          for (long int iy = lo[1]; iy <= hi[1]; ++iy) {
+          for (long int iy = range.lo[1]; iy <= range.hi[1]; ++iy) {
             double dy = 0.0;
-            if (this->isOrthogonal_ && !fullAxis[1]) {
-              const double cLo = static_cast<double>(iy) * this->cellWidth_[1];
+            if (isOrtho && !range.fullAxis[1]) {
+              const double cLo =
+                static_cast<double>(iy) * this->geom_.cellWidth[1];
               const double cHi =
-                static_cast<double>(iy + 1) * this->cellWidth_[1];
+                static_cast<double>(iy + 1) * this->geom_.cellWidth[1];
               if (rel[1] < cLo) {
                 dy = cLo - rel[1];
               } else if (rel[1] > cHi) {
                 dy = rel[1] - cHi;
               }
             }
-            const double dxy2 = dx2 + dy * dy;
-            if (this->isOrthogonal_ && dxy2 > padSq) {
+            const double dzy2 = dz2 + dy * dy;
+            if (isOrtho && dzy2 > padSq) {
               continue;
             }
-            const size_t wy = wrapIndex(iy, this->nCells_[1]);
+            const size_t wy =
+              pylimer_tools::utils::wrapCellIndex(iy, this->geom_.nCells[1]);
             const long int wrapCyclesY =
               (static_cast<long int>(wy) - iy) /
-              static_cast<long int>(this->nCells_[1]);
+              static_cast<long int>(this->geom_.nCells[1]);
             const float imgY = static_cast<float>(
-              rel[1] + static_cast<double>(wrapCyclesY) * this->perpL_[1]);
+              rel[1] + static_cast<double>(wrapCyclesY) * this->geom_.perpL[1]);
 
-            for (long int iz = lo[2]; iz <= hi[2]; ++iz) {
-              if (this->isOrthogonal_) {
-                double dz = 0.0;
-                if (!fullAxis[2]) {
+            for (long int ix = range.lo[0]; ix <= range.hi[0]; ++ix) {
+              if (isOrtho) {
+                double dx = 0.0;
+                if (!range.fullAxis[0]) {
                   const double cLo =
-                    static_cast<double>(iz) * this->cellWidth_[2];
+                    static_cast<double>(ix) * this->geom_.cellWidth[0];
                   const double cHi =
-                    static_cast<double>(iz + 1) * this->cellWidth_[2];
-                  if (rel[2] < cLo) {
-                    dz = cLo - rel[2];
-                  } else if (rel[2] > cHi) {
-                    dz = rel[2] - cHi;
+                    static_cast<double>(ix + 1) * this->geom_.cellWidth[0];
+                  if (rel[0] < cLo) {
+                    dx = cLo - rel[0];
+                  } else if (rel[0] > cHi) {
+                    dx = rel[0] - cHi;
                   }
                 }
-                if (dxy2 + dz * dz > padSq) {
+                if (dzy2 + dx * dx > padSq) {
                   continue;
                 }
               }
-              const size_t wz = wrapIndex(iz, this->nCells_[2]);
-              const long int wrapCyclesZ =
-                (static_cast<long int>(wz) - iz) /
-                static_cast<long int>(this->nCells_[2]);
-              const float imgZ = static_cast<float>(
-                rel[2] + static_cast<double>(wrapCyclesZ) * this->perpL_[2]);
-              const size_t cell = this->flatIndex(wx, wy, wz);
+              const size_t wx =
+                pylimer_tools::utils::wrapCellIndex(ix, this->geom_.nCells[0]);
+              const long int wrapCyclesX =
+                (static_cast<long int>(wx) - ix) /
+                static_cast<long int>(this->geom_.nCells[0]);
+              const float imgX =
+                static_cast<float>(rel[0] + static_cast<double>(wrapCyclesX) *
+                                              this->geom_.perpL[0]);
+              const size_t cell = this->geom_.flatIndex(wx, wy, wz);
               cb(cell, q, imgX, imgY, imgZ);
             }
           }
@@ -1170,71 +973,15 @@ namespace {
       }
     }
 
-    static size_t wrapIndex(const long int idx, const size_t n) noexcept
-    {
-      const long int m = static_cast<long int>(n);
-      const long int r = idx % m;
-      return static_cast<size_t>(r < 0 ? r + m : r);
-    }
-
-    [[nodiscard]] size_t flatIndex(const size_t x,
-                                   const size_t y,
-                                   const size_t z) const noexcept
-    {
-      return (x * this->nCells_[1] + y) * this->nCells_[2] + z;
-    }
-
-    Eigen::Array3d perpL_ = Eigen::Array3d::Ones();
-    Eigen::Matrix3d HredInv_ = Eigen::Matrix3d::Identity();
-    Eigen::Vector3d origin_ = Eigen::Vector3d::Zero();
-    bool isOrthogonal_ = true;
+    pylimer_tools::utils::PeriodicGridGeometry geom_{};
     bool noPbcFastPath_ = false;
     float filterCutoffSqF_ = 0.0f;
-    size_t nCells_[3] = { 1, 1, 1 };
-    size_t totalCells_ = 1;
-    Eigen::Array3d cellWidth_ = Eigen::Array3d::Ones();
-    Eigen::Array3d invL_ = Eigen::Array3d::Ones();
-    Eigen::Array3d nCellsD_ = Eigen::Array3d::Ones();
-    Eigen::Array3d invCellWidth_ = Eigen::Array3d::Ones();
     std::vector<uint32_t> cellOffsets_;
     std::vector<uint32_t> entryQ_;
     std::vector<float> entryX_;
     std::vector<float> entryY_;
     std::vector<float> entryZ_;
     std::vector<uint32_t> cursor_;
-  };
-
-  /**
-   * @brief Keeps the first exception thrown in an OpenMP region, which must not
-   * leave the region, to rethrow it afterwards.
-   */
-  class ParallelExceptionGuard
-  {
-  public:
-    template<typename Function>
-    void run(Function&& function) noexcept
-    {
-      try {
-        function();
-      } catch (...) {
-#ifdef OPENMP_FOUND
-#pragma omp critical(entanglementDetectorException)
-#endif
-        if (!this->exception_) {
-          this->exception_ = std::current_exception();
-        }
-      }
-    }
-
-    void rethrow() const
-    {
-      if (this->exception_) {
-        std::rethrow_exception(this->exception_);
-      }
-    }
-
-  private:
-    std::exception_ptr exception_;
   };
 
   constexpr size_t kTopK = 4;
@@ -1269,13 +1016,22 @@ namespace {
     }
   };
 
-  struct alignas(64) PaddedSpinLock
+  struct alignas(128) PaddedSpinLock
   {
-    std::atomic_flag flag = ATOMIC_FLAG_INIT;
+    std::atomic_flag flag{};
 
     void lock() noexcept
     {
       while (this->flag.test_and_set(std::memory_order_acquire)) {
+        while (this->flag.test(std::memory_order_relaxed)) {
+#if defined(__x86_64__) || defined(_M_X64)
+          _mm_pause();
+#elif defined(_M_ARM64)
+          __yield();
+#elif defined(__aarch64__)
+          __asm__ volatile("yield");
+#endif
+        }
       }
     }
 
@@ -1480,7 +1236,7 @@ randomlyFindEntanglementsOnDemand(
     0, std::numeric_limits<uint64_t>::max());
   pylimer_tools::utils::Xoshiro256StarStar batchRng(batchSeedDist(masterRng));
 
-  CompactBitset beadUnavailable(totalInternalBeads);
+  std::vector<bool> beadUnavailable(totalInternalBeads, false);
   size_t totalUnavailable = 0;
 
   std::vector<Eigen::Vector3d> sampledPos1;
@@ -1599,7 +1355,7 @@ randomlyFindEntanglementsOnDemand(
       while (batchGlobals.size() < batchSize) {
         const size_t g =
           static_cast<size_t>(batchRng.uniformBounded(totalInternalBeads));
-        if (beadUnavailable.test(g)) {
+        if (beadUnavailable[g]) {
           continue;
         }
         size_t pos = static_cast<size_t>(pylimer_tools::utils::splitMix64Hash(
@@ -1620,7 +1376,12 @@ randomlyFindEntanglementsOnDemand(
         batchGlobals.push_back(g);
       }
     } else {
-      beadUnavailable.collectUnsetIndices(totalInternalBeads, unsetScratch);
+      unsetScratch.clear();
+      for (size_t g = 0; g < totalInternalBeads; ++g) {
+        if (!beadUnavailable[g]) {
+          unsetScratch.push_back(g);
+        }
+      }
       for (size_t i = 0; i < batchSize; ++i) {
         const size_t j =
           i +
@@ -1698,7 +1459,7 @@ randomlyFindEntanglementsOnDemand(
       }
     }
 
-    ParallelExceptionGuard exceptionGuard;
+    pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel if (uniqueQueryStrands.size() >= 64)
 #endif
@@ -1725,7 +1486,7 @@ randomlyFindEntanglementsOnDemand(
         });
       }
     }
-    exceptionGuard.rethrow();
+    exceptionGuard.rethrowIfException();
 
     // Step 3: Build dilated query grid
     queryGrid.build(box,
@@ -1766,7 +1527,7 @@ randomlyFindEntanglementsOnDemand(
 
       bool anyUnpaired = false;
       for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
-        if (!beadUnavailable.test(baseOffset2 + m2)) {
+        if (!beadUnavailable[baseOffset2 + m2]) {
           anyUnpaired = true;
           break;
         }
@@ -1832,7 +1593,7 @@ randomlyFindEntanglementsOnDemand(
       if (useNoPbcFastPath) {
         for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
           const size_t g2 = baseOffset2 + m2;
-          if (beadUnavailable.test(g2)) {
+          if (beadUnavailable[g2]) {
             continue;
           }
           const size_t k2 = firstOffset2 + m2;
@@ -1857,7 +1618,8 @@ randomlyFindEntanglementsOnDemand(
           }
 
           const size_t cell =
-            queryGrid.cellIndexFromWrappedOrthogonal(r2Wx, r2Wy, r2Wz);
+            queryGrid.geometry().cellIndexFromWrappedOrthogonal(
+              r2Wx, r2Wy, r2Wz);
           const float r2Wxf = static_cast<float>(r2Wx);
           const float r2Wyf = static_cast<float>(r2Wy);
           const float r2Wzf = static_cast<float>(r2Wz);
@@ -1914,7 +1676,7 @@ randomlyFindEntanglementsOnDemand(
       } else if (boxIsOrthogonal) {
         for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
           const size_t g2 = baseOffset2 + m2;
-          if (beadUnavailable.test(g2)) {
+          if (beadUnavailable[g2]) {
             continue;
           }
           const size_t k2 = firstOffset2 + m2;
@@ -1922,7 +1684,8 @@ randomlyFindEntanglementsOnDemand(
           const double ry = coords2[3 * k2 + 1];
           const double rz = coords2[3 * k2 + 2];
 
-          const size_t cell = queryGrid.cellIndexOrthogonal(rx, ry, rz);
+          const size_t cell =
+            queryGrid.geometry().cellIndexOrthogonal(rx, ry, rz);
           const std::pair<const uint32_t*, const uint32_t*> range =
             queryGrid.cellRange(cell);
           for (const uint32_t* it = range.first; it != range.second; ++it) {
@@ -1957,7 +1720,7 @@ randomlyFindEntanglementsOnDemand(
       } else {
         for (size_t m2 = 0; m2 < nInternalBeads2; ++m2) {
           const size_t g2 = baseOffset2 + m2;
-          if (beadUnavailable.test(g2)) {
+          if (beadUnavailable[g2]) {
             continue;
           }
           const size_t k2 = firstOffset2 + m2;
@@ -1965,7 +1728,8 @@ randomlyFindEntanglementsOnDemand(
           const double ry = coords2[3 * k2 + 1];
           const double rz = coords2[3 * k2 + 2];
 
-          const size_t cell = queryGrid.cellIndexTriclinic(rx, ry, rz);
+          const size_t cell =
+            queryGrid.geometry().cellIndexTriclinic({ rx, ry, rz });
           const std::pair<const uint32_t*, const uint32_t*> range =
             queryGrid.cellRange(cell);
           for (const uint32_t* it = range.first; it != range.second; ++it) {
@@ -2004,7 +1768,7 @@ randomlyFindEntanglementsOnDemand(
         });
       }
     }
-    exceptionGuard.rethrow();
+    exceptionGuard.rethrowIfException();
 #else
     {
       Eigen::VectorXd scratch;
@@ -2029,7 +1793,7 @@ randomlyFindEntanglementsOnDemand(
         break;
       }
       const size_t g1 = queryGlobalIdx[q];
-      if (beadUnavailable.test(g1)) {
+      if (beadUnavailable[g1]) {
         continue;
       }
 
@@ -2041,12 +1805,12 @@ randomlyFindEntanglementsOnDemand(
         const size_t s2 = static_cast<size_t>(chosen.strandIdx);
         const size_t m2 = static_cast<size_t>(chosen.beadIdx);
         const size_t g2 = strandInternalOffset[s2] + m2;
-        if (beadUnavailable.test(g2)) {
+        if (beadUnavailable[g2]) {
           continue;
         }
 
-        beadUnavailable.setIfUnset(g1);
-        beadUnavailable.setIfUnset(g2);
+        beadUnavailable[g1] = true;
+        beadUnavailable[g2] = true;
         totalUnavailable += 2;
 
         const size_t s1 = static_cast<size_t>(queryStrandIdx[q]);
@@ -2085,9 +1849,8 @@ randomlyFindEntanglementsOnDemand(
       }
 
       if (!paired && hasOverflow[q] == 0) {
-        if (beadUnavailable.setIfUnset(g1)) {
-          totalUnavailable += 1;
-        }
+        beadUnavailable[g1] = true;
+        totalUnavailable += 1;
       }
     }
 
@@ -2132,33 +1895,15 @@ namespace {
     StrandSpatialGrid(const pylimer_tools::entities::Box& box,
                       const double targetCellSize,
                       const size_t nStrands)
-      : origin_(box.getOrigin())
-      , HredInv_(box.getReducedInverseCellMatrix())
-      , absHredInv_(HredInv_.cwiseAbs())
-      , perpL_(box.getReducedPerpendicularThicknesses())
     {
       const double safeCellSize = std::max(1e-3, targetCellSize);
-      for (int d = 0; d < 3; ++d) {
-        const double ratio = perpL_[d] / safeCellSize;
-        nCells_[d] = (std::isfinite(ratio) && ratio >= 1.0)
-                       ? static_cast<size_t>(std::floor(ratio))
-                       : 1;
-      }
       const size_t maxCells = std::max<size_t>(4096, 8 * nStrands);
-      const double prodD = static_cast<double>(nCells_[0]) *
-                           static_cast<double>(nCells_[1]) *
-                           static_cast<double>(nCells_[2]);
-      if (prodD > static_cast<double>(maxCells)) {
-        const double scale = std::cbrt(prodD / static_cast<double>(maxCells));
-        for (int d = 0; d < 3; ++d) {
-          nCells_[d] =
-            std::max<size_t>(1,
-                             static_cast<size_t>(std::floor(
-                               static_cast<double>(nCells_[d]) / scale)));
-        }
-      }
-      totalCells_ = nCells_[0] * nCells_[1] * nCells_[2];
-      cellOffsets_.assign(totalCells_ + 1, 0);
+      const std::array<size_t, 3> nCells =
+        pylimer_tools::utils::computePeriodicGridDims(
+          box.getReducedPerpendicularThicknesses(), safeCellSize, maxCells);
+      this->geom_ = pylimer_tools::utils::PeriodicGridGeometry(box, nCells);
+      this->absHredInv_ = this->geom_.HredInv.cwiseAbs();
+      this->cellOffsets_.assign(this->geom_.totalCells + 1, 0);
     }
 
     void insertAABB(const size_t strandIdx,
@@ -2166,57 +1911,27 @@ namespace {
                     const Eigen::Vector3d& halfExtents,
                     const double pad)
     {
-      const Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
-      const Eigen::Vector3d fracHalf = absHredInv_ * effHalf;
-      Eigen::Array3d fracCenter = (HredInv_ * (center - origin_)).array();
-      fracCenter -= fracCenter.floor();
-
-      long int lo[3];
-      long int hi[3];
-      for (int d = 0; d < 3; ++d) {
-        if (2.0 * fracHalf[d] >= 1.0) {
-          lo[d] = 0;
-          hi[d] = static_cast<long int>(nCells_[d]) - 1;
-          continue;
-        }
-        const double nCd = static_cast<double>(nCells_[d]);
-        lo[d] = static_cast<long int>(
-          std::floor((fracCenter[d] - fracHalf[d]) * nCd));
-        hi[d] = static_cast<long int>(
-          std::floor((fracCenter[d] + fracHalf[d]) * nCd));
-        if (static_cast<size_t>(hi[d] - lo[d] + 1) >= nCells_[d]) {
-          lo[d] = 0;
-          hi[d] = static_cast<long int>(nCells_[d]) - 1;
-        }
-      }
-      for (long int ix = lo[0]; ix <= hi[0]; ++ix) {
-        const size_t wx = wrapIndex(ix, nCells_[0]);
-        for (long int iy = lo[1]; iy <= hi[1]; ++iy) {
-          const size_t wy = wrapIndex(iy, nCells_[1]);
-          for (long int iz = lo[2]; iz <= hi[2]; ++iz) {
-            const size_t wz = wrapIndex(iz, nCells_[2]);
-            const size_t cell = flatIndex(wx, wy, wz);
-            pendingEntries_.emplace_back(cell, strandIdx);
-            cellOffsets_[cell + 1] += 1;
-          }
-        }
-      }
+      this->forEachCellInAABB(center, halfExtents, pad, [&](const size_t cell) {
+        this->pendingEntries_.emplace_back(cell, strandIdx);
+        this->cellOffsets_[cell + 1] += 1;
+      });
     }
 
     void finalize()
     {
-      for (size_t c = 0; c < totalCells_; ++c) {
-        cellOffsets_[c + 1] += cellOffsets_[c];
+      std::partial_sum(this->cellOffsets_.begin(),
+                       this->cellOffsets_.end(),
+                       this->cellOffsets_.begin());
+      this->flatEntries_.resize(this->pendingEntries_.size());
+      std::vector<size_t> cursor(
+        this->cellOffsets_.begin(),
+        this->cellOffsets_.begin() +
+          static_cast<std::ptrdiff_t>(this->geom_.totalCells));
+      for (const std::pair<size_t, size_t>& entry : this->pendingEntries_) {
+        this->flatEntries_[cursor[entry.first]++] = entry.second;
       }
-      flatEntries_.resize(pendingEntries_.size());
-      std::vector<size_t> cursor(cellOffsets_.begin(),
-                                 cellOffsets_.begin() +
-                                   static_cast<std::ptrdiff_t>(totalCells_));
-      for (const std::pair<size_t, size_t>& entry : pendingEntries_) {
-        flatEntries_[cursor[entry.first]++] = entry.second;
-      }
-      pendingEntries_.clear();
-      pendingEntries_.shrink_to_fit();
+      this->pendingEntries_.clear();
+      this->pendingEntries_.shrink_to_fit();
     }
 
     template<typename Callback>
@@ -2225,65 +1940,46 @@ namespace {
                        const double pad,
                        Callback&& cb) const
     {
-      const Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
-      const Eigen::Vector3d fracHalf = absHredInv_ * effHalf;
-      Eigen::Array3d fracCenter = (HredInv_ * (center - origin_)).array();
-      fracCenter -= fracCenter.floor();
+      this->forEachCellInAABB(center, halfExtents, pad, [&](const size_t cell) {
+        const size_t start = this->cellOffsets_[cell];
+        const size_t end = this->cellOffsets_[cell + 1];
+        for (size_t idx = start; idx < end; ++idx) {
+          cb(this->flatEntries_[idx]);
+        }
+      });
+    }
 
-      long int lo[3];
-      long int hi[3];
-      for (int d = 0; d < 3; ++d) {
-        if (2.0 * fracHalf[d] >= 1.0) {
-          lo[d] = 0;
-          hi[d] = static_cast<long int>(nCells_[d]) - 1;
-          continue;
-        }
-        const double nCd = static_cast<double>(nCells_[d]);
-        lo[d] = static_cast<long int>(
-          std::floor((fracCenter[d] - fracHalf[d]) * nCd));
-        hi[d] = static_cast<long int>(
-          std::floor((fracCenter[d] + fracHalf[d]) * nCd));
-        if (static_cast<size_t>(hi[d] - lo[d] + 1) >= nCells_[d]) {
-          lo[d] = 0;
-          hi[d] = static_cast<long int>(nCells_[d]) - 1;
-        }
-      }
-      for (long int ix = lo[0]; ix <= hi[0]; ++ix) {
-        const size_t wx = wrapIndex(ix, nCells_[0]);
-        for (long int iy = lo[1]; iy <= hi[1]; ++iy) {
-          const size_t wy = wrapIndex(iy, nCells_[1]);
-          for (long int iz = lo[2]; iz <= hi[2]; ++iz) {
-            const size_t wz = wrapIndex(iz, nCells_[2]);
-            const size_t cell = flatIndex(wx, wy, wz);
-            const size_t start = cellOffsets_[cell];
-            const size_t end = cellOffsets_[cell + 1];
-            for (size_t idx = start; idx < end; ++idx) {
-              cb(flatEntries_[idx]);
-            }
+  private:
+    template<typename Callback>
+    void forEachCellInAABB(const Eigen::Vector3d& center,
+                           const Eigen::Vector3d& halfExtents,
+                           const double pad,
+                           Callback&& cb) const
+    {
+      const Eigen::Vector3d effHalf = halfExtents.array() + pad + 1e-6;
+      const Eigen::Vector3d fracHalf = this->absHredInv_ * effHalf;
+      const Eigen::Vector3d fracCenter =
+        this->geom_.wrappedFractional(center).matrix();
+      const pylimer_tools::utils::AxisCellRange range =
+        this->geom_.fractionalCellRange(fracCenter, fracHalf);
+
+      for (long int iz = range.lo[2]; iz <= range.hi[2]; ++iz) {
+        const size_t wz =
+          pylimer_tools::utils::wrapCellIndex(iz, this->geom_.nCells[2]);
+        for (long int iy = range.lo[1]; iy <= range.hi[1]; ++iy) {
+          const size_t wy =
+            pylimer_tools::utils::wrapCellIndex(iy, this->geom_.nCells[1]);
+          for (long int ix = range.lo[0]; ix <= range.hi[0]; ++ix) {
+            const size_t wx =
+              pylimer_tools::utils::wrapCellIndex(ix, this->geom_.nCells[0]);
+            cb(this->geom_.flatIndex(wx, wy, wz));
           }
         }
       }
     }
 
-  private:
-    static size_t wrapIndex(const long int idx, const size_t n)
-    {
-      const long int m = static_cast<long int>(n);
-      const long int r = idx % m;
-      return static_cast<size_t>(r < 0 ? r + m : r);
-    }
-
-    size_t flatIndex(const size_t x, const size_t y, const size_t z) const
-    {
-      return (x * nCells_[1] + y) * nCells_[2] + z;
-    }
-
-    Eigen::Vector3d origin_;
-    Eigen::Matrix3d HredInv_;
-    Eigen::Matrix3d absHredInv_;
-    Eigen::Array3d perpL_;
-    size_t nCells_[3] = { 1, 1, 1 };
-    size_t totalCells_ = 1;
+    pylimer_tools::utils::PeriodicGridGeometry geom_{};
+    Eigen::Matrix3d absHredInv_ = Eigen::Matrix3d::Identity();
     std::vector<std::pair<size_t, size_t>> pendingEntries_;
     std::vector<size_t> cellOffsets_;
     std::vector<size_t> flatEntries_;
@@ -2318,32 +2014,6 @@ namespace {
     double shiftMag = 1e-5;
     bool isOneStrandCycle = false;
   };
-
-  std::vector<size_t> gf2SymmetricDiff(const std::vector<size_t>& a,
-                                       const std::vector<size_t>& b)
-  {
-    std::vector<size_t> out;
-    out.reserve(a.size() + b.size());
-    size_t i = 0;
-    size_t j = 0;
-    while (i < a.size() && j < b.size()) {
-      if (a[i] < b[j]) {
-        out.push_back(a[i++]);
-      } else if (b[j] < a[i]) {
-        out.push_back(b[j++]);
-      } else {
-        ++i;
-        ++j;
-      }
-    }
-    while (i < a.size()) {
-      out.push_back(a[i++]);
-    }
-    while (j < b.size()) {
-      out.push_back(b[j++]);
-    }
-    return out;
-  }
 
   struct LoopHit
   {
@@ -2765,62 +2435,19 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   }
 
   // Phase 1c: 2-core leaf peeling on the junction-strand multigraph
-  std::vector<std::vector<size_t>> juncIncidentNonLoop(nJuncs);
-  std::vector<size_t> activeNonLoopDeg(nJuncs, 0);
-  std::vector<size_t> primaryLoopCount(nJuncs, 0);
-  std::vector<uint8_t> juncPeeled(nJuncs, 0);
-
-  for (size_t sIdx = 0; sIdx < nStrands; ++sIdx) {
-    const ReducedStrand& s = strands[sIdx];
-    if (s.isRing || s.fromJunc < 0 || s.toJunc < 0) {
-      continue;
-    }
-    const size_t u = static_cast<size_t>(s.fromJunc);
-    const size_t v = static_cast<size_t>(s.toJunc);
-    if (u == v) {
-      primaryLoopCount[u] += 1;
-      strands[sIdx].isActive = true;
-    } else {
-      juncIncidentNonLoop[u].push_back(sIdx);
-      juncIncidentNonLoop[v].push_back(sIdx);
-      activeNonLoopDeg[u] += 1;
-      activeNonLoopDeg[v] += 1;
-      strands[sIdx].isActive = true;
-    }
-  }
-
-  std::vector<size_t> peelQueue;
-  peelQueue.reserve(nJuncs);
-  for (size_t j = 0; j < nJuncs; ++j) {
-    if (activeNonLoopDeg[j] <= 1 && primaryLoopCount[j] == 0) {
-      peelQueue.push_back(j);
-      juncPeeled[j] = 1;
-    }
-  }
-
-  size_t qHead = 0;
-  while (qHead < peelQueue.size()) {
-    const size_t j = peelQueue[qHead++];
-    for (const size_t sIdx : juncIncidentNonLoop[j]) {
-      if (!strands[sIdx].isActive) {
-        continue;
-      }
-      strands[sIdx].isActive = false;
-      const size_t u = static_cast<size_t>(strands[sIdx].fromJunc);
-      const size_t v = static_cast<size_t>(strands[sIdx].toJunc);
-      const size_t other = (u == j) ? v : u;
-      if (activeNonLoopDeg[j] > 0) {
-        activeNonLoopDeg[j] -= 1;
-      }
-      if (activeNonLoopDeg[other] > 0) {
-        activeNonLoopDeg[other] -= 1;
-        if (activeNonLoopDeg[other] <= 1 && primaryLoopCount[other] == 0 &&
-            juncPeeled[other] == 0) {
-          peelQueue.push_back(other);
-          juncPeeled[other] = 1;
+  const pylimer_tools::topo::MultigraphTwoCoreResult twoCore =
+    pylimer_tools::topo::peelMultigraphTwoCore(
+      nJuncs,
+      nStrands,
+      [&strands](const size_t sIdx) -> std::pair<long int, long int> {
+        const ReducedStrand& s = strands[sIdx];
+        if (s.isRing) {
+          return { -1L, -1L };
         }
-      }
-    }
+        return { s.fromJunc, s.toJunc };
+      });
+  for (size_t sIdx = 0; sIdx < nStrands; ++sIdx) {
+    strands[sIdx].isActive = !twoCore.edgeIsPeeled[sIdx];
   }
 
   if (filteringMode == EntanglementFilteringMode::NONE) {
@@ -3198,6 +2825,7 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   selectedCycles.reserve(deduped.size());
   if (cycleMode == LoopCycleMode::MINIMUM_CYCLE_BASIS) {
     std::unordered_map<size_t, std::vector<size_t>> pivotByStrand;
+    std::vector<size_t> nextRow;
     for (IndexedCandidate& ic : deduped) {
       if (ic.sortedStrands.size() == 1) {
         pivotByStrand[ic.sortedStrands[0]] = ic.sortedStrands;
@@ -3215,7 +2843,13 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
           independent = true;
           break;
         }
-        row = gf2SymmetricDiff(row, it->second);
+        nextRow.clear();
+        std::set_symmetric_difference(row.begin(),
+                                      row.end(),
+                                      it->second.begin(),
+                                      it->second.end(),
+                                      std::back_inserter(nextRow));
+        row.swap(nextRow);
       }
       if (independent) {
         selectedCycles.push_back(std::move(ic.cycle));

@@ -6,6 +6,7 @@
 #include <Eigen/Core>
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -278,9 +279,7 @@ computeConnectedComponents(const entities::BondGraph& graph,
 
   std::vector<size_t> parent(nVertices);
   std::vector<size_t> dsuSize(nVertices, 1);
-  for (size_t v = 0; v < nVertices; ++v) {
-    parent[v] = v;
-  }
+  std::iota(parent.begin(), parent.end(), static_cast<size_t>(0));
 
   const bool hasOmissions = !vertexIsOmitted.empty();
   for (size_t e = 0; e < nEdges; ++e) {
@@ -861,7 +860,7 @@ toCrosslinkerUniverse(const entities::Universe& u, const int crosslinkerType)
   cu.xlinkChainId.resize(nXlinks);
   cu.strandsOfXlink.resize(nXlinks);
 
-  const std::unordered_map<std::string, std::vector<double>>::const_iterator
+  const entities::StringUnorderedMap<std::vector<double>>::const_iterator
     molIt = atoms.extraProps.find("molecule");
   const std::vector<double>* moleculeCol =
     (molIt != atoms.extraProps.end()) ? &molIt->second : nullptr;
@@ -1092,9 +1091,7 @@ contractVerticesAlongBondType(const entities::Universe& u, const int bondType)
   }
 
   std::vector<size_t> parent(nVertices);
-  for (size_t v = 0; v < nVertices; ++v) {
-    parent[v] = v;
-  }
+  std::iota(parent.begin(), parent.end(), static_cast<size_t>(0));
 
   for (size_t e = 0; e < nEdges; ++e) {
     if (src.graph->edgeTypes[e] != bondType) {

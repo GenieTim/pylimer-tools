@@ -4,10 +4,11 @@
 #include "../utils/StringUtils.h"
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream> // std::ifstream
-#include <iostream>
-#include <set>
+#include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -20,15 +21,23 @@ namespace utils {
       std::filesystem::temp_directory_path();
     const long long timestamp =
       std::chrono::steady_clock::now().time_since_epoch().count();
-    while (true) {
+    std::random_device rd;
+    const unsigned int randVal = rd();
+    constexpr size_t maxAttempts = 10000;
+    for (size_t attempt = 0; attempt < maxAttempts; ++attempt) {
       const size_t id = counter.fetch_add(1, std::memory_order_relaxed);
       const std::filesystem::path candidate =
         tempDir / ("pylimer_csv_" + std::to_string(timestamp) + "_" +
-                   std::to_string(id) + ".tmp");
-      if (!std::filesystem::exists(candidate)) {
-        return candidate.string();
+                   std::to_string(randVal) + "_" + std::to_string(id) + ".tmp");
+      const std::string candidateStr = candidate.string();
+      std::FILE* const fp = std::fopen(candidateStr.c_str(), "wx");
+      if (fp != nullptr) {
+        std::fclose(fp);
+        return candidateStr;
       }
     }
+    throw std::runtime_error(
+      "Failed to create unique temporary CSV file after maximum attempts.");
   }
 
   inline std::vector<std::string> splitCSV(const std::string& filePath,
@@ -82,19 +91,6 @@ namespace utils {
     }
 
     return results;
-  }
-
-  inline std::string mergeCSVFiles(const std::vector<std::string>& files)
-  {
-    std::set<std::string> columns;
-    for (std::string file : files) {
-      std::ifstream inFile;
-      inFile.open(file);
-      std::string line;
-      std::getline(inFile, line);
-      pylimer_tools::utils::CsvTokenizer tokenizer(line);
-    }
-    return "";
   }
 }
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "stddef.h"
+#include <cstddef>
 #include <unordered_map>
 #include <vector>
 
@@ -41,40 +41,23 @@ namespace utils {
     }
   };
 
-  struct IntDefaultZero
-  {
-    int i = 0;
-
-    operator int() const { return this->i; };
-  };
-
   template<class T>
   class Counter
   {
   private:
-    std::unordered_map<T, IntDefaultZero> counts;
+    std::unordered_map<T, int> counts = {};
 
   public:
-    explicit Counter(int size = 0)
+    explicit Counter(const int size = 0)
     {
       if (size > 0) {
         this->counts.reserve(static_cast<size_t>(size));
       }
     }
 
-    void increment(const T& value) { this->counts[value].i += 1; }
+    void increment(const T& value) { this->counts[value] += 1; }
 
-    std::unordered_map<T, int> asMap() const
-    {
-      std::unordered_map<T, int> result;
-      result.reserve(this->counts.size());
-      for (const std::pair<const T, IntDefaultZero>& pair : this->counts) {
-        if (pair.second.i > 0) {
-          result[pair.first] = pair.second.i;
-        }
-      }
-      return result;
-    }
+    std::unordered_map<T, int> asMap() const { return this->counts; }
   };
 }
 }

@@ -18,9 +18,11 @@ Caution:
 
 from __future__ import annotations
 
+from collections import deque
+import graphlib
 import math
 import warnings
-from typing import Any, Callable, List, Tuple, Union
+from typing import Any, Callable, List, Optional, Tuple, Union
 
 import pint
 
@@ -32,8 +34,6 @@ from pylimer_tools.calc.structure_analysis import (
 )
 from pylimer_tools.io.unit_styles import UnitStyle
 from pylimer_tools_cpp import Universe
-
-_KB_SI_J_PER_K: float = 1.380649e-23
 
 
 def _compute_effective_junction_factor(f: int, alpha: float) -> float:
@@ -644,11 +644,8 @@ def compute_modulus_decomposition(
     assert isinstance(temperature, ureg.Quantity) and temperature.check("[temperature]")
     if g_e_1 is None:
         g_e_1 = (
-            8.3145  # gas constant, J/(mol*K)
-            * temperature.to("kelvin").magnitude  # Temperature in Kelvin
-            * 1e-6
-            * 94.79281
-        ) * ureg("MPa")
+            ureg.molar_gas_constant * temperature * 94.79281 * ureg("mol / meter**3")
+        ).to("MPa")
         # -> MPa, melt entanglement modulus of PDMS
     assert isinstance(g_e_1, ureg.Quantity) and g_e_1.check("[pressure]")
 
@@ -659,13 +656,18 @@ def compute_modulus_decomposition(
     # If given as molar concentration, convert to number density (molecules
     # per volume)
     if nu.check("[substance]/[volume]"):
-        nu = nu.to("mol/meter**3").magnitude * ureg("1/meter**3") * 6.02214076e23
+        # rebuild from the magnitude, as nu may stem from another unit registry
+        nu = (
+            nu.to("mol/meter**3").magnitude
+            * ureg("mol/meter**3")
+            * ureg.avogadro_constant
+        ).to("1/meter**3")
 
     if not nu.check("1/[volume]"):
         raise ValueError("nu must have dimensionality of number density (1/volume).")
 
     # Boltzmann constant
-    kb = _KB_SI_J_PER_K * ureg.joule / ureg.kelvin
+    kb = (1 * ureg.boltzmann_constant).to("joule / kelvin")
     # affine
     g_anm = nu * kb * temperature
     # phantom
@@ -812,7 +814,7 @@ def compute_junction_modulus(
         temperature = (273.15 + 25) * ureg.kelvin
     gamma_mmt_sum = _compute_effective_junction_factor(f, alpha)
 
-    kb = _KB_SI_J_PER_K * ureg.joule / ureg.kelvin
+    kb = (1 * ureg.boltzmann_constant).to("joule / kelvin")
     return kb * temperature * xlink_concentration_0 * gamma_mmt_sum
 
 
@@ -1114,8 +1116,8 @@ class _ParamValidatorAssembler:
     def __init__(
         self,
         param_name: str,
-        param_func: Callable,
-        param_validator: Callable,
+        param_func: Optional[Callable[[dict[str, Any]], Any]],
+        param_validator: Callable[[Any], bool],
         dependencies: List[str],
     ):
         self.param_name = param_name
@@ -1291,9 +1293,15 @@ _validators_assembler = [
     ),
     _ParamValidatorAssembler(
         "network",
-        lambda p: p["network"],
+        None,
         lambda x: isinstance(x, Universe),
-        ["network"],
+        [],
+    ),
+    _ParamValidatorAssembler(
+        "unit_style",
+        None,
+        lambda x: isinstance(x, UnitStyle),
+        [],
     ),
 ]
 _validator_per_name = {v.param_name: v for v in _validators_assembler}
@@ -1309,12 +1317,6 @@ def _compute_validate_parameters(
 
     def _param_is_ready(param: str) -> bool:
         return param in given_parameters and given_parameters[param] is not None
-
-    def _is_complete(dependencies: List[str]) -> bool:
-        return all(_param_is_ready(param) for param in dependencies)
-
-    def _can_be_computed(param: _ParamValidatorAssembler) -> bool:
-        return all(_param_is_ready(dep) for dep in param.dependencies)
 
     def _validate(param_name: str) -> None:
         if not _validator_per_name[param_name].param_validator(
@@ -1375,65 +1377,58 @@ def _compute_validate_parameters(
             )
         given_parameters["functionality_per_type"] = resolved_func
 
-    # Determine all parameters to compute and validate ready transitive dependencies
-    to_compute = set(d for d in required_parameters if not _param_is_ready(d))
-    validated_ready = set(present)
-    found_last_iteration = True
-    while found_last_iteration:
-        found_last_iteration = False
-        for p in list(to_compute):
-            dependencies = _validator_per_name[p].dependencies
-            for dep in dependencies:
-                if not _param_is_ready(dep):
-                    if dep not in to_compute:
-                        to_compute.add(dep)
-                        found_last_iteration = True
-                elif dep in _validator_per_name and dep not in validated_ready:
-                    _validate(dep)
-                    validated_ready.add(dep)
+    # Backwards BFS from missing required parameters, stopping at ready parameters
+    ts: graphlib.TopologicalSorter[str] = graphlib.TopologicalSorter()
+    missing_inputs: list[str] = []
+    visited: set[str] = set()
+    validated_ready: set[str] = set(present)
+    queue: deque[str] = deque(
+        param for param in required_parameters if not _param_is_ready(param)
+    )
 
-    found_last_iteration = False
-    while not _is_complete(required_parameters):
-        # Instead of building a dependency graph,
-        # we simply iterate over all validators and try to compute
-        # the required parameters, as often as required.
-        found_last_iteration = False
+    while queue:
+        param = queue.popleft()
+        if param in visited:
+            continue
+        visited.add(param)
+        spec = _validator_per_name.get(param)
+        if spec is None or spec.param_func is None:
+            missing_inputs.append(param)
+            continue
+        ts.add(param, *(d for d in spec.dependencies if not _param_is_ready(d)))
+        for dep in spec.dependencies:
+            if not _param_is_ready(dep):
+                if dep not in visited:
+                    queue.append(dep)
+            elif dep in _validator_per_name and dep not in validated_ready:
+                _validate(dep)
+                validated_ready.add(dep)
 
-        for p in list(to_compute):
-            if p not in to_compute:
-                continue
-            if _can_be_computed(_validator_per_name[p]):
-                if p in ("p_f_a_out", "p_f_b_out"):
-                    alpha, beta = compute_miller_macosko_probabilities(
-                        r=given_parameters["r"],
-                        p=given_parameters["p"],
-                        f=given_parameters["f"],
-                        b2=given_parameters["b2"],
-                    )
-                    if not _param_is_ready("p_f_a_out"):
-                        given_parameters["p_f_a_out"] = alpha
-                        to_compute.discard("p_f_a_out")
-                        _validate("p_f_a_out")
-                    if not _param_is_ready("p_f_b_out"):
-                        given_parameters["p_f_b_out"] = beta
-                        to_compute.discard("p_f_b_out")
-                        _validate("p_f_b_out")
-                else:
-                    given_parameters[p] = _validator_per_name[p].param_func(
-                        given_parameters
-                    )
-                    to_compute.remove(p)
-                    _validate(p)
-                found_last_iteration = True
+    if missing_inputs:
+        raise ValueError(
+            "Missing required parameters: {}.".format(", ".join(missing_inputs))
+        )
 
-        if not found_last_iteration:
-            raise ValueError(
-                "Missing required parameters: {}".format(", ".join(to_compute))
-                + ".{}".format(
-                    " Some of them may be computed as dependencies of others."
-                    if len(to_compute) > 1
-                    else ""
-                )
+    for param in ts.static_order():
+        if _param_is_ready(param):
+            continue
+        if param in ("p_f_a_out", "p_f_b_out"):
+            alpha, beta = compute_miller_macosko_probabilities(
+                r=given_parameters["r"],
+                p=given_parameters["p"],
+                f=given_parameters["f"],
+                b2=given_parameters["b2"],
             )
+            if not _param_is_ready("p_f_a_out"):
+                given_parameters["p_f_a_out"] = alpha
+                _validate("p_f_a_out")
+            if not _param_is_ready("p_f_b_out"):
+                given_parameters["p_f_b_out"] = beta
+                _validate("p_f_b_out")
+        else:
+            param_func = _validator_per_name[param].param_func
+            assert param_func is not None
+            given_parameters[param] = param_func(given_parameters)
+            _validate(param)
 
     return given_parameters

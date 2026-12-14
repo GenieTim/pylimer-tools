@@ -214,12 +214,6 @@ Molecule::operator==(const Molecule& ref) const
   return buildNormalizedEdges(*this) == buildNormalizedEdges(ref);
 }
 
-bool
-Molecule::operator!=(const Molecule& ref) const
-{
-  return !(*this == ref);
-}
-
 void
 Molecule::clearCaches() const
 {

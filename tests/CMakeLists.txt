@@ -99,6 +99,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_gradient_descent_benchmark.cpp
         pylimer_tools_cpp/test_atom.cpp
         pylimer_tools_cpp/test_box.cpp
+        pylimer_tools_cpp/test_box_benchmark.cpp
         pylimer_tools_cpp/test_calc.cpp
         pylimer_tools_cpp/test_string_utils.cpp
         pylimer_tools_cpp/test_vector_utils.cpp

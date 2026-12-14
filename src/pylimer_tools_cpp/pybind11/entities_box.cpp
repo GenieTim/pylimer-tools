@@ -403,9 +403,12 @@ init_pylimer_bound_box(py::module_& m)
       :return: The adjusted distances
       )pbdoc",
       py::arg("distances"))
-    .def("get_offset",
-         &Box::getOffset,
-         R"pbdoc(
+    .def(
+      "get_offset",
+      [](const Box& box, const Eigen::Ref<const Eigen::VectorXd>& distances) {
+        return box.getOffset(distances);
+      },
+      R"pbdoc(
      Compute the offset required to compensate for periodic boundary conditions.
 
      Useful e.g. if you are using absolute coordinates for distances, but 
@@ -415,7 +418,7 @@ init_pylimer_bound_box(py::module_& m)
      :param distances: The distances to compute offset for
      :return: The computed offset
     )pbdoc",
-         py::arg("distances"))
+      py::arg("distances"))
     .def("is_valid_offset",
          &Box::isValidOffset,
          R"pbdoc(

@@ -156,8 +156,7 @@ AveFileReader::readData()
   RUNTIME_EXP_IFN(!this->columnNames.empty(), "Detected header line is empty.");
 
   const size_t nCols = this->columnNames.size();
-  std::vector<std::vector<double>> results =
-    pylimer_tools::utils::initializeWithValue(nCols, std::vector<double>());
+  std::vector<std::vector<double>> results(nCols);
   if (this->numRows > 0) {
     const size_t nRows = static_cast<size_t>(this->numRows);
     for (size_t i = 0; i < nCols; ++i) {

@@ -6,8 +6,11 @@
 #include "utilityMacros.h"
 #include <Eigen/Dense>
 #include <cassert>
+#include <cmath>
+#include <concepts>
 #include <iterator>
 #include <map>
+#include <ranges>
 #include <type_traits>
 #include <vector>
 
@@ -22,13 +25,9 @@ namespace pylimer_tools::utils {
  */
 template<typename IN>
 static inline std::vector<IN>
-initializeWithValue(size_t n, IN value)
+initializeWithValue(const size_t n, const IN value)
 {
-  std::vector<IN> result = std::vector<IN>(n, value);
-  // for (size_t i = 0; i < n; ++i) {
-  //   result.push_back(value);
-  // }
-  return result;
+  return std::vector<IN>(n, value);
 }
 
 /**
@@ -52,7 +51,7 @@ last(const std::vector<T>& v)
 /**
  * @brief Removes all occurrences of a specific value from a vector.
  *
- * This function uses the erase-remove idiom to efficiently remove all
+ * This function uses std::erase to efficiently remove all
  * elements that match the specified value from the vector. The vector is
  * modified in place.
  *
@@ -64,7 +63,7 @@ template<typename T>
 static inline void
 removeIfContained(std::vector<T>& vec, const T& value)
 {
-  vec.erase(std::remove(vec.begin(), vec.end(), value), vec.end());
+  std::erase(vec, value);
 }
 
 /**
@@ -164,34 +163,6 @@ index_of(const std::vector<T>& vec, const T& val)
     throw std::invalid_argument("Value must be present, not found in vector");
   }
   return static_cast<size_t>(std::distance(vec.begin(), it));
-}
-
-/**
- * @brief Compares two vectors for equality.
- *
- * This function checks if two vectors have the same size and contain
- * identical elements in the same order.
- *
- * @tparam T The type of elements in the vectors.
- * @param vec1 The first vector to compare.
- * @param vec2 The second vector to compare.
- * @return true If both vectors have the same size and all elements are equal.
- * @return false If the vectors have different sizes or any elements are not
- * equal.
- */
-template<typename T>
-static inline bool
-equal(const std::vector<T>& vec1, const std::vector<T>& vec2)
-{
-  if (vec1.size() != vec2.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < vec1.size(); i++) {
-    if (vec1[i] != vec2[i]) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /**
@@ -313,12 +284,12 @@ segmentwise_norm_mean(const Eigen::Ref<const Eigen::VectorXd>& vecs,
  * @return false If at least one element in the vector is not a finite number.
  */
 
-// For Eigen types - using a simpler SFINAE approach
+// For Eigen types
 template<typename IN>
-static inline typename std::enable_if<
-  std::is_class<IN>::value &&
-    !std::is_same<IN, std::vector<typename IN::value_type>>::value,
-  bool>::type
+  requires requires(const IN& v) {
+    { v.allFinite() } -> std::convertible_to<bool>;
+  }
+static inline bool
 all_components_finite(const IN& vec)
 {
   return vec.allFinite();
@@ -326,17 +297,13 @@ all_components_finite(const IN& vec)
 
 // For std::vector types
 template<typename IN>
-static inline typename std::enable_if<
-  std::is_same<IN, std::vector<typename IN::value_type>>::value,
-  bool>::type
+  requires requires { typename IN::value_type; } &&
+           std::same_as<IN, std::vector<typename IN::value_type>>
+static inline bool
 all_components_finite(const IN& vec)
 {
-  for (size_t i = 0; i < vec.size(); ++i) {
-    if (!std::isfinite(vec[i])) {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::all_of(
+    vec, [](const typename IN::value_type& val) { return std::isfinite(val); });
 }
 
 /**
@@ -505,8 +472,7 @@ getMappingForRenumbering(const std::vector<size_t>& removedValues,
   }
 
   // for performance reasons, first assemble a new mapping
-  std::vector<long int> newMapping =
-    initializeWithValue<long int>(nRemovableValues, -1);
+  std::vector<long int> newMapping(nRemovableValues, -1);
   long int idxInDeletedStrands =
     static_cast<long int>(removedValues.size()) - 1;
   long int nDeletedSoFar = 0;
@@ -546,16 +512,18 @@ renumberWithMapping(std::vector<std::vector<size_t>>& v,
   }
 }
 
-// For Eigen-like types - SFINAE to detect Eigen-like types
+// For Eigen-like types
 template<typename VecType>
-static inline typename std::enable_if<
-  std::is_class<VecType>::value &&
-    !std::is_same<VecType, std::vector<typename VecType::value_type>>::value,
-  void>::type
+  requires requires(VecType& v, const typename VecType::Index idx) {
+    typename VecType::Scalar;
+    v.size();
+    v[idx] = static_cast<typename VecType::Scalar>(0);
+  }
+static inline void
 renumberWithMapping(VecType& v, const std::vector<long int>& newMapping)
 {
   for (size_t i = 0; i < static_cast<size_t>(v.size()); ++i) {
-    auto idx = static_cast<typename VecType::Index>(i);
+    const typename VecType::Index idx = static_cast<typename VecType::Index>(i);
     assert(v[idx] >= 0 && static_cast<size_t>(v[idx]) < newMapping.size());
     // the following assertion fails if the mapping is < 0,
     // which may happen if the value is one that should have been removed
@@ -743,44 +711,6 @@ first_occuring_index(const std::vector<T>& v, const T value, size_t start = 0)
     }
   }
   return v.size();
-}
-
-/**
- * @brief Find whether a map contains a value
- *
- * @param map T0<T1, T2>
- * @param value
- * @return true|false
- */
-template<typename T0, typename T1>
-static inline bool
-set_has_key(const T0& map, const T1& key)
-{
-#if __cplusplus >= 202002L
-  // C++20 (and later) code
-  return map.contains(key);
-#else
-  return map.count(key) > 0;
-#endif
-}
-
-/**
- * @brief Find whether a map contains a value
- *
- * @param map T0<T1, T2>
- * @param value
- * @return true|false
- */
-template<typename T0, typename T1>
-static inline bool
-map_has_key(const T0& map, const T1& key)
-{
-#if __cplusplus >= 202002L
-  // C++20 (and later) code
-  return map.contains(key);
-#else
-  return map.find(key) != map.end();
-#endif
 }
 
 template<typename IN>

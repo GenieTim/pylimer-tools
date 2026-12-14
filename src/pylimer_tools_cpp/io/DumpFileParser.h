@@ -38,74 +38,9 @@ enum class ReadableDumpFileSections : uint32_t
   EXTRA_ATOM = (1u << 3)
 };
 
-constexpr ReadableDumpFileSections
-operator~(const ReadableDumpFileSections a) noexcept
-{
-  return static_cast<ReadableDumpFileSections>(~static_cast<uint32_t>(a));
-}
-
-constexpr ReadableDumpFileSections
-operator|(const ReadableDumpFileSections a,
-          const ReadableDumpFileSections b) noexcept
-{
-  return static_cast<ReadableDumpFileSections>(static_cast<uint32_t>(a) |
-                                               static_cast<uint32_t>(b));
-}
-
-constexpr ReadableDumpFileSections
-operator&(const ReadableDumpFileSections a,
-          const ReadableDumpFileSections b) noexcept
-{
-  return static_cast<ReadableDumpFileSections>(static_cast<uint32_t>(a) &
-                                               static_cast<uint32_t>(b));
-}
-
-constexpr ReadableDumpFileSections
-operator^(const ReadableDumpFileSections a,
-          const ReadableDumpFileSections b) noexcept
-{
-  return static_cast<ReadableDumpFileSections>(static_cast<uint32_t>(a) ^
-                                               static_cast<uint32_t>(b));
-}
-
-constexpr ReadableDumpFileSections&
-operator|=(ReadableDumpFileSections& a,
-           const ReadableDumpFileSections b) noexcept
-{
-  a = a | b;
-  return a;
-}
-
-constexpr ReadableDumpFileSections&
-operator&=(ReadableDumpFileSections& a,
-           const ReadableDumpFileSections b) noexcept
-{
-  a = a & b;
-  return a;
-}
-
-constexpr ReadableDumpFileSections&
-operator^=(ReadableDumpFileSections& a,
-           const ReadableDumpFileSections b) noexcept
-{
-  a = a ^ b;
-  return a;
-}
-
-/**
- * @brief Test whether a given flag bit is set in a ReadableDumpFileSections
- * bitmask.
- *
- * @param flags Combined bitmask flags.
- * @param flag Single flag bit (or mask) to check.
- * @return true if any bit of @p flag is set in @p flags.
- */
-constexpr bool
-hasFlag(const ReadableDumpFileSections flags,
-        const ReadableDumpFileSections flag) noexcept
-{
-  return (static_cast<uint32_t>(flags) & static_cast<uint32_t>(flag)) != 0u;
-}
+template<>
+struct EnableBitmaskOperators<ReadableDumpFileSections> : std::true_type
+{};
 
 /**
  * @brief Container holding the parsed sections returned by
@@ -442,15 +377,14 @@ DumpFileParser::getValuesForAt(const size_t index,
                                const std::string& headerKey,
                                const std::string& column)
 {
-  if (!pylimer_tools::utils::map_has_key(this->data, index)) {
+  if (!this->data.contains(index)) {
     this->readGroupByIdx(index);
   }
 
   const std::map<std::string, std::vector<std::string>>& headerCols =
-    pylimer_tools::utils::map_has_key(this->frameHeaderColMap, index)
-      ? this->frameHeaderColMap.at(index)
-      : this->headerColMap;
-  if (!pylimer_tools::utils::map_has_key(headerCols, headerKey)) {
+    this->frameHeaderColMap.contains(index) ? this->frameHeaderColMap.at(index)
+                                            : this->headerColMap;
+  if (!headerCols.contains(headerKey)) {
     throw std::invalid_argument(headerKey + " is not a key in dataItem.");
   }
 
@@ -471,12 +405,12 @@ DumpFileParser::getValuesForAt(const size_t index,
                                const std::string& headerKey,
                                const size_t colIdx)
 {
-  if (!pylimer_tools::utils::map_has_key(this->data, index)) {
+  if (!this->data.contains(index)) {
     this->readGroupByIdx(index);
   }
 
   const data_item_t& dataItem = this->data.at(index);
-  if (!pylimer_tools::utils::map_has_key(dataItem, headerKey)) {
+  if (!dataItem.contains(headerKey)) {
     throw std::invalid_argument(headerKey + " is not a key in dataItem.");
   }
   const std::vector<pylimer_tools::utils::CsvTokenizer>& relevantData =

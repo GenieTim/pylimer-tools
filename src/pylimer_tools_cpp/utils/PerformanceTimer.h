@@ -1,10 +1,11 @@
 #pragma once
 
-#include "./utilityMacros.h"
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 #ifdef OPENMP_FOUND
@@ -18,12 +19,12 @@ class PerformanceTimer
 {
 
 private:
-  std::array<std::string, S> sectionNames;
-  std::array<double, S> sectionMean_mus;
-  std::array<double, S> sectionVariance_mus;
-  std::array<int, S> sectionNumMeasurements;
+  std::array<std::string, S> sectionNames{};
+  std::array<double, S> sectionMean_mus{};
+  std::array<double, S> sectionVariance_mus{};
+  std::array<int, S> sectionNumMeasurements{};
   int currentSection = -1;
-  std::chrono::time_point<std::chrono::high_resolution_clock> startTime;
+  std::chrono::time_point<std::chrono::high_resolution_clock> startTime{};
 
   const int col1width = 30;
   const int col2width = 10;
@@ -93,26 +94,24 @@ private:
   {
     const std::pair<std::string, double> timeConversion =
       this->formatTime(total);
-    std::string unit = timeConversion.first;
-    double conversionFactor = timeConversion.second;
+    const std::string unit = timeConversion.first;
+    const double conversionFactor = timeConversion.second;
 
     this->printLeftWithWidth(this->sectionNames[idx], this->col1width);
     this->printLeftWithWidth(this->sectionNumMeasurements[idx],
                              this->col2width);
     this->printNumberRightWithWidth(
       this->sectionMean_mus[idx] * conversionFactor, unit, this->col3width, 5);
-    this->printNumberRightWithWidth(this->sectionVariance_mus[idx] *
+    this->printNumberRightWithWidth(std::sqrt(this->sectionVariance_mus[idx]) *
                                       conversionFactor,
                                     unit,
                                     this->col4width,
                                     5);
-    this->printNumberRightWithWidth(
-      100 * ((static_cast<double>(this->sectionNumMeasurements[idx]) *
-              this->sectionMean_mus[idx]) /
-             total),
-      "%",
-      this->col5width,
-      2);
+    const double sectionTime_mus =
+      static_cast<double>(this->sectionNumMeasurements[idx]) *
+      this->sectionMean_mus[idx];
+    const double pct = (total > 0.0) ? (100.0 * sectionTime_mus / total) : 0.0;
+    this->printNumberRightWithWidth(pct, "%", this->col5width, 2);
     std::cout << std::endl;
   }
 
@@ -133,7 +132,9 @@ public:
    */
   void registerSection(const unsigned int idx, std::string name)
   {
-    static_assert(idx < S);
+    if (idx >= S) {
+      throw std::out_of_range("Section index out of bounds");
+    }
     this->sectionNames[idx] = name;
   }
 
@@ -169,26 +170,29 @@ public:
       // first need to start measurement
       return;
     }
-    std::chrono::time_point end = std::chrono::high_resolution_clock::now();
-    std::chrono::duration duration = end - this->startTime;
-    long int us =
+    const std::chrono::time_point<std::chrono::high_resolution_clock> end =
+      std::chrono::high_resolution_clock::now();
+    const std::chrono::high_resolution_clock::duration duration =
+      end - this->startTime;
+    const long int us =
       (std::chrono::duration_cast<std::chrono::microseconds>(duration)).count();
     const size_t secIdx = static_cast<size_t>(this->currentSection);
     const double numMeasurementsBefore =
       static_cast<double>(this->sectionNumMeasurements[secIdx]);
     this->sectionNumMeasurements[secIdx] += 1;
-    double denominator =
+    const double denominator =
       1. / static_cast<double>(this->sectionNumMeasurements[secIdx]);
     // record the new variance/standard deviation
     // see e.g.
     // https://math.stackexchange.com/questions/102978/incremental-computation-of-standard-deviation#comment241843_103025
     const double usD = static_cast<double>(us);
+    const double diff = usD - this->sectionMean_mus[secIdx];
     this->sectionVariance_mus[secIdx] =
       (numMeasurementsBefore > 0
          ? (((numMeasurementsBefore - 1) / (numMeasurementsBefore)) *
             this->sectionVariance_mus[secIdx])
          : 0) +
-      denominator * SQUARE(usD - this->sectionMean_mus[secIdx]);
+      denominator * (diff * diff);
 
     // record the new average microseconds
     this->sectionMean_mus[secIdx] =

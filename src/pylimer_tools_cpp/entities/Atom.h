@@ -10,6 +10,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -18,6 +19,8 @@ namespace pylimer_tools::entities {
 class Atom
 {
 public:
+  using ExtraDataMap = StringUnorderedMap<double>;
+
   Atom(const AtomId idNow,
        const int typeNow,
        const double xNow,
@@ -60,8 +63,7 @@ public:
     for (const std::pair<const std::string, double>& entry : extraProps) {
       if (!isStandardPropertyKey(entry.first)) {
         if (this->extraData_ == nullptr) {
-          this->extraData_ =
-            std::make_unique<std::unordered_map<std::string, double>>();
+          this->extraData_ = std::make_unique<ExtraDataMap>();
         }
         this->extraData_->emplace(entry.first, entry.second);
       }
@@ -82,8 +84,7 @@ public:
     for (const std::pair<const std::string, double>& entry : properties) {
       if (!isStandardPropertyKey(entry.first)) {
         if (this->extraData_ == nullptr) {
-          this->extraData_ =
-            std::make_unique<std::unordered_map<std::string, double>>();
+          this->extraData_ = std::make_unique<ExtraDataMap>();
         }
         this->extraData_->emplace(entry.first, entry.second);
       }
@@ -100,8 +101,7 @@ public:
     , y(other.y)
     , z(other.z)
     , extraData_(other.extraData_ != nullptr
-                   ? std::make_unique<std::unordered_map<std::string, double>>(
-                       *other.extraData_)
+                   ? std::make_unique<ExtraDataMap>(*other.extraData_)
                    : nullptr)
   {
   }
@@ -123,9 +123,7 @@ public:
       if (this->extraData_ != nullptr) {
         *this->extraData_ = *other.extraData_;
       } else {
-        this->extraData_ =
-          std::make_unique<std::unordered_map<std::string, double>>(
-            *other.extraData_);
+        this->extraData_ = std::make_unique<ExtraDataMap>(*other.extraData_);
       }
     } else {
       this->extraData_.reset();
@@ -149,17 +147,14 @@ public:
     if (!stdPropertiesEqual) {
       return false;
     }
-    const std::unordered_map<std::string, double>& lhsExtra =
-      this->getExtraData();
-    const std::unordered_map<std::string, double>& rhsExtra =
-      ref.getExtraData();
+    const ExtraDataMap& lhsExtra = this->getExtraData();
+    const ExtraDataMap& rhsExtra = ref.getExtraData();
     if (lhsExtra.size() != rhsExtra.size()) {
       return false;
     }
     // if we have a match so far, compare the extra data
     for (const std::pair<const std::string, double>& entry : rhsExtra) {
-      const std::unordered_map<std::string, double>::const_iterator it =
-        lhsExtra.find(entry.first);
+      const ExtraDataMap::const_iterator it = lhsExtra.find(entry.first);
       if (it == lhsExtra.end()) {
         return false;
       }
@@ -272,21 +267,19 @@ public:
     return coords;
   }
 
-  [[nodiscard]] const std::unordered_map<std::string, double>& getExtraData()
-    const
+  [[nodiscard]] const ExtraDataMap& getExtraData() const
   {
     if (this->extraData_ == nullptr) {
-      static const std::unordered_map<std::string, double> emptyMap;
+      static const ExtraDataMap emptyMap;
       return emptyMap;
     }
     return *this->extraData_;
   }
 
-  [[nodiscard]] double getProperty(const std::string& property) const
+  [[nodiscard]] double getProperty(const std::string_view property) const
   {
     if (this->extraData_ != nullptr) {
-      const std::unordered_map<std::string, double>::const_iterator it =
-        this->extraData_->find(property);
+      const ExtraDataMap::const_iterator it = this->extraData_->find(property);
       if (it != this->extraData_->end()) {
         return it->second;
       }
@@ -315,7 +308,8 @@ public:
     if (property == "nz") {
       return static_cast<double>(this->nz);
     }
-    throw std::out_of_range("Property '" + property + "' not found on Atom.");
+    throw std::out_of_range("Property '" + std::string(property) +
+                            "' not found on Atom.");
   }
 
 private:
@@ -328,7 +322,7 @@ private:
     return (it != props.end()) ? it->second : 0.0;
   }
 
-  [[nodiscard]] static bool isStandardPropertyKey(const std::string& key)
+  [[nodiscard]] static bool isStandardPropertyKey(const std::string_view key)
   {
     return key == "id" || key == "type" || key == "x" || key == "y" ||
            key == "z" || key == "nx" || key == "ny" || key == "nz";
@@ -342,7 +336,7 @@ private:
   double x = 0.0;
   double y = 0.0;
   double z = 0.0;
-  std::unique_ptr<std::unordered_map<std::string, double>> extraData_ = nullptr;
+  std::unique_ptr<ExtraDataMap> extraData_ = nullptr;
 };
 
 } // namespace pylimer_tools::entities

@@ -5,6 +5,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <concepts>
 #include <cstring>
 #include <fast_float/fast_float.h>
 #include <iomanip>
@@ -57,25 +58,19 @@ to_string(const std::pair<T1, T2>& pair)
 
 template<typename Duration>
 std::string
-duration_to_string(Duration duration)
+duration_to_string(const Duration duration)
 {
-  const std::chrono::hours hours =
-    std::chrono::duration_cast<std::chrono::hours>(duration);
-  duration -= hours;
-  const std::chrono::minutes minutes =
-    std::chrono::duration_cast<std::chrono::minutes>(duration);
-  duration -= minutes;
-  const std::chrono::seconds seconds =
-    std::chrono::duration_cast<std::chrono::seconds>(duration);
-  duration -= seconds;
-  const std::chrono::milliseconds milliseconds =
-    std::chrono::duration_cast<std::chrono::milliseconds>(duration);
+  const std::chrono::hh_mm_ss<std::chrono::milliseconds> hms(
+    std::chrono::duration_cast<std::chrono::milliseconds>(duration));
 
   std::ostringstream oss;
-  oss << hours.count() << ":" << std::setw(2) << std::setfill('0')
-      << minutes.count() << ":" << std::setw(2) << std::setfill('0')
-      << seconds.count() << "." << std::setw(3) << std::setfill('0')
-      << milliseconds.count();
+  if (hms.is_negative()) {
+    oss << '-';
+  }
+  oss << hms.hours().count() << ":" << std::setw(2) << std::setfill('0')
+      << hms.minutes().count() << ":" << std::setw(2) << std::setfill('0')
+      << hms.seconds().count() << "." << std::setw(3) << std::setfill('0')
+      << hms.subseconds().count();
 
   return oss.str();
 }
@@ -171,9 +166,9 @@ rstrip(std::string haystack, const std::string& needle)
 }
 
 static inline bool
-startsWith(const std::string& haystack, const std::string& needle)
+startsWith(const std::string_view haystack, const std::string_view needle)
 {
-  return haystack.compare(0, needle.size(), needle) == 0;
+  return haystack.starts_with(needle);
 }
 
 static inline std::string_view
@@ -541,11 +536,25 @@ public:
   [[nodiscard]] size_t getLength() const { return this->tokenSpans.size(); }
 
   template<typename OUT>
-  inline OUT get([[maybe_unused]] const size_t index) const
+  inline OUT get(const size_t index) const
   {
-    []<bool flag = false>() {
-      static_assert(flag, "Unsupported type for CsvTokenizer::get<OUT>");
-    }();
+    if constexpr (std::same_as<OUT, std::string>) {
+      return std::string(this->getTokenView(index));
+    } else if constexpr (std::is_arithmetic_v<OUT> &&
+                         !std::same_as<OUT, bool>) {
+      const std::string_view rawToken = this->getTokenView(index);
+      std::string_view cursor = rawToken;
+      OUT val{};
+      if (!parseNumericToken(cursor, val) || hasRemainingTokens(cursor)) {
+        throw std::runtime_error("Failed to convert token '" +
+                                 std::string(rawToken) + "' to numeric type");
+      }
+      return val;
+    } else {
+      []<bool flag = false>() {
+        static_assert(flag, "Unsupported type for CsvTokenizer::get<OUT>");
+      }();
+    }
   }
 
 private:
@@ -563,36 +572,6 @@ private:
   std::string source;
   std::vector<std::pair<size_t, size_t>> tokenSpans;
 };
-
-template<>
-inline std::string
-CsvTokenizer::get<std::string>(const size_t index) const
-{
-  return std::string(this->getTokenView(index));
-}
-
-#define MAKE_CSV_NUMERIC_GET(TYPE)                                             \
-  template<>                                                                   \
-  inline TYPE CsvTokenizer::get<TYPE>(const size_t index) const                \
-  {                                                                            \
-    const std::string_view rawToken = this->getTokenView(index);               \
-    std::string_view cursor = rawToken;                                        \
-    TYPE val{};                                                                \
-    if (!parseNumericToken(cursor, val) || hasRemainingTokens(cursor)) {       \
-      throw std::runtime_error("Failed to convert token '" +                   \
-                               std::string(rawToken) + "' to " #TYPE);         \
-    }                                                                          \
-    return val;                                                                \
-  }
-
-MAKE_CSV_NUMERIC_GET(double)
-MAKE_CSV_NUMERIC_GET(long double)
-MAKE_CSV_NUMERIC_GET(float)
-MAKE_CSV_NUMERIC_GET(int)
-MAKE_CSV_NUMERIC_GET(long int)
-MAKE_CSV_NUMERIC_GET(unsigned int)
-MAKE_CSV_NUMERIC_GET(unsigned long int)
-#undef MAKE_CSV_NUMERIC_GET
 
 template<typename OUT>
 inline std::vector<OUT>

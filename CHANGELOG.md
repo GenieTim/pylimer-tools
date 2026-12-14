@@ -2,6 +2,13 @@
 
 ## [main]
 
+### Periodic Boundary Conditions & x86-64 Baseline
+- **Breaking Changes**:
+  - Builds for x86-64 on Linux (including the wheels) target x86-64-v2, i.e., need a CPU from about 2009 or later. Set `CXXFLAGS="-march=x86-64"` when installing from source to support older ones.
+  - C++ only: `Box::minImageDistances` is removed, use `Box::handlePBC`.
+- **Performance**:
+  - `Box::handlePBC` is faster for arrays of distances in orthogonal boxes, and `Box::getOffset` does not allocate for a single `Eigen::Vector3d`.
+
 ### Soluble Fraction of Entangled Molecules
 - **Correctness** (changes results):
   - With `config_assume_network_is_complete(True)`, molecules held only by entanglements (entanglement links, entanglement springs or slip-links) counted as part of the network, such that the soluble weight fraction was too low and the dangling weight fraction too high. They now count as soluble, as with the default setting.

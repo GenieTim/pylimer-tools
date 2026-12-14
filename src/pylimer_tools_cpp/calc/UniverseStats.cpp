@@ -463,13 +463,12 @@ computeTemperature(const entities::Universe& u,
   }
 
   const entities::AtomTable& atoms = u.atoms();
-  const std::unordered_map<std::string, std::vector<double>>::const_iterator
-    itVx = atoms.extraProps.find("vx");
-  const std::unordered_map<std::string, std::vector<double>>::const_iterator
-    itVy = atoms.extraProps.find("vy");
-  const std::unordered_map<std::string, std::vector<double>>::const_iterator
-    itVz =
-      (dimensions >= 3) ? atoms.extraProps.find("vz") : atoms.extraProps.end();
+  const entities::StringUnorderedMap<std::vector<double>>::const_iterator itVx =
+    atoms.extraProps.find("vx");
+  const entities::StringUnorderedMap<std::vector<double>>::const_iterator itVy =
+    atoms.extraProps.find("vy");
+  const entities::StringUnorderedMap<std::vector<double>>::const_iterator itVz =
+    (dimensions >= 3) ? atoms.extraProps.find("vz") : atoms.extraProps.end();
 
   INVALIDARG_EXP_IFN(
     itVx != atoms.extraProps.end() && itVy != atoms.extraProps.end() &&

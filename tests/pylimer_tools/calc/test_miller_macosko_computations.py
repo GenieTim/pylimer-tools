@@ -1,5 +1,6 @@
 import copy
 import itertools
+import math
 import os
 import sys
 import unittest
@@ -111,7 +112,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         unit_style = unit_style_factory.get_unit_style("si")
         # TODO: find literature motiviation for results fo the functions
         self.assertAlmostEqual(
-            0.1467020757993193,
+            0.14670141622934915,
             predict_shear_modulus(
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
@@ -121,7 +122,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             .magnitude,
         )
         self.assertAlmostEqual(
-            0.12832791725960474,
+            0.1283273402995304,
             predict_shear_modulus(
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
@@ -133,7 +134,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         )
         self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
         self.assertAlmostEqual(
-            0.1467020757993193,
+            0.14670141622934915,
             predict_shear_modulus(
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
@@ -411,7 +412,9 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
     def test_modulus_decompositions(self):
         unit_style_factory = UnitStyleFactory()
         unit_style = unit_style_factory.get_unit_style("si")
-        self.assertAlmostEqual(unit_style.kb.to("J/K").magnitude, 1.381e-23)
+        self.assertTrue(
+            math.isclose(unit_style.kb.to("J/K").magnitude, 1.380649e-23, rel_tol=1e-12)
+        )
 
         # these results are pretty certain, align with experimental results,
         # confirmed
@@ -942,6 +945,26 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             g_ent_f4.to("MPa").magnitude, g_ent_ref.to("MPa").magnitude, places=10
         )
+
+    def test_missing_unit_style_for_nu_raises_value_error(self) -> None:
+        """Missing unit_style when nu is required must raise ValueError, not KeyError."""
+        ureg = UnitRegistry()
+        with self.assertRaises(ValueError):
+            _compute_validate_parameters(
+                {
+                    "network": self.saturatedTestUniverse,
+                    "crosslinker_type": 2,
+                    "unit_style": None,
+                },
+                ["nu"],
+            )
+        with self.assertRaises(ValueError):
+            compute_modulus_decomposition(
+                network=self.saturatedTestUniverse,
+                ureg=ureg,
+                unit_style=None,
+                crosslinker_type=2,
+            )
 
 
 if __name__ == "__main__":

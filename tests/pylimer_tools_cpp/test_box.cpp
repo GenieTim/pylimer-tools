@@ -94,7 +94,7 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
     CHECK_THAT(distances[0], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
     CHECK_THAT(distances[1], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
     CHECK_THAT(distances[2], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
-    REQUIRE_NOTHROW(testBox.minImageDistances(distances));
+    REQUIRE_NOTHROW(testBox.handlePBC(distances));
     CHECK_THAT(distances[0], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
     CHECK_THAT(distances[1], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
     CHECK_THAT(distances[2], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
@@ -116,7 +116,7 @@ TEST_CASE("Box can do PBC computations", "[entity][Box][header_tests]")
 
     SECTION("Box placement")
     {
-      REQUIRE_NOTHROW(testBox.minImageDistances(distances3));
+      REQUIRE_NOTHROW(testBox.handlePBC(distances3));
       for (Eigen::Index i = 0; i < 3; ++i) {
         CHECK_THAT(distances3[i], Catch::Matchers::WithinRel(10.2 - 20., 1e-5));
         CHECK_THAT(distances3[3 + i],
@@ -301,6 +301,47 @@ TEST_CASE("Box works also after simple shear", "[entity][Box]")
     CHECK_THAT(testCoordCopy[i],
                Catch::Matchers::WithinRel(testCoordCopy2[i], 1e-5));
   }
+}
+
+TEST_CASE("Box::handlePBC is consistent for any number of vectors",
+          "[entity][Box][header_tests]")
+{
+  // anisotropic, such that mixed-up dimensions are noticed; the numbers of
+  // vectors cover empty, partial, exact and multiple internal blocks
+  const double xy = GENERATE(0.0, 2.0);
+  const pe::Box box(0.0, 7.0, 0.0, 11.0, 0.0, 17.0, xy, 0.0, 0.0);
+  const Eigen::Index nVectors = GENERATE(0, 1, 2, 3, 4, 5, 7, 8, 9, 101);
+  CAPTURE(xy, nVectors);
+
+  const Eigen::VectorXd original =
+    Eigen::VectorXd::LinSpaced(3 * nVectors, -93.7, 88.1);
+  Eigen::VectorXd wrapped = original;
+  box.handlePBC(wrapped);
+  std::vector<double> wrappedStd(original.begin(), original.end());
+  box.handlePBC(wrappedStd);
+  const Eigen::VectorXd offsets = box.getOffset(original);
+
+  for (Eigen::Index i = 0; i < nVectors; ++i) {
+    CAPTURE(i);
+    const Eigen::Vector3d single = original.segment<3>(3 * i);
+    Eigen::Vector3d expected = single;
+    box.handlePBC(expected);
+    const Eigen::Vector3d singleOffset = box.getOffset(single);
+    CHECK(box.isValidOffset(expected - single));
+    CHECK((single + singleOffset - expected).norm() < 1e-12);
+    CHECK((offsets.segment<3>(3 * i) - singleOffset).norm() < 1e-12);
+    CHECK((wrapped.segment<3>(3 * i) - expected).norm() < 1e-12);
+    for (Eigen::Index dim = 0; dim < 3; ++dim) {
+      CHECK_THAT(wrappedStd[static_cast<size_t>(3 * i + dim)],
+                 Catch::Matchers::WithinAbs(expected[dim], 1e-12));
+    }
+    if (xy == 0.0) {
+      CHECK((expected.array().abs() <= 0.5 * box.getL() + 1e-12).all());
+    }
+  }
+
+  static_assert(std::is_same_v<decltype(box.getOffset(original.segment<3>(0))),
+                               Eigen::Vector3d>);
 }
 
 TEST_CASE("Box's offset corresponds to PBC", "[entity][Box][header_tests]")

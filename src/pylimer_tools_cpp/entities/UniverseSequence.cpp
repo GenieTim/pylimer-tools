@@ -2,14 +2,13 @@
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
 #include "../utils/LammpsAtomStyle.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/VectorUtils.h"
 #include "Universe.h"
 #include <Eigen/Dense>
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstring>
-#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -32,29 +31,18 @@ namespace {
   template<typename... Scratch, typename Fn>
   void parallelFrameLoop(const size_t numFrames, Fn&& processFrame)
   {
-    std::atomic<bool> hasError{ false };
-    std::exception_ptr firstError;
+    pylimer_tools::utils::ParallelExceptionGuard errorGuard;
 #pragma omp parallel
     {
       std::tuple<Scratch...> scratch;
 #pragma omp for schedule(dynamic)
       for (size_t f = 0; f < numFrames; ++f) {
-        if (hasError.load(std::memory_order_relaxed)) {
-          continue;
-        }
-        try {
+        errorGuard.run([&]() {
           std::apply([&](Scratch&... s) { processFrame(f, s...); }, scratch);
-        } catch (...) {
-          // only the thread that flips the flag writes firstError
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-            firstError = std::current_exception();
-          }
-        }
+        });
       }
     }
-    if (firstError) {
-      std::rethrow_exception(firstError);
-    }
+    errorGuard.rethrowIfException();
   }
 #endif
 
@@ -165,10 +153,7 @@ namespace {
   {
     const size_t nFrame = frameIds.size();
     const size_t nQuery = queryIds.size();
-    if (outIndices.size() == nQuery && prevFrameIds.size() == nFrame &&
-        (nFrame == 0 || std::memcmp(frameIds.data(),
-                                    prevFrameIds.data(),
-                                    nFrame * sizeof(AtomId)) == 0)) {
+    if (outIndices.size() == nQuery && frameIds == prevFrameIds) {
       return;
     }
 
@@ -379,7 +364,7 @@ UniverseSequence::atIndex(size_t idx)
                      "Index (" + std::to_string(idx) +
                        ") larger than nr. of universes (" +
                        std::to_string(this->length) + ").");
-  if (!pylimer_tools::utils::map_has_key(this->universeCache, idx)) {
+  if (!this->universeCache.contains(idx)) {
     this->universeCache.emplace(idx,
                                 this->modeDataFiles
                                   ? this->readDataFileAtIndex(idx)
@@ -695,9 +680,7 @@ UniverseSequence::forgetAtIndex(const size_t idx)
   if (!this->modeDataFiles) {
     this->dumpFileParser.forgetAt(idx);
   }
-  if (pylimer_tools::utils::map_has_key(this->universeCache, idx)) {
-    this->universeCache.erase(idx);
-  }
+  this->universeCache.erase(idx);
 }
 
 std::vector<double>

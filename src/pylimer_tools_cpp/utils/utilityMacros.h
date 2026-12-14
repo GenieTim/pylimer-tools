@@ -1,6 +1,8 @@
 #pragma once
 
+#include <concepts>
 #include <iostream>
+#include <type_traits>
 #ifdef __cpp_lib_stacktrace
 #include <stacktrace>
 #endif
@@ -64,55 +66,93 @@
 #define APPROX_WITHIN(value1, lo, hi, eps)                                     \
   (((value1 + eps) >= lo) && ((value1 - eps) <= hi))
 
-#define SQUARE(expr) ((expr) * (expr))
-
 #define XOR(value1, value2) !(value1) != !(value2)
 
-#define MEAN(vec)                                                              \
-  (std::accumulate((vec).begin(), (vec).end(), 0) /                            \
-   (static_cast<double>((vec).size())))
+namespace pylimer_tools::utils {
 
-// enum as flags
-#define MAKE_FLAGS_ENUM(TEnum, TUnder)                                         \
-  constexpr TEnum operator~(TEnum a)                                           \
-  {                                                                            \
-    return static_cast<TEnum>(~static_cast<TUnder>(a));                        \
-  }                                                                            \
-  constexpr TEnum operator|(TEnum a, TEnum b)                                  \
-  {                                                                            \
-    return static_cast<TEnum>(static_cast<TUnder>(a) |                         \
-                              static_cast<TUnder>(b));                         \
-  }                                                                            \
-  constexpr TEnum operator&(TEnum a, TEnum b)                                  \
-  {                                                                            \
-    return static_cast<TEnum>(static_cast<TUnder>(a) &                         \
-                              static_cast<TUnder>(b));                         \
-  }                                                                            \
-  constexpr TEnum operator^(TEnum a, TEnum b)                                  \
-  {                                                                            \
-    return static_cast<TEnum>(static_cast<TUnder>(a) ^                         \
-                              static_cast<TUnder>(b));                         \
-  }                                                                            \
-  constexpr TEnum& operator|=(TEnum& a, TEnum b)                               \
-  {                                                                            \
-    a = static_cast<TEnum>(static_cast<TUnder>(a) | static_cast<TUnder>(b));   \
-    return a;                                                                  \
-  }                                                                            \
-  constexpr TEnum& operator&=(TEnum& a, TEnum b)                               \
-  {                                                                            \
-    a = static_cast<TEnum>(static_cast<TUnder>(a) & static_cast<TUnder>(b));   \
-    return a;                                                                  \
-  }                                                                            \
-  constexpr TEnum& operator^=(TEnum& a, TEnum b)                               \
-  {                                                                            \
-    a = static_cast<TEnum>(static_cast<TUnder>(a) ^ static_cast<TUnder>(b));   \
-    return a;                                                                  \
-  }                                                                            \
-  constexpr bool operator==(const TEnum& a, const TEnum& b)                    \
-  {                                                                            \
-    return static_cast<TUnder>(a) == static_cast<TUnder>(b);                   \
-  }                                                                            \
-  constexpr bool operator==(const TEnum& a, const TUnder& b)                   \
-  {                                                                            \
-    return static_cast<TUnder>(a) == b;                                        \
-  }
+template<typename T>
+constexpr T
+square(const T& val) noexcept
+{
+  return val * val;
+}
+
+template<typename E>
+struct EnableBitmaskOperators : std::false_type
+{};
+
+template<typename E>
+concept BitmaskEnum = std::is_enum_v<E> && EnableBitmaskOperators<E>::value;
+
+template<BitmaskEnum E>
+constexpr E
+operator~(const E a) noexcept
+{
+  using U = std::underlying_type_t<E>;
+  return static_cast<E>(static_cast<U>(~static_cast<U>(a)));
+}
+
+template<BitmaskEnum E>
+constexpr E
+operator|(const E a, const E b) noexcept
+{
+  using U = std::underlying_type_t<E>;
+  return static_cast<E>(static_cast<U>(a) | static_cast<U>(b));
+}
+
+template<BitmaskEnum E>
+constexpr E
+operator&(const E a, const E b) noexcept
+{
+  using U = std::underlying_type_t<E>;
+  return static_cast<E>(static_cast<U>(a) & static_cast<U>(b));
+}
+
+template<BitmaskEnum E>
+constexpr E
+operator^(const E a, const E b) noexcept
+{
+  using U = std::underlying_type_t<E>;
+  return static_cast<E>(static_cast<U>(a) ^ static_cast<U>(b));
+}
+
+template<BitmaskEnum E>
+constexpr E&
+operator|=(E& a, const E b) noexcept
+{
+  a = a | b;
+  return a;
+}
+
+template<BitmaskEnum E>
+constexpr E&
+operator&=(E& a, const E b) noexcept
+{
+  a = a & b;
+  return a;
+}
+
+template<BitmaskEnum E>
+constexpr E&
+operator^=(E& a, const E b) noexcept
+{
+  a = a ^ b;
+  return a;
+}
+
+/**
+ * @brief Test whether a given flag bit is set in a BitmaskEnum bitmask.
+ *
+ * @param flags Combined bitmask flags.
+ * @param flag Single flag bit (or mask) to check.
+ * @return true if any bit of @p flag is set in @p flags.
+ */
+template<BitmaskEnum E>
+constexpr bool
+hasFlag(const E flags, const E flag) noexcept
+{
+  using U = std::underlying_type_t<E>;
+  return (static_cast<U>(flags) & static_cast<U>(flag)) != static_cast<U>(0);
+}
+
+} // namespace pylimer_tools::utils

@@ -42,7 +42,9 @@ class UnitStyle(object):
         self.unit_configuration = unit_configuration
         self.underlying_unit_registry = ureg
         # add some auxiliary constants
-        self.unit_configuration["kb"] = 1.381e-23 * ureg("joule/kelvin")
+        self.unit_configuration["kb"] = (1 * ureg.boltzmann_constant).to(
+            "joule / kelvin"
+        )
         if "volume" not in self.unit_configuration:
             self.unit_configuration["volume"] = self.unit_configuration["distance"] ** 3
 
@@ -170,8 +172,10 @@ class UnitStyleFactory(object):
             whether the units you need are correctly implemented
         """
         ureg = self.ureg
-        elementary_charge: Final = (1.602176634e-19) * ureg.coulomb
-        avogadro_constant: Final = 6.02214076e23  # any/mol
+        elementary_charge: Final[Quantity] = (1 * ureg.elementary_charge).to("coulomb")
+        avogadro_constant: Final[float] = (
+            (1 * ureg.avogadro_constant).to("1 / mol").magnitude
+        )  # any/mol
 
         accept_mol = "accept_mol" in kwargs and kwargs["accept_mol"]
 

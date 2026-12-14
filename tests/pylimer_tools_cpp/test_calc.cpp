@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 TEST_CASE("Radius intersection is found", "[TopologyCalc]")
 {
@@ -311,8 +312,8 @@ TEST_CASE("Closed loop Gauss linking number handles topology and degeneracies",
     std::vector<Eigen::Vector3d> wound;
     const int nSegs = 40;
     for (int k = 0; k < nSegs; ++k) {
-      const double t =
-        2.0 * M_PI * static_cast<double>(k) / static_cast<double>(nSegs);
+      const double t = 2.0 * std::numbers::pi * static_cast<double>(k) /
+                       static_cast<double>(nSegs);
       // Loops twice around the x-segment (x=0, z=0) while progressing around y
       const double r = 0.6;
       const double x = 1.0 + r * std::cos(2.0 * t);

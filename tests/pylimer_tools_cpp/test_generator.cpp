@@ -24,6 +24,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <numbers>
 #include <set>
 #include <vector>
 
@@ -251,13 +252,13 @@ TEST_CASE("MCUniverseGenerator knows about <b> vs. <b^2>",
     generator.setBeadDistance(val);
     CHECK(generator.getConfiguredBeadDistance() == Catch::Approx(val));
     CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
-          Catch::Approx((val * val) * (3. * M_PI / 8.)));
+          Catch::Approx((val * val) * (3. * std::numbers::pi / 8.)));
 
     generator.setMeanSquaredBeadDistance(val);
     CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
           Catch::Approx(val));
     CHECK(generator.getConfiguredBeadDistance() ==
-          Catch::Approx(std::sqrt(val / ((3. * M_PI) / 8.))));
+          Catch::Approx(std::sqrt(val / ((3. * std::numbers::pi) / 8.))));
 
     generator.setBeadDistance(0.5, false);
     CHECK(generator.getConfiguredMeanSquaredBeadDistance() ==
@@ -1396,7 +1397,7 @@ TEST_CASE("randomWalkChain generates valid chains", "[topo][RandomWalker]")
   // Parameters for the random walk
   int chainLen = 30;
   double beadDistance = 1.0;
-  double meanSquaredBeadDistance = (3. * M_PI / 8.) * beadDistance;
+  double meanSquaredBeadDistance = (3. * std::numbers::pi / 8.) * beadDistance;
   std::string seed = "test_seed";
 
   Eigen::VectorXd coordinates = pylimer_tools::utils::doRandomWalkChain(
@@ -1409,7 +1410,8 @@ TEST_CASE("randomWalkChain generates valid chains", "[topo][RandomWalker]")
   Eigen::VectorXd bondLengths =
     coordinates.tail((chainLen - 1) * 3) - coordinates.head((chainLen - 1) * 3);
   box.handlePBC(bondLengths);
-  CHECK(andersonDarlingNormalDistributionTest(bondLengths, 0., M_PI / 8.));
+  CHECK(andersonDarlingNormalDistributionTest(
+    bondLengths, 0., std::numbers::pi / 8.));
 }
 
 TEST_CASE("doRandomWalkChainFromToMC generates valid chains",
@@ -1428,7 +1430,7 @@ TEST_CASE("doRandomWalkChainFromToMC generates valid chains",
   // Parameters for the random walk
   int chainLen = 30;
   double beadDistance = 1.0;
-  double meanSquaredBeadDistance = (3. * M_PI / 8.) * beadDistance;
+  double meanSquaredBeadDistance = (3. * std::numbers::pi / 8.) * beadDistance;
   std::string seed = "let_s_use_this_seed";
   // Parameters for MC
   int numIterations = 500;
@@ -1455,11 +1457,13 @@ TEST_CASE("doRandomWalkChainFromToMC generates valid chains",
   Eigen::VectorXd bondLengthsNoMC = coordinatesNoMC.tail((chainLen - 1) * 3) -
                                     coordinatesNoMC.head((chainLen - 1) * 3);
   box.handlePBC(bondLengthsNoMC);
-  CHECK(andersonDarlingNormalDistributionTest(bondLengthsNoMC, 0., M_PI / 8.));
+  CHECK(andersonDarlingNormalDistributionTest(
+    bondLengthsNoMC, 0., std::numbers::pi / 8.));
   Eigen::VectorXd bondLengths =
     coordinates.tail((chainLen - 1) * 3) - coordinates.head((chainLen - 1) * 3);
   box.handlePBC(bondLengths);
-  CHECK(andersonDarlingNormalDistributionTest(bondLengths, 0., M_PI / 8.));
+  CHECK(andersonDarlingNormalDistributionTest(
+    bondLengths, 0., std::numbers::pi / 8.));
 }
 
 TEST_CASE("doRandomWalkChain generates very long chains",
@@ -1474,7 +1478,8 @@ TEST_CASE("doRandomWalkChain generates very long chains",
   // Parameters for the random walk
   constexpr int chainLen = 32;
   constexpr double beadDistance = 1.0;
-  constexpr double meanSquaredBeadDistance = (3. * M_PI / 8.) * beadDistance;
+  constexpr double meanSquaredBeadDistance =
+    (3. * std::numbers::pi / 8.) * beadDistance;
   const std::string seed = "some_other_seed";
 
   // Generate the chain
@@ -1487,7 +1492,8 @@ TEST_CASE("doRandomWalkChain generates very long chains",
   // Check that bond lengths are reasonable
   const Eigen::VectorXd bondLengths =
     coordinates.tail((chainLen - 1) * 3) - coordinates.head((chainLen - 1) * 3);
-  CHECK(andersonDarlingNormalDistributionTest(bondLengths, 0., M_PI / 8.));
+  CHECK(andersonDarlingNormalDistributionTest(
+    bondLengths, 0., std::numbers::pi / 8.));
 }
 
 /**

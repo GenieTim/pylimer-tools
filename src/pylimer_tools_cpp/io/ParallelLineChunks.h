@@ -2,7 +2,7 @@
 
 #ifdef OPENMP_FOUND
 
-#include <atomic>
+#include "../utils/ParallelExceptionGuard.h"
 #include <cstddef>
 #include <cstring>
 #include <exception>
@@ -58,14 +58,7 @@ parseLinesInParallelChunks(const char* const start,
 
   std::vector<size_t> chunkCounts(nChunks, 0);
   std::vector<size_t> chunkOffsets(nChunks + 1, 0);
-  std::atomic<bool> hasError{ false };
-  std::exception_ptr firstError;
-  const auto recordError = [&](const std::exception_ptr& error) {
-    // only the thread that flips the flag writes firstError
-    if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-      firstError = error;
-    }
-  };
+  ParallelExceptionGuard errorGuard;
 
 #pragma omp parallel num_threads(maxThreads)
   {
@@ -80,7 +73,7 @@ parseLinesInParallelChunks(const char* const start,
         }
         chunkCounts[t] = localCount;
       } catch (...) {
-        recordError(std::current_exception());
+        errorGuard.captureCurrent();
       }
     }
 
@@ -98,23 +91,22 @@ parseLinesInParallelChunks(const char* const start,
         const char* parseCur = chunkBounds[t];
         std::string_view line;
         std::string localErr;
-        while (!hasError.load(std::memory_order_relaxed) &&
+        while (!errorGuard.hasException() &&
                nextLine(parseCur, chunkBounds[t + 1], line)) {
           if (!parseRow(writeIdx, line, localErr)) {
-            recordError(std::make_exception_ptr(std::runtime_error(localErr)));
+            errorGuard.capture(
+              std::make_exception_ptr(std::runtime_error(localErr)));
             break;
           }
           ++writeIdx;
         }
       } catch (...) {
-        recordError(std::current_exception());
+        errorGuard.captureCurrent();
       }
     }
   }
 
-  if (firstError) {
-    std::rethrow_exception(firstError);
-  }
+  errorGuard.rethrowIfException();
 }
 
 } // namespace pylimer_tools::utils

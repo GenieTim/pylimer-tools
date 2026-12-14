@@ -1,7 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <limits>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace pylimer_tools::entities {
@@ -12,6 +16,19 @@ using EdgeIdx = uint32_t;
 
 constexpr VertexIdx kInvalidVertexIdx = std::numeric_limits<VertexIdx>::max();
 constexpr EdgeIdx kInvalidEdgeIdx = std::numeric_limits<EdgeIdx>::max();
+
+struct TransparentStringHash
+{
+  using is_transparent = void;
+  size_t operator()(const std::string_view sv) const noexcept
+  {
+    return std::hash<std::string_view>{}(sv);
+  }
+};
+
+template<typename V>
+using StringUnorderedMap =
+  std::unordered_map<std::string, V, TransparentStringHash, std::equal_to<>>;
 
 enum class MoleculeType : int
 {

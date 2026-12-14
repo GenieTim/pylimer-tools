@@ -63,81 +63,66 @@ load(Archive& archive, std::mt19937& mt)
 ////////////////////////////////////////////////////////////////
 // MARK: Eigen objects serialization of
 
-// if we can store binary data
 template<class Archive, class Derived>
-inline typename std::enable_if<
-  traits::is_output_serializable<BinaryData<typename Derived::Scalar>,
-                                 Archive>::value,
-  void>::type
+inline void
 CEREAL_SAVE_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived> const& m)
 {
-  typedef Eigen::PlainObjectBase<Derived> ArrT;
-  if (ArrT::RowsAtCompileTime == Eigen::Dynamic) {
+  if constexpr (traits::is_output_serializable<
+                  BinaryData<typename Derived::Scalar>,
+                  Archive>::value) {
+    using ArrT = Eigen::PlainObjectBase<Derived>;
+    if (ArrT::RowsAtCompileTime == Eigen::Dynamic) {
+      ar(m.rows());
+    }
+    if (ArrT::ColsAtCompileTime == Eigen::Dynamic) {
+      ar(m.cols());
+    }
+    ar(binary_data(m.data(),
+                   static_cast<std::size_t>(m.size()) *
+                     sizeof(typename Derived::Scalar)));
+  } else {
     ar(m.rows());
-  }
-  if (ArrT::ColsAtCompileTime == Eigen::Dynamic) {
     ar(m.cols());
-  }
-  ar(binary_data(m.data(),
-                 static_cast<std::size_t>(m.size()) *
-                   sizeof(typename Derived::Scalar)));
-}
 
-template<class Archive, class Derived>
-inline typename std::enable_if<
-  traits::is_input_serializable<BinaryData<typename Derived::Scalar>,
-                                Archive>::value,
-  void>::type
-CEREAL_LOAD_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived>& m)
-{
-  typedef Eigen::PlainObjectBase<Derived> ArrT;
-  Eigen::Index rows = ArrT::RowsAtCompileTime, cols = ArrT::ColsAtCompileTime;
-  if (rows == Eigen::Dynamic) {
-    ar(rows);
-  }
-  if (cols == Eigen::Dynamic) {
-    ar(cols);
-  }
-  m.resize(rows, cols);
-  ar(binary_data(m.data(),
-                 static_cast<std::size_t>(static_cast<std::size_t>(rows) *
-                                          static_cast<std::size_t>(cols) *
-                                          sizeof(typename Derived::Scalar))));
-}
-
-// if we cannot store binary data
-template<class Archive, class Derived>
-inline typename std::enable_if<
-  !traits::is_output_serializable<BinaryData<typename Derived::Scalar>,
-                                  Archive>::value,
-  void>::type
-CEREAL_SAVE_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived> const& m)
-{
-  ar(m.rows());
-  ar(m.cols());
-
-  for (Eigen::Index i = 0; i < m.rows(); ++i) {
-    for (Eigen::Index j = 0; j < m.cols(); ++j) {
-      ar(m(i, j));
+    for (Eigen::Index i = 0; i < m.rows(); ++i) {
+      for (Eigen::Index j = 0; j < m.cols(); ++j) {
+        ar(m(i, j));
+      }
     }
   }
 }
 
 template<class Archive, class Derived>
-inline typename std::enable_if<
-  !traits::is_input_serializable<BinaryData<typename Derived::Scalar>,
-                                 Archive>::value,
-  void>::type
+inline void
 CEREAL_LOAD_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived>& m)
 {
-  Eigen::Index rows;
-  ar(rows);
-  Eigen::Index cols;
-  ar(cols);
-  m.resize(static_cast<Eigen::Index>(rows), static_cast<Eigen::Index>(cols));
-  for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(rows); ++i) {
-    for (Eigen::Index j = 0; j < static_cast<Eigen::Index>(cols); ++j) {
-      ar(m(i, j));
+  if constexpr (traits::is_input_serializable<
+                  BinaryData<typename Derived::Scalar>,
+                  Archive>::value) {
+    using ArrT = Eigen::PlainObjectBase<Derived>;
+    Eigen::Index rows = ArrT::RowsAtCompileTime;
+    Eigen::Index cols = ArrT::ColsAtCompileTime;
+    if (rows == Eigen::Dynamic) {
+      ar(rows);
+    }
+    if (cols == Eigen::Dynamic) {
+      ar(cols);
+    }
+    m.resize(rows, cols);
+    ar(binary_data(m.data(),
+                   static_cast<std::size_t>(static_cast<std::size_t>(rows) *
+                                            static_cast<std::size_t>(cols) *
+                                            sizeof(typename Derived::Scalar))));
+  } else {
+    Eigen::Index rows = 0;
+    ar(rows);
+    Eigen::Index cols = 0;
+    ar(cols);
+    m.resize(rows, cols);
+    for (Eigen::Index i = 0; i < rows; ++i) {
+      for (Eigen::Index j = 0; j < cols; ++j) {
+        ar(m(i, j));
+      }
     }
   }
 }

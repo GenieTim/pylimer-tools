@@ -6,8 +6,8 @@ without requiring pandas or openpyxl as runtime dependencies.
 """
 
 import functools
+import importlib.resources
 import json
-import os
 from typing import Any, Dict, Iterator, List, Tuple, Union, overload
 
 
@@ -225,17 +225,14 @@ def load_everaers_et_al_data() -> PolymerDataFrame:
     :rtype: PolymerDataFrame
     """
     # Get the path to the JSON file
-    data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
-    json_path = os.path.join(data_dir, "everaers_et_al_unit_properties.json")
-
-    if not os.path.exists(json_path):
-        raise FileNotFoundError(
-            f"Polymer properties data file not found at {json_path}. "
-            f"Run 'python bin/convert-excel-to-json.py' to generate it from the Excel source."
-        )
+    data_file = importlib.resources.files("pylimer_tools").joinpath(
+        "data", "everaers_et_al_unit_properties.json"
+    )
+    if not data_file.is_file():
+        raise FileNotFoundError(f"Polymer data file not found: {data_file}")
 
     try:
-        with open(json_path, "r") as f:
+        with data_file.open("r", encoding="utf-8") as f:
             data = json.load(f)
 
         return PolymerDataFrame(data["polymers"], data["columns"])

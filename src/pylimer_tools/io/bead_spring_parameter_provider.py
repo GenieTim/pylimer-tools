@@ -64,7 +64,7 @@ class Parameters:
             data["R02"] = data["<b^2>"]
 
         if "kb" not in data:
-            data["kb"] = 1.380649e-23 * ureg.joule / ureg.kelvin
+            data["kb"] = (1 * ureg.boltzmann_constant).to("joule / kelvin")
 
         if "C_inf" not in data:
             data["C_inf"] = ureg.Quantity(1.0, "")
@@ -125,7 +125,7 @@ class Parameters:
         density = density.to_reduced_units()
         # if the density unit involves a mole, convert to number of beads
         if density.check("[substance]"):
-            return density.to("mol").magnitude * 6.02214076e23
+            return (density * self.ureg.avogadro_constant).to_reduced_units().magnitude
         else:
             # assert dimensionless density
             assert density.check("[dimensionless]")
@@ -226,7 +226,7 @@ def assemble_gaussian_parameters_from_kuhn(
             "<b>": kuhn_length / alpha,
             "<b^2>": alpha * ((kuhn_length / alpha) ** 2),
             "T": temperature if temperature is not None else 298 * ureg.kelvin,
-            "kb": 1.380649e-23 * ureg.joule / ureg.kelvin,
+            "kb": (1 * ureg.boltzmann_constant).to("joule / kelvin"),
             "distance_units": 1 * ureg.nanometer,
             "rho": density,
             "Ge": entanglement_modulus,

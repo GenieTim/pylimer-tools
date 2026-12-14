@@ -614,7 +614,7 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
     {
       std::map<int, std::vector<std::vector<pe::Atom>>> loops =
         pt::findLoopsOfAtoms(universe, 2, -1, true);
-      REQUIRE(pylimer_tools::utils::map_has_key(loops, 2));
+      REQUIRE(loops.contains(2));
       REQUIRE(loops.size() == 1);
 
       const pe::BondList allBonds = universe.getBonds();

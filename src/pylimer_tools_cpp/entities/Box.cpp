@@ -58,11 +58,8 @@ Box::populateVoronoiVectors()
 }
 
 Eigen::Vector3d
-Box::computeMinimumImageOffsetSingle(const Eigen::Vector3d& diff) const
+Box::computeTriclinicOffsetSingle(const Eigen::Vector3d& diff) const
 {
-  if (this->orthogonal) {
-    return -(this->L * (diff.array() * this->oneOverL).rint()).matrix();
-  }
   const Eigen::Vector3d n =
     (this->reducedCellMatrixInv * diff).array().rint().matrix();
   Eigen::Vector3d offset = -this->reducedCellMatrix * n;
@@ -121,21 +118,8 @@ Box::recomputeBoxProperties()
   INVALIDARG_EXP_IFN(this->cellMatrixInv.allFinite(),
                      "Box cell matrix must be invertible.");
 
-  bool allOffDiagZero = true;
-  for (Eigen::Index i = 0; i < 3; ++i) {
-    for (Eigen::Index j = 0; j < 3; ++j) {
-      if (i != j && this->cellMatrix(i, j) != 0.0) {
-        allOffDiagZero = false;
-        break;
-      }
-    }
-    if (!allOffDiagZero) {
-      break;
-    }
-  }
-  const bool posDiag = this->cellMatrix(0, 0) > 0.0 &&
-                       this->cellMatrix(1, 1) > 0.0 &&
-                       this->cellMatrix(2, 2) > 0.0;
+  const bool allOffDiagZero = this->cellMatrix.isDiagonal(0.0);
+  const bool posDiag = (this->cellMatrix.diagonal().array() > 0.0).all();
   this->orthogonal = allOffDiagZero && posDiag;
 
   const bool upperTri = this->cellMatrix(1, 0) == 0.0 &&
@@ -151,7 +135,6 @@ Box::recomputeBoxProperties()
       this->L[col] = this->cellMatrix.col(col).norm();
     }
   }
-  this->boxHalfs = 0.5 * this->L;
   this->oneOverL = 1.0 / this->L;
   this->hiCoords = this->loCoords + this->L;
 
@@ -476,7 +459,8 @@ Box::getShearDirection() const
 }
 
 Eigen::VectorXd
-Box::getOffset(const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const
+Box::computeMinimumImageOffsets(
+  const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const
 {
   INVALIDARG_EXP_IFN(distanceVec.size() % 3 == 0,
                      "Expect coordinates to be in order x, y, z, repeatedly.");
@@ -497,33 +481,9 @@ Box::getOffset(const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const
 
   const auto distMat = distanceVec.reshaped(3, nVecs);
   auto offsetMat = offset.reshaped(3, nVecs);
-  const Eigen::Matrix3Xd nMat =
-    (this->reducedCellMatrixInv * distMat).array().rint().matrix();
-  offsetMat = -this->reducedCellMatrix * nMat;
   for (Eigen::Index col = 0; col < nVecs; ++col) {
-    Eigen::Vector3d v = distMat.col(col) + offsetMat.col(col);
-    if (v.squaredNorm() <= this->safeInscribedRadiusSq) {
-      continue;
-    }
-    Eigen::Vector3d colOff = offsetMat.col(col);
-    bool improved = true;
-    for (int pass = 0; pass < 16 && improved; ++pass) {
-      improved = false;
-      for (size_t m = 0; m < 13; ++m) {
-        const Eigen::Vector3d& w = this->voronoiVectors[m];
-        const double halfNormSq = this->voronoiHalfNormSq[m];
-        const double dot = v.dot(w);
-        if (std::abs(dot) > halfNormSq * (1.0 + 1e-12)) {
-          const double q = std::rint(dot / (2.0 * halfNormSq));
-          if (q != 0.0) {
-            v -= q * w;
-            colOff -= q * w;
-            improved = true;
-          }
-        }
-      }
-    }
-    offsetMat.col(col) = colOff;
+    offsetMat.col(col) =
+      this->computeMinimumImageOffsetSingle(distMat.col(col));
   }
   return offset;
 }

@@ -15,6 +15,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -31,7 +32,7 @@ struct AtomTable
   std::vector<int32_t> nx{};
   std::vector<int32_t> ny{};
   std::vector<int32_t> nz{};
-  std::unordered_map<std::string, std::vector<double>> extraProps{};
+  StringUnorderedMap<std::vector<double>> extraProps{};
   bool idsAreContiguousOneBased = true;
   std::unordered_map<AtomId, VertexIdx> idToVertex{};
 
@@ -59,10 +60,11 @@ struct AtomTable
 
   void rebuildIdIndex();
 
-  [[nodiscard]] bool propertyExists(const std::string& name) const;
+  [[nodiscard]] bool propertyExists(std::string_view name) const;
 
   template<typename T>
-  [[nodiscard]] std::vector<T> getPropertyValues(const std::string& name) const
+  [[nodiscard]] std::vector<T> getPropertyValues(
+    const std::string_view name) const
   {
     const size_t n = this->ids.size();
     std::vector<T> result;
@@ -111,10 +113,10 @@ struct AtomTable
       return result;
     }
 
-    const std::unordered_map<std::string, std::vector<double>>::const_iterator
-      it = this->extraProps.find(name);
+    const StringUnorderedMap<std::vector<double>>::const_iterator it =
+      this->extraProps.find(name);
     if (it == this->extraProps.end()) {
-      throw std::invalid_argument("Vertex property '" + name +
+      throw std::invalid_argument("Vertex property '" + std::string(name) +
                                   "' does not exist.");
     }
     const std::vector<double>& col = it->second;
@@ -124,7 +126,7 @@ struct AtomTable
     return result;
   }
 
-  void setPropertyValue(VertexIdx v, const std::string& name, double val);
+  void setPropertyValue(VertexIdx v, std::string_view name, double val);
 
   [[nodiscard]] std::vector<std::string> getVertexPropertyNames() const;
 };
@@ -138,7 +140,7 @@ struct BondGraph
   std::vector<VertexIdx> edgeFrom{};
   std::vector<VertexIdx> edgeTo{};
   std::vector<int32_t> edgeTypes{};
-  std::unordered_map<std::string, std::vector<double>> extraEdgeProps{};
+  StringUnorderedMap<std::vector<double>> extraEdgeProps{};
 
   // Lazy thread-safe CSR cache
   mutable std::atomic<bool> csrBuilt{ false };

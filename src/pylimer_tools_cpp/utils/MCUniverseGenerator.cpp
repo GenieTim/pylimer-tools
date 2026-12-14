@@ -1,5 +1,8 @@
 #include "MCUniverseGenerator.h"
 
+#include "BoolUtils.h"
+#include <numbers>
+
 namespace pylimer_tools::utils {
 namespace {
   std::vector<size_t> indicesOfSetFlagsDescending(
@@ -24,7 +27,8 @@ MCUniverseGenerator::setBeadDistance(const double newBeadDistance,
   this->beadDistance = newBeadDistance;
   if (updateMeanSquared) {
     this->meanSquaredBeadDistance =
-      (3. / 8.) * M_PI * SQUARE(this->beadDistance);
+      (3. / 8.) * std::numbers::pi *
+      pylimer_tools::utils::square(this->beadDistance);
     RUNTIME_EXP_IFN(this->meanSquaredBeadDistance > 0,
                     "Invalid mean squared bead distance");
   }
@@ -42,7 +46,7 @@ MCUniverseGenerator::setMeanSquaredBeadDistance(
   this->meanSquaredBeadDistance = newMeanSquaredBeadDistance;
   if (updateMean) {
     this->beadDistance =
-      std::sqrt(this->meanSquaredBeadDistance / ((3. / 8.) * M_PI));
+      std::sqrt(this->meanSquaredBeadDistance / ((3. / 8.) * std::numbers::pi));
     RUNTIME_EXP_IFN(this->beadDistance > 0, "Invalid mean bead distance");
   }
 }
@@ -104,7 +108,7 @@ MCUniverseGenerator::getUniverse() const
   entities::Universe universe = entities::Universe(this->box);
   const size_t nCrosslinks = this->simplifiedUniverse.xlinkTypes.size();
   const size_t nrOfAtoms = this->getCurrentNrOfAtoms();
-  const std::vector<int> zeros = initializeWithValue(nrOfAtoms, 0);
+  const std::vector<int> zeros(nrOfAtoms, 0);
   std::vector<double> xs;
   xs.reserve(nrOfAtoms);
   std::vector<double> ys;
@@ -639,9 +643,8 @@ MCUniverseGenerator::addMonofunctionalStrands(const int nrOfStrands,
                                               const int strandAtomType)
 {
   INVALIDARG_EXP_IFN(nrOfStrands >= 0, "Nr of strands must be non-negative.");
-  const std::vector<int> chainLengths =
-    pylimer_tools::utils::initializeWithValue<int>(
-      static_cast<size_t>(nrOfStrands), chainLength);
+  const std::vector<int> chainLengths(static_cast<size_t>(nrOfStrands),
+                                      chainLength);
   return this->addMonofunctionalStrands(
     nrOfStrands, chainLengths, strandAtomType);
 }
@@ -1460,24 +1463,20 @@ void
 MCUniverseGenerator::validateInternalState() const
 {
   RUNTIME_EXP_IFN(
-    all_equal<size_t>(
-      6,
-      this->simplifiedUniverse.strandFrom.size(),
-      this->simplifiedUniverse.strandTo.size(),
-      this->simplifiedUniverse.beadsInStrand.size(),
-      this->simplifiedUniverse.beadDistanceInStrand.size(),
-      this->simplifiedUniverse.meanSquaredBeadDistanceInStrand.size(),
-      this->simplifiedUniverse.strandSeeds.size()),
+    all_equal(this->simplifiedUniverse.strandFrom.size(),
+              this->simplifiedUniverse.strandTo.size(),
+              this->simplifiedUniverse.beadsInStrand.size(),
+              this->simplifiedUniverse.beadDistanceInStrand.size(),
+              this->simplifiedUniverse.meanSquaredBeadDistanceInStrand.size(),
+              this->simplifiedUniverse.strandSeeds.size()),
     "Inconsistent sizes in simplified universe.");
-  RUNTIME_EXP_IFN(
-    all_equal<size_t>(6,
-                      this->simplifiedUniverse.xlinkTypes.size(),
-                      this->simplifiedUniverse.xlinkX.size(),
-                      this->simplifiedUniverse.xlinkY.size(),
-                      this->simplifiedUniverse.xlinkZ.size(),
-                      this->remainingCrossLinkerFunctionality.size(),
-                      this->simplifiedUniverse.xlinkChainId.size()),
-    "Inconsistent sizes in simplified universe.");
+  RUNTIME_EXP_IFN(all_equal(this->simplifiedUniverse.xlinkTypes.size(),
+                            this->simplifiedUniverse.xlinkX.size(),
+                            this->simplifiedUniverse.xlinkY.size(),
+                            this->simplifiedUniverse.xlinkZ.size(),
+                            this->remainingCrossLinkerFunctionality.size(),
+                            this->simplifiedUniverse.xlinkChainId.size()),
+                  "Inconsistent sizes in simplified universe.");
 
   const long int nCrosslinks =
     static_cast<long int>(this->simplifiedUniverse.xlinkX.size());

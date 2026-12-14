@@ -397,12 +397,7 @@ def compute_mean_end_to_end_distances(
     if len(r_tau_vectors) < 1:
         return {}
 
-    def vector_norm(vector):
-        return math.sqrt(sum(x * x for x in vector))
-
-    r_taus = [vector_norm(vector) for vector in r_tau_vectors.values()]
-
-    return dict(zip(r_tau_vectors.keys(), r_taus))
+    return {key: math.hypot(*vector) for key, vector in r_tau_vectors.items()}
 
 
 def compute_mean_end_to_end_vectors(

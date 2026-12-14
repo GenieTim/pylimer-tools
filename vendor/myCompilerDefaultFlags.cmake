@@ -55,6 +55,24 @@ else ()
 endif ()
 
 # ==============================================================================
+# x86-64 baseline
+# ==============================================================================
+
+# Plain x86-64 has no rounding instruction, i.e., each std::nearbyint (e.g. in
+# the PBC handling) would be a libm call. x86-64-v2 adds SSE4.1 (CPUs since
+# ~2009). Apple's x86-64 default already includes it; an -march given by the
+# user, or -march=native below, takes precedence.
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$"
+        AND NOT APPLE AND NOT MSVC AND NOT BUILDING_WITH_PYODIDE
+        AND NOT CMAKE_CXX_FLAGS MATCHES "-march=")
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-march=x86-64-v2 PYLIMER_SUPPORTS_X86_64_V2)
+    if (PYLIMER_SUPPORTS_X86_64_V2)
+        add_compile_options(-march=x86-64-v2)
+    endif ()
+endif ()
+
+# ==============================================================================
 # High-performance optimizations (optional)
 # ==============================================================================
 

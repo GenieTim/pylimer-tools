@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -38,7 +39,6 @@ public:
   Universe& operator=(Universe&& other) noexcept;
 
   bool operator==(const Universe& other) const;
-  bool operator!=(const Universe& other) const;
 
   // State accessors
   [[nodiscard]] const UniverseState& state() const noexcept
@@ -126,7 +126,7 @@ public:
   void setMassForType(int atomType, double mass);
   void setTimestep(int64_t newTimestep);
   void setPropertyValue(VertexIdx vertexIdx,
-                        const std::string& propertyName,
+                        std::string_view propertyName,
                         double value);
   void resampleVelocities(double mean,
                           double stdDev,
@@ -158,11 +158,10 @@ public:
   [[nodiscard]] std::optional<VertexIdx> tryGetIdxByAtomId(AtomId atomId) const;
   [[nodiscard]] Atom operator[](AtomId atomId) const;
 
-  [[nodiscard]] bool vertexPropertyExists(
-    const std::string& propertyName) const;
+  [[nodiscard]] bool vertexPropertyExists(std::string_view propertyName) const;
   template<typename T>
   [[nodiscard]] std::vector<T> getPropertyValues(
-    const std::string& propertyName) const
+    const std::string_view propertyName) const
   {
     return this->state_->atoms.getPropertyValues<T>(propertyName);
   }

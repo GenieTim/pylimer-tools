@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <numbers>
 #include <set>
 #include <tuple>
 #ifdef OPENMP_FOUND
@@ -880,7 +881,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     // Loop A in z = 12 plane, centered at (12, 12, 12), radius 3.5
     std::vector<Eigen::Vector3d> ptsA;
     for (int k = 0; k < 8; ++k) {
-      const double ang = 2.0 * M_PI * static_cast<double>(k) / 8.0;
+      const double ang = 2.0 * std::numbers::pi * static_cast<double>(k) / 8.0;
       ptsA.emplace_back(
         12.0 + 3.5 * std::cos(ang), 12.0 + 3.5 * std::sin(ang), 12.0);
     }
@@ -891,7 +892,7 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     std::vector<Eigen::Vector3d> ptsB;
     const int nB = 24;
     for (int k = 0; k < nB; ++k) {
-      const double t = 2.0 * M_PI * static_cast<double>(k) /
+      const double t = 2.0 * std::numbers::pi * static_cast<double>(k) /
                        static_cast<double>(nB); // 1 toroidal turn
       const double p = 2.0 * t;                 // 2 poloidal turns -> Lk = +-2
       const double r = 3.5 + 1.5 * std::cos(p);

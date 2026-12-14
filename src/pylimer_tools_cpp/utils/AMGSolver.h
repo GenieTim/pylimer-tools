@@ -10,6 +10,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <algorithm>
+#include <amgcl/adapter/eigen.hpp>
 #include <amgcl/amg.hpp>
 #include <amgcl/backend/builtin.hpp>
 #include <amgcl/backend/eigen.hpp>
@@ -90,7 +91,7 @@ public:
     INVALIDARG_EXP_IFN(A.rows() > 0, "Matrix A cannot be empty");
 
     precond_.reset();
-    fineEigenMat_.reset();
+    fineMat_ = RowSparseMatrix();
     cachedLevelSizes_.clear();
     componentOffsets_.clear();
     componentNodes_.clear();
@@ -100,15 +101,15 @@ public:
     isComputed_ = false;
 
     n_ = A.rows();
-    const RowSparseMatrix fineRow = A;
-    const StorageIndex fineNnz = fineRow.nonZeros();
-    const double* const fineVals = fineRow.valuePtr();
+    this->fineMat_ = A;
+    const StorageIndex fineNnz = this->fineMat_.nonZeros();
+    const double* const fineVals = this->fineMat_.valuePtr();
     for (StorageIndex idx = 0; idx < fineNnz; ++idx) {
       INVALIDARG_EXP_IFN(std::isfinite(fineVals[idx]),
                          "Matrix A must contain only finite entries");
     }
 
-    const Eigen::VectorXd diag = fineRow.diagonal();
+    const Eigen::VectorXd diag = this->fineMat_.diagonal();
     const double maxDiag = diag.size() > 0 ? diag.maxCoeff() : 0.0;
     const double negTol = -1e-12 * std::max(1.0, maxDiag);
 
@@ -148,10 +149,6 @@ public:
       componentOffsets_.push_back(componentNodes_.size());
     }
 
-    const std::shared_ptr<BuildMatrix> fineCrs = buildCrsFromRowMajor(fineRow);
-    fineEigenMat_ =
-      AmgBackend::copy_matrix(fineCrs, typename AmgBackend::params{});
-
     if (numActive == 0) {
       cachedLevelSizes_.push_back(n_);
       isComputed_ = true;
@@ -166,7 +163,7 @@ public:
       std::max(config_.coarseRegularization * avgDiag, 1e-10 * avgDiag);
 
     const std::shared_ptr<BuildMatrix> precCrs =
-      buildRegularizedCrs(fineRow, isIsolated_, eps);
+      buildRegularizedCrs(this->fineMat_, isIsolated_, eps);
     precond_ = createAmgclPrecond(precCrs, config_);
     isComputed_ = true;
   }
@@ -304,7 +301,7 @@ public:
       const Eigen::Map<const Eigen::VectorXd> bMap(B.col(c).data(), n_);
       Eigen::Map<Eigen::VectorXd> xMap(X.col(c).data(), n_);
       const std::tuple<size_t, double> res =
-        cgSolver(*fineEigenMat_, precondAdapter, bMap, xMap);
+        cgSolver(this->fineMat_, precondAdapter, bMap, xMap);
       itersDone = std::max(itersDone, static_cast<int>(std::get<0>(res)));
       if (std::get<1>(res) > tol) {
         allConverged = false;
@@ -368,7 +365,6 @@ public:
 private:
   using AmgBackend = amgcl::backend::eigen<double>;
   using BuildMatrix = amgcl::backend::builtin<double>::matrix;
-  using EigenMapMatrix = AmgBackend::matrix;
   using ConstVectorMap = Eigen::Map<const Eigen::VectorXd>;
   using VectorMap = Eigen::Map<Eigen::VectorXd>;
 
@@ -472,7 +468,7 @@ private:
   };
 
   AMGConfig config_ = AMGConfig();
-  std::shared_ptr<EigenMapMatrix> fineEigenMat_ = nullptr;
+  RowSparseMatrix fineMat_{};
   std::shared_ptr<AmgclPrecondBase> precond_ = nullptr;
   mutable std::vector<Eigen::Index> cachedLevelSizes_ = {};
   std::vector<size_t> componentOffsets_ = {};
@@ -488,29 +484,6 @@ private:
     if (cachedLevelSizes_.empty() && precond_) {
       cachedLevelSizes_ = precond_->levelSizes();
     }
-  }
-
-  static std::shared_ptr<BuildMatrix> buildCrsFromRowMajor(
-    const RowSparseMatrix& mat)
-  {
-    const size_t nU = static_cast<size_t>(mat.rows());
-    const size_t nnz = static_cast<size_t>(mat.nonZeros());
-    std::shared_ptr<BuildMatrix> crs = std::make_shared<BuildMatrix>();
-    crs->set_size(nU, nU, false);
-    crs->set_nonzeros(nnz, true);
-
-    const StorageIndex* const outerPtr = mat.outerIndexPtr();
-    const StorageIndex* const innerPtr = mat.innerIndexPtr();
-    const double* const valPtr = mat.valuePtr();
-
-    for (size_t i = 0; i <= nU; ++i) {
-      crs->ptr[i] = static_cast<ptrdiff_t>(outerPtr[i]);
-    }
-    for (size_t k = 0; k < nnz; ++k) {
-      crs->col[k] = static_cast<ptrdiff_t>(innerPtr[k]);
-      crs->val[k] = valPtr[k];
-    }
-    return crs;
   }
 
   static std::shared_ptr<BuildMatrix> buildRegularizedCrs(

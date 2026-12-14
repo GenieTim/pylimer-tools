@@ -3,6 +3,7 @@
 #include "../entities/Box.h"
 #include "../sim/MCSimulator.h"
 #include "FastRng.h"
+#include "utilityMacros.h"
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cassert>
@@ -10,9 +11,6 @@
 #include <iostream>
 #include <random>
 #include <string>
-#ifndef M_PI
-#define M_PI 3.1415926535897932384626433
-#endif
 
 namespace pylimer_tools {
 namespace utils {
@@ -69,7 +67,8 @@ namespace utils {
       return;
     }
 
-    const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
+    const double variance =
+      meanSquaredBeadDistance - pylimer_tools::utils::square(beadDistance);
     const bool hasStepSizeVariance = variance > 1e-15;
     const double stepStd = hasStepSizeVariance ? std::sqrt(variance) : 0.0;
     FastNormalSampler normalSampler;
@@ -191,7 +190,8 @@ namespace utils {
     }
 
     const int nBonds = chainLen + 1;
-    const double variance = meanSquaredBeadDistance - SQUARE(beadDistance);
+    const double variance =
+      meanSquaredBeadDistance - pylimer_tools::utils::square(beadDistance);
     const bool hasStepSizeVariance = variance > 1e-15;
     const double stepStd = hasStepSizeVariance ? std::sqrt(variance) : 0.0;
     FastNormalSampler normalSampler;

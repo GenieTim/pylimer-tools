@@ -20,6 +20,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <cmath>
+#include <numbers>
 #include <numeric>
 #include <random>
 
@@ -653,7 +654,8 @@ TEST_CASE("NormalModeAnalyzer fast O(Q log Q) DCT-III matches naive cosine "
       double maxDiff = 0.0;
       const double qD = static_cast<double>(qCount);
       for (size_t k = 1; k <= qCount; ++k) {
-        const double thetaK = (static_cast<double>(k) - 0.5) * M_PI / qD;
+        const double thetaK =
+          (static_cast<double>(k) - 0.5) * std::numbers::pi / qD;
         double naiveSum = mu[0];
         for (Eigen::Index m = 1; m < static_cast<Eigen::Index>(mCount); ++m) {
           naiveSum += 2.0 * mu[m] * std::cos(static_cast<double>(m) * thetaK);

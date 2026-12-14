@@ -408,9 +408,9 @@ DPDSimulator::resetBondOffsets()
 void
 DPDSimulator::resetBondOffset(const int bondIdx)
 {
-  this->bondBoxOffsets.segment(bondIdx * 3, 3) = this->box.getOffset(
-    this->coordinates.segment(3 * this->bondPartnersB[bondIdx], 3) -
-    this->coordinates.segment(3 * this->bondPartnersA[bondIdx], 3));
+  this->bondBoxOffsets.segment<3>(bondIdx * 3) = this->box.getOffset(
+    this->coordinates.segment<3>(3 * this->bondPartnersB[bondIdx]) -
+    this->coordinates.segment<3>(3 * this->bondPartnersA[bondIdx]));
 }
 
 int
@@ -475,8 +475,7 @@ DPDSimulator::updateRelocationTargetStatus(const size_t atomIdx)
         this->chainEndIndices.push_back(atomIdx);
       }
     } else {
-      pylimer_tools::utils::removeIfContained<size_t>(this->chainEndIndices,
-                                                      atomIdx);
+      std::erase(this->chainEndIndices, atomIdx);
     }
   }
 }

@@ -146,8 +146,8 @@ Universe::operator==(const Universe& other) const
     }
     for (const std::pair<const std::string, std::vector<double>>& entry :
          la.extraProps) {
-      const std::unordered_map<std::string, std::vector<double>>::const_iterator
-        it = ra.extraProps.find(entry.first);
+      const StringUnorderedMap<std::vector<double>>::const_iterator it =
+        ra.extraProps.find(entry.first);
       if (it == ra.extraProps.end() ||
           it->second.size() != entry.second.size()) {
         return false;
@@ -170,8 +170,8 @@ Universe::operator==(const Universe& other) const
     propCols.reserve(la.extraProps.size());
     for (const std::pair<const std::string, std::vector<double>>& entry :
          la.extraProps) {
-      const std::unordered_map<std::string, std::vector<double>>::const_iterator
-        it = ra.extraProps.find(entry.first);
+      const StringUnorderedMap<std::vector<double>>::const_iterator it =
+        ra.extraProps.find(entry.first);
       if (it == ra.extraProps.end() ||
           it->second.size() != entry.second.size()) {
         return false;
@@ -221,12 +221,6 @@ Universe::operator==(const Universe& other) const
   return true;
 }
 
-bool
-Universe::operator!=(const Universe& other) const
-{
-  return !(*this == other);
-}
-
 void
 Universe::setBox(const Box& passedBox, const bool rescaleAtomCoordinates)
 {
@@ -273,15 +267,14 @@ Universe::addAtoms(
   const std::unordered_map<std::string, std::vector<double>>& additionalData)
 {
   const size_t nNewAtoms = ids.size();
-  INVALIDARG_EXP_IFN(all_equal<size_t>(8,
-                                       types.size(),
-                                       ids.size(),
-                                       x.size(),
-                                       nx.size(),
-                                       y.size(),
-                                       ny.size(),
-                                       z.size(),
-                                       nz.size()),
+  INVALIDARG_EXP_IFN(all_equal(types.size(),
+                               ids.size(),
+                               x.size(),
+                               nx.size(),
+                               y.size(),
+                               ny.size(),
+                               z.size(),
+                               nz.size()),
                      "All atom inputs must have the same size.");
 
   for (const std::pair<const std::string, std::vector<double>>& entry :
@@ -798,7 +791,7 @@ Universe::addAngles(const std::vector<AtomId>& from,
                     const std::vector<AtomId>& to,
                     const std::vector<int>& types)
 {
-  if (!all_equal<size_t>(4, from.size(), to.size(), via.size(), types.size())) {
+  if (!all_equal(from.size(), to.size(), via.size(), types.size())) {
     throw std::invalid_argument("All angle inputs must have the same size.");
   }
 
@@ -828,8 +821,7 @@ Universe::addDihedralAngles(const std::vector<AtomId>& from,
                             const std::vector<int>& types)
 {
   INVALIDARG_EXP_IFN(
-    all_equal<size_t>(
-      5, from.size(), to.size(), via1.size(), via2.size(), types.size()),
+    all_equal(from.size(), to.size(), via1.size(), via2.size(), types.size()),
     "All dihedral angle inputs must have the same size.");
 
   UniverseState& state = this->ensureUnique();
@@ -874,7 +866,7 @@ Universe::setTimestep(const int64_t newTimestep)
 
 void
 Universe::setPropertyValue(const VertexIdx vertexIdx,
-                           const std::string& propertyName,
+                           const std::string_view propertyName,
                            const double value)
 {
   if (static_cast<size_t>(vertexIdx) >= this->state_->atoms.size()) {
@@ -942,7 +934,7 @@ Universe::simplify()
     typeSums.reserve(nE);
   }
 
-  std::unordered_map<std::string, std::vector<double>> newExtra;
+  StringUnorderedMap<std::vector<double>> newExtra;
   for (const std::pair<const std::string, std::vector<double>>& entry :
        graph.extraEdgeProps) {
     newExtra[entry.first].reserve(nE);
@@ -1163,7 +1155,7 @@ Universe::operator[](const AtomId atomId) const
 }
 
 bool
-Universe::vertexPropertyExists(const std::string& propertyName) const
+Universe::vertexPropertyExists(const std::string_view propertyName) const
 {
   return this->state_->atoms.propertyExists(propertyName);
 }
@@ -1497,18 +1489,16 @@ Universe::validate() const
                     "Validation failed: edge endpoint out of range.");
   }
 
-  RUNTIME_EXP_IFN(all_equal<size_t>(4,
-                                    this->state_->angles.from.size(),
-                                    this->state_->angles.via.size(),
-                                    this->state_->angles.to.size(),
-                                    this->state_->angles.type.size()),
+  RUNTIME_EXP_IFN(all_equal(this->state_->angles.from.size(),
+                            this->state_->angles.via.size(),
+                            this->state_->angles.to.size(),
+                            this->state_->angles.type.size()),
                   "Validation failed: angles state is inconsistent.");
-  RUNTIME_EXP_IFN(all_equal<size_t>(5,
-                                    this->state_->dihedrals.from.size(),
-                                    this->state_->dihedrals.via1.size(),
-                                    this->state_->dihedrals.via2.size(),
-                                    this->state_->dihedrals.to.size(),
-                                    this->state_->dihedrals.type.size()),
+  RUNTIME_EXP_IFN(all_equal(this->state_->dihedrals.from.size(),
+                            this->state_->dihedrals.via1.size(),
+                            this->state_->dihedrals.via2.size(),
+                            this->state_->dihedrals.to.size(),
+                            this->state_->dihedrals.type.size()),
                   "Validation failed: dihedral angles state is inconsistent.");
 
   return true;

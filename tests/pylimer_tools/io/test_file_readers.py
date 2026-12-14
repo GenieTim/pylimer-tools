@@ -362,6 +362,49 @@ class TestFileReader(PandasComparingTestCase):
         data2 = read_multi_section_separated_value_file(data_file)
         self.assertDataframeEqual(data, data2)
 
+    def test_multisection_separator_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = pl.Path(tmp_dir)
+
+            # TSV with Stress[0,0] header and leading # comment lines
+            tsv_path = tmp_path / "stress.tsv"
+            tsv_path.write_text(
+                "# header comment, with commas\n"
+                "\n"
+                "Step\tTemp\tStress[0,0]\n"
+                "0\t1.0\t0.25\n"
+                "1\t1.1\t0.50\n"
+            )
+            tsv_df = read_multi_section_separated_value_file(tsv_path, use_cache=False)
+            self.assertListEqual(list(tsv_df.columns), ["Step", "Temp", "Stress[0,0]"])
+            self.assertEqual(len(tsv_df), 2)
+            self.assertAlmostEqual(tsv_df["Stress[0,0]"].iloc[1], 0.50)
+
+            # CSV with leading # comment
+            csv_path = tmp_path / "data.csv"
+            csv_path.write_text(
+                "# comment line\nStep,Temp,Press\n10,300.0,1.5\n20,305.0,2.5\n"
+            )
+            csv_df = read_multi_section_separated_value_file(csv_path, use_cache=False)
+            self.assertListEqual(list(csv_df.columns), ["Step", "Temp", "Press"])
+            self.assertEqual(len(csv_df), 2)
+            self.assertEqual(csv_df["Step"].iloc[0], 10)
+
+            # Semicolon-delimited with leading # comment
+            semi_path = tmp_path / "data_semi.txt"
+            semi_path.write_text(
+                "# semicolon delimited\n"
+                "Step;Temp;Energy\n"
+                "1;298.0;-12.5\n"
+                "2;299.0;-11.0\n"
+            )
+            semi_df = read_multi_section_separated_value_file(
+                semi_path, use_cache=False
+            )
+            self.assertListEqual(list(semi_df.columns), ["Step", "Temp", "Energy"])
+            self.assertEqual(len(semi_df), 2)
+            self.assertAlmostEqual(semi_df["Energy"].iloc[0], -12.5)
+
     def test_read_avg_file(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             avg_path = pl.Path(tmp_dir) / "sim_avg.txt"

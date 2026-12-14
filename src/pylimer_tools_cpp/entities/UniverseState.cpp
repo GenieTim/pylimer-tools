@@ -146,7 +146,7 @@ AtomTable::rebuildIdIndex()
 }
 
 bool
-AtomTable::propertyExists(const std::string& name) const
+AtomTable::propertyExists(const std::string_view name) const
 {
   if (name == "id" || name == "type" || name == "x" || name == "y" ||
       name == "z" || name == "nx" || name == "ny" || name == "nz") {
@@ -157,7 +157,7 @@ AtomTable::propertyExists(const std::string& name) const
 
 void
 AtomTable::setPropertyValue(const VertexIdx v,
-                            const std::string& name,
+                            const std::string_view name,
                             const double val)
 {
   const size_t idx = static_cast<size_t>(v);
@@ -199,13 +199,12 @@ AtomTable::setPropertyValue(const VertexIdx v,
     return;
   }
 
-  std::unordered_map<std::string, std::vector<double>>::iterator it =
+  StringUnorderedMap<std::vector<double>>::iterator it =
     this->extraProps.find(name);
   if (it == this->extraProps.end()) {
-    std::pair<std::unordered_map<std::string, std::vector<double>>::iterator,
-              bool>
+    std::pair<StringUnorderedMap<std::vector<double>>::iterator, bool>
       inserted = this->extraProps.emplace(
-        name,
+        std::string(name),
         std::vector<double>(this->ids.size(),
                             std::numeric_limits<double>::quiet_NaN()));
     it = inserted.first;

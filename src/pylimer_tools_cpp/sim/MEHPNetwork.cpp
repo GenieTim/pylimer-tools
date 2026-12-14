@@ -799,15 +799,13 @@ namespace {
     }
 
     if (isStrandMerger) {
-      pylimer_tools::utils::removeIfContained(
-        net.strandIndicesOfLink[linkToReduce], removedStrandIdx);
+      std::erase(net.strandIndicesOfLink[linkToReduce], removedStrandIdx);
     }
     if (std::find(net.linkIndicesOfStrand[keptStrandIdx].begin(),
                   net.linkIndicesOfStrand[keptStrandIdx].end(),
                   linkToReduce) ==
         net.linkIndicesOfStrand[keptStrandIdx].end()) {
-      pylimer_tools::utils::removeIfContained(
-        net.strandIndicesOfLink[linkToReduce], keptStrandIdx);
+      std::erase(net.strandIndicesOfLink[linkToReduce], keptStrandIdx);
     }
 
     recomputeStrandPartitionsFromContourLengths(net, keptStrandIdx);
@@ -916,8 +914,7 @@ MEHPNetwork::fromUniverse(
   }
 
   std::vector<std::pair<size_t, size_t>> pairsOfAtoms;
-  std::vector<long int> pairOfAtom =
-    pylimer_tools::utils::initializeWithValue<long int>(nAtoms, -1);
+  std::vector<long int> pairOfAtom(nAtoms, -1);
 
   if (entanglementMode != EntanglementMode::NONE) {
     pairsOfAtoms = entanglements.pairsOfAtoms;
@@ -1039,12 +1036,9 @@ MEHPNetwork::fromUniverse(
   Eigen::VectorXd effectiveCoordinates =
     universe.getUnwrappedVertexCoordinates(net.box);
 
-  std::vector<long int> oldVertexIdToNewLinkId =
-    pylimer_tools::utils::initializeWithValue<long int>(nAtoms, -1);
-  std::vector<bool> vertexVisited =
-    pylimer_tools::utils::initializeWithValue(nAtoms, false);
-  std::vector<bool> edgeFollowed =
-    pylimer_tools::utils::initializeWithValue(universe.getNrOfBonds(), false);
+  std::vector<long int> oldVertexIdToNewLinkId(nAtoms, -1);
+  std::vector<bool> vertexVisited(nAtoms, false);
+  std::vector<bool> edgeFollowed(universe.getNrOfBonds(), false);
 
   const size_t estimatedLinks = nJunctionsAndEnds + pairVertices.size() + 16;
   const size_t estimatedSprings = 2 * estimatedLinks;
@@ -1387,8 +1381,7 @@ MEHPNetwork::fromUniverse(
     }
   }
 
-  net.strandIndicesOfLink = pylimer_tools::utils::initializeWithValue(
-    net.nrOfLinks, std::vector<size_t>());
+  net.strandIndicesOfLink = std::vector<std::vector<size_t>>(net.nrOfLinks);
   for (size_t s = 0; s < net.nrOfStrands; ++s) {
     for (const size_t lIdx : net.linkIndicesOfStrand[s]) {
       pylimer_tools::utils::addIfNotContained(net.strandIndicesOfLink[lIdx], s);
@@ -3778,8 +3771,7 @@ MEHPNetwork::removeSprings(const std::vector<size_t>& springIndicesToRemove,
 
   for (const size_t strandIdx : strandsToDelete) {
     for (const size_t linkIdx : this->linkIndicesOfStrand[strandIdx]) {
-      pylimer_tools::utils::removeIfContained(
-        this->strandIndicesOfLink[linkIdx], strandIdx);
+      std::erase(this->strandIndicesOfLink[linkIdx], strandIdx);
     }
   }
 
@@ -4904,8 +4896,7 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
     types.push_back(this->oldAtomTypes[lIdx]);
   }
 
-  const std::vector<int> zeros =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 0);
+  const std::vector<int> zeros(ids.size(), 0);
   xlinkUniverse.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
 
   std::vector<pylimer_tools::entities::AtomId> bondFrom;
@@ -4927,13 +4918,12 @@ MEHPNetwork::getCrosslinkerVerse(const Eigen::VectorXd& u) const
     bondTo.push_back(linkToAtomId[linkTo]);
   }
 
-  xlinkUniverse.addBonds(
-    bondFrom.size(),
-    bondFrom,
-    bondTo,
-    pylimer_tools::utils::initializeWithValue(bondFrom.size(), 1),
-    false,
-    false);
+  xlinkUniverse.addBonds(bondFrom.size(),
+                         bondFrom,
+                         bondTo,
+                         std::vector<int>(bondFrom.size(), 1),
+                         false,
+                         false);
   return xlinkUniverse;
 }
 

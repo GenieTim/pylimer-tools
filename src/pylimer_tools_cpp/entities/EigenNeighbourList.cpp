@@ -1,4 +1,5 @@
 #include "EigenNeighbourList.h"
+#include "../utils/PeriodicGridUtils.h"
 #include "../utils/StringUtils.h"
 #include "../utils/utilityMacros.h"
 #include "Box.h"
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <numeric>
 #include <vector>
 
 namespace pylimer_tools {
@@ -40,11 +42,6 @@ namespace entities {
            bucketOffsets == other.bucketOffsets;
   }
 
-  bool EigenNeighbourList::operator!=(const EigenNeighbourList& other) const
-  {
-    return !(*this == other);
-  }
-
   void EigenNeighbourList::initialize(
     const Eigen::Ref<const Eigen::VectorXd>& coordinates,
     const Box& newBox,
@@ -60,7 +57,6 @@ namespace entities {
                        "Coordinates must be in three");
 
     constexpr size_t maxAllowedBuckets = 2000000;
-    constexpr double maxBucketsD = static_cast<double>(maxAllowedBuckets);
 
     this->actualCutoff = newCutoff / newScalingFactor;
     this->cutoff = newCutoff;
@@ -68,49 +64,16 @@ namespace entities {
     this->box = newBox;
 
     const Eigen::Array3d perpL = this->box.getReducedPerpendicularThicknesses();
-    Eigen::Array3d rawBuckets = Eigen::Array3d::Ones();
-    for (int d = 0; d < 3; ++d) {
-      const double ratio = (this->actualCutoff > 0.0)
-                             ? (perpL[d] / this->actualCutoff)
-                             : maxBucketsD;
-      rawBuckets[d] = (std::isfinite(ratio) && ratio >= 1.0)
-                        ? std::floor(ratio)
-                        : (ratio < 1.0 ? 1.0 : maxBucketsD);
+    const std::array<size_t, 3> dims =
+      pylimer_tools::utils::computePeriodicGridDims(
+        perpL, this->actualCutoff, maxAllowedBuckets);
+
+    for (size_t d = 0; d < 3; ++d) {
+      this->nrOfBuckets[static_cast<Eigen::Index>(d)] =
+        static_cast<long int>(dims[d]);
     }
 
-    const double rawProd = rawBuckets[0] * rawBuckets[1] * rawBuckets[2];
-    if (!std::isfinite(rawProd) || rawProd > maxBucketsD ||
-        (rawBuckets > maxBucketsD).any()) {
-      // Dynamically coarsen bucket grid to stay within safe memory budget
-      const Eigen::Array3d logL = perpL.max(1e-12).log();
-      const double meanLogL = logL.mean();
-      const double targetPerAxis = std::cbrt(maxBucketsD);
-      for (int d = 0; d < 3; ++d) {
-        const double scaled =
-          std::isfinite(rawProd)
-            ? (rawBuckets[d] / std::cbrt(rawProd / maxBucketsD))
-            : (targetPerAxis * std::exp(logL[d] - meanLogL));
-        rawBuckets[d] = std::clamp(std::floor(scaled), 1.0, maxBucketsD);
-      }
-    }
-
-    for (int d = 0; d < 3; ++d) {
-      this->nrOfBuckets[d] = static_cast<long int>(rawBuckets[d]);
-    }
-    while (static_cast<size_t>(this->nrOfBuckets[0]) >
-             maxAllowedBuckets / static_cast<size_t>(this->nrOfBuckets[1]) ||
-           (static_cast<size_t>(this->nrOfBuckets[0]) *
-            static_cast<size_t>(this->nrOfBuckets[1])) >
-             maxAllowedBuckets / static_cast<size_t>(this->nrOfBuckets[2])) {
-      Eigen::Index maxAxis = 0;
-      this->nrOfBuckets.maxCoeff(&maxAxis);
-      this->nrOfBuckets[maxAxis] =
-        std::max<long int>(1, this->nrOfBuckets[maxAxis] - 1);
-    }
-
-    this->totalNrOfBuckets = static_cast<size_t>(this->nrOfBuckets[0]) *
-                             static_cast<size_t>(this->nrOfBuckets[1]) *
-                             static_cast<size_t>(this->nrOfBuckets[2]);
+    this->totalNrOfBuckets = dims[0] * dims[1] * dims[2];
 
     this->bucketWidths = perpL / this->nrOfBuckets.cast<double>();
 
@@ -164,9 +127,9 @@ namespace entities {
       this->bucketOffsets[bucketU + 1] += 1;
     }
 
-    for (size_t b = 0; b < this->totalNrOfBuckets; ++b) {
-      this->bucketOffsets[b + 1] += this->bucketOffsets[b];
-    }
+    std::partial_sum(this->bucketOffsets.begin(),
+                     this->bucketOffsets.end(),
+                     this->bucketOffsets.begin());
 
     this->bucketCursorScratch.assign(
       this->bucketOffsets.begin(),
@@ -813,21 +776,8 @@ namespace entities {
     const long int bucketIndex,
     const size_t axisNrOfBuckets) const
   {
-    const long int nB = static_cast<long int>(axisNrOfBuckets);
-    if (bucketIndex >= 0 && bucketIndex < nB) {
-      return bucketIndex;
-    }
-    if (bucketIndex >= -nB && bucketIndex < 0) {
-      return bucketIndex + nB;
-    }
-    if (bucketIndex >= nB && bucketIndex < 2 * nB) {
-      return bucketIndex - nB;
-    }
-    long int rem = bucketIndex % nB;
-    if (rem < 0) {
-      rem += nB;
-    }
-    return rem;
+    return static_cast<bucket_idx_t>(
+      pylimer_tools::utils::wrapCellIndex(bucketIndex, axisNrOfBuckets));
   }
 
   void EigenNeighbourList::normalizeTriplet(Eigen::Array3li& triplet) const
@@ -861,11 +811,12 @@ namespace entities {
   Eigen::Array3d EigenNeighbourList::getWrappedFractional(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
   {
-    Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
-                           (coordinates - this->box.getOrigin()))
-                            .array();
-    frac -= frac.floor();
-    return frac;
+    const Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
+                                 (coordinates - this->box.getOrigin()))
+                                  .array();
+    return Eigen::Array3d(pylimer_tools::utils::wrapUnitInterval(frac[0]),
+                          pylimer_tools::utils::wrapUnitInterval(frac[1]),
+                          pylimer_tools::utils::wrapUnitInterval(frac[2]));
   }
 
   Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(
@@ -893,41 +844,22 @@ namespace entities {
   {
     const Eigen::Array3d perpL = this->box.getReducedPerpendicularThicknesses();
     const Eigen::Array3d frac = this->getWrappedFractional(coordinates);
-    const Eigen::Array3d rel = frac * perpL;
+    const Eigen::Vector3d rel = (frac * perpL).matrix();
+    const std::array<size_t, 3> dims = {
+      static_cast<size_t>(this->nrOfBuckets[0]),
+      static_cast<size_t>(this->nrOfBuckets[1]),
+      static_cast<size_t>(this->nrOfBuckets[2])
+    };
+    const pylimer_tools::utils::AxisCellRange range =
+      pylimer_tools::utils::computeNormalExtentCellRange(
+        rel, halfExtents, perpL, this->bucketWidths, dims, true, true);
 
     BucketSpan result;
-    for (int d = 0; d < 3; ++d) {
-      const long int nB = this->nrOfBuckets[d];
-      if (!std::isfinite(halfExtents[d]) || 2.0 * halfExtents[d] >= perpL[d]) {
-        result.fullAxis[static_cast<size_t>(d)] = true;
-        result.start[d] = 0;
-        result.span[d] = nB;
-        continue;
-      }
-      long int minIdx = static_cast<long int>(
-        std::floor((rel[d] - halfExtents[d]) / this->bucketWidths[d]));
-      if (std::fma(-static_cast<double>(minIdx),
-                   this->bucketWidths[d],
-                   rel[d]) < halfExtents[d]) {
-        minIdx -= 1;
-      }
-      long int maxIdx = static_cast<long int>(
-        std::floor((rel[d] + halfExtents[d]) / this->bucketWidths[d]));
-      if (std::fma(static_cast<double>(maxIdx + 1),
-                   this->bucketWidths[d],
-                   -rel[d]) < halfExtents[d]) {
-        maxIdx += 1;
-      }
-      const long int rawSpan = maxIdx - minIdx + 1;
-      if (rawSpan >= nB) {
-        result.fullAxis[static_cast<size_t>(d)] = true;
-        result.start[d] = 0;
-        result.span[d] = nB;
-      } else {
-        result.fullAxis[static_cast<size_t>(d)] = false;
-        result.start[d] = minIdx;
-        result.span[d] = rawSpan;
-      }
+    result.fullAxis = range.fullAxis;
+    for (size_t d = 0; d < 3; ++d) {
+      const Eigen::Index dIdx = static_cast<Eigen::Index>(d);
+      result.start[dIdx] = range.lo[d];
+      result.span[dIdx] = range.hi[d] - range.lo[d] + 1;
     }
     return result;
   }

@@ -1,12 +1,11 @@
 #include "DataFileWriter.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <charconv>
 #include <ctime>
-#include <exception>
 #include <iomanip>
 #include <limits>
 #include <map>
@@ -54,34 +53,27 @@ namespace {
     if (count >= PARALLEL_WRITE_THRESHOLD && maxThreads > 1) {
       const size_t nChunks = static_cast<size_t>(maxThreads);
       std::vector<std::string> buffers(nChunks);
-      std::atomic<bool> hasError{ false };
-      std::exception_ptr firstError;
+      ParallelExceptionGuard errorGuard;
 
       // loop over the chunks (rather than using the thread number), since the
       // team may be smaller than requested
 #pragma omp parallel for num_threads(maxThreads) schedule(static, 1)
       for (size_t chunk = 0; chunk < nChunks; ++chunk) {
-        try {
+        errorGuard.run([&]() {
           const size_t beginIdx = (count * chunk) / nChunks;
           const size_t endIdx = (count * (chunk + 1)) / nChunks;
           std::string& localBuf = buffers[chunk];
           localBuf.reserve((endIdx - beginIdx) * approxBytesPerRow);
           for (size_t i = beginIdx; i < endIdx; ++i) {
-            if (hasError.load(std::memory_order_relaxed)) {
+            if (errorGuard.hasException()) {
               break;
             }
             formatRow(i, localBuf);
           }
-        } catch (...) {
-          if (!hasError.exchange(true, std::memory_order_acq_rel)) {
-            firstError = std::current_exception();
-          }
-        }
+        });
       }
 
-      if (firstError) {
-        std::rethrow_exception(firstError);
-      }
+      errorGuard.rethrowIfException();
 
       for (const std::string& chunk : buffers) {
         if (!chunk.empty()) {

@@ -353,18 +353,18 @@ TEST_CASE("Vector equality is checked", "[VectorUtils][header_tests][utils]")
   std::vector<size_t> vec1 = { 1, 2, 3, 4, 5 };
   std::vector<size_t> vec2 = { 1, 2, 3, 4, 5 };
   std::vector<size_t> vec3 = { 1, 2, 3, 4, 6 };
-  CHECK(pylimer_tools::utils::equal(vec1, vec2));
-  CHECK_FALSE(pylimer_tools::utils::equal(vec1, vec3));
+  CHECK(vec1 == vec2);
+  CHECK_FALSE(vec1 == vec3);
   vec2.push_back(6);
-  CHECK_FALSE(pylimer_tools::utils::equal(vec1, vec2));
-  CHECK_FALSE(pylimer_tools::utils::equal(vec2, vec3));
+  CHECK_FALSE(vec1 == vec2);
+  CHECK_FALSE(vec2 == vec3);
 
   // similary for a different type of vector
   std::vector<double> vec4 = { 1.1, 2.2, 3.3, 4.4, 5.5 };
   std::vector<double> vec5 = { 1.1, 2.2, 3.3, 4.4, 5.5 };
   std::vector<double> vec6 = { 1.1, 2.2, 3.3, 4.4, 6.6 };
-  CHECK(pylimer_tools::utils::equal(vec4, vec5));
-  CHECK_FALSE(pylimer_tools::utils::equal(vec4, vec6));
+  CHECK(vec4 == vec5);
+  CHECK_FALSE(vec4 == vec6);
 }
 
 TEST_CASE("Eigen and std::vector equality is checked",
@@ -428,15 +428,11 @@ TEST_CASE("Eigen and std::vector equality is checked",
       std::vector<int> vec1 = { 1, 2, 3, 4, 5 };
       std::vector<int> vec2 = { 1, 2, 3, 4, 5 };
       std::vector<int> vec3 = { 1, 2, 3, 4, 6 };
-      CHECK(pu::equal(vec1, vec2));
-      CHECK_FALSE(pu::equal(vec1, vec3));
       CHECK(pu::vector_approx_equal(vec1, vec2));
       CHECK_FALSE(pu::vector_approx_equal(vec1, vec3));
       CHECK(pu::vector_approx_rel_equal(vec1, vec2));
       CHECK_FALSE(pu::vector_approx_rel_equal(vec1, vec3));
       vec2.push_back(6);
-      CHECK_FALSE(pu::equal(vec1, vec2));
-      CHECK_FALSE(pu::equal(vec2, vec3));
       CHECK_FALSE(pu::vector_approx_equal(vec1, vec2, 1e-12, true));
       CHECK_FALSE(pu::vector_approx_equal(vec2, vec3));
       CHECK_FALSE(pu::vector_approx_rel_equal(vec1, vec2, 1e-12, true));

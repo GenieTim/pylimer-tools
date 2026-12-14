@@ -39,7 +39,6 @@ public:
   Molecule& operator=(Molecule&& other) noexcept = default;
 
   bool operator==(const Molecule& ref) const;
-  bool operator!=(const Molecule& ref) const;
 
   void clearCaches() const;
 

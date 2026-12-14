@@ -12,7 +12,6 @@
 #include <string>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 namespace pylimer_tools::entities {
 
@@ -63,7 +62,6 @@ private:
 
   Eigen::Array3d L = Eigen::Array3d::Ones();
   double volume = 1.0;
-  Eigen::Array3d boxHalfs = Eigen::Array3d::Constant(0.5);
   Eigen::Array3d oneOverL = Eigen::Array3d::Ones();
   Eigen::Array3d hiCoords = Eigen::Array3d::Ones();
   bool orthogonal = true;
@@ -96,8 +94,20 @@ private:
 
   void populateVoronoiVectors();
 
-  [[nodiscard]] Eigen::Vector3d computeMinimumImageOffsetSingle(
+  [[nodiscard]] Eigen::Vector3d computeTriclinicOffsetSingle(
     const Eigen::Vector3d& diff) const;
+
+  [[nodiscard]] inline Eigen::Vector3d computeMinimumImageOffsetSingle(
+    const Eigen::Vector3d& diff) const
+  {
+    if (this->orthogonal) {
+      return -(this->L * (diff.array() * this->oneOverL).rint()).matrix();
+    }
+    return this->computeTriclinicOffsetSingle(diff);
+  }
+
+  [[nodiscard]] Eigen::VectorXd computeMinimumImageOffsets(
+    const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const;
 
   [[nodiscard]] bool isUpperTriangularWithPosDiag() const
   {
@@ -125,35 +135,30 @@ protected:
            (this->L[coord] * std::nearbyint(dcoord * this->oneOverL[coord]));
   }
 
-  template<typename Derived>
-  inline void minImageDistance(Eigen::MatrixBase<Derived>& coords) const
+  /**
+   * @brief Wrap contiguous x, y, z, x, y, z, ... distances in an orthogonal
+   * box.
+   *
+   * Works on blocks of 12 doubles, i.e., a multiple of both the 3 dimensions
+   * and the SIMD width, such that the box lengths' pattern is the same for
+   * every block.
+   */
+  inline void wrapOrthogonal(Eigen::Map<Eigen::ArrayXd> coords) const
   {
-    auto reshapedCoords = coords.reshaped(3, coords.size() / 3);
-    reshapedCoords -=
-      ((reshapedCoords.array().colwise() * this->oneOverL).rint().colwise() *
-       this->L)
-        .matrix();
-  }
+    constexpr Eigen::Index blockSize = 12;
+    using Block = Eigen::Array<double, blockSize, 1>;
+    const Block blockL = this->L.replicate<blockSize / 3, 1>();
+    const Block blockOneOverL = this->oneOverL.replicate<blockSize / 3, 1>();
 
-  template<typename VectorType>
-  inline VectorType minImageDistancesStdContainer(VectorType& coords) const
-  {
-    INVALIDARG_EXP_IFN(
-      coords.size() % 3 == 0,
-      "Expect coordinates to be in order x, y, z, repeatedly.");
-    if (this->orthogonal) {
-      for (size_t i = 0; i < coords.size(); ++i) {
-        coords[i] = this->minImageDistance(coords[i], static_cast<int>(i % 3));
-      }
-      return coords;
+    const Eigen::Index blockedSize =
+      coords.size() - (coords.size() % blockSize);
+    for (Eigen::Index i = 0; i < blockedSize; i += blockSize) {
+      Eigen::Map<Block> block(coords.data() + i);
+      block -= blockL * (block * blockOneOverL).rint();
     }
-    Eigen::Map<Eigen::Matrix3Xd> mat(
-      coords.data(), 3, static_cast<Eigen::Index>(coords.size() / 3));
-    for (Eigen::Index col = 0; col < mat.cols(); ++col) {
-      const Eigen::Vector3d diff = mat.col(col);
-      mat.col(col) = diff + this->computeMinimumImageOffsetSingle(diff);
+    for (Eigen::Index i = blockedSize; i < coords.size(); ++i) {
+      coords[i] = this->minImageDistance(coords[i], static_cast<int>(i % 3));
     }
-    return coords;
   }
 
   void recomputeBoxProperties();
@@ -201,8 +206,6 @@ public:
     return (this->loCoords == rhs.loCoords).all() &&
            (this->cellMatrix == rhs.cellMatrix);
   }
-
-  inline bool operator!=(const Box& rhs) const { return !(*this == rhs); }
 
   void applySimpleShear(double shearMagnitude, int newShearDirection = 0);
 
@@ -342,41 +345,24 @@ public:
                                               static_cast<double>(nz));
   }
 
-  template<typename T>
-  inline std::vector<T> minImageDistances(std::vector<T>& coords) const
-  {
-    return this->minImageDistancesStdContainer(coords);
-  }
-
-  template<typename T, size_t N>
-  inline std::array<T, N> minImageDistances(std::array<T, N>& coords) const
-  {
-    return this->minImageDistancesStdContainer(coords);
-  }
-
-  template<typename Derived>
-  inline void minImageDistances(Eigen::MatrixBase<Derived>& coords) const
-  {
-    INVALIDARG_EXP_IFN(
-      coords.size() % 3 == 0,
-      "Expect coordinates to be in order x, y, z, repeatedly.");
-    if (this->orthogonal) {
-      this->minImageDistance(coords);
-      return;
-    }
-    auto mat = coords.reshaped(3, coords.size() / 3);
-    for (Eigen::Index col = 0; col < mat.cols(); ++col) {
-      const Eigen::Vector3d diff = mat.col(col);
-      mat.col(col) = diff + this->computeMinimumImageOffsetSingle(diff);
-    }
-  }
-
   /**
    * @brief Compute the periodic lattice offset required to wrap each 3D
    * distance vector into the Voronoi / Wigner-Seitz minimum-image cell.
+   *
+   * @return An `Eigen::Vector3d` (without heap allocation) if the size of
+   * @p distanceVec is known to be 3 at compile time, an `Eigen::VectorXd`
+   * otherwise.
    */
-  [[nodiscard]] Eigen::VectorXd getOffset(
-    const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const;
+  template<typename Derived>
+  [[nodiscard]] auto getOffset(
+    const Eigen::MatrixBase<Derived>& distanceVec) const
+  {
+    if constexpr (Derived::SizeAtCompileTime == 3) {
+      return this->computeMinimumImageOffsetSingle(distanceVec);
+    } else {
+      return this->computeMinimumImageOffsets(distanceVec);
+    }
+  }
 
   [[nodiscard]] bool isValidOffset(
     const Eigen::Ref<const Eigen::VectorXd>& offset,
@@ -479,32 +465,35 @@ public:
     this->adjustPositionsTo(coords, newBox);
   }
 
+  /**
+   * @brief Wrap each 3D distance vector into the Voronoi / Wigner-Seitz
+   * minimum-image cell, in-place.
+   *
+   * @param distances a contiguous container of doubles, in order x, y, z,
+   * repeatedly
+   */
   template<typename VectorType>
   inline void handlePBC(VectorType& distances) const
   {
-    INVALIDARG_EXP_IFN(
-      distances.size() % 3 == 0,
-      "Require distances to be a multiple of 3 to handle PBC.");
-    if (distances.size() == 0) {
-      return;
-    }
-    if (this->orthogonal) {
-      this->minImageDistances(distances);
-      return;
-    }
-    const Eigen::Index nVecs = static_cast<Eigen::Index>(distances.size() / 3);
-    if constexpr (std::is_base_of_v<Eigen::MatrixBase<std::decay_t<VectorType>>,
-                                    std::decay_t<VectorType>>) {
-      auto mat = distances.reshaped(3, nVecs);
-      for (Eigen::Index col = 0; col < nVecs; ++col) {
-        const Eigen::Vector3d diff = mat.col(col);
-        mat.col(col) = diff + this->computeMinimumImageOffsetSingle(diff);
-      }
+    if constexpr (requires { requires VectorType::SizeAtCompileTime == 3; }) {
+      distances += this->computeMinimumImageOffsetSingle(distances);
     } else {
-      Eigen::Map<Eigen::Matrix3Xd> mat(distances.data(), 3, nVecs);
-      for (Eigen::Index col = 0; col < nVecs; ++col) {
-        const Eigen::Vector3d diff = mat.col(col);
-        mat.col(col) = diff + this->computeMinimumImageOffsetSingle(diff);
+      if constexpr (requires { VectorType::InnerStrideAtCompileTime; }) {
+        static_assert(VectorType::IsVectorAtCompileTime &&
+                        VectorType::InnerStrideAtCompileTime == 1,
+                      "Require distances to be contiguous to handle PBC.");
+      }
+      INVALIDARG_EXP_IFN(
+        distances.size() % 3 == 0,
+        "Require distances to be a multiple of 3 to handle PBC.");
+      const Eigen::Index size = static_cast<Eigen::Index>(distances.size());
+      if (this->orthogonal) {
+        this->wrapOrthogonal({ distances.data(), size });
+        return;
+      }
+      Eigen::Map<Eigen::Matrix3Xd> mat(distances.data(), 3, size / 3);
+      for (Eigen::Index col = 0; col < mat.cols(); ++col) {
+        mat.col(col) += this->computeMinimumImageOffsetSingle(mat.col(col));
       }
     }
   }

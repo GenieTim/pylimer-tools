@@ -25,10 +25,8 @@
 #include <complex>
 #include <unsupported/Eigen/FFT>
 
-#ifndef M_PI
-#define M_PI 3.1415926535897932384626433
-#endif
 #include <iostream>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <sstream>
@@ -93,7 +91,7 @@ namespace {
     const Eigen::Index qIdx = static_cast<Eigen::Index>(q);
     const Eigen::Index nFft = 2 * qIdx;
     Eigen::VectorXcd input = Eigen::VectorXcd::Zero(nFft);
-    const double angleScale = -M_PI / static_cast<double>(nFft);
+    const double angleScale = -std::numbers::pi / static_cast<double>(nFft);
     for (size_t r = 0; r < q; ++r) {
       input[static_cast<Eigen::Index>(r)] =
         coeffs[r] * std::polar(1.0, angleScale * static_cast<double>(r));
@@ -1448,9 +1446,10 @@ NormalModeAnalyzer::solveExact(const NormalModeSolver solver,
           deg2Count == M - 2) {
         for (size_t p = 0; p < M; ++p) {
           const double val =
-            4.0 * std::pow(std::sin((static_cast<double>(p) * M_PI) /
-                                    (2.0 * static_cast<double>(M))),
-                           2);
+            4.0 *
+            std::pow(std::sin((static_cast<double>(p) * std::numbers::pi) /
+                              (2.0 * static_cast<double>(M))),
+                     2);
           allEigenvalues.push_back(val);
         }
         continue;
@@ -1459,9 +1458,10 @@ NormalModeAnalyzer::solveExact(const NormalModeSolver solver,
       if (allUnitWeights && numInternalEdges == M && deg2Count == M) {
         for (size_t p = 0; p < M; ++p) {
           const double val =
-            4.0 * std::pow(std::sin((static_cast<double>(p) * M_PI) /
-                                    static_cast<double>(M)),
-                           2);
+            4.0 *
+            std::pow(std::sin((static_cast<double>(p) * std::numbers::pi) /
+                              static_cast<double>(M)),
+                     2);
           allEigenvalues.push_back(val);
         }
         continue;
@@ -1632,12 +1632,13 @@ computeJacksonKernel(const size_t numMoments)
   const Eigen::Index numMomentsIdx = static_cast<Eigen::Index>(numMoments);
   Eigen::VectorXd kernel(numMomentsIdx);
   const double mD = static_cast<double>(numMoments);
-  const double denom = std::tan(M_PI / (mD + 1.0));
+  const double denom = std::tan(std::numbers::pi / (mD + 1.0));
   for (Eigen::Index m = 0; m < numMomentsIdx; ++m) {
     const double md = static_cast<double>(m);
-    kernel[m] = ((mD - md + 1.0) * std::cos(M_PI * md / (mD + 1.0)) +
-                 std::sin(M_PI * md / (mD + 1.0)) / denom) /
-                (mD + 1.0);
+    kernel[m] =
+      ((mD - md + 1.0) * std::cos(std::numbers::pi * md / (mD + 1.0)) +
+       std::sin(std::numbers::pi * md / (mD + 1.0)) / denom) /
+      (mD + 1.0);
   }
   return kernel;
 }
@@ -1798,7 +1799,7 @@ NormalModeAnalyzer::densityOfStates(
         tCurr = tNext;
       }
     }
-    const double factor = 1.0 / (w * M_PI * std::sqrt(1.0 - x * x));
+    const double factor = 1.0 / (w * std::numbers::pi * std::sqrt(1.0 - x * x));
     dos[i] = static_cast<double>(n) * factor * std::max(0.0, sum);
   }
   return dos;
@@ -2281,7 +2282,8 @@ NormalModeAnalyzer::solveApprox(const KPMConfig& config) const
   const double qCountD = static_cast<double>(qCount);
   const double nodeScale = static_cast<double>(n) / qCountD;
   for (size_t k = 1; k <= qCount; ++k) {
-    const double thetaK = (static_cast<double>(k) - 0.5) * M_PI / qCountD;
+    const double thetaK =
+      (static_cast<double>(k) - 0.5) * std::numbers::pi / qCountD;
     const double xK = std::cos(thetaK);
     const double lamK = c + w * xK;
     if (lamK <= 1e-4) {

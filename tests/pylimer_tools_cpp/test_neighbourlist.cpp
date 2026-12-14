@@ -12,6 +12,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <numbers>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -221,7 +222,7 @@ TEST_CASE("EigenNeighbourList can be serialized and deserialized",
   pe::Box box = pe::Box(-10.0, 10.0, -10.0, 10.0, -10.0, 10.);
   Eigen::VectorXd coordinates = Eigen::VectorXd::Random(3 * 10);
   pe::EigenNeighbourList neighbourList =
-    pe::EigenNeighbourList(coordinates, box, M_PI);
+    pe::EigenNeighbourList(coordinates, box, std::numbers::pi);
   std::string neighbourListStr =
     pylimer_tools::utils::serializeToString(neighbourList);
   pe::EigenNeighbourList deserializedNeighbourList;

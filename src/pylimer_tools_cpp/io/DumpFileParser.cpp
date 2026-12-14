@@ -940,7 +940,7 @@ DumpFileParser::hasKey(const std::string& headerKey) const
     throw std::invalid_argument("Cannot check for header '" + headerKey +
                                 "' without reading a group first.");
   }
-  return pylimer_tools::utils::map_has_key(this->headerColMap, headerKey);
+  return this->headerColMap.contains(headerKey);
 }
 
 bool
@@ -1849,12 +1849,8 @@ DumpFileParser::openFile()
 void
 DumpFileParser::forgetAt(const size_t index)
 {
-  if (pylimer_tools::utils::map_has_key(this->data, index)) {
-    this->data.erase(index);
-  }
-  if (pylimer_tools::utils::map_has_key(this->frameHeaderColMap, index)) {
-    this->frameHeaderColMap.erase(index);
-  }
+  this->data.erase(index);
+  this->frameHeaderColMap.erase(index);
 }
 
 void

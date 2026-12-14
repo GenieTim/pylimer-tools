@@ -12,7 +12,6 @@
 #ifdef USE_METAL
 #include "../../src/pylimer_tools_cpp/sim/MetalForceBalanceSolver.h"
 #endif
-#include "../../src/pylimer_tools_cpp/utils/ExtraEigenSolvers.h"
 #include "mehp_helpers.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
@@ -32,6 +31,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <ranges>
@@ -3160,9 +3160,9 @@ TEST_CASE("MEHPForceBalance2 Metal Center-of-Mass Zero-Mode Projection",
     for (int y = 0; y < S; ++y) {
       for (int z = 0; z < S; ++z) {
         int u = idx(x, y, z);
-        x_exact[3 * u + 0] = std::sin(2.0 * M_PI * x / S);
-        x_exact[3 * u + 1] = std::sin(2.0 * M_PI * y / S);
-        x_exact[3 * u + 2] = std::sin(2.0 * M_PI * z / S);
+        x_exact[3 * u + 0] = std::sin(2.0 * std::numbers::pi * x / S);
+        x_exact[3 * u + 1] = std::sin(2.0 * std::numbers::pi * y / S);
+        x_exact[3 * u + 2] = std::sin(2.0 * std::numbers::pi * z / S);
       }
     }
   }

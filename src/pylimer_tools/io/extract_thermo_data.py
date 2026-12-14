@@ -363,6 +363,38 @@ def extract_thermo_params(
     return df
 
 
+def _detect_separator(sample_lines: list[str]) -> str:
+    """
+    Detect the column separator from the first lines of a file.
+
+    :param sample_lines: Up to two non-empty lines, with comments removed
+    :type sample_lines: list[str]
+    :return: Detected delimiter character
+    :rtype: str
+    """
+    if not sample_lines:
+        return " "
+
+    candidates = ["\t", ";", ",", " "]
+    if len(sample_lines) >= 2:
+        line1, line2 = sample_lines[0], sample_lines[1]
+        for sep in candidates:
+            tokens1 = line1.split() if sep == " " else line1.split(sep)
+            tokens2 = line2.split() if sep == " " else line2.split(sep)
+            if len(tokens1) > 1 and len(tokens1) == len(tokens2):
+                return sep
+
+    first_line = sample_lines[0]
+    best_sep = " "
+    best_sep_count = 0
+    for sep in candidates:
+        count = first_line.count(sep)
+        if count > best_sep_count:
+            best_sep_count = count
+            best_sep = sep
+    return best_sep
+
+
 def read_multi_section_separated_value_file(
     file: PathLike,
     separator: Optional[str] = None,
@@ -412,26 +444,23 @@ def read_multi_section_separated_value_file(
     if cache_content is not None and use_cache:
         return cache_content
 
+    comment_char = comment if comment is not None else "#"
     if separator is None:
-        # detect separator
-        with open(file_path) as f:
-            first_line = f.readline().strip("\n")
-        possible_separators = [",", ";", " ", "\t"]
-        best_sep = " "
-        best_sep_count = 0
-        for sep in possible_separators:
-            count = first_line.count(sep)
-            if count > best_sep_count:
-                best_sep_count = count
-                best_sep = sep
-        separator = best_sep
+        sample_lines: List[str] = []
+        with open(file_path, "r") as f:
+            for line in f:
+                cleaned = line.split(comment_char, 1)[0].strip()
+                if cleaned:
+                    sample_lines.append(cleaned)
+                    if len(sample_lines) == 2:
+                        break
+        separator = _detect_separator(sample_lines)
 
     def split_tokens(line_text: str) -> List[str]:
         if separator == " ":
             return line_text.split()
         return [tok for tok in line_text.split(separator) if tok]
 
-    comment_char = comment if comment is not None else "#"
     raw_sections: List[Tuple[List[str], List[List[str]]]] = []
     current_headers: Optional[List[str]] = None
     current_rows: List[List[str]] = []

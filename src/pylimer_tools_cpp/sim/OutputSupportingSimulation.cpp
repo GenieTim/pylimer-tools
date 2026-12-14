@@ -584,8 +584,7 @@ OutputSupportingSimulation::configAverageOutput(
   this->updateValuesRequiredEvery();
 
   const size_t numAverages = this->countRequiredAverages(configs);
-  this->runningAverages =
-    pylimer_tools::utils::initializeWithValue<double>(numAverages, 0.);
+  this->runningAverages = std::vector<double>(numAverages, 0.);
   this->doAverage = numAverages > 0;
 }
 void

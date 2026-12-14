@@ -7,7 +7,6 @@
 #include "../sim/MEHPSimulator.h"
 #include "../sim/MEHPUtilityStructures.h"
 #include "../topo/EntanglementDetector.h"
-#include "../utils/BoolUtils.h"
 #include "CrosslinkerUniverseStats.h"
 #include "RandomWalker.h"
 #include "StringUtils.h"
@@ -22,9 +21,6 @@
 #include <stack>
 #include <string>
 #include <vector>
-#ifndef M_PI
-#define M_PI 3.1415926535897932384626433
-#endif
 #ifdef CEREALIZABLE
 #include "../entities/UniverseSerialization.h"
 #include "../utils/CerealUtils.h"
@@ -465,9 +461,8 @@ public:
                   const int strandAtomType = 1)
   {
     INVALIDARG_EXP_IFN(nrOfStrands >= 0, "nrOfStrands must be non-negative.");
-    const std::vector<int> chainLengths =
-      pylimer_tools::utils::initializeWithValue<int>(
-        static_cast<size_t>(nrOfStrands), chainLength);
+    const std::vector<int> chainLengths(static_cast<size_t>(nrOfStrands),
+                                        chainLength);
     return this->addStrands(nrOfStrands, chainLengths, strandAtomType);
   }
 

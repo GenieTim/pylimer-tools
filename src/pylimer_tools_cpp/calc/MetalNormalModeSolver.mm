@@ -13,10 +13,6 @@
 #include <random>
 #include <vector>
 
-#ifndef M_PI
-#define M_PI 3.1415926535897932384626433
-#endif
-
 namespace pylimer_tools::calc {
 
 static const char* metalShaders = R"(
