@@ -18,6 +18,10 @@ This will install the latest stable version with pre-compiled binaries for most 
 
    On macOS, version 13.3 (Ventura) or newer is required.
 
+   On Linux with an x86-64 processor, a CPU supporting x86-64-v2 (roughly any
+   since 2009) is required. For older CPUs, install from source with
+   ``CXXFLAGS="-march=x86-64"``.
+
 Development Installation
 ------------------------
 

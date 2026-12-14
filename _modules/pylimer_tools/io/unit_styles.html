@@ -473,7 +473,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span> <span class="o">=</span> <span class="n">unit_configuration</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">underlying_unit_registry</span> <span class="o">=</span> <span class="n">ureg</span>
         <span class="c1"># add some auxiliary constants</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span><span class="p">[</span><span class="s2">"kb"</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.381e-23</span> <span class="o">*</span> <span class="n">ureg</span><span class="p">(</span><span class="s2">"joule/kelvin"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span><span class="p">[</span><span class="s2">"kb"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">boltzmann_constant</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span>
+            <span class="s2">"joule / kelvin"</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="s2">"volume"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unit_configuration</span><span class="p">[</span><span class="s2">"distance"</span><span class="p">]</span> <span class="o">**</span> <span class="mi">3</span>
 
@@ -624,8 +626,10 @@
 <span class="sd">            whether the units you need are correctly implemented</span>
 <span class="sd">        """</span>
         <span class="n">ureg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ureg</span>
-        <span class="n">elementary_charge</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.602176634e-19</span><span class="p">)</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">coulomb</span>
-        <span class="n">avogadro_constant</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mf">6.02214076e23</span>  <span class="c1"># any/mol</span>
+        <span class="n">elementary_charge</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Quantity</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">elementary_charge</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"coulomb"</span><span class="p">)</span>
+        <span class="n">avogadro_constant</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">avogadro_constant</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"1 / mol"</span><span class="p">)</span><span class="o">.</span><span class="n">magnitude</span>
+        <span class="p">)</span>  <span class="c1"># any/mol</span>
 
         <span class="n">accept_mol</span> <span class="o">=</span> <span class="s2">"accept_mol"</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="ow">and</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"accept_mol"</span><span class="p">]</span>
 

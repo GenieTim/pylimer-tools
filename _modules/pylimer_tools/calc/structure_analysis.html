@@ -843,12 +843,7 @@
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">r_tau_vectors</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{}</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">vector_norm</span><span class="p">(</span><span class="n">vector</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">vector</span><span class="p">))</span>
-
-    <span class="n">r_taus</span> <span class="o">=</span> <span class="p">[</span><span class="n">vector_norm</span><span class="p">(</span><span class="n">vector</span><span class="p">)</span> <span class="k">for</span> <span class="n">vector</span> <span class="ow">in</span> <span class="n">r_tau_vectors</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
-
-    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">r_tau_vectors</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span> <span class="n">r_taus</span><span class="p">))</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">vector</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">vector</span> <span class="ow">in</span> <span class="n">r_tau_vectors</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
 
 
 

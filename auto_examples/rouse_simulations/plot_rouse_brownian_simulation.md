@@ -233,7 +233,7 @@ Linear chain (N=24): initial R_ee = 23.00, R_g = 6.922, U = 23.00, CM = [11.5  0
 Solver equivalence on deterministic coil collapse:
             Solver  Final U Final R_g Max |dr| vs LDLT
        Direct LDLT 1.936542  1.335431         0.00e+00
-        Direct LLT 1.936542  1.335431         6.66e-15
+        Direct LLT 1.936542  1.335431         5.11e-15
 Conjugate Gradient 1.936542  1.335431         4.52e-09
 ```
 
@@ -623,7 +623,7 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 1.803 seconds)
+**Total running time of the script:** (0 minutes 1.819 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 

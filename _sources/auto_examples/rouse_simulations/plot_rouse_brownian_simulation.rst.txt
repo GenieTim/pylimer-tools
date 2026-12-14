@@ -265,7 +265,7 @@ acts diagonally in the normal-mode basis, an initial perturbation along mode
     Solver equivalence on deterministic coil collapse:
                 Solver  Final U Final R_g Max |dr| vs LDLT
            Direct LDLT 1.936542  1.335431         0.00e+00
-            Direct LLT 1.936542  1.335431         6.66e-15
+            Direct LLT 1.936542  1.335431         5.11e-15
     Conjugate Gradient 1.936542  1.335431         4.52e-09
 
 
@@ -690,7 +690,7 @@ exact analytical Rouse mode theory:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.803 seconds)
+   **Total running time of the script:** (0 minutes 1.819 seconds)
 
 
 .. _sphx_glr_download_auto_examples_rouse_simulations_plot_rouse_brownian_simulation.py:

@@ -804,6 +804,38 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_detect_separator</span><span class="p">(</span><span class="n">sample_lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Detect the column separator from the first lines of a file.</span>
+
+<span class="sd">    :param sample_lines: Up to two non-empty lines, with comments removed</span>
+<span class="sd">    :type sample_lines: list[str]</span>
+<span class="sd">    :return: Detected delimiter character</span>
+<span class="sd">    :rtype: str</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">sample_lines</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">" "</span>
+
+    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="s2">";"</span><span class="p">,</span> <span class="s2">","</span><span class="p">,</span> <span class="s2">" "</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sample_lines</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="n">line1</span><span class="p">,</span> <span class="n">line2</span> <span class="o">=</span> <span class="n">sample_lines</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">sample_lines</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">sep</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+            <span class="n">tokens1</span> <span class="o">=</span> <span class="n">line1</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">sep</span> <span class="o">==</span> <span class="s2">" "</span> <span class="k">else</span> <span class="n">line1</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+            <span class="n">tokens2</span> <span class="o">=</span> <span class="n">line2</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">sep</span> <span class="o">==</span> <span class="s2">" "</span> <span class="k">else</span> <span class="n">line2</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokens1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokens1</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokens2</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">sep</span>
+
+    <span class="n">first_line</span> <span class="o">=</span> <span class="n">sample_lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">best_sep</span> <span class="o">=</span> <span class="s2">" "</span>
+    <span class="n">best_sep_count</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">sep</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="n">first_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="n">best_sep_count</span><span class="p">:</span>
+            <span class="n">best_sep_count</span> <span class="o">=</span> <span class="n">count</span>
+            <span class="n">best_sep</span> <span class="o">=</span> <span class="n">sep</span>
+    <span class="k">return</span> <span class="n">best_sep</span>
+
+
 <div class="viewcode-block" id="read_multi_section_separated_value_file">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.extract_thermo_data.read_multi_section_separated_value_file">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">read_multi_section_separated_value_file</span><span class="p">(</span>
@@ -855,26 +887,23 @@
     <span class="k">if</span> <span class="n">cache_content</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">use_cache</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">cache_content</span>
 
+    <span class="n">comment_char</span> <span class="o">=</span> <span class="n">comment</span> <span class="k">if</span> <span class="n">comment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"#"</span>
     <span class="k">if</span> <span class="n">separator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># detect separator</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-            <span class="n">first_line</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-        <span class="n">possible_separators</span> <span class="o">=</span> <span class="p">[</span><span class="s2">","</span><span class="p">,</span> <span class="s2">";"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">]</span>
-        <span class="n">best_sep</span> <span class="o">=</span> <span class="s2">" "</span>
-        <span class="n">best_sep_count</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">for</span> <span class="n">sep</span> <span class="ow">in</span> <span class="n">possible_separators</span><span class="p">:</span>
-            <span class="n">count</span> <span class="o">=</span> <span class="n">first_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="n">best_sep_count</span><span class="p">:</span>
-                <span class="n">best_sep_count</span> <span class="o">=</span> <span class="n">count</span>
-                <span class="n">best_sep</span> <span class="o">=</span> <span class="n">sep</span>
-        <span class="n">separator</span> <span class="o">=</span> <span class="n">best_sep</span>
+        <span class="n">sample_lines</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">cleaned</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">comment_char</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">cleaned</span><span class="p">:</span>
+                    <span class="n">sample_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cleaned</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sample_lines</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+                        <span class="k">break</span>
+        <span class="n">separator</span> <span class="o">=</span> <span class="n">_detect_separator</span><span class="p">(</span><span class="n">sample_lines</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">split_tokens</span><span class="p">(</span><span class="n">line_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
         <span class="k">if</span> <span class="n">separator</span> <span class="o">==</span> <span class="s2">" "</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">line_text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">tok</span> <span class="k">for</span> <span class="n">tok</span> <span class="ow">in</span> <span class="n">line_text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">separator</span><span class="p">)</span> <span class="k">if</span> <span class="n">tok</span><span class="p">]</span>
 
-    <span class="n">comment_char</span> <span class="o">=</span> <span class="n">comment</span> <span class="k">if</span> <span class="n">comment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"#"</span>
     <span class="n">raw_sections</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">current_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">current_rows</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>

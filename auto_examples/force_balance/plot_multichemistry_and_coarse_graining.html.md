@@ -229,7 +229,7 @@ a-PS*      Stiff / glassy-melt     413      0.25     13309.7       725.3  18.35
 Single-network cross-model check for PDMS* at Mc = 25 Mk (N_strands = 300):
   GAUSSIAN | du=1.000 nm | N=29 | G_ph=0.1039 MPa | G_en=0.3521 MPa
   KUHN     | du=1.000 nm | N=25 | G_ph=0.0937 MPa | G_en=0.3286 MPa
-  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.1062 MPa | G_en=0.3040 MPa
+  KG_LJ    | du=0.616 nm | N=48 | G_ph=0.1062 MPa | G_en=0.3039 MPa
 Loading cached example data from multichemistry_and_coarse_graining_cache.npz...
 ```
 
@@ -672,7 +672,7 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 3.375 seconds)
+**Total running time of the script:** (0 minutes 3.368 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 

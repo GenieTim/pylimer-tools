@@ -143,7 +143,7 @@ print(f"SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = {obj_err:.3e
 ```none
 Equilibrium phantom modulus G = 0.0733 MPa
 F_shear(1.25, XY) determinant = 1.000000
-SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 3.721e-17 MPa
+SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 3.152e-17 MPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 129-131 -->
@@ -389,7 +389,7 @@ plt.tight_layout(rect=(0.0, 0.03, 1.0, 0.96))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.044 seconds)
+**Total running time of the script:** (0 minutes 1.038 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
