@@ -19,6 +19,12 @@ namespace pylimer_tools::sim::mehp {
 namespace {
 
   /**
+   * @brief Number of springs from which element-wise loops are run in
+   * parallel; below, thread synchronization costs more than it gains.
+   */
+  constexpr Eigen::Index kMinSpringsForOpenMP = 8192;
+
+  /**
    * @brief Synchronize box geometry fields (`box`, `L`, `boxHalfs`, `vol`).
    */
   void populateBoxMetadata(MEHPNetwork& net,
@@ -2656,44 +2662,54 @@ MEHPNetwork::equilibrateSpringPartitions(
     u.size() == static_cast<Eigen::Index>(3 * this->nrOfLinks),
     "Displacement vector u size must match network nrOfLinks.");
 
-  std::vector<double> lengths;
-  for (size_t strandIdx = 0; strandIdx < this->nrOfStrands; ++strandIdx) {
-    const std::vector<size_t>& links = this->linkIndicesOfStrand[strandIdx];
-    const std::vector<size_t>& springs = this->springIndicesOfStrand[strandIdx];
-    const double strandN =
-      this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
-    if (springs.size() < 2 || strandN <= 0.0) {
-      continue;
-    }
-    const double minLength = (oneOverSpringPartitionUpperLimit > 0.0)
-                               ? 1.0 / oneOverSpringPartitionUpperLimit
-                               : 1e-12 * strandN;
-
-    // process each run of springs [first, last] connected by slip-links
-    for (size_t first = 0, last = 0; first < springs.size(); first = ++last) {
-      while (
-        last + 1 < springs.size() &&
-        this->linkIsEntanglement[static_cast<Eigen::Index>(links[last + 1])]) {
-        ++last;
-      }
-      if (last == first) {
+  // every spring belongs to exactly one strand, hence strands are independent
+  const long long nStrandsSigned = static_cast<long long>(this->nrOfStrands);
+#pragma omp parallel if (nStrandsSigned > kMinSpringsForOpenMP / 2)
+  {
+    std::vector<double> lengths;
+#pragma omp for schedule(static)
+    for (long long strandIdxSigned = 0; strandIdxSigned < nStrandsSigned;
+         ++strandIdxSigned) {
+      const size_t strandIdx = static_cast<size_t>(strandIdxSigned);
+      const std::vector<size_t>& links = this->linkIndicesOfStrand[strandIdx];
+      const std::vector<size_t>& springs =
+        this->springIndicesOfStrand[strandIdx];
+      const double strandN =
+        this->strandContourLength[static_cast<Eigen::Index>(strandIdx)];
+      if (springs.size() < 2 || strandN <= 0.0) {
         continue;
       }
+      const double minLength = (oneOverSpringPartitionUpperLimit > 0.0)
+                                 ? 1.0 / oneOverSpringPartitionUpperLimit
+                                 : 1e-12 * strandN;
 
-      lengths.clear();
-      double totalPartition = 0.0;
-      for (size_t i = first; i <= last; ++i) {
-        lengths.push_back(
-          this->evaluateSpringVector(u, springs[i], is2D).norm());
-        totalPartition +=
-          this->springPartitions[static_cast<Eigen::Index>(springs[i])];
-      }
-      distributeContourLength(lengths, totalPartition * strandN, minLength);
+      // process each run of springs [first, last] connected by slip-links
+      for (size_t first = 0, last = 0; first < springs.size(); first = ++last) {
+        while (
+          last + 1 < springs.size() &&
+          this
+            ->linkIsEntanglement[static_cast<Eigen::Index>(links[last + 1])]) {
+          ++last;
+        }
+        if (last == first) {
+          continue;
+        }
 
-      for (size_t i = first; i <= last; ++i) {
-        const Eigen::Index sE = static_cast<Eigen::Index>(springs[i]);
-        this->springContourLength[sE] = lengths[i - first];
-        this->springPartitions[sE] = lengths[i - first] / strandN;
+        lengths.clear();
+        double totalPartition = 0.0;
+        for (size_t i = first; i <= last; ++i) {
+          lengths.push_back(
+            this->evaluateSpringVector(u, springs[i], is2D).norm());
+          totalPartition +=
+            this->springPartitions[static_cast<Eigen::Index>(springs[i])];
+        }
+        distributeContourLength(lengths, totalPartition * strandN, minLength);
+
+        for (size_t i = first; i <= last; ++i) {
+          const Eigen::Index sE = static_cast<Eigen::Index>(springs[i]);
+          this->springContourLength[sE] = lengths[i - first];
+          this->springPartitions[sE] = lengths[i - first] / strandN;
+        }
       }
     }
   }
@@ -2718,10 +2734,18 @@ MEHPNetwork::displaceToMeanPosition(
   Eigen::ArrayXd weightSum = Eigen::ArrayXd::Zero(nLinksE);
   Eigen::ArrayXd nSpringsPerLink = Eigen::ArrayXd::Zero(nLinksE);
 
+  // The expensive part (stiffness and spring vector) is independent per
+  // spring; only the accumulation onto the links is a scatter, which stays
+  // serial (and thus bitwise reproducible).
+  Eigen::Array3Xd weightedSprings(3, nSpringsE);
+  Eigen::ArrayXd springWeights(nSpringsE);
+#pragma omp parallel for schedule(static) if (nSpringsE > kMinSpringsForOpenMP)
   for (Eigen::Index s = 0; s < nSpringsE; ++s) {
     const Eigen::Index a = static_cast<Eigen::Index>(this->springIndexA[s]);
     const Eigen::Index b = static_cast<Eigen::Index>(this->springIndexB[s]);
     if (a < 0 || b < 0) {
+      springWeights[s] = 0.0;
+      weightedSprings.col(s).setZero();
       continue;
     }
     const double w =
@@ -2737,10 +2761,19 @@ MEHPNetwork::displaceToMeanPosition(
     if (is2D) {
       springVec[2] = 0.0;
     }
+    springWeights[s] = w;
+    weightedSprings.col(s) = w * springVec.array();
+  }
 
-    const Eigen::Array3d weighted = w * springVec.array();
-    objectiveDisp.col(a) += weighted;
-    objectiveDisp.col(b) -= weighted;
+  for (Eigen::Index s = 0; s < nSpringsE; ++s) {
+    const Eigen::Index a = static_cast<Eigen::Index>(this->springIndexA[s]);
+    const Eigen::Index b = static_cast<Eigen::Index>(this->springIndexB[s]);
+    if (a < 0 || b < 0) {
+      continue;
+    }
+    const double w = springWeights[s];
+    objectiveDisp.col(a) += weightedSprings.col(s);
+    objectiveDisp.col(b) -= weightedSprings.col(s);
     if (a != b) {
       weightSum[a] += w;
       weightSum[b] += w;
@@ -4008,6 +4041,7 @@ MEHPNetwork::evaluateSpringVectorsInto(const Eigen::VectorXd& u,
     return;
   }
 
+#pragma omp parallel for schedule(static) if (nSpringsE > kMinSpringsForOpenMP)
   for (Eigen::Index s = 0; s < nSpringsE; ++s) {
     const Eigen::Index idxA = static_cast<Eigen::Index>(this->springIndexA[s]);
     const Eigen::Index idxB = static_cast<Eigen::Index>(this->springIndexB[s]);
@@ -4178,22 +4212,32 @@ MEHPNetwork::evaluateStressTensor(
   const bool is2D,
   const double oneOverSpringPartitionUpperLimit) const
 {
-  Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
   const Eigen::VectorXd springVectors = this->evaluateSpringVectors(u, is2D);
   const double oneOverVolume = 1.0 / this->vol;
+  const Eigen::Index nSpringsE = static_cast<Eigen::Index>(this->nrOfSprings);
 
-  for (size_t i = 0; i < this->nrOfSprings; ++i) {
-    const Eigen::Index sE = static_cast<Eigen::Index>(i);
+  // symmetric, hence only the upper triangle is accumulated
+  double xx = 0.0, xy = 0.0, xz = 0.0, yy = 0.0, yz = 0.0, zz = 0.0;
+#pragma omp parallel for schedule(static)                                      \
+  reduction(+ : xx, xy, xz, yy, yz, zz) if (nSpringsE > kMinSpringsForOpenMP)
+  for (Eigen::Index sE = 0; sE < nSpringsE; ++sE) {
     if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
       continue;
     }
     const Eigen::Vector3d dist = springVectors.segment<3>(3 * sE);
-    const double invContour =
+    const double weight =
+      kappa *
       computeSpringStiffness(*this, sE, oneOverSpringPartitionUpperLimit);
-
-    stress.noalias() += (kappa * invContour) * (dist * dist.transpose());
+    xx += weight * dist[0] * dist[0];
+    xy += weight * dist[0] * dist[1];
+    xz += weight * dist[0] * dist[2];
+    yy += weight * dist[1] * dist[1];
+    yz += weight * dist[1] * dist[2];
+    zz += weight * dist[2] * dist[2];
   }
 
+  Eigen::Matrix3d stress;
+  stress << xx, xy, xz, xy, yy, yz, xz, yz, zz;
   stress *= oneOverVolume;
   return stress;
 }
