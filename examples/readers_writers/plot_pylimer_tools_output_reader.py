@@ -10,18 +10,19 @@ Relevant documentation: :func:`~pylimer_tools.io.read_pylimer_tools_output_file.
 """
 
 from pathlib import Path
-import sys
 
 import matplotlib.pyplot as plt
 
-if "__file__" in globals():
-    _examples_dir = str(Path(__file__).resolve().parents[1])
-    if _examples_dir not in sys.path:
-        sys.path.insert(0, _examples_dir)
-from _example_cache import find_fixtures_dir  # noqa: E402
+_examples_dir = (
+    Path(__file__).resolve().parents[1]
+    if "__file__" in globals()
+    else Path.cwd().parent
+)
 from pylimer_tools.io.read_pylimer_tools_output_file import read_avg_file  # noqa: E402
 
-example_file = str(find_fixtures_dir() / "example_pylimer_avg.out")
+example_file = str(
+    Path(_examples_dir) / "dpd_simulations" / "dpd_simulation_avg_output.txt"
+)
 
 # Read pylimer-tools averages file
 pylimer_data = read_avg_file(example_file)
