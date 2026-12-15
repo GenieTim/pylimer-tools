@@ -24,6 +24,12 @@ namespace {
   constexpr double kSlidingLinearResidualReduction = 1e-3;
 
   /**
+   * @brief Number of springs from which element-wise loops are run in
+   * parallel; below, thread synchronization costs more than it gains.
+   */
+  constexpr Eigen::Index kMinSpringsForOpenMP = 8192;
+
+  /**
    * @brief The contour length of the strand a spring belongs to, or of the
    * spring itself if it belongs to none
    */
@@ -257,11 +263,16 @@ namespace {
     forcesScratch.resize(nForceEntries);
     forcesScratch.setZero();
 
-    for (size_t s = 0; s < net.nrOfSprings; ++s) {
-      const Eigen::Index sE = static_cast<Eigen::Index>(s);
+    // The force of each spring is independent of all others, whereas adding it
+    // to the links is a scatter, which stays serial (and thus reproducible).
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    Eigen::VectorXd springForces(3 * nSprings);
+#pragma omp parallel for schedule(static) if (nSprings > kMinSpringsForOpenMP)
+    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
       const int idxA = net.springIndexA[sE];
       const int idxB = net.springIndexB[sE];
       if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        springForces.segment<3>(3 * sE).setZero();
         continue;
       }
 
@@ -290,11 +301,19 @@ namespace {
           net.springContourLength[sE],
           strandN,
           oneOverSpringPartitionUpperLimit);
-      const double kOverN = kappa * invContour;
-      const Eigen::Vector3d forceVec = kOverN * springVec;
+      springForces.segment<3>(3 * sE) = (kappa * invContour) * springVec;
+    }
 
-      forcesScratch.segment<3>(a3) += forceVec;
-      forcesScratch.segment<3>(b3) -= forceVec;
+    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
+      const int idxA = net.springIndexA[sE];
+      const int idxB = net.springIndexB[sE];
+      if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        continue;
+      }
+      forcesScratch.segment<3>(3 * static_cast<Eigen::Index>(idxA)) +=
+        springForces.segment<3>(3 * sE);
+      forcesScratch.segment<3>(3 * static_cast<Eigen::Index>(idxB)) -=
+        springForces.segment<3>(3 * sE);
     }
 
     return forcesScratch.norm();
