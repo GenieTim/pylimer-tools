@@ -11,6 +11,10 @@
 #include <utility>
 #include <vector>
 
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
+
 namespace pylimer_tools::topo {
 
 namespace {
@@ -354,19 +358,18 @@ namespace {
   }
 
   /**
-   * @brief Enumerate simple cycles of length in [effMin, maxLength] with
-   *        maxLength >= 3 using shortest-path-pruned iterative DFS.
+   * @brief Scratch memory for the search for bounded cycles from one root.
    */
-  void enumerateBoundedCycles(const SimpleMultigraph& simpleGraph,
-                              const int effMin,
-                              const int maxLength,
-                              const CycleCallback& callback)
+  struct BoundedCycleScratch
   {
-    const entities::VertexIdx nVerts = simpleGraph.nrOfVertices;
-    constexpr int kInfDist = std::numeric_limits<int>::max();
+    explicit BoundedCycleScratch(const entities::VertexIdx nVerts)
+      : distToS(nVerts, std::numeric_limits<int>::max())
+      , onPath(nVerts, 0)
+    {
+    }
 
-    std::vector<int> distToS(nVerts, kInfDist);
-    std::vector<uint8_t> onPath(nVerts, 0);
+    std::vector<int> distToS;
+    std::vector<uint8_t> onPath;
     std::vector<entities::VertexIdx> bfsVisited;
     std::vector<entities::VertexIdx> bfsQueue;
     std::vector<entities::VertexIdx> pathVerts;
@@ -374,119 +377,249 @@ namespace {
     std::vector<BoundedDfsFrame> dfsStack;
     std::vector<uint32_t> edgeCursors;
     std::vector<entities::EdgeIdx> chosenEdges;
+  };
 
+  /**
+   * @brief Enumerate all bounded simple cycles whose smallest vertex is `s`.
+   *        Returns true if the callback requested to stop.
+   */
+  bool enumerateBoundedCyclesFromRoot(const SimpleMultigraph& simpleGraph,
+                                      const size_t minLenSz,
+                                      const size_t maxLenSz,
+                                      const int maxLength,
+                                      const entities::VertexIdx s,
+                                      BoundedCycleScratch& scratch,
+                                      const CycleCallback& callback)
+  {
+    constexpr int kInfDist = std::numeric_limits<int>::max();
+    std::vector<int>& distToS = scratch.distToS;
+    std::vector<uint8_t>& onPath = scratch.onPath;
+    std::vector<entities::VertexIdx>& bfsVisited = scratch.bfsVisited;
+    std::vector<entities::VertexIdx>& bfsQueue = scratch.bfsQueue;
+    std::vector<entities::VertexIdx>& pathVerts = scratch.pathVerts;
+    std::vector<EdgeRange>& pathEdgeRanges = scratch.pathEdgeRanges;
+    std::vector<BoundedDfsFrame>& dfsStack = scratch.dfsStack;
+    std::vector<uint32_t>& edgeCursors = scratch.edgeCursors;
+    std::vector<entities::EdgeIdx>& chosenEdges = scratch.chosenEdges;
+
+    const uint32_t sBegin = simpleGraph.offsets[s];
+    const uint32_t sEnd = simpleGraph.offsets[s + 1];
+    if (sEnd - sBegin < 2) {
+      return false;
+    }
+    const uint32_t sGtBegin =
+      findNeighborUpperBound(simpleGraph.adj, sBegin, sEnd, s);
+    if (sEnd - sGtBegin < 2) {
+      return false;
+    }
+
+    // BFS in induced subgraph {v >= s} up to distance maxLength - 1.
+    bfsVisited.clear();
+    bfsQueue.clear();
+    distToS[s] = 0;
+    bfsVisited.push_back(s);
+    bfsQueue.push_back(s);
+
+    size_t qHead = 0;
+    while (qHead < bfsQueue.size()) {
+      const entities::VertexIdx u = bfsQueue[qHead++];
+      const int uDist = distToS[u];
+      if (uDist >= maxLength - 1) {
+        continue;
+      }
+      const int nextDist = uDist + 1;
+      const uint32_t uBegin =
+        (u == s) ? sGtBegin
+                 : findNeighborLowerBound(simpleGraph.adj,
+                                          simpleGraph.offsets[u],
+                                          simpleGraph.offsets[u + 1],
+                                          s);
+      const uint32_t uEnd = simpleGraph.offsets[u + 1];
+      for (uint32_t idx = uBegin; idx < uEnd; ++idx) {
+        const entities::VertexIdx w = simpleGraph.adj[idx].neighbor;
+        if (distToS[w] == kInfDist) {
+          distToS[w] = nextDist;
+          bfsVisited.push_back(w);
+          bfsQueue.push_back(w);
+        }
+      }
+    }
+
+    // Iterative DFS starting from s. Skipping s's largest neighbor as
+    // pathVerts[1] is exact because pathVerts[1] < u could never hold there.
+    pathVerts.clear();
+    pathEdgeRanges.clear();
+    dfsStack.clear();
+
+    pathVerts.push_back(s);
+    onPath[s] = 1;
+    dfsStack.push_back(BoundedDfsFrame{ s, sGtBegin, sEnd - 1 });
+
+    bool stopped = false;
+    while (!dfsStack.empty()) {
+      BoundedDfsFrame& frame = dfsStack.back();
+      if (frame.adjIdx == frame.adjEnd) {
+        onPath[frame.vertex] = 0;
+        pathVerts.pop_back();
+        if (!pathEdgeRanges.empty()) {
+          pathEdgeRanges.pop_back();
+        }
+        dfsStack.pop_back();
+        continue;
+      }
+
+      const SimpleEdgeGroup& grp = simpleGraph.adj[frame.adjIdx++];
+      const entities::VertexIdx w = grp.neighbor;
+      const size_t depth = pathVerts.size() - 1;
+
+      if (w == s) {
+        if (depth >= 2 && depth + 1 >= minLenSz &&
+            pathVerts[1] < frame.vertex) {
+          pathEdgeRanges.push_back(EdgeRange{ grp.edgeBegin, grp.edgeEnd });
+          const bool ok =
+            emitParallelEdgeCombinations(pathVerts,
+                                         pathEdgeRanges,
+                                         simpleGraph.flatParallelEdges,
+                                         edgeCursors,
+                                         chosenEdges,
+                                         callback);
+          pathEdgeRanges.pop_back();
+          if (!ok) {
+            stopped = true;
+            break;
+          }
+        }
+      } else if (onPath[w] == 0 && distToS[w] != kInfDist &&
+                 depth + 1 + static_cast<size_t>(distToS[w]) <= maxLenSz) {
+        const uint32_t wBegin =
+          findNeighborLowerBound(simpleGraph.adj,
+                                 simpleGraph.offsets[w],
+                                 simpleGraph.offsets[w + 1],
+                                 s);
+        const uint32_t wEnd = simpleGraph.offsets[w + 1];
+        onPath[w] = 1;
+        pathVerts.push_back(w);
+        pathEdgeRanges.push_back(EdgeRange{ grp.edgeBegin, grp.edgeEnd });
+        dfsStack.push_back(BoundedDfsFrame{ w, wBegin, wEnd });
+      }
+    }
+
+    if (stopped) {
+      return true;
+    }
+
+    for (const entities::VertexIdx v : bfsVisited) {
+      distToS[v] = kInfDist;
+    }
+
+    return false;
+  }
+
+  /**
+   * @brief Cycles found from one root, stored flat for later replay.
+   */
+  struct BufferedCycles
+  {
+    std::vector<entities::VertexIdx> verts;
+    std::vector<entities::EdgeIdx> edges;
+    std::vector<uint32_t> lengths;
+
+    void clear()
+    {
+      this->verts.clear();
+      this->edges.clear();
+      this->lengths.clear();
+    }
+  };
+
+  /**
+   * @brief Enumerate simple cycles of length in [effMin, maxLength] with
+   *        maxLength >= 3 using shortest-path-pruned iterative DFS.
+   *        The searches from different roots are independent: they run in
+   *        parallel in blocks, and the cycles are passed to the callback
+   *        serially, in the same order as a serial search would find them.
+   */
+  void enumerateBoundedCycles(const SimpleMultigraph& simpleGraph,
+                              const int effMin,
+                              const int maxLength,
+                              const CycleCallback& callback)
+  {
+    const entities::VertexIdx nVerts = simpleGraph.nrOfVertices;
     const size_t minLenSz = static_cast<size_t>(effMin);
     const size_t maxLenSz = static_cast<size_t>(maxLength);
 
-    for (entities::VertexIdx s = 0; s < nVerts; ++s) {
-      const uint32_t sBegin = simpleGraph.offsets[s];
-      const uint32_t sEnd = simpleGraph.offsets[s + 1];
-      if (sEnd - sBegin < 2) {
-        continue;
-      }
-      const uint32_t sGtBegin =
-        findNeighborUpperBound(simpleGraph.adj, sBegin, sEnd, s);
-      if (sEnd - sGtBegin < 2) {
-        continue;
-      }
-
-      // BFS in induced subgraph {v >= s} up to distance maxLength - 1.
-      bfsVisited.clear();
-      bfsQueue.clear();
-      distToS[s] = 0;
-      bfsVisited.push_back(s);
-      bfsQueue.push_back(s);
-
-      size_t qHead = 0;
-      while (qHead < bfsQueue.size()) {
-        const entities::VertexIdx u = bfsQueue[qHead++];
-        const int uDist = distToS[u];
-        if (uDist >= maxLength - 1) {
-          continue;
+    int nThreads = 1;
+#ifdef OPENMP_FOUND
+    nThreads = omp_get_max_threads();
+#endif
+    constexpr size_t kMinVerticesForParallel = 2048;
+    if (nThreads <= 1 || nVerts < kMinVerticesForParallel) {
+      BoundedCycleScratch scratch(nVerts);
+      for (entities::VertexIdx s = 0; s < nVerts; ++s) {
+        if (enumerateBoundedCyclesFromRoot(simpleGraph,
+                                           minLenSz,
+                                           maxLenSz,
+                                           maxLength,
+                                           s,
+                                           scratch,
+                                           callback)) {
+          return;
         }
-        const int nextDist = uDist + 1;
-        const uint32_t uBegin =
-          (u == s) ? sGtBegin
-                   : findNeighborLowerBound(simpleGraph.adj,
-                                            simpleGraph.offsets[u],
-                                            simpleGraph.offsets[u + 1],
-                                            s);
-        const uint32_t uEnd = simpleGraph.offsets[u + 1];
-        for (uint32_t idx = uBegin; idx < uEnd; ++idx) {
-          const entities::VertexIdx w = simpleGraph.adj[idx].neighbor;
-          if (distToS[w] == kInfDist) {
-            distToS[w] = nextDist;
-            bfsVisited.push_back(w);
-            bfsQueue.push_back(w);
+      }
+      return;
+    }
+
+    constexpr size_t kRootsPerBlock = 512;
+    std::vector<BufferedCycles> buffers(kRootsPerBlock);
+    std::vector<BoundedCycleScratch> scratches;
+    scratches.reserve(static_cast<size_t>(nThreads));
+    for (int t = 0; t < nThreads; ++t) {
+      scratches.emplace_back(nVerts);
+    }
+
+    for (size_t blockStart = 0; blockStart < static_cast<size_t>(nVerts);
+         blockStart += kRootsPerBlock) {
+      const size_t blockEnd =
+        std::min(static_cast<size_t>(nVerts), blockStart + kRootsPerBlock);
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(dynamic, 4)
+#endif
+      for (size_t root = blockStart; root < blockEnd; ++root) {
+        int tid = 0;
+#ifdef OPENMP_FOUND
+        tid = omp_get_thread_num();
+#endif
+        BufferedCycles& buffer = buffers[root - blockStart];
+        buffer.clear();
+        const CycleCallback collect =
+          [&buffer](const std::span<const entities::VertexIdx> verts,
+                    const std::span<const entities::EdgeIdx> edges) {
+            buffer.verts.insert(buffer.verts.end(), verts.begin(), verts.end());
+            buffer.edges.insert(buffer.edges.end(), edges.begin(), edges.end());
+            buffer.lengths.push_back(static_cast<uint32_t>(verts.size()));
+            return true;
+          };
+        enumerateBoundedCyclesFromRoot(simpleGraph,
+                                       minLenSz,
+                                       maxLenSz,
+                                       maxLength,
+                                       static_cast<entities::VertexIdx>(root),
+                                       scratches[static_cast<size_t>(tid)],
+                                       collect);
+      }
+
+      for (size_t root = blockStart; root < blockEnd; ++root) {
+        const BufferedCycles& buffer = buffers[root - blockStart];
+        size_t offset = 0;
+        for (const uint32_t len : buffer.lengths) {
+          if (!callback(std::span<const entities::VertexIdx>(
+                          buffer.verts.data() + offset, len),
+                        std::span<const entities::EdgeIdx>(
+                          buffer.edges.data() + offset, len))) {
+            return;
           }
+          offset += len;
         }
-      }
-
-      // Iterative DFS starting from s. Skipping s's largest neighbor as
-      // pathVerts[1] is exact because pathVerts[1] < u could never hold there.
-      pathVerts.clear();
-      pathEdgeRanges.clear();
-      dfsStack.clear();
-
-      pathVerts.push_back(s);
-      onPath[s] = 1;
-      dfsStack.push_back(BoundedDfsFrame{ s, sGtBegin, sEnd - 1 });
-
-      bool stopped = false;
-      while (!dfsStack.empty()) {
-        BoundedDfsFrame& frame = dfsStack.back();
-        if (frame.adjIdx == frame.adjEnd) {
-          onPath[frame.vertex] = 0;
-          pathVerts.pop_back();
-          if (!pathEdgeRanges.empty()) {
-            pathEdgeRanges.pop_back();
-          }
-          dfsStack.pop_back();
-          continue;
-        }
-
-        const SimpleEdgeGroup& grp = simpleGraph.adj[frame.adjIdx++];
-        const entities::VertexIdx w = grp.neighbor;
-        const size_t depth = pathVerts.size() - 1;
-
-        if (w == s) {
-          if (depth >= 2 && depth + 1 >= minLenSz &&
-              pathVerts[1] < frame.vertex) {
-            pathEdgeRanges.push_back(EdgeRange{ grp.edgeBegin, grp.edgeEnd });
-            const bool ok =
-              emitParallelEdgeCombinations(pathVerts,
-                                           pathEdgeRanges,
-                                           simpleGraph.flatParallelEdges,
-                                           edgeCursors,
-                                           chosenEdges,
-                                           callback);
-            pathEdgeRanges.pop_back();
-            if (!ok) {
-              stopped = true;
-              break;
-            }
-          }
-        } else if (onPath[w] == 0 && distToS[w] != kInfDist &&
-                   depth + 1 + static_cast<size_t>(distToS[w]) <= maxLenSz) {
-          const uint32_t wBegin =
-            findNeighborLowerBound(simpleGraph.adj,
-                                   simpleGraph.offsets[w],
-                                   simpleGraph.offsets[w + 1],
-                                   s);
-          const uint32_t wEnd = simpleGraph.offsets[w + 1];
-          onPath[w] = 1;
-          pathVerts.push_back(w);
-          pathEdgeRanges.push_back(EdgeRange{ grp.edgeBegin, grp.edgeEnd });
-          dfsStack.push_back(BoundedDfsFrame{ w, wBegin, wEnd });
-        }
-      }
-
-      if (stopped) {
-        return;
-      }
-
-      for (const entities::VertexIdx v : bfsVisited) {
-        distToS[v] = kInfDist;
       }
     }
   }
