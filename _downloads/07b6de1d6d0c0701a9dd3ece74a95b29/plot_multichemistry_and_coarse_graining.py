@@ -154,7 +154,7 @@ for cg_model in COARSE_GRAIN_MODELS:
     gen_demo.set_seed(42)
     gen_demo.config_nr_of_mc_steps(0)
     gen_demo.set_bead_distance(c.b_sim)
-    gen_demo.set_mean_squared_bead_distance(c.b2_sim)
+    gen_demo.set_mean_squared_bead_distance(c.b2_sim, update_mean=False)
     gen_demo.add_crosslinkers(n_xlinks_demo, 4)
     gen_demo.add_strands(n_strands_demo, [n_beads_demo] * n_strands_demo)
     gen_demo.link_strands_to_conversion(0.95)
@@ -216,7 +216,7 @@ conversion = float(data["conversion"])
 # :math:`M_c / M_e`, right panel), all five chemistries collapse onto a single
 # universal crossover curve from crosslink-dominated elasticity
 # (:math:`G_{\text{ph}} / G_e \propto (M_c / M_e)^{-1}`) to the entanglement
-# plateau (:math:`G_{\text{en}} / G_e \to T_e \approx 0.85` at :math:`p = 0.95`,
+# plateau (:math:`G_{\text{en}} / G_e \to T_e \approx 0.81` at :math:`p = 0.95`,
 # approaching :math:`1` as :math:`p \to 1`). Notably, polyethylene (``PE``) has
 # only :math:`N_{ek} = 2.86` Kuhn segments per entanglement, so integer bead
 # clamping (:math:`N_{\text{beads}} \ge 2`) sets a physical resolution floor at

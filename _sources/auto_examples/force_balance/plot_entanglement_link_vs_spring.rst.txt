@@ -36,7 +36,7 @@ With :class:`~pylimer_tools_cpp.LinearSystemMEHPSolver`, entanglements **do not 
 contour (see :doc:`plot_slipping_vs_fixed_links` for dynamic contour slipping with
 :class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 20-36
+.. GENERATED FROM PYTHON SOURCE LINES 20-40
 
 .. code-block:: Python
 
@@ -51,7 +51,11 @@ contour (see :doc:`plot_slipping_vs_fixed_links` for dynamic contour slipping wi
             if _p not in sys.path:
                 sys.path.insert(0, _p)
 
-    from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+    from _example_cache import (  # noqa: E402
+        format_benchmark_footnote,
+        get_example_cache_path,
+        load_or_compute_cache,
+    )
     from _plotting import plot_link_vs_spring_dof, plot_link_vs_spring_modulus  # noqa: E402
     from _study_runners import run_entanglement_link_vs_spring_simulation  # noqa: E402
     import pylimer_tools_cpp as pt  # noqa: E402
@@ -63,7 +67,7 @@ contour (see :doc:`plot_slipping_vs_fixed_links` for dynamic contour slipping wi
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 37-42
+.. GENERATED FROM PYTHON SOURCE LINES 41-46
 
 Comparing Links vs. Springs on a Generated Network
 --------------------------------------------------
@@ -71,7 +75,7 @@ Passing the same sampled entanglements to :meth:`~pylimer_tools_cpp.MCUniverseGe
 with ``EntanglementMode.MERGED_LINKS`` vs. ``EntanglementMode.SPRING`` toggles between
 rigid merged junctions and compliant Hookean entanglement springs.
 
-.. GENERATED FROM PYTHON SOURCE LINES 42-75
+.. GENERATED FROM PYTHON SOURCE LINES 46-79
 
 .. code-block:: Python
 
@@ -122,7 +126,7 @@ rigid merged junctions and compliant Hookean entanglement springs.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 76-84
+.. GENERATED FROM PYTHON SOURCE LINES 80-88
 
 Equilibrium Shear Modulus & System Degrees of Freedom
 -----------------------------------------------------
@@ -133,13 +137,14 @@ Multi-seed ensemble results (95% Student's t confidence intervals):
   density because the intermediate spring adds series compliance.
 - **System Size**: Entanglement springs add twice as many extra nodes to the linear system.
 
-.. GENERATED FROM PYTHON SOURCE LINES 84-87
+.. GENERATED FROM PYTHON SOURCE LINES 88-92
 
 .. code-block:: Python
 
 
     plot_link_vs_spring_modulus(data)
     plot_link_vs_spring_dof(data)
+    print(format_benchmark_footnote(data))
 
 
 
@@ -161,13 +166,19 @@ Multi-seed ensemble results (95% Student's t confidence intervals):
          :class: sphx-glr-multi-img
 
 
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+
 
 
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.416 seconds)
+   **Total running time of the script:** (0 minutes 0.339 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_entanglement_link_vs_spring.py:

@@ -201,8 +201,8 @@ for cond in SystemCondition:
             "Condition": _COND_LABELS[cond],
             "<T>": temp_str,
             "<b^2>": f"{_scalar(f'{k}_b2_mean'):.4f}",
-            "G_MEHP [kBT]": mehp_str,
-            "G_deform(t>250)": (
+            "G_MEHP [kBT / r_c^3]": mehp_str,
+            "G_deform(t>250) [kBT / r_c^3]": (
                 f"{_scalar(f'{k}_g_late_mean'):.4f} +/- {_scalar(f'{k}_g_late_ci'):.4f}"
             ),
         }
@@ -295,7 +295,7 @@ ax1.set_yscale("log")
 ax1.set_xlim(0.05, 160.0)
 ax1.set_ylim(0.01, 20.0)
 ax1.set_xlabel(r"Lag time $t$ [DPD units]")
-ax1.set_ylabel(r"$G_{\mathrm{GK}}(t)$ [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax1.set_ylabel(r"$G_{\mathrm{GK}}(t)$ [$k_B T / r_c^3$]")
 ax1.set_title(
     f"Equilibrium Green–Kubo Shear Stress Relaxation ({n_seeds} seeds, 95% CI)"
 )
@@ -363,7 +363,7 @@ ax2.set_xlim(1.0, 420.0)
 ax2.set_ylim(-0.02, 0.92)
 ax2.set_xlabel(r"Hold time $t$ after uniaxial ramp ($\lambda = 1.4$) [DPD units]")
 ax2.set_ylabel(
-    r"$G_{\mathrm{deform}}(t) = \sigma_{\mathrm{true}}(t) / (\lambda^2 - \lambda^{-1})$"
+    r"$G_{\mathrm{deform}}(t) = \sigma_{\mathrm{true}}(t) / (\lambda^2 - \lambda^{-1})$ [$k_B T / r_c^3$]"
 )
 ax2.set_title(
     f"Uniaxial Deformation Stress Relaxation: Dynamic Melt vs. Trapped Network ({n_seeds} seeds)"
@@ -427,7 +427,7 @@ _plot_band(
 )
 ax3a.set_title("(a) Uncrosslinked Melt: Dynamic Terminal Flow vs. Static Plateau")
 ax3a.set_xlabel(r"Time $t$ [DPD units]")
-ax3a.set_ylabel(r"$G(t)$ [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax3a.set_ylabel(r"$G(t)$ [$k_B T / r_c^3$]")
 ax3a.set_xscale("log")
 ax3a.set_yscale("log")
 ax3a.set_xlim(0.5, 500.0)
@@ -532,7 +532,7 @@ ax4.bar(
 
 ax4.set_xticks(x_pos)
 ax4.set_xticklabels([lbl for lbl, _, _ in categories], fontsize=9.0)
-ax4.set_ylabel(r"Shear Modulus [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax4.set_ylabel(r"Shear Modulus [$k_B T / r_c^3$]")
 ax4.set_title(
     f"Late-Time DPD Modulus vs. Static MEHP Prediction ({n_seeds} seeds, 95% CI)"
 )

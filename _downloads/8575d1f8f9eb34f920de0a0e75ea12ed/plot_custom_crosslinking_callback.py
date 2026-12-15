@@ -13,7 +13,7 @@ any criteria they can implement.
 
 The callback function receives two parameters:
 - The current MCUniverseGenerator instance
-- The current step number
+- The remaining number of linking steps (steps_remaining)
 
 And should return one of the BackTrackStatus values:
 - STOP: Stop the linking process
@@ -61,7 +61,7 @@ generator.set_seed(42)
 generator.add_crosslinkers(n_xlinks, 4, 2)  # functionality 4
 generator.add_strands(n_strands, [strand_length] * n_strands, 1)
 
-target_conversion = 0.9  # Stop at 95% conversion
+target_conversion = 0.9  # Stop at 90% conversion
 target_wsol = 0.2  # Stop if soluble fraction is below 20%
 
 # record data throughout the process
@@ -107,8 +107,8 @@ def conversion_callback(gen, steps_remaining):
 
     if current_conversion >= target_conversion or current_wsol <= target_wsol:
         print(
-            "  Target conversion {:.1f} or soluble fraction {:.1f} reached at step {}.".format(
-                target_conversion, target_wsol, step
+            "  Stopping at step {}: conversion = {:.3f}, soluble fraction = {:.3f}.".format(
+                step, current_conversion, current_wsol
             )
         )
         return BackTrackStatus.STOP

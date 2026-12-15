@@ -242,14 +242,14 @@ lin_z_equiv = values[lin_idx] * (n_beads_mc + 1) / r_rms_mc
 # %%
 # Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 # -----------------------------------------------------------
-# At :math:`z \le 2.0`, the neighbour-list cutoff accelerates linking by
-# :math:`7\text{–}44\times`, but introduces severe structural bias:
+# At :math:`z \le 2.0`, the bucketed neighbour-list cutoff accelerates linking by
+# :math:`50.7\text{–}52.9\times`, but introduces severe structural bias:
 # primary and secondary loop fractions jump sharply, and both phantom
 # (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 # drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties
 # are statistically indistinguishable from ``disable_max_distance()`` while still
-# providing a :math:`\sim 2.3\times` speedup (which scales even further with
-# system size :math:`N_{\text{strands}}`).
+# providing a :math:`44.7\text{–}50.6\times` speedup (or :math:`\sim 45\text{–}53\times`
+# across all tested cutoffs, scaling further with system size :math:`N_{\text{strands}}`).
 
 fig, axes = plt.subplots(2, 2, figsize=(12.2, 9.2))
 ax_t, ax_loop, ax_g, ax_pareto = axes.ravel()

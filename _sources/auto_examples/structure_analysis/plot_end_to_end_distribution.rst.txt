@@ -25,7 +25,7 @@ This example demonstrates how to analyze the end-to-end distribution of polymer 
 using pylimer-tools. It reads a structure file, computes the end-to-end distances,
 and plots the distribution of these distances.
 
-.. GENERATED FROM PYTHON SOURCE LINES 10-70
+.. GENERATED FROM PYTHON SOURCE LINES 10-64
 
 
 
@@ -41,31 +41,24 @@ and plots the distribution of these distances.
 .. code-block:: Python
 
 
-    import os
     from pathlib import Path
+    import sys
 
     import matplotlib.pyplot as plt
 
-    from pylimer_tools.io.read_lammps_output_file import read_data_file
-    from pylimer_tools_cpp import Universe
+    if "__file__" in globals():
+        _examples_dir = str(Path(__file__).resolve().parents[1])
+        if _examples_dir not in sys.path:
+            sys.path.insert(0, _examples_dir)
+    from _example_cache import find_fixtures_dir  # noqa: E402
+    from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+    from pylimer_tools_cpp import Universe  # noqa: E402
 
     # Replace with your crosslinker type
     crosslinker_type = 2
 
-
     # Load your network (replace path accordingly)
-    def _find_fixtures_dir() -> Path:
-        for cur in (
-            [Path(__file__).resolve().parent] if "__file__" in globals() else []
-        ) + [Path.cwd()]:
-            for p in [cur] + list(cur.parents):
-                candidate = p / "tests" / "pylimer_tools" / "fixtures"
-                if candidate.is_dir():
-                    return candidate
-        return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-    _fixtures_dir = _find_fixtures_dir()
+    _fixtures_dir = find_fixtures_dir()
     universe = read_data_file(
         str(_fixtures_dir / "structure/network_100_a_46.structure.out")
     )
@@ -99,12 +92,13 @@ and plots the distribution of these distances.
     )
     plt.xlabel("End-to-End Distance")
     plt.ylabel("Frequency")
+    plt.legend()
     plt.show()
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.114 seconds)
+   **Total running time of the script:** (0 minutes 0.138 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_end_to_end_distribution.py:

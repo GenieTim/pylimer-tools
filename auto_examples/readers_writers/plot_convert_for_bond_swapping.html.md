@@ -4,10 +4,6 @@
 <!-- "auto_examples/readers_writers/plot_convert_for_bond_swapping.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-readers-writers-plot-convert-for-bond-swapping-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py"></a>
 
 # Convert for Bond Swapping
@@ -16,64 +12,51 @@ LAMMPS bond swapping can significantly speed up equilibration for polymer networ
 However, to preserve the strand lengths, you need to ensure that the molecule indices are set correctly.
 Here’s how you could re-set the molecule indices for bond swapping with constant chain lengths.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 10-52 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 10-41 -->
 ```Python
-import os
 from pathlib import Path
+import sys
+import tempfile
 
-from pylimer_tools_cpp import AtomStyle, DataFileWriter, UniverseSequence
+import matplotlib.pyplot as plt
 
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools_cpp import AtomStyle, DataFileWriter, UniverseSequence  # noqa: E402
 
 # Load original system
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
-input_file = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
+input_path = find_fixtures_dir() / "structure" / "melt_83_a_100.structure.out"
 sequence = UniverseSequence()
 sequence.set_data_file_atom_style([AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD])
-sequence.initialize_from_data_sequence([input_file])
+sequence.initialize_from_data_sequence([str(input_path)])
 universe = sequence.at_index(0)
 
-# Configure for optimal chain length distribution
-output_file = os.path.join(
-    os.getcwd(), "generated_structures", "for_swap_" + os.path.basename(input_file)
-)
-
-writer = DataFileWriter(universe)
-writer.config_include_angles(True)
-writer.config_crosslinker_type(2)  # Needed for decomposition to chains
-writer.config_molecule_idx_for_swap(True)  # Key setting
-
-writer.write_to_file(output_file)
-print(f"Optimized system capable of bond swapping written to: {output_file}")
+# Configure for optimal chain length distribution and write to a temporary file
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_file = Path(tmpdir) / f"for_swap_{input_path.name}"
+    writer = DataFileWriter(universe)
+    writer.config_include_angles(True)
+    writer.config_crosslinker_type(2)  # Needed for decomposition to chains
+    writer.config_molecule_idx_for_swap(True)  # Key setting
+    writer.write_to_file(str(output_file))
+    print(f"Optimized system capable of bond swapping written to: {output_file.name}")
 ```
 
 ```none
-Optimized system capable of bond swapping written to: /home/runner/work/pylimer-tools/pylimer-tools/examples/readers_writers/generated_structures/for_swap_melt_83_a_100.structure.out
+Optimized system capable of bond swapping written to: for_swap_melt_83_a_100.structure.out
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 53-56 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 42-45 -->
 
 ## Chain Length Distribution Verification
 
 We verify the molecule size distribution across the prepared melt system:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 56-73 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 45-60 -->
 ```Python
-import matplotlib.pyplot as plt
-
 chain_lengths = [m.get_nr_of_atoms() for m in universe.get_molecules(2)]
 
 plt.figure(figsize=(6, 4))
@@ -89,19 +72,14 @@ plt.tight_layout()
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 74-76 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 61-63 -->
 
 To convert it back to the molecule index relating to their current connectivity,
 simply repeat the process with `config_molecule_idx_for_swap(False)`
 
-**Total running time of the script:** (0 minutes 0.125 seconds)
+**Total running time of the script:** (0 minutes 0.126 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-for-bond-swapping-py"></a>
-
-[`Download Jupyter notebook: plot_convert_for_bond_swapping.ipynb`](_downloads/2e728147fc88d45b5ad914954901a029/plot_convert_for_bond_swapping.ipynb)
-
-[`Download Python source code: plot_convert_for_bond_swapping.py`](_downloads/953551f7c6d4f4b2c609a6c736192bf7/plot_convert_for_bond_swapping.py)
-
-[`Download zipped: plot_convert_for_bond_swapping.zip`](_downloads/5b38566522fb42b8edf867d14577716d/plot_convert_for_bond_swapping.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

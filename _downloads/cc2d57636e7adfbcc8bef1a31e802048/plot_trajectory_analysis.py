@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 """
 Trajectory Analysis
 ===================
@@ -6,33 +7,25 @@ This example demonstrates how to analyze a polymer trajectory using pylimer-tool
 including mean square displacement (MSD) and radius of gyration calculation.
 """
 
-import os
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pylimer_tools_cpp import UniverseSequence
-
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools_cpp import UniverseSequence  # noqa: E402
 
 # Load a LAMMPS dump trajectory file (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
-file_path = str(_fixtures_dir)
+fixtures_dir = find_fixtures_dir()
 sequence = UniverseSequence()
 sequence.initialize_from_dump_file(
-    initial_data_file=os.path.join(file_path, "big_dump_file_data.out"),
-    dump_file=os.path.join(file_path, "big_dump_file.lammpstrj"),
+    initial_data_file=str(fixtures_dir / "big_dump_file_data.out"),
+    dump_file=str(fixtures_dir / "big_dump_file.lammpstrj"),
 )
 
 # Compute the mean square displacement for all atoms
@@ -43,7 +36,7 @@ msd = sequence.compute_msd_for_atoms(
 
 # %%
 # You can also compute other properties like radius of gyration, end-to-end distance, etc.
-# by using the "lazy" iterator over the sequence
+# by using the "lazy" iterator over the sequence.
 # This allows you to process large trajectories without loading everything
 # into memory at once.
 
@@ -84,19 +77,22 @@ plt.tight_layout()
 plt.show()
 
 # Plot 2: Radius of Gyration
+t0 = timesteps[0]
+shifted_time = np.asarray(timesteps, dtype=float) - float(t0)
+
 fig, ax = plt.subplots(figsize=(7, 4.5))
-ax.plot(timesteps, rgs, label="Radius of Gyration", color="orange")
+ax.plot(shifted_time, rgs, label="Radius of Gyration", color="orange", alpha=0.8)
 ax.axhline(np.mean(rgs), color="black", linestyle="--", label="Mean")
 ax.plot(
-    timesteps,
-    [np.mean(rgs[: i + 1]) for i in range(len(rgs))],
+    shifted_time,
+    np.cumsum(rgs) / np.arange(1, len(rgs) + 1),
     label="Cumulative Mean",
     color="red",
 )
-ax.set_xlabel("Timestep")
+ax.set_xlabel(rf"Shifted Timestep $t - t_0$ ($t_0 = {t0:,}$)")
 ax.set_ylabel("Radius of Gyration")
 ax.set_title("Radius of Gyration Over Time")
-ax.set(xscale="log", yscale="log")
+ax.grid(True, linestyle=":", alpha=0.5)
 ax.legend()
 plt.tight_layout()
 plt.show()
@@ -112,19 +108,20 @@ plt.show()
 #
 #    import tidynamics
 #
-#    # using sorted atom ids to make sure the order is consistent
-#    # across all timesteps, which is important for MSD calculation
-#    sorted_atom_ids = sorted([a.get_id() for a in sequence[0].get_atoms()])
-#    msd_result = tidynamics.msd(
-#          np.array(
-#              [
-#                  [
-#                      coord
-#                      for id in sorted_atom_ids
-#                      for coord in u.get_atom_by_vertex_id(id).get_coordinates()
-#                  ]
-#                  for u in sequence
-#              ]
-#        )
-#     )
+#    # Use sorted atom IDs so ordering is consistent across all timesteps,
+#    # and unwrap coordinates using the box of each frame.
+#    sorted_atom_ids = sorted(a.get_id() for a in sequence[0].get_atoms())
+#    positions = np.array(
+#        [
+#            [
+#                u.get_atom(aid).get_unwrapped_coordinates(u.get_box())
+#                for aid in sorted_atom_ids
+#            ]
+#            for u in sequence
+#        ]
+#    )  # shape: (n_frames, n_atoms, 3)
+#    msd_result = np.mean(
+#        [tidynamics.msd(positions[:, i, :]) for i in range(len(sorted_atom_ids))],
+#        axis=0,
+#    )
 #

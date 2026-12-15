@@ -78,7 +78,7 @@ box_l = ((n_demo_strands * 25 + n_demo_strands // 2) / rho_beads) ** (1.0 / 3.0)
 gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
 gen.set_seed(17)
 gen.set_bead_distance(l_kuhn)
-gen.set_mean_squared_bead_distance(r02)
+gen.set_mean_squared_bead_distance(r02, update_mean=False)
 gen.config_nr_of_mc_steps(0)
 gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
 gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
@@ -262,7 +262,7 @@ ax3.errorbar(
     fmt="o-",
     color="#e7298a",
     capsize=3,
-    label=r"$G_{\mathrm{app}} = \sigma_{xy}/\gamma$ (`SlipMode.FIXED`)",
+    label=r"$G_{\mathrm{app}} = \sigma_{xy}/\gamma$ (SlipMode.FIXED)",
 )
 ax3.errorbar(
     ent_gammas,
@@ -271,7 +271,7 @@ ax3.errorbar(
     fmt="s-",
     color="#66a61e",
     capsize=3,
-    label=r"$G_{\mathrm{app}} = \sigma_{xy}/\gamma$ (`SlipMode.SLIDING`)",
+    label=r"$G_{\mathrm{app}} = \sigma_{xy}/\gamma$ (SlipMode.SLIDING)",
 )
 ax3.axhline(
     float(data["g_ent_fixed_mean"]),
@@ -299,7 +299,6 @@ ax3_r.errorbar(
 )
 ax3_r.axhline(1.0, color="#386cb0", linestyle=":", alpha=0.5)
 ax3_r.set_ylabel(r"Lodge–Meissner ratio $N_1 / (\gamma \sigma_{xy})$", color="#386cb0")
-ax3_r.set_ylim(0.85, 1.15)
 ax3.set_xlabel(r"Simple shear strain $\gamma$")
 ax3.set_ylabel("Apparent shear modulus [MPa]")
 ax3.set_title("Entangled Network Shear: Fixed vs. Sliding Slip-Links")

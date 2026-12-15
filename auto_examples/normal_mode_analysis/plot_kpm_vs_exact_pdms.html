@@ -3,14 +3,14 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta property="og:title" content="KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks" />
+<meta property="og:title" content="KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html" />
 <meta property="og:site_name" content="pylimer-tools" />
 <meta property="og:description" content="Normal Mode Analysis (NMA) in NormalModeAnalyzer predicts the linear viscoelastic storage modulus G&#x27;(\omega) and loss modulus G&#x27;&#x27;(\omega) of entangled polymer networks from their bea..." />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
-<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_normal_mode_analysis_plot_kpm_vs_exact_pdms_5f5aeab9.png" />
+<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_normal_mode_analysis_plot_kpm_vs_exact_pdms_bcac27ca.png" />
 <meta property="og:image:alt" content="Normal Mode Analysis (NMA) in NormalModeAnalyzer predicts the linear viscoelastic storage modulus G&#x27;(\omega) and loss modulus G&#x27;&#x27;(\omega) of entangled polymer networks from their bea..." />
 <meta name="description" content="Normal Mode Analysis (NMA) in NormalModeAnalyzer predicts the linear viscoelastic storage modulus G&#x27;(\omega) and loss modulus G&#x27;&#x27;(\omega) of entangled polymer networks from their bea..." />
 <meta name="twitter:card" content="summary_large_image" />
@@ -25,7 +25,7 @@
 <link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig" href="plot_kpm_limitations_and_hybrid.html"><link rel="prev" title="Normal Mode Analysis (NMA)" href="plot_normal_mode_analysis.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks - pylimer-tools</title>
+        <title>KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/graphviz.css?v=4ae1632d" />
@@ -245,31 +245,29 @@
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_entanglement_sampling_comparison.html">Entanglement Sampling Methods</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_representative_volume_pdms.html">Representative Volume Study for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_fb_deformation_exp.html">Deformation Experiment</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_balance.html">Force Balance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_relaxation.html">MEHP Force Relaxation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_balance_2.html">Force Balance 2</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_balance.html">Force Balance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_general_deformation_modes.html">General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_mmt_vs_mehp_gelation_and_loops.html">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_finite_extensibility_deformation.html">Finite Extensibility &amp; Large-Strain Stiffening</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_multichemistry_and_coarse_graining.html">Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_finite_extensibility_deformation.html">Finite Extensibility &amp; Large-Strain Stiffening</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../network_generator/index.html">Network Generation</a><input aria-label="Toggle navigation of Network Generation" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_save_network.html">Save Generated Network</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_polydisperse_system.html">Polydisperse Network</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_simple_crosslinked_network.html">Simple Crosslinked Network</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_add_angles.html">Adding Topology Information</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_multi_component_system.html">Multi-Component System</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">Normal Mode Analysis</a><input aria-label="Toggle navigation of Normal Mode Analysis" checked="" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
-<li class="toctree-l3 current current-page"><a class="current reference internal" href="#">KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
+<li class="toctree-l3 current current-page"><a class="current reference internal" href="#">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
 </ul>
 </li>
@@ -280,8 +278,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_unit_conversion.html">Unit Conversion</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_unit_conversion.html">Unit Conversion</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
@@ -296,8 +294,8 @@
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../structure_analysis/index.html">Structure Analysis</a><input aria-label="Toggle navigation of Structure Analysis" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_decompose_structure.html">Decompose/Split Structure</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_end_to_end_distribution.html">End-to-End Distribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
@@ -461,20 +459,31 @@
 <p><a class="reference internal" href="#sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"><span class="std std-ref">Go to the end</span></a>
 to download the full example code.</p>
 </div>
-<section class="sphx-glr-example-title" id="kpm-vs-full-eigenvalue-normal-mode-analysis-for-pdms-networks">
-<span id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></span><h1>KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks<a class="headerlink" href="#kpm-vs-full-eigenvalue-normal-mode-analysis-for-pdms-networks" title="Link to this heading">¶</a></h1>
+<section class="sphx-glr-example-title" id="kpm-slq-hybrid-vs-full-eigenvalue-normal-mode-analysis-for-pdms-networks">
+<span id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></span><h1>KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks<a class="headerlink" href="#kpm-slq-hybrid-vs-full-eigenvalue-normal-mode-analysis-for-pdms-networks" title="Link to this heading">¶</a></h1>
 <p>Normal Mode Analysis (NMA) in <a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-class docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a>
 predicts the linear viscoelastic storage modulus <span class="math notranslate nohighlight">\(G'(\omega)\)</span> and loss
 modulus <span class="math notranslate nohighlight">\(G''(\omega)\)</span> of entangled polymer networks from their bead-spring
 connectivity graph (<span class="bibtex-citation" id="id1">Gusev and Bernhard [<a class="reference internal" href="../../acknowledgements.html#id7" title="Andrei A. Gusev and Tim Bernhard. Molecular Model for Linear Viscoelastic Properties of Entangled Polymer Networks. Macromolecules, 57(21):10152–10163, November 2024. doi:10.1021/acs.macromol.4c01429.">GB24</a>]</span>). Computing the full
 eigenvalue spectrum scales as <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}}^3)\)</span>, which
 quickly becomes prohibitive for realistic representative volume elements (RVEs).
-The <strong>Kernel Polynomial Method (KPM)</strong> approximates the spectral density using
-Chebyshev moments and stochastic trace estimation in <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}})\)</span>
-time.</p>
-<p>Here we compare KPM (with <span class="math notranslate nohighlight">\(M = 1024\)</span> Chebyshev moments and <span class="math notranslate nohighlight">\(20\)</span>
-Rademacher random vectors) against full eigenvalue decomposition for realistic
-Gaussian bead-spring models of polydimethylsiloxane (PDMS,
+<code class="docutils literal notranslate"><span class="pre">pylimer-tools</span></code> provides three fast approximate spectral solvers:</p>
+<ul class="simple">
+<li><p><strong>Kernel Polynomial Method (KPM)</strong> (<a class="reference internal" href="../../api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a>):
+approximates the spectral density using Chebyshev moments and stochastic
+trace estimation in <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}})\)</span> time.</p></li>
+<li><p><strong>Stochastic Lanczos Quadrature (SLQ)</strong> (<a class="reference internal" href="../../api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>):
+uses batched Lanczos tridiagonalization with stochastic trace estimation,
+also scaling linearly as <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}})\)</span>.</p></li>
+<li><p><strong>Hybrid Exact + Deflated SLQ</strong> (<a class="reference internal" href="../../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a>):
+computes the softest low-frequency eigenmodes explicitly and approximates the
+remaining high-frequency tail via deflated SLQ.</p></li>
+</ul>
+<p>Here we compare KPM (<span class="math notranslate nohighlight">\(M = 1024\)</span> Chebyshev moments, <span class="math notranslate nohighlight">\(20\)</span> random
+vectors), SLQ (<span class="math notranslate nohighlight">\(200\)</span> Lanczos steps, <span class="math notranslate nohighlight">\(20\)</span> random vectors), and
+Hybrid (<span class="math notranslate nohighlight">\(100\)</span> exact low modes + <span class="math notranslate nohighlight">\(200\)</span>-step SLQ tail) against full
+eigenvalue decomposition for realistic Gaussian bead-spring models of
+polydimethylsiloxane (PDMS,
 <span class="math notranslate nohighlight">\(\rho_{\text{bead}} \approx 2.23\,\text{nm}^{-3}\)</span>,
 <span class="math notranslate nohighlight">\(\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}\)</span>,
 <span class="math notranslate nohighlight">\(\langle b^2 \rangle \approx 1.11\,\text{nm}^2\)</span>) generated via
@@ -525,7 +534,7 @@ We examine:</p>
 with <code class="docutils literal notranslate"><span class="pre">ParameterType.GAUSSIAN</span></code>, we generate a <span class="math notranslate nohighlight">\(L = 12\,\text{nm}\)</span> PDMS
 network, sample entanglements on demand, add the entanglement springs as bonds
 in the generated <a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-class docutils literal notranslate"><span class="pre">Universe</span></code></a>, and compare exact vs.
-KPM moduli.</p>
+KPM, SLQ, and Hybrid moduli.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters" title="pylimer_tools.io.bead_spring_parameter_provider.Parameters"><span class="n">params</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-function reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.get_parameters_for_polymer" title="pylimer_tools.io.bead_spring_parameter_provider.get_parameters_for_polymer"><span class="n">get_parameters_for_polymer</span></a><span class="p">(</span><span class="s2">&quot;</span><span class="s2">PDMS</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">parameter_type</span><span class="o">=</span><a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.ParameterType" title="pylimer_tools.io.bead_spring_parameter_provider.ParameterType"><span class="n">ParameterType</span><span class="o">.</span><span class="n">GAUSSIAN</span></a><span class="p">)</span><span class="w">
 </span><span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters" title="pylimer_tools.io.bead_spring_parameter_provider.Parameters"><span class="n">params</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-class reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters" title="pylimer_tools.io.bead_spring_parameter_provider.Parameters"><span class="n">Parameters</span></a><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-pint sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity" title="pint.Quantity"><span class="n">dist_unit</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pylimer_tools-io-bead_spring_parameter_provider sphx-glr-backref-type-py-method reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters.get" title="pylimer_tools.io.bead_spring_parameter_provider.Parameters.get"><span class="n">params</span><span class="o">.</span><span class="n">get</span></a><span class="p">(</span><span class="s2">&quot;</span><span class="s2">distance_units</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
@@ -585,8 +594,10 @@ KPM moduli.</p>
 </span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Demo PDMS box (L=</span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">box_l</span></a><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> nm, N_atoms=</span><span class="si">{</span><a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-method reference internal" href="../../api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.get_nr_of_atoms" title="pylimer_tools_cpp.Universe.get_nr_of_atoms"><span class="n">universe</span><span class="o">.</span><span class="n">get_nr_of_atoms</span></a><span class="p">(</span><span class="p">)</span><span class="si">}</span><span class="s2">, </span><span class="s2">&quot;</span><span class="w">
 </span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="s2">N_ent=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">pairs</span></a><span class="p">)</span><span class="si">}</span><span class="s2">):</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_gp_hdr</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Mean Rel. Err. G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_gp_hdr</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Max Rel. Err. G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="w">
-</span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">'</span><span class="s1">Method</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Time [s]</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Speedup</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Mean Rel. Err. G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;21</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Max Rel. Err. G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">&quot;</span><span class="w">
+</span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">'</span><span class="s1">Method</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Time [s]</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Speedup</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_gp_hdr</span></a><span class="si">:</span><span class="s2">&gt;21</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_gp_hdr</span></a><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">-</span><span class="s2">&quot;</span> <span class="o">*</span> <span class="mi">77</span><span class="p">)</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">'</span><span class="s1">Exact</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">t_exact_demo</span></a><span class="si">:</span><span class="s2">8.3f</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">1.0x</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">0.00</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;21</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">0.00</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
@@ -614,10 +625,10 @@ KPM moduli.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    9.173 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.066 |   138.8x |                  2.09 |                 7.23
-SLQ      |    0.068 |   135.2x |                  0.98 |                 8.25
-Hybrid   |    0.178 |    51.6x |                  0.12 |                 0.53
+Exact    |    9.305 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.066 |   141.7x |                  2.09 |                 7.23
+SLQ      |    0.070 |   132.8x |                  0.98 |                 8.25
+Hybrid   |    0.173 |    53.6x |                  0.12 |                 0.53
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 </pre></div>
 </div>
@@ -668,20 +679,28 @@ strand conversion and modulus closer to the stoichiometric reference
 <p>Evaluating the reference PDMS network (<span class="math notranslate nohighlight">\(N = 100\)</span>, <span class="math notranslate nohighlight">\(p = 0.95\)</span>,
 <span class="math notranslate nohighlight">\(r = 1.0\)</span>) across cubic box sizes <span class="math notranslate nohighlight">\(L \in [10, 36]\,\text{nm}\)</span>
 (from <span class="math notranslate nohighlight">\(\sim 2.2\times 10^3\)</span> up to <span class="math notranslate nohighlight">\(\sim 1.04\times 10^5\)</span> beads,
-<span class="math notranslate nohighlight">\(n_{\text{samples}} = 12\)</span> realizations per box size) illustrates why KPM
-is essential for realistic RVE sizes. Full eigenvalue decomposition scales as
-<span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}}^3)\)</span>, becoming hundreds to thousands of
-times slower than KPM by <span class="math notranslate nohighlight">\(L = 20\,\text{nm}\)</span> (<span class="math notranslate nohighlight">\(\sim 17{,}800\)</span>
-beads), whereas KPM scales linearly as <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}})\)</span>
-and evaluates <span class="math notranslate nohighlight">\(L = 36\,\text{nm}\)</span> (<span class="math notranslate nohighlight">\(\sim 1.04\times 10^5\)</span> beads)
-in <span class="math notranslate nohighlight">\(\sim 9.8\,\text{s}\)</span>. Larger boxes also suppress finite-size scatter,
-reducing the number of realizations <span class="math notranslate nohighlight">\(n_{\text{samples}}\)</span> required for a
-target 95% confidence interval.</p>
-<div class="highlight-Python notranslate"><div class="highlight"><pre><span class="nb">print</span><span class="p">(</span><span class="w">
+<span class="math notranslate nohighlight">\(n_{\text{samples}} = 12\)</span> realizations per box size) illustrates why
+matrix-free spectral methods are essential for realistic RVE sizes. Full
+eigenvalue decomposition scales as <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}}^3)\)</span>,
+becoming hundreds to thousands of times slower than KPM and SLQ by
+<span class="math notranslate nohighlight">\(L = 20\,\text{nm}\)</span> (<span class="math notranslate nohighlight">\(\sim 17{,}800\)</span> beads), whereas both KPM
+and SLQ scale linearly as <span class="math notranslate nohighlight">\(\mathcal{O}(N_{\text{atoms}})\)</span> and evaluate
+<span class="math notranslate nohighlight">\(L = 36\,\text{nm}\)</span> (<span class="math notranslate nohighlight">\(\sim 1.04\times 10^5\)</span> beads) in under a
+second (<span class="math notranslate nohighlight">\(\sim 0.34\,\text{s}\)</span> for KPM, <span class="math notranslate nohighlight">\(\sim 0.36\,\text{s}\)</span> for
+SLQ). Hybrid trades higher setup cost (deflating <span class="math notranslate nohighlight">\(100\)</span> exact low modes)
+for superior low-frequency accuracy when extreme soft modes are present.
+Larger boxes also suppress finite-size scatter, reducing the number of
+realizations <span class="math notranslate nohighlight">\(n_{\text{samples}}\)</span> required for a target 95% confidence
+interval.</p>
+<div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_err_gp_col</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Mean Err G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_err_gp_col</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Max Err G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_err_gpp_col</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Mean Err G</span><span class="s2">'</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_err_gpp_col</span></a> <span class="o">=</span> <span class="s2">&quot;</span><span class="s2">Max Err G</span><span class="s2">'</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="w">
+</span><span class="nb">print</span><span class="p">(</span><span class="w">
 </span>    <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [</span><span class="s2">%</span><span class="s2">]):</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="w">
-</span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">'</span><span class="s1">Method</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Study</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;13</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Mean Err G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;15</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Max Err G</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;14</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Mean Err G</span><span class="s2">'</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;16</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s2">&quot;</span><span class="s2">Max Err G</span><span class="s2">'</span><span class="s2">'</span><span class="s2"> [</span><span class="s2">%</span><span class="s2">]</span><span class="s2">&quot;</span><span class="si">:</span><span class="s2">&gt;15</span><span class="si">}</span><span class="s2">&quot;</span><span class="w">
+</span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">'</span><span class="s1">Method</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="s1">'</span><span class="s1">Study</span><span class="s1">'</span><span class="si">:</span><span class="s2">&lt;13</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_err_gp_col</span></a><span class="si">:</span><span class="s2">&gt;15</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_err_gp_col</span></a><span class="si">:</span><span class="s2">&gt;14</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">mean_err_gpp_col</span></a><span class="si">:</span><span class="s2">&gt;16</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">max_err_gpp_col</span></a><span class="si">:</span><span class="s2">&gt;15</span><span class="si">}</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">-</span><span class="s2">&quot;</span> <span class="o">*</span> <span class="mi">94</span><span class="p">)</span><span class="w">
 </span><span class="k">for</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">method_key</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="str"><span class="n">method_label</span></a> <span class="ow">in</span> <span class="p">(</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">kpm</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;</span><span class="s2">KPM</span><span class="s2">&quot;</span><span class="p">)</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;</span><span class="s2">slq</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;</span><span class="s2">SLQ</span><span class="s2">&quot;</span><span class="p">)</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;</span><span class="s2">hybrid</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;</span><span class="s2">Hybrid</span><span class="s2">&quot;</span><span class="p">)</span><span class="p">)</span><span class="p">:</span><span class="w">
@@ -764,7 +783,7 @@ hardware reported below.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 13.018 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 13.199 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/348b5a96015b90da5d34f3a76377a721/plot_kpm_vs_exact_pdms.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_kpm_vs_exact_pdms.ipynb</span></code></a></p>
@@ -835,7 +854,7 @@ hardware reported below.</p>
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a><ul>
+<li><a class="reference internal" href="#">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a><ul>
 <li><a class="reference internal" href="#single-pdms-realization-with-on-demand-entanglement-sampling">Single PDMS Realization with On-Demand Entanglement Sampling</a></li>
 <li><a class="reference internal" href="#effect-of-chain-length-n">Effect of Chain Length (<span class="math notranslate nohighlight">\(N\)</span>)</a></li>
 <li><a class="reference internal" href="#effect-of-cross-link-conversion-p">Effect of Cross-link Conversion (<span class="math notranslate nohighlight">\(p\)</span>)</a></li>

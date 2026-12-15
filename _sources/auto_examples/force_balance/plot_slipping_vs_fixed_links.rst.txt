@@ -32,7 +32,7 @@ and increases solver iterations 2–3x. Consequently, :class:`~pylimer_tools_cpp
 (and :class:`~pylimer_tools_cpp.NonlinearOptimizationSolver`) require :attr:`~pylimer_tools_cpp.SlipMode.FIXED`
 by design.
 
-.. GENERATED FROM PYTHON SOURCE LINES 16-35
+.. GENERATED FROM PYTHON SOURCE LINES 16-39
 
 .. code-block:: Python
 
@@ -47,7 +47,11 @@ by design.
             if _p not in sys.path:
                 sys.path.insert(0, _p)
 
-    from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+    from _example_cache import (  # noqa: E402
+        format_benchmark_footnote,
+        get_example_cache_path,
+        load_or_compute_cache,
+    )
     from _plotting import (  # noqa: E402
         plot_slipping_vs_fixed_iterations,
         plot_slipping_vs_fixed_modulus,
@@ -62,7 +66,7 @@ by design.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 36-41
+.. GENERATED FROM PYTHON SOURCE LINES 40-45
 
 Toggling Dynamic Slipping in ``MEHPSimulator``
 ----------------------------------------------
@@ -70,7 +74,7 @@ On a generated network, ``SlipMode.FIXED`` freezes the sampled contour fractions
 whereas ``SlipMode.SLIDING`` updates them iteratively during force
 relaxation via :class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 41-80
+.. GENERATED FROM PYTHON SOURCE LINES 45-84
 
 .. code-block:: Python
 
@@ -127,7 +131,7 @@ relaxation via :class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 81-86
+.. GENERATED FROM PYTHON SOURCE LINES 85-90
 
 Modulus Reduction & Convergence Cost
 ------------------------------------
@@ -135,13 +139,14 @@ Multi-seed ensemble results (95% confidence intervals) confirm that dynamic slip
 the predicted shear modulus by ~30–40% at high entanglement densities while requiring 2–3x more
 relaxation iterations.
 
-.. GENERATED FROM PYTHON SOURCE LINES 86-89
+.. GENERATED FROM PYTHON SOURCE LINES 90-94
 
 .. code-block:: Python
 
 
     plot_slipping_vs_fixed_modulus(data)
     plot_slipping_vs_fixed_iterations(data)
+    print(format_benchmark_footnote(data))
 
 
 
@@ -163,13 +168,19 @@ relaxation iterations.
          :class: sphx-glr-multi-img
 
 
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+
 
 
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.424 seconds)
+   **Total running time of the script:** (0 minutes 0.436 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_slipping_vs_fixed_links.py:

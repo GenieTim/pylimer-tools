@@ -35,7 +35,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import (  # noqa: E402
     plot_rve_chain_length_study,
     plot_rve_conversion_study,
@@ -77,7 +81,7 @@ gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
 gen.set_seed(42)
 gen.config_nr_of_mc_steps(0)
 gen.set_bead_distance(b)
-gen.set_mean_squared_bead_distance(b2)
+gen.set_mean_squared_bead_distance(b2, update_mean=False)
 gen.add_strands(n_strands, [strand_len] * n_strands)
 gen.add_crosslinkers(n_xlinks, 4)
 gen.link_strands_to_conversion(p_demo)
@@ -126,7 +130,7 @@ plot_rve_chain_length_study(data)
 # :math:`p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577` from above. Near
 # :math:`p = 0.75`, the active weight fraction drops sharply and spatial
 # connectivity fluctuations grow, inflating both the finite-size bias in small
-# boxes and the sample-to-sample CV by roughly an order of magnitude compared
+# boxes and the sample-to-sample CV by a factor of ~2.3–5.6x compared
 # to well-cross-linked networks (:math:`p \ge 0.925`).
 
 plot_rve_conversion_study(data)
@@ -158,3 +162,4 @@ plot_rve_stoichiometry_study(data)
 # uncertainty below 1–2%.
 
 plot_rve_sample_count_study(data)
+print(format_benchmark_footnote(data))

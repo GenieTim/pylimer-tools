@@ -35,16 +35,5 @@ See:
   fluctuation-resistance duality connecting [`RouseBrownianSimulator`](../../api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator)
   and [`ResistanceDistanceAnalysis`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.md#pylimer_tools_cpp.ResistanceDistanceAnalysis).
 
-<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
-<!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example bridges RouseBrownianSimulator and ResistanceDistanceAnalysis, illustrating how topological effective resistances govern the equilibrium conformational fluctuations of Gaussian polymer architectures and crosslinked networks.">![](auto_examples/rouse_simulations/images/thumb/sphx_glr_plot_rouse_topologies_and_resistance_thumb.png)
-
-[Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](plot_rouse_topologies_and_resistance.md)
-
-  <div class="sphx-glr-thumbnail-title">Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use RouseBrownianSimulator to simulate overdamped polymer chain dynamics with an implicit backward-Euler integrator:">![](auto_examples/rouse_simulations/images/thumb/sphx_glr_plot_rouse_brownian_simulation_thumb.png)
-
-[Rouse & Brownian Dynamics Simulation](plot_rouse_brownian_simulation.md)
-
-  <div class="sphx-glr-thumbnail-title">Rouse & Brownian Dynamics Simulation</div>
-</div>
-<!-- thumbnail-parent-div-close --></div>
+<!-- thumbnail-parent-div-open -->
+<!-- thumbnail-parent-div-close -->

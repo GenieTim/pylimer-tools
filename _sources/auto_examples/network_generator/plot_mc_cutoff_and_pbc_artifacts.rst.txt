@@ -311,14 +311,14 @@ cache (pass ``--recompute`` to regenerate).
 
 Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 -----------------------------------------------------------
-At :math:`z \le 2.0`, the neighbour-list cutoff accelerates linking by
-:math:`7\text{–}44\times`, but introduces severe structural bias:
+At :math:`z \le 2.0`, the bucketed neighbour-list cutoff accelerates linking by
+:math:`50.7\text{–}52.9\times`, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties
 are statistically indistinguishable from ``disable_max_distance()`` while still
-providing a :math:`\sim 2.3\times` speedup (which scales even further with
-system size :math:`N_{\text{strands}}`).
+providing a :math:`44.7\text{–}50.6\times` speedup (or :math:`\sim 45\text{–}53\times`
+across all tested cutoffs, scaling further with system size :math:`N_{\text{strands}}`).
 
 .. GENERATED FROM PYTHON SOURCE LINES 253-474
 
@@ -1094,7 +1094,7 @@ provenance of the cached timing measurements.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.232 seconds)
+   **Total running time of the script:** (0 minutes 2.352 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py:

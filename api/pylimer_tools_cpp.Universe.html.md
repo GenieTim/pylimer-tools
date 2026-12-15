@@ -42,6 +42,7 @@ Overloaded function.
 | [`compute_dzs`](#pylimer_tools_cpp.Universe.compute_dzs)(self, atom_ids_to, atom_ids_from)     | Compute the dz distance for certain bonds (length in z direction).                                                                                                                                               |
 | [`compute_end_to_end_distances`](#pylimer_tools_cpp.Universe.compute_end_to_end_distances)(self, ...[, ...])    | Compute the end-to-end distance of each strand in the network.                                                                                                                                                   |
 | [`compute_end_to_end_stats`](#pylimer_tools_cpp.Universe.compute_end_to_end_stats)(self[, ...])             | Compute summary end-to-end distance statistics (count, excluded zero-length count, mean, mean squared) for strands matching `category` from the Universe's actual coordinates.                                   |
+| [`compute_end_to_end_vectors_by_key`](#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key)(self[, ...])    | Compute the minimum-image vector between the two crosslinkers of each strand or free chain with exactly two crosslinkers (primary loops and dangling chains are skipped).                                        |
 | [`compute_mean_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance)(self, ...)       | Compute the mean of the end-to-end distances of each strand in the network.                                                                                                                                      |
 | [`compute_mean_squared_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_squared_end_to_end_distance)(...)     | Compute the mean square of the end-to-end distances of each strand (incl.                                                                                                                                        |
 | [`compute_mean_strand_length`](#pylimer_tools_cpp.Universe.compute_mean_strand_length)(self, ...)             | Compute the mean number of beads per strand.                                                                                                                                                                     |
@@ -59,6 +60,7 @@ Overloaded function.
 | [`detect_dihedral_angles`](#pylimer_tools_cpp.Universe.detect_dihedral_angles)(self)                      | Detect dihedral angles in the network based on the current bonds.                                                                                                                                                |
 | [`determine_effective_functionality_per_type`](#pylimer_tools_cpp.Universe.determine_effective_functionality_per_type)(self)  | Find the average functionality of each atom type in the network.                                                                                                                                                 |
 | [`determine_functionality_per_type`](#pylimer_tools_cpp.Universe.determine_functionality_per_type)(self)            | Find the maximum functionality of each atom type in the network.                                                                                                                                                 |
+| [`displace_atoms`](#pylimer_tools_cpp.Universe.displace_atoms)(self, displacements)               | Add a displacement to the (wrapped) coordinates of every atom.                                                                                                                                                   |
 | [`find_loop_entanglements`](#pylimer_tools_cpp.Universe.find_loop_entanglements)(self, ...[, ...])         | Detect net topological intersections between two closed loops under PBC.                                                                                                                                         |
 | [`find_loops`](#pylimer_tools_cpp.Universe.find_loops)(self, crosslinker_type[, ...])         | Decompose the Universe into loops.                                                                                                                                                                               |
 | [`find_minimal_order_loop_from`](#pylimer_tools_cpp.Universe.find_minimal_order_loop_from)(self, ...[, ...])    | Find the loops in the network starting with one connection.                                                                                                                                                      |
@@ -286,6 +288,18 @@ mean, mean squared) for strands matching `category` from the Universe’s actual
 * **Returns:**
   EndToEndStats object.
 
+#### compute_end_to_end_vectors_by_key(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+Compute the minimum-image vector between the two crosslinkers of each
+strand or free chain with exactly two crosslinkers
+(primary loops and dangling chains are skipped).
+The vectors point from the crosslinker with the lower atom ID to the other.
+
+* **Parameters:**
+  **crosslinker_type** – The type of crosslinker atoms
+* **Returns:**
+  Dictionary of molecule key (see [`get_key()`](pylimer_tools_cpp.Molecule.html.md#pylimer_tools_cpp.Molecule.get_key)) to the vector
+
 #### compute_mean_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Compute the mean of the end-to-end distances of each strand in the network.
@@ -457,6 +471,14 @@ Find the maximum functionality of each atom type in the network.
 
 * **Returns:**
   Dictionary mapping atom types to maximum functionality
+
+#### displace_atoms(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), displacements: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 3]', 'flags.f_contiguous']) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Add a displacement to the (wrapped) coordinates of every atom.
+Image flags are not updated.
+
+* **Parameters:**
+  **displacements** – Array of shape (number of atoms, 3), in the order of [`get_atoms()`](#pylimer_tools_cpp.Universe.get_atoms)
 
 #### find_loop_entanglements(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), vertex_indices_loop1: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], vertex_indices_loop2: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], edge_indices_loop1: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] = [], edge_indices_loop2: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] = []) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.LoopIntersectionInfo](pylimer_tools_cpp.LoopIntersectionInfo.html.md#pylimer_tools_cpp.LoopIntersectionInfo)]
 

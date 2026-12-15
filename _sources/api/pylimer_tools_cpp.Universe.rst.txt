@@ -25,6 +25,7 @@ Universe
       ~Universe.compute_dzs
       ~Universe.compute_end_to_end_distances
       ~Universe.compute_end_to_end_stats
+      ~Universe.compute_end_to_end_vectors_by_key
       ~Universe.compute_mean_end_to_end_distance
       ~Universe.compute_mean_squared_end_to_end_distance
       ~Universe.compute_mean_strand_length
@@ -42,6 +43,7 @@ Universe
       ~Universe.detect_dihedral_angles
       ~Universe.determine_effective_functionality_per_type
       ~Universe.determine_functionality_per_type
+      ~Universe.displace_atoms
       ~Universe.find_loop_entanglements
       ~Universe.find_loops
       ~Universe.find_minimal_order_loop_from
@@ -120,6 +122,7 @@ Universe
    .. automethod:: compute_dzs
    .. automethod:: compute_end_to_end_distances
    .. automethod:: compute_end_to_end_stats
+   .. automethod:: compute_end_to_end_vectors_by_key
    .. automethod:: compute_mean_end_to_end_distance
    .. automethod:: compute_mean_squared_end_to_end_distance
    .. automethod:: compute_mean_strand_length
@@ -137,6 +140,7 @@ Universe
    .. automethod:: detect_dihedral_angles
    .. automethod:: determine_effective_functionality_per_type
    .. automethod:: determine_functionality_per_type
+   .. automethod:: displace_atoms
    .. automethod:: find_loop_entanglements
    .. automethod:: find_loops
    .. automethod:: find_minimal_order_loop_from

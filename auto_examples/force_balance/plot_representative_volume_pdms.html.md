@@ -4,10 +4,6 @@
 <!-- "auto_examples/force_balance/plot_representative_volume_pdms.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
 # Representative Volume Study for PDMS Networks
@@ -33,7 +29,7 @@ $\sim 3\times 10^6$ beads), varying:
 3. **Stoichiometric imbalance** $r = f N_{\text{xlinks}} / (2 N_{\text{strands}})$, and
 4. **Number of independent samples** $n_{\text{samples}}$ needed for a target precision.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 27-53 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 27-57 -->
 ```Python
 from pathlib import Path
 import sys
@@ -45,7 +41,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import (  # noqa: E402
     plot_rve_chain_length_study,
     plot_rve_conversion_study,
@@ -61,7 +61,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 import pylimer_tools_cpp as pt  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 54-61 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 58-65 -->
 
 ## Single PDMS Realization with On-Demand Entanglement Sampling
 
@@ -71,7 +71,7 @@ length $L = 25\,\text{nm}$, sample entanglements on demand, and evaluate
 $G$ with [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)
 ([`MEHPLinearSolverConfig`](../../api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md#pylimer_tools_cpp.MEHPLinearSolverConfig)).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 61-106 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 65-110 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -91,7 +91,7 @@ gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
 gen.set_seed(42)
 gen.config_nr_of_mc_steps(0)
 gen.set_bead_distance(b)
-gen.set_mean_squared_bead_distance(b2)
+gen.set_mean_squared_bead_distance(b2, update_mean=False)
 gen.add_strands(n_strands, [strand_len] * n_strands)
 gen.add_crosslinkers(n_xlinks, 4)
 gen.link_strands_to_conversion(p_demo)
@@ -123,7 +123,7 @@ Demo PDMS box (L=25 nm, N_strands=346): G = 0.2420 MPa, w_active = 0.902
 Loading cached example data from representative_volume_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 107-118 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 111-122 -->
 
 ## Effect of Chain Length ($N$)
 
@@ -137,12 +137,15 @@ $G$ and exhibit large sample-to-sample variance. Normalizing by
 $L / R_0$ shows that a box size of $L \gtrsim 3\text{–}4\,R_0$
 reduces the coefficient of variation (CV) below 2–5%.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 118-121 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 122-125 -->
 ```Python
 plot_rve_chain_length_study(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 122-131 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 126-135 -->
 
 ## Effect of Cross-link Conversion ($p$)
 
@@ -151,15 +154,18 @@ $N = 100$ and $r = 1.0$ approaches the classical gelation threshold
 $p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577$ from above. Near
 $p = 0.75$, the active weight fraction drops sharply and spatial
 connectivity fluctuations grow, inflating both the finite-size bias in small
-boxes and the sample-to-sample CV by roughly an order of magnitude compared
+boxes and the sample-to-sample CV by a factor of ~2.3–5.6x compared
 to well-cross-linked networks ($p \ge 0.925$).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 131-134 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 135-138 -->
 ```Python
 plot_rve_conversion_study(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 135-145 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 139-149 -->
 
 ## Effect of Stoichiometric Imbalance ($r$)
 
@@ -172,12 +178,15 @@ scatter. By contrast, excess cross-linker ($r = 1.25$, corresponding to
 95% strand conversion) preserves a high active fraction and converges nearly as
 fast as the stoichiometric reference ($r = 1.00$).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 145-148 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 149-152 -->
 ```Python
 plot_rve_stoichiometry_study(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 149-159 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 153-163 -->
 
 ## Number of Samples vs. Representative Volume
 
@@ -190,19 +199,19 @@ cannot eliminate systematic finite-size bias. Choosing $L \ge 56\,\text{nm}$
 independent realizations keeps both finite-size bias and statistical
 uncertainty below 1–2%.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 159-161 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 163-166 -->
 ```Python
 plot_rve_sample_count_study(data)
+print(format_benchmark_footnote(data))
 ```
 
-**Total running time of the script:** (0 minutes 3.018 seconds)
+```rst
+```
+
+```none
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+```
+
+**Total running time of the script:** (0 minutes 3.041 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
-
-[`Download Jupyter notebook: plot_representative_volume_pdms.ipynb`](_downloads/19b1c52a72f90b0fbeb10cf6933b96e3/plot_representative_volume_pdms.ipynb)
-
-[`Download Python source code: plot_representative_volume_pdms.py`](_downloads/14f27f98927f4ca063b4ff55cb3aaedb/plot_representative_volume_pdms.py)
-
-[`Download zipped: plot_representative_volume_pdms.zip`](_downloads/fffcb19a470c16dc2212df15b3400813/plot_representative_volume_pdms.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

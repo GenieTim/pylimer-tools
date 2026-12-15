@@ -31,7 +31,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import (  # noqa: E402
     plot_polydispersity_fractions,
     plot_polydispersity_modulus,
@@ -85,3 +89,4 @@ data = load_or_compute_cache(cache_path, run_polydispersity_simulation)
 
 plot_polydispersity_modulus(data)
 plot_polydispersity_fractions(data)
+print(format_benchmark_footnote(data))

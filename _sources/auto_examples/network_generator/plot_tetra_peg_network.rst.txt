@@ -30,14 +30,15 @@ Tetra-PEG networks are model systems commonly used in soft matter research where
 
 The thumbnail was created using the `polymer-graph-sketcher <https://genietim.github.io/polymer-graph-sketcher/>`_ tool.
 
-.. GENERATED FROM PYTHON SOURCE LINES 15-158
+.. GENERATED FROM PYTHON SOURCE LINES 15-157
 
 .. code-block:: Python
 
 
     # sphinx_gallery_thumbnail_path = '_static/thumbnails/network_generator/tetra-link.png'
     import datetime
-    import os
+    from pathlib import Path
+    import tempfile
 
     from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator, MoleculeType
 
@@ -167,15 +168,13 @@ The thumbnail was created using the `polymer-graph-sketcher <https://genietim.gi
     )
 
 
-    # Save the universe to a file
+    # Save the universe to a temporary LAMMPS data file
     print("Saving network structure...")
-    writer = DataFileWriter(universe)
-
-    if not os.path.exists("generated_structures"):
-        os.makedirs("generated_structures")
-
-    writer.write_to_file("generated_structures/tetra_peg_network.data")
-    print("Network saved to 'generated_structures/tetra_peg_network.data'")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        output_path = Path(tmpdir) / "tetra_peg_network.data"
+        writer = DataFileWriter(universe)
+        writer.write_to_file(str(output_path))
+        print(f"Network saved to temporary file: {output_path.name}")
 
 
 
@@ -185,7 +184,7 @@ The thumbnail was created using the `polymer-graph-sketcher <https://genietim.gi
 
  .. code-block:: none
 
-    Starting tetra-PEG network generation at 2026-12-14 05:51:47.514433
+    Starting tetra-PEG network generation at 2026-12-15 12:39:55.200445
     System parameters:
       Box size: 80.0³
       Star crosslinkers: 150
@@ -205,7 +204,7 @@ The thumbnail was created using the `polymer-graph-sketcher <https://genietim.gi
       Final strand conversion: 0.822
     Relaxing crosslink positions...
     Generating final universe with bead coordinates...
-    Network generation completed at 2026-12-14 05:51:47.521839
+    Network generation completed at 2026-12-15 12:39:55.207924
     Final network statistics:
       Total atoms: 12900
       Total bonds: 12985
@@ -217,18 +216,18 @@ The thumbnail was created using the `polymer-graph-sketcher <https://genietim.gi
       Free chain ends (after linking): 130
       Fully free chains (after linking): 5
     Saving network structure...
-    Network saved to 'generated_structures/tetra_peg_network.data'
+    Network saved to temporary file: tetra_peg_network.data
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 159-162
+.. GENERATED FROM PYTHON SOURCE LINES 158-161
 
 Visualizing Strand Topology Breakdown
 -------------------------------------
 We analyze and plot the distribution of strand types after crosslinking:
 
-.. GENERATED FROM PYTHON SOURCE LINES 162-206
+.. GENERATED FROM PYTHON SOURCE LINES 161-205
 
 .. code-block:: Python
 
@@ -291,7 +290,7 @@ We analyze and plot the distribution of strand types after crosslinking:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.103 seconds)
+   **Total running time of the script:** (0 minutes 0.104 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_tetra_peg_network.py:

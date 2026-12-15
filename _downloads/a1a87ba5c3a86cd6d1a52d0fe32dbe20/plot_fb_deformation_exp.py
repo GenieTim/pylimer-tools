@@ -8,20 +8,26 @@ It also shows, that deformation is an equivalent method to the :math:`\\Gamma` f
 """
 
 import copy
-from pathlib import Path
 import math
-import os
+from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pylimer_tools.io.bead_spring_parameter_provider import (
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
     ParameterType,
     Parameters,
     get_parameters_for_polymer,
 )
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import (  # noqa: E402
     Box,
     EntanglementMode,
     MEHPLinearSolverConfig,
@@ -33,20 +39,7 @@ from pylimer_tools_cpp import (
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
 
-
-# Load your network (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )
@@ -59,7 +52,10 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
         params.get_entanglement_density() * universe.get_volume()
     ),
     upper_sampling_cutoff=params.get_sampling_cutoff(),
+    same_strand_cutoff=3.0,
+    seed="42",
     entanglement_mode=EntanglementMode.MERGED_LINKS,
+    filter_dangling_and_soluble=True,
 )
 mehp_fb.run(MEHPLinearSolverConfig())
 
@@ -68,9 +64,8 @@ print("Final residual (should be close to 0):", mehp_fb.get_residual_norm())
 # apply conversion factors, measure resulting shear modulus
 r02_slope = params.get("R02")
 r02_slope_magnitude = r02_slope.to(params.get("distance_units") ** 2).magnitude
-kbt = params.get("T") * params.get("kb")
-gamma_conversion_factor = (
-    (kbt / ((params.get("distance_units")) ** 3)).to("MPa").magnitude
+gamma_conversion_factor = float(
+    params.get_gamma_conversion_factor().to("MPa").magnitude
 )
 
 shear_modulus = (
@@ -109,7 +104,7 @@ for lmbda in lmbdas:
 
         stress_tensor = mehp_fb.get_stress_tensor()
 
-        # remove the pressure contribution using the nominal stress
+        # remove the isotropic pressure contribution using the true (Cauchy) deviatoric stress
         sigma_n = (
             stress_tensor[dir][dir]
             - (
@@ -119,7 +114,7 @@ for lmbda in lmbdas:
             / 2
         )
 
-        # compute the shear modulus from the nominal stress
+        # compute the shear modulus from the true (Cauchy) deviatoric stress
         this_moduli_deformed.append(sigma_n / (lmbda**2 - 1 / lmbda))
 
     assert len(this_moduli_deformed) == 3
@@ -139,6 +134,6 @@ plt.legend()
 plt.show()
 
 # %%
-# Rather than using the nominal stress, you can also use the
-# stress tensor directly to compute the shear modulus.
+# Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
+# manually, you can also use the stress tensor directly to compute the shear modulus.
 # Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.

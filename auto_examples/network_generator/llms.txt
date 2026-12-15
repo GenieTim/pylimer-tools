@@ -2,23 +2,22 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-
 2021-2026, Tim Bernhard
 
 ## Pages in this subsection
 
 - [Network Generation](index.html.md): pylimer-tools includes a powerful Monte Carlo-based network generator for creating realistic polymer...
-- [NOTE](plot_save_network.html.md): Go to the end
-- [NOTE](plot_polydisperse_system.html.md): Go to the end
-- [NOTE](plot_simple_crosslinked_network.html.md): Go to the end
-- [NOTE](plot_monte_carlo_configuration.html.md): Go to the end
-- [NOTE](plot_add_angles.html.md): Go to the end
-- [NOTE](plot_vulcanized_network.html.md): Go to the end
-- [NOTE](plot_multi_component_system.html.md): Go to the end
-- [NOTE](plot_custom_crosslinking_callback.html.md): Go to the end
-- [NOTE](plot_tetra_peg_network.html.md): Go to the end
-- [NOTE](plot_mc_cutoff_and_pbc_artifacts.html.md): Go to the end
-- [Computation times](sg_execution_times.html.md): &#42;&#42;00:56.191&#42;&#42; total execution time for 10 files &#42;&#42;from auto_examples/network_generator&#42;&#42;:
+- [Polydisperse Network](plot_polydisperse_system.html.md): This example demonstrates how to use the MCUniverseGenerator
+- [Simple Crosslinked Network](plot_simple_crosslinked_network.html.md): Here’s a minimal example of creating a crosslinked polymer network:
+- [Adding Topology Information](plot_add_angles.html.md): The generated networks can include topological information.
+- [Multi-Component System](plot_multi_component_system.html.md): Create complex systems with multiple components:
+- [Generate Vulcanized Networks](plot_vulcanized_network.html.md): In this example, we create a vulcanized network using the pylimer-tools library.
+- [Custom Crosslinking Callbacks](plot_custom_crosslinking_callback.html.md): This example demonstrates how to use the link_strands_callback()
+- [Monte Carlo Configuration](plot_monte_carlo_configuration.html.md): Fine-tune the Monte Carlo network generation process in
+- [Tetra-PEG Network Generation](plot_tetra_peg_network.html.md): This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
+- [Algorithmic &amp; PBC Failure Modes: &#96;MaxDistanceProvider&#96; Bias &amp; &#96;assume_box_large_enough&#96;](plot_mc_cutoff_and_pbc_artifacts.html.md): Accurate polymer network modeling requires not only physically sound force fields
+- [Save Generated Network](plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
+- [Computation times](sg_execution_times.html.md): 00:04.683 total execution time for 9 files from auto_examples/network_generator:
 
 ## Optional
 

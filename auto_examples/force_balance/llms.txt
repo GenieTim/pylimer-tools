@@ -2,28 +2,27 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-
 2021-2026, Tim Bernhard
 
 ## Pages in this subsection
 
 - [Force Balance, Maximum Entropy Homogenization Procedures](index.html.md): pylimer-tools provides a unified implementation of the Force Balance &#91;BG25&#93;, Maximum Entropy Homogen...
-- [NOTE](plot_entanglement_link_vs_spring.html.md): Go to the end
-- [NOTE](plot_polydispersity_study.html.md): Go to the end
-- [NOTE](plot_sampling_cutoff_effect.html.md): Go to the end
-- [NOTE](plot_slipping_vs_fixed_links.html.md): Go to the end
-- [NOTE](plot_inactive_removal_and_sampling.html.md): Go to the end
-- [NOTE](plot_entanglement_sampling_comparison.html.md): Go to the end
-- [NOTE](plot_representative_volume_pdms.html.md): Go to the end
-- [NOTE](plot_fb_deformation_exp.html.md): Go to the end
-- [NOTE](plot_force_balance.html.md): Go to the end
-- [NOTE](plot_force_relaxation.html.md): Go to the end
-- [NOTE](plot_force_balance_2.html.md): Go to the end
-- [NOTE](plot_general_deformation_modes.html.md): Go to the end
-- [NOTE](plot_mmt_vs_mehp_gelation_and_loops.html.md): Go to the end
-- [NOTE](plot_finite_extensibility_deformation.html.md): Go to the end
-- [NOTE](plot_multichemistry_and_coarse_graining.html.md): Go to the end
-- [Computation times](sg_execution_times.html.md): &#42;&#42;00:17.500&#42;&#42; total execution time for 15 files &#42;&#42;from auto_examples/force_balance&#42;&#42;:
+- [Entanglement Links vs. Springs](plot_entanglement_link_vs_spring.html.md): In MEHPSimulator with LinearSystemMEHPSolver
+- [Polydispersity Study](plot_polydispersity_study.html.md): In this example, we study the effect of precursor strand length polydispersity
+- [Sampling Cut-Off Effect](plot_sampling_cutoff_effect.html.md): In MEHP Force Balance (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;),
+- [Slipping vs. Fixed Entanglement Links](plot_slipping_vs_fixed_links.html.md): In MEHPSimulator (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;)
+- [Inactive Removal &amp; Sampling](plot_inactive_removal_and_sampling.html.md): Networks below full conversion contain dangling chains, sol fractions, and loops.
+- [Entanglement Sampling Methods](plot_entanglement_sampling_comparison.html.md): In polymer network elasticity simulations using the Maximum Entropy Homogenization
+- [Representative Volume Study for PDMS Networks](plot_representative_volume_pdms.html.md): When predicting the equilibrium shear modulus $G$ of polymer networks via
+- [Deformation Experiment](plot_fb_deformation_exp.html.md): This example shows how to use the MEHPSimulator class in a deformation experiment.
+- [MEHP Force Relaxation](plot_force_relaxation.html.md): This example demonstrates how to use the unified
+- [Force Balance](plot_force_balance.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
+- [General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity](plot_general_deformation_modes.html.md): This example demonstrates general 3D affine and triclinic box deformations in
+- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes](plot_mmt_vs_mehp_gelation_and_loops.html.md): Miller–Macosko recursive probability theory (MMT, Macosko and Miller &#91;MM76a&#93;,
+- [Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](plot_multichemistry_and_coarse_graining.html.md): Real polymer elastomers span more than an order of magnitude in entanglement
+- [Finite Extensibility &amp; Large-Strain Stiffening](plot_finite_extensibility_deformation.html.md): This example investigates finite-chain extensibility and large-strain stiffening in
+- [Force Balance 2](plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
+- [Computation times](sg_execution_times.html.md): 00:16.781 total execution time for 14 files from auto_examples/force_balance:
 
 ## Optional
 

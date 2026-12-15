@@ -32,9 +32,9 @@ Two distinct physical regimes emerge as :math:`r_{\text{cut}}` is varied:
 2. **Pre-Strain Stiffening (:math:`r_{\text{cut}} \gtrsim 1.5 b`)**: Because pair counts in 3D
    scale as :math:`P(r) \propto r^2`, mean pair separations approach :math:`\bar{r} \approx \frac{3}{4} r_{\text{cut}}`.
    Merging distant beads into links introduces artificial pre-strain and inflates :math:`G`
-   (buffered partially when using ``entanglements_as_springs=True``).
+   (buffered partially when using ``entanglement_mode=EntanglementMode.SPRING``).
 
-.. GENERATED FROM PYTHON SOURCE LINES 18-41
+.. GENERATED FROM PYTHON SOURCE LINES 18-45
 
 .. code-block:: Python
 
@@ -49,7 +49,11 @@ Two distinct physical regimes emerge as :math:`r_{\text{cut}}` is varied:
             if _p not in sys.path:
                 sys.path.insert(0, _p)
 
-    from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+    from _example_cache import (  # noqa: E402
+        format_benchmark_footnote,
+        get_example_cache_path,
+        load_or_compute_cache,
+    )
     from _plotting import (  # noqa: E402
         plot_cutoff_modulus_vs_rcut,
         plot_cutoff_network_parameter_interaction,
@@ -68,7 +72,7 @@ Two distinct physical regimes emerge as :math:`r_{\text{cut}}` is varied:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 42-47
+.. GENERATED FROM PYTHON SOURCE LINES 46-51
 
 Varying ``upper_cutoff`` in Entanglement Sampling
 -------------------------------------------------
@@ -76,7 +80,7 @@ Passing ``upper_cutoff`` to :meth:`~pylimer_tools_cpp.MCUniverseGenerator.sample
 compares rigid links (``EntanglementMode.MERGED_LINKS``) vs. compliant springs
 (``EntanglementMode.SPRING``).
 
-.. GENERATED FROM PYTHON SOURCE LINES 47-68
+.. GENERATED FROM PYTHON SOURCE LINES 51-72
 
 .. code-block:: Python
 
@@ -116,15 +120,16 @@ compares rigid links (``EntanglementMode.MERGED_LINKS``) vs. compliant springs
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 69-74
+.. GENERATED FROM PYTHON SOURCE LINES 73-79
 
 Modulus & Initial Force Residual vs. :math:`r_{\text{cut}}`
 -----------------------------------------------------------
-Increasing :math:`r_{\text{cut}}` inflates both the initial force residual (from merging
-separated beads) and the relaxed shear modulus :math:`G`, especially for
-rigid links.
+Increasing :math:`r_{\text{cut}}` inflates both the initial force residual (from
+joining separated beads—up to 2–3x higher for compliant springs than merged links
+because spring pre-strain scales directly with separation) and the relaxed shear
+modulus :math:`G` for both representations.
 
-.. GENERATED FROM PYTHON SOURCE LINES 74-78
+.. GENERATED FROM PYTHON SOURCE LINES 79-83
 
 .. code-block:: Python
 
@@ -156,15 +161,17 @@ rigid links.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 79-84
+.. GENERATED FROM PYTHON SOURCE LINES 84-91
 
 Interactions with Strand Length :math:`N`, Conversion :math:`p`, and Stoichiometry :math:`r`
 ---------------------------------------------------------------------------------------------
-Longer strands (:math:`N = 70`) amplify entanglement sensitivity relative to crosslink
-elasticity, while incomplete conversion (:math:`p = 0.82`) or stoichiometric imbalance
+Longer strands (:math:`N = 70`) lower the overall crosslink modulus relative to shorter
+strands (:math:`N = 30`), while the relative cut-off sensitivity
+:math:`G(r_{\text{cut}}) / G(1.2)` remains broadly similar across strand lengths at this
+system size. Incomplete conversion (:math:`p = 0.82`) or stoichiometric imbalance
 (:math:`r = 0.75`) reduce the active network modulus uniformly.
 
-.. GENERATED FROM PYTHON SOURCE LINES 84-88
+.. GENERATED FROM PYTHON SOURCE LINES 91-95
 
 .. code-block:: Python
 
@@ -196,20 +203,23 @@ elasticity, while incomplete conversion (:math:`p = 0.82`) or stoichiometric imb
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 89-93
+.. GENERATED FROM PYTHON SOURCE LINES 96-102
 
 Sampled Pair Distance Distribution & Solver Iterations
 ------------------------------------------------------
-Sampled pair distances follow :math:`P(r) \propto r^2` up to :math:`r_{\text{cut}}`,
-and larger pre-strains require more relaxation iterations to converge.
+Sampled pair distances follow the normalized 3D spherical-shell PDF
+:math:`P(r) = 3 r^2 / r_{\text{cut}}^3` up to :math:`r_{\text{cut}}`,
+while CG relaxation iterations decrease monotonically with larger :math:`r_{\text{cut}}`
+as denser cross-links/springs improve graph conditioning.
 
-.. GENERATED FROM PYTHON SOURCE LINES 93-96
+.. GENERATED FROM PYTHON SOURCE LINES 102-106
 
 .. code-block:: Python
 
 
     plot_cutoff_pair_distance_distribution(data)
     plot_cutoff_solver_iterations(data)
+    print(format_benchmark_footnote(data))
 
 
 
@@ -231,13 +241,19 @@ and larger pre-strains require more relaxation iterations to converge.
          :class: sphx-glr-multi-img
 
 
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+
 
 
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.883 seconds)
+   **Total running time of the script:** (0 minutes 0.903 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_sampling_cutoff_effect.py:

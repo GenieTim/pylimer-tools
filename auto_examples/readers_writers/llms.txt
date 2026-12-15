@@ -2,26 +2,25 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-
 2021-2026, Tim Bernhard
 
 ## Pages in this subsection
 
-- [File I/O: Readers &amp; Writers](index.html.md): pylimer-tools provides comprehensive support for reading and writing various LAMMPS file formats, en...
-- [NOTE](plot_pylimer_tools_output_reader.html.md): Go to the end
-- [NOTE](plot_histogram_reader.html.md): Go to the end
-- [NOTE](plot_performance_caching.html.md): Go to the end
-- [NOTE](plot_correlated_averages_reader.html.md): Go to the end
-- [NOTE](plot_log_thermo_file_reader.html.md): Go to the end
-- [NOTE](plot_time_averaged_data_reader.html.md): Go to the end
-- [NOTE](plot_unit_conversion.html.md): Go to the end
-- [NOTE](plot_dump_file_reader.html.md): Go to the end
-- [NOTE](plot_convert_trajectory_to_frame.html.md): Go to the end
-- [NOTE](plot_convert_for_bond_swapping.html.md): Go to the end
-- [NOTE](plot_memory_efficient_dump_file_reading.html.md): Go to the end
-- [NOTE](plot_data_file_reader.html.md): Go to the end
-- [NOTE](plot_data_file_writer.html.md): Go to the end
-- [Computation times](sg_execution_times.html.md): &#42;&#42;00:02.353&#42;&#42; total execution time for 13 files &#42;&#42;from auto_examples/readers_writers&#42;&#42;:
+- [File I/O: Readers &amp; Writers](index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
+- [pylimer-tools Output Reader](plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
+- [Histogram Reader](plot_histogram_reader.html.md): Process histogram data from fix ave/hist commands.
+- [Performance and Caching](plot_performance_caching.html.md): All readers support automatic caching for improved performance.
+- [Correlated Averages Reader](plot_correlated_averages_reader.html.md): Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.
+- [Log &amp; Thermo File Reader](plot_log_thermo_file_reader.html.md): Read LAMMPS log files containing thermodynamic output from the thermo command.
+- [Time-Averaged Data Reader](plot_time_averaged_data_reader.html.md): Read output from LAMMPS fix ave/time commands.
+- [Dump File Reader](plot_dump_file_reader.html.md): The DumpFileReader processes LAMMPS trajectory files.
+- [Unit Conversion](plot_unit_conversion.html.md): Convert LAMMPS units to SI or other unit systems:
+- [Extract Trajectory Frame](plot_convert_trajectory_to_frame.html.md): Take a later entry from a LAMMPS trajectory and save it as a data file.
+- [Convert for Bond Swapping](plot_convert_for_bond_swapping.html.md): LAMMPS bond swapping can significantly speed up equilibration for polymer networks.
+- [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
+- [Data File Reader](plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
+- [Data File Writer](plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
+- [Computation times](sg_execution_times.html.md): 00:02.372 total execution time for 13 files from auto_examples/readers_writers:
 
 ## Optional
 

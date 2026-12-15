@@ -8,53 +8,40 @@ However, to preserve the strand lengths, you need to ensure that the molecule in
 Here's how you could re-set the molecule indices for bond swapping with constant chain lengths.
 """
 
-import os
 from pathlib import Path
+import sys
+import tempfile
 
-from pylimer_tools_cpp import AtomStyle, DataFileWriter, UniverseSequence
+import matplotlib.pyplot as plt
 
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools_cpp import AtomStyle, DataFileWriter, UniverseSequence  # noqa: E402
 
 # Load original system
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
-input_file = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
+input_path = find_fixtures_dir() / "structure" / "melt_83_a_100.structure.out"
 sequence = UniverseSequence()
 sequence.set_data_file_atom_style([AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD])
-sequence.initialize_from_data_sequence([input_file])
+sequence.initialize_from_data_sequence([str(input_path)])
 universe = sequence.at_index(0)
 
-# Configure for optimal chain length distribution
-output_file = os.path.join(
-    os.getcwd(), "generated_structures", "for_swap_" + os.path.basename(input_file)
-)
-
-writer = DataFileWriter(universe)
-writer.config_include_angles(True)
-writer.config_crosslinker_type(2)  # Needed for decomposition to chains
-writer.config_molecule_idx_for_swap(True)  # Key setting
-
-writer.write_to_file(output_file)
-print(f"Optimized system capable of bond swapping written to: {output_file}")
+# Configure for optimal chain length distribution and write to a temporary file
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_file = Path(tmpdir) / f"for_swap_{input_path.name}"
+    writer = DataFileWriter(universe)
+    writer.config_include_angles(True)
+    writer.config_crosslinker_type(2)  # Needed for decomposition to chains
+    writer.config_molecule_idx_for_swap(True)  # Key setting
+    writer.write_to_file(str(output_file))
+    print(f"Optimized system capable of bond swapping written to: {output_file.name}")
 
 # %%
 # Chain Length Distribution Verification
 # --------------------------------------
 # We verify the molecule size distribution across the prepared melt system:
-
-import matplotlib.pyplot as plt
 
 chain_lengths = [m.get_nr_of_atoms() for m in universe.get_molecules(2)]
 

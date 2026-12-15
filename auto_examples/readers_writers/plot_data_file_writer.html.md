@@ -4,31 +4,28 @@
 <!-- "auto_examples/readers_writers/plot_data_file_writer.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py"></a>
 
 # Data File Writer
 
 The [`DataFileWriter`](../../api/pylimer_tools_cpp.DataFileWriter.html.md#pylimer_tools_cpp.DataFileWriter) generates LAMMPS-compatible data files.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 8-40 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 8-104 -->
 ```Python
-import os
+from pathlib import Path
 import random
+import tempfile
+
+import matplotlib.pyplot as plt
 
 from pylimer_tools_cpp import AtomStyle, DataFileWriter, Universe
 
-# create folder generated_structures/
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
+random.seed(42)
 
-# Generate a universe to write
+# Generate a universe with 1-based atom IDs and masses
 universe = Universe(10.0, 10.0, 10.0)
 universe.add_atoms(
-    list(range(100)),
+    list(range(1, 101)),
     [1 for _ in range(100)],
     [random.random() * 10.0 for _ in range(100)],
     [random.random() * 10.0 for _ in range(100)],
@@ -37,94 +34,94 @@ universe.add_atoms(
     [0 for _ in range(100)],
     [0 for _ in range(100)],
 )
-# universe.add_bonds(
-#   …
-# )
+universe.set_masses({1: 1.0})
 
-# Create writer for a universe
-writer = DataFileWriter(universe)
+# Optional per-vertex property (used below by the custom atom format for AtomStyle.FULL)
+for vertex_idx in range(universe.get_nr_of_atoms()):
+    universe.set_vertex_property(vertex_idx, "charge", 0.0)
 
-# Basic output
-writer.write_to_file("generated_structures/output.structure.dat")
+with tempfile.TemporaryDirectory() as tmpdir:
+    out_dir = Path(tmpdir)
+
+    # Basic output matching the atom/bond-only topology
+    writer = DataFileWriter(universe)
+    writer.config_include_angles(False)
+    writer.config_include_dihedral_angles(False)
+    writer.config_include_velocities(False)
+    writer.write_to_file(str(out_dir / "output.structure.dat"))
+
+    # %%
+    # Advanced Configuration
+    # ----------------------
+    # Configure numbering, PBC handling, and topology inclusion flags to match
+    # the universe before writing to disk.
+
+    configured_writer = DataFileWriter(universe)
+    configured_writer.config_include_angles(False)
+    configured_writer.config_include_dihedral_angles(False)
+    configured_writer.config_include_velocities(False)
+    configured_writer.config_reindex_atoms(True)
+    configured_writer.config_crosslinker_type(2)
+    configured_writer.config_move_into_box(True)
+    configured_writer.config_attempt_image_reset(True)
+    configured_path = out_dir / "configured_output.data"
+    configured_writer.write_to_file(str(configured_path))
+    print(f"Wrote configured data file: {configured_path.name}")
+
+    # %%
+    # Custom Atom Styles
+    # ------------------
+    # Specify custom atom styles and formats before calling ``write_to_file``.
+    # Note that the atom styles ``tdpd`` and ``hybrid`` require specifying a
+    # custom format string.
+
+    full_writer = DataFileWriter(universe)
+    full_writer.config_include_angles(False)
+    full_writer.config_include_dihedral_angles(False)
+    full_writer.config_include_velocities(False)
+    full_writer.config_atom_style(AtomStyle.FULL)
+    full_writer.set_custom_atom_format(
+        "\t$atomId\t$moleculeId\t$atomType\t$charge\t$x\t$y\t$z"
+    )
+    full_path = out_dir / "full_style_output.data"
+    full_writer.write_to_file(str(full_path))
+    print(f"Wrote custom-format FULL data file: {full_path.name}")
+
+    # %%
+    # Molecule Indexing Control
+    # -------------------------
+    # Control how molecules are numbered in the output:
+    #
+    # - ``config_molecule_idx_for_swap(False)``: standard indexing by connected
+    #   strands between crosslinkers.
+    # - ``config_molecule_idx_for_swap(True)``: indexing by distance from the
+    #   nearest crosslinker for LAMMPS ``fix bond/swap``.
+
+    swap_writer = DataFileWriter(universe)
+    swap_writer.config_include_angles(False)
+    swap_writer.config_include_dihedral_angles(False)
+    swap_writer.config_include_velocities(False)
+    swap_writer.config_crosslinker_type(2)
+    swap_writer.config_molecule_idx_for_swap(True)
+    swap_path = out_dir / "bond_swap_output.data"
+    swap_writer.write_to_file(str(swap_path))
+    print(f"Wrote bond-swap indexed data file: {swap_path.name}")
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 41-43 -->
-
-## Advanced Configuration
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 43-65 -->
-```Python
-# Configure output options
-writer = DataFileWriter(universe)
-
-# Include topology information
-writer.config_include_angles(True)
-writer.config_include_dihedral_angles(True)
-
-# Control atom numbering
-writer.config_reindex_atoms(True)
-writer.config_crosslinker_type(2)
-
-# Handle periodic boundaries
-writer.config_move_into_box(True)
-writer.config_attempt_image_reset(True)
-
-# Include velocities
-writer.config_include_velocities(True)
-
-# Write configured output
-writer.write_to_file("generated_structures/configured_output.data")
+```none
+Wrote configured data file: configured_output.data
+Wrote custom-format FULL data file: full_style_output.data
+Wrote bond-swap indexed data file: bond_swap_output.data
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 66-70 -->
-
-## Custom Atom Styles
-
-You can specify custom atom styles and formats using the following format:
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 70-78 -->
-```Python
-# Set predefined atom style
-writer.config_atom_style(AtomStyle.FULL)
-
-# Or define custom format
-custom_format = "$atomId $moleculeId $atomType $charge $x $y $z"
-writer.set_custom_atom_format(custom_format)
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 79-81 -->
-
-Note that currently, the atom styles `tdpd` and `hybrid` are not supported
-without you specifying this custom format.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 83-87 -->
-
-## Molecule Indexing Control
-
-Control how molecules are numbered in the output
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 87-97 -->
-```Python
-# Standard molecular indexing: sets the molecule index for each atom
-# based on the decomposition at the junctions
-writer.config_molecule_idx_for_swap(False)
-
-# Optimize for LAMMPS' ``bond/swap`` operations
-# Sets the molecule index for each atom based on the distance from the
-# next junction
-writer.config_molecule_idx_for_swap(True)
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 98-101 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 105-108 -->
 
 ## Visualizing Generated Atom Coordinates
 
 We display the 3D coordinates of the generated atoms:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 101-119 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 108-124 -->
 ```Python
-import matplotlib.pyplot as plt
-
 coords = [a.get_coordinates() for a in universe.get_atoms()]
 xs = [p[0] for p in coords]
 ys = [p[1] for p in coords]
@@ -142,14 +139,9 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.152 seconds)
+```rst
+```
+
+**Total running time of the script:** (0 minutes 0.151 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py"></a>
-
-[`Download Jupyter notebook: plot_data_file_writer.ipynb`](_downloads/0631f75f6838d78a5faf4611c88f7bcd/plot_data_file_writer.ipynb)
-
-[`Download Python source code: plot_data_file_writer.py`](_downloads/748057cfd1b0bb073a3921a395a9c7f8/plot_data_file_writer.py)
-
-[`Download zipped: plot_data_file_writer.zip`](_downloads/fd35ff0298534bb5f09a37f322230ad0/plot_data_file_writer.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

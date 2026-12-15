@@ -42,7 +42,7 @@ Here we study realistic Gaussian bead-spring models of polydimethylsiloxane
 3. **Stoichiometric imbalance** :math:`r = f N_{\text{xlinks}} / (2 N_{\text{strands}})`, and
 4. **Number of independent samples** :math:`n_{\text{samples}}` needed for a target precision.
 
-.. GENERATED FROM PYTHON SOURCE LINES 27-53
+.. GENERATED FROM PYTHON SOURCE LINES 27-57
 
 .. code-block:: Python
 
@@ -57,7 +57,11 @@ Here we study realistic Gaussian bead-spring models of polydimethylsiloxane
             if _p not in sys.path:
                 sys.path.insert(0, _p)
 
-    from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+    from _example_cache import (  # noqa: E402
+        format_benchmark_footnote,
+        get_example_cache_path,
+        load_or_compute_cache,
+    )
     from _plotting import (  # noqa: E402
         plot_rve_chain_length_study,
         plot_rve_conversion_study,
@@ -79,7 +83,7 @@ Here we study realistic Gaussian bead-spring models of polydimethylsiloxane
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 54-61
+.. GENERATED FROM PYTHON SOURCE LINES 58-65
 
 Single PDMS Realization with On-Demand Entanglement Sampling
 ------------------------------------------------------------
@@ -89,7 +93,7 @@ length :math:`L = 25\,\text{nm}`, sample entanglements on demand, and evaluate
 :math:`G` with :class:`~pylimer_tools_cpp.MEHPSimulator`
 (:class:`~pylimer_tools_cpp.MEHPLinearSolverConfig`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 61-106
+.. GENERATED FROM PYTHON SOURCE LINES 65-110
 
 .. code-block:: Python
 
@@ -112,7 +116,7 @@ length :math:`L = 25\,\text{nm}`, sample entanglements on demand, and evaluate
     gen.set_seed(42)
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(b)
-    gen.set_mean_squared_bead_distance(b2)
+    gen.set_mean_squared_bead_distance(b2, update_mean=False)
     gen.add_strands(n_strands, [strand_len] * n_strands)
     gen.add_crosslinkers(n_xlinks, 4)
     gen.link_strands_to_conversion(p_demo)
@@ -152,7 +156,7 @@ length :math:`L = 25\,\text{nm}`, sample entanglements on demand, and evaluate
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 107-118
+.. GENERATED FROM PYTHON SOURCE LINES 111-122
 
 Effect of Chain Length (:math:`N`)
 ----------------------------------
@@ -166,7 +170,7 @@ density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) overestimate
 :math:`L / R_0` shows that a box size of :math:`L \gtrsim 3\text{–}4\,R_0`
 reduces the coefficient of variation (CV) below 2–5%.
 
-.. GENERATED FROM PYTHON SOURCE LINES 118-121
+.. GENERATED FROM PYTHON SOURCE LINES 122-125
 
 .. code-block:: Python
 
@@ -185,7 +189,7 @@ reduces the coefficient of variation (CV) below 2–5%.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 122-131
+.. GENERATED FROM PYTHON SOURCE LINES 126-135
 
 Effect of Cross-link Conversion (:math:`p`)
 -------------------------------------------
@@ -194,10 +198,10 @@ Varying the cross-link conversion :math:`p \in \{0.75, 0.85, 0.925, 0.98\}` at
 :math:`p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577` from above. Near
 :math:`p = 0.75`, the active weight fraction drops sharply and spatial
 connectivity fluctuations grow, inflating both the finite-size bias in small
-boxes and the sample-to-sample CV by roughly an order of magnitude compared
+boxes and the sample-to-sample CV by a factor of ~2.3–5.6x compared
 to well-cross-linked networks (:math:`p \ge 0.925`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 131-134
+.. GENERATED FROM PYTHON SOURCE LINES 135-138
 
 .. code-block:: Python
 
@@ -216,7 +220,7 @@ to well-cross-linked networks (:math:`p \ge 0.925`).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 135-145
+.. GENERATED FROM PYTHON SOURCE LINES 139-149
 
 Effect of Stoichiometric Imbalance (:math:`r`)
 ----------------------------------------------
@@ -229,7 +233,7 @@ scatter. By contrast, excess cross-linker (:math:`r = 1.25`, corresponding to
 95% strand conversion) preserves a high active fraction and converges nearly as
 fast as the stoichiometric reference (:math:`r = 1.00`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 145-148
+.. GENERATED FROM PYTHON SOURCE LINES 149-152
 
 .. code-block:: Python
 
@@ -248,7 +252,7 @@ fast as the stoichiometric reference (:math:`r = 1.00`).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 149-159
+.. GENERATED FROM PYTHON SOURCE LINES 153-163
 
 Number of Samples vs. Representative Volume
 -------------------------------------------
@@ -261,12 +265,13 @@ cannot eliminate systematic finite-size bias. Choosing :math:`L \ge 56\,\text{nm
 independent realizations keeps both finite-size bias and statistical
 uncertainty below 1–2%.
 
-.. GENERATED FROM PYTHON SOURCE LINES 159-161
+.. GENERATED FROM PYTHON SOURCE LINES 163-166
 
 .. code-block:: Python
 
 
     plot_rve_sample_count_study(data)
+    print(format_benchmark_footnote(data))
 
 
 
@@ -276,13 +281,19 @@ uncertainty below 1–2%.
    :class: sphx-glr-single-img
 
 
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+
 
 
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 3.018 seconds)
+   **Total running time of the script:** (0 minutes 3.041 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_representative_volume_pdms.py:

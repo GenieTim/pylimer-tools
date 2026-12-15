@@ -2,14 +2,26 @@
 
 # Normal Mode Analysis
 
-pylimer-tools provides a normal mode analysis (NMA) implementation to predict the loss and storage modulus of polymer networks
+`pylimer-tools` provides a normal mode analysis (NMA) implementation to predict the loss and storage modulus of polymer networks
 as published in Gusev and Bernhard [[GB24](../../acknowledgements.html.md#id7)].
 This is useful for understanding the viscoelastic properties of the network.
 The corresponding class is [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer).
 
-See [KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md) for a large-scale comparison of the Kernel Polynomial Method (KPM)
-against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
-on-demand entanglement sampling.
+## Available Examples
+
+- [Normal Mode Analysis (NMA)](plot_normal_mode_analysis.html.md) — Introductory
+  comparison of exact eigenvalue decomposition against approximate spectral solvers
+  ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig), [`SLQConfig`](../../api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig),
+  and [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig)) on a sample polymer network.
+- [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md) — Large-scale
+  comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
+  decomposition across chain length, cross-link conversion, stoichiometry, and
+  RVE box size for realistic PDMS networks with on-demand entanglement sampling.
+- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](plot_kpm_limitations_and_hybrid.html.md) — Analysis
+  of KPM low-frequency failure modes near percolation and in dangling-brush
+  topologies (Jackson-kernel smearing and eigenvector localization), recovery via
+  [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
+  and [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
 
 ## Metal GPU Acceleration for KPM and SLQ
 
@@ -38,27 +50,13 @@ and SLQ ([`solve_approx()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.
 * **\`\`NormalModeSolver.AMG_LOBPCG\`\`:** Computes the lowest normal modes of large sparse
   Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in `float64`,
   handling disconnected components and analytical constant zero modes directly. With
-  `NormalModeSolver.AUTO` and `num_modes < size`, large sparse systems
-  ($N > 5000$) dispatch automatically to `AMG_LOBPCG`.
+  `NormalModeSolver.AUTO`, sparse eigenvalue requests dispatch automatically to
+  `AMG_LOBPCG` when `N > 5000`, `num_modes <= 256`, and
+  `num_modes < N / 4` (`nrOfEigenvalues` in C++; applies regardless of whether
+  eigenvectors are requested).
 * **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
   DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
   `AccelerateLDLT` and `vDSP`).
 
-<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails">
-<!-- thumbnail-parent-div-open --><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig).">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_normal_mode_analysis_thumb.png)
-
-[Normal Mode Analysis (NMA)](plot_normal_mode_analysis.html.md)
-
-  <div class="sphx-glr-thumbnail-title">Normal Mode Analysis (NMA)</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="Normal Mode Analysis (NMA) in NormalModeAnalyzer predicts the linear viscoelastic storage modulus G&#x27;(\\omega) and loss modulus G&#x27;&#x27;(\\omega) of entangled polymer networks from their bead-spring connectivity graph (gusev_molecular_2024). Computing the full eigenvalue spectrum scales as \\mathcal{O}(N_{\\text{atoms}}^3), which quickly becomes prohibitive for realistic representative volume elements (RVEs). The Kernel Polynomial Method (KPM) approximates the spectral density using Chebyshev moments and stochastic trace estimation in \\mathcal{O}(N_{\\text{atoms}}) time.">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_kpm_vs_exact_pdms_thumb.png)
-
-[KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md)
-
-  <div class="sphx-glr-thumbnail-title">KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</div>
-</div><div class="sphx-glr-thumbcontainer" tooltip="While the Kernel Polynomial Method (~pylimer_tools_cpp.KPMConfig) reproduces viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked polymer networks (plot_kpm_vs_exact_pdms), its Chebyshev expansion has fundamental resolution limits near \\lambda \\to 0 (gusev_molecular_2024). Specifically:">![](auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_kpm_limitations_and_hybrid_thumb.png)
-
-[When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](plot_kpm_limitations_and_hybrid.html.md)
-
-  <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
-</div>
-<!-- thumbnail-parent-div-close --></div>
+<!-- thumbnail-parent-div-open -->
+<!-- thumbnail-parent-div-close -->

@@ -97,7 +97,7 @@ Number of bits necessary to represent self in binary.
 
 Returns self, the complex conjugate of any int.
 
-#### *classmethod* from_bytes(bytes, byteorder='big', , signed=False)
+#### *classmethod* from_bytes(bytes, byteorder='big', `*`, signed=False)
 
 Return the integer represented by the given array of bytes.
 
@@ -126,7 +126,7 @@ signed
 
 Returns True. Exists for duck type compatibility with float.is_integer.
 
-#### to_bytes(length=1, byteorder='big', , signed=False)
+#### to_bytes(length=1, byteorder='big', `*`, signed=False)
 
 Return an array of bytes representing an integer.
 

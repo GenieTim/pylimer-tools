@@ -530,6 +530,12 @@ Source:
 * **Returns:**
   G: The predicted shear modulus
 
+```rst
+- Support more than one crosslinker type (as is supported by original formula)
+
+Todo
+```
+
 ## pylimer_tools.calc.stoichiometric_relationships module
 
 Module for calculating stoichiometric relationships in polymer networks.

@@ -4,17 +4,13 @@
 <!-- "auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
 # When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig
 
 While the Kernel Polynomial Method ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig)) reproduces
 viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked
-polymer networks ([KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
+polymer networks ([KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
 resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](../../acknowledgements.html.md#id7)]). Specifically:
 
 1. **Jackson-kernel smearing of zero modes**: KPM does not deflate the zero-eigenvalue
@@ -37,7 +33,7 @@ resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](../../acknowl
    Bernhard and Gusev [[BG25](../../acknowledgements.html.md#id12)]) resolves 3D equilibrium force balance across periodic
    boundaries to obtain the static plateau modulus $G_{\text{eq}}$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 31-186 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 31-190 -->
 ```Python
 from pathlib import Path
 import sys
@@ -178,10 +174,14 @@ def _print_regime_summary(data: Any, prefix: str, label: str) -> None:
         f"w_dangling={np.mean(data[f'{prefix}_w_dang']):.3f}, "
         f"w_soluble={np.mean(data[f'{prefix}_w_sol']):.3f}"
     )
+    err_gp_1e5_col = "Err G'(1e-5) [%]"
+    mean_err_gp_col = "Mean Err G'(<=1e-3) [%]"
+    err_gpp_1e5_col = "Err G''(1e-5) [%]"
+    max_err_gpp_col = "Max Err G'' [%]"
     print(
-        f"{'Method':<20} | {'Time [s]':>8} | {"Err G'(1e-5) [%]":>16} | "
-        f"{"Mean Err G'(<=1e-3) [%]":>23} | {"Err G''(1e-5) [%]":>17} | "
-        f"{"Max Err G'' [%]":>15}"
+        f"{'Method':<20} | {'Time [s]':>8} | {err_gp_1e5_col:>16} | "
+        f"{mean_err_gp_col:>23} | {err_gpp_1e5_col:>17} | "
+        f"{max_err_gpp_col:>15}"
     )
     print("-" * 112)
     for idx, m_key in enumerate(method_names):
@@ -193,7 +193,7 @@ def _print_regime_summary(data: Any, prefix: str, label: str) -> None:
         )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 187-192 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 191-196 -->
 
 ## Load Precomputed Ensemble Study
 
@@ -201,7 +201,7 @@ Both challenging PDMS network topologies ($L = 14\,\text{nm}$,
 $n = 8$ independent realizations per regime) are loaded from cache;
 pass `--recompute` to regenerate.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 192-198 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 196-202 -->
 ```Python
 cache_path = get_example_cache_path(
     "kpm_limitations_and_hybrid_cache.npz", "normal_mode_analysis"
@@ -213,7 +213,7 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 Loading cached example data from kpm_limitations_and_hybrid_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 199-215 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 203-221 -->
 
 ## Regime 1: Near-Percolation Networks ($p \gtrsim p_c$)
 
@@ -223,16 +223,18 @@ here $p = 0.65$, $f = 4$, $r = 1.0$, $N = 50$),
 the network contains many finite soluble clusters (zero modes) alongside soft
 spanning structures with eigenvalues down to $\lambda \sim 10^{-6}\text{–}10^{-4}$.
 
-Across $\omega\tau_0 \in [10^{-5}, 10^{-3}]$, KPM (even at $M = 4096$)
-underpredicts $G'(\omega)$ by up to two orders of magnitude ($\sim 99\%$
-relative error) and mispredicts $G''(\omega)$ by $\sim 65\text{–}85\%$.
-Pure SLQ ($200$ Lanczos steps) also struggles to resolve clustered modes near
-zero ($\sim 85\text{–}95\%$ error at $\omega\tau_0 = 10^{-5}$).
+At $\omega\tau_0 = 10^{-5}$, KPM (even at $M = 4096$)
+underpredicts $G'(\omega)$ by up to two orders of magnitude
+($\sim 93\text{–}98\%$ relative error) and mispredicts $G''(\omega)$
+by $\sim 47\text{–}70\%$ (and $\sim 64\text{–}79\%$ in the
+dangling-brush regime below).
+Pure SLQ ($200$ Lanczos steps) also struggles to resolve clustered modes
+near zero ($\sim 89\%$ error in $G'$ at $\omega\tau_0 = 10^{-5}$).
 Deflating just $50\text{–}100$ exact low modes via
 [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) restores $< 1\%$ accuracy across all
 six frequency decades.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 215-227 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 221-233 -->
 ```Python
 _print_regime_summary(
     data,
@@ -244,6 +246,9 @@ _plot_regime_moduli_and_error(
     "np",
     r"Near-Percolation ($p=0.65 \gtrsim p_c$, $N=50$)",
 )
+```
+
+```rst
 ```
 
 ```none
@@ -260,7 +265,7 @@ Hybrid (50 modes)    |    0.468 |             0.00 |                    0.02 |  
 Hybrid (100 modes)   |    0.684 |             0.00 |                    0.00 |              0.01 |            0.38
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 228-236 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 234-242 -->
 
 ## Regime 2: Dangling-Brush Networks ($b_2 = 0.7$, $N_{\text{dangle}} = 150$)
 
@@ -271,7 +276,7 @@ ultra-soft dangling-arm relaxation modes at $\omega\tau_0 \in [10^{-5}, 10^{-2}]
 Again, KPM fails catastrophically in the terminal/dangling relaxation tail, while
 [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) tracks the exact spectrum seamlessly.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 236-248 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 242-254 -->
 ```Python
 _print_regime_summary(
     data,
@@ -283,6 +288,9 @@ _plot_regime_moduli_and_error(
     "db",
     r"Dangling-Brush ($p=0.92$, $b_2=0.7$, $N_{\mathrm{dangle}}=150$)",
 )
+```
+
+```rst
 ```
 
 ```none
@@ -299,7 +307,7 @@ Hybrid (50 modes)    |    0.238 |             0.02 |                    0.12 |  
 Hybrid (100 modes)   |    0.622 |             0.00 |                    0.00 |              0.03 |            0.72
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 249-267 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 255-273 -->
 
 ## Density-of-States Smearing & Eigenvector Localization
 
@@ -309,7 +317,7 @@ log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
 - **Jackson kernel damping** broadens the discrete zero-mode peak
   ($N_{\text{zero}} = \texttt{num_soluble_clusters}$ at $\lambda = 0$)
   and the dense near-zero band over $\Delta\lambda \sim \pi \lambda_{\max} / M$.
-  For $M = 256$ ($\Delta\lambda \approx 0.08$), the smeared zero-mode
+  For $M = 256$ ($\Delta\lambda \approx 0.065$), the smeared zero-mode
   plateau extends over nearly three decades in $\lambda$, while KPM’s internal
   quadrature cutoff ($\lambda_k > 10^{-4}$) discards ultra-soft modes.
 - **Eigenvector localization**: Using `solve_exact(compute_eigenvectors=True)`,
@@ -317,10 +325,10 @@ log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
   $\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2$
   (effective participating beads $N_{\text{eff}} = 1/\text{IPR}_k$). The
   softest nonzero modes are strongly localized—residing predominantly on dangling
-  brushes ($> 85\text{–}99\%$ weight on type-4 monofunctional beads) in the
+  brushes ($> 83\%$ weight on type-4 monofunctional beads) in the
   dangling-brush network and on soluble/soft clusters near percolation.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 267-406 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 273-412 -->
 ```Python
 def _plot_dos_and_localization(data: Any) -> None:
     """Plot DOS smearing (top) and IPR / mode-weight localization (bottom)."""
@@ -460,6 +468,9 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
     )
 ```
 
+```rst
+```
+
 ```none
 Softest 10 nonzero modes localization (representative Dangling-Brush realization):
   mode  1: lambda=1.027e-05, IPR=0.0007 (N_eff=1521.8), w_dangle= 86.1%, w_backbone= 13.6%
@@ -474,7 +485,7 @@ Softest 10 nonzero modes localization (representative Dangling-Brush realization
   mode 10: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 407-433 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 413-439 -->
 
 ## Physics Boundary Between NMA and MEHP
 
@@ -503,7 +514,7 @@ $n = 6$ realizations) highlights three fundamental boundaries between
    non-PBC-spanning loops leaves NMA eigenvalues unchanged to machine precision while
    collapsing $G_{\text{eq}}^{\text{MEHP}} \to 0$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 433-574 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 439-583 -->
 ```Python
 def _plot_nma_vs_mehp_boundary(data: Any) -> None:
     """Plot NMA dynamic spectra, combined MEHP+NMA plateaus, and PBC-offset test."""
@@ -589,10 +600,10 @@ def _plot_nma_vs_mehp_boundary(data: Any) -> None:
 
     # Panel 3: Equilibrium modulus comparison + PBC coordinate invariance callout
     labels_bar = [
-        "Melt\n(MEHP gen)",
-        "Melt + Static\nEnt. Bonds",
-        "Net (p=0.95)\nPBC-spanning",
-        "Net (p=0.95)\nCompact Local",
+        "Melt (N=100)\nMEHP gen",
+        "Melt (N=100)\nStatic Ent.",
+        "Net (N=60, 1x)\nPBC-spanning",
+        "Net (N=60, 1x)\nCompact Local",
     ]
     g_orig = float(data["pbc_mehp_g_orig"])
     g_comp = float(data["pbc_mehp_g_compact"])
@@ -630,12 +641,7 @@ def _plot_nma_vs_mehp_boundary(data: Any) -> None:
 _plot_nma_vs_mehp_boundary(data)
 
 print("\n=== Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===")
-print(
-    f"Sampled entanglements: {float(data['bnd_n_ent_mean']):.1f} | "
-    f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
-    f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
-    f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
-)
+print(f"Sampled entanglements (ensemble mean): {float(data['bnd_n_ent_mean']):.1f}")
 for idx, c_key in enumerate(data["boundary_case_names"]):
     print(
         f"  {str(c_key):<18}: N_zero={float(data['bnd_n_zero_mean'][idx]):5.1f}, "
@@ -643,25 +649,39 @@ for idx, c_key in enumerate(data["boundary_case_names"]):
         f"G_MEHP(gen)={float(data['bnd_g_mehp_gen_mean'][idx]):.4f} MPa, "
         f"G_MEHP(static_bonds)={float(data['bnd_g_mehp_static_mean'][idx]):.4f} MPa"
     )
+print(
+    "\n=== PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ==="
+)
+print(
+    f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
+    f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
+    f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
+)
+```
+
+```rst
 ```
 
 ```none
 === Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
-Sampled entanglements: 133.0 | PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
+Sampled entanglements (ensemble mean): 133.0
   melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
   melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.3877 MPa
   net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
   net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2555 MPa, G_MEHP(static_bonds)=0.5299 MPa
+
+=== PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ===
+PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 575-579 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 584-588 -->
 
 ## Benchmark Hardware
 
 #### NOTE
 The cached simulation results above were recorded on the hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 579-580 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 588-589 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
@@ -673,11 +693,3 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 **Total running time of the script:** (0 minutes 5.402 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
-
-[`Download Jupyter notebook: plot_kpm_limitations_and_hybrid.ipynb`](_downloads/c2e0f6196d8c6a75dd193a14e91eaac1/plot_kpm_limitations_and_hybrid.ipynb)
-
-[`Download Python source code: plot_kpm_limitations_and_hybrid.py`](_downloads/e171429b054c996ae9fc7a0eaccd278c/plot_kpm_limitations_and_hybrid.py)
-
-[`Download zipped: plot_kpm_limitations_and_hybrid.zip`](_downloads/b6d0855f24cbcfdf7bd0ef7742d9c91f/plot_kpm_limitations_and_hybrid.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

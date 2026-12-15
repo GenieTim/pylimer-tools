@@ -4,10 +4,6 @@
 <!-- "auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
 # Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network
@@ -157,7 +153,7 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=16.545, NMA modes=1125, static MEHP plateau=0.5324
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=16.480, NMA modes=1125, static MEHP plateau=0.5188
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 147-152 -->
@@ -228,8 +224,8 @@ for cond in SystemCondition:
             "Condition": _COND_LABELS[cond],
             "<T>": temp_str,
             "<b^2>": f"{_scalar(f'{k}_b2_mean'):.4f}",
-            "G_MEHP [kBT]": mehp_str,
-            "G_deform(t>250)": (
+            "G_MEHP [kBT / r_c^3]": mehp_str,
+            "G_deform(t>250) [kBT / r_c^3]": (
                 f"{_scalar(f'{k}_g_late_mean'):.4f} +/- {_scalar(f'{k}_g_late_ci'):.4f}"
             ),
         }
@@ -274,13 +270,13 @@ def _plot_band(
 ```
 
 ```none
-                   Condition    <T>  <b^2>      G_MEHP [kBT]   G_deform(t>250)
-         Melt (no SS, Rouse) 1.0016 1.6468 0.0000 +/- 0.0000 0.0171 +/- 0.0153
-         Melt + SS (MC=True) 1.0006 1.6462 0.5142 +/- 0.0238 0.0971 +/- 0.0433
-Melt + SS (MC=False, frozen)      — 1.6518                 — 0.5507 +/- 0.0434
-    Network (no SS, phantom) 1.0016 1.6022 0.0096 +/- 0.0025 0.0305 +/- 0.0275
-  Network + SS (reloc=False) 1.0005 1.6520 0.5603 +/- 0.0271 0.2472 +/- 0.0568
-   Network + SS (reloc=True)      — 1.6352 0.5767 +/- 0.0162 0.1614 +/- 0.0574
+                   Condition    <T>  <b^2> G_MEHP [kBT / r_c^3] G_deform(t>250) [kBT / r_c^3]
+         Melt (no SS, Rouse) 1.0016 1.6468    0.0000 +/- 0.0000             0.0171 +/- 0.0153
+         Melt + SS (MC=True) 1.0006 1.6462    0.5142 +/- 0.0238             0.0971 +/- 0.0433
+Melt + SS (MC=False, frozen)      — 1.6518                    —             0.5507 +/- 0.0434
+    Network (no SS, phantom) 1.0016 1.6022    0.0096 +/- 0.0025             0.0305 +/- 0.0275
+  Network + SS (reloc=False) 1.0005 1.6520    0.5603 +/- 0.0271             0.2472 +/- 0.0568
+   Network + SS (reloc=True)      — 1.6352    0.5767 +/- 0.0162             0.1614 +/- 0.0574
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
@@ -336,7 +332,7 @@ ax1.set_yscale("log")
 ax1.set_xlim(0.05, 160.0)
 ax1.set_ylim(0.01, 20.0)
 ax1.set_xlabel(r"Lag time $t$ [DPD units]")
-ax1.set_ylabel(r"$G_{\mathrm{GK}}(t)$ [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax1.set_ylabel(r"$G_{\mathrm{GK}}(t)$ [$k_B T / r_c^3$]")
 ax1.set_title(
     f"Equilibrium Green–Kubo Shear Stress Relaxation ({n_seeds} seeds, 95% CI)"
 )
@@ -345,6 +341,9 @@ ax1.legend(frameon=True, fontsize=8.8, loc="upper right")
 fig1.text(0.5, 0.01, footnote, ha="center", fontsize=7.5, color="#555555")
 plt.tight_layout(rect=(0.0, 0.03, 1.0, 1.0))
 plt.show()
+```
+
+```rst
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 309-321 -->
@@ -408,7 +407,7 @@ ax2.set_xlim(1.0, 420.0)
 ax2.set_ylim(-0.02, 0.92)
 ax2.set_xlabel(r"Hold time $t$ after uniaxial ramp ($\lambda = 1.4$) [DPD units]")
 ax2.set_ylabel(
-    r"$G_{\mathrm{deform}}(t) = \sigma_{\mathrm{true}}(t) / (\lambda^2 - \lambda^{-1})$"
+    r"$G_{\mathrm{deform}}(t) = \sigma_{\mathrm{true}}(t) / (\lambda^2 - \lambda^{-1})$ [$k_B T / r_c^3$]"
 )
 ax2.set_title(
     f"Uniaxial Deformation Stress Relaxation: Dynamic Melt vs. Trapped Network ({n_seeds} seeds)"
@@ -418,6 +417,9 @@ ax2.legend(frameon=True, fontsize=8.2, ncol=2, loc="upper right")
 fig2.text(0.5, 0.01, footnote, ha="center", fontsize=7.5, color="#555555")
 plt.tight_layout(rect=(0.0, 0.03, 1.0, 1.0))
 plt.show()
+```
+
+```rst
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 378-390 -->
@@ -476,7 +478,7 @@ _plot_band(
 )
 ax3a.set_title("(a) Uncrosslinked Melt: Dynamic Terminal Flow vs. Static Plateau")
 ax3a.set_xlabel(r"Time $t$ [DPD units]")
-ax3a.set_ylabel(r"$G(t)$ [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax3a.set_ylabel(r"$G(t)$ [$k_B T / r_c^3$]")
 ax3a.set_xscale("log")
 ax3a.set_yscale("log")
 ax3a.set_xlim(0.5, 500.0)
@@ -528,6 +530,9 @@ fig3.suptitle(
 fig3.text(0.5, 0.01, footnote, ha="center", fontsize=7.5, color="#555555")
 plt.tight_layout(rect=(0.0, 0.03, 1.0, 0.95))
 plt.show()
+```
+
+```rst
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 484-489 -->
@@ -585,7 +590,7 @@ ax4.bar(
 
 ax4.set_xticks(x_pos)
 ax4.set_xticklabels([lbl for lbl, _, _ in categories], fontsize=9.0)
-ax4.set_ylabel(r"Shear Modulus [$k_B T / \sigma_{\mathrm{DPD}}^3$]")
+ax4.set_ylabel(r"Shear Modulus [$k_B T / r_c^3$]")
 ax4.set_title(
     f"Late-Time DPD Modulus vs. Static MEHP Prediction ({n_seeds} seeds, 95% CI)"
 )
@@ -596,14 +601,9 @@ plt.tight_layout(rect=(0.0, 0.03, 1.0, 1.0))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 1.925 seconds)
+```rst
+```
+
+**Total running time of the script:** (0 minutes 2.046 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
-
-[`Download Jupyter notebook: plot_dpd_slipspring_rheology.ipynb`](_downloads/4fe1ae55cc8fa64d5e813dfb05ceef37/plot_dpd_slipspring_rheology.ipynb)
-
-[`Download Python source code: plot_dpd_slipspring_rheology.py`](_downloads/1e542aee8f7347d8617b382639ea8f68/plot_dpd_slipspring_rheology.py)
-
-[`Download zipped: plot_dpd_slipspring_rheology.zip`](_downloads/60bc0d0213bc7cc02d2edd64819aeaeb/plot_dpd_slipspring_rheology.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

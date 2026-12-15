@@ -4,10 +4,6 @@
 <!-- "auto_examples/structure_analysis/plot_resistance_distance_analysis.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
 # Topological Resistance Distance & Commute Time Analysis
@@ -36,21 +32,27 @@ $K(G) = \sum_{i < j} R_{ij} = N \operatorname{Tr}(\mathbf{L}^+)$
 determines the equilibrium radius of gyration
 $\langle R_g^2 \rangle_{\text{eq}} \propto K(G) / N^2$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 30-42 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 30-48 -->
 ```Python
 from collections import deque
 from pathlib import Path
+import sys
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 43-49 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 49-55 -->
 
 ## Canonical Polymer Architectures & Analytical Verification
 
@@ -59,7 +61,7 @@ the factory methods of [`ResistanceDistanceAnalysis`](../../api/pylimer_tools_cp
 and verify both pairwise effective resistances $R_{0, j}$ and the
 Kirchhoff index $K(G)$ against closed-form analytical expressions.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 49-215 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 55-221 -->
 ```Python
 def _star_kirchhoff_analytical(num_arms: int, arm_length: int) -> float:
     """Exact Kirchhoff index for a regular star tree (sum of subtree products)."""
@@ -226,6 +228,9 @@ plt.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 ```none
       Architecture  Nodes  Edges Total Weight  Connected  Components K(G) [Fast] K(G) [Spectral]  N*Tr(L+)
       Linear chain     25     24         24.0       True           1   2600.0000       2600.0000 2600.0000
@@ -236,7 +241,7 @@ Complete graph K_N     25    300        300.0       True           1     24.0000
 Zimm-Stockmayer g-factor at N=65: Ring g=0.5000 (exact 0.5000), 4-Arm Star g=0.6420 (asymptotic limit (3f-2)/f^2=0.6250)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 216-224 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 222-230 -->
 
 ## Node Centrality, Commute Times & Moore-Penrose Pseudo-Inverse
 
@@ -247,7 +252,7 @@ solve $\mathbf{L}_{\text{pinned}} \mathbf{X} = \mathbf{I}$, random-walk
 commute times $C_{ij} = 2 M R_{ij}$, and node resistance centralities
 $C_R(i) = (N - 1) / \sum_{j \neq i} R_{ij}$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 224-307 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 230-313 -->
 ```Python
 n_cent = 21
 star_cent = ResistanceDistanceAnalysis.create_star(num_arms=4, arm_length=5)
@@ -332,6 +337,9 @@ plt.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 ```none
 Star polymer (N=21) matrix checks:
   ||L L+ L - L||_F           = 7.53e-15
@@ -341,7 +349,7 @@ Star polymer (N=21) matrix checks:
   max |tot_res - rowsum(R)|  = 0.00e+00
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 308-316 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 314-322 -->
 
 ## Weighted Springs, Parallel Loops & Disconnected Polymer Networks
 
@@ -352,7 +360,7 @@ direct sparse Laplacian matrices via
 disconnected multi-component systems where inter-component resistances are
 infinite.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 316-355 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 322-361 -->
 ```Python
 # 1. Parallel and series weighted springs (0 --(w1=1, w2=3)-- 1 --(w3=2)-- 2)
 weighted_rda = ResistanceDistanceAnalysis(
@@ -404,7 +412,7 @@ Disconnected graph: is_connected=False, components=4 -> [[0, 1, 2, 3], [4, 5], [
   Pair (4, 9): R = inf
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 356-363 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 362-369 -->
 
 ## Crosslinked Polymer Network (Universe) & Batched / Chunked Solve Performance
 
@@ -414,20 +422,9 @@ via [`from_universe()`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.m
 compare effective resistance against shortest-path bond distance between
 crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 363-594 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 369-589 -->
 ```Python
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )
@@ -647,29 +644,24 @@ plt.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 61.36 ms
-  Batched multi-RHS: 21.97 ms (speedup: 2.79x)
+  Individual solves: 61.45 ms
+  Batched multi-RHS: 23.27 ms (speedup: 2.64x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   142.57 ms
-  All-pairs chunk_size=1:         0.61 ms
-  All-pairs chunk_size=128:       0.90 ms (vs loop: 157.8x, vs chunk=1: 0.67x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    22.83 ms
-  Kirchhoff fast (chunked):       0.66 ms (speedup: 34.6x, |diff|: 3.20e-07)
+  Pairwise loop (44,850 pairs):   143.23 ms
+  All-pairs chunk_size=1:         0.69 ms
+  All-pairs chunk_size=128:       0.79 ms (vs loop: 181.3x, vs chunk=1: 0.87x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    22.86 ms
+  Kirchhoff fast (chunked):       0.71 ms (speedup: 32.2x, |diff|: 3.20e-07)
 ```
 
-**Total running time of the script:** (0 minutes 1.631 seconds)
+**Total running time of the script:** (0 minutes 1.652 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
-
-[`Download Jupyter notebook: plot_resistance_distance_analysis.ipynb`](_downloads/6e97a52096dbb670ad83c28e1d77a6f9/plot_resistance_distance_analysis.ipynb)
-
-[`Download Python source code: plot_resistance_distance_analysis.py`](_downloads/a9c1a8af4eccd60cd9c1ba470ca8307e/plot_resistance_distance_analysis.py)
-
-[`Download zipped: plot_resistance_distance_analysis.zip`](_downloads/d4b72e7d676512320283539d2d4134b3/plot_resistance_distance_analysis.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

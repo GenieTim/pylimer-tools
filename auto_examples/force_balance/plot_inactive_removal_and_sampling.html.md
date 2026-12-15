@@ -4,10 +4,6 @@
 <!-- "auto_examples/force_balance/plot_inactive_removal_and_sampling.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>
 
 # Inactive Removal & Sampling
@@ -17,14 +13,17 @@ In [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_t
 so two complementary controls prevent dangling arms from artificially stiffening the network:
 
 1. **Sampling-time topological filtering** ([`EntanglementFilteringMode`](../../api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode)):
-   `OMIT_INACTIVE` (default) or `PRUNE_UPFRONT` avoids placing entanglements on dangling/soluble
-   strands. Passing `NONE` places links everywhere, inflating $G$ by >300–4000% near
+   `OMIT_INACTIVE` (default for [`sample_entanglements()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.sample_entanglements)
+   and on-demand sampling, whereas [`randomly_sample_entanglements()`](../../api/pylimer_tools_cpp.randomly_sample_entanglements.html.md#pylimer_tools_cpp.randomly_sample_entanglements)
+   and [`construct_with_random_entanglements()`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator.construct_with_random_entanglements) default to
+   unfiltered) or `PRUNE_UPFRONT` avoids placing entanglements on dangling/soluble strands.
+   Passing `NONE` places links everywhere, inflating $G$ by orders of magnitude near
    percolation unless pruned by the solver.
 2. **Solver-level simplification** ([`StructureSimplificationMode`](../../api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode)):
    `INACTIVE_ONLY` prunes zero-force dangling strands/entanglements; `INACTIVE_THEN_X2F`
    also collapses 2-functional nodes, compressing the sparse linear system by up to 80%+.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 17-38 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 20-45 -->
 ```Python
 from pathlib import Path
 import sys
@@ -36,7 +35,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import (  # noqa: E402
     plot_inactive_modulus_convergence,
     plot_inactive_relative_error,
@@ -47,7 +50,7 @@ from _study_runners import run_inactive_removal_and_sampling_simulation  # noqa:
 import pylimer_tools_cpp as pt  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 39-44 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 46-51 -->
 
 ## Comparing Filtering & Simplification Modes on a Defective Network
 
@@ -55,7 +58,7 @@ At $p = 0.80$, comparing `EntanglementFilteringMode.NONE` + `NO_SIMPLIFICATION`
 against `OMIT_INACTIVE` + `INACTIVE_THEN_X2F` demonstrates how inactive pruning
 eliminates unphysical dead-end constraints and shrinks the linear system.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 44-85 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 51-101 -->
 ```Python
 gen = pt.MCUniverseGenerator(18.0, 18.0, 18.0)
 gen.set_seed(42)
@@ -96,49 +99,67 @@ cache_path = get_example_cache_path(
     "inactive_removal_and_sampling_cache.npz", "force_balance"
 )
 data = load_or_compute_cache(cache_path, run_inactive_removal_and_sampling_simulation)
+
+g_true = data["g_filt_x2f_mean"]
+g_unf = data["g_unf_nosimp_mean"]
+infl_pct = (g_unf - g_true) / g_true * 100.0
+convs = data["conversions"]
+print(
+    f"Modulus inflation (NONE + NO_SIMPLIFICATION): "
+    f"{infl_pct[-1]:.1f}% at p={convs[-1]:.2f} to {infl_pct[0]:.0f}% at p={convs[0]:.2f}"
+)
 ```
 
 ```none
 Springs — naive: 700, simplified: 243
 Loading cached example data from inactive_removal_and_sampling_cache.npz...
+Modulus inflation (NONE + NO_SIMPLIFICATION): 19.8% at p=0.95 to 1643% at p=0.70
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 86-91 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 102-107 -->
 
 ## Shear Modulus Convergence & The Dangling-Chain Trap
 
-Without filtering or simplification, pinned dangling chains inflate $G$ by hundreds to
-thousands of percent below $p \approx 0.90$. Either pre-filtering or solver-level
+Without filtering or simplification, pinned dangling chains inflate $G$ dramatically
+below $p \approx 0.90$. Either pre-filtering or solver-level
 inactive removal restores the true physical percolation curve.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 91-95 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 107-111 -->
 ```Python
 plot_inactive_modulus_convergence(data)
 plot_inactive_relative_error(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 96-101 -->
+* ```rst
+  ```
+* ```rst
+  ```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 112-118 -->
 
 ## Topological Compression & Solver Complexity
 
 `INACTIVE_THEN_X2F` removes inactive springs and collapses 2-functional nodes, cutting
-active system size and solver iterations substantially near the gelation
-threshold.
+active system size and reducing solver iterations substantially relative to `INACTIVE_ONLY`
+near the gelation threshold (while `NO_SIMPLIFICATION` takes fewer total iterations because
+it skips iterative pruning).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 101-104 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 118-122 -->
 ```Python
 plot_inactive_topological_fractions(data)
 plot_inactive_solver_complexity(data)
+print(format_benchmark_footnote(data))
 ```
 
-**Total running time of the script:** (0 minutes 0.831 seconds)
+* ```rst
+  ```
+* ```rst
+  ```
+
+```none
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+```
+
+**Total running time of the script:** (0 minutes 0.856 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>
-
-[`Download Jupyter notebook: plot_inactive_removal_and_sampling.ipynb`](_downloads/0029a2e85275b4f296c01701f1120891/plot_inactive_removal_and_sampling.ipynb)
-
-[`Download Python source code: plot_inactive_removal_and_sampling.py`](_downloads/a9204ef5f15b929e171898feb9905c44/plot_inactive_removal_and_sampling.py)
-
-[`Download zipped: plot_inactive_removal_and_sampling.zip`](_downloads/8fd7652cc6d0a92b4bcf3a612f57ed3f/plot_inactive_removal_and_sampling.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

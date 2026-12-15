@@ -15,7 +15,8 @@ The thumbnail was created using the `polymer-graph-sketcher <https://genietim.gi
 
 # sphinx_gallery_thumbnail_path = '_static/thumbnails/network_generator/tetra-link.png'
 import datetime
-import os
+from pathlib import Path
+import tempfile
 
 from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator, MoleculeType
 
@@ -145,15 +146,13 @@ print(
 )
 
 
-# Save the universe to a file
+# Save the universe to a temporary LAMMPS data file
 print("Saving network structure...")
-writer = DataFileWriter(universe)
-
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
-writer.write_to_file("generated_structures/tetra_peg_network.data")
-print("Network saved to 'generated_structures/tetra_peg_network.data'")
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_path = Path(tmpdir) / "tetra_peg_network.data"
+    writer = DataFileWriter(universe)
+    writer.write_to_file(str(output_path))
+    print(f"Network saved to temporary file: {output_path.name}")
 
 # %%
 # Visualizing Strand Topology Breakdown

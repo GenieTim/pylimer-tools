@@ -4,10 +4,6 @@
 <!-- "auto_examples/force_balance/plot_sampling_cutoff_effect.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>
 
 # Sampling Cut-Off Effect
@@ -23,9 +19,9 @@ Two distinct physical regimes emerge as $r_{\text{cut}}$ is varied:
 2. **Pre-Strain Stiffening (:math:\`r_{text{cut}} gtrsim 1.5 b\`)**: Because pair counts in 3D
    scale as $P(r) \propto r^2$, mean pair separations approach $\bar{r} \approx \frac{3}{4} r_{\text{cut}}$.
    Merging distant beads into links introduces artificial pre-strain and inflates $G$
-   (buffered partially when using `entanglements_as_springs=True`).
+   (buffered partially when using `entanglement_mode=EntanglementMode.SPRING`).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 18-41 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 18-45 -->
 ```Python
 from pathlib import Path
 import sys
@@ -37,7 +33,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import (  # noqa: E402
     plot_cutoff_modulus_vs_rcut,
     plot_cutoff_network_parameter_interaction,
@@ -50,7 +50,7 @@ from _study_runners import run_sampling_cutoff_simulation  # noqa: E402
 import pylimer_tools_cpp as pt  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 42-47 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 46-51 -->
 
 ## Varying `upper_cutoff` in Entanglement Sampling
 
@@ -58,7 +58,7 @@ Passing `upper_cutoff` to [`sample_entanglements()`](../../api/pylimer_tools_cpp
 compares rigid links (`EntanglementMode.MERGED_LINKS`) vs. compliant springs
 (`EntanglementMode.SPRING`).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 47-68 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 51-72 -->
 ```Python
 gen = pt.MCUniverseGenerator(18.0, 18.0, 18.0)
 gen.set_seed(42)
@@ -87,55 +87,72 @@ r_cut=2.6: sampled=249, iterations=90
 Loading cached example data from sampling_cutoff_effect_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 69-74 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 73-79 -->
 
 ## Modulus & Initial Force Residual vs. $r_{\text{cut}}$
 
-Increasing $r_{\text{cut}}$ inflates both the initial force residual (from merging
-separated beads) and the relaxed shear modulus $G$, especially for
-rigid links.
+Increasing $r_{\text{cut}}$ inflates both the initial force residual (from
+joining separated beads—up to 2–3x higher for compliant springs than merged links
+because spring pre-strain scales directly with separation) and the relaxed shear
+modulus $G$ for both representations.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 74-78 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 79-83 -->
 ```Python
 plot_cutoff_modulus_vs_rcut(data)
 plot_cutoff_residual_vs_rcut(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 79-84 -->
+* ```rst
+  ```
+* ```rst
+  ```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 84-91 -->
 
 ## Interactions with Strand Length $N$, Conversion $p$, and Stoichiometry $r$
 
-Longer strands ($N = 70$) amplify entanglement sensitivity relative to crosslink
-elasticity, while incomplete conversion ($p = 0.82$) or stoichiometric imbalance
+Longer strands ($N = 70$) lower the overall crosslink modulus relative to shorter
+strands ($N = 30$), while the relative cut-off sensitivity
+$G(r_{\text{cut}}) / G(1.2)$ remains broadly similar across strand lengths at this
+system size. Incomplete conversion ($p = 0.82$) or stoichiometric imbalance
 ($r = 0.75$) reduce the active network modulus uniformly.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 84-88 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 91-95 -->
 ```Python
 plot_cutoff_strand_length_interaction(data)
 plot_cutoff_network_parameter_interaction(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 89-93 -->
+* ```rst
+  ```
+* ```rst
+  ```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 96-102 -->
 
 ## Sampled Pair Distance Distribution & Solver Iterations
 
-Sampled pair distances follow $P(r) \propto r^2$ up to $r_{\text{cut}}$,
-and larger pre-strains require more relaxation iterations to converge.
+Sampled pair distances follow the normalized 3D spherical-shell PDF
+$P(r) = 3 r^2 / r_{\text{cut}}^3$ up to $r_{\text{cut}}$,
+while CG relaxation iterations decrease monotonically with larger $r_{\text{cut}}$
+as denser cross-links/springs improve graph conditioning.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 93-96 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 102-106 -->
 ```Python
 plot_cutoff_pair_distance_distribution(data)
 plot_cutoff_solver_iterations(data)
+print(format_benchmark_footnote(data))
 ```
 
-**Total running time of the script:** (0 minutes 0.883 seconds)
+* ```rst
+  ```
+* ```rst
+  ```
+
+```none
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+```
+
+**Total running time of the script:** (0 minutes 0.903 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>
-
-[`Download Jupyter notebook: plot_sampling_cutoff_effect.ipynb`](_downloads/ef3bd07b92a8892d335438759baf0554/plot_sampling_cutoff_effect.ipynb)
-
-[`Download Python source code: plot_sampling_cutoff_effect.py`](_downloads/883600969ba0b81828cd39b6aeec05c2/plot_sampling_cutoff_effect.py)
-
-[`Download zipped: plot_sampling_cutoff_effect.zip`](_downloads/0e1bd384eb2fa35a0e5658095c66ee3b/plot_sampling_cutoff_effect.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

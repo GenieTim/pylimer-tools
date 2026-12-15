@@ -4,13 +4,9 @@
 <!-- "auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
-# KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
+# KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
 
 Normal Mode Analysis (NMA) in [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer)
 predicts the linear viscoelastic storage modulus $G'(\omega)$ and loss
@@ -18,13 +14,23 @@ modulus $G''(\omega)$ of entangled polymer networks from their bead-spring
 connectivity graph (Gusev and Bernhard [[GB24](../../acknowledgements.md#id7)]). Computing the full
 eigenvalue spectrum scales as $\mathcal{O}(N_{\text{atoms}}^3)$, which
 quickly becomes prohibitive for realistic representative volume elements (RVEs).
-The **Kernel Polynomial Method (KPM)** approximates the spectral density using
-Chebyshev moments and stochastic trace estimation in $\mathcal{O}(N_{\text{atoms}})$
-time.
+`pylimer-tools` provides three fast approximate spectral solvers:
 
-Here we compare KPM (with $M = 1024$ Chebyshev moments and $20$
-Rademacher random vectors) against full eigenvalue decomposition for realistic
-Gaussian bead-spring models of polydimethylsiloxane (PDMS,
+- **Kernel Polynomial Method (KPM)** ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.md#pylimer_tools_cpp.KPMConfig)):
+  approximates the spectral density using Chebyshev moments and stochastic
+  trace estimation in $\mathcal{O}(N_{\text{atoms}})$ time.
+- **Stochastic Lanczos Quadrature (SLQ)** ([`SLQConfig`](../../api/pylimer_tools_cpp.SLQConfig.md#pylimer_tools_cpp.SLQConfig)):
+  uses batched Lanczos tridiagonalization with stochastic trace estimation,
+  also scaling linearly as $\mathcal{O}(N_{\text{atoms}})$.
+- **Hybrid Exact + Deflated SLQ** ([`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.md#pylimer_tools_cpp.HybridConfig)):
+  computes the softest low-frequency eigenmodes explicitly and approximates the
+  remaining high-frequency tail via deflated SLQ.
+
+Here we compare KPM ($M = 1024$ Chebyshev moments, $20$ random
+vectors), SLQ ($200$ Lanczos steps, $20$ random vectors), and
+Hybrid ($100$ exact low modes + $200$-step SLQ tail) against full
+eigenvalue decomposition for realistic Gaussian bead-spring models of
+polydimethylsiloxane (PDMS,
 $\rho_{\text{bead}} \approx 2.23\,\text{nm}^{-3}$,
 $\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}$,
 $\langle b^2 \rangle \approx 1.11\,\text{nm}^2$) generated via
@@ -37,7 +43,7 @@ We examine:
 3. **Stoichiometric imbalance** $r = f N_{\text{xlinks}} / (2 N_{\text{strands}})$, and
 4. **Representative volume, sample count, and computational scaling**.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 31-64 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 41-74 -->
 ```Python
 from pathlib import Path
 import sys
@@ -72,7 +78,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 import pylimer_tools_cpp as pt  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 65-72 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 75-82 -->
 
 ## Single PDMS Realization with On-Demand Entanglement Sampling
 
@@ -80,9 +86,9 @@ Using [`get_parameters_for_polymer()`](../../pylimer_tools.io.md#pylimer_tools.i
 with `ParameterType.GAUSSIAN`, we generate a $L = 12\,\text{nm}$ PDMS
 network, sample entanglements on demand, add the entanglement springs as bonds
 in the generated [`Universe`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), and compare exact vs.
-KPM moduli.
+KPM, SLQ, and Hybrid moduli.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 72-158 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 82-170 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -143,8 +149,10 @@ print(
     f"Demo PDMS box (L={box_l:.0f} nm, N_atoms={universe.get_nr_of_atoms()}, "
     f"N_ent={len(pairs)}):"
 )
+mean_gp_hdr = "Mean Rel. Err. G' [%]"
+max_gp_hdr = "Max Rel. Err. G' [%]"
 print(
-    f"{'Method':<8} | {'Time [s]':>8} | {'Speedup':>8} | {"Mean Rel. Err. G' [%]":>21} | {"Max Rel. Err. G' [%]":>20}"
+    f"{'Method':<8} | {'Time [s]':>8} | {'Speedup':>8} | {mean_gp_hdr:>21} | {max_gp_hdr:>20}"
 )
 print("-" * 77)
 print(f"{'Exact':<8} | {t_exact_demo:8.3f} | {'1.0x':>8} | {'0.00':>21} | {'0.00':>20}")
@@ -174,14 +182,14 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    9.173 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.066 |   138.8x |                  2.09 |                 7.23
-SLQ      |    0.068 |   135.2x |                  0.98 |                 8.25
-Hybrid   |    0.178 |    51.6x |                  0.12 |                 0.53
+Exact    |    9.305 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.066 |   141.7x |                  2.09 |                 7.23
+SLQ      |    0.070 |   132.8x |                  0.98 |                 8.25
+Hybrid   |    0.173 |    53.6x |                  0.12 |                 0.53
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 159-170 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 171-182 -->
 
 ## Effect of Chain Length ($N$)
 
@@ -195,12 +203,15 @@ and $G''(\omega)$ accurately across the transition and Rouse regimes
 deviations only in the lowest-frequency tail where very few eigenvalues
 reside.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 170-173 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 182-185 -->
 ```Python
 plot_kpm_vs_exact_chain_length(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 174-184 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 186-196 -->
 
 ## Effect of Cross-link Conversion ($p$)
 
@@ -213,12 +224,15 @@ frequencies while leaving the high-frequency segmental Rouse response
 ($\omega\tau_0 \gtrsim 0.1$) largely unchanged. KPM captures this
 conversion-dependent softening faithfully without computing any eigenvalues.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 184-187 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 196-199 -->
 ```Python
 plot_kpm_vs_exact_conversion(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 188-199 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 200-211 -->
 
 ## Effect of Stoichiometric Imbalance ($r$)
 
@@ -232,35 +246,46 @@ regime, whereas excess cross-linker ($r = 1.25$) maintains a higher
 strand conversion and modulus closer to the stoichiometric reference
 ($r = 1.00$). Across all $r$, KPM tracks the exact spectra closely.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 199-202 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 211-214 -->
 ```Python
 plot_kpm_vs_exact_stoichiometry(data)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 203-217 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 215-233 -->
 
 ## Representative Volume, Sample Count, and Computational Scaling
 
 Evaluating the reference PDMS network ($N = 100$, $p = 0.95$,
 $r = 1.0$) across cubic box sizes $L \in [10, 36]\,\text{nm}$
 (from $\sim 2.2\times 10^3$ up to $\sim 1.04\times 10^5$ beads,
-$n_{\text{samples}} = 12$ realizations per box size) illustrates why KPM
-is essential for realistic RVE sizes. Full eigenvalue decomposition scales as
-$\mathcal{O}(N_{\text{atoms}}^3)$, becoming hundreds to thousands of
-times slower than KPM by $L = 20\,\text{nm}$ ($\sim 17{,}800$
-beads), whereas KPM scales linearly as $\mathcal{O}(N_{\text{atoms}})$
-and evaluates $L = 36\,\text{nm}$ ($\sim 1.04\times 10^5$ beads)
-in $\sim 9.8\,\text{s}$. Larger boxes also suppress finite-size scatter,
-reducing the number of realizations $n_{\text{samples}}$ required for a
-target 95% confidence interval.
+$n_{\text{samples}} = 12$ realizations per box size) illustrates why
+matrix-free spectral methods are essential for realistic RVE sizes. Full
+eigenvalue decomposition scales as $\mathcal{O}(N_{\text{atoms}}^3)$,
+becoming hundreds to thousands of times slower than KPM and SLQ by
+$L = 20\,\text{nm}$ ($\sim 17{,}800$ beads), whereas both KPM
+and SLQ scale linearly as $\mathcal{O}(N_{\text{atoms}})$ and evaluate
+$L = 36\,\text{nm}$ ($\sim 1.04\times 10^5$ beads) in under a
+second ($\sim 0.34\,\text{s}$ for KPM, $\sim 0.36\,\text{s}$ for
+SLQ). Hybrid trades higher setup cost (deflating $100$ exact low modes)
+for superior low-frequency accuracy when extreme soft modes are present.
+Larger boxes also suppress finite-size scatter, reducing the number of
+realizations $n_{\text{samples}}$ required for a target 95% confidence
+interval.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 217-267 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 233-287 -->
 ```Python
+mean_err_gp_col = "Mean Err G' [%]"
+max_err_gp_col = "Max Err G' [%]"
+mean_err_gpp_col = "Mean Err G'' [%]"
+max_err_gpp_col = "Max Err G'' [%]"
 print(
     "\nAccuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):"
 )
 print(
-    f"{'Method':<8} | {'Study':<13} | {"Mean Err G' [%]":>15} | {"Max Err G' [%]":>14} | {"Mean Err G'' [%]":>16} | {"Max Err G'' [%]":>15}"
+    f"{'Method':<8} | {'Study':<13} | {mean_err_gp_col:>15} | {max_err_gp_col:>14} | {mean_err_gpp_col:>16} | {max_err_gpp_col:>15}"
 )
 print("-" * 94)
 for method_key, method_label in (("kpm", "KPM"), ("slq", "SLQ"), ("hybrid", "Hybrid")):
@@ -306,6 +331,9 @@ for i, box_l_val in enumerate(data["rve_box_lengths"]):
 plot_kpm_vs_exact_rve_and_scaling(data)
 ```
 
+```rst
+```
+
 ```none
 Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):
 Method   | Study         | Mean Err G' [%] | Max Err G' [%] | Mean Err G'' [%] | Max Err G'' [%]
@@ -332,7 +360,7 @@ Runtime comparison per network (single-threaded worker, mean over repeats):
      36 |   103816 |   2318 |    skipped |    0.338s |    0.365s |    22.268s
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 268-273 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 288-293 -->
 
 ## Benchmark Hardware
 
@@ -340,7 +368,7 @@ Runtime comparison per network (single-threaded worker, mean over repeats):
 The cached runtime scaling benchmarks above were recorded on the
 hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 273-274 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 293-294 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
@@ -349,14 +377,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 13.018 seconds)
+**Total running time of the script:** (0 minutes 13.199 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
-
-[`Download Jupyter notebook: plot_kpm_vs_exact_pdms.ipynb`](_downloads/348b5a96015b90da5d34f3a76377a721/plot_kpm_vs_exact_pdms.ipynb)
-
-[`Download Python source code: plot_kpm_vs_exact_pdms.py`](_downloads/90948a6b6649d3fefad52fbd84f34d2e/plot_kpm_vs_exact_pdms.py)
-
-[`Download zipped: plot_kpm_vs_exact_pdms.zip`](_downloads/462f590aed3281862e66be0601171f1a/plot_kpm_vs_exact_pdms.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

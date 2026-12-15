@@ -15,14 +15,27 @@ and the :doc:`/modules` API reference, particularly of the :class:`~pylimer_tool
 
 The network generation system allows you to:
 
-- Create end-linked and vulcanized polymer networks with controllable topology
-- Generate solvent chains and background molecules
-- Control crosslinking degree and functionality
-- Set realistic bead distances and box sizes
+- Create end-linked, tetra-PEG, polydisperse, and vulcanized polymer networks with controllable topology
+- Generate solvent chains, monofunctional dangling ends, and multi-component mixtures
+- Control crosslinking conversion, loop formation weights, and spatial cutoff providers
+- Set realistic bead distances, masses, and box sizes for LAMMPS export
 
 The :class:`~pylimer_tools_cpp.MCUniverseGenerator` class is the main interface for network generation.
-The initial method was introduced in :cite:t:`gusev_numerical_2019`,
+The initial method was introduced in :cite:t:`gusev_numerical_2019`;
 the current implementation is more powerful, as needed for :cite:t:`bernhard_phantom_2025`.
+
+Examples in This Section
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+- **Simple Crosslinked Network** (``plot_simple_crosslinked_network.py``): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
+- **Adding Topology Information** (``plot_add_angles.py``): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Multi-Component System** (``plot_multi_component_system.py``): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
+- **Polydisperse Network** (``plot_polydisperse_system.py``): Sampling log-normal strand lengths and verifying the realized polydispersity index.
+- **Tetra-PEG Network Generation** (``plot_tetra_peg_network.py``): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Generate Vulcanized Networks** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Custom Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Monte Carlo Configuration** (``plot_monte_carlo_configuration.py``): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
+- **Algorithmic & PBC Failure Modes** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.
 
 
 .. raw:: html
@@ -35,23 +48,6 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
     <div class="sphx-glr-thumbnails">
 
 .. thumbnail-parent-div-open
-
-.. raw:: html
-
-    <div class="sphx-glr-thumbcontainer" tooltip="This example shows how to save a generated polymer network to a LAMMPS data file.">
-
-.. only:: html
-
-  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_save_network_thumb.png
-    :alt:
-
-  :doc:`/auto_examples/network_generator/plot_save_network`
-
-.. raw:: html
-
-      <div class="sphx-glr-thumbnail-title">Save Generated Network</div>
-    </div>
-
 
 .. raw:: html
 
@@ -89,23 +85,6 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="In the following, there are a few calls showing how to fine-tune the Monte Carlo network generation process:">
-
-.. only:: html
-
-  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_monte_carlo_configuration_thumb.png
-    :alt:
-
-  :doc:`/auto_examples/network_generator/plot_monte_carlo_configuration`
-
-.. raw:: html
-
-      <div class="sphx-glr-thumbnail-title">Monte Carlo Configuration</div>
-    </div>
-
-
-.. raw:: html
-
     <div class="sphx-glr-thumbcontainer" tooltip="The generated networks can include topological information.">
 
 .. only:: html
@@ -118,23 +97,6 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Adding Topology Information</div>
-    </div>
-
-
-.. raw:: html
-
-    <div class="sphx-glr-thumbcontainer" tooltip="In this example, we create a vulcanized network using the pylimer-tools library.">
-
-.. only:: html
-
-  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_vulcanized_network_thumb.png
-    :alt:
-
-  :doc:`/auto_examples/network_generator/plot_vulcanized_network`
-
-.. raw:: html
-
-      <div class="sphx-glr-thumbnail-title">Generate Vulcanized Networks</div>
     </div>
 
 
@@ -157,6 +119,23 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="In this example, we create a vulcanized network using the pylimer-tools library.">
+
+.. only:: html
+
+  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_vulcanized_network_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/network_generator/plot_vulcanized_network`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Generate Vulcanized Networks</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the link_strands_callback method to create custom crosslinking procedures as an alternative to the built-in linking methods, link_strands_to_conversion and link_strands_to_soluble_fraction. The callback function allows users to control when the crosslinking process should stop based on any criteria they can implement.">
 
 .. only:: html
@@ -169,6 +148,23 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Custom Crosslinking Callbacks</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Fine-tune the Monte Carlo network generation process in MCUniverseGenerator:">
+
+.. only:: html
+
+  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_monte_carlo_configuration_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/network_generator/plot_monte_carlo_configuration`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Monte Carlo Configuration</div>
     </div>
 
 
@@ -216,14 +212,13 @@ the current implementation is more powerful, as needed for :cite:t:`bernhard_pha
 .. toctree::
    :hidden:
 
-   /auto_examples/network_generator/plot_save_network
    /auto_examples/network_generator/plot_polydisperse_system
    /auto_examples/network_generator/plot_simple_crosslinked_network
-   /auto_examples/network_generator/plot_monte_carlo_configuration
    /auto_examples/network_generator/plot_add_angles
-   /auto_examples/network_generator/plot_vulcanized_network
    /auto_examples/network_generator/plot_multi_component_system
+   /auto_examples/network_generator/plot_vulcanized_network
    /auto_examples/network_generator/plot_custom_crosslinking_callback
+   /auto_examples/network_generator/plot_monte_carlo_configuration
    /auto_examples/network_generator/plot_tetra_peg_network
    /auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts
 

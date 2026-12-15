@@ -129,10 +129,11 @@ print(format_benchmark_footnote(data))
 #
 # Right below the mean-field end-linking gel point
 # (:math:`p_c = 1/\sqrt{3} \approx 0.577`), the soluble fraction dominates
-# (:math:`w_{\text{sol}} \approx 0.93`). Above :math:`p_c`, both DPD-cured and
+# (:math:`w_{\text{sol}} \approx 0.88` for DPD vs. :math:`1.00` for MC at :math:`p = 0.55`).
+# Above :math:`p_c`, both DPD-cured and
 # MC networks exhibit nearly identical active, dangling, and soluble weight
 # fractions, with DPD showing a slightly higher active fraction at intermediate
-# conversions (:math:`p = 0.70, 0.80`) due to lower primary-loop waste.
+# conversions (:math:`p = 0.70, 0.80`).
 
 t_cure = np.asarray(data["t_cure_grid"], dtype=float)
 p_kin_mean = np.asarray(data["p_kinetics_mean"], dtype=float)
@@ -238,15 +239,16 @@ plt.show()
 # tertiary, quaternary), where each loop of order :math:`k` contains
 # :math:`k(N + 1)` atoms.
 #
-# Interestingly, **in-situ DPD curing produces fewer primary and secondary
-# loops than matched-box MC synthesis** (at :math:`p = 0.94`:
-# :math:`2.3 \pm 1.2` vs. :math:`5.2 \pm 1.9` primary loops per 100
-# crosslinkers). Two physical effects drive this difference:
+# Across the conversion sweep, **in-situ DPD curing yields slightly lower
+# primary-loop averages than matched-box MC synthesis** (at :math:`p = 0.94`:
+# :math:`2.17 \pm 1.54` vs. :math:`2.83 \pm 2.04` primary loops per 100
+# crosslinkers, with overlapping 95% confidence intervals across 6 seeds).
+# Two physical effects influence loop statistics in this box:
 # (i) soft repulsive DPD forces (:math:`A = 25`) swell chains slightly
-# (:math:`C_\infty^{\text{eff}} \approx 1.07`) and create a depletion shell
+# (:math:`C_\infty^{\text{eff}} \approx 1.05`) and create a depletion shell
 # around crosslinkers, lowering the probability that a strand returns to the
 # same or an immediately adjacent crosslinker; and
-# (ii) in a periodic box with :math:`L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.87`,
+# (ii) in a periodic box with :math:`L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.88`,
 # ``MCUniverseGenerator`` links crosslinkers via minimum-image distances,
 # slightly biasing it toward shorter/self-returning pairs.
 
@@ -352,18 +354,18 @@ plt.show()
 #   carve a clear depletion hole in the crosslink--crosslink radial
 #   distribution function :math:`g_{xx}(r)` for :math:`r \lesssim 0.6` and
 #   suppress sub-box count fluctuations to a **sub-Poissonian Fano factor**
-#   (:math:`\sigma_n^2 / \langle n \rangle \approx 0.76 < 1`), whereas
+#   (:math:`\sigma_n^2 / \langle n \rangle \approx 0.64 \pm 0.21 < 1`), whereas
 #   white-noise MC crosslinkers exhibit :math:`g_{xx}(r) \approx 1` down to
-#   :math:`r \to 0` and a Poissonian Fano factor (:math:`\approx 1.0`).
+#   :math:`r \to 0` and a near-Poissonian Fano factor (:math:`\approx 0.91 \pm 0.42`).
 # - **Strand end-to-end distances** :math:`P(R_{\text{ee}})`: In DPD, strands
 #   equilibrate and wind freely across periodic boundaries, recovering the
 #   untruncated Gaussian distribution with
-#   :math:`R_{\text{ee}}^{\text{rms}} \approx 6.06` (close to
-#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.07`).
+#   :math:`R_{\text{ee}}^{\text{rms}} \approx 5.92 \pm 0.23` (close to
+#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.01`).
 #   In ``MCUniverseGenerator``, candidate crosslink pairs are evaluated via
 #   minimum-image distances, which truncates the upper tail of :math:`P(R_{\text{ee}})`
 #   when :math:`L/2 = 5.55 \lesssim R_{\text{ee}}^{\text{rms}}` and compresses
-#   :math:`R_{\text{ee}}^{\text{rms}}` to :math:`\approx 4.68`.
+#   :math:`R_{\text{ee}}^{\text{rms}}` to :math:`\approx 4.62 \pm 0.14`.
 
 r_grid = np.asarray(data["rdf_centers"], dtype=float)
 dpd_gxx = np.asarray(data["dpd_g_xx_final_mean"], dtype=float)
@@ -611,13 +613,16 @@ ax2.set_ylabel("Final coordinate RMSD [DPD units]")
 ax2.set_title("DPD OpenMP RNG Reproducibility (Identical Seed)")
 ax2.set_ylim(0.0, max(rmsd_vals) * 1.28)
 ax2.grid(True, axis="y", linestyle="--", alpha=0.45)
+n_backbone_omp = 50 * (20 - 1)
 ax2.text(
     0.04,
     0.94,
     (
-        "Bonds formed after 400 curing steps:\n"
-        f"  OMP_NUM_THREADS=1: {omp_1t_bonds[0]} vs {omp_1t_bonds[1]} (identical)\n"
-        f"  OMP_NUM_THREADS=2: {omp_2t_bonds[0]} vs {omp_2t_bonds[1]} (diverges)"
+        f"Total bonds after 400 curing steps ({n_backbone_omp} backbone + crosslinks):\n"
+        f"  OMP_NUM_THREADS=1: {omp_1t_bonds[0]} vs {omp_1t_bonds[1]} "
+        f"(+{omp_1t_bonds[0] - n_backbone_omp} xlinks, identical)\n"
+        f"  OMP_NUM_THREADS=2: {omp_2t_bonds[0]} vs {omp_2t_bonds[1]} "
+        f"(+{omp_2t_bonds[0] - n_backbone_omp} vs +{omp_2t_bonds[1] - n_backbone_omp} xlinks, diverges)"
     ),
     transform=ax2.transAxes,
     va="top",

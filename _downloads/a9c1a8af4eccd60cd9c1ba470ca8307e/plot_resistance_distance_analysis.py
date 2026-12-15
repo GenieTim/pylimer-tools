@@ -30,14 +30,20 @@ determines the equilibrium radius of gyration
 
 from collections import deque
 from pathlib import Path
+import sys
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe  # noqa: E402
 
 # %%
 # Canonical Polymer Architectures & Analytical Verification
@@ -362,18 +368,7 @@ for (u, v), val in zip(disc_pairs, disc_res):
 # crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
 
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )

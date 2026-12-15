@@ -4,10 +4,6 @@
 <!-- "auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
 # Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks
@@ -244,7 +240,7 @@ exact zero-load cut-edges ($w_s R_{AB} = 1$) from primary loops
 ($w_s R_{AB} = 0$), local non-PBC cycles ($0 < w_s R_{AB} < 1$,
 $\gamma_s = 0$), and PBC-spanning active backbone strands.
 Introducing entanglements via `EntanglementMode.MERGED_LINKS` couples
-spatially adjacent strands into 4-functional junctions, activating 30–45%
+spatially adjacent strands into 4-functional junctions, activating 32–49%
 of primary loops that carry zero load in the phantom limit.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 221-322 -->
@@ -350,6 +346,9 @@ fig.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 <!-- GENERATED FROM PYTHON SOURCE LINES 323-341 -->
 
 ## 2. Edge Leverage vs. Equilibrium Load, Tension & Uniaxial Deformation
@@ -357,7 +356,7 @@ plt.show()
 On active PBC-spanning strands, the binned ensemble mean
 $\langle \gamma_s \rangle$ tracks the phantom fluctuation-suppression
 line $1 - w_s R_{AB}$ closely
-($\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{–}0.99$),
+($\langle \gamma_s + w_s R_{AB} \rangle \approx 0.976\text{–}0.982$),
 confirming that $w_s R_{AB}$ governs **ensemble-averaged** load
 sharing. However, individual strands exhibit huge scatter driven by quenched
 PBC offsets $\mathbf{o}_s$. Moreover, in the bimodal network:
@@ -365,7 +364,7 @@ PBC offsets $\mathbf{o}_s$. Moreover, in the bimodal network:
 - Long $N = 90$ strands paired in parallel with short $N = 15$
   strands (local secondary loops) have tiny $w_s R_{AB} < 0.2$ (hence
   $1 - w_s R_{AB} > 0.8$) yet carry almost zero load
-  ($\gamma_s \approx 0.05$).
+  ($\gamma_s \approx 0.03$).
 - Short, stiff strands ($N = 15$) have higher $w_s R_{AB}$ and
   carry higher **equilibrium tension** $\|\mathbf{F}_s\|$, whereas long,
   soft strands ($N = 90$) store higher dimensionless elastic energy
@@ -553,6 +552,9 @@ fig.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 <!-- GENERATED FROM PYTHON SOURCE LINES 522-531 -->
 
 ## 3. Node Resistance Centrality vs. Topological Degree & Active Connectivity
@@ -562,8 +564,8 @@ junction buried inside a dangling tree apart from a backbone hub), global
 **node resistance centrality**
 $C_{\text{res}}(i) = (N_{\text{GCC}} - 1) / \sum_{j \neq i} R_{ij}$
 penalizes bottleneck bridges and tracks **active connectivity**
-$d_{i,\text{active}}$ strongly ($\rho = +0.66$ near percolation,
-$\rho = +0.84$ in the bimodal network).
+$d_{i,\text{active}}$ strongly ($\rho = +0.67$ near percolation,
+$\rho = +0.83$ in the bimodal network).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 531-611 -->
 ```Python
@@ -647,6 +649,9 @@ fig.tight_layout()
 plt.show()
 ```
 
+```rst
+```
+
 <!-- GENERATED FROM PYTHON SOURCE LINES 612-621 -->
 
 ## 4. Quantitative Correlation Matrix: Topology vs. Spatial Mechanics
@@ -659,7 +664,7 @@ observables ($\gamma_{\text{eq}}$, $\Delta\gamma_{\lambda=1.5}$,
 $\|\mathbf{F}_{\text{eq}}\|$, and $\Delta\|\mathbf{F}_{\lambda=1.5}\|$)
 on active PBC-spanning strands.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 621-697 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 621-698 -->
 ```Python
 desc_labels = [
     "Edge Leverage\n$w_s R_{AB}$",
@@ -705,7 +710,7 @@ fig.tight_layout()
 plt.show()
 
 # Print concise quantitative summary table
-print("\n=== Study 7 Ensemble Summary (8 Seeds, 95% Student-t CI) ===")
+print(f"\n=== Ensemble Summary ({n_seeds} Seeds, 95% Student-t CI) ===")
 for reg_key, reg_label in REGIMES:
     clean_lbl = reg_label.replace("$", "")
     print(f"\n{clean_lbl}:")
@@ -732,42 +737,38 @@ for reg_key, reg_label in REGIMES:
             f"  {str(d_name):16s}: "
             f"rho(gamma_eq)={sm[d_idx, 0]:+.3f} (r={pm[d_idx, 0]:+.3f}) | "
             f"rho(dgamma)={sm[d_idx, 1]:+.3f} (r={pm[d_idx, 1]:+.3f}) | "
-            f"rho(||F||)={sm[d_idx, 2]:+.3f} (r={pm[d_idx, 2]:+.3f})"
+            f"rho(||F||)={sm[d_idx, 2]:+.3f} (r={pm[d_idx, 2]:+.3f}) | "
+            f"rho(d||F||)={sm[d_idx, 3]:+.3f} (r={pm[d_idx, 3]:+.3f})"
         )
 
 print(f"\n{format_benchmark_footnote(cache)}")
 ```
 
+```rst
+```
+
 ```none
-=== Study 7 Ensemble Summary (8 Seeds, 95% Student-t CI) ===
+=== Ensemble Summary (8 Seeds, 95% Student-t CI) ===
 
 Near-Percolation (p=0.68, N=50):
   GCC active sum rule:  <gamma>=0.1174 +/- 0.0206, <1-w*R>=0.1354 +/- 0.0134, sum=0.9820
   Shear modulus G:      Phantom=0.0030 MPa, Merged=0.0089 MPa
   Primary loops active: 0.0% (Phantom) -> 31.5% +/- 10.8% (Merged)
-  leverage        : rho(gamma_eq)=-0.234 (r=-0.285) | rho(dgamma)=-0.000 (r=-0.017) | rho(||F||)=-0.131 (r=-0.065)
-  stiffness       : rho(gamma_eq)=-0.196 (r=-0.287) | rho(dgamma)=-0.000 (r=-0.085) | rho(||F||)=+0.031 (r=+0.033)
-  mean_centrality : rho(gamma_eq)=+0.316 (r=+0.253) | rho(dgamma)=-0.118 (r=-0.038) | rho(||F||)=+0.345 (r=+0.334)
+  leverage        : rho(gamma_eq)=-0.234 (r=-0.285) | rho(dgamma)=-0.000 (r=-0.017) | rho(||F||)=-0.131 (r=-0.065) | rho(d||F||)=-0.014 (r=+0.033)
+  stiffness       : rho(gamma_eq)=-0.196 (r=-0.287) | rho(dgamma)=-0.000 (r=-0.085) | rho(||F||)=+0.031 (r=+0.033) | rho(d||F||)=-0.002 (r=-0.006)
+  mean_centrality : rho(gamma_eq)=+0.316 (r=+0.253) | rho(dgamma)=-0.118 (r=-0.038) | rho(||F||)=+0.345 (r=+0.334) | rho(d||F||)=-0.111 (r=-0.080)
 
 Bimodal + Defects (p=0.92, N=15/90):
   GCC active sum rule:  <gamma>=0.3360 +/- 0.0112, <1-w*R>=0.3601 +/- 0.0038, sum=0.9759
   Shear modulus G:      Phantom=0.0385 MPa, Merged=0.1713 MPa
   Primary loops active: 0.0% (Phantom) -> 48.6% +/- 5.3% (Merged)
-  leverage        : rho(gamma_eq)=-0.436 (r=-0.424) | rho(dgamma)=-0.011 (r=-0.124) | rho(||F||)=+0.155 (r=+0.208)
-  stiffness       : rho(gamma_eq)=-0.510 (r=-0.448) | rho(dgamma)=-0.022 (r=-0.136) | rho(||F||)=+0.218 (r=+0.252)
-  mean_centrality : rho(gamma_eq)=+0.041 (r=+0.056) | rho(dgamma)=-0.011 (r=+0.007) | rho(||F||)=+0.380 (r=+0.395)
+  leverage        : rho(gamma_eq)=-0.436 (r=-0.424) | rho(dgamma)=-0.011 (r=-0.124) | rho(||F||)=+0.155 (r=+0.208) | rho(d||F||)=+0.003 (r=+0.029)
+  stiffness       : rho(gamma_eq)=-0.510 (r=-0.448) | rho(dgamma)=-0.022 (r=-0.136) | rho(||F||)=+0.218 (r=+0.252) | rho(d||F||)=-0.010 (r=+0.026)
+  mean_centrality : rho(gamma_eq)=+0.041 (r=+0.056) | rho(dgamma)=-0.011 (r=+0.007) | rho(||F||)=+0.380 (r=+0.395) | rho(d||F||)=-0.014 (r=+0.041)
 
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.999 seconds)
+**Total running time of the script:** (0 minutes 2.080 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
-
-[`Download Jupyter notebook: plot_resistance_vs_mehp_stress.ipynb`](_downloads/4e916fe460767ac7a29ba3ee93b7dc12/plot_resistance_vs_mehp_stress.ipynb)
-
-[`Download Python source code: plot_resistance_vs_mehp_stress.py`](_downloads/30ec1e1093971bf35f6cd013017074dd/plot_resistance_vs_mehp_stress.py)
-
-[`Download zipped: plot_resistance_vs_mehp_stress.zip`](_downloads/f507471d7ee9f971fff79f93240194b4/plot_resistance_vs_mehp_stress.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

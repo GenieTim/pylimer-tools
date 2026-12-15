@@ -29,7 +29,8 @@ Create complex systems with multiple components:
 
 
     import datetime
-    import os
+    from pathlib import Path
+    import tempfile
 
     from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator
 
@@ -90,7 +91,7 @@ Create complex systems with multiple components:
 
     # Crosslink polymer strands
     generator.link_strands_to_conversion(
-        crosslinker_conversion=crosslinker_conversion,  # 92.5% of crosslinker sites used
+        crosslinker_conversion=crosslinker_conversion,  # 85% of crosslinker sites used
     )
 
     # Get final system
@@ -99,13 +100,12 @@ Create complex systems with multiple components:
 
     print(f"Network generation completed at {datetime.datetime.now()}")
 
-    # Save the universe to a file
-    writer = DataFileWriter(universe)
-
-    if not os.path.exists("generated_structures"):
-        os.makedirs("generated_structures")
-
-    writer.write_to_file("generated_structures/multi_component_polymer_network.data")
+    # Save the universe to a temporary LAMMPS data file
+    with tempfile.TemporaryDirectory() as tmpdir:
+        output_path = Path(tmpdir) / "multi_component_polymer_network.data"
+        writer = DataFileWriter(universe)
+        writer.write_to_file(str(output_path))
+        print(f"Saved multi-component network to temporary file: {output_path.name}")
 
 
 
@@ -115,11 +115,12 @@ Create complex systems with multiple components:
 
  .. code-block:: none
 
-    Starting network generation at 2026-12-14 05:51:46.614277
+    Starting network generation at 2026-12-15 12:39:53.072518
     Adding crosslinkers...
     Adding solvent chains...
     Adding and linking polymer strands...
-    Network generation completed at 2026-12-14 05:51:46.615314
+    Network generation completed at 2026-12-15 12:39:53.073453
+    Saved multi-component network to temporary file: multi_component_polymer_network.data
 
 
 
@@ -187,7 +188,7 @@ We plot the distribution of atoms across all network components:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.120 seconds)
+   **Total running time of the script:** (0 minutes 0.121 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_multi_component_system.py:

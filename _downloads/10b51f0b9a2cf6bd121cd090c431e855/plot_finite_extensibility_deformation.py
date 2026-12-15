@@ -112,7 +112,7 @@ box_l = ((n_demo_strands * 25 + n_demo_strands // 2) / rho_beads) ** (1.0 / 3.0)
 gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
 gen.set_seed(42)
 gen.set_bead_distance(l_kuhn)
-gen.set_mean_squared_bead_distance(r02)
+gen.set_mean_squared_bead_distance(r02, update_mean=False)
 gen.config_nr_of_mc_steps(0)
 gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
 gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
@@ -166,6 +166,12 @@ data = load_or_compute_cache(cache_path, run_finite_extensibility_study)
 n_repeats = int(data["n_repeats"])
 footnote = format_benchmark_footnote(data)
 print(
+    f"Equilibrium G0 — Unimodal: {float(data['uni_g_eq_mean']):.4f} MPa "
+    f"(w_active={float(data['uni_active_mean']):.4f}), "
+    f"Bimodal: {float(data['bim_g_eq_mean']):.4f} MPa "
+    f"(w_active={float(data['bim_active_mean']):.4f})"
+)
+print(
     f"SlipMode check — default FIXED: {bool(data['slip_default_is_fixed'])}, "
     f"FIXED converged: {bool(data['slip_fixed_converged'])}, "
     f"SLIDING rejected: {bool(data['slip_sliding_rejected'])} "
@@ -178,14 +184,14 @@ print(
 # Multi-seed ensemble averages (6 independent networks, 3 orthogonal loading axes
 # per network, shaded 95% Student's :math:`t` confidence intervals) reveal:
 #
-# - At small extensions (:math:`\lambda \lesssim 1.8`), ``NonGaussianSpringForceEvaluator``
-#   agrees closely with ``HookeanForceEvaluator`` (within ~2–3% due to finite initial
-#   :math:`\langle x_0^2 \rangle \sim 1/N_s`).
+# - At small extensions (:math:`\lambda \lesssim 1.4`), ``NonGaussianSpringForceEvaluator``
+#   agrees closely with ``HookeanForceEvaluator`` (within ~2–3%, rising to ~4% by
+#   :math:`\lambda = 1.8` due to finite initial :math:`\langle x_0^2 \rangle \sim 1/N_s`).
 # - At larger strains, finite extensibility produces pronounced **strain stiffening**
 #   absent from Hookean springs.
-# - Even at matched :math:`\langle N \rangle \approx 25`, the **bimodal** network locks up
-#   and stiffens at lower stretch (:math:`\lambda \approx 3.8\text{–}4.2`) than the
-#   **unimodal** network (:math:`\lambda \approx 4.8\text{–}5.2`) because the 72%
+# - Even at matched :math:`\langle N \rangle \approx 25`, the **bimodal** network reaches
+#   high fractional extension and stiffens at lower stretch (:math:`\lambda \approx 3.8\text{–}4.2`)
+#   than the **unimodal** network (:math:`\lambda \approx 4.8\text{–}5.2`) because the 72%
 #   short-strand fraction (:math:`N_{\text{short}} = 9`) forms a percolating stiff backbone.
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=False)
@@ -284,10 +290,9 @@ plt.show()
 # from ideal neo-Hookean elasticity:
 #
 # - Hookean networks remain **strictly horizontal** at :math:`f^* = G_0` across all
-#   deformations (:math:`G_0^{\text{uni}} = 0.110\,\text{MPa}`,
-#   :math:`G_0^{\text{bim}} = 0.081\,\text{MPa}`, consistent with the slightly lower
-#   active weight fraction :math:`w_{\text{active}} = 0.843` vs. :math:`0.874` in the
-#   bimodal topology due to short-strand loop formation).
+#   deformations (with the bimodal network exhibiting a lower :math:`G_0` and
+#   slightly lower active weight fraction :math:`w_{\text{active}}` than the
+#   unimodal topology due to short-strand loop formation).
 # - Non-Gaussian networks exhibit the classic **Mooney–Rivlin upturn** as
 #   :math:`1/\lambda \to 0`. Equibiaxial extension reaches larger first strain invariant
 #   :math:`I_1 = 2\lambda^2 + \lambda^{-4}` at smaller :math:`\lambda`, driving a
@@ -377,27 +382,47 @@ plt.show()
 # %%
 # Limitations Exposed: Lock-Up Divergence & Solver Tolerance Sensitivity
 # ----------------------------------------------------------------------
-# Tracking the bimodal network (seed 104) beyond :math:`\lambda = 4.5` exposes four
+# Tracking the bimodal network (seed 104) past :math:`\lambda = 5` exposes four
 # numerical and physical limitations of the unregularized Padé evaluator:
 #
 # 1. **Short strands lock up first**: :math:`\max_{s \in \text{short}} r_s / (N_s l)`
-#    reaches :math:`0.99` at :math:`\lambda = 4.5` and crosses :math:`1.0` at
-#    :math:`\lambda = 4.75`, whereas long strands remain below :math:`0.74`.
+#    crosses :math:`1.0` near :math:`\lambda \approx 5.5`, whereas long strands
+#    (:math:`N = 66`) remain well below full extension.
 # 2. **Lock-up stiffness & stress explosion**: Above :math:`x_c = 0.99999`, C++
 #    ``langevin_inv`` transitions via a :math:`C^1`-continuous linear continuation
 #    (:math:`\beta_c + \beta'_c (x - x_c)` with :math:`\beta_c \approx 1\times 10^5`,
-#    :math:`\beta'_c \approx 1\times 10^{10}`), causing stress to rise by
-#    :math:`10^3\times` (to :math:`>2000\,\text{MPa}`) without bond scission.
-# 3. **Algorithm & tolerance sensitivity**: ``LD_LBFGS`` with tight tolerances
-#    (``xtol=1e-12``, ``ftol=1e-9``) achieves 10–100x lower force residuals than
-#    ``LD_MMA`` in fewer evaluations, whereas loose tolerances (``xtol=1e-5``,
-#    ``ftol=1e-4``, ``max_nr_of_steps=200``) terminate prematurely near lock-up and
-#    overpredict stress at :math:`\lambda = 4.5` by :math:`2.0\text{–}2.4\times`.
+#    :math:`\beta'_c \approx 1\times 10^{10}`), causing stress to jump by orders
+#    of magnitude (:math:`10^4\text{–}10^6\times`) without bond scission.
+# 3. **Algorithm & tolerance sensitivity**: Before lock-up, ``LD_LBFGS`` with tight
+#    tolerances (``xtol=1e-12``, ``ftol=1e-9``) achieves lower force residuals than
+#    ``LD_MMA``, while loose tolerances agree closely in stress up to :math:`\lambda = 5.0`.
+#    Once short strands exceed :math:`x = 1`, ``LD_LBFGS`` line search stalls
+#    (``ExitReason.FAILURE``) whereas ``LD_MMA`` continues converging.
 # 4. **Fixed contour partitions**: ``NonlinearOptimizationSolver`` requires
 #    ``SlipMode.FIXED``; entanglement links cannot slide to relieve short-segment
 #    overstretching.
 
 s_lams = data["solver_lams"]
+max_x_short = data["solver_lbfgs_tight_max_x_short"]
+cross_idx = np.where(max_x_short >= 1.0)[0]
+if len(cross_idx) > 0 and cross_idx[0] > 0:
+    i1 = int(cross_idx[0])
+    i0 = i1 - 1
+    frac = (1.0 - max_x_short[i0]) / (max_x_short[i1] - max_x_short[i0])
+    lam_lockup = float(s_lams[i0] + frac * (s_lams[i1] - s_lams[i0]))
+elif len(cross_idx) > 0:
+    lam_lockup = float(s_lams[int(cross_idx[0])])
+else:
+    lam_lockup = float(s_lams[-1])
+
+print(
+    f"Lock-up onset (seed {int(data['solver_seed'])}): max_x_short crosses 1.0 "
+    f"around lam={lam_lockup:.2f} "
+    f"(stress jumps {float(data['solver_lbfgs_tight_sig'][cross_idx[0] - 1]):.3f} -> "
+    f"{float(data['solver_lbfgs_tight_sig'][cross_idx[0]]):.1f} MPa)"
+    if len(cross_idx) > 0 and cross_idx[0] > 0
+    else f"Max short-strand extension: {float(np.max(max_x_short)):.3f}"
+)
 fig, axes = plt.subplots(2, 2, figsize=(12, 8.2))
 
 # Panel (a): Short vs long max fractional extension
@@ -457,7 +482,9 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset")
+ax.axvline(
+    lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset"
+)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel(r"Force Residual $\|\nabla E\|$", fontsize=10.5)
 ax.set_title("(b) Residual Norm Across Solvers & Tolerances", fontsize=11)
@@ -476,7 +503,7 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3)
+ax.axvline(lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel("NLopt Function Evaluations", fontsize=10.5)
 ax.set_title("(c) Solver Iteration Cost Near Lock-Up", fontsize=11)
@@ -495,7 +522,9 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset")
+ax.axvline(
+    lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset"
+)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel(r"Engineering Stress $\sigma_{\mathrm{eng}}$ [MPa]", fontsize=10.5)
 ax.set_title("(d) Unregularized Stress Divergence Past Lock-Up", fontsize=11)
@@ -525,7 +554,7 @@ plt.show()
 #   a peak near :math:`x_c`, modeling sacrificial rupture of overstretched short strands.
 #
 # Both regularized evaluators converge cleanly (``ExitReason.F_TOLERANCE`` across all
-# 6 seeds) all the way to :math:`\lambda = 7.5`, well past the :math:`\lambda \approx 4.75\text{–}6.5`
+# 6 seeds) all the way to :math:`\lambda = 7.5`, well past the :math:`\lambda \approx 5.0\text{–}6.5`
 # regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow up.
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))

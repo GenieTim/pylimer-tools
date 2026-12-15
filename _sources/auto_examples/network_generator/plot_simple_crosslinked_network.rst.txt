@@ -23,13 +23,15 @@ Simple Crosslinked Network
 
 Here's a minimal example of creating a crosslinked polymer network:
 
-.. GENERATED FROM PYTHON SOURCE LINES 8-51
+.. GENERATED FROM PYTHON SOURCE LINES 8-57
 
 .. code-block:: Python
 
 
-    import os
-    from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator
+    from pathlib import Path
+    import tempfile
+
+    from pylimer_tools_cpp import AtomStyle, DataFileWriter, MCUniverseGenerator
 
     # Create generator for a 50x50x50 simulation box
     generator = MCUniverseGenerator(50.0, 50.0, 50.0)
@@ -60,15 +62,19 @@ Here's a minimal example of creating a crosslinked polymer network:
     # Set masses, e.g. for LAMMPS
     universe.set_masses({1: 1.0, 2: 2.0})
 
-    print(f"Generated network with {universe.get_nr_of_atoms()} atoms")
+    print(
+        f"Generated network with {universe.get_nr_of_atoms()} atoms "
+        f"and {universe.get_nr_of_bonds()} bonds"
+    )
 
-    # Save the universe to a file
-    writer = DataFileWriter(universe)
-
-    if not os.path.exists("generated_structures"):
-        os.makedirs("generated_structures")
-
-    writer.write_to_file("generated_structures/simple_crosslinked_network.data")
+    # Save the universe to a temporary LAMMPS data file (bond-only topology -> AtomStyle.BOND)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        output_file = Path(tmpdir) / "simple_crosslinked_network.data"
+        writer = DataFileWriter(universe)
+        writer.config_reindex_atoms(True)
+        writer.config_atom_style(AtomStyle.BOND)
+        writer.write_to_file(str(output_file))
+        print(f"Network saved to temporary file: {output_file.name}")
 
 
 
@@ -78,19 +84,20 @@ Here's a minimal example of creating a crosslinked polymer network:
 
  .. code-block:: none
 
-    Generated network with 4100 atoms
+    Generated network with 4100 atoms and 4170 bonds
+    Network saved to temporary file: simple_crosslinked_network.data
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 52-56
+.. GENERATED FROM PYTHON SOURCE LINES 58-62
 
 Crosslinker Functionality Distribution
 --------------------------------------
 We analyze and visualize the effective functionality of the crosslinker
 nodes after linking:
 
-.. GENERATED FROM PYTHON SOURCE LINES 56-90
+.. GENERATED FROM PYTHON SOURCE LINES 62-96
 
 .. code-block:: Python
 
@@ -143,7 +150,7 @@ nodes after linking:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.111 seconds)
+   **Total running time of the script:** (0 minutes 0.112 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_simple_crosslinked_network.py:

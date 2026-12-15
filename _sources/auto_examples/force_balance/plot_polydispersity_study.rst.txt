@@ -36,7 +36,7 @@ We evaluate both the total entangled modulus :math:`G_{\text{total}}` and the ph
 modulus :math:`G_{\text{phantom}}` (without entanglements), isolating the entanglement
 contribution :math:`G_{\text{ent}} = G_{\text{total}} - G_{\text{phantom}}`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 21-42
+.. GENERATED FROM PYTHON SOURCE LINES 21-46
 
 .. code-block:: Python
 
@@ -53,7 +53,11 @@ contribution :math:`G_{\text{ent}} = G_{\text{total}} - G_{\text{phantom}}`.
             if _p not in sys.path:
                 sys.path.insert(0, _p)
 
-    from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+    from _example_cache import (  # noqa: E402
+        format_benchmark_footnote,
+        get_example_cache_path,
+        load_or_compute_cache,
+    )
     from _plotting import (  # noqa: E402
         plot_polydispersity_fractions,
         plot_polydispersity_modulus,
@@ -68,7 +72,7 @@ contribution :math:`G_{\text{ent}} = G_{\text{total}} - G_{\text{phantom}}`.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 43-48
+.. GENERATED FROM PYTHON SOURCE LINES 47-52
 
 Generating a Polydisperse Network
 ---------------------------------
@@ -76,7 +80,7 @@ Pass a per-strand list of lengths to :meth:`~pylimer_tools_cpp.MCUniverseGenerat
 and compare :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_mehp_simulator` with and
 without sampled entanglements.
 
-.. GENERATED FROM PYTHON SOURCE LINES 48-79
+.. GENERATED FROM PYTHON SOURCE LINES 52-83
 
 .. code-block:: Python
 
@@ -125,7 +129,7 @@ without sampled entanglements.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 80-85
+.. GENERATED FROM PYTHON SOURCE LINES 84-89
 
 Shear Modulus & Topological Fractions vs. Polydispersity
 --------------------------------------------------------
@@ -133,13 +137,14 @@ Across moderate polydispersities (:math:`1.0 \le D \le 1.8`, :math:`N_{\text{str
 95% confidence intervals over 8 repeats), :math:`G_{\text{total}}` and :math:`w_{\text{active}}`
 remain remarkably stable because :math:`\langle N \rangle` is held constant.
 
-.. GENERATED FROM PYTHON SOURCE LINES 85-88
+.. GENERATED FROM PYTHON SOURCE LINES 89-93
 
 .. code-block:: Python
 
 
     plot_polydispersity_modulus(data)
     plot_polydispersity_fractions(data)
+    print(format_benchmark_footnote(data))
 
 
 
@@ -161,13 +166,19 @@ remain remarkably stable because :math:`\langle N \rangle` is held constant.
          :class: sphx-glr-multi-img
 
 
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+
 
 
 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.490 seconds)
+   **Total running time of the script:** (0 minutes 0.375 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_polydispersity_study.py:

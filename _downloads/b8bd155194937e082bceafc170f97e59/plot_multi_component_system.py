@@ -7,7 +7,8 @@ Create complex systems with multiple components:
 """
 
 import datetime
-import os
+from pathlib import Path
+import tempfile
 
 from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator
 
@@ -68,7 +69,7 @@ generator.add_monofunctional_strands(
 
 # Crosslink polymer strands
 generator.link_strands_to_conversion(
-    crosslinker_conversion=crosslinker_conversion,  # 92.5% of crosslinker sites used
+    crosslinker_conversion=crosslinker_conversion,  # 85% of crosslinker sites used
 )
 
 # Get final system
@@ -77,13 +78,12 @@ universe.set_masses({1: 1.0, 2: 2.0, 3: 0.5, 4: 1.0})  # Different masses
 
 print(f"Network generation completed at {datetime.datetime.now()}")
 
-# Save the universe to a file
-writer = DataFileWriter(universe)
-
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
-writer.write_to_file("generated_structures/multi_component_polymer_network.data")
+# Save the universe to a temporary LAMMPS data file
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_path = Path(tmpdir) / "multi_component_polymer_network.data"
+    writer = DataFileWriter(universe)
+    writer.write_to_file(str(output_path))
+    print(f"Saved multi-component network to temporary file: {output_path.name}")
 
 # %%
 # Component Composition Visualization

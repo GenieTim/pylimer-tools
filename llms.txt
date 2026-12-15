@@ -2,7 +2,6 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-
 2021-2026, Tim Bernhard
 
 ## Pages
@@ -14,75 +13,73 @@
 - [Assumptions](assumptions.html.md): Quite a few assumptions were made in the making of this library,
 - [Command Line Interface](cli.html.md): Apart from the Python API, pylimer-tools provides a command line interface (CLI) for various functio...
 - [Examples](auto_examples/index.html.md): The following gallery contains example scripts demonstrating the usage of various features in pylime...
-- [Dissipative Particle Dynamics (DPD) Simulations](auto_examples/dpd_simulations/index.html.md): pylimer-tools provides a powerful framework for simulating coarse-grained polymer systems using Diss...
-- [NOTE](auto_examples/dpd_simulations/plot_dpd_simulation.html.md): Go to the end
-- [NOTE](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md): Go to the end
-- [NOTE](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md): Go to the end
-- [NOTE](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Go to the end
+- [Dissipative Particle Dynamics (DPD) Simulations](auto_examples/dpd_simulations/index.html.md): pylimer-tools provides a framework for simulating coarse-grained polymer melts
+- [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md): This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-too...
+- [DPD Simple Shear &amp; Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
+- [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
+- [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
 - [Force Balance, Maximum Entropy Homogenization Procedures](auto_examples/force_balance/index.html.md): pylimer-tools provides a unified implementation of the Force Balance &#91;BG25&#93;, Maximum Entropy Homogen...
-- [NOTE](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_polydispersity_study.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_representative_volume_pdms.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_fb_deformation_exp.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_force_balance.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_force_relaxation.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_force_balance_2.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_general_deformation_modes.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md): Go to the end
-- [NOTE](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md): Go to the end
+- [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md): In MEHPSimulator with LinearSystemMEHPSolver
+- [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md): In this example, we study the effect of precursor strand length polydispersity
+- [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md): In MEHP Force Balance (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;),
+- [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md): In MEHPSimulator (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;)
+- [Inactive Removal &amp; Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md): Networks below full conversion contain dangling chains, sol fractions, and loops.
+- [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md): In polymer network elasticity simulations using the Maximum Entropy Homogenization
+- [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md): When predicting the equilibrium shear modulus $G$ of polymer networks via
+- [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md): This example shows how to use the MEHPSimulator class in a deformation experiment.
+- [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md): This example demonstrates how to use the unified
+- [Force Balance](auto_examples/force_balance/plot_force_balance.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
+- [General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md): This example demonstrates general 3D affine and triclinic box deformations in
+- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Miller–Macosko recursive probability theory (MMT, Macosko and Miller &#91;MM76a&#93;,
+- [Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md): Real polymer elastomers span more than an order of magnitude in entanglement
+- [Finite Extensibility &amp; Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md): This example investigates finite-chain extensibility and large-strain stiffening in
 - [Network Generation](auto_examples/network_generator/index.html.md): pylimer-tools includes a powerful Monte Carlo-based network generator for creating realistic polymer...
-- [NOTE](auto_examples/network_generator/plot_save_network.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_polydisperse_system.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_simple_crosslinked_network.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_monte_carlo_configuration.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_add_angles.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_vulcanized_network.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_multi_component_system.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_tetra_peg_network.html.md): Go to the end
-- [NOTE](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md): Go to the end
+- [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md): This example demonstrates how to use the MCUniverseGenerator
+- [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md): Here’s a minimal example of creating a crosslinked polymer network:
+- [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md): The generated networks can include topological information.
+- [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md): Create complex systems with multiple components:
+- [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md): In this example, we create a vulcanized network using the pylimer-tools library.
+- [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md): This example demonstrates how to use the link_strands_callback()
+- [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md): Fine-tune the Monte Carlo network generation process in
+- [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md): This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
+- [Algorithmic &amp; PBC Failure Modes: &#96;MaxDistanceProvider&#96; Bias &amp; &#96;assume_box_large_enough&#96;](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md): Accurate polymer network modeling requires not only physically sound force fields
 - [Normal Mode Analysis](auto_examples/normal_mode_analysis/index.html.md): pylimer-tools provides a normal mode analysis (NMA) implementation to predict the loss and storage m...
-- [NOTE](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md): Go to the end
-- [NOTE](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md): Go to the end
-- [NOTE](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md): Go to the end
-- [File I/O: Readers &amp; Writers](auto_examples/readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing various LAMMPS file formats, en...
-- [NOTE](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_histogram_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_performance_caching.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_correlated_averages_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_unit_conversion.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_dump_file_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_data_file_reader.html.md): Go to the end
-- [NOTE](auto_examples/readers_writers/plot_data_file_writer.html.md): Go to the end
+- [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md): This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
+- [KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
+- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
+- [File I/O: Readers &amp; Writers](auto_examples/readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
+- [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
+- [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md): Process histogram data from fix ave/hist commands.
+- [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md): All readers support automatic caching for improved performance.
+- [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md): Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.
+- [Log &amp; Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md): Read LAMMPS log files containing thermodynamic output from the thermo command.
+- [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md): Read output from LAMMPS fix ave/time commands.
+- [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md): The DumpFileReader processes LAMMPS trajectory files.
+- [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md): Convert LAMMPS units to SI or other unit systems:
+- [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md): Take a later entry from a LAMMPS trajectory and save it as a data file.
+- [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md): LAMMPS bond swapping can significantly speed up equilibration for polymer networks.
+- [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
+- [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
+- [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
 - [Rouse &amp; Brownian Dynamics Simulations](auto_examples/rouse_simulations/index.html.md): pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
-- [NOTE](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md): Go to the end
-- [NOTE](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md): Go to the end
+- [Polymer Architectures &amp; Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md): This example bridges RouseBrownianSimulator and
+- [Rouse &amp; Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md): This example demonstrates how to use
 - [Structure Analysis](auto_examples/structure_analysis/index.html.md): pylimer-tools offers various tools to manipulate and analyze the topology of polymer networks.
-- [NOTE](auto_examples/structure_analysis/plot_decompose_structure.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_loop_analysis.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_structure_analysis.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md): Go to the end
-- [NOTE](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md): Go to the end
-- [Trajectory Analysis](auto_examples/trajectory_analysis/index.html.md): pylimer-tools provides advanced tools for analyzing molecular dynamics trajectories, particularly fo...
-- [NOTE](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md): Go to the end
+- [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
+- [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md): This example demonstrates how to analyze the end-to-end distribution of polymer chains
+- [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
+- [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
+- [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
+- [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
+- [Topological Resistance Distance &amp; Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md): This example demonstrates how to use
+- [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
+- [Trajectory Analysis](auto_examples/trajectory_analysis/index.html.md): pylimer-tools provides streaming tools for analyzing molecular dynamics trajectories of polymer netw...
+- [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
 - [Acknowledgements](acknowledgements.html.md): Please refer to the CITATION.cff file,
 - [src](modules.html.md): &#42; pylimer_tools package
 - [pylimer_tools package](pylimer_tools.html.md): &#42; pylimer_tools.calc package
 - [pylimer_tools.calc package](pylimer_tools.calc.html.md): This module is deprecated.
-- [pylimer_tools.io package](pylimer_tools.io.html.md): Bases: &#96;Enum&#96;
+- [pylimer_tools.io package](pylimer_tools.io.html.md): Bases: Enum
 - [pylimer_tools.utils package](pylimer_tools.utils.html.md): Store the object in the cache.
 - [pylimer_tools_cpp package](pylimer_tools_cpp.html.md): A collection of utility python functions for handling LAMMPS output and polymers in Python.
 - [detect_loop_entanglements](api/pylimer_tools_cpp.detect_loop_entanglements.html.md): Detect non-unraveling topological entanglements across a Universe by
@@ -97,88 +94,90 @@
 - [randomly_sample_entanglements_v2](api/pylimer_tools_cpp.randomly_sample_entanglements_v2.html.md): Alias for randomly_sample_entanglements (v2 has been unified into standard method).
 - [sample_strand_beads_on_demand](api/pylimer_tools_cpp.sample_strand_beads_on_demand.html.md): Deterministically realize the internal bead coordinates of a single strand
 - [split_csv](api/pylimer_tools_cpp.split_csv.html.md): Read a file containing a number of CSVs. Returns them split up.
-- [version_information](api/pylimer_tools_cpp.version_information.html.md): Returns  a string of the the current version, incl. git hash and date of compilation.
-- [Atom](api/pylimer_tools_cpp.Atom.html.md): Bases: &#96;pybind11_object&#96;
-- [AtomPairEntanglements](api/pylimer_tools_cpp.AtomPairEntanglements.html.md): Bases: &#96;pybind11_object&#96;
-- [AtomStyle](api/pylimer_tools_cpp.AtomStyle.html.md): Bases: &#96;Enum&#96;
-- [AveFileReader](api/pylimer_tools_cpp.AveFileReader.html.md): Bases: &#96;pybind11_object&#96;
-- [Axis](api/pylimer_tools_cpp.Axis.html.md): Bases: &#96;Enum&#96;
-- [BackTrackStatus](api/pylimer_tools_cpp.BackTrackStatus.html.md): Bases: &#96;Enum&#96;
-- [BondLengthStats](api/pylimer_tools_cpp.BondLengthStats.html.md): Bases: &#96;pybind11_object&#96;
-- [Box](api/pylimer_tools_cpp.Box.html.md): Bases: &#96;pybind11_object&#96;
-- [ComputeBackend](api/pylimer_tools_cpp.ComputeBackend.html.md): Bases: &#96;Enum&#96;
-- [ComputedDoubleValues](api/pylimer_tools_cpp.ComputedDoubleValues.html.md): Bases: &#96;IntEnum&#96;
-- [ComputedIntValues](api/pylimer_tools_cpp.ComputedIntValues.html.md): Bases: &#96;IntEnum&#96;
-- [Correlator](api/pylimer_tools_cpp.Correlator.html.md): Bases: &#96;pybind11_object&#96;
-- [CrosslinkerUniverse](api/pylimer_tools_cpp.CrosslinkerUniverse.html.md): Bases: &#96;pybind11_object&#96;
-- [DPDSimulator](api/pylimer_tools_cpp.DPDSimulator.html.md): Bases: &#96;pybind11_object&#96;
-- [DataFileReader](api/pylimer_tools_cpp.DataFileReader.html.md): Bases: &#96;pybind11_object&#96;
-- [DataFileWriter](api/pylimer_tools_cpp.DataFileWriter.html.md): Bases: &#96;pybind11_object&#96;
-- [DumpFileReader](api/pylimer_tools_cpp.DumpFileReader.html.md): Bases: &#96;pybind11_object&#96;
-- [EndToEndStats](api/pylimer_tools_cpp.EndToEndStats.html.md): Bases: &#96;pybind11_object&#96;
-- [EntanglementFilteringMode](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md): Bases: &#96;IntEnum&#96;
-- [EntanglementMode](api/pylimer_tools_cpp.EntanglementMode.html.md): Bases: &#96;Enum&#96;
-- [ExitReason](api/pylimer_tools_cpp.ExitReason.html.md): Bases: &#96;IntEnum&#96;
-- [HookeanForceEvaluator](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md): Bases: &#96;MEHPForceEvaluator&#96;
-- [HybridConfig](api/pylimer_tools_cpp.HybridConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [KPMConfig](api/pylimer_tools_cpp.KPMConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [LazyUniverseSequenceIterator](api/pylimer_tools_cpp.LazyUniverseSequenceIterator.html.md): Bases: &#96;pybind11_object&#96;
-- [LinearMaxDistanceProvider](api/pylimer_tools_cpp.LinearMaxDistanceProvider.html.md): Bases: &#96;MaxDistanceProvider&#96;
-- [LinearSystemMEHPSolver](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md): Bases: &#96;MEHPSolver&#96;
-- [LinkSwappingMode](api/pylimer_tools_cpp.LinkSwappingMode.html.md): Bases: &#96;Enum&#96;
-- [LoopCycleMode](api/pylimer_tools_cpp.LoopCycleMode.html.md): Bases: &#96;IntEnum&#96;
-- [LoopEntanglementResult](api/pylimer_tools_cpp.LoopEntanglementResult.html.md): Bases: &#96;pybind11_object&#96;
-- [LoopIntersectionInfo](api/pylimer_tools_cpp.LoopIntersectionInfo.html.md): Bases: &#96;pybind11_object&#96;
-- [MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPLinearSolverConfig](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPNonlinearSolverConfig](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPSimulator](api/pylimer_tools_cpp.MEHPSimulator.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPSlipLinkSolverConfig](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPSolveResult](api/pylimer_tools_cpp.MEHPSolveResult.html.md): Bases: &#96;pybind11_object&#96;
-- [MEHPSolver](api/pylimer_tools_cpp.MEHPSolver.html.md): Bases: &#96;pybind11_object&#96;
-- [MaxDistanceProvider](api/pylimer_tools_cpp.MaxDistanceProvider.html.md): Bases: &#96;pybind11_object&#96;
-- [Molecule](api/pylimer_tools_cpp.Molecule.html.md): Bases: &#96;pybind11_object&#96;
-- [MoleculeIterator](api/pylimer_tools_cpp.MoleculeIterator.html.md): Bases: &#96;pybind11_object&#96;
-- [MoleculeType](api/pylimer_tools_cpp.MoleculeType.html.md): Bases: &#96;Enum&#96;
-- [NoMaxDistanceProvider](api/pylimer_tools_cpp.NoMaxDistanceProvider.html.md): Bases: &#96;MaxDistanceProvider&#96;
-- [NonConvergenceBehaviour](api/pylimer_tools_cpp.NonConvergenceBehaviour.html.md): Bases: &#96;Enum&#96;
-- [NonGaussianSpringForceEvaluator](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md): Bases: &#96;MEHPForceEvaluator&#96;
-- [NonlinearOptimizationSolver](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md): Bases: &#96;MEHPSolver&#96;
-- [NonlinearSolverAlgorithm](api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html.md): Bases: &#96;Enum&#96;
-- [NormalModeAnalyzer](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md): Bases: &#96;pybind11_object&#96;
-- [NormalModeSolver](api/pylimer_tools_cpp.NormalModeSolver.html.md): Bases: &#96;Enum&#96;
-- [NormalModeSpectrum](api/pylimer_tools_cpp.NormalModeSpectrum.html.md): Bases: &#96;pybind11_object&#96;
-- [OutputConfiguration](api/pylimer_tools_cpp.OutputConfiguration.html.md): Bases: &#96;pybind11_object&#96;
-- [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: &#96;pybind11_object&#96;
-- [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: &#96;pybind11_object&#96;
-- [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: &#96;pybind11_object&#96;
-- [RouseSolverType](api/pylimer_tools_cpp.RouseSolverType.html.md): Bases: &#96;Enum&#96;
-- [SLESolver](api/pylimer_tools_cpp.SLESolver.html.md): Bases: &#96;Enum&#96;
-- [SLQConfig](api/pylimer_tools_cpp.SLQConfig.html.md): Bases: &#96;pybind11_object&#96;
-- [ShearPlane](api/pylimer_tools_cpp.ShearPlane.html.md): Bases: &#96;Enum&#96;
-- [SlipLinkRelaxationMethod](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md): Bases: &#96;Enum&#96;
-- [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: &#96;MEHPSolver&#96;
-- [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: &#96;Enum&#96;
-- [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: &#96;IntEnum&#96;
-- [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: &#96;pybind11_object&#96;
-- [StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: &#96;Enum&#96;
-- [Universe](api/pylimer_tools_cpp.Universe.html.md): Bases: &#96;pybind11_object&#96;
-- [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: &#96;pybind11_object&#96;
-- [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: &#96;MaxDistanceProvider&#96;
+- [version_information](api/pylimer_tools_cpp.version_information.html.md): Returns a string of the the current version, incl. git hash and date of compilation.
+- [Atom](api/pylimer_tools_cpp.Atom.html.md): Bases: pybind11_object
+- [AtomPairEntanglements](api/pylimer_tools_cpp.AtomPairEntanglements.html.md): Bases: pybind11_object
+- [AtomStyle](api/pylimer_tools_cpp.AtomStyle.html.md): Bases: Enum
+- [AveFileReader](api/pylimer_tools_cpp.AveFileReader.html.md): Bases: pybind11_object
+- [Axis](api/pylimer_tools_cpp.Axis.html.md): Bases: Enum
+- [BackTrackStatus](api/pylimer_tools_cpp.BackTrackStatus.html.md): Bases: Enum
+- [BondLengthStats](api/pylimer_tools_cpp.BondLengthStats.html.md): Bases: pybind11_object
+- [Box](api/pylimer_tools_cpp.Box.html.md): Bases: pybind11_object
+- [ComputeBackend](api/pylimer_tools_cpp.ComputeBackend.html.md): Bases: Enum
+- [ComputedDoubleValues](api/pylimer_tools_cpp.ComputedDoubleValues.html.md): Bases: IntEnum
+- [ComputedIntValues](api/pylimer_tools_cpp.ComputedIntValues.html.md): Bases: IntEnum
+- [Correlator](api/pylimer_tools_cpp.Correlator.html.md): Bases: pybind11_object
+- [CrosslinkerUniverse](api/pylimer_tools_cpp.CrosslinkerUniverse.html.md): Bases: pybind11_object
+- [DPDSimulator](api/pylimer_tools_cpp.DPDSimulator.html.md): Bases: pybind11_object
+- [DataFileReader](api/pylimer_tools_cpp.DataFileReader.html.md): Bases: pybind11_object
+- [DataFileWriter](api/pylimer_tools_cpp.DataFileWriter.html.md): Bases: pybind11_object
+- [DumpFileReader](api/pylimer_tools_cpp.DumpFileReader.html.md): Bases: pybind11_object
+- [EndToEndStats](api/pylimer_tools_cpp.EndToEndStats.html.md): Bases: pybind11_object
+- [EntanglementFilteringMode](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md): Bases: IntEnum
+- [EntanglementMode](api/pylimer_tools_cpp.EntanglementMode.html.md): Bases: Enum
+- [ExitReason](api/pylimer_tools_cpp.ExitReason.html.md): Bases: IntEnum
+- [HookeanForceEvaluator](api/pylimer_tools_cpp.HookeanForceEvaluator.html.md): Bases: MEHPForceEvaluator
+- [HybridConfig](api/pylimer_tools_cpp.HybridConfig.html.md): Bases: pybind11_object
+- [KPMConfig](api/pylimer_tools_cpp.KPMConfig.html.md): Bases: pybind11_object
+- [LazyUniverseSequenceIterator](api/pylimer_tools_cpp.LazyUniverseSequenceIterator.html.md): Bases: pybind11_object
+- [LinearMaxDistanceProvider](api/pylimer_tools_cpp.LinearMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
+- [LinearSystemMEHPSolver](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md): Bases: MEHPSolver
+- [LinkSwappingMode](api/pylimer_tools_cpp.LinkSwappingMode.html.md): Bases: Enum
+- [LoopCycleMode](api/pylimer_tools_cpp.LoopCycleMode.html.md): Bases: IntEnum
+- [LoopEntanglementResult](api/pylimer_tools_cpp.LoopEntanglementResult.html.md): Bases: pybind11_object
+- [LoopIntersectionInfo](api/pylimer_tools_cpp.LoopIntersectionInfo.html.md): Bases: pybind11_object
+- [MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md): Bases: pybind11_object
+- [MEHPForceEvaluator](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md): Bases: pybind11_object
+- [MEHPLinearSolverConfig](api/pylimer_tools_cpp.MEHPLinearSolverConfig.html.md): Bases: pybind11_object
+- [MEHPNetwork](api/pylimer_tools_cpp.MEHPNetwork.html.md): Bases: pybind11_object
+- [MEHPNonlinearSolverConfig](api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html.md): Bases: pybind11_object
+- [MEHPSimulator](api/pylimer_tools_cpp.MEHPSimulator.html.md): Bases: pybind11_object
+- [MEHPSlipLinkSolverConfig](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md): Bases: pybind11_object
+- [MEHPSolveResult](api/pylimer_tools_cpp.MEHPSolveResult.html.md): Bases: pybind11_object
+- [MEHPSolver](api/pylimer_tools_cpp.MEHPSolver.html.md): Bases: pybind11_object
+- [MaxDistanceProvider](api/pylimer_tools_cpp.MaxDistanceProvider.html.md): Bases: pybind11_object
+- [Molecule](api/pylimer_tools_cpp.Molecule.html.md): Bases: pybind11_object
+- [MoleculeIterator](api/pylimer_tools_cpp.MoleculeIterator.html.md): Bases: pybind11_object
+- [MoleculeType](api/pylimer_tools_cpp.MoleculeType.html.md): Bases: Enum
+- [NoMaxDistanceProvider](api/pylimer_tools_cpp.NoMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
+- [NonConvergenceBehaviour](api/pylimer_tools_cpp.NonConvergenceBehaviour.html.md): Bases: Enum
+- [NonGaussianSpringForceEvaluator](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md): Bases: MEHPForceEvaluator
+- [NonlinearOptimizationSolver](api/pylimer_tools_cpp.NonlinearOptimizationSolver.html.md): Bases: MEHPSolver
+- [NonlinearSolverAlgorithm](api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html.md): Bases: Enum
+- [NormalModeAnalyzer](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md): Bases: pybind11_object
+- [NormalModeSolver](api/pylimer_tools_cpp.NormalModeSolver.html.md): Bases: Enum
+- [NormalModeSpectrum](api/pylimer_tools_cpp.NormalModeSpectrum.html.md): Bases: pybind11_object
+- [OutputConfiguration](api/pylimer_tools_cpp.OutputConfiguration.html.md): Bases: pybind11_object
+- [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: pybind11_object
+- [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
+- [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
+- [RouseSolverType](api/pylimer_tools_cpp.RouseSolverType.html.md): Bases: Enum
+- [SLESolver](api/pylimer_tools_cpp.SLESolver.html.md): Bases: Enum
+- [SLQConfig](api/pylimer_tools_cpp.SLQConfig.html.md): Bases: pybind11_object
+- [ShearPlane](api/pylimer_tools_cpp.ShearPlane.html.md): Bases: Enum
+- [SlipLinkRelaxationMethod](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md): Bases: Enum
+- [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
+- [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
+- [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: IntEnum
+- [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
+- [StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
+- [Universe](api/pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
+- [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
+- [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
 - [STOP](api/pylimer_tools_cpp.STOP.html.md): Stop the linking process
 - [TRACK_BACKWARD](api/pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
 - [TRACK_FORWARD](api/pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): &#42;&#42;00:07.573&#42;&#42; total execution time for 4 files &#42;&#42;from auto_examples/dpd_simulations&#42;&#42;:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): &#42;&#42;00:17.500&#42;&#42; total execution time for 15 files &#42;&#42;from auto_examples/force_balance&#42;&#42;:
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): &#42;&#42;00:56.191&#42;&#42; total execution time for 10 files &#42;&#42;from auto_examples/network_generator&#42;&#42;:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): &#42;&#42;00:35.232&#42;&#42; total execution time for 3 files &#42;&#42;from auto_examples/normal_mode_analysis&#42;&#42;:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): &#42;&#42;00:02.353&#42;&#42; total execution time for 13 files &#42;&#42;from auto_examples/readers_writers&#42;&#42;:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): &#42;&#42;00:05.049&#42;&#42; total execution time for 2 files &#42;&#42;from auto_examples/rouse_simulations&#42;&#42;:
-- [Computation times](auto_examples/sg_execution_times.html.md): &#42;&#42;00:00.000&#42;&#42; total execution time for 0 files &#42;&#42;from auto_examples&#42;&#42;:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): &#42;&#42;00:05.504&#42;&#42; total execution time for 8 files &#42;&#42;from auto_examples/structure_analysis&#42;&#42;:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): &#42;&#42;01:32.300&#42;&#42; total execution time for 1 file &#42;&#42;from auto_examples/trajectory_analysis&#42;&#42;:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:07.824 total execution time for 4 files from auto_examples/dpd_simulations:
+- [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:16.781 total execution time for 14 files from auto_examples/force_balance:
+- [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.683 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:35.545 total execution time for 3 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:02.372 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:05.049 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:05.637 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:03.309 total execution time for 1 file from auto_examples/trajectory_analysis:
 
 ## Optional
 

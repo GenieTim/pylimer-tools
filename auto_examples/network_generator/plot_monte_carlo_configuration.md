@@ -4,127 +4,226 @@
 <!-- "auto_examples/network_generator/plot_monte_carlo_configuration.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 
 # Monte Carlo Configuration
 
-In the following, there are a few calls showing how to
-fine-tune the Monte Carlo network generation process:
+Fine-tune the Monte Carlo network generation process in
+[`MCUniverseGenerator`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator):
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 9-43 -->
+- **Loop suppression**: [`config_primary_loop_probability()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.config_primary_loop_probability)
+  and [`config_secondary_loop_probability()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.config_secondary_loop_probability)
+  weight or forbid primary (self-) and secondary (parallel) loops during end-linking.
+- **Spatial linking cutoffs**: [`use_zscore_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.use_zscore_max_distance),
+  [`use_linear_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance), and
+  [`disable_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.disable_max_distance) trade exactness
+  against linking speed. Passing `in_sqrt_multiplier=<b^2>` scales the cutoff
+  radius $r_{\max} = z \sqrt{N_{\text{bonds}} \langle b^2 \rangle}$ to the
+  RMS strand end-to-end distance (for 3D Maxwell–Boltzmann strands, $z=3.0$
+  retains $\approx 99.9994\%$ of equilibrium conformations).
+- **Bead equilibration**: [`config_nr_of_mc_steps()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
+  adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 22-88 -->
 ```Python
-import copy
+from collections import Counter
 import time
+from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
+import numpy as np
 
 from pylimer_tools.io.bead_spring_parameter_provider import (
     ParameterType,
     get_parameters_for_polymer,
 )
-from pylimer_tools_cpp import MCUniverseGenerator
+from pylimer_tools_cpp import MCUniverseGenerator, MoleculeType
 
-generator = MCUniverseGenerator(
-    50.0, 50.0, 50.0
-)  # Create a generator for a 50x50x50 simulation box
 
-# Configure the main options of the generator
-generator.set_seed(12345)  # Set random seed for reproducibility
-generator.set_bead_distance(1.0)  # Set mean bead-to-bead distance
+def _measure_mc_configuration(
+    n_strands: int,
+    n_beads: int,
+    b: float,
+    b2: float,
+    box_l: float,
+    *,
+    use_zscore: bool,
+    loop_prob: float,
+    mc_steps: int = 0,
+    seed: int = 12345,
+) -> Tuple[float, float, float]:
+    """Build and link a PDMS network and return (time_ms, prim_pct, sec_pct)."""
+    generator = MCUniverseGenerator(box_l, box_l, box_l)
+    generator.set_seed(seed)
+    generator.set_bead_distance(b)
+    generator.set_mean_squared_bead_distance(b2, update_mean=False)
+    generator.config_nr_of_mc_steps(mc_steps)
+    generator.config_primary_loop_probability(loop_prob)
+    generator.config_secondary_loop_probability(loop_prob)
 
-# Configure whether to generate loops or not
-generator.config_primary_loop_probability(0.0)  # Primary loops prohibited
-generator.config_secondary_loop_probability(0.0)  # Secondary loops prohibited
+    if use_zscore:
+        # Calibrate r_max = z * sqrt(N_bonds * <b^2>); z=3.0 covers ~99.9994% of conformations
+        generator.use_zscore_max_distance(3.0, b2)
+    else:
+        generator.disable_max_distance()
 
-# Improve performance of sampling pairs of crosslinks for large systems
-# Does not sample all pairs of crosslinks anymore,
-# only 99.9994% of those that are selected, but is ca. 60 times faster
-generator.use_zscore_max_distance(3.29)
+    generator.add_crosslinkers(n_strands // 2, 4)
+    generator.add_strands(n_strands, [n_beads] * n_strands)
 
-# Configure MC parameters
-# If you do not trust the Brownian Bridge process we use,
-# you can add additional Monte Carlo steps
-generator.config_nr_of_mc_steps(5000)  # More MC steps for better equilibration
+    t0 = time.perf_counter()
+    generator.link_strands_to_conversion(crosslinker_conversion=0.925)
+    elapsed_ms = (time.perf_counter() - t0) * 1e3
+
+    universe = generator.get_universe()
+    chains = universe.get_chains_with_crosslinker(2)
+    n_prim = sum(1 for c in chains if c.get_strand_type() == MoleculeType.PRIMARY_LOOP)
+    pair_counts: Dict[Tuple[int, int], int] = Counter()
+    for c in chains:
+        if c.get_strand_type() == MoleculeType.NETWORK_STRAND:
+            atoms = c.get_atoms()
+            pair = (
+                min(atoms[0].get_id(), atoms[-1].get_id()),
+                max(atoms[0].get_id(), atoms[-1].get_id()),
+            )
+            pair_counts[pair] += 1
+    n_sec_strands = sum(cnt for cnt in pair_counts.values() if cnt > 1)
+
+    return elapsed_ms, 100.0 * n_prim / n_strands, 100.0 * n_sec_strands / n_strands
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 44-52 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 89-95 -->
 
-In the following, we plot a performance comparison of using the z_score max distance or not,
-for a relatively small system. Please note that this always also depends on your system size,
-and even the density and length of the strands. If most distances have to be checked anyway,
-the overhead of the limit check would be apparent, for example.
+## Runtime & Loop Fraction Comparison on a Melt PDMS Network
 
-Apart from the z-score, there are two more methods to configure the limit used:
-- [`disable_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.disable_max_distance)
-- [`use_linear_max_distance()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.use_linear_max_distance)
+We compare `disable_max_distance()` against `use_zscore_max_distance(3.0, <b^2>)`
+and loop-probability weighting across 1,500 short PDMS strands ($N = 15$).
+For a full multi-seed study on large networks, see
+[Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](plot_mc_cutoff_and_pbc_artifacts.md).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 52-99 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 95-206 -->
 ```Python
-# Get parameters for PDMS polymer density and bead distance
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
+distance_units = params.get("distance_units")
+b_pdms = float(params.get("<b>").to(distance_units).magnitude)
+b2_pdms = float(params.get("<b^2>").to(distance_units**2).magnitude)
+rho_pdms = float(params.get_bead_density())
 
-n_strands = 50000
-n_atoms_per_strand = 50
+n_strands = 1500
+n_atoms_per_strand = 15
+volume = (n_strands * n_atoms_per_strand + n_strands // 2) / rho_pdms
+box_l = volume ** (1.0 / 3.0)
 
-volume = (n_strands * n_atoms_per_strand + 0.5 * n_strands) / params.get_bead_density()
+configs: List[Tuple[str, bool, float]] = [
+    ("No cutoff\n(loops=1.0)", False, 1.0),
+    ("z=3.0\n(loops=1.0)", True, 1.0),
+    ("z=3.0\n(loops=0.2)", True, 0.2),
+    ("z=3.0\n(loops=0.0)", True, 0.0),
+]
 
-generator_without_zscore = MCUniverseGenerator(
-    volume ** (1 / 3),
-    volume ** (1 / 3),
-    volume ** (1 / 3),
+times_ms: List[float] = []
+prim_pcts: List[float] = []
+sec_pcts: List[float] = []
+
+for label, z_on, p_loop in configs:
+    t_ms, prim, sec = _measure_mc_configuration(
+        n_strands=n_strands,
+        n_beads=n_atoms_per_strand,
+        b=b_pdms,
+        b2=b2_pdms,
+        box_l=box_l,
+        use_zscore=z_on,
+        loop_prob=p_loop,
+    )
+    times_ms.append(t_ms)
+    prim_pcts.append(prim)
+    sec_pcts.append(sec)
+    clean_lbl = label.replace("\n", " ")
+    print(
+        f"{clean_lbl:22s}: time = {t_ms:6.2f} ms | "
+        f"primary loops = {prim:5.2f}% | secondary loops = {sec:5.2f}%"
+    )
+
+labels = [c[0] for c in configs]
+x = np.arange(len(configs))
+
+fig, (ax_time, ax_loops) = plt.subplots(1, 2, figsize=(11.5, 4.4))
+
+# Panel (a): Linking wall time
+colors_time = ["#4C72B0", "#55A868", "#DD8452", "#C44E52"]
+bars_t = ax_time.bar(x, times_ms, color=colors_time, edgecolor="black", width=0.55)
+for bar in bars_t:
+    h = bar.get_height()
+    ax_time.text(
+        bar.get_x() + bar.get_width() / 2.0,
+        h + 0.02 * max(times_ms),
+        f"{h:.1f} ms",
+        ha="center",
+        va="bottom",
+        fontsize=9,
+    )
+ax_time.set_xticks(x)
+ax_time.set_xticklabels(labels, fontsize=9)
+ax_time.set_ylabel("Linking Wall Time [ms]")
+ax_time.set_title("(a) Cutoff Acceleration")
+ax_time.set_ylim(0, 1.15 * max(times_ms))
+ax_time.grid(True, axis="y", linestyle=":", alpha=0.6)
+
+# Panel (b): Resulting primary & secondary loop fractions
+width = 0.36
+bars_p = ax_loops.bar(
+    x - width / 2,
+    prim_pcts,
+    width,
+    label="Primary loops",
+    color="#4C72B0",
+    edgecolor="black",
 )
-generator_without_zscore.set_seed(12345)
-generator_without_zscore.set_bead_distance(1.0)
-
-generator_without_zscore.add_crosslinkers(int(0.5 * n_strands), 4)
-generator_without_zscore.add_strands(
-    n_strands, [n_atoms_per_strand for _ in range(n_strands)]
+bars_s = ax_loops.bar(
+    x + width / 2,
+    sec_pcts,
+    width,
+    label="Secondary loop strands",
+    color="#DD8452",
+    edgecolor="black",
 )
-generator_without_zscore.disable_max_distance()
+max_loop = max(max(prim_pcts), max(sec_pcts), 1.0)
+for bar in list(bars_p) + list(bars_s):
+    h = bar.get_height()
+    ax_loops.text(
+        bar.get_x() + bar.get_width() / 2.0,
+        h + 0.02 * max_loop,
+        f"{h:.1f}%",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+    )
+ax_loops.set_xticks(x)
+ax_loops.set_xticklabels(labels, fontsize=9)
+ax_loops.set_ylabel("Fraction of Strands [%]")
+ax_loops.set_title("(b) Loop Suppression via Probability Weighting")
+ax_loops.set_ylim(0, 1.18 * max_loop)
+ax_loops.legend(fontsize=9)
+ax_loops.grid(True, axis="y", linestyle=":", alpha=0.6)
 
-generator_with_zscore = copy.copy(generator_without_zscore)
-
-start_time_without = time.time()
-generator_without_zscore.link_strands_to_conversion(crosslinker_conversion=0.925)
-end_time_without = time.time()
-print(
-    f"Time without max distance: {end_time_without - start_time_without: .2f} seconds"
+fig.suptitle(
+    f"MC Configuration Trade-offs (PDMS Melt, {n_strands:,} strands, N={n_atoms_per_strand})",
+    fontsize=12,
+    fontweight="bold",
 )
-
-generator_with_zscore.use_zscore_max_distance(3.0)
-start_time_with = time.time()
-generator_with_zscore.link_strands_to_conversion(crosslinker_conversion=0.925)
-end_time_with = time.time()
-print(f"Time with z-score max distance: {end_time_with - start_time_with:.2f} seconds")
-
-# plot the difference for the thumbnail
-plt.figure()
-plt.bar(
-    ["Without Limit", "With Z-Score"],
-    [end_time_without - start_time_without, end_time_with - start_time_with],
-    color=["tab:blue", "tab:orange"],
-)
-plt.ylabel("Time (seconds)")
+fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
 plt.show()
 ```
 
-```none
-Time without max distance:  33.03 seconds
-Time with z-score max distance: 0.12 seconds
+```rst
 ```
 
-**Total running time of the script:** (0 minutes 33.395 seconds)
+```none
+No cutoff (loops=1.0) : time =  31.58 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   2.35 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   2.51 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   2.49 ms | primary loops =  0.00% | secondary loops =  0.00%
+```
+
+**Total running time of the script:** (0 minutes 0.565 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
-
-[`Download Jupyter notebook: plot_monte_carlo_configuration.ipynb`](_downloads/07be3595548b35b48888cc23a59fc693/plot_monte_carlo_configuration.ipynb)
-
-[`Download Python source code: plot_monte_carlo_configuration.py`](_downloads/2f0d4db909c9939a0008772972390977/plot_monte_carlo_configuration.py)
-
-[`Download zipped: plot_monte_carlo_configuration.zip`](_downloads/d7bfaa50aa60f26889fe6fe52c6e0995/plot_monte_carlo_configuration.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

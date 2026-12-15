@@ -45,21 +45,27 @@ phantom Gaussian network, while the **Kirchhoff index**
 determines the equilibrium radius of gyration
 :math:`\langle R_g^2 \rangle_{\text{eq}} \propto K(G) / N^2`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 30-42
+.. GENERATED FROM PYTHON SOURCE LINES 30-48
 
 .. code-block:: Python
 
 
     from collections import deque
     from pathlib import Path
+    import sys
     import time
 
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
 
-    from pylimer_tools.io.read_lammps_output_file import read_data_file
-    from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe
+    if "__file__" in globals():
+        _examples_dir = str(Path(__file__).resolve().parents[1])
+        if _examples_dir not in sys.path:
+            sys.path.insert(0, _examples_dir)
+    from _example_cache import find_fixtures_dir  # noqa: E402
+    from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+    from pylimer_tools_cpp import ResistanceDistanceAnalysis, Universe  # noqa: E402
 
 
 
@@ -68,7 +74,7 @@ determines the equilibrium radius of gyration
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 43-49
+.. GENERATED FROM PYTHON SOURCE LINES 49-55
 
 Canonical Polymer Architectures & Analytical Verification
 ---------------------------------------------------------
@@ -77,7 +83,7 @@ the factory methods of :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis`
 and verify both pairwise effective resistances :math:`R_{0, j}` and the
 Kirchhoff index :math:`K(G)` against closed-form analytical expressions.
 
-.. GENERATED FROM PYTHON SOURCE LINES 49-215
+.. GENERATED FROM PYTHON SOURCE LINES 55-221
 
 .. code-block:: Python
 
@@ -271,7 +277,7 @@ Kirchhoff index :math:`K(G)` against closed-form analytical expressions.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 216-224
+.. GENERATED FROM PYTHON SOURCE LINES 222-230
 
 Node Centrality, Commute Times & Moore-Penrose Pseudo-Inverse
 -------------------------------------------------------------
@@ -282,7 +288,7 @@ solve :math:`\mathbf{L}_{\text{pinned}} \mathbf{X} = \mathbf{I}`, random-walk
 commute times :math:`C_{ij} = 2 M R_{ij}`, and node resistance centralities
 :math:`C_R(i) = (N - 1) / \sum_{j \neq i} R_{ij}`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 224-307
+.. GENERATED FROM PYTHON SOURCE LINES 230-313
 
 .. code-block:: Python
 
@@ -393,7 +399,7 @@ commute times :math:`C_{ij} = 2 M R_{ij}`, and node resistance centralities
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 308-316
+.. GENERATED FROM PYTHON SOURCE LINES 314-322
 
 Weighted Springs, Parallel Loops & Disconnected Polymer Networks
 ----------------------------------------------------------------
@@ -404,7 +410,7 @@ direct sparse Laplacian matrices via
 disconnected multi-component systems where inter-component resistances are
 infinite.
 
-.. GENERATED FROM PYTHON SOURCE LINES 316-355
+.. GENERATED FROM PYTHON SOURCE LINES 322-361
 
 .. code-block:: Python
 
@@ -468,7 +474,7 @@ infinite.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 356-363
+.. GENERATED FROM PYTHON SOURCE LINES 362-369
 
 Crosslinked Polymer Network (Universe) & Batched / Chunked Solve Performance
 ----------------------------------------------------------------------------
@@ -478,24 +484,13 @@ via :meth:`~pylimer_tools_cpp.ResistanceDistanceAnalysis.from_universe`,
 compare effective resistance against shortest-path bond distance between
 crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
-.. GENERATED FROM PYTHON SOURCE LINES 363-594
+.. GENERATED FROM PYTHON SOURCE LINES 369-589
 
 .. code-block:: Python
 
 
 
-    def _find_fixtures_dir() -> Path:
-        for cur in (
-            [Path(__file__).resolve().parent] if "__file__" in globals() else []
-        ) + [Path.cwd()]:
-            for p in [cur] + list(cur.parents):
-                candidate = p / "tests" / "pylimer_tools" / "fixtures"
-                if candidate.is_dir():
-                    return candidate
-        return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-    _fixtures_dir = _find_fixtures_dir()
+    _fixtures_dir = find_fixtures_dir()
     universe = read_data_file(
         str(_fixtures_dir / "structure/network_100_a_46.structure.out")
     )
@@ -729,16 +724,16 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
     Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
     Evaluated 1540 crosslinker pairs (56 crosslinkers):
-      Individual solves: 61.36 ms
-      Batched multi-RHS: 21.97 ms (speedup: 2.79x)
+      Individual solves: 61.45 ms
+      Batched multi-RHS: 23.27 ms (speedup: 2.64x)
       Max difference:    0.00e+00
 
     All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-      Pairwise loop (44,850 pairs):   142.57 ms
-      All-pairs chunk_size=1:         0.61 ms
-      All-pairs chunk_size=128:       0.90 ms (vs loop: 157.8x, vs chunk=1: 0.67x, max diff: 0.00e+00)
-      Kirchhoff spectral (O(N^3)):    22.83 ms
-      Kirchhoff fast (chunked):       0.66 ms (speedup: 34.6x, |diff|: 3.20e-07)
+      Pairwise loop (44,850 pairs):   143.23 ms
+      All-pairs chunk_size=1:         0.69 ms
+      All-pairs chunk_size=128:       0.79 ms (vs loop: 181.3x, vs chunk=1: 0.87x, max diff: 0.00e+00)
+      Kirchhoff spectral (O(N^3)):    22.86 ms
+      Kirchhoff fast (chunked):       0.71 ms (speedup: 32.2x, |diff|: 3.20e-07)
 
 
 
@@ -746,7 +741,7 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.631 seconds)
+   **Total running time of the script:** (0 minutes 1.652 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_resistance_distance_analysis.py:

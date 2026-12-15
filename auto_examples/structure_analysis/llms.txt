@@ -2,21 +2,20 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-
 2021-2026, Tim Bernhard
 
 ## Pages in this subsection
 
 - [Structure Analysis](index.html.md): pylimer-tools offers various tools to manipulate and analyze the topology of polymer networks.
-- [NOTE](plot_decompose_structure.html.md): Go to the end
-- [NOTE](plot_loop_analysis.html.md): Go to the end
-- [NOTE](plot_end_to_end_distribution.html.md): Go to the end
-- [NOTE](plot_structure_analysis.html.md): Go to the end
-- [NOTE](plot_topological_leaf_pruning_vs_pbc.html.md): Go to the end
-- [NOTE](plot_loop_entanglement_detection_pdms.html.md): Go to the end
-- [NOTE](plot_resistance_distance_analysis.html.md): Go to the end
-- [NOTE](plot_resistance_vs_mehp_stress.html.md): Go to the end
-- [Computation times](sg_execution_times.html.md): &#42;&#42;00:05.504&#42;&#42; total execution time for 8 files &#42;&#42;from auto_examples/structure_analysis&#42;&#42;:
+- [Decompose/Split Structure](plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
+- [End-to-End Distribution](plot_end_to_end_distribution.html.md): This example demonstrates how to analyze the end-to-end distribution of polymer chains
+- [Loop Finding and Analysis](plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
+- [Extract Synthesis Parameters](plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
+- [Topological Leaf Pruning vs. PBC-Aware Force Balance](plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
+- [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
+- [Topological Resistance Distance &amp; Commute Time Analysis](plot_resistance_distance_analysis.html.md): This example demonstrates how to use
+- [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
+- [Computation times](sg_execution_times.html.md): 00:05.637 total execution time for 8 files from auto_examples/structure_analysis:
 
 ## Optional
 

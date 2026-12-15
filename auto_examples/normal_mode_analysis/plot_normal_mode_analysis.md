@@ -4,10 +4,6 @@
 <!-- "auto_examples/normal_mode_analysis/plot_normal_mode_analysis.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
 # Normal Mode Analysis (NMA)
@@ -19,17 +15,24 @@ solvers or approximate spectral methods ([`KPMConfig`](../../api/pylimer_tools_c
 
 Reference: Gusev and Bernhard [[GB24](../../acknowledgements.md#id7)]
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 12-115 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 12-110 -->
 ```Python
 from pathlib import Path
+import sys
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import (  # noqa: E402
     HybridConfig,
     KPMConfig,
     NormalModeAnalyzer,
@@ -37,20 +40,8 @@ from pylimer_tools_cpp import (
     SLQConfig,
 )
 
-
 # Load a LAMMPS data file (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 filePath = str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 universe = read_data_file(filePath)
 
@@ -124,13 +115,13 @@ for name, cfg in approx_configs:
     )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 116-119 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 111-114 -->
 
 ## Summary Table
 
 Compare runtime, speedup, and relative error against exact diagonalization.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 119-123 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 114-118 -->
 ```Python
 summary_df = pd.DataFrame(summary_rows)
 print(summary_df.to_string(index=False))
@@ -138,22 +129,20 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   15.463    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.044  353.4x                 17.65                79.86                   6.99                 47.27
-   SLQ    0.092  168.4x                  2.07                41.14                   1.03                  6.65
-Hybrid    0.296   52.2x                  0.44                 1.38                   0.49                  1.41
+ Exact   15.597    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.044  357.7x                 17.65                79.86                   6.99                 47.27
+   SLQ    0.092  169.7x                  2.07                41.14                   1.03                  6.65
+Hybrid    0.293   53.2x                  0.44                 1.38                   0.49                  1.41
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 124-131 -->
-<!-- todo:
-Apply conversion factors where necessary -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 119-123 -->
 
 ## Pairwise Comparison Plots (Exact vs. Each Approximate Method)
 
 Each panel compares Exact against a single approximate method so the curves
 remain easy to read.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 131-155 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 123-147 -->
 ```Python
 fig, axes = plt.subplots(
     1,
@@ -170,7 +159,7 @@ for ax, (name, _) in zip(axes, approx_configs):
     ax.loglog(frequencies, gp_approx, "b--", label=f"G' ({name})")
     ax.loglog(frequencies, gpp_approx, "r--", label=f"G'' ({name})")
     ax.set_title(f"Exact vs. {name}")
-    ax.set_xlabel("Frequency [rad/s]")
+    ax.set_xlabel(r"Reduced Frequency $\omega\tau_0$ [-]")
     ax.grid(True, which="both", linestyle="--", alpha=0.45)
     ax.legend(frameon=True, fontsize=8.5, loc="lower right")
 
@@ -180,14 +169,9 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 16.812 seconds)
+```rst
+```
+
+**Total running time of the script:** (0 minutes 16.944 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
-
-[`Download Jupyter notebook: plot_normal_mode_analysis.ipynb`](_downloads/fad61465a562c82c11b547553dceb6b1/plot_normal_mode_analysis.ipynb)
-
-[`Download Python source code: plot_normal_mode_analysis.py`](_downloads/05d5229a50b4f1c9fbea77654e66bc82/plot_normal_mode_analysis.py)
-
-[`Download zipped: plot_normal_mode_analysis.zip`](_downloads/fc9f8d7f4f2d7f7b2b6529e1a4935dd6/plot_normal_mode_analysis.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

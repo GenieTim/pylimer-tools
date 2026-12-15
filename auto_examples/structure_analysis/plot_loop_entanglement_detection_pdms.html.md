@@ -4,10 +4,6 @@
 <!-- "auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
 # Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters
@@ -44,7 +40,7 @@ Gaussian bead-spring parameters
 ($\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}$, sampling cutoff
 $d_c \approx 2.59\,\text{nm}$).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 38-85 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 38-89 -->
 ```Python
 from __future__ import annotations
 
@@ -61,7 +57,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _loop_entanglement_pdms_runner import (  # noqa: E402
     _extract_pdms_constants,
     run_pdms_loop_entanglement_study,
@@ -92,7 +92,7 @@ def _build_motif_universe(
     return universe
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 86-98 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 90-102 -->
 
 ## Live Geometric Validation: Hopf Link, Reverse-Wrapping Poke, & Multi-Cycle Cage
 
@@ -107,7 +107,7 @@ First we verify three exact topological benchmarks directly:
   parallel cycles; multi-cycle pairs share that physical strand crossing, yet
   strand-pair deduplication collapses them cleanly to 1 entanglement.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 98-212 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 102-216 -->
 ```Python
 u_hopf = _build_motif_universe(
     atoms=[
@@ -233,7 +233,7 @@ Reverse poke (Lk=0)    |             4 |            0 |            0
 Live PDMS box (L=15 nm, N=60, p=0.92): 23 MCB cycles, rho_loop(d <= d_c) = 0.0631 nm^-3 (vs rho_ent_PDMS = 0.0608 nm^-3)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 213-227 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 217-233 -->
 
 ## Ensemble PDMS Study: Pipeline Reduction, MCB vs. Per-Strand, & Conversion
 
@@ -245,12 +245,14 @@ $p \in [0.74, 0.97]$:
   unsigned hits), and strand-pair deduplication under a GF(2) minimum cycle
   basis brings the density directly into the $10^{-2}\text{–}10^{-1}\,\text{nm}^{-3}$
   regime alongside PDMS $\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}$
-  and Langley-trapped $\rho_{\text{ent}} T_e(p)$.
+  and Langley-trapped $\rho_{\text{ent}} T_e(p)$. Error bars indicate
+  95% Student-t confidence intervals (95% Student-t CI) across independent
+  seeds.
 - **Right**: Retaining redundant non-basis cycles (`MINIMAL_PER_STRAND`)
   inflates detected cycle counts and perimeter overcounting while running
   orders of magnitude slower than `MINIMUM_CYCLE_BASIS`.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 227-339 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 233-356 -->
 ```Python
 cache_path = get_example_cache_path(
     "loop_entanglement_pdms_cache.npz", "structure_analysis"
@@ -261,7 +263,14 @@ conv = data["conversions"]
 rho_ent_pdms = float(data["rho_ent_pdms"])
 d_cutoff = float(data["d_cutoff_pdms"])
 tight_cut = float(data["tight_cutoff"])
+conv_box_l = float(data["conv_box_l"])
+conv_strand_len = int(data["conv_strand_len"])
+n_conv_seeds = int(data["conv_seeds"])
 basis_box_l = float(data["basis_box_l"])
+n_basis_seeds = int(data["basis_seeds"])
+len_box_l = float(data["len_box_l"])
+len_conv = float(data["len_conv"])
+n_len_seeds = int(data["len_seeds"])
 
 fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.9))
 
@@ -281,19 +290,19 @@ ax.plot(
 ax.errorbar(
     conv,
     data["conv_rho_loop_dc_mean"],
-    yerr=data["conv_rho_loop_dc_std"],
+    yerr=data["conv_rho_loop_dc_ci"],
     fmt="D-",
     capsize=3,
     linewidth=2.0,
-    label=rf"Deduplicated MCB ($d_{{\min}}\leq d_c={d_cutoff:.2f}\,\mathrm{{nm}}$)",
+    label=rf"Deduplicated MCB ($d_{{\min}}\leq d_c={d_cutoff:.2f}\,\mathrm{{nm}}$, 95% Student-t CI)",
 )
 ax.errorbar(
     conv,
     data["conv_rho_loop_tight_mean"],
-    yerr=data["conv_rho_loop_tight_std"],
+    yerr=data["conv_rho_loop_tight_ci"],
     fmt="v:",
     capsize=3,
-    label=rf"Tight contact ($d_{{\min}}\leq {tight_cut:.1f}\,\mathrm{{nm}}$)",
+    label=rf"Tight contact ($d_{{\min}}\leq {tight_cut:.1f}\,\mathrm{{nm}}$, 95% Student-t CI)",
 )
 ax.plot(
     conv,
@@ -311,27 +320,28 @@ ax.axhline(
 ax.set_xlabel(r"Cross-link conversion $p$")
 ax.set_ylabel(r"Number density [$\mathrm{nm}^{-3}$]")
 ax.set_title(
-    r"Pipeline Filtering vs. PDMS $\rho_{\mathrm{ent}}$ ($L=18\,\mathrm{nm}, N=60$)"
+    rf"Pipeline Filtering vs. PDMS $\rho_{{\mathrm{{ent}}}}$ "
+    rf"($L={conv_box_l:.0f}\,\mathrm{{nm}}, N={conv_strand_len}$, {n_conv_seeds} seeds)"
 )
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8)
+ax.legend(fontsize=7.5)
 
 ax2 = axes[1]
 ax2.errorbar(
     conv,
     data["basis_rho_mcb_mean"],
-    yerr=data["basis_rho_mcb_std"],
+    yerr=data["basis_rho_mcb_ci"],
     fmt="D-",
     capsize=3,
-    label=r"$\mathrm{GF}(2)$ MCB density",
+    label=r"$\mathrm{GF}(2)$ MCB density (95% Student-t CI)",
 )
 ax2.errorbar(
     conv,
     data["basis_rho_per_strand_mean"],
-    yerr=data["basis_rho_per_strand_std"],
+    yerr=data["basis_rho_per_strand_ci"],
     fmt="s--",
     capsize=3,
-    label=r"Per-strand cycles (no MCB pruning)",
+    label=r"Per-strand cycles, no MCB pruning (95% Student-t CI)",
 )
 ax2.axhline(
     rho_ent_pdms,
@@ -354,35 +364,42 @@ ax2_t.set_ylabel(r"MCB runtime speedup ($\times$)", color="tab:purple")
 ax2_t.tick_params(axis="y", labelcolor="tab:purple")
 ax2.set_xlabel(r"Cross-link conversion $p$")
 ax2.set_ylabel(r"Detected density [$\mathrm{nm}^{-3}$]")
-ax2.set_title(rf"Cycle Basis Effect ($L={basis_box_l:.1f}\,\mathrm{{nm}}, N=60$)")
+ax2.set_title(
+    rf"Cycle Basis Effect ($L={basis_box_l:.1f}\,\mathrm{{nm}}, N={conv_strand_len}$, "
+    rf"{n_basis_seeds} seeds)"
+)
 ax2.grid(True, alpha=0.3)
 h1, l1 = ax2.get_legend_handles_labels()
 h2, l2 = ax2_t.get_legend_handles_labels()
-ax2.legend(h1 + h2, l1 + l2, fontsize=8, loc="upper left")
+ax2.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="upper left")
 
 plt.tight_layout()
 plt.show()
+```
+
+```rst
 ```
 
 ```none
 Loading cached example data from loop_entanglement_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 340-351 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 357-369 -->
 
 ## Chain-Length Scaling & Minimum Crossing Distance Distribution
 
 Evaluating Gaussian PDMS networks across precursor strand lengths
 $N \in \{30, 60, 100, 150\}$ at $p = 0.92$ shows that linked
 MCB cycles enclose strands tightly within the polymer mesh: the median closest
-bead-pair distance $d_{\min}$ is $\sim 0.3\,\mathrm{nm}$ (well
-below $d_c \approx 2.59\,\mathrm{nm}$), so nearly all topological
+bead-pair distance $d_{\min}$ is $\sim 0.25\text{–}0.32\,\mathrm{nm}$
+(well below $d_c \approx 2.59\,\mathrm{nm}$), so nearly all topological
 loop crossings are already physically localized contacts. In this
 non-excluded-volume Gaussian melt, the detected loop-catenation density
-spans $0.036\text{–}0.081\,\mathrm{nm}^{-3}$—straddling
+spans $0.037\text{–}0.083\,\mathrm{nm}^{-3}$ (error bars show 95%
+Student-t CI across 5 independent seeds)—straddling
 $\rho_{\text{ent, PDMS}} \approx 0.0608\,\mathrm{nm}^{-3}$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 351-417 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 369-440 -->
 ```Python
 n_vals = data["chain_lengths"]
 
@@ -392,18 +409,18 @@ ax = axes[0]
 ax.errorbar(
     n_vals,
     data["len_rho_loop_dc_mean"],
-    yerr=data["len_rho_loop_dc_std"],
+    yerr=data["len_rho_loop_dc_ci"],
     fmt="D-",
     capsize=3,
-    label=rf"Deduplicated MCB ($d_{{\min}} \leq d_c={d_cutoff:.2f}\,\mathrm{{nm}}$)",
+    label=rf"Deduplicated MCB ($d_{{\min}} \leq d_c={d_cutoff:.2f}\,\mathrm{{nm}}$, 95% Student-t CI)",
 )
 ax.errorbar(
     n_vals,
     data["len_rho_loop_tight_mean"],
-    yerr=data["len_rho_loop_tight_std"],
+    yerr=data["len_rho_loop_tight_ci"],
     fmt="v:",
     capsize=3,
-    label=rf"Tight contact ($d_{{\min}} \leq {tight_cut:.1f}\,\mathrm{{nm}}$)",
+    label=rf"Tight contact ($d_{{\min}} \leq {tight_cut:.1f}\,\mathrm{{nm}}$, 95% Student-t CI)",
 )
 ax.axhline(
     rho_ent_pdms,
@@ -413,25 +430,30 @@ ax.axhline(
 )
 ax.set_xlabel(r"Precursor strand length $N$ [beads]")
 ax.set_ylabel(r"Loop entanglement density [$\mathrm{nm}^{-3}$]")
-ax.set_title(r"Chain-Length Dependence ($L=20\,\mathrm{nm}, p = 0.92$)")
+ax.set_title(
+    rf"Chain-Length Dependence ($L={len_box_l:.0f}\,\mathrm{{nm}}, p = {len_conv:.2f}$, "
+    rf"{n_len_seeds} seeds)"
+)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8)
+ax.legend(fontsize=7.5)
 
 ax2 = axes[1]
 bins = np.linspace(0.0, 3.0, 31)
+med_n60 = float(np.median(data["dists_n60"]))
+med_n150 = float(np.median(data["dists_n150"]))
 ax2.hist(
     np.clip(data["dists_n60"], 0.0, 3.0),
     bins=bins,
     density=True,
     alpha=0.55,
-    label=rf"$N = 60$ (median={np.median(data['dists_n60']):.2f} nm)",
+    label=rf"$N = 60$ (median={med_n60:.2f} nm)",
 )
 ax2.hist(
     np.clip(data["dists_n150"], 0.0, 3.0),
     bins=bins,
     density=True,
     alpha=0.55,
-    label=rf"$N = 150$ (median={np.median(data['dists_n150']):.2f} nm)",
+    label=rf"$N = 150$ (median={med_n150:.2f} nm)",
 )
 ax2.axvline(
     d_cutoff,
@@ -450,7 +472,10 @@ plt.tight_layout()
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 418-425 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 441-448 -->
 
 ## Equilibrium Shear Modulus $G(p)$ via MEHP Force Balance
 
@@ -458,42 +483,42 @@ Feeding the detected `atom_pair_entanglements` directly into
 [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) (`EntanglementMode.MERGED_LINKS`)
 measures the mechanical stiffness contributed by topologically permanent loop
 catenations alongside the phantom network, calibrated PDMS random sampling,
-and analytical Miller-Macosko + Langley theory.
+and analytical Miller-Macosko + Langley theory (error bars show 95% Student-t CI).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 425-480 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 448-516 -->
 ```Python
 fig, ax = plt.subplots(figsize=(7.2, 5.0))
 ax.errorbar(
     conv,
     data["conv_g_phantom_mean"],
-    yerr=data["conv_g_phantom_std"],
+    yerr=data["conv_g_phantom_ci"],
     fmt="o--",
     capsize=3,
-    label="MEHP phantom (no entanglements)",
+    label="MEHP phantom (no entanglements, 95% Student-t CI)",
 )
 ax.errorbar(
     conv,
     data["conv_g_loop_dc_mean"],
-    yerr=data["conv_g_loop_dc_std"],
+    yerr=data["conv_g_loop_dc_ci"],
     fmt="D-",
     capsize=3,
-    label=r"MEHP + loop detection ($d_{\min}\leq d_c$)",
+    label=r"MEHP + loop detection ($d_{\min}\leq d_c$, 95% Student-t CI)",
 )
 ax.errorbar(
     conv,
     data["conv_g_loop_tight_mean"],
-    yerr=data["conv_g_loop_tight_std"],
+    yerr=data["conv_g_loop_tight_ci"],
     fmt="v:",
     capsize=3,
-    label=rf"MEHP + loop detection ($d_{{\min}}\leq {tight_cut:.1f}\,\mathrm{{nm}}$)",
+    label=rf"MEHP + loop detection ($d_{{\min}}\leq {tight_cut:.1f}\,\mathrm{{nm}}$, 95% Student-t CI)",
 )
 ax.errorbar(
     conv,
     data["conv_g_rand_mean"],
-    yerr=data["conv_g_rand_std"],
+    yerr=data["conv_g_rand_ci"],
     fmt="s-",
     capsize=3,
-    label=r"MEHP + calibrated random sampling ($\rho_{\mathrm{ent,PDMS}}$)",
+    label=r"MEHP + calibrated random sampling ($\rho_{\mathrm{ent,PDMS}}$, 95% Student-t CI)",
 )
 ax.plot(
     conv,
@@ -511,21 +536,35 @@ ax.plot(
 )
 ax.set_xlabel(r"Cross-link conversion $p$")
 ax.set_ylabel("Equilibrium shear modulus $G$ [MPa]")
-ax.set_title(r"PDMS Shear Modulus from Loop Catenations vs. Reference Models ($N=60$)")
+ax.set_title(
+    rf"PDMS Shear Modulus from Loop Catenations vs. Reference Models "
+    rf"($N={conv_strand_len}$, {n_conv_seeds} seeds)"
+)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8)
+ax.legend(fontsize=7.5)
 plt.tight_layout()
 plt.show()
+
+rho_len_min = float(np.min(data["len_rho_loop_dc_mean"]))
+rho_len_max = float(np.max(data["len_rho_loop_dc_mean"]))
+print(
+    f"\nChain-length scan (L={len_box_l:.0f} nm, p={len_conv:.2f}, "
+    f"{n_len_seeds} seeds, 95% Student-t CI): "
+    f"rho_loop(d <= d_c) spans {rho_len_min:.3f} to {rho_len_max:.3f} nm^-3; "
+    f"median d_min = {med_n60:.2f} nm (N=60), {med_n150:.2f} nm (N=150)."
+)
+print(f"\n{format_benchmark_footnote(data)}")
 ```
 
-**Total running time of the script:** (0 minutes 1.420 seconds)
+```rst
+```
+
+```none
+Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_c) spans 0.037 to 0.083 nm^-3; median d_min = 0.32 nm (N=60), 0.25 nm (N=150).
+
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+```
+
+**Total running time of the script:** (0 minutes 1.427 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
-
-[`Download Jupyter notebook: plot_loop_entanglement_detection_pdms.ipynb`](_downloads/6ddfe1ce29bb2f1ce3e8ba350699ca60/plot_loop_entanglement_detection_pdms.ipynb)
-
-[`Download Python source code: plot_loop_entanglement_detection_pdms.py`](_downloads/eba619d954adf42bc310b9cc4d03f9c2/plot_loop_entanglement_detection_pdms.py)
-
-[`Download zipped: plot_loop_entanglement_detection_pdms.zip`](_downloads/e2d887e960e79e0658ed7d169603dd03/plot_loop_entanglement_detection_pdms.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

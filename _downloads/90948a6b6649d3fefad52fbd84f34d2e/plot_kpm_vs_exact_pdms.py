@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-KPM vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
-==============================================================
+KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
+==========================================================================
 
 Normal Mode Analysis (NMA) in :class:`~pylimer_tools_cpp.NormalModeAnalyzer`
 predicts the linear viscoelastic storage modulus :math:`G'(\omega)` and loss
@@ -9,13 +9,23 @@ modulus :math:`G''(\omega)` of entangled polymer networks from their bead-spring
 connectivity graph (:cite:t:`gusev_molecular_2024`). Computing the full
 eigenvalue spectrum scales as :math:`\mathcal{O}(N_{\text{atoms}}^3)`, which
 quickly becomes prohibitive for realistic representative volume elements (RVEs).
-The **Kernel Polynomial Method (KPM)** approximates the spectral density using
-Chebyshev moments and stochastic trace estimation in :math:`\mathcal{O}(N_{\text{atoms}})`
-time.
+``pylimer-tools`` provides three fast approximate spectral solvers:
 
-Here we compare KPM (with :math:`M = 1024` Chebyshev moments and :math:`20`
-Rademacher random vectors) against full eigenvalue decomposition for realistic
-Gaussian bead-spring models of polydimethylsiloxane (PDMS,
+- **Kernel Polynomial Method (KPM)** (:class:`~pylimer_tools_cpp.KPMConfig`):
+  approximates the spectral density using Chebyshev moments and stochastic
+  trace estimation in :math:`\mathcal{O}(N_{\text{atoms}})` time.
+- **Stochastic Lanczos Quadrature (SLQ)** (:class:`~pylimer_tools_cpp.SLQConfig`):
+  uses batched Lanczos tridiagonalization with stochastic trace estimation,
+  also scaling linearly as :math:`\mathcal{O}(N_{\text{atoms}})`.
+- **Hybrid Exact + Deflated SLQ** (:class:`~pylimer_tools_cpp.HybridConfig`):
+  computes the softest low-frequency eigenmodes explicitly and approximates the
+  remaining high-frequency tail via deflated SLQ.
+
+Here we compare KPM (:math:`M = 1024` Chebyshev moments, :math:`20` random
+vectors), SLQ (:math:`200` Lanczos steps, :math:`20` random vectors), and
+Hybrid (:math:`100` exact low modes + :math:`200`-step SLQ tail) against full
+eigenvalue decomposition for realistic Gaussian bead-spring models of
+polydimethylsiloxane (PDMS,
 :math:`\rho_{\text{bead}} \approx 2.23\,\text{nm}^{-3}`,
 :math:`\rho_{\text{ent}} \approx 0.0608\,\text{nm}^{-3}`,
 :math:`\langle b^2 \rangle \approx 1.11\,\text{nm}^2`) generated via
@@ -68,7 +78,7 @@ import pylimer_tools_cpp as pt  # noqa: E402
 # with ``ParameterType.GAUSSIAN``, we generate a :math:`L = 12\,\text{nm}` PDMS
 # network, sample entanglements on demand, add the entanglement springs as bonds
 # in the generated :class:`~pylimer_tools_cpp.Universe`, and compare exact vs.
-# KPM moduli.
+# KPM, SLQ, and Hybrid moduli.
 
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -129,8 +139,10 @@ print(
     f"Demo PDMS box (L={box_l:.0f} nm, N_atoms={universe.get_nr_of_atoms()}, "
     f"N_ent={len(pairs)}):"
 )
+mean_gp_hdr = "Mean Rel. Err. G' [%]"
+max_gp_hdr = "Max Rel. Err. G' [%]"
 print(
-    f"{'Method':<8} | {'Time [s]':>8} | {'Speedup':>8} | {"Mean Rel. Err. G' [%]":>21} | {"Max Rel. Err. G' [%]":>20}"
+    f"{'Method':<8} | {'Time [s]':>8} | {'Speedup':>8} | {mean_gp_hdr:>21} | {max_gp_hdr:>20}"
 )
 print("-" * 77)
 print(f"{'Exact':<8} | {t_exact_demo:8.3f} | {'1.0x':>8} | {'0.00':>21} | {'0.00':>20}")
@@ -205,21 +217,29 @@ plot_kpm_vs_exact_stoichiometry(data)
 # Evaluating the reference PDMS network (:math:`N = 100`, :math:`p = 0.95`,
 # :math:`r = 1.0`) across cubic box sizes :math:`L \in [10, 36]\,\text{nm}`
 # (from :math:`\sim 2.2\times 10^3` up to :math:`\sim 1.04\times 10^5` beads,
-# :math:`n_{\text{samples}} = 12` realizations per box size) illustrates why KPM
-# is essential for realistic RVE sizes. Full eigenvalue decomposition scales as
-# :math:`\mathcal{O}(N_{\text{atoms}}^3)`, becoming hundreds to thousands of
-# times slower than KPM by :math:`L = 20\,\text{nm}` (:math:`\sim 17{,}800`
-# beads), whereas KPM scales linearly as :math:`\mathcal{O}(N_{\text{atoms}})`
-# and evaluates :math:`L = 36\,\text{nm}` (:math:`\sim 1.04\times 10^5` beads)
-# in :math:`\sim 9.8\,\text{s}`. Larger boxes also suppress finite-size scatter,
-# reducing the number of realizations :math:`n_{\text{samples}}` required for a
-# target 95% confidence interval.
+# :math:`n_{\text{samples}} = 12` realizations per box size) illustrates why
+# matrix-free spectral methods are essential for realistic RVE sizes. Full
+# eigenvalue decomposition scales as :math:`\mathcal{O}(N_{\text{atoms}}^3)`,
+# becoming hundreds to thousands of times slower than KPM and SLQ by
+# :math:`L = 20\,\text{nm}` (:math:`\sim 17{,}800` beads), whereas both KPM
+# and SLQ scale linearly as :math:`\mathcal{O}(N_{\text{atoms}})` and evaluate
+# :math:`L = 36\,\text{nm}` (:math:`\sim 1.04\times 10^5` beads) in under a
+# second (:math:`\sim 0.34\,\text{s}` for KPM, :math:`\sim 0.36\,\text{s}` for
+# SLQ). Hybrid trades higher setup cost (deflating :math:`100` exact low modes)
+# for superior low-frequency accuracy when extreme soft modes are present.
+# Larger boxes also suppress finite-size scatter, reducing the number of
+# realizations :math:`n_{\text{samples}}` required for a target 95% confidence
+# interval.
 
+mean_err_gp_col = "Mean Err G' [%]"
+max_err_gp_col = "Max Err G' [%]"
+mean_err_gpp_col = "Mean Err G'' [%]"
+max_err_gpp_col = "Max Err G'' [%]"
 print(
     "\nAccuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):"
 )
 print(
-    f"{'Method':<8} | {'Study':<13} | {"Mean Err G' [%]":>15} | {"Max Err G' [%]":>14} | {"Mean Err G'' [%]":>16} | {"Max Err G'' [%]":>15}"
+    f"{'Method':<8} | {'Study':<13} | {mean_err_gp_col:>15} | {max_err_gp_col:>14} | {mean_err_gpp_col:>16} | {max_err_gpp_col:>15}"
 )
 print("-" * 94)
 for method_key, method_label in (("kpm", "KPM"), ("slq", "SLQ"), ("hybrid", "Hybrid")):

@@ -4,10 +4,6 @@
 <!-- "auto_examples/force_balance/plot_finite_extensibility_deformation.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
 # Finite Extensibility & Large-Strain Stiffening
@@ -111,7 +107,7 @@ and verify that [`NonlinearOptimizationSolver`](../../api/pylimer_tools_cpp.Nonl
 enforces [`FIXED`](../../api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED) (meaning coupled non-Gaussian
 finite extensibility and sliding slip-links are not simultaneously supported).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 103-175 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 103-181 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.KUHN)
 l_kuhn = float(params.get("<b>").to("nm").magnitude)
@@ -124,7 +120,7 @@ box_l = ((n_demo_strands * 25 + n_demo_strands // 2) / rho_beads) ** (1.0 / 3.0)
 gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
 gen.set_seed(42)
 gen.set_bead_distance(l_kuhn)
-gen.set_mean_squared_bead_distance(r02)
+gen.set_mean_squared_bead_distance(r02, update_mean=False)
 gen.config_nr_of_mc_steps(0)
 gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
 gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
@@ -178,6 +174,12 @@ data = load_or_compute_cache(cache_path, run_finite_extensibility_study)
 n_repeats = int(data["n_repeats"])
 footnote = format_benchmark_footnote(data)
 print(
+    f"Equilibrium G0 — Unimodal: {float(data['uni_g_eq_mean']):.4f} MPa "
+    f"(w_active={float(data['uni_active_mean']):.4f}), "
+    f"Bimodal: {float(data['bim_g_eq_mean']):.4f} MPa "
+    f"(w_active={float(data['bim_active_mean']):.4f})"
+)
+print(
     f"SlipMode check — default FIXED: {bool(data['slip_default_is_fixed'])}, "
     f"FIXED converged: {bool(data['slip_fixed_converged'])}, "
     f"SLIDING rejected: {bool(data['slip_sliding_rejected'])} "
@@ -190,27 +192,28 @@ Hookean                    | sigma_eng(lam=2)=0.1108 MPa | exit=X_TOLERANCE
 NonGaussian (Pade)         | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
 SoftenedLangevin (Python)  | sigma_eng(lam=2)=0.1142 MPa | exit=F_TOLERANCE
 Loading cached example data from finite_extensibility_deformation_cache.npz...
+Equilibrium G0 — Unimodal: 0.1120 MPa (w_active=0.8682), Bimodal: 0.0792 MPa (w_active=0.8366)
 SlipMode check — default FIXED: True, FIXED converged: True, SLIDING rejected: True (NonlinearOptimizationSolver only supports SlipMode::FIXED.)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 176-190 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 182-196 -->
 
 ## Uniaxial & Equibiaxial Stress–Stretch Response (Gaussian vs. Inverse-Langevin)
 
 Multi-seed ensemble averages (6 independent networks, 3 orthogonal loading axes
 per network, shaded 95% Student’s $t$ confidence intervals) reveal:
 
-- At small extensions ($\lambda \lesssim 1.8$), `NonGaussianSpringForceEvaluator`
-  agrees closely with `HookeanForceEvaluator` (within ~2–3% due to finite initial
-  $\langle x_0^2 \rangle \sim 1/N_s$).
+- At small extensions ($\lambda \lesssim 1.4$), `NonGaussianSpringForceEvaluator`
+  agrees closely with `HookeanForceEvaluator` (within ~2–3%, rising to ~4% by
+  $\lambda = 1.8$ due to finite initial $\langle x_0^2 \rangle \sim 1/N_s$).
 - At larger strains, finite extensibility produces pronounced **strain stiffening**
   absent from Hookean springs.
-- Even at matched $\langle N \rangle \approx 25$, the **bimodal** network locks up
-  and stiffens at lower stretch ($\lambda \approx 3.8\text{–}4.2$) than the
-  **unimodal** network ($\lambda \approx 4.8\text{–}5.2$) because the 72%
+- Even at matched $\langle N \rangle \approx 25$, the **bimodal** network reaches
+  high fractional extension and stiffens at lower stretch ($\lambda \approx 3.8\text{–}4.2$)
+  than the **unimodal** network ($\lambda \approx 4.8\text{–}5.2$) because the 72%
   short-strand fraction ($N_{\text{short}} = 9$) forms a percolating stiff backbone.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 190-280 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 196-286 -->
 ```Python
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=False)
 
@@ -302,7 +305,10 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 281-295 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 287-300 -->
 
 ## Mooney–Rivlin Reduced Stress Analysis
 
@@ -310,16 +316,15 @@ Plotting the reduced stress $f^*$ against $1/\lambda$ isolates deviations
 from ideal neo-Hookean elasticity:
 
 - Hookean networks remain **strictly horizontal** at $f^* = G_0$ across all
-  deformations ($G_0^{\text{uni}} = 0.110\,\text{MPa}$,
-  $G_0^{\text{bim}} = 0.081\,\text{MPa}$, consistent with the slightly lower
-  active weight fraction $w_{\text{active}} = 0.843$ vs. $0.874$ in the
-  bimodal topology due to short-strand loop formation).
+  deformations (with the bimodal network exhibiting a lower $G_0$ and
+  slightly lower active weight fraction $w_{\text{active}}$ than the
+  unimodal topology due to short-strand loop formation).
 - Non-Gaussian networks exhibit the classic **Mooney–Rivlin upturn** as
   $1/\lambda \to 0$. Equibiaxial extension reaches larger first strain invariant
   $I_1 = 2\lambda^2 + \lambda^{-4}$ at smaller $\lambda$, driving a
   stronger upturn at comparable inverse stretch.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 295-377 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 300-382 -->
 ```Python
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=False)
 
@@ -403,33 +408,56 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 378-399 -->
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 383-404 -->
 
 ## Limitations Exposed: Lock-Up Divergence & Solver Tolerance Sensitivity
 
-Tracking the bimodal network (seed 104) beyond $\lambda = 4.5$ exposes four
+Tracking the bimodal network (seed 104) past $\lambda = 5$ exposes four
 numerical and physical limitations of the unregularized Padé evaluator:
 
 1. **Short strands lock up first**: $\max_{s \in \text{short}} r_s / (N_s l)$
-   reaches $0.99$ at $\lambda = 4.5$ and crosses $1.0$ at
-   $\lambda = 4.75$, whereas long strands remain below $0.74$.
+   crosses $1.0$ near $\lambda \approx 5.5$, whereas long strands
+   ($N = 66$) remain well below full extension.
 2. **Lock-up stiffness & stress explosion**: Above $x_c = 0.99999$, C++
    `langevin_inv` transitions via a $C^1$-continuous linear continuation
    ($\beta_c + \beta'_c (x - x_c)$ with $\beta_c \approx 1\times 10^5$,
-   $\beta'_c \approx 1\times 10^{10}$), causing stress to rise by
-   $10^3\times$ (to $>2000\,\text{MPa}$) without bond scission.
-3. **Algorithm & tolerance sensitivity**: `LD_LBFGS` with tight tolerances
-   (`xtol=1e-12`, `ftol=1e-9`) achieves 10–100x lower force residuals than
-   `LD_MMA` in fewer evaluations, whereas loose tolerances (`xtol=1e-5`,
-   `ftol=1e-4`, `max_nr_of_steps=200`) terminate prematurely near lock-up and
-   overpredict stress at $\lambda = 4.5$ by $2.0\text{–}2.4\times$.
+   $\beta'_c \approx 1\times 10^{10}$), causing stress to jump by orders
+   of magnitude ($10^4\text{–}10^6\times$) without bond scission.
+3. **Algorithm & tolerance sensitivity**: Before lock-up, `LD_LBFGS` with tight
+   tolerances (`xtol=1e-12`, `ftol=1e-9`) achieves lower force residuals than
+   `LD_MMA`, while loose tolerances agree closely in stress up to $\lambda = 5.0$.
+   Once short strands exceed $x = 1$, `LD_LBFGS` line search stalls
+   (`ExitReason.FAILURE`) whereas `LD_MMA` continues converging.
 4. **Fixed contour partitions**: `NonlinearOptimizationSolver` requires
    `SlipMode.FIXED`; entanglement links cannot slide to relieve short-segment
    overstretching.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 399-514 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 404-543 -->
 ```Python
 s_lams = data["solver_lams"]
+max_x_short = data["solver_lbfgs_tight_max_x_short"]
+cross_idx = np.where(max_x_short >= 1.0)[0]
+if len(cross_idx) > 0 and cross_idx[0] > 0:
+    i1 = int(cross_idx[0])
+    i0 = i1 - 1
+    frac = (1.0 - max_x_short[i0]) / (max_x_short[i1] - max_x_short[i0])
+    lam_lockup = float(s_lams[i0] + frac * (s_lams[i1] - s_lams[i0]))
+elif len(cross_idx) > 0:
+    lam_lockup = float(s_lams[int(cross_idx[0])])
+else:
+    lam_lockup = float(s_lams[-1])
+
+print(
+    f"Lock-up onset (seed {int(data['solver_seed'])}): max_x_short crosses 1.0 "
+    f"around lam={lam_lockup:.2f} "
+    f"(stress jumps {float(data['solver_lbfgs_tight_sig'][cross_idx[0] - 1]):.3f} -> "
+    f"{float(data['solver_lbfgs_tight_sig'][cross_idx[0]]):.1f} MPa)"
+    if len(cross_idx) > 0 and cross_idx[0] > 0
+    else f"Max short-strand extension: {float(np.max(max_x_short)):.3f}"
+)
 fig, axes = plt.subplots(2, 2, figsize=(12, 8.2))
 
 # Panel (a): Short vs long max fractional extension
@@ -489,7 +517,9 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset")
+ax.axvline(
+    lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset"
+)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel(r"Force Residual $\|\nabla E\|$", fontsize=10.5)
 ax.set_title("(b) Residual Norm Across Solvers & Tolerances", fontsize=11)
@@ -508,7 +538,7 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3)
+ax.axvline(lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel("NLopt Function Evaluations", fontsize=10.5)
 ax.set_title("(c) Solver Iteration Cost Near Lock-Up", fontsize=11)
@@ -527,7 +557,9 @@ for key, label, fmt, col in solver_styles:
         markersize=4.5,
         label=label,
     )
-ax.axvline(4.625, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset")
+ax.axvline(
+    lam_lockup, color="#b83b14", linestyle=":", linewidth=1.3, label="Lock-up onset"
+)
 ax.set_xlabel(r"Stretch Ratio $\lambda$", fontsize=10.5)
 ax.set_ylabel(r"Engineering Stress $\sigma_{\mathrm{eng}}$ [MPa]", fontsize=10.5)
 ax.set_title("(d) Unregularized Stress Divergence Past Lock-Up", fontsize=11)
@@ -544,7 +576,14 @@ fig.tight_layout(rect=(0.0, 0.03, 1.0, 0.96))
 plt.show()
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 515-530 -->
+```rst
+```
+
+```none
+Lock-up onset (seed 104): max_x_short crosses 1.0 around lam=5.48 (stress jumps 0.538 -> 28861.3 MPa)
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 544-559 -->
 
 ## Regularization via Custom `SoftenedLangevinForceEvaluator`
 
@@ -559,10 +598,10 @@ $x_c = 0.88$) eliminates the $x \to 1$ singularity in two physical ways:
   a peak near $x_c$, modeling sacrificial rupture of overstretched short strands.
 
 Both regularized evaluators converge cleanly (`ExitReason.F_TOLERANCE` across all
-6 seeds) all the way to $\lambda = 7.5$, well past the $\lambda \approx 4.75\text{–}6.5$
+6 seeds) all the way to $\lambda = 7.5$, well past the $\lambda \approx 5.0\text{–}6.5$
 regime where 100% of rigid Padé realizations exceed $x = 0.999$ and blow up.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 530-660 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 559-689 -->
 ```Python
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
 
@@ -695,14 +734,9 @@ fig.tight_layout(rect=(0.0, 0.04, 1.0, 0.95))
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 2.084 seconds)
+```rst
+```
+
+**Total running time of the script:** (0 minutes 2.104 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
-
-[`Download Jupyter notebook: plot_finite_extensibility_deformation.ipynb`](_downloads/8163f5a89f551dbb99b685f1bc6641ee/plot_finite_extensibility_deformation.ipynb)
-
-[`Download Python source code: plot_finite_extensibility_deformation.py`](_downloads/10b51f0b9a2cf6bd121cd090c431e855/plot_finite_extensibility_deformation.py)
-
-[`Download zipped: plot_finite_extensibility_deformation.zip`](_downloads/b18621564a595b639bdd08c106629180/plot_finite_extensibility_deformation.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

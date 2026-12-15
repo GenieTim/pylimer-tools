@@ -10,22 +10,16 @@ into the :class:`~pylimer_tools_cpp.Universe` objects.
 
 import os
 from pathlib import Path
+import sys
 
-from pylimer_tools_cpp import AtomStyle, UniverseSequence
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools_cpp import AtomStyle, UniverseSequence  # noqa: E402
 
-
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 base_structure_path = str(_fixtures_dir / "structure")
 
 # Load a single data file

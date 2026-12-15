@@ -4,89 +4,164 @@
 <!-- "auto_examples/force_balance/plot_force_balance.py" -->
 <!-- LINE NUMBERS ARE GIVEN BELOW. -->
 
-#### NOTE
-[Go to the end](#sphx-glr-download-auto-examples-force-balance-plot-force-balance-py)
-to download the full example code.
-
 <a id="sphx-glr-auto-examples-force-balance-plot-force-balance-py"></a>
 
 # Force Balance
 
-This example demonstrates how to use the Maximum Entropy Homogenization Procedure (MEHP)
-(Gusev [[Gus19](../../acknowledgements.html.md#id8)]) with slip-links to homogenize a polymer network and predict
-its equilibrium shear modulus.
+[`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) paired with [`LinearSystemMEHPSolver`](../../api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver)
+provides a high-performance implementation of the Maximum Entropy Homogenization Procedure (MEHP)
+(Gusev [[Gus19](../../acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](../../acknowledgements.html.md#id12)]).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 10-96 -->
+Unlike dynamic sliding slip-links ([`MEHPSlipLinkSolverConfig`](../../api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)), the fixed-link
+linear solver models topological entanglements using localized static entanglement links (instantaneous
+tetrafunctional nodes, [`FIXED`](../../api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) or Hookean entanglement springs,
+eliminating slipping along the polymer chain contour to improve numerical stability and physical fidelity.
+
+This example demonstrates how to:
+
+1. Load an end-linked polymer network structure.
+2. Sample topological entanglements based on realistic polymer melt density.
+3. Relax internal forces using fast preconditioned conjugate gradients with
+   [`INACTIVE_THEN_X2F`](../../api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode.INACTIVE_THEN_X2F).
+4. Evaluate the macroscopic elastic shear modulus $G$ from strand-level $\Gamma$ factors.
+5. Compare the entangled network modulus against the bare phantom network baseline.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 24-53 -->
 ```Python
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pylimer_tools.io.bead_spring_parameter_provider import (
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
     ParameterType,
     Parameters,
     get_parameters_for_polymer,
 )
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import (  # noqa: E402
     Axis,
+    EntanglementMode,
+    MEHPLinearSolverConfig,
     MEHPSimulator,
-    MEHPSlipLinkSolverConfig,
     SlipMode,
+    StructureSimplificationMode,
     Universe,
 )
+```
 
-# Get parameters for conversion factors
+<!-- GENERATED FROM PYTHON SOURCE LINES 54-59 -->
+
+## Polymer Parameters & Conversion Factors
+
+We load Gaussian bead-spring parameters for PDMS (polydimethylsiloxane),
+providing the mean-squared bond distance $\langle R_0^2 \rangle$,
+melt entanglement density, and unit conversions.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 59-70 -->
+```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
 
+r02_slope = params.get("R02")
+r02_slope_magnitude = float(r02_slope.to(params.get("distance_units") ** 2).magnitude)
+gamma_conversion_factor = float(
+    params.get_gamma_conversion_factor().to("MPa").magnitude
+)
+```
 
-# Load your network (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
+<!-- GENERATED FROM PYTHON SOURCE LINES 71-74 -->
 
+## Network Structure Loading
 
-_fixtures_dir = _find_fixtures_dir()
+Load a pre-equilibrated test network structure:
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 74-82 -->
+```Python
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )
 assert isinstance(universe, Universe)
 vol = universe.get_volume()
+```
 
-# MEHPSimulator with Hookean springs and sliding slip-links
+<!-- GENERATED FROM PYTHON SOURCE LINES 83-93 -->
+
+## Force Balance Relaxation (Entangled vs. Phantom)
+
+We configure two simulations:
+
+1. **Entangled Network**: Stochastically sampled static entanglement links
+   matching the melt entanglement density, filtering out dangling and soluble
+   strands (`filter_dangling_and_soluble=True`).
+2. **Phantom Network**: Zero entanglements (`MEHPSimulator(universe)`),
+   providing the baseline elasticity governed solely by permanent chemical
+   crosslinks.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 93-121 -->
+```Python
+linear_cfg = MEHPLinearSolverConfig(
+    simplification_mode=StructureSimplificationMode.INACTIVE_THEN_X2F
+)
+assert linear_cfg.slip_mode == SlipMode.FIXED
+
+# 1. Entangled network simulation
+n_entanglements = int(params.get_entanglement_density() * vol)
 mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     universe,
-    nr_of_entanglements_to_sample=int(params.get_entanglement_density() * vol),
+    nr_of_entanglements_to_sample=n_entanglements,
     upper_sampling_cutoff=params.get_sampling_cutoff(),
+    same_strand_cutoff=3.0,
+    entanglement_mode=EntanglementMode.MERGED_LINKS,
+    seed="42",
+    filter_dangling_and_soluble=True,
 )
-mehp_fb.run(MEHPSlipLinkSolverConfig(slip_mode=SlipMode.SLIDING))
+mehp_fb.run(linear_cfg)
 
 print(
-    "Final residual (should be close to 0):",
-    mehp_fb.get_residual_norm(),
+    f"Entangled final residual norm: {mehp_fb.get_residual_norm():.3e} "
+    f"(iterations: {mehp_fb.get_nr_of_iterations()})"
 )
 
-# Apply conversion factors, measure resulting shear modulus
-r02_slope = params.get("R02")
-r02_slope_magnitude = r02_slope.to(params.get("distance_units") ** 2).magnitude
-kbt = params.get("T") * params.get("kb")
-gamma_conversion_factor = (
-    (kbt / ((params.get("distance_units")) ** 3)).to("MPa").magnitude
-)
+# 2. Phantom network baseline simulation (0 entanglements)
+mehp_phantom = MEHPSimulator(universe)
+mehp_phantom.run(linear_cfg)
+```
 
+```none
+Entangled final residual norm: 8.619e-08 (iterations: 178)
+
+<pylimer_tools_cpp.MEHPSolveResult object at 0x734c593e9af0>
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
+
+## Elastic Modulus & Directional Decomposition
+
+The macroscopic shear modulus $G$ is computed by summing the strand-level
+$\Gamma$ factors:
+
+$$
+G = \frac{k_B T}{V} \sum_{i} \Gamma_i
+$$
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 130-163 -->
+```Python
 gamma_factors = mehp_fb.get_gamma_factors(r02_slope_magnitude)
 shear_modulus = gamma_conversion_factor * np.sum(gamma_factors) / vol
-print(f"Shear Modulus [MPa]: {shear_modulus:.4f}")
 
-# Directional shear moduli
+phantom_gammas = mehp_phantom.get_gamma_factors(r02_slope_magnitude)
+phantom_modulus = gamma_conversion_factor * np.sum(phantom_gammas) / vol
+
+# Directional shear moduli to evaluate isotropy
 gx = (
     gamma_conversion_factor
     * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
@@ -102,27 +177,43 @@ gz = (
     * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
     / vol
 )
+g_sum = gx + gy + gz
+
+print(f"Shear Modulus (Entangled): {shear_modulus:.4f} MPa")
+print(f"Shear Modulus (Phantom)  : {phantom_modulus:.4f} MPa")
+print(
+    f"Directional Moduli       : Gx={gx:.4f}, Gy={gy:.4f}, Gz={gz:.4f} MPa "
+    f"(sum={g_sum:.4f})"
+)
+print(f"Active weight fraction   : {mehp_fb.get_active_weight_fraction():.3f}")
 ```
 
 ```none
-Final residual (should be close to 0): 0.00030714631647797924
-Shear Modulus [MPa]: 0.1421
+Shear Modulus (Entangled): 0.0409 MPa
+Shear Modulus (Phantom)  : 0.0061 MPa
+Directional Moduli       : Gx=0.0253, Gy=0.0082, Gz=0.0074 MPa (sum=0.0409)
+Active weight fraction   : 0.499
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 97-102 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 164-173 -->
 
-## Visualization
+## Visualization of Elastic Contributions & Isotropy
 
-We plot the distribution of strand elastic factors $\Gamma$ and the directional
-shear moduli $G_x, G_y, G_z$ compared to the total shear modulus
-$G$.
+We visualize:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 102-170 -->
+- **First figure**: The distribution of strand $\Gamma$ factors for active network strands.
+  Phantom network theory predicts $\Gamma_{\text{phantom}} = 1 - 2/f = 0.5$ for
+  4-functional crosslinks; topological entanglements substantially enhance individual strand tension.
+- **Second figure**: Modulus comparison between phantom and entangled states, alongside
+  Cartesian components $G_x, G_y, G_z$, showing mechanical isotropy.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 173-242 -->
 ```Python
 active_gammas = gamma_factors[gamma_factors > 1e-4]
 
-# Figure 1: Gamma distribution
+# Figure 1: Distribution of Gamma factors
 fig, ax1 = plt.subplots(figsize=(7, 4.5))
+
 ax1.hist(
     active_gammas,
     bins=30,
@@ -137,7 +228,7 @@ ax1.axvline(
     color="#C44E52",
     linestyle="--",
     lw=2,
-    label=r"Phantom Reference ($\Gamma = 0.5$)",
+    label=r"Phantom Baseline ($\Gamma = 1 - 2/f = 0.5$)",
 )
 ax1.axvline(
     np.mean(active_gammas),
@@ -154,11 +245,11 @@ ax1.legend(loc="upper right", framealpha=0.9)
 plt.tight_layout()
 plt.show()
 
-# Figure 2: Directional Moduli
+# Figure 2: Modulus Comparison & Directional Components
 fig, ax2 = plt.subplots(figsize=(7, 4.5))
-labels = ["Total ($G$)", r"$G_x$", r"$G_y$", r"$G_z$"]
-values = [shear_modulus, gx, gy, gz]
-colors = ["#1F77B4", "#4C72B0", "#55A868", "#DD8452"]
+labels = ["Phantom", "Entangled\n(Total)", r"$G_x$", r"$G_y$", r"$G_z$"]
+values = [phantom_modulus, shear_modulus, gx, gy, gz]
+colors = ["#797979", "#1F77B4", "#4C72B0", "#55A868", "#DD8452"]
 
 bars = ax2.bar(labels, values, color=colors, edgecolor="black", linewidth=0.8)
 ax2.axhline(
@@ -179,7 +270,7 @@ for bar in bars:
         fontsize=9,
     )
 
-ax2.set_ylabel("Shear Modulus [MPa]", fontsize=11)
+ax2.set_ylabel("Modulus [MPa]", fontsize=11)
 ax2.set_title("Shear Modulus & Directional Decomposition", fontsize=12)
 ax2.grid(True, axis="y", linestyle=":", alpha=0.5)
 ax2.legend(loc="upper left", framealpha=0.9)
@@ -188,14 +279,11 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.610 seconds)
+* ```rst
+  ```
+* ```rst
+  ```
+
+**Total running time of the script:** (0 minutes 0.487 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
-
-[`Download Jupyter notebook: plot_force_balance.ipynb`](_downloads/1060533adab89eaeb1fc311189732520/plot_force_balance.ipynb)
-
-[`Download Python source code: plot_force_balance.py`](_downloads/482e5042e99228b5a45bc8a3084728e8/plot_force_balance.py)
-
-[`Download zipped: plot_force_balance.zip`](_downloads/0df86cde61cca3638558dd249a5db062/plot_force_balance.zip)
-
-[Gallery generated by Sphinx-Gallery](https://sphinx-gallery.github.io)

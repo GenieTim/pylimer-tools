@@ -46,7 +46,7 @@ resolution limits near :math:`\lambda \to 0` (:cite:t:`gusev_molecular_2024`). S
    :cite:t:`bernhard_phantom_2025`) resolves 3D equilibrium force balance across periodic
    boundaries to obtain the static plateau modulus :math:`G_{\text{eq}}`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 31-186
+.. GENERATED FROM PYTHON SOURCE LINES 31-190
 
 .. code-block:: Python
 
@@ -190,10 +190,14 @@ resolution limits near :math:`\lambda \to 0` (:cite:t:`gusev_molecular_2024`). S
             f"w_dangling={np.mean(data[f'{prefix}_w_dang']):.3f}, "
             f"w_soluble={np.mean(data[f'{prefix}_w_sol']):.3f}"
         )
+        err_gp_1e5_col = "Err G'(1e-5) [%]"
+        mean_err_gp_col = "Mean Err G'(<=1e-3) [%]"
+        err_gpp_1e5_col = "Err G''(1e-5) [%]"
+        max_err_gpp_col = "Max Err G'' [%]"
         print(
-            f"{'Method':<20} | {'Time [s]':>8} | {"Err G'(1e-5) [%]":>16} | "
-            f"{"Mean Err G'(<=1e-3) [%]":>23} | {"Err G''(1e-5) [%]":>17} | "
-            f"{"Max Err G'' [%]":>15}"
+            f"{'Method':<20} | {'Time [s]':>8} | {err_gp_1e5_col:>16} | "
+            f"{mean_err_gp_col:>23} | {err_gpp_1e5_col:>17} | "
+            f"{max_err_gpp_col:>15}"
         )
         print("-" * 112)
         for idx, m_key in enumerate(method_names):
@@ -212,7 +216,7 @@ resolution limits near :math:`\lambda \to 0` (:cite:t:`gusev_molecular_2024`). S
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 187-192
+.. GENERATED FROM PYTHON SOURCE LINES 191-196
 
 Load Precomputed Ensemble Study
 -------------------------------
@@ -220,7 +224,7 @@ Both challenging PDMS network topologies (:math:`L = 14\,\text{nm}`,
 :math:`n = 8` independent realizations per regime) are loaded from cache;
 pass ``--recompute`` to regenerate.
 
-.. GENERATED FROM PYTHON SOURCE LINES 192-198
+.. GENERATED FROM PYTHON SOURCE LINES 196-202
 
 .. code-block:: Python
 
@@ -243,7 +247,7 @@ pass ``--recompute`` to regenerate.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 199-215
+.. GENERATED FROM PYTHON SOURCE LINES 203-221
 
 Regime 1: Near-Percolation Networks (:math:`p \gtrsim p_c`)
 -----------------------------------------------------------
@@ -253,16 +257,18 @@ here :math:`p = 0.65`, :math:`f = 4`, :math:`r = 1.0`, :math:`N = 50`),
 the network contains many finite soluble clusters (zero modes) alongside soft
 spanning structures with eigenvalues down to :math:`\lambda \sim 10^{-6}\text{–}10^{-4}`.
 
-Across :math:`\omega\tau_0 \in [10^{-5}, 10^{-3}]`, KPM (even at :math:`M = 4096`)
-underpredicts :math:`G'(\omega)` by up to two orders of magnitude (:math:`\sim 99\%`
-relative error) and mispredicts :math:`G''(\omega)` by :math:`\sim 65\text{–}85\%`.
-Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes near
-zero (:math:`\sim 85\text{–}95\%` error at :math:`\omega\tau_0 = 10^{-5}`).
+At :math:`\omega\tau_0 = 10^{-5}`, KPM (even at :math:`M = 4096`)
+underpredicts :math:`G'(\omega)` by up to two orders of magnitude
+(:math:`\sim 93\text{–}98\%` relative error) and mispredicts :math:`G''(\omega)`
+by :math:`\sim 47\text{–}70\%` (and :math:`\sim 64\text{–}79\%` in the
+dangling-brush regime below).
+Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes
+near zero (:math:`\sim 89\%` error in :math:`G'` at :math:`\omega\tau_0 = 10^{-5}`).
 Deflating just :math:`50\text{–}100` exact low modes via
 :class:`~pylimer_tools_cpp.HybridConfig` restores :math:`< 1\%` accuracy across all
 six frequency decades.
 
-.. GENERATED FROM PYTHON SOURCE LINES 215-227
+.. GENERATED FROM PYTHON SOURCE LINES 221-233
 
 .. code-block:: Python
 
@@ -307,7 +313,7 @@ six frequency decades.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 228-236
+.. GENERATED FROM PYTHON SOURCE LINES 234-242
 
 Regime 2: Dangling-Brush Networks (:math:`b_2 = 0.7`, :math:`N_{\text{dangle}} = 150`)
 --------------------------------------------------------------------------------------
@@ -318,7 +324,7 @@ ultra-soft dangling-arm relaxation modes at :math:`\omega\tau_0 \in [10^{-5}, 10
 Again, KPM fails catastrophically in the terminal/dangling relaxation tail, while
 :class:`~pylimer_tools_cpp.HybridConfig` tracks the exact spectrum seamlessly.
 
-.. GENERATED FROM PYTHON SOURCE LINES 236-248
+.. GENERATED FROM PYTHON SOURCE LINES 242-254
 
 .. code-block:: Python
 
@@ -363,7 +369,7 @@ Again, KPM fails catastrophically in the terminal/dangling relaxation tail, whil
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 249-267
+.. GENERATED FROM PYTHON SOURCE LINES 255-273
 
 Density-of-States Smearing & Eigenvector Localization
 -----------------------------------------------------
@@ -373,7 +379,7 @@ log-spaced grid :math:`\lambda \in [10^{-6}, 10^1]` directly reveals why KPM fai
 - **Jackson kernel damping** broadens the discrete zero-mode peak
   (:math:`N_{\text{zero}} = \texttt{num_soluble_clusters}` at :math:`\lambda = 0`)
   and the dense near-zero band over :math:`\Delta\lambda \sim \pi \lambda_{\max} / M`.
-  For :math:`M = 256` (:math:`\Delta\lambda \approx 0.08`), the smeared zero-mode
+  For :math:`M = 256` (:math:`\Delta\lambda \approx 0.065`), the smeared zero-mode
   plateau extends over nearly three decades in :math:`\lambda`, while KPM's internal
   quadrature cutoff (:math:`\lambda_k > 10^{-4}`) discards ultra-soft modes.
 - **Eigenvector localization**: Using ``solve_exact(compute_eigenvectors=True)``,
@@ -381,10 +387,10 @@ log-spaced grid :math:`\lambda \in [10^{-6}, 10^1]` directly reveals why KPM fai
   :math:`\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2`
   (effective participating beads :math:`N_{\text{eff}} = 1/\text{IPR}_k`). The
   softest nonzero modes are strongly localized—residing predominantly on dangling
-  brushes (:math:`> 85\text{–}99\%` weight on type-4 monofunctional beads) in the
+  brushes (:math:`> 83\%` weight on type-4 monofunctional beads) in the
   dangling-brush network and on soluble/soft clusters near percolation.
 
-.. GENERATED FROM PYTHON SOURCE LINES 267-406
+.. GENERATED FROM PYTHON SOURCE LINES 273-412
 
 .. code-block:: Python
 
@@ -556,7 +562,7 @@ log-spaced grid :math:`\lambda \in [10^{-6}, 10^1]` directly reveals why KPM fai
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 407-433
+.. GENERATED FROM PYTHON SOURCE LINES 413-439
 
 Physics Boundary Between NMA and MEHP
 -------------------------------------
@@ -585,7 +591,7 @@ Comparing an **uncrosslinked entangled melt** (:math:`p = 0`) against a
    non-PBC-spanning loops leaves NMA eigenvalues unchanged to machine precision while
    collapsing :math:`G_{\text{eq}}^{\text{MEHP}} \to 0`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 433-574
+.. GENERATED FROM PYTHON SOURCE LINES 439-583
 
 .. code-block:: Python
 
@@ -675,10 +681,10 @@ Comparing an **uncrosslinked entangled melt** (:math:`p = 0`) against a
 
         # Panel 3: Equilibrium modulus comparison + PBC coordinate invariance callout
         labels_bar = [
-            "Melt\n(MEHP gen)",
-            "Melt + Static\nEnt. Bonds",
-            "Net (p=0.95)\nPBC-spanning",
-            "Net (p=0.95)\nCompact Local",
+            "Melt (N=100)\nMEHP gen",
+            "Melt (N=100)\nStatic Ent.",
+            "Net (N=60, 1x)\nPBC-spanning",
+            "Net (N=60, 1x)\nCompact Local",
         ]
         g_orig = float(data["pbc_mehp_g_orig"])
         g_comp = float(data["pbc_mehp_g_compact"])
@@ -716,12 +722,7 @@ Comparing an **uncrosslinked entangled melt** (:math:`p = 0`) against a
     _plot_nma_vs_mehp_boundary(data)
 
     print("\n=== Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===")
-    print(
-        f"Sampled entanglements: {float(data['bnd_n_ent_mean']):.1f} | "
-        f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
-        f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
-        f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
-    )
+    print(f"Sampled entanglements (ensemble mean): {float(data['bnd_n_ent_mean']):.1f}")
     for idx, c_key in enumerate(data["boundary_case_names"]):
         print(
             f"  {str(c_key):<18}: N_zero={float(data['bnd_n_zero_mean'][idx]):5.1f}, "
@@ -729,6 +730,14 @@ Comparing an **uncrosslinked entangled melt** (:math:`p = 0`) against a
             f"G_MEHP(gen)={float(data['bnd_g_mehp_gen_mean'][idx]):.4f} MPa, "
             f"G_MEHP(static_bonds)={float(data['bnd_g_mehp_static_mean'][idx]):.4f} MPa"
         )
+    print(
+        "\n=== PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ==="
+    )
+    print(
+        f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
+        f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
+        f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
+    )
 
 
 
@@ -745,23 +754,26 @@ Comparing an **uncrosslinked entangled melt** (:math:`p = 0`) against a
 
 
     === Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
-    Sampled entanglements: 133.0 | PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
+    Sampled entanglements (ensemble mean): 133.0
       melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
       melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.3877 MPa
       net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
       net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2555 MPa, G_MEHP(static_bonds)=0.5299 MPa
 
+    === PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ===
+    PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 575-579
+
+.. GENERATED FROM PYTHON SOURCE LINES 584-588
 
 Benchmark Hardware
 ------------------
 .. note::
    The cached simulation results above were recorded on the hardware reported below.
 
-.. GENERATED FROM PYTHON SOURCE LINES 579-580
+.. GENERATED FROM PYTHON SOURCE LINES 588-589
 
 .. code-block:: Python
 
