@@ -1,6 +1,7 @@
 #include "MCUniverseGenerator.h"
 
 #include "BoolUtils.h"
+#include "ParallelExceptionGuard.h"
 #include <numbers>
 
 namespace pylimer_tools::utils {
@@ -139,8 +140,11 @@ MCUniverseGenerator::getUniverse() const
          this->simplifiedUniverse.strandTo.size());
   assert(this->simplifiedUniverse.strandSeeds.size() ==
          this->simplifiedUniverse.strandFrom.size());
-  for (size_t strandI = 0; strandI < this->simplifiedUniverse.strandFrom.size();
-       ++strandI) {
+  const size_t nStrands = this->simplifiedUniverse.strandFrom.size();
+  // first bead index (into the xs/ys/zs arrays) of every strand
+  std::vector<size_t> strandBeadOffset(nStrands + 1, 0);
+  strandBeadOffset[0] = nCrosslinks;
+  for (size_t strandI = 0; strandI < nStrands; ++strandI) {
     const long int strandEnd1 = this->simplifiedUniverse.strandFrom[strandI];
     const long int strandEnd2 = this->simplifiedUniverse.strandTo[strandI];
     const int nBeadsInStrand = this->simplifiedUniverse.beadsInStrand[strandI];
@@ -180,10 +184,46 @@ MCUniverseGenerator::getUniverse() const
       }
     }
 
-    // actually add the new beads to our list of things to add
+    // register the new beads and bonds between them
     if (nBeadsInStrand > 0) {
-      const Eigen::VectorXd coordinates =
-        pylimer_tools::topo::entanglement_detection::sampleStrandBeadsOnDemand(
+      for (int i = 1; i < nBeadsInStrand; ++i) {
+        bondsFrom.push_back(currentId + i - 1);
+        bondsTo.push_back(currentId + i);
+      }
+      currentId += static_cast<pylimer_tools::entities::AtomId>(nBeadsInStrand);
+      strandBeadOffset[strandI + 1] =
+        strandBeadOffset[strandI] + static_cast<size_t>(nBeadsInStrand);
+    } else {
+      strandBeadOffset[strandI + 1] = strandBeadOffset[strandI];
+    }
+  }
+
+  // The strands are independent (per-strand seeds): sample them in parallel
+  // directly into their final slots. The result is thus independent of the
+  // number of threads.
+  const size_t nTotalAtoms = strandBeadOffset[nStrands];
+  ids.resize(nTotalAtoms);
+  types.resize(nTotalAtoms);
+  xs.resize(nTotalAtoms);
+  ys.resize(nTotalAtoms);
+  zs.resize(nTotalAtoms);
+  for (size_t i = nCrosslinks; i < nTotalAtoms; ++i) {
+    ids[i] = static_cast<pylimer_tools::entities::AtomId>(i + 1);
+  }
+
+  pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(dynamic, 64) if (nTotalAtoms >= 20000)
+#endif
+  for (size_t strandI = 0; strandI < nStrands; ++strandI) {
+    exceptionGuard.run([&]() {
+      const int nBeadsInStrand =
+        this->simplifiedUniverse.beadsInStrand[strandI];
+      if (nBeadsInStrand <= 0) {
+        return;
+      }
+      const Eigen::VectorXd coordinates = pylimer_tools::topo::
+        entanglement_detection::sampleStrandBeadsOnDemand(
           this->box,
           this->simplifiedUniverse,
           strandI,
@@ -194,20 +234,18 @@ MCUniverseGenerator::getUniverse() const
       RUNTIME_EXP_IFN(!coordinates.array().isNaN().any(),
                       "Coordinates contain NaN in strand " +
                         std::to_string(strandI + 1));
+      const size_t offset = strandBeadOffset[strandI];
+      const int beadType = this->simplifiedUniverse.strandBeadType[strandI];
       for (int i = 0; i < nBeadsInStrand; ++i) {
-        ids.push_back(currentId);
-        if (i > 0) {
-          bondsFrom.push_back(currentId - 1);
-          bondsTo.push_back(currentId);
-        }
-        types.push_back(this->simplifiedUniverse.strandBeadType[strandI]);
-        xs.push_back(coordinates(3 * i));
-        ys.push_back(coordinates(3 * i + 1));
-        zs.push_back(coordinates(3 * i + 2));
-        currentId += 1;
+        const size_t idx = offset + static_cast<size_t>(i);
+        types[idx] = beadType;
+        xs[idx] = coordinates(3 * i);
+        ys[idx] = coordinates(3 * i + 1);
+        zs[idx] = coordinates(3 * i + 2);
       }
-    }
+    });
   }
+  exceptionGuard.rethrowIfException();
 
   assert(xs.size() == ys.size() && xs.size() == zs.size() &&
          xs.size() == ids.size() && types.size() == nrOfAtoms);
@@ -1672,30 +1710,63 @@ MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
     const size_t numCandidates =
       std::min<size_t>(static_cast<size_t>(i) + 1,
                        500); // decrease the multiplier to speed things up
-    double bestDistance = -1.0;
-    Eigen::Vector3d bestCandidate = Eigen::Vector3d::Zero();
-
+    // draw all candidates upfront (serially, to keep the RNG stream unchanged)
+    std::vector<Eigen::Vector3d> candidates(numCandidates);
     for (size_t j = 0; j < numCandidates; ++j) {
-      const Eigen::Vector3d candidate = drawSample();
+      candidates[j] = drawSample();
+    }
 
-      double minDistance = std::numeric_limits<double>::max();
-      for (Eigen::Index k = 0; k < i; ++k) {
-        const double dist = this->getDistance(candidate[0],
-                                              candidate[1],
-                                              candidate[2],
-                                              coordinates(3 * k),
-                                              coordinates(3 * k + 1),
-                                              coordinates(3 * k + 2));
-        if (dist < minDistance) {
-          minDistance = dist;
+    // Pick the candidate with the largest distance to its closest sample;
+    // on ties, the first one. Evaluating a candidate stops as soon as it
+    // cannot beat the best so far in its thread, which does not change the
+    // result.
+    double bestDistance = -1.0;
+    size_t bestIdx = 0;
+#ifdef OPENMP_FOUND
+#pragma omp parallel if (numCandidates * static_cast<size_t>(i) >= 50000)
+#endif
+    {
+      double localBestDistance = -1.0;
+      size_t localBestIdx = 0;
+#ifdef OPENMP_FOUND
+#pragma omp for schedule(static) nowait
+#endif
+      for (size_t j = 0; j < numCandidates; ++j) {
+        const Eigen::Vector3d& candidate = candidates[j];
+        double minDistance = std::numeric_limits<double>::max();
+        bool pruned = false;
+        for (Eigen::Index k = 0; k < i; ++k) {
+          const double dist = this->getDistance(candidate[0],
+                                                candidate[1],
+                                                candidate[2],
+                                                coordinates(3 * k),
+                                                coordinates(3 * k + 1),
+                                                coordinates(3 * k + 2));
+          if (dist <= localBestDistance) {
+            pruned = true;
+            break;
+          }
+          if (dist < minDistance) {
+            minDistance = dist;
+          }
+        }
+        if (!pruned && minDistance > localBestDistance) {
+          localBestDistance = minDistance;
+          localBestIdx = j;
         }
       }
-
-      if (minDistance > bestDistance) {
-        bestDistance = minDistance;
-        bestCandidate = candidate;
+#ifdef OPENMP_FOUND
+#pragma omp critical(mcBlueNoiseBest)
+#endif
+      {
+        if (localBestDistance > bestDistance ||
+            (localBestDistance == bestDistance && localBestIdx < bestIdx)) {
+          bestDistance = localBestDistance;
+          bestIdx = localBestIdx;
+        }
       }
     }
+    const Eigen::Vector3d bestCandidate = candidates[bestIdx];
 
     coordinates.segment<3>(3 * i) = bestCandidate;
   }
