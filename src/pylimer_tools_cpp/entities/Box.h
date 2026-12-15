@@ -164,6 +164,9 @@ protected:
   void recomputeBoxProperties();
 
 public:
+  /// Number of vectors from which batch operations run in parallel.
+  static constexpr Eigen::Index kMinVectorsForOpenMP = 100000;
+
   explicit Box(double Lx = 1.0, double Ly = 1.0, double Lz = 1.0);
 
   Box(double xLo, double xHi, double yLo, double yHi, double zLo, double zHi);
@@ -409,15 +412,13 @@ public:
       if (this->orthogonal && newBox.orthogonal) {
         const Eigen::Array3d scale = (newBox.L / this->L);
         // in-place, one pass
-        constexpr Eigen::Index parThreshold = 100000;
-#pragma omp parallel for schedule(static) if (nVecs > parThreshold)
+#pragma omp parallel for schedule(static) if (nVecs > kMinVectorsForOpenMP)
         for (Eigen::Index col = 0; col < nVecs; ++col) {
           mat.col(col).array() *= scale;
         }
       } else {
         const Eigen::Matrix3d F = this->getDeformationGradientTo(newBox);
-        constexpr Eigen::Index parThreshold = 100000;
-#pragma omp parallel for schedule(static) if (nVecs > parThreshold)
+#pragma omp parallel for schedule(static) if (nVecs > kMinVectorsForOpenMP)
         for (Eigen::Index col = 0; col < nVecs; ++col) {
           const Eigen::Vector3d transformed = F * mat.col(col);
           mat.col(col) = transformed;
@@ -453,14 +454,13 @@ public:
 
     auto applyAffine = [&](auto mat) {
       const bool hasShift = originShift.squaredNorm() > 0.0;
-      constexpr Eigen::Index parThreshold = 100000;
       if (this->orthogonal && newBox.orthogonal) {
         const Eigen::Array3d scale = (newBox.L / this->L);
         const Eigen::Array3d shiftArr = originShift.array();
         // in-place, scaling and shift fused in a single pass
         // (scale * x + shift is the same operation sequence as scaling and
         // then shifting)
-#pragma omp parallel for schedule(static) if (nVecs > parThreshold)
+#pragma omp parallel for schedule(static) if (nVecs > kMinVectorsForOpenMP)
         for (Eigen::Index col = 0; col < nVecs; ++col) {
           if (hasShift) {
             mat.col(col).array() = mat.col(col).array() * scale + shiftArr;
@@ -469,7 +469,7 @@ public:
           }
         }
       } else {
-#pragma omp parallel for schedule(static) if (nVecs > parThreshold)
+#pragma omp parallel for schedule(static) if (nVecs > kMinVectorsForOpenMP)
         for (Eigen::Index col = 0; col < nVecs; ++col) {
           const Eigen::Vector3d transformed = F * mat.col(col);
           if (hasShift) {
@@ -523,8 +523,7 @@ public:
       }
       Eigen::Map<Eigen::Matrix3Xd> mat(distances.data(), 3, size / 3);
       const Eigen::Index nCols = mat.cols();
-      constexpr Eigen::Index parThreshold = 100000;
-#pragma omp parallel for schedule(static) if (nCols > parThreshold)
+#pragma omp parallel for schedule(static) if (nCols > kMinVectorsForOpenMP)
       for (Eigen::Index col = 0; col < nCols; ++col) {
         const Eigen::Vector3d diff = mat.col(col);
         mat.col(col) += this->computeMinimumImageOffsetSingle(diff);

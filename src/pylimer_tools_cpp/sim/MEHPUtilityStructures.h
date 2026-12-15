@@ -15,6 +15,12 @@
 #include <vector>
 
 namespace pylimer_tools::sim::mehp {
+
+/**
+ * @brief Number of springs from which element-wise loops are run in
+ * parallel; below, thread synchronization costs more than it gains.
+ */
+inline constexpr Eigen::Index kMinSpringsForOpenMP = 8192;
 #define STRUCTURE_SIMPLIFICATION_MODES                                         \
   X(NO_SIMPLIFICATION, "No Simplification")                                    \
   X(X2F_ONLY, "Removal of two-functional crosslinks only")                     \

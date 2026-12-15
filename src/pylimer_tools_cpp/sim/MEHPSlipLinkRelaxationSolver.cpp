@@ -24,12 +24,6 @@ namespace {
   constexpr double kSlidingLinearResidualReduction = 1e-3;
 
   /**
-   * @brief Number of springs from which element-wise loops are run in
-   * parallel; below, thread synchronization costs more than it gains.
-   */
-  constexpr Eigen::Index kMinSpringsForOpenMP = 8192;
-
-  /**
    * @brief The contour length of the strand a spring belongs to, or of the
    * spring itself if it belongs to none
    */

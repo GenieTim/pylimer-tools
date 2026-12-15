@@ -19,12 +19,6 @@ namespace pylimer_tools::sim::mehp {
 namespace {
 
   /**
-   * @brief Number of springs from which element-wise loops are run in
-   * parallel; below, thread synchronization costs more than it gains.
-   */
-  constexpr Eigen::Index kMinSpringsForOpenMP = 8192;
-
-  /**
    * @brief Synchronize box geometry fields (`box`, `L`, `boxHalfs`, `vol`).
    */
   void populateBoxMetadata(MEHPNetwork& net,

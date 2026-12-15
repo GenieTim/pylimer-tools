@@ -481,8 +481,7 @@ Box::computeMinimumImageOffsets(
 
   const auto distMat = distanceVec.reshaped(3, nVecs);
   auto offsetMat = offset.reshaped(3, nVecs);
-  constexpr Eigen::Index parThreshold = 100000;
-#pragma omp parallel for schedule(static) if (nVecs > parThreshold)
+#pragma omp parallel for schedule(static) if (nVecs > Box::kMinVectorsForOpenMP)
   for (Eigen::Index col = 0; col < nVecs; ++col) {
     const Eigen::Vector3d diff = distMat.col(col);
     offsetMat.col(col) = this->computeMinimumImageOffsetSingle(diff);

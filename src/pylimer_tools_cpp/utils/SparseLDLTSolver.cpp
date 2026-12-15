@@ -21,7 +21,7 @@ struct SparseLDLTSolver::Impl
 #else
   using Solver = Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>;
 #endif
-  Solver solver = Solver();
+  Solver solver;
   bool computed = false;
 };
 
