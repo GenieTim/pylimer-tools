@@ -1,9 +1,14 @@
 #include "CrosslinkerUniverseStats.h"
 #include "../topo/EntanglementDetector.h"
+#include "ParallelExceptionGuard.h"
 #include "utilityMacros.h"
 #include <algorithm>
 #include <limits>
 #include <random>
+
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pylimer_tools::utils {
 
@@ -26,27 +31,33 @@ namespace {
     return seeds;
   }
 
-  double accumulateBond(const pylimer_tools::entities::Box& box,
-                        const Eigen::Vector3d& rFrom,
-                        const Eigen::Vector3d& rTo,
-                        BondLengthStats& stats,
-                        double& sumB,
-                        double& sumB2)
+  double bondLength(const pylimer_tools::entities::Box& box,
+                    const Eigen::Vector3d& rFrom,
+                    const Eigen::Vector3d& rTo)
   {
     Eigen::Vector3d delta = rTo - rFrom;
     box.handlePBC(delta);
-    const double len = delta.norm();
-    if (stats.nrOfBonds == 0) {
-      stats.minBondLength = len;
-      stats.maxBondLength = len;
-    } else {
-      stats.minBondLength = std::min(stats.minBondLength, len);
-      stats.maxBondLength = std::max(stats.maxBondLength, len);
+    return delta.norm();
+  }
+
+  /**
+   * @brief The number of bonds of a strand that computeBondLengthStats
+   *        accounts for.
+   */
+  size_t nrOfBondsInStrand(const long int from,
+                           const long int to,
+                           const int nBeads)
+  {
+    if (nBeads == 0) {
+      return (from >= 0 && to >= 0) ? 1 : 0;
     }
-    stats.nrOfBonds += 1;
-    sumB += len;
-    sumB2 += len * len;
-    return len;
+    if (from >= 0 && to >= 0) {
+      return static_cast<size_t>(nBeads) + 1;
+    }
+    if (from >= 0 || to >= 0) {
+      return static_cast<size_t>(nBeads);
+    }
+    return static_cast<size_t>(nBeads) - 1;
   }
 
 } // namespace
@@ -97,71 +108,100 @@ computeBondLengthStats(const pylimer_tools::entities::Box& box,
   }
 
   const std::vector<uint64_t> seeds = resolveStrandSeeds(cu);
+
+  // The strands are independent: realize them in parallel (in blocks, to keep
+  // the memory use bounded), store every bond length at a fixed position, and
+  // accumulate serially afterwards to get results that do not depend on the
+  // number of threads.
+  constexpr size_t kStrandsPerBlock = 8192;
   double sumB = 0.0;
   double sumB2 = 0.0;
+  std::vector<size_t> bondOffset;
+  std::vector<double> bondLengths;
+  ParallelExceptionGuard exceptionGuard;
 
-  for (size_t s = 0; s < nStrands; ++s) {
-    const long int from = cu.strandFrom[s];
-    const long int to = cu.strandTo[s];
-    const int nBeads = cu.beadsInStrand[s];
-
-    if (nBeads == 0) {
-      if (from >= 0 && to >= 0) {
-        const size_t fromIdx = static_cast<size_t>(from);
-        const size_t toIdx = static_cast<size_t>(to);
-        const Eigen::Vector3d rFrom(
-          cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
-        const Eigen::Vector3d rTo(
-          cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
-        accumulateBond(box, rFrom, rTo, stats, sumB, sumB2);
-      }
-      continue;
+  for (size_t blockStart = 0; blockStart < nStrands;
+       blockStart += kStrandsPerBlock) {
+    const size_t blockEnd = std::min(nStrands, blockStart + kStrandsPerBlock);
+    bondOffset.assign(blockEnd - blockStart + 1, 0);
+    for (size_t s = blockStart; s < blockEnd; ++s) {
+      bondOffset[s - blockStart + 1] =
+        bondOffset[s - blockStart] + nrOfBondsInStrand(cu.strandFrom[s],
+                                                       cu.strandTo[s],
+                                                       cu.beadsInStrand[s]);
     }
+    bondLengths.resize(bondOffset.back());
 
-    const Eigen::VectorXd coords =
-      pylimer_tools::topo::entanglement_detection::sampleStrandBeadsOnDemand(
-        box, cu, s, seeds[s], nMcSteps);
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(dynamic, 16) if (blockEnd - blockStart >= 64)
+#endif
+    for (size_t s = blockStart; s < blockEnd; ++s) {
+      exceptionGuard.run([&]() {
+        const long int from = cu.strandFrom[s];
+        const long int to = cu.strandTo[s];
+        const int nBeads = cu.beadsInStrand[s];
+        double* out = bondLengths.data() + bondOffset[s - blockStart];
 
-    if (from >= 0 && to >= 0) {
-      const size_t fromIdx = static_cast<size_t>(from);
-      const size_t toIdx = static_cast<size_t>(to);
-      const Eigen::Vector3d rFrom(
-        cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
-      const Eigen::Vector3d rTo(
-        cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
-      accumulateBond(box, rFrom, coords.segment<3>(0), stats, sumB, sumB2);
-      for (int i = 0; i < nBeads - 1; ++i) {
-        accumulateBond(box,
-                       coords.segment<3>(3 * i),
-                       coords.segment<3>(3 * (i + 1)),
-                       stats,
-                       sumB,
-                       sumB2);
+        if (nBeads == 0) {
+          if (from >= 0 && to >= 0) {
+            const size_t fromIdx = static_cast<size_t>(from);
+            const size_t toIdx = static_cast<size_t>(to);
+            const Eigen::Vector3d rFrom(
+              cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
+            const Eigen::Vector3d rTo(
+              cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
+            *out = bondLength(box, rFrom, rTo);
+          }
+          return;
+        }
+
+        const Eigen::VectorXd coords =
+          pylimer_tools::topo::entanglement_detection::
+            sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+
+        if (from >= 0 && to >= 0) {
+          const size_t fromIdx = static_cast<size_t>(from);
+          const size_t toIdx = static_cast<size_t>(to);
+          const Eigen::Vector3d rFrom(
+            cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
+          const Eigen::Vector3d rTo(
+            cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
+          *out++ = bondLength(box, rFrom, coords.segment<3>(0));
+          for (int i = 0; i < nBeads - 1; ++i) {
+            *out++ = bondLength(
+              box, coords.segment<3>(3 * i), coords.segment<3>(3 * (i + 1)));
+          }
+          *out++ = bondLength(box, coords.segment<3>(3 * (nBeads - 1)), rTo);
+        } else if (from >= 0 || to >= 0) {
+          const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
+          const Eigen::Vector3d rAnchor(
+            cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+          *out++ = bondLength(box, rAnchor, coords.segment<3>(0));
+          for (int i = 0; i < nBeads - 1; ++i) {
+            *out++ = bondLength(
+              box, coords.segment<3>(3 * i), coords.segment<3>(3 * (i + 1)));
+          }
+        } else {
+          for (int i = 0; i < nBeads - 1; ++i) {
+            *out++ = bondLength(
+              box, coords.segment<3>(3 * i), coords.segment<3>(3 * (i + 1)));
+          }
+        }
+      });
+    }
+    exceptionGuard.rethrowIfException();
+
+    for (const double len : bondLengths) {
+      if (stats.nrOfBonds == 0) {
+        stats.minBondLength = len;
+        stats.maxBondLength = len;
+      } else {
+        stats.minBondLength = std::min(stats.minBondLength, len);
+        stats.maxBondLength = std::max(stats.maxBondLength, len);
       }
-      accumulateBond(
-        box, coords.segment<3>(3 * (nBeads - 1)), rTo, stats, sumB, sumB2);
-    } else if (from >= 0 || to >= 0) {
-      const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
-      const Eigen::Vector3d rAnchor(
-        cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
-      accumulateBond(box, rAnchor, coords.segment<3>(0), stats, sumB, sumB2);
-      for (int i = 0; i < nBeads - 1; ++i) {
-        accumulateBond(box,
-                       coords.segment<3>(3 * i),
-                       coords.segment<3>(3 * (i + 1)),
-                       stats,
-                       sumB,
-                       sumB2);
-      }
-    } else {
-      for (int i = 0; i < nBeads - 1; ++i) {
-        accumulateBond(box,
-                       coords.segment<3>(3 * i),
-                       coords.segment<3>(3 * (i + 1)),
-                       stats,
-                       sumB,
-                       sumB2);
-      }
+      stats.nrOfBonds += 1;
+      sumB += len;
+      sumB2 += len * len;
     }
   }
 
@@ -186,65 +226,82 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
   }
 
   const std::vector<uint64_t> seeds = resolveStrandSeeds(cu);
+
+  // strands are independent: compute the distances in parallel, then
+  // accumulate serially in strand order (thread-count independent results)
+  std::vector<double> distances(nStrands, -1.0); // < 0: not in category
+
+  ParallelExceptionGuard exceptionGuard;
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(dynamic, 64) if (nStrands >= 64)
+#endif
+  for (size_t s = 0; s < nStrands; ++s) {
+    exceptionGuard.run([&]() {
+      if (!strandMatchesCategory(cu, s, category)) {
+        return;
+      }
+      const long int from = cu.strandFrom[s];
+      const long int to = cu.strandTo[s];
+      const int nBeads = cu.beadsInStrand[s];
+      double dist = 0.0;
+
+      if (from >= 0 && to >= 0) {
+        if (from != to) {
+          const size_t fromIdx = static_cast<size_t>(from);
+          const size_t toIdx = static_cast<size_t>(to);
+          const Eigen::Vector3d rFrom(
+            cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
+          const Eigen::Vector3d rTo(
+            cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
+          Eigen::Vector3d delta = rTo - rFrom;
+          box.handlePBC(delta);
+          dist = delta.norm();
+        }
+      } else if (from >= 0 || to >= 0) {
+        if (nBeads >= 1) {
+          const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
+          const Eigen::Vector3d rAnchor(
+            cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+          const Eigen::VectorXd coords =
+            pylimer_tools::topo::entanglement_detection::
+              sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+          Eigen::Vector3d eeVec = coords.segment<3>(0) - rAnchor;
+          box.handlePBC(eeVec);
+          for (int i = 0; i < nBeads - 1; ++i) {
+            Eigen::Vector3d step =
+              coords.segment<3>(3 * (i + 1)) - coords.segment<3>(3 * i);
+            box.handlePBC(step);
+            eeVec += step;
+          }
+          dist = eeVec.norm();
+        }
+      } else {
+        if (nBeads >= 2) {
+          const Eigen::VectorXd coords =
+            pylimer_tools::topo::entanglement_detection::
+              sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+          Eigen::Vector3d eeVec = Eigen::Vector3d::Zero();
+          for (int i = 0; i < nBeads - 1; ++i) {
+            Eigen::Vector3d step =
+              coords.segment<3>(3 * (i + 1)) - coords.segment<3>(3 * i);
+            box.handlePBC(step);
+            eeVec += step;
+          }
+          dist = eeVec.norm();
+        }
+      }
+
+      distances[s] = dist;
+    });
+  }
+  exceptionGuard.rethrowIfException();
+
   double sumR = 0.0;
   double sumR2 = 0.0;
-
-  for (size_t s = 0; s < nStrands; ++s) {
-    if (!strandMatchesCategory(cu, s, category)) {
+  for (const double dist : distances) {
+    if (dist < 0.0) {
       continue;
     }
-
-    const long int from = cu.strandFrom[s];
-    const long int to = cu.strandTo[s];
-    const int nBeads = cu.beadsInStrand[s];
-    double dist = 0.0;
-
-    if (from >= 0 && to >= 0) {
-      if (from != to) {
-        const size_t fromIdx = static_cast<size_t>(from);
-        const size_t toIdx = static_cast<size_t>(to);
-        const Eigen::Vector3d rFrom(
-          cu.xlinkX[fromIdx], cu.xlinkY[fromIdx], cu.xlinkZ[fromIdx]);
-        const Eigen::Vector3d rTo(
-          cu.xlinkX[toIdx], cu.xlinkY[toIdx], cu.xlinkZ[toIdx]);
-        Eigen::Vector3d delta = rTo - rFrom;
-        box.handlePBC(delta);
-        dist = delta.norm();
-      }
-    } else if (from >= 0 || to >= 0) {
-      if (nBeads >= 1) {
-        const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
-        const Eigen::Vector3d rAnchor(
-          cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
-        const Eigen::VectorXd coords =
-          pylimer_tools::topo::entanglement_detection::
-            sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
-        Eigen::Vector3d eeVec = coords.segment<3>(0) - rAnchor;
-        box.handlePBC(eeVec);
-        for (int i = 0; i < nBeads - 1; ++i) {
-          Eigen::Vector3d step =
-            coords.segment<3>(3 * (i + 1)) - coords.segment<3>(3 * i);
-          box.handlePBC(step);
-          eeVec += step;
-        }
-        dist = eeVec.norm();
-      }
-    } else {
-      if (nBeads >= 2) {
-        const Eigen::VectorXd coords =
-          pylimer_tools::topo::entanglement_detection::
-            sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
-        Eigen::Vector3d eeVec = Eigen::Vector3d::Zero();
-        for (int i = 0; i < nBeads - 1; ++i) {
-          Eigen::Vector3d step =
-            coords.segment<3>(3 * (i + 1)) - coords.segment<3>(3 * i);
-          box.handlePBC(step);
-          eeVec += step;
-        }
-        dist = eeVec.norm();
-      }
-    }
-
     if (dist > 0.0) {
       stats.nrOfStrands += 1;
       sumR += dist;
