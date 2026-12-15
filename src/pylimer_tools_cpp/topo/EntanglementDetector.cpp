@@ -2989,20 +2989,28 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
   const size_t cutoffCeil = sameStrandCutoff > 0.0
                               ? static_cast<size_t>(std::ceil(sameStrandCutoff))
                               : 0;
-  std::vector<uint32_t> bfsVisited(nAtoms, 0);
-  uint32_t bfsEpoch = 0;
-  std::vector<std::pair<size_t, size_t>> bfsQueue;
+  // scratch memory of the bounded BFS; one per thread
+  struct BfsScratch
+  {
+    std::vector<uint32_t> visited;
+    uint32_t epoch = 0;
+    std::vector<std::pair<size_t, size_t>> queue;
+  };
 
-  const auto checkVertexPairGraphSep = [&](const size_t u,
-                                           const size_t v) -> bool {
+  const auto checkVertexPairGraphSep =
+    [&](const size_t u, const size_t v, BfsScratch& scratch) -> bool {
     if (cutoffCeil == 0) {
       return u != v;
     }
     if (u == v) {
       return false;
     }
-    runBoundedBfs(graph, u, cutoffCeil - 1, bfsVisited, bfsEpoch, bfsQueue);
-    return bfsVisited[v] != bfsEpoch;
+    if (scratch.visited.empty()) {
+      scratch.visited.assign(nAtoms, 0);
+    }
+    runBoundedBfs(
+      graph, u, cutoffCeil - 1, scratch.visited, scratch.epoch, scratch.queue);
+    return scratch.visited[v] != scratch.epoch;
   };
 
   auto findClosestBeadPairOnStrands = [&](const size_t s1,
@@ -3010,6 +3018,7 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
                                           const Eigen::Vector3d& shift1To2,
                                           const bool sameImage,
                                           const Eigen::Vector3d& refPt,
+                                          BfsScratch& bfsScratch,
                                           size_t& outV1,
                                           size_t& outV2,
                                           double& outDist) -> bool {
@@ -3049,7 +3058,8 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
         box.handlePBC(dToRef);
         const double score = dist + 1e-4 * dToRef.norm();
         if (score < bestScore) {
-          if (sameImage && s1 != s2 && !checkVertexPairGraphSep(v1, v2)) {
+          if (sameImage && s1 != s2 &&
+              !checkVertexPairGraphSep(v1, v2, bfsScratch)) {
             continue;
           }
           bestScore = score;
@@ -3064,134 +3074,180 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
     return found;
   };
 
-  std::vector<uint32_t> cycleSeen(cycles.size(), 0);
-  uint32_t seenEpoch = 0;
-  std::vector<size_t> candidateBs;
+  // The pairs of cycles are independent: evaluate them in parallel, collect
+  // the hooks per cycle, and merge them serially in cycle order afterwards,
+  // such that the result is independent of the number of threads.
+  struct HookEmit
+  {
+    PairKey key;
+    HookCandidate hook;
+    int absLk;
+  };
+  std::vector<std::vector<HookEmit>> hooksOfCycle(cycles.size());
+  std::vector<size_t> unsignedIntersectionsOfCycle(cycles.size(), 0);
+  std::vector<size_t> linkedPairsOfCycle(cycles.size(), 0);
 
-  for (size_t a = 0; a < cycles.size(); ++a) {
-    const ExtractedCycle& cycA = cycles[a];
-    ++seenEpoch;
-    if (seenEpoch == 0) {
-      std::fill(cycleSeen.begin(), cycleSeen.end(), 0);
-      seenEpoch = 1;
-    }
-    candidateBs.clear();
-    cycleGrid.forEachInAABB(
-      cycA.gridCenter, cycA.gridHalfExtents, 1e-2, [&](const size_t b) {
-        if (b >= a && cycleSeen[b] != seenEpoch) {
-          cycleSeen[b] = seenEpoch;
-          candidateBs.push_back(b);
+  pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
+#ifdef OPENMP_FOUND
+#pragma omp parallel if (cycles.size() >= 64)
+#endif
+  {
+    std::vector<uint32_t> cycleSeen(cycles.size(), 0);
+    uint32_t seenEpoch = 0;
+    std::vector<size_t> candidateBs;
+    BfsScratch bfsScratch;
+
+#ifdef OPENMP_FOUND
+#pragma omp for schedule(dynamic, 8)
+#endif
+    for (size_t a = 0; a < cycles.size(); ++a) {
+      exceptionGuard.run([&]() {
+        const ExtractedCycle& cycA = cycles[a];
+        ++seenEpoch;
+        if (seenEpoch == 0) {
+          std::fill(cycleSeen.begin(), cycleSeen.end(), 0);
+          seenEpoch = 1;
         }
-      });
-
-    for (const size_t b : candidateBs) {
-      const ExtractedCycle& cycB = cycles[b];
-      const double pad = std::max(cycA.shiftMag, cycB.shiftMag) + 1e-4;
-      const Eigen::Vector3d diffMin =
-        (cycA.aabbMin - cycB.aabbMax).array() - pad;
-      const Eigen::Vector3d diffMax =
-        (cycA.aabbMax - cycB.aabbMin).array() + pad;
-      const Eigen::Vector3d diffCenter = 0.5 * (diffMin + diffMax);
-      const Eigen::Vector3d diffHalf = 0.5 * (diffMax - diffMin);
-      const Eigen::Vector3d fracCenter = HInv * diffCenter;
-      const Eigen::Vector3d fracHalf = absHInv * diffHalf;
-
-      const long int nxMin =
-        static_cast<long int>(std::floor(fracCenter[0] - fracHalf[0] - 1e-6));
-      const long int nxMax =
-        static_cast<long int>(std::ceil(fracCenter[0] + fracHalf[0] + 1e-6));
-      const long int nyMin =
-        static_cast<long int>(std::floor(fracCenter[1] - fracHalf[1] - 1e-6));
-      const long int nyMax =
-        static_cast<long int>(std::ceil(fracCenter[1] + fracHalf[1] + 1e-6));
-      const long int nzMin =
-        static_cast<long int>(std::floor(fracCenter[2] - fracHalf[2] - 1e-6));
-      const long int nzMax =
-        static_cast<long int>(std::ceil(fracCenter[2] + fracHalf[2] + 1e-6));
-
-      for (long int nx = nxMin; nx <= nxMax; ++nx) {
-        for (long int ny = nyMin; ny <= nyMax; ++ny) {
-          for (long int nz = nzMin; nz <= nzMax; ++nz) {
-            if (a == b) {
-              if (nx < 0 || (nx == 0 && (ny < 0 || (ny == 0 && nz <= 0)))) {
-                continue;
-              }
+        candidateBs.clear();
+        cycleGrid.forEachInAABB(
+          cycA.gridCenter, cycA.gridHalfExtents, 1e-2, [&](const size_t b) {
+            if (b >= a && cycleSeen[b] != seenEpoch) {
+              cycleSeen[b] = seenEpoch;
+              candidateBs.push_back(b);
             }
-            const Eigen::Vector3d shift =
-              H * Eigen::Vector3d(static_cast<double>(nx),
-                                  static_cast<double>(ny),
-                                  static_cast<double>(nz));
-            if ((cycA.aabbMax.array() + pad < (cycB.aabbMin + shift).array())
-                  .any() ||
-                ((cycB.aabbMax + shift).array() + pad < cycA.aabbMin.array())
-                  .any()) {
-              continue;
-            }
+          });
 
-            const bool sameZeroImage = (nx == 0 && ny == 0 && nz == 0);
-            const DiskRayEval fwdEval =
-              evaluateDiskVsRay(cycA, cycB, shift, sameZeroImage);
-            result.nrOfUnsignedIntersections += fwdEval.unsignedCount;
+        for (const size_t b : candidateBs) {
+          const ExtractedCycle& cycB = cycles[b];
+          const double pad = std::max(cycA.shiftMag, cycB.shiftMag) + 1e-4;
+          const Eigen::Vector3d diffMin =
+            (cycA.aabbMin - cycB.aabbMax).array() - pad;
+          const Eigen::Vector3d diffMax =
+            (cycA.aabbMax - cycB.aabbMin).array() + pad;
+          const Eigen::Vector3d diffCenter = 0.5 * (diffMin + diffMax);
+          const Eigen::Vector3d diffHalf = 0.5 * (diffMax - diffMin);
+          const Eigen::Vector3d fracCenter = HInv * diffCenter;
+          const Eigen::Vector3d fracHalf = absHInv * diffHalf;
 
-            if (fwdEval.netLk == 0) {
-              continue;
-            }
-            result.nrOfLinkedCyclePairs += 1;
+          const long int nxMin = static_cast<long int>(
+            std::floor(fracCenter[0] - fracHalf[0] - 1e-6));
+          const long int nxMax = static_cast<long int>(
+            std::ceil(fracCenter[0] + fracHalf[0] + 1e-6));
+          const long int nyMin = static_cast<long int>(
+            std::floor(fracCenter[1] - fracHalf[1] - 1e-6));
+          const long int nyMax = static_cast<long int>(
+            std::ceil(fracCenter[1] + fracHalf[1] + 1e-6));
+          const long int nzMin = static_cast<long int>(
+            std::floor(fracCenter[2] - fracHalf[2] - 1e-6));
+          const long int nzMax = static_cast<long int>(
+            std::ceil(fracCenter[2] + fracHalf[2] + 1e-6));
 
-            const DiskRayEval revEval =
-              evaluateDiskVsRay(cycB, cycA, -shift, sameZeroImage);
-
-            const int absLk = std::abs(fwdEval.netLk);
-            for (size_t hIdx = 0; hIdx < fwdEval.netHits.size(); ++hIdx) {
-              const LoopHit& hit = fwdEval.netHits[hIdx];
-              size_t s1 = hit.diskStrandIdx;
-              size_t s2 = hit.rayStrandIdx;
-
-              // Prefer non-shared strand attribution when reverse disk eval
-              // identifies a piercing strand on cycA
-              if (sameZeroImage && s1 == s2 && !revEval.netHits.empty()) {
-                for (const LoopHit& rh : revEval.netHits) {
-                  if (rh.rayStrandIdx != s2) {
-                    s1 = rh.rayStrandIdx;
-                    break;
+          for (long int nx = nxMin; nx <= nxMax; ++nx) {
+            for (long int ny = nyMin; ny <= nyMax; ++ny) {
+              for (long int nz = nzMin; nz <= nzMax; ++nz) {
+                if (a == b) {
+                  if (nx < 0 || (nx == 0 && (ny < 0 || (ny == 0 && nz <= 0)))) {
+                    continue;
                   }
                 }
-              }
+                const Eigen::Vector3d shift =
+                  H * Eigen::Vector3d(static_cast<double>(nx),
+                                      static_cast<double>(ny),
+                                      static_cast<double>(nz));
+                if ((cycA.aabbMax.array() + pad <
+                     (cycB.aabbMin + shift).array())
+                      .any() ||
+                    ((cycB.aabbMax + shift).array() + pad <
+                     cycA.aabbMin.array())
+                      .any()) {
+                  continue;
+                }
 
-              size_t v1 = 0;
-              size_t v2 = 0;
-              double dMin = 0.0;
-              if (!findClosestBeadPairOnStrands(
-                    s1, s2, shift, sameZeroImage, hit.hitPt, v1, v2, dMin)) {
-                continue;
-              }
+                const bool sameZeroImage = (nx == 0 && ny == 0 && nz == 0);
+                const DiskRayEval fwdEval =
+                  evaluateDiskVsRay(cycA, cycB, shift, sameZeroImage);
+                unsignedIntersectionsOfCycle[a] += fwdEval.unsignedCount;
 
-              PairKey key;
-              if (s1 < s2) {
-                key = PairKey{ s1, s2, nx, ny, nz };
-              } else if (s2 < s1) {
-                std::swap(v1, v2);
-                key = PairKey{ s2, s1, -nx, -ny, -nz };
-              } else {
-                const bool posShift =
-                  (nx > 0 || (nx == 0 && (ny > 0 || (ny == 0 && nz >= 0))));
-                if (posShift) {
-                  key = PairKey{ s1, s2, nx, ny, nz };
-                } else {
-                  std::swap(v1, v2);
-                  key = PairKey{ s1, s2, -nx, -ny, -nz };
+                if (fwdEval.netLk == 0) {
+                  continue;
+                }
+                linkedPairsOfCycle[a] += 1;
+
+                const DiskRayEval revEval =
+                  evaluateDiskVsRay(cycB, cycA, -shift, sameZeroImage);
+
+                const int absLk = std::abs(fwdEval.netLk);
+                for (size_t hIdx = 0; hIdx < fwdEval.netHits.size(); ++hIdx) {
+                  const LoopHit& hit = fwdEval.netHits[hIdx];
+                  size_t s1 = hit.diskStrandIdx;
+                  size_t s2 = hit.rayStrandIdx;
+
+                  // Prefer non-shared strand attribution when reverse disk eval
+                  // identifies a piercing strand on cycA
+                  if (sameZeroImage && s1 == s2 && !revEval.netHits.empty()) {
+                    for (const LoopHit& rh : revEval.netHits) {
+                      if (rh.rayStrandIdx != s2) {
+                        s1 = rh.rayStrandIdx;
+                        break;
+                      }
+                    }
+                  }
+
+                  size_t v1 = 0;
+                  size_t v2 = 0;
+                  double dMin = 0.0;
+                  if (!findClosestBeadPairOnStrands(s1,
+                                                    s2,
+                                                    shift,
+                                                    sameZeroImage,
+                                                    hit.hitPt,
+                                                    bfsScratch,
+                                                    v1,
+                                                    v2,
+                                                    dMin)) {
+                    continue;
+                  }
+
+                  PairKey key;
+                  if (s1 < s2) {
+                    key = PairKey{ s1, s2, nx, ny, nz };
+                  } else if (s2 < s1) {
+                    std::swap(v1, v2);
+                    key = PairKey{ s2, s1, -nx, -ny, -nz };
+                  } else {
+                    const bool posShift =
+                      (nx > 0 || (nx == 0 && (ny > 0 || (ny == 0 && nz >= 0))));
+                    if (posShift) {
+                      key = PairKey{ s1, s2, nx, ny, nz };
+                    } else {
+                      std::swap(v1, v2);
+                      key = PairKey{ s1, s2, -nx, -ny, -nz };
+                    }
+                  }
+
+                  hooksOfCycle[a].push_back(HookEmit{
+                    key, HookCandidate{ v1, v2, dMin, fwdEval.netLk }, absLk });
                 }
               }
-
-              StrandPairGroup& grp = groupedHooks[key];
-              grp.maxAbsLk = std::max(grp.maxAbsLk, absLk);
-              grp.hooks.push_back(HookCandidate{ v1, v2, dMin, fwdEval.netLk });
             }
           }
         }
-      }
+      });
     }
   }
+  exceptionGuard.rethrowIfException();
+
+  for (size_t a = 0; a < cycles.size(); ++a) {
+    result.nrOfUnsignedIntersections += unsignedIntersectionsOfCycle[a];
+    result.nrOfLinkedCyclePairs += linkedPairsOfCycle[a];
+    for (HookEmit& emit : hooksOfCycle[a]) {
+      StrandPairGroup& grp = groupedHooks[emit.key];
+      grp.maxAbsLk = std::max(grp.maxAbsLk, emit.absLk);
+      grp.hooks.push_back(emit.hook);
+    }
+    std::vector<HookEmit>().swap(hooksOfCycle[a]);
+  }
+  BfsScratch emitBfsScratch;
 
   // Emit deduplicated entanglements enforcing unique atom pairing for MEHP
   struct RankedHook
@@ -3269,7 +3325,8 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
             continue;
           }
           if (candDist < bestAltDist &&
-              (!rh.sameZeroImage || checkVertexPairGraphSep(cand1, cand2))) {
+              (!rh.sameZeroImage ||
+               checkVertexPairGraphSep(cand1, cand2, emitBfsScratch))) {
             bestAltDist = candDist;
             v1 = cand1;
             v2 = cand2;

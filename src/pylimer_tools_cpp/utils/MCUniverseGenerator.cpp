@@ -222,8 +222,8 @@ MCUniverseGenerator::getUniverse() const
       if (nBeadsInStrand <= 0) {
         return;
       }
-      const Eigen::VectorXd coordinates = pylimer_tools::topo::
-        entanglement_detection::sampleStrandBeadsOnDemand(
+      const Eigen::VectorXd coordinates =
+        pylimer_tools::topo::entanglement_detection::sampleStrandBeadsOnDemand(
           this->box,
           this->simplifiedUniverse,
           strandI,
