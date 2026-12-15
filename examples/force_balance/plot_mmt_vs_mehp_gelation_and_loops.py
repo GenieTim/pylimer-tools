@@ -103,7 +103,7 @@ gen_demo = pt.MCUniverseGenerator(box_l_demo, box_l_demo, box_l_demo)
 gen_demo.set_seed(42)
 gen_demo.config_nr_of_mc_steps(0)
 gen_demo.set_bead_distance(b)
-gen_demo.set_mean_squared_bead_distance(b2_ms)
+gen_demo.set_mean_squared_bead_distance(b2_ms, update_mean=False)
 gen_demo.add_crosslinkers(n_xlinks_demo, 4)
 gen_demo.add_strands(n_strands_demo, [n_beads_demo] * n_strands_demo)
 gen_demo.link_strands_to_conversion(p_demo)
@@ -356,9 +356,9 @@ plt.show()
 #   :math:`G_{\text{ph}}`.
 # - **Diluted precursor (:math:`5\times` volume)**: same molecule count in
 #   :math:`5\times` volume suppresses intermolecular encounters while keeping
-#   intramolecular end-to-end proximity intact. Primary loops surge to ~11% per
+#   intramolecular end-to-end proximity intact. Primary loops surge to ~10% per
 #   strand, wasting crosslink functionality, shifting the effective gel point
-#   upward to :math:`p_c^{\text{eff}} \approx 0.72\text{–}0.75 > p_c^{\text{MMT}}`,
+#   upward to :math:`p_c^{\text{eff}} \approx 0.67\text{–}0.69 > p_c^{\text{MMT}}`,
 #   and severely depressing the concentration-normalized phantom modulus
 #   :math:`G_{\text{ph}} \cdot (V / V_{\text{melt}})` (:cite:t:`gusev_molecular_2019`).
 

@@ -4,7 +4,7 @@ Utility script to recompute and update precomputed cached datasets
 for the dpd_simulations examples.
 
 Usage:
-    python _recompute_caches.py [-j WORKERS] [--rheology-only] [--curing-only]
+    python _recompute_caches.py [-j WORKERS] [--rheology-only] [--curing-only] [--shear-only]
 """
 
 from __future__ import annotations

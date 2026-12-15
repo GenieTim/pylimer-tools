@@ -1,7 +1,10 @@
 Trajectory Analysis
 -------------------
 
-pylimer-tools provides advanced tools for analyzing molecular dynamics trajectories, particularly for polymer systems. 
-This includes reading trajectory data and computing various properties.
+``pylimer-tools`` provides streaming tools for analyzing molecular dynamics trajectories of polymer networks and melts via :class:`~pylimer_tools_cpp.UniverseSequence` and :class:`~pylimer_tools_cpp.Universe`.
 
-For more information, refer to the documentation of the :class:`~pylimer_tools_cpp.UniverseSequence` class and the :class:`~pylimer_tools_cpp.Universe` class for a list of methods available for property computations.
+Examples in This Section
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+- **Trajectory Analysis** (``plot_trajectory_analysis.py``): Compute mean-square displacement (MSD) with ``compute_msd_for_atoms`` and track radius of gyration :math:`R_g(t)` via lazy frame iteration (including a corrected ``tidynamics`` reference snippet).
+- **Strand Vector Autocorrelation & Pair Distances** (``plot_bond_vector_autocorrelation.py``): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with ``compute_distance_autocorrelation_from_to``, ``compute_vector_from_to_atoms``, and ``compute_distance_from_to_atoms``.

@@ -168,10 +168,14 @@ def _print_regime_summary(data: Any, prefix: str, label: str) -> None:
         f"w_dangling={np.mean(data[f'{prefix}_w_dang']):.3f}, "
         f"w_soluble={np.mean(data[f'{prefix}_w_sol']):.3f}"
     )
+    err_gp_1e5_col = "Err G'(1e-5) [%]"
+    mean_err_gp_col = "Mean Err G'(<=1e-3) [%]"
+    err_gpp_1e5_col = "Err G''(1e-5) [%]"
+    max_err_gpp_col = "Max Err G'' [%]"
     print(
-        f"{'Method':<20} | {'Time [s]':>8} | {"Err G'(1e-5) [%]":>16} | "
-        f"{"Mean Err G'(<=1e-3) [%]":>23} | {"Err G''(1e-5) [%]":>17} | "
-        f"{"Max Err G'' [%]":>15}"
+        f"{'Method':<20} | {'Time [s]':>8} | {err_gp_1e5_col:>16} | "
+        f"{mean_err_gp_col:>23} | {err_gpp_1e5_col:>17} | "
+        f"{max_err_gpp_col:>15}"
     )
     print("-" * 112)
     for idx, m_key in enumerate(method_names):
@@ -204,11 +208,13 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 # the network contains many finite soluble clusters (zero modes) alongside soft
 # spanning structures with eigenvalues down to :math:`\lambda \sim 10^{-6}\text{–}10^{-4}`.
 #
-# Across :math:`\omega\tau_0 \in [10^{-5}, 10^{-3}]`, KPM (even at :math:`M = 4096`)
-# underpredicts :math:`G'(\omega)` by up to two orders of magnitude (:math:`\sim 99\%`
-# relative error) and mispredicts :math:`G''(\omega)` by :math:`\sim 65\text{–}85\%`.
-# Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes near
-# zero (:math:`\sim 85\text{–}95\%` error at :math:`\omega\tau_0 = 10^{-5}`).
+# At :math:`\omega\tau_0 = 10^{-5}`, KPM (even at :math:`M = 4096`)
+# underpredicts :math:`G'(\omega)` by up to two orders of magnitude
+# (:math:`\sim 93\text{–}98\%` relative error) and mispredicts :math:`G''(\omega)`
+# by :math:`\sim 47\text{–}70\%` (and :math:`\sim 64\text{–}79\%` in the
+# dangling-brush regime below).
+# Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes
+# near zero (:math:`\sim 89\%` error in :math:`G'` at :math:`\omega\tau_0 = 10^{-5}`).
 # Deflating just :math:`50\text{–}100` exact low modes via
 # :class:`~pylimer_tools_cpp.HybridConfig` restores :math:`< 1\%` accuracy across all
 # six frequency decades.
@@ -254,7 +260,7 @@ _plot_regime_moduli_and_error(
 # - **Jackson kernel damping** broadens the discrete zero-mode peak
 #   (:math:`N_{\text{zero}} = \texttt{num_soluble_clusters}` at :math:`\lambda = 0`)
 #   and the dense near-zero band over :math:`\Delta\lambda \sim \pi \lambda_{\max} / M`.
-#   For :math:`M = 256` (:math:`\Delta\lambda \approx 0.08`), the smeared zero-mode
+#   For :math:`M = 256` (:math:`\Delta\lambda \approx 0.065`), the smeared zero-mode
 #   plateau extends over nearly three decades in :math:`\lambda`, while KPM's internal
 #   quadrature cutoff (:math:`\lambda_k > 10^{-4}`) discards ultra-soft modes.
 # - **Eigenvector localization**: Using ``solve_exact(compute_eigenvectors=True)``,
@@ -262,7 +268,7 @@ _plot_regime_moduli_and_error(
 #   :math:`\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2`
 #   (effective participating beads :math:`N_{\text{eff}} = 1/\text{IPR}_k`). The
 #   softest nonzero modes are strongly localized—residing predominantly on dangling
-#   brushes (:math:`> 85\text{–}99\%` weight on type-4 monofunctional beads) in the
+#   brushes (:math:`> 83\%` weight on type-4 monofunctional beads) in the
 #   dangling-brush network and on soluble/soft clusters near percolation.
 
 
@@ -516,10 +522,10 @@ def _plot_nma_vs_mehp_boundary(data: Any) -> None:
 
     # Panel 3: Equilibrium modulus comparison + PBC coordinate invariance callout
     labels_bar = [
-        "Melt\n(MEHP gen)",
-        "Melt + Static\nEnt. Bonds",
-        "Net (p=0.95)\nPBC-spanning",
-        "Net (p=0.95)\nCompact Local",
+        "Melt (N=100)\nMEHP gen",
+        "Melt (N=100)\nStatic Ent.",
+        "Net (N=60, 1x)\nPBC-spanning",
+        "Net (N=60, 1x)\nCompact Local",
     ]
     g_orig = float(data["pbc_mehp_g_orig"])
     g_comp = float(data["pbc_mehp_g_compact"])
@@ -557,12 +563,7 @@ def _plot_nma_vs_mehp_boundary(data: Any) -> None:
 _plot_nma_vs_mehp_boundary(data)
 
 print("\n=== Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===")
-print(
-    f"Sampled entanglements: {float(data['bnd_n_ent_mean']):.1f} | "
-    f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
-    f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
-    f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
-)
+print(f"Sampled entanglements (ensemble mean): {float(data['bnd_n_ent_mean']):.1f}")
 for idx, c_key in enumerate(data["boundary_case_names"]):
     print(
         f"  {str(c_key):<18}: N_zero={float(data['bnd_n_zero_mean'][idx]):5.1f}, "
@@ -570,6 +571,14 @@ for idx, c_key in enumerate(data["boundary_case_names"]):
         f"G_MEHP(gen)={float(data['bnd_g_mehp_gen_mean'][idx]):.4f} MPa, "
         f"G_MEHP(static_bonds)={float(data['bnd_g_mehp_static_mean'][idx]):.4f} MPa"
     )
+print(
+    "\n=== PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ==="
+)
+print(
+    f"PBC vs. compact NMA max |d_lambda| = {float(data['pbc_nma_max_eval_diff']):.2e} | "
+    f"MEHP G(PBC)={float(data['pbc_mehp_g_orig']):.4f} MPa vs. "
+    f"G(compact)={float(data['pbc_mehp_g_compact']):.2e} MPa"
+)
 
 # %%
 # Benchmark Hardware

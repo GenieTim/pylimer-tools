@@ -4,7 +4,7 @@ Utility script to recompute and update precomputed cached datasets
 for the normal_mode_analysis examples.
 
 Usage:
-    python _recompute_caches.py [-j WORKERS]
+    python _recompute_caches.py [-j WORKERS] [--kpm-vs-exact-only] [--kpm-limitations-only]
 """
 
 from __future__ import annotations

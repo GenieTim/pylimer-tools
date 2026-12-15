@@ -22,10 +22,11 @@ from pylimer_tools.io.bead_spring_parameter_provider import (
 )
 from pylimer_tools_cpp import MCUniverseGenerator
 
-# Get parameters for PDMS polymer density, bead distance, and
-# characteristic ratio
+# Get parameters for PDMS polymer density and bead distance
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
-C_inf = params.get_characteristic_ratio()
+
+# Seed RNGs for reproducibility
+random.seed(42)
 
 # setup strand lengths
 n_strands = 1000
@@ -38,7 +39,7 @@ s = math.sqrt(math.log(polydispersity))
 m = math.log(average_length) - 0.5 * s**2
 
 # sample strand lengths from log-normal distribution
-strand_lengths = [int(random.lognormvariate(m, s)) for _ in range(n_strands)]
+strand_lengths = [max(1, round(random.lognormvariate(m, s))) for _ in range(n_strands)]
 
 n_atoms_total = sum(strand_lengths) + 0.5 * n_strands  # add crosslinker sites
 volume = n_atoms_total / params.get_bead_density()
@@ -48,6 +49,7 @@ generator = MCUniverseGenerator(
     volume ** (1 / 3),
     volume ** (1 / 3),
 )
+generator.set_seed(42)
 
 generator.set_bead_distance(
     params.get("<b>").to(params.get("distance_units")).magnitude

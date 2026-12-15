@@ -8,31 +8,24 @@ using pylimer-tools. It reads a structure file, computes the end-to-end distance
 and plots the distribution of these distances.
 """
 
-import os
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import Universe
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import Universe  # noqa: E402
 
 # Replace with your crosslinker type
 crosslinker_type = 2
 
-
 # Load your network (replace path accordingly)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )
@@ -66,4 +59,5 @@ plt.hist(
 )
 plt.xlabel("End-to-End Distance")
 plt.ylabel("Frequency")
+plt.legend()
 plt.show()

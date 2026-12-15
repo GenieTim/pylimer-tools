@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+- A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
+
+### New Features
+- `Universe.displace_atoms()` displaces all atoms at once; `Universe.compute_end_to_end_vectors_by_key()` returns the strand end-to-end vectors by molecule key (used by `compute_end_to_end_vectors` and `pylimer-displace-randomly`).
+
+### Performance
+- OpenMP parallelization of bounded cycle search, loop entanglement detection, Monte Carlo network generation, bond-length and end-to-end statistics, end-to-end vectors, MSD and distance autocorrelation, bond and angle computations, `Box` batch operations and several `MEHPNetwork` loops. Results do not depend on the number of threads.
+- Faster `Correlator` (vectorizable, row-major), and resistance-distance factorization via Accelerate's sparse LDL^T on macOS (`SparseLDLTSolver`; Eigen's BLAS is routed to Accelerate there as well).
+
 ## v0.9.0
 
 This release replaces the `igraph` dependency with a custom `UniverseState` / `BondGraph` architecture, fixes several bugs that changed generated structures and weight fractions, and makes the solvers fail loudly instead of returning unconverged results. Many entries below change results, also for the same seed; read the breaking changes before upgrading.

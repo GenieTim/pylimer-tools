@@ -19,3 +19,13 @@ where you find them in the folder `tests/pylimer_tools/fixtures`,
 in which case you will have to adjust the file paths in the examples accordingly,
 or you can clone the entire repository and switch to the directory of the example script you want to run.
 Then, run the script directly from there.
+
+Cached Study Data
+-----------------
+
+Longer ensemble studies load precomputed ``.npz`` results from each suite's ``data/`` directory via ``examples/_example_cache.py`` so documentation builds and interactive inspection stay fast.
+To recompute cached study data locally:
+
+- Pass ``--recompute`` on the command line (or set ``PYLIMER_RECOMPUTE_CACHE=1``) when running a cached ``plot_*.py`` script.
+- Run a suite's ``data/_recompute_caches.py`` script to regenerate one or more caches in that suite (many accept ``--*-only`` flags).
+- Control parallel worker count with ``--workers N`` / ``-j N`` or ``PYLIMER_NUM_WORKERS=N``.

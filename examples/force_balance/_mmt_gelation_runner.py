@@ -141,7 +141,7 @@ def _build_mc_network(
     gen.set_seed(seed)
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(constants.b)
-    gen.set_mean_squared_bead_distance(constants.b2_ms)
+    gen.set_mean_squared_bead_distance(constants.b2_ms, update_mean=False)
     gen.config_primary_loop_probability(primary_loop_prob)
     gen.config_secondary_loop_probability(secondary_loop_prob)
     gen.add_crosslinkers(n_xlinks, f)

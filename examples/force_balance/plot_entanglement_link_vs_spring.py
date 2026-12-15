@@ -28,7 +28,11 @@ if "__file__" in globals():
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
+from _example_cache import (  # noqa: E402
+    format_benchmark_footnote,
+    get_example_cache_path,
+    load_or_compute_cache,
+)
 from _plotting import plot_link_vs_spring_dof, plot_link_vs_spring_modulus  # noqa: E402
 from _study_runners import run_entanglement_link_vs_spring_simulation  # noqa: E402
 import pylimer_tools_cpp as pt  # noqa: E402
@@ -84,3 +88,4 @@ data = load_or_compute_cache(cache_path, run_entanglement_link_vs_spring_simulat
 
 plot_link_vs_spring_modulus(data)
 plot_link_vs_spring_dof(data)
+print(format_benchmark_footnote(data))

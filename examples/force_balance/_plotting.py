@@ -58,10 +58,10 @@ def _plot_with_iqr(
 def plot_link_vs_spring_modulus(data: Any) -> None:
     density_factors = data["density_factors"]
     n_repeats = int(data.get("n_repeats", 5))
-    g_links_mean = data["g_links_mean"]
-    g_links_ci = data["g_links_ci"]
-    g_springs_mean = data["g_springs_mean"]
-    g_springs_ci = data["g_springs_ci"]
+    g_links_mean = data["g_links_mean"] / 1e6
+    g_links_ci = data["g_links_ci"] / 1e6
+    g_springs_mean = data["g_springs_mean"] / 1e6
+    g_springs_ci = data["g_springs_ci"] / 1e6
     fig, ax_mod = plt.subplots(figsize=(7, 4.5))
     ax_mod.plot(
         density_factors,
@@ -119,7 +119,7 @@ def plot_link_vs_spring_modulus(data: Any) -> None:
     ax_mod.set_xlabel(
         r"Entanglement Density Factor ($N_{\mathrm{ent}} / N_{\mathrm{nominal}}$)"
     )
-    ax_mod.set_ylabel(r"Shear Modulus $G$ [Pa]")
+    ax_mod.set_ylabel(r"Shear Modulus $G$ [MPa]")
     ax_mod.set_title("Equilibrium Shear Modulus vs. Entanglement Density")
     ax_mod.grid(True, linestyle="--", alpha=0.5)
     ax_mod.legend(frameon=True)
@@ -166,10 +166,10 @@ def plot_link_vs_spring_dof(data: Any) -> None:
 def plot_slipping_vs_fixed_modulus(data: Any) -> None:
     density_factors = data["density_factors"]
     n_repeats = int(data.get("n_repeats", 8))
-    g_fixed_mean = data["g_fixed_mean"]
-    g_fixed_ci = data["g_fixed_ci"]
-    g_slip_mean = data["g_slip_mean"]
-    g_slip_ci = data["g_slip_ci"]
+    g_fixed_mean = data["g_fixed_mean"] / 1e6
+    g_fixed_ci = data["g_fixed_ci"] / 1e6
+    g_slip_mean = data["g_slip_mean"] / 1e6
+    g_slip_ci = data["g_slip_ci"] / 1e6
     fig, ax_mod = plt.subplots(figsize=(7, 4.5))
     ax_mod.plot(
         density_factors,
@@ -178,7 +178,7 @@ def plot_slipping_vs_fixed_modulus(data: Any) -> None:
         color="#2b83ba",
         linewidth=2,
         markersize=6,
-        label=f"Fixed Links (disable_slipping=True, N={n_repeats})",
+        label=f"Fixed Links (SlipMode.FIXED, N={n_repeats})",
     )
     ax_mod.fill_between(
         density_factors,
@@ -205,7 +205,7 @@ def plot_slipping_vs_fixed_modulus(data: Any) -> None:
         color="#d7191c",
         linewidth=2,
         markersize=6,
-        label=f"Slipping Links (disable_slipping=False, N={n_repeats})",
+        label=f"Slipping Links (SlipMode.SLIDING, N={n_repeats})",
     )
     ax_mod.fill_between(
         density_factors,
@@ -227,7 +227,7 @@ def plot_slipping_vs_fixed_modulus(data: Any) -> None:
     ax_mod.set_xlabel(
         r"Entanglement Density Factor ($N_{\mathrm{ent}} / N_{\mathrm{nominal}}$)"
     )
-    ax_mod.set_ylabel(r"Shear Modulus $G$ [Pa]")
+    ax_mod.set_ylabel(r"Shear Modulus $G$ [MPa]")
     ax_mod.set_title("Equilibrium Shear Modulus vs. Entanglement Density")
     ax_mod.grid(True, linestyle="--", alpha=0.5)
     ax_mod.legend(frameon=True)
@@ -249,7 +249,7 @@ def plot_slipping_vs_fixed_iterations(data: Any) -> None:
         color="#2b83ba",
         linewidth=2,
         markersize=6,
-        label=r"Fixed Links (disable_slipping=True)",
+        label=r"Fixed Links (SlipMode.FIXED)",
     )
     ax_iter.fill_between(
         density_factors,
@@ -266,7 +266,7 @@ def plot_slipping_vs_fixed_iterations(data: Any) -> None:
         color="#d7191c",
         linewidth=2,
         markersize=6,
-        label=r"Slipping Links (disable_slipping=False)",
+        label=r"Slipping Links (SlipMode.SLIDING)",
     )
     ax_iter.fill_between(
         density_factors,
@@ -352,9 +352,8 @@ def plot_polydispersity_modulus(data: Any) -> None:
     ax1.set_ylabel("Shear Modulus [MPa]", fontsize=11)
     ax1.set_title(
         f"Elastic Shear Modulus vs. Polydispersity\n"
-        f"($N_{{\\mathrm{{strands}}}} = {n_strands:,}$, $N_{{\\mathrm{{repeats}}}} = {
-            n_repeats
-        }$)",
+        f"($N_{{\\mathrm{{strands}}}} = {n_strands:,}$, "
+        f"$N_{{\\mathrm{{repeats}}}} = {n_repeats}$)",
         fontsize=12,
     )
     ax1.grid(True, linestyle=":", alpha=0.6)
@@ -672,14 +671,14 @@ def plot_cutoff_pair_distance_distribution(data: Any) -> None:
         linewidth=2,
         label=r"$r_{\mathrm{cut}} = 3.0$",
     )
-    # Theoretical r^2 shell curve
-    r_theory = np.linspace(0.01, 3.5, 100)
+    # Theoretical r^2 shell PDF on [0, r_cut]
+    r_theory = np.linspace(0.0, 3.0, 100)
     ax_dist.plot(
         r_theory,
-        0.45 * (r_theory**2) / (3.0**3 / 3.0),
+        3.0 * (r_theory**2) / (3.0**3),
         ":",
         color="black",
-        label=r"Spherical Shell $\propto r^2$",
+        label=r"Spherical Shell PDF $3r^2 / r_{\mathrm{cut}}^3$",
     )
     ax_dist.set_xlabel(r"Pair Separation Distance $r_{ij}$ [distance units]")
     ax_dist.set_ylabel(r"Probability Density $P(r)$")
@@ -834,7 +833,7 @@ def plot_inactive_modulus_convergence(data: Any) -> None:
     )
 
     ax1.set_xlabel("Crosslinker Conversion $p$", fontsize=12)
-    ax1.set_ylabel("Equilibrium Shear Modulus $G$ [kPa]", fontsize=12)
+    ax1.set_ylabel("Equilibrium Shear Modulus $G$ [MPa]", fontsize=12)
     ax1.set_title(
         "Shear Modulus across Network Conversion", fontsize=13, fontweight="bold"
     )
@@ -855,10 +854,10 @@ def plot_inactive_relative_error(data: Any) -> None:
     g_truth = g_filt_x2f_m
     # Avoid division by near-zero at lowest conversion if unpercolated
     inflation_unf = np.where(
-        g_truth > 0.1, (g_unf_nosimp_m - g_truth) / g_truth * 100.0, 0.0
+        g_truth > 1e-5, (g_unf_nosimp_m - g_truth) / g_truth * 100.0, 0.0
     )
     inflation_filt_raw = np.where(
-        g_truth > 0.1, (g_filt_nosimp_m - g_truth) / g_truth * 100.0, 0.0
+        g_truth > 1e-5, (g_filt_nosimp_m - g_truth) / g_truth * 100.0, 0.0
     )
 
     ax2.plot(
@@ -1439,22 +1438,22 @@ def plot_sampling_conversion_sweep(data: Any) -> None:
     # Panel 1: Shear Modulus G
     for y, ci, fmt, col, lbl in (
         (
-            g_disc * 1e3,
-            g_disc_ci * 1e3 if g_disc_ci is not None else None,
+            g_disc,
+            g_disc_ci,
             "o-",
             "#d95f02",
             f"Discrete (Links, N={n_repeats})",
         ),
         (
-            g_od_filt * 1e3,
-            g_od_filt_ci * 1e3 if g_od_filt_ci is not None else None,
+            g_od_filt,
+            g_od_filt_ci,
             "^-",
             "#7570b3",
             "On-Demand Filtered (Links)",
         ),
         (
-            g_od_unfilt * 1e3,
-            g_od_unfilt_ci * 1e3 if g_od_unfilt_ci is not None else None,
+            g_od_unfilt,
+            g_od_unfilt_ci,
             "x--",
             "#984ea3",
             "On-Demand Unfiltered (Links)",
@@ -1467,7 +1466,7 @@ def plot_sampling_conversion_sweep(data: Any) -> None:
             ax_mod.fill_between(conversions, y - ci, y + ci, color=col, alpha=0.18)
 
     ax_mod.set_xlabel(r"Crosslinker Conversion $p$")
-    ax_mod.set_ylabel("Equilibrium Shear Modulus $G$ [kPa]")
+    ax_mod.set_ylabel("Equilibrium Shear Modulus $G$ [MPa]")
     ax_mod.set_title("Shear Modulus vs. Conversion")
     ax_mod.grid(True, linestyle="--", alpha=0.5)
     ax_mod.legend(frameon=True, fontsize=8)

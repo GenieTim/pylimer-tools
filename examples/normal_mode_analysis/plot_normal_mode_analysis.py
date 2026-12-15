@@ -11,14 +11,21 @@ Reference: :cite:t:`gusev_molecular_2024`
 """
 
 from pathlib import Path
+import sys
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import (  # noqa: E402
     HybridConfig,
     KPMConfig,
     NormalModeAnalyzer,
@@ -26,20 +33,8 @@ from pylimer_tools_cpp import (
     SLQConfig,
 )
 
-
 # Load a LAMMPS data file (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 filePath = str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 universe = read_data_file(filePath)
 
@@ -121,9 +116,6 @@ summary_df = pd.DataFrame(summary_rows)
 print(summary_df.to_string(index=False))
 
 # %%
-# .. todo:
-#   Apply conversion factors where necessary
-#
 # Pairwise Comparison Plots (Exact vs. Each Approximate Method)
 # -------------------------------------------------------------
 # Each panel compares Exact against a single approximate method so the curves
@@ -144,7 +136,7 @@ for ax, (name, _) in zip(axes, approx_configs):
     ax.loglog(frequencies, gp_approx, "b--", label=f"G' ({name})")
     ax.loglog(frequencies, gpp_approx, "r--", label=f"G'' ({name})")
     ax.set_title(f"Exact vs. {name}")
-    ax.set_xlabel("Frequency [rad/s]")
+    ax.set_xlabel(r"Reduced Frequency $\omega\tau_0$ [-]")
     ax.grid(True, which="both", linestyle="--", alpha=0.45)
     ax.legend(frameon=True, fontsize=8.5, loc="lower right")
 

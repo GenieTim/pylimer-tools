@@ -20,6 +20,32 @@ from typing import Any, Callable, Dict, Optional, Union
 import numpy as np
 
 
+def find_fixtures_dir() -> Path:
+    """Locate the ``tests/pylimer_tools/fixtures`` directory.
+
+    Searches relative to this helper module first (works reliably in both
+    Sphinx-Gallery builds and standalone runs) and falls back to walking
+    upward from the current working directory.
+
+    Returns
+    -------
+    Path
+        Absolute path to the ``tests/pylimer_tools/fixtures`` directory.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the fixtures directory cannot be located.
+    """
+    candidates = [Path(__file__).resolve().parent, Path.cwd().resolve()]
+    for start_dir in candidates:
+        for parent in [start_dir] + list(start_dir.parents):
+            candidate = parent / "tests" / "pylimer_tools" / "fixtures"
+            if candidate.is_dir():
+                return candidate.resolve()
+    raise FileNotFoundError("Could not locate tests/pylimer_tools/fixtures directory.")
+
+
 def get_example_cache_path(
     filename: str, example_folder: str = "force_balance"
 ) -> Path:

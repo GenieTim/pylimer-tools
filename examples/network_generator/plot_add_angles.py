@@ -7,7 +7,9 @@ The generated networks can include topological information.
 """
 
 # sphinx_gallery_thumbnail_path = '_static/thumbnails/network_generator/plot_add_angles.png'
-import os
+from pathlib import Path
+import tempfile
+
 from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator
 
 # Generate basic network
@@ -54,21 +56,21 @@ if len(dihedrals["dihedral_angle_from"]) > 0:
         angle_types=[1 for _ in range(len(dihedrals["dihedral_angle_from"]))],
     )
 
-print(
-    f"Added {universe.get_nr_of_angles()} angles and {
-        universe.get_nr_of_dihedral_angles()
-    } dihedral angles."
-)
+n_angles = universe.get_nr_of_angles()
+n_dihedrals = universe.get_nr_of_dihedral_angles()
+print(f"Added {n_angles} angles and {n_dihedrals} dihedral angles.")
 
-# Save the universe to a file
-writer = DataFileWriter(universe)
-writer.config_include_angles(True)
-writer.config_include_dihedral_angles(True)
+# Set atom masses before writing the LAMMPS data file
+universe.set_masses({1: 1.0, 2: 2.0})
 
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
-writer.write_to_file("generated_structures/polymer_network_with_angles.data")
+# Save the universe to a temporary LAMMPS data file
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_path = Path(tmpdir) / "polymer_network_with_angles.data"
+    writer = DataFileWriter(universe)
+    writer.config_include_angles(True)
+    writer.config_include_dihedral_angles(True)
+    writer.write_to_file(str(output_path))
+    print(f"Saved network with angles to temporary file: {output_path.name}")
 
 # %%
 # Visualizing Topology Element Counts

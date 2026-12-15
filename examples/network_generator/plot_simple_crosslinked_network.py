@@ -6,8 +6,10 @@ Simple Crosslinked Network
 Here's a minimal example of creating a crosslinked polymer network:
 """
 
-import os
-from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator
+from pathlib import Path
+import tempfile
+
+from pylimer_tools_cpp import AtomStyle, DataFileWriter, MCUniverseGenerator
 
 # Create generator for a 50x50x50 simulation box
 generator = MCUniverseGenerator(50.0, 50.0, 50.0)
@@ -38,15 +40,19 @@ universe = generator.get_universe()
 # Set masses, e.g. for LAMMPS
 universe.set_masses({1: 1.0, 2: 2.0})
 
-print(f"Generated network with {universe.get_nr_of_atoms()} atoms")
+print(
+    f"Generated network with {universe.get_nr_of_atoms()} atoms "
+    f"and {universe.get_nr_of_bonds()} bonds"
+)
 
-# Save the universe to a file
-writer = DataFileWriter(universe)
-
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
-writer.write_to_file("generated_structures/simple_crosslinked_network.data")
+# Save the universe to a temporary LAMMPS data file (bond-only topology -> AtomStyle.BOND)
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_file = Path(tmpdir) / "simple_crosslinked_network.data"
+    writer = DataFileWriter(universe)
+    writer.config_reindex_atoms(True)
+    writer.config_atom_style(AtomStyle.BOND)
+    writer.write_to_file(str(output_file))
+    print(f"Network saved to temporary file: {output_file.name}")
 
 # %%
 # Crosslinker Functionality Distribution

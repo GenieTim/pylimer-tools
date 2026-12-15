@@ -12,10 +12,11 @@ This module is prefixed with an underscore so Sphinx-Gallery ignores it.
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pint
@@ -24,6 +25,12 @@ _EXAMPLES_DIR = str(Path(__file__).resolve().parents[1])
 if _EXAMPLES_DIR not in sys.path:
     sys.path.insert(0, _EXAMPLES_DIR)
 
+from _example_cache import (  # noqa: E402
+    compute_ensemble_statistics,
+    configure_process_threading,
+    resolve_max_workers,
+    worker_process_initializer,
+)
 from pylimer_tools.calc import miller_macosko_theory as mmt  # noqa: E402
 from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
     ParameterType,
@@ -384,50 +391,117 @@ def _compute_mmt_references(
     }
 
 
-def run_pdms_loop_entanglement_study() -> Dict[str, np.ndarray]:
+def run_pdms_loop_entanglement_study(
+    max_workers: Optional[int] = None,
+) -> Dict[str, np.ndarray]:
     """Run cached multi-seed PDMS loop-entanglement density and MEHP study."""
     c = _extract_pdms_constants()
+    c_numeric: Dict[str, float] = {
+        "b": float(c["b"]),
+        "b2": float(c["b2"]),
+        "r02": float(c["r02"]),
+        "gamma_conv": float(c["gamma_conv"]),
+        "rho_bead": float(c["rho_bead"]),
+        "rho_ent": float(c["rho_ent"]),
+        "d_cutoff": float(c["d_cutoff"]),
+    }
     max_cycle_order = 8
     tight_cutoff = 0.5
 
     conversions = np.array([0.74, 0.80, 0.86, 0.92, 0.97], dtype=np.float64)
-    conv_seeds = 4
+    conv_seeds = 5
     conv_box_l = 18.0
     conv_strand_len = 60
 
-    basis_seeds = 2
+    basis_seeds = 5
     basis_box_l = 13.5
 
     chain_lengths = np.array([30, 60, 100, 150], dtype=np.int64)
-    len_seeds = 3
+    len_seeds = 5
     len_box_l = 20.0
     len_conv = 0.92
 
-    conv_rows: List[Dict[str, Any]] = [
-        _run_conversion_point(
-            float(p), s, conv_box_l, conv_strand_len, max_cycle_order, tight_cutoff, c
-        )
-        for p in conversions
-        for s in range(conv_seeds)
-    ]
+    workers = resolve_max_workers(max_workers)
+    configure_process_threading(workers=workers, verbose=True)
 
-    basis_rows: List[Dict[str, Any]] = [
-        _run_basis_comparison_point(
-            float(p), s, basis_box_l, conv_strand_len, max_cycle_order, c
-        )
-        for p in conversions
-        for s in range(basis_seeds)
-    ]
+    if workers <= 1:
+        conv_rows: List[Dict[str, Any]] = [
+            _run_conversion_point(
+                float(p),
+                s,
+                conv_box_l,
+                conv_strand_len,
+                max_cycle_order,
+                tight_cutoff,
+                c_numeric,
+            )
+            for p in conversions
+            for s in range(conv_seeds)
+        ]
+        basis_rows: List[Dict[str, Any]] = [
+            _run_basis_comparison_point(
+                float(p), s, basis_box_l, conv_strand_len, max_cycle_order, c_numeric
+            )
+            for p in conversions
+            for s in range(basis_seeds)
+        ]
+        len_rows: List[Dict[str, Any]] = [
+            _run_chain_length_point(
+                int(n), s, len_box_l, len_conv, max_cycle_order, tight_cutoff, c_numeric
+            )
+            for n in chain_lengths
+            for s in range(len_seeds)
+        ]
+    else:
+        with ProcessPoolExecutor(
+            max_workers=workers, initializer=worker_process_initializer
+        ) as pool:
+            conv_futures = [
+                pool.submit(
+                    _run_conversion_point,
+                    float(p),
+                    s,
+                    conv_box_l,
+                    conv_strand_len,
+                    max_cycle_order,
+                    tight_cutoff,
+                    c_numeric,
+                )
+                for p in conversions
+                for s in range(conv_seeds)
+            ]
+            basis_futures = [
+                pool.submit(
+                    _run_basis_comparison_point,
+                    float(p),
+                    s,
+                    basis_box_l,
+                    conv_strand_len,
+                    max_cycle_order,
+                    c_numeric,
+                )
+                for p in conversions
+                for s in range(basis_seeds)
+            ]
+            len_futures = [
+                pool.submit(
+                    _run_chain_length_point,
+                    int(n),
+                    s,
+                    len_box_l,
+                    len_conv,
+                    max_cycle_order,
+                    tight_cutoff,
+                    c_numeric,
+                )
+                for n in chain_lengths
+                for s in range(len_seeds)
+            ]
+            conv_rows = [fut.result() for fut in conv_futures]
+            basis_rows = [fut.result() for fut in basis_futures]
+            len_rows = [fut.result() for fut in len_futures]
 
-    len_rows: List[Dict[str, Any]] = [
-        _run_chain_length_point(
-            int(n), s, len_box_l, len_conv, max_cycle_order, tight_cutoff, c
-        )
-        for n in chain_lengths
-        for s in range(len_seeds)
-    ]
-
-    out: Dict[str, Any] = {
+    out: Dict[str, np.ndarray] = {
         "conversions": conversions,
         "chain_lengths": chain_lengths,
         "rho_ent_pdms": np.array(c["rho_ent"], dtype=np.float64),
@@ -436,9 +510,12 @@ def run_pdms_loop_entanglement_study() -> Dict[str, np.ndarray]:
         "rho_bead_pdms": np.array(c["rho_bead"], dtype=np.float64),
         "conv_box_l": np.array(conv_box_l, dtype=np.float64),
         "conv_strand_len": np.array(conv_strand_len, dtype=np.int64),
+        "conv_seeds": np.array(conv_seeds, dtype=np.int64),
         "basis_box_l": np.array(basis_box_l, dtype=np.float64),
+        "basis_seeds": np.array(basis_seeds, dtype=np.int64),
         "len_box_l": np.array(len_box_l, dtype=np.float64),
         "len_conv": np.array(len_conv, dtype=np.float64),
+        "len_seeds": np.array(len_seeds, dtype=np.int64),
     }
 
     mmt_refs = _compute_mmt_references(conversions, conv_strand_len, c)
@@ -464,8 +541,10 @@ def run_pdms_loop_entanglement_study() -> Dict[str, np.ndarray]:
         mat = np.zeros((n_c, conv_seeds), dtype=np.float64)
         for row in conv_rows:
             mat[p_to_idx[row["p"]], row["seed_idx"]] = row[key]
-        out[f"conv_{key}_mean"] = np.mean(mat, axis=1)
-        out[f"conv_{key}_std"] = np.std(mat, axis=1)
+        stats = compute_ensemble_statistics(mat, axis=1, confidence=0.95)
+        out[f"conv_{key}_mean"] = np.asarray(stats["mean"], dtype=np.float64)
+        out[f"conv_{key}_std"] = np.asarray(stats["std"], dtype=np.float64)
+        out[f"conv_{key}_ci"] = np.asarray(stats["ci"], dtype=np.float64)
 
     metrics_basis = [
         "rho_mcb",
@@ -479,8 +558,10 @@ def run_pdms_loop_entanglement_study() -> Dict[str, np.ndarray]:
         mat = np.zeros((n_c, basis_seeds), dtype=np.float64)
         for row in basis_rows:
             mat[p_to_idx[row["p"]], row["seed_idx"]] = row[key]
-        out[f"basis_{key}_mean"] = np.mean(mat, axis=1)
-        out[f"basis_{key}_std"] = np.std(mat, axis=1)
+        stats = compute_ensemble_statistics(mat, axis=1, confidence=0.95)
+        out[f"basis_{key}_mean"] = np.asarray(stats["mean"], dtype=np.float64)
+        out[f"basis_{key}_std"] = np.asarray(stats["std"], dtype=np.float64)
+        out[f"basis_{key}_ci"] = np.asarray(stats["ci"], dtype=np.float64)
 
     n_l = len(chain_lengths)
     n_to_idx = {int(n): i for i, n in enumerate(chain_lengths)}
@@ -495,8 +576,10 @@ def run_pdms_loop_entanglement_study() -> Dict[str, np.ndarray]:
         mat = np.zeros((n_l, len_seeds), dtype=np.float64)
         for row in len_rows:
             mat[n_to_idx[row["N"]], row["seed_idx"]] = row[key]
-        out[f"len_{key}_mean"] = np.mean(mat, axis=1)
-        out[f"len_{key}_std"] = np.std(mat, axis=1)
+        stats = compute_ensemble_statistics(mat, axis=1, confidence=0.95)
+        out[f"len_{key}_mean"] = np.asarray(stats["mean"], dtype=np.float64)
+        out[f"len_{key}_std"] = np.asarray(stats["std"], dtype=np.float64)
+        out[f"len_{key}_ci"] = np.asarray(stats["ci"], dtype=np.float64)
 
     out["dists_n60"] = np.concatenate(
         [row["dists"] for row in len_rows if row["N"] == 60]

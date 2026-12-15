@@ -45,7 +45,6 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 )
 import pylimer_tools_cpp as pt  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
-    Box,
     EntanglementMode,
     HookeanForceEvaluator,
     MCUniverseGenerator,
@@ -56,6 +55,7 @@ from pylimer_tools_cpp import (  # noqa: E402
     NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     ShearPlane,
+    SlipLinkRelaxationMethod,
     SlipMode,
 )
 
@@ -71,7 +71,7 @@ class GeneralDeformMode(Enum):
 
 _N_SEEDS: int = 5
 _BASE_SEED: int = 20260
-_N_STRANDS: int = 300
+_N_STRANDS: int = 1000
 _N_BEADS_PER_STRAND: int = 25
 _CONVERSION_P: float = 0.96
 
@@ -116,7 +116,7 @@ def _build_pdms_kuhn_universe(
     gen.set_seed(int(seed))
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(l_kuhn)
-    gen.set_mean_squared_bead_distance(r02)
+    gen.set_mean_squared_bead_distance(r02, update_mean=False)
     gen.add_crosslinkers(n_xlinks, 4, 2, True)
     gen.add_strands(_N_STRANDS, [_N_BEADS_PER_STRAND] * _N_STRANDS, 1)
     gen.link_strands_to_conversion(_CONVERSION_P)
@@ -191,6 +191,7 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
         crosslinker_type=2,
     )
     sim_ng_eq.run(nl_cfg)
+    stress_eq_ng = np.asarray(sim_ng_eq.get_stress_tensor(), dtype=float) * gamma_conv
 
     # 1. Multi-mode Mooney-Rivlin reduced stress f*(lam)
     modes = (
@@ -210,16 +211,24 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
             s_h = copy.copy(sim_hook_eq)
             s_h.deform_to(target_box)
             s_h.run(lin_cfg)
-            st_h = np.asarray(s_h.get_stress_tensor(), dtype=float) * gamma_conv
+            st_h = (
+                np.asarray(s_h.get_stress_tensor(), dtype=float) * gamma_conv
+                - stress_eq_hook
+            )
             fstar_hook[m_idx, l_idx] = _extract_reduced_stress(mode, lam, st_h)
 
             s_ng = copy.copy(sim_ng_eq)
             s_ng.deform_to(target_box)
             s_ng.run(nl_cfg)
-            st_ng = np.asarray(s_ng.get_stress_tensor(), dtype=float) * gamma_conv
+            st_ng = (
+                np.asarray(s_ng.get_stress_tensor(), dtype=float) * gamma_conv
+                - stress_eq_ng
+            )
             fstar_ng[m_idx, l_idx] = _extract_reduced_stress(mode, lam, st_ng)
 
     # 2. Simple shear: shear stress, N1, N2, and Lodge-Meissner ratio
+    # Use +/-gamma symmetrization to eliminate finite-size equilibrium anisotropy
+    # and the 2*gamma*sigma_xy,0 cross-term in N1.
     shear_xy_hook = np.zeros(len(_GAMMAS), dtype=float)
     shear_n1_hook = np.zeros(len(_GAMMAS), dtype=float)
     shear_n2_hook = np.zeros(len(_GAMMAS), dtype=float)
@@ -227,24 +236,64 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
     shear_n1_ng = np.zeros(len(_GAMMAS), dtype=float)
     shear_n2_ng = np.zeros(len(_GAMMAS), dtype=float)
 
+    n1_0_hook = stress_eq_hook[0, 0] - stress_eq_hook[1, 1]
+    n2_0_hook = stress_eq_hook[1, 1] - stress_eq_hook[2, 2]
+    n1_0_ng = stress_eq_ng[0, 0] - stress_eq_ng[1, 1]
+    n2_0_ng = stress_eq_ng[1, 1] - stress_eq_ng[2, 2]
+
     for g_idx, gamma in enumerate(_GAMMAS):
-        s_box = box0.with_simple_shear(gamma, ShearPlane.XY)
+        s_box_pos = box0.with_simple_shear(gamma, ShearPlane.XY)
+        s_box_neg = box0.with_simple_shear(-gamma, ShearPlane.XY)
 
-        s_h = copy.copy(sim_hook_eq)
-        s_h.deform_to(s_box)
-        s_h.run(lin_cfg)
-        st_h = np.asarray(s_h.get_stress_tensor(), dtype=float) * gamma_conv
-        shear_xy_hook[g_idx] = st_h[0, 1]
-        shear_n1_hook[g_idx] = st_h[0, 0] - st_h[1, 1]
-        shear_n2_hook[g_idx] = st_h[1, 1] - st_h[2, 2]
+        s_h_pos = copy.copy(sim_hook_eq)
+        s_h_pos.deform_to(s_box_pos)
+        s_h_pos.run(lin_cfg)
+        st_h_pos = np.asarray(s_h_pos.get_stress_tensor(), dtype=float) * gamma_conv
 
-        s_ng = copy.copy(sim_ng_eq)
-        s_ng.deform_to(s_box)
-        s_ng.run(nl_cfg)
-        st_ng = np.asarray(s_ng.get_stress_tensor(), dtype=float) * gamma_conv
-        shear_xy_ng[g_idx] = st_ng[0, 1]
-        shear_n1_ng[g_idx] = st_ng[0, 0] - st_ng[1, 1]
-        shear_n2_ng[g_idx] = st_ng[1, 1] - st_ng[2, 2]
+        s_h_neg = copy.copy(sim_hook_eq)
+        s_h_neg.deform_to(s_box_neg)
+        s_h_neg.run(lin_cfg)
+        st_h_neg = np.asarray(s_h_neg.get_stress_tensor(), dtype=float) * gamma_conv
+
+        shear_xy_hook[g_idx] = 0.5 * (st_h_pos[0, 1] - st_h_neg[0, 1])
+        shear_n1_hook[g_idx] = (
+            0.5
+            * ((st_h_pos[0, 0] - st_h_pos[1, 1]) + (st_h_neg[0, 0] - st_h_neg[1, 1]))
+            - n1_0_hook
+        )
+        shear_n2_hook[g_idx] = (
+            0.5
+            * ((st_h_pos[1, 1] - st_h_pos[2, 2]) + (st_h_neg[1, 1] - st_h_neg[2, 2]))
+            - n2_0_hook
+        )
+
+        s_ng_pos = copy.copy(sim_ng_eq)
+        s_ng_pos.deform_to(s_box_pos)
+        s_ng_pos.run(nl_cfg)
+        st_ng_pos = np.asarray(s_ng_pos.get_stress_tensor(), dtype=float) * gamma_conv
+
+        s_ng_neg = copy.copy(sim_ng_eq)
+        s_ng_neg.deform_to(s_box_neg)
+        s_ng_neg.run(nl_cfg)
+        st_ng_neg = np.asarray(s_ng_neg.get_stress_tensor(), dtype=float) * gamma_conv
+
+        shear_xy_ng[g_idx] = 0.5 * (st_ng_pos[0, 1] - st_ng_neg[0, 1])
+        shear_n1_ng[g_idx] = (
+            0.5
+            * (
+                (st_ng_pos[0, 0] - st_ng_pos[1, 1])
+                + (st_ng_neg[0, 0] - st_ng_neg[1, 1])
+            )
+            - n1_0_ng
+        )
+        shear_n2_ng[g_idx] = (
+            0.5
+            * (
+                (st_ng_pos[1, 1] - st_ng_pos[2, 2])
+                + (st_ng_neg[1, 1] - st_ng_neg[2, 2])
+            )
+            - n2_0_ng
+        )
 
     # 3. Entangled MERGED_LINKS: SlipMode.FIXED vs SlipMode.SLIDING under simple shear
     n_ent = int(round(ent_density * vol))
@@ -252,18 +301,25 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
         universe,
         nr_of_entanglements_to_sample=n_ent,
         upper_sampling_cutoff=sampling_cutoff,
+        same_strand_cutoff=3.0,
         entanglement_mode=EntanglementMode.MERGED_LINKS,
         crosslinker_type=2,
         seed=f"ent_shear_{seed}",
+        filter_dangling_and_soluble=True,
     )
     sim_ent_fixed_eq = MEHPSimulator(sim_ent_base.get_network(), hookean_eval, False)
     sim_ent_fixed_eq.run(lin_cfg)
     g_ent_fixed = (
         gamma_conv * float(np.sum(sim_ent_fixed_eq.get_gamma_factors(r02))) / vol
     )
+    stress_eq_ent_fixed = (
+        np.asarray(sim_ent_fixed_eq.get_stress_tensor(), dtype=float) * gamma_conv
+    )
+    n1_0_ent_fixed = stress_eq_ent_fixed[0, 0] - stress_eq_ent_fixed[1, 1]
 
     slip_cfg = MEHPSlipLinkSolverConfig()
     slip_cfg.slip_mode = SlipMode.SLIDING
+    slip_cfg.method = SlipLinkRelaxationMethod.ANDERSON_ACCELERATED
     slip_cfg.max_nr_of_steps = 100000
     slip_cfg.xtol = 1e-7
     sim_ent_slide_eq = MEHPSimulator(sim_ent_base.get_network(), hookean_eval, False)
@@ -271,6 +327,10 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
     g_ent_slide = (
         gamma_conv * float(np.sum(sim_ent_slide_eq.get_gamma_factors(r02))) / vol
     )
+    stress_eq_ent_slide = (
+        np.asarray(sim_ent_slide_eq.get_stress_tensor(), dtype=float) * gamma_conv
+    )
+    n1_0_ent_slide = stress_eq_ent_slide[0, 0] - stress_eq_ent_slide[1, 1]
 
     ent_fixed_xy = np.zeros(len(_ENT_GAMMAS), dtype=float)
     ent_fixed_n1 = np.zeros(len(_ENT_GAMMAS), dtype=float)
@@ -278,21 +338,42 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
     ent_slide_n1 = np.zeros(len(_ENT_GAMMAS), dtype=float)
 
     for g_idx, gamma in enumerate(_ENT_GAMMAS):
-        s_box = box0.with_simple_shear(gamma, ShearPlane.XY)
+        s_box_pos = box0.with_simple_shear(gamma, ShearPlane.XY)
+        s_box_neg = box0.with_simple_shear(-gamma, ShearPlane.XY)
 
-        sf = copy.copy(sim_ent_fixed_eq)
-        sf.deform_to(s_box)
-        sf.run(lin_cfg)
-        st_f = np.asarray(sf.get_stress_tensor(), dtype=float) * gamma_conv
-        ent_fixed_xy[g_idx] = st_f[0, 1]
-        ent_fixed_n1[g_idx] = st_f[0, 0] - st_f[1, 1]
+        sf_pos = copy.copy(sim_ent_fixed_eq)
+        sf_pos.deform_to(s_box_pos)
+        sf_pos.run(lin_cfg)
+        st_f_pos = np.asarray(sf_pos.get_stress_tensor(), dtype=float) * gamma_conv
 
-        ss = copy.copy(sim_ent_slide_eq)
-        ss.deform_to(s_box)
-        ss.run(slip_cfg)
-        st_s = np.asarray(ss.get_stress_tensor(), dtype=float) * gamma_conv
-        ent_slide_xy[g_idx] = st_s[0, 1]
-        ent_slide_n1[g_idx] = st_s[0, 0] - st_s[1, 1]
+        sf_neg = copy.copy(sim_ent_fixed_eq)
+        sf_neg.deform_to(s_box_neg)
+        sf_neg.run(lin_cfg)
+        st_f_neg = np.asarray(sf_neg.get_stress_tensor(), dtype=float) * gamma_conv
+
+        ent_fixed_xy[g_idx] = 0.5 * (st_f_pos[0, 1] - st_f_neg[0, 1])
+        ent_fixed_n1[g_idx] = (
+            0.5
+            * ((st_f_pos[0, 0] - st_f_pos[1, 1]) + (st_f_neg[0, 0] - st_f_neg[1, 1]))
+            - n1_0_ent_fixed
+        )
+
+        ss_pos = copy.copy(sim_ent_slide_eq)
+        ss_pos.deform_to(s_box_pos)
+        ss_pos.run(slip_cfg)
+        st_s_pos = np.asarray(ss_pos.get_stress_tensor(), dtype=float) * gamma_conv
+
+        ss_neg = copy.copy(sim_ent_slide_eq)
+        ss_neg.deform_to(s_box_neg)
+        ss_neg.run(slip_cfg)
+        st_s_neg = np.asarray(ss_neg.get_stress_tensor(), dtype=float) * gamma_conv
+
+        ent_slide_xy[g_idx] = 0.5 * (st_s_pos[0, 1] - st_s_neg[0, 1])
+        ent_slide_n1[g_idx] = (
+            0.5
+            * ((st_s_pos[0, 0] - st_s_pos[1, 1]) + (st_s_neg[0, 0] - st_s_neg[1, 1]))
+            - n1_0_ent_slide
+        )
 
     # 4. General 6-DOF 3D triclinic deformation & SO(3) objectivity
     f_tri = np.array(
@@ -342,8 +423,7 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
     p_eq_hook = float(np.trace(stress_eq_hook)) / 3.0
     nh_excess = g_phantom * (f_tri @ f_tri.T - np.eye(3))
     hook_excess = st_tri_h - p_eq_hook * np.eye(3)
-    ng_eq_stress = np.asarray(sim_ng_eq.get_stress_tensor(), dtype=float) * gamma_conv
-    p_eq_ng = float(np.trace(ng_eq_stress)) / 3.0
+    p_eq_ng = float(np.trace(stress_eq_ng)) / 3.0
     ng_excess = st_tri_ng - p_eq_ng * np.eye(3)
 
     voigt_idx = ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))

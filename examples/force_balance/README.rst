@@ -29,18 +29,24 @@ Sampling Entanglements
 
 Entanglements can be sampled in two ways:
 
-1. **On-demand bounding-box sampling** (default): Computes per-strand bounding boxes and regenerates candidate strand beads on demand, matching discrete bead-level fidelity with ~80–95% lower peak memory.
+1. **On-demand bounding-box sampling** (default): Computes per-strand bounding boxes and regenerates candidate strand beads on demand, matching discrete bead-level fidelity with ~74% lower peak total RSS (~87% lower net memory above the Python baseline at ~757k beads).
 2. **Discrete full-universe sampling**: Directly on explicit bead coordinates in a :class:`~pylimer_tools_cpp.Universe`.
 
 Both methods support :class:`~pylimer_tools_cpp.EntanglementFilteringMode` for topological leaf peeling of dangling and soluble fractions.
 
 See:
 
+- :doc:`/auto_examples/force_balance/plot_force_balance` for an introductory walkthrough of loading a network, sampling static entanglement links, relaxing forces with :class:`~pylimer_tools_cpp.LinearSystemMEHPSolver`, and decomposing directional moduli against the phantom baseline,
+- :doc:`/auto_examples/force_balance/plot_force_relaxation` for using interchangeable :class:`~pylimer_tools_cpp.MEHPForceEvaluator` models (Hookean, inverse-Langevin, and custom Python evaluators) and solver strategies inside :class:`~pylimer_tools_cpp.MEHPSimulator`,
+- :doc:`/auto_examples/force_balance/plot_fb_deformation_exp` for measuring the shear modulus via uniaxial deformation and Cauchy deviatoric stress as an alternative to equilibrium :math:`\Gamma` factors,
 - :doc:`/auto_examples/force_balance/plot_entanglement_sampling_comparison` for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
 - :doc:`/auto_examples/force_balance/plot_entanglement_link_vs_spring` for the difference between modeling entanglements as rigid merged links (:attr:`~pylimer_tools_cpp.EntanglementMode.MERGED_LINKS`) versus compliant Hookean springs (:attr:`~pylimer_tools_cpp.EntanglementMode.SPRING`),
 - :doc:`/auto_examples/force_balance/plot_slipping_vs_fixed_links` for a comparison of dynamic contour slipping (:attr:`~pylimer_tools_cpp.SlipMode.SLIDING`) versus fixed entanglement links (:attr:`~pylimer_tools_cpp.SlipMode.FIXED`) using :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver`,
 - :doc:`/auto_examples/force_balance/plot_inactive_removal_and_sampling` for the removal of inactive strands/entanglements via :class:`~pylimer_tools_cpp.StructureSimplificationMode` and the impact of pre-filtering dangling chains during entanglement sampling,
 - :doc:`/auto_examples/force_balance/plot_polydispersity_study` for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
-- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the slip-link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`,
-- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count, and
+- :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`,
+- :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count,
+- :doc:`/auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops` for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
+- :doc:`/auto_examples/force_balance/plot_finite_extensibility_deformation` for large-strain stiffening and lock-up regularization using :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
+- :doc:`/auto_examples/force_balance/plot_multichemistry_and_coarse_graining` for universal :math:`M_c / M_e` crossover scaling across five polymer chemistries and coarse-graining invariance across ``GAUSSIAN``, ``KUHN``, and ``KG_LJ`` parameterizations, and
 - :doc:`/auto_examples/force_balance/plot_general_deformation_modes` for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and :math:`SO(3)` material frame objectivity.

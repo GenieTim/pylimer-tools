@@ -234,7 +234,7 @@ def _simulate_single_network(
     gen.set_seed(seed)
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(constants.b_sim)
-    gen.set_mean_squared_bead_distance(constants.b2_sim)
+    gen.set_mean_squared_bead_distance(constants.b2_sim, update_mean=False)
     gen.add_crosslinkers(n_xlinks, functionality)
     gen.add_strands(n_strands, [n_beads] * n_strands, strand_atom_type=1)
     gen.link_strands_to_conversion(conversion)

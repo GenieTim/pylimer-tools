@@ -5,7 +5,12 @@ for the force_balance examples.
 
 Usage:
     python _recompute_caches.py [-j WORKERS] [--parallel-caches]
-                               [--link-vs-spring-only] [--slipping-vs-fixed-only] [--sampling-only]
+                               [--link-vs-spring-only] [--slipping-vs-fixed-only]
+                               [--sampling-only] [--inactive-removal-only]
+                               [--sampling-cutoff-only] [--polydispersity-only]
+                               [--rve-pdms-only] [--mmt-gelation-only]
+                               [--finite-extensibility-only] [--multichemistry-only]
+                               [--general-deformation-only]
 """
 
 from __future__ import annotations
@@ -341,17 +346,15 @@ def main() -> None:
     tasks_to_run = [task for flag, task in flag_to_task if run_all or flag]
 
     print(
-        f"Recomputing {len(tasks_to_run)} cache task(s) with total available workers = {
-            total_workers
-        }..."
+        f"Recomputing {len(tasks_to_run)} cache task(s) with total available "
+        f"workers = {total_workers}..."
     )
 
     if args.parallel_caches and len(tasks_to_run) > 1:
         workers_per_cache = max(1, total_workers // len(tasks_to_run))
         print(
-            f"Executing {len(tasks_to_run)} caches in parallel ({
-                workers_per_cache
-            } worker(s) per cache)..."
+            f"Executing {len(tasks_to_run)} caches in parallel "
+            f"({workers_per_cache} worker(s) per cache)..."
         )
         with ProcessPoolExecutor(
             max_workers=len(tasks_to_run),

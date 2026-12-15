@@ -216,7 +216,7 @@ n_seeds = int(len(cache["seeds"]))
 # (:math:`w_s R_{AB} = 0`), local non-PBC cycles (:math:`0 < w_s R_{AB} < 1`,
 # :math:`\gamma_s = 0`), and PBC-spanning active backbone strands.
 # Introducing entanglements via ``EntanglementMode.MERGED_LINKS`` couples
-# spatially adjacent strands into 4-functional junctions, activating 30--45%
+# spatially adjacent strands into 4-functional junctions, activating 32--49%
 # of primary loops that carry zero load in the phantom limit.
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 4.9))
@@ -325,7 +325,7 @@ plt.show()
 # On active PBC-spanning strands, the binned ensemble mean
 # :math:`\langle \gamma_s \rangle` tracks the phantom fluctuation-suppression
 # line :math:`1 - w_s R_{AB}` closely
-# (:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.98\text{–}0.99`),
+# (:math:`\langle \gamma_s + w_s R_{AB} \rangle \approx 0.976\text{–}0.982`),
 # confirming that :math:`w_s R_{AB}` governs **ensemble-averaged** load
 # sharing. However, individual strands exhibit huge scatter driven by quenched
 # PBC offsets :math:`\mathbf{o}_s`. Moreover, in the bimodal network:
@@ -333,7 +333,7 @@ plt.show()
 # - Long :math:`N = 90` strands paired in parallel with short :math:`N = 15`
 #   strands (local secondary loops) have tiny :math:`w_s R_{AB} < 0.2` (hence
 #   :math:`1 - w_s R_{AB} > 0.8`) yet carry almost zero load
-#   (:math:`\gamma_s \approx 0.05`).
+#   (:math:`\gamma_s \approx 0.03`).
 # - Short, stiff strands (:math:`N = 15`) have higher :math:`w_s R_{AB}` and
 #   carry higher **equilibrium tension** :math:`\|\mathbf{F}_s\|`, whereas long,
 #   soft strands (:math:`N = 90`) store higher dimensionless elastic energy
@@ -526,8 +526,8 @@ plt.show()
 # **node resistance centrality**
 # :math:`C_{\text{res}}(i) = (N_{\text{GCC}} - 1) / \sum_{j \neq i} R_{ij}`
 # penalizes bottleneck bridges and tracks **active connectivity**
-# :math:`d_{i,\text{active}}` strongly (:math:`\rho = +0.66` near percolation,
-# :math:`\rho = +0.84` in the bimodal network).
+# :math:`d_{i,\text{active}}` strongly (:math:`\rho = +0.67` near percolation,
+# :math:`\rho = +0.83` in the bimodal network).
 
 fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.8))
 deg_bins = np.asarray(cache["active_degree_bins"], dtype=int)
@@ -663,7 +663,7 @@ fig.tight_layout()
 plt.show()
 
 # Print concise quantitative summary table
-print("\n=== Study 7 Ensemble Summary (8 Seeds, 95% Student-t CI) ===")
+print(f"\n=== Ensemble Summary ({n_seeds} Seeds, 95% Student-t CI) ===")
 for reg_key, reg_label in REGIMES:
     clean_lbl = reg_label.replace("$", "")
     print(f"\n{clean_lbl}:")
@@ -690,7 +690,8 @@ for reg_key, reg_label in REGIMES:
             f"  {str(d_name):16s}: "
             f"rho(gamma_eq)={sm[d_idx, 0]:+.3f} (r={pm[d_idx, 0]:+.3f}) | "
             f"rho(dgamma)={sm[d_idx, 1]:+.3f} (r={pm[d_idx, 1]:+.3f}) | "
-            f"rho(||F||)={sm[d_idx, 2]:+.3f} (r={pm[d_idx, 2]:+.3f})"
+            f"rho(||F||)={sm[d_idx, 2]:+.3f} (r={pm[d_idx, 2]:+.3f}) | "
+            f"rho(d||F||)={sm[d_idx, 3]:+.3f} (r={pm[d_idx, 3]:+.3f})"
         )
 
 print(f"\n{format_benchmark_footnote(cache)}")

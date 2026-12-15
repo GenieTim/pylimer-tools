@@ -6,9 +6,10 @@ Generate Vulcanized Networks
 In this example, we create a vulcanized network using the `pylimer-tools` library.
 """
 
-import os
+from pathlib import Path
+import tempfile
+
 import matplotlib.pyplot as plt
-import numpy as np
 
 from pylimer_tools.io.bead_spring_parameter_provider import (
     ParameterType,
@@ -23,7 +24,7 @@ from pylimer_tools_cpp import (
 # Get parameters for PDMS polymer density and bead distance
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 
-n_strands = 10000
+n_strands = 1500
 n_atoms_per_strand = 50
 
 # Determine the required volume for this many strands
@@ -47,7 +48,7 @@ generator.set_mean_squared_bead_distance(
 
 # Add strands
 generator.add_strands(
-    nr_of_strands=n_strands,  # 10000 polymer chains
+    nr_of_strands=n_strands,  # 1500 polymer chains
     strand_lengths=[n_atoms_per_strand for _ in range(n_strands)],
     # 50 beads per chain
 )
@@ -69,24 +70,26 @@ universe.add_bonds(
     [2 for _ in range(n_sampled_crosslinks)],  # Bond type 2
 )
 
-# Set the crosslinker type to 2 (vulcanization)
-for i in range(n_sampled_crosslinks):
-    universe.set_vertex_property(sampled_crosslinks.pairs_of_atoms[i][0], "type", 2)
-    universe.set_vertex_property(sampled_crosslinks.pairs_of_atoms[i][1], "type", 2)
+# Set the crosslinker type to 2 (vulcanization).
+# Note: pairs_of_atoms holds 1-based LAMMPS atom IDs, whereas
+# set_vertex_property expects 0-based internal graph vertex indices.
+for atom1, atom2 in sampled_crosslinks.pairs_of_atoms:
+    universe.set_vertex_property(universe.get_vertex_idx_by_atom_id(atom1), "type", 2)
+    universe.set_vertex_property(universe.get_vertex_idx_by_atom_id(atom2), "type", 2)
 
-print("Generated vulcanized network with {} crosslinks".format(n_sampled_crosslinks))
+print(f"Generated vulcanized network with {n_sampled_crosslinks} crosslinks")
 
 # if you want, you can collapse the crosslinks to be a single atom
 # as such:
 universe = universe.contract_vertices_along_bond_type(2)
+universe.set_masses({1: 1.0, 2: 2.0})
 
-# Save the universe to a file
-writer = DataFileWriter(universe)
-
-if not os.path.exists("generated_structures"):
-    os.makedirs("generated_structures")
-
-writer.write_to_file("generated_structures/vulcanized_network.data")
+# Save the universe to a temporary LAMMPS data file
+with tempfile.TemporaryDirectory() as tmpdir:
+    output_path = Path(tmpdir) / "vulcanized_network.data"
+    writer = DataFileWriter(universe)
+    writer.write_to_file(str(output_path))
+    print(f"Saved vulcanized network to temporary file: {output_path.name}")
 
 # %%
 # Refer to :ref:`sphx_glr_auto_examples_readers_writers` for more details on how you can save the universe to a file.

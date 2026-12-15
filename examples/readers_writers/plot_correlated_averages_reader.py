@@ -6,27 +6,19 @@ Correlated Averages Reader
 Read correlation functions from ``fix ave/correlate`` and ``fix ave/correlate/long`` commands.
 """
 
-import os
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 
-from pylimer_tools.io.read_lammps_output_file import read_correlation_file
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.read_lammps_output_file import read_correlation_file  # noqa: E402
 
-
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
-correlation_file = str(_fixtures_dir / "example_correlation_file.out.corr.txt")
+correlation_file = str(find_fixtures_dir() / "example_correlation_file.out.corr.txt")
 
 # Read correlation data
 correlation_data = read_correlation_file(correlation_file)

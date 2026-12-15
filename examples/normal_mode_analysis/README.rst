@@ -1,14 +1,27 @@
 Normal Mode Analysis
 --------------------
 
-pylimer-tools provides a normal mode analysis (NMA) implementation to predict the loss and storage modulus of polymer networks 
+``pylimer-tools`` provides a normal mode analysis (NMA) implementation to predict the loss and storage modulus of polymer networks 
 as published in :cite:t:`gusev_molecular_2024`. 
 This is useful for understanding the viscoelastic properties of the network.
 The corresponding class is :class:`~pylimer_tools_cpp.NormalModeAnalyzer`.
 
-See :doc:`/auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms` for a large-scale comparison of the Kernel Polynomial Method (KPM)
-against full eigenvalue decomposition on realistic PDMS networks generated via Monte Carlo with
-on-demand entanglement sampling.
+Available Examples
+~~~~~~~~~~~~~~~~~~
+
+- :doc:`/auto_examples/normal_mode_analysis/plot_normal_mode_analysis` — Introductory
+  comparison of exact eigenvalue decomposition against approximate spectral solvers
+  (:class:`~pylimer_tools_cpp.KPMConfig`, :class:`~pylimer_tools_cpp.SLQConfig`,
+  and :class:`~pylimer_tools_cpp.HybridConfig`) on a sample polymer network.
+- :doc:`/auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms` — Large-scale
+  comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
+  decomposition across chain length, cross-link conversion, stoichiometry, and
+  RVE box size for realistic PDMS networks with on-demand entanglement sampling.
+- :doc:`/auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid` — Analysis
+  of KPM low-frequency failure modes near percolation and in dangling-brush
+  topologies (Jackson-kernel smearing and eigenvector localization), recovery via
+  :class:`~pylimer_tools_cpp.HybridConfig`, and the physics boundary between NMA
+  and :class:`~pylimer_tools_cpp.MEHPSimulator`.
 
 Metal GPU Acceleration for KPM and SLQ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -39,8 +52,10 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 * **``NormalModeSolver.AMG_LOBPCG``:** Computes the lowest normal modes of large sparse
   Laplacians using Smoothed-Aggregation AMG preconditioned block LOBPCG in ``float64``,
   handling disconnected components and analytical constant zero modes directly. With
-  ``NormalModeSolver.AUTO`` and ``num_modes < size``, large sparse systems
-  (:math:`N > 5000`) dispatch automatically to ``AMG_LOBPCG``.
+  ``NormalModeSolver.AUTO``, sparse eigenvalue requests dispatch automatically to
+  ``AMG_LOBPCG`` when ``N > 5000``, ``num_modes <= 256``, and
+  ``num_modes < N / 4`` (``nrOfEigenvalues`` in C++; applies regardless of whether
+  eigenvectors are requested).
 * **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
   DCT-III transforms in KPM leverage Apple's Accelerate framework (``AccelerateLLT`` /
   ``AccelerateLDLT`` and ``vDSP``).

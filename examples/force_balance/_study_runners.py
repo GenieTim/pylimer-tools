@@ -143,8 +143,7 @@ def run_entanglement_link_vs_spring_simulation(
     cutoff = params.get_sampling_cutoff()
     nominal_ent_density = params.get_entanglement_density()
     r02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
-    kbt = params.get("T") * params.get("kb")
-    gamma_conv = ((kbt / ((params.get("distance_units")) ** 3)).to("MPa")).magnitude
+    gamma_conv = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
 
     n_atoms = n_strands * strand_len + int(0.5 * n_strands)
     vol = n_atoms / bead_density
@@ -198,9 +197,8 @@ def run_entanglement_link_vs_spring_simulation(
                 all_extra_springs[:, r] = ex_s
                 completed += 1
                 print(
-                    f"  [Link vs Spring] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat index {r + 1})..."
+                    f"  [Link vs Spring] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat index {r + 1})..."
                 )
     else:
         for task in tasks:
@@ -344,8 +342,7 @@ def run_slipping_vs_fixed_simulation(
     cutoff = params.get_sampling_cutoff()
     nominal_ent_density = params.get_entanglement_density()
     r02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
-    kbt = params.get("T") * params.get("kb")
-    gamma_conv = ((kbt / ((params.get("distance_units")) ** 3)).to("MPa")).magnitude
+    gamma_conv = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
 
     n_atoms = n_strands * strand_len + int(0.5 * n_strands)
     vol = n_atoms / bead_density
@@ -399,9 +396,8 @@ def run_slipping_vs_fixed_simulation(
                 all_iter_slip[:, r] = iter_slip
                 completed += 1
                 print(
-                    f"  [Slipping vs Fixed] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat index {r + 1})..."
+                    f"  [Slipping vs Fixed] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat index {r + 1})..."
                 )
     else:
         for task in tasks:
@@ -581,9 +577,8 @@ def run_polydispersity_simulation(
                 all_w_dangling[:, r] = w_dang
                 completed += 1
                 print(
-                    f"  [Polydispersity Study] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat index {r + 1})..."
+                    f"  [Polydispersity Study] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat index {r + 1})..."
                 )
     else:
         for task in tasks:
@@ -849,8 +844,7 @@ def run_sampling_cutoff_simulation(
     b = float(params.get("<b>").to(params.get("distance_units")).magnitude)
     rho = float(params.get_bead_density())
     r02_mag = float(params.get("R02").to(params.get("distance_units") ** 2).magnitude)
-    kbt = params.get("T") * params.get("kb")
-    gamma_conv = float((kbt / (params.get("distance_units") ** 3)).to("MPa").magnitude)
+    gamma_conv = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
     ent_density = float(params.get_entanglement_density())
     default_cutoff = float(params.get_sampling_cutoff())
 
@@ -916,9 +910,8 @@ def run_sampling_cutoff_simulation(
                     collected_dists[c_k].append(res["sampled_dists"][f"dists_{c_k}"])
                 completed += 1
                 print(
-                    f"  [Cutoff Study] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat {r + 1})..."
+                    f"  [Cutoff Study] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat {r + 1})..."
                 )
     else:
         for task in tasks:
@@ -1009,6 +1002,7 @@ def _simulate_inactive_removal_single_repeat(
     seed: int,
     box_l: float,
     b: float,
+    b2: float,
     n_strands: int,
     strand_len: int,
     conversions: Sequence[float],
@@ -1044,7 +1038,7 @@ def _simulate_inactive_removal_single_repeat(
     """Execute a single Monte Carlo realization across conversions and simplification modes."""
     n_conv = len(conversions)
 
-    # Modulus arrays [kPa]
+    # Modulus arrays [MPa]
     g_unf_nosimp = np.zeros(n_conv)
     g_unf_inact = np.zeros(n_conv)
     g_unf_x2f = np.zeros(n_conv)
@@ -1076,7 +1070,7 @@ def _simulate_inactive_removal_single_repeat(
         gen = pt.MCUniverseGenerator(box_l, box_l, box_l)
         gen.set_seed(seed + i * 1000)
         gen.set_bead_distance(b)
-        gen.set_mean_squared_bead_distance(b**2)
+        gen.set_mean_squared_bead_distance(b2, update_mean=False)
         gen.add_strands(n_strands, [strand_len] * n_strands)
         gen.add_crosslinkers(int(0.5 * n_strands), 4)
         gen.link_strands_to_conversion(conv)
@@ -1108,7 +1102,7 @@ def _simulate_inactive_removal_single_repeat(
                 simplification_mode=pt.StructureSimplificationMode.NO_SIMPLIFICATION
             )
         )
-        g_unf_nosimp[i] = (gamma_conv * np.sum(fb1.get_gamma_factors(r02)) / vol) * 1e6
+        g_unf_nosimp[i] = gamma_conv * np.sum(fb1.get_gamma_factors(r02)) / vol
         sp_unf_nosimp[i] = fb1.network.nr_of_springs
         links_unf_nosimp[i] = fb1.network.nr_of_links
         iter_unf_nosimp[i] = fb1.get_nr_of_iterations()
@@ -1121,7 +1115,7 @@ def _simulate_inactive_removal_single_repeat(
                 inactive_removal_cutoff=inactive_cutoff,
             )
         )
-        g_unf_inact[i] = (gamma_conv * np.sum(fb2.get_gamma_factors(r02)) / vol) * 1e6
+        g_unf_inact[i] = gamma_conv * np.sum(fb2.get_gamma_factors(r02)) / vol
         sp_unf_inact[i] = fb2.network.nr_of_springs
         links_unf_inact[i] = fb2.network.nr_of_links
         iter_unf_inact[i] = fb2.get_nr_of_iterations()
@@ -1134,7 +1128,7 @@ def _simulate_inactive_removal_single_repeat(
                 inactive_removal_cutoff=inactive_cutoff,
             )
         )
-        g_unf_x2f[i] = (gamma_conv * np.sum(fb3.get_gamma_factors(r02)) / vol) * 1e6
+        g_unf_x2f[i] = gamma_conv * np.sum(fb3.get_gamma_factors(r02)) / vol
         sp_unf_x2f[i] = fb3.network.nr_of_springs
         links_unf_x2f[i] = fb3.network.nr_of_links
         iter_unf_x2f[i] = fb3.get_nr_of_iterations()
@@ -1146,7 +1140,7 @@ def _simulate_inactive_removal_single_repeat(
                 simplification_mode=pt.StructureSimplificationMode.NO_SIMPLIFICATION
             )
         )
-        g_filt_nosimp[i] = (gamma_conv * np.sum(fb4.get_gamma_factors(r02)) / vol) * 1e6
+        g_filt_nosimp[i] = gamma_conv * np.sum(fb4.get_gamma_factors(r02)) / vol
         sp_filt_nosimp[i] = fb4.network.nr_of_springs
         links_filt_nosimp[i] = fb4.network.nr_of_links
         iter_filt_nosimp[i] = fb4.get_nr_of_iterations()
@@ -1159,7 +1153,7 @@ def _simulate_inactive_removal_single_repeat(
                 inactive_removal_cutoff=inactive_cutoff,
             )
         )
-        g_filt_x2f[i] = (gamma_conv * np.sum(fb5.get_gamma_factors(r02)) / vol) * 1e6
+        g_filt_x2f[i] = gamma_conv * np.sum(fb5.get_gamma_factors(r02)) / vol
         sp_filt_x2f[i] = fb5.network.nr_of_springs
         links_filt_x2f[i] = fb5.network.nr_of_links
         iter_filt_x2f[i] = fb5.get_nr_of_iterations()
@@ -1193,7 +1187,7 @@ def run_inactive_removal_and_sampling_simulation(
     conversions: Sequence[float] = (0.70, 0.75, 0.80, 0.85, 0.90, 0.95),
     n_strands: int = 2000,
     strand_len: int = 50,
-    box_l: float = 50.0,
+    box_l: Optional[float] = None,
     n_repeats: int = 8,
     base_seed: int = 42,
     inactive_cutoff: float = 1e-4,
@@ -1201,17 +1195,21 @@ def run_inactive_removal_and_sampling_simulation(
 ) -> Dict[str, Any]:
     """Execute multi-seed ensemble simulation comparing inactive strand removal and sampling."""
     params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
-    b = params.get("<b>").to(params.get("distance_units")).magnitude
+    dist_unit = params.get("distance_units")
+    b = params.get("<b>").to(dist_unit).magnitude
+    b2 = params.get("<b^2>").to(dist_unit**2).magnitude
     cutoff = params.get_sampling_cutoff()
     ent_density = params.get_entanglement_density()
-    r02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
-    gamma_conv = (
-        (params.get("T") * params.get("kb") / (params.get("distance_units") ** 3))
-        .to("MPa")
-        .magnitude
-    )
+    r02 = params.get("R02").to(dist_unit**2).magnitude
+    gamma_conv = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
 
-    vol = box_l**3
+    if box_l is None:
+        bead_density = params.get_bead_density()
+        n_atoms = n_strands * strand_len + int(0.5 * n_strands)
+        vol = n_atoms / bead_density
+        box_l = vol ** (1.0 / 3.0)
+    else:
+        vol = box_l**3
     n_ent = int(ent_density * vol)
     effective_workers = resolve_max_workers(max_workers)
 
@@ -1251,6 +1249,7 @@ def run_inactive_removal_and_sampling_simulation(
             base_seed + r * 100,
             box_l,
             b,
+            b2,
             n_strands,
             strand_len,
             conversions,
@@ -1326,9 +1325,8 @@ def run_inactive_removal_and_sampling_simulation(
 
                 completed += 1
                 print(
-                    f"  [Inactive Removal] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat index {r + 1})..."
+                    f"  [Inactive Removal] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat index {r + 1})..."
                 )
     else:
         for t in tasks:
@@ -1694,7 +1692,9 @@ def run_distribution_comparison(
     """Sample entanglements and compare contour position alpha and spatial distance distributions."""
     print("Running Conformational Distribution Comparison...")
     params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
-    b = params.get("<b>").to(params.get("distance_units")).magnitude
+    dist_unit = params.get("distance_units")
+    b = params.get("<b>").to(dist_unit).magnitude
+    b2 = params.get("<b^2>").to(dist_unit**2).magnitude
     bead_density = params.get_bead_density()
     cutoff = params.get_sampling_cutoff()
     ent_density = params.get_entanglement_density()
@@ -1708,7 +1708,7 @@ def run_distribution_comparison(
     gen.config_nr_of_mc_steps(0)
     gen.set_seed(seed)
     gen.set_bead_distance(b)
-    gen.set_mean_squared_bead_distance(b**2)
+    gen.set_mean_squared_bead_distance(b2, update_mean=False)
     gen.add_strands(n_strands, [strand_len] * n_strands)
     gen.add_crosslinkers(int(0.5 * n_strands), 4)
     gen.link_strands_to_conversion(conversion)
@@ -1798,6 +1798,7 @@ def _simulate_conversion_sweep_single_repeat(
     seed: int,
     L: float,
     b: float,
+    b2: float,
     n_strands: int,
     strand_len: int,
     conversions: Sequence[float],
@@ -1835,20 +1836,23 @@ def _simulate_conversion_sweep_single_repeat(
         gen.config_nr_of_mc_steps(0)
         gen.set_seed(seed)
         gen.set_bead_distance(b)
-        gen.set_mean_squared_bead_distance(b**2)
+        gen.set_mean_squared_bead_distance(b2, update_mean=False)
         gen.add_strands(n_strands, [strand_len] * n_strands)
         gen.add_crosslinkers(int(0.5 * n_strands), 4)
         gen.link_strands_to_conversion(p)
 
         # 1. Discrete Full Universe with INACTIVE_THEN_X2F simplification
-        # (this constructor filters entanglements by default, i.e. it is
-        # equivalent to the "Filtered" variants below)
+        # (filter_dangling_and_soluble=True and same_strand_cutoff=3.0 must be
+        # passed explicitly to match the "On-Demand (Filtered)" configuration)
         u = gen.get_universe()
         fb_disc = pt.MEHPSimulator.construct_with_random_entanglements(
             u,
             nr_of_entanglements_to_sample=n_ent,
             upper_sampling_cutoff=cutoff,
+            same_strand_cutoff=3.0,
+            seed=f"seed_disc_{seed}",
             entanglement_mode=pt.EntanglementMode.MERGED_LINKS,
+            filter_dangling_and_soluble=True,
         )
         fb_disc.run(
             pt.MEHPLinearSolverConfig(
@@ -1932,13 +1936,14 @@ def run_conversion_sweep(
     """Compare modulus, active fractions, and active entanglement count across conversions."""
     print("Running Conversion Sweep across multi-seed ensembles...")
     params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
-    b = params.get("<b>").to(params.get("distance_units")).magnitude
+    dist_unit = params.get("distance_units")
+    b = params.get("<b>").to(dist_unit).magnitude
+    b2 = params.get("<b^2>").to(dist_unit**2).magnitude
     bead_density = params.get_bead_density()
     cutoff = params.get_sampling_cutoff()
     ent_density = params.get_entanglement_density()
-    r02 = params.get("R02").to(params.get("distance_units") ** 2).magnitude
-    kbt = params.get("T") * params.get("kb")
-    gamma_conv = ((kbt / ((params.get("distance_units")) ** 3)).to("MPa")).magnitude
+    r02 = params.get("R02").to(dist_unit**2).magnitude
+    gamma_conv = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
 
     n_atoms = n_strands * strand_len + int(0.5 * n_strands)
     vol = n_atoms / bead_density
@@ -1962,6 +1967,7 @@ def run_conversion_sweep(
             base_seed + 101 * r,
             L,
             b,
+            b2,
             n_strands,
             strand_len,
             conversions,
@@ -2013,9 +2019,8 @@ def run_conversion_sweep(
                 n_odu_all[:, r] = n_odu
                 completed += 1
                 print(
-                    f"  [Conversion Sweep] Completed repeat {completed}/{
-                        n_repeats
-                    } (repeat index {r + 1})..."
+                    f"  [Conversion Sweep] Completed repeat {completed}/{n_repeats} "
+                    f"(repeat index {r + 1})..."
                 )
     else:
         for task in tasks:
@@ -2127,7 +2132,7 @@ def _run_single_pdms_rve_point(
     gen.set_seed(seed)
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(b)
-    gen.set_mean_squared_bead_distance(b2)
+    gen.set_mean_squared_bead_distance(b2, update_mean=False)
     gen.add_strands(n_strands, [strand_len] * n_strands)
     gen.add_crosslinkers(n_xlinks, 4)
     gen.link_strands_to_conversion(effective_p)

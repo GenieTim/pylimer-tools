@@ -11,16 +11,23 @@ without slip-links or entanglements.
 """
 
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pylimer_tools.io.bead_spring_parameter_provider import (
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
     ParameterType,
     get_parameters_for_polymer,
 )
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
+from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
+from pylimer_tools_cpp import (  # noqa: E402
     EntanglementMode,
     HookeanForceEvaluator,
     MEHPForceEvaluator,
@@ -60,19 +67,7 @@ class CustomForceEvaluator(MEHPForceEvaluator):
         return (self.kappa / contour_length) * vec
 
 
-# Load your network (replace with your file)
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
+_fixtures_dir = find_fixtures_dir()
 universe = read_data_file(
     str(_fixtures_dir / "structure/network_100_a_46.structure.out")
 )
@@ -82,9 +77,8 @@ assert isinstance(universe, Universe)
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 r02_slope = params.get("R02")
 r02_slope_magnitude = r02_slope.to(params.get("distance_units") ** 2).magnitude
-kbt = params.get("T") * params.get("kb")
-gamma_conversion_factor = (
-    (kbt / ((params.get("distance_units")) ** 3)).to("MPa").magnitude
+gamma_conversion_factor = float(
+    params.get_gamma_conversion_factor().to("MPa").magnitude
 )
 
 base_net = MEHPNetwork.from_universe(universe, entanglement_mode=EntanglementMode.NONE)
