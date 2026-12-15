@@ -91,6 +91,13 @@ public:
   void removeAtoms(const std::vector<AtomId>& ids);
   void replaceAtom(AtomId id, const Atom& replacement);
   void replaceAtomType(AtomId id, int newType);
+  /**
+   * @brief Add a displacement to the (wrapped) coordinates of every atom.
+   *
+   * @param displacements Matrix with one row (dx, dy, dz) per atom, in the
+   *        order of the atoms (i.e., vertices) in this universe
+   */
+  void displaceAtoms(const Eigen::Ref<const Eigen::MatrixX3d>& displacements);
 
   void addBonds(const std::vector<AtomId>& from, const std::vector<AtomId>& to);
   void addBonds(const std::vector<AtomId>& from,

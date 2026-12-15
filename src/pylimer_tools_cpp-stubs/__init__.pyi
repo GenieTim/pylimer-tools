@@ -5380,6 +5380,16 @@ class Universe:
                   :param derive_image_flags: Whether to derive image flags from connectivity (default: True)
                   :return: EndToEndStats object.
         """
+    def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> dict:
+        """
+                  Compute the minimum-image vector between the two crosslinkers of each
+                  strand or free chain with exactly two crosslinkers
+                  (primary loops and dangling chains are skipped).
+                  The vectors point from the crosslinker with the lower atom ID to the other.
+        
+                  :param crosslinker_type: The type of crosslinker atoms
+                  :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
+        """
     def compute_mean_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, derive_image_flags: bool = False) -> float:
         """
                   Compute the mean of the end-to-end distances of each strand in the network.
@@ -5530,6 +5540,13 @@ class Universe:
                     Find the maximum functionality of each atom type in the network.
                     
                     :return: Dictionary mapping atom types to maximum functionality
+        """
+    def displace_atoms(self, displacements: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 3]", "flags.f_contiguous"]) -> None:
+        """
+                  Add a displacement to the (wrapped) coordinates of every atom.
+                  Image flags are not updated.
+        
+                  :param displacements: Array of shape (number of atoms, 3), in the order of :meth:`get_atoms`
         """
     def find_loop_entanglements(self, vertex_indices_loop1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], vertex_indices_loop2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], edge_indices_loop1: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = [], edge_indices_loop2: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = []) -> list[LoopIntersectionInfo]:
         """
@@ -6370,4 +6387,4 @@ def version_information() -> str:
 STOP: BackTrackStatus  # value = <BackTrackStatus.STOP: 0>
 TRACK_BACKWARD: BackTrackStatus  # value = <BackTrackStatus.TRACK_BACKWARD: 2>
 TRACK_FORWARD: BackTrackStatus  # value = <BackTrackStatus.TRACK_FORWARD: 1>
-__version__: str = '0.8.0'
+__version__: str = '0.9.0'

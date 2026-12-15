@@ -19,6 +19,7 @@ from pylimer_tools.calc.structure_analysis import (
     compute_crosslinker_conversion,
     compute_effective_crosslinker_functionalities,
     compute_effective_crosslinker_functionality,
+    compute_end_to_end_vectors,
     compute_extent_of_reaction,
     compute_fraction_of_bifunctional_reactive_sites,
     compute_mean_end_to_end_distances,
@@ -184,6 +185,42 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
                 [self.testUniverse, self.testUniverse, self.saturatedTestUniverse],
                 crosslinker_type=2,
             )
+
+    def test_compute_end_to_end_vectors_matches_per_molecule_definition(self):
+        """The vectors point from the lower-ID to the higher-ID crosslinker, using the minimum image."""
+        for universe in [self.testUniverse, self.saturatedTestUniverse]:
+            expected = {}
+            for molecule in universe.get_chains_with_crosslinker(2):
+                crosslinkers = molecule.get_atoms_by_type(2)
+                if (
+                    len(crosslinkers) != 2
+                    or molecule.get_strand_type() == MoleculeType.PRIMARY_LOOP
+                    or molecule.get_strand_type() == MoleculeType.DANGLING_CHAIN
+                ):
+                    continue
+                crosslinkers.sort(key=lambda a: a.get_id())
+                expected[molecule.get_key()] = crosslinkers[0].compute_vector_to(
+                    crosslinkers[1], universe.get_box()
+                )
+            actual = compute_end_to_end_vectors(universe, 2)
+            self.assertEqual(list(expected.keys()), list(actual.keys()))
+            for key, vector in expected.items():
+                np.testing.assert_array_equal(vector, actual[key])
+
+    def test_displace_atoms(self):
+        """Test displacing all atoms at once."""
+        universe = self.testUniverse
+        before = np.array(
+            [[a.get_x(), a.get_y(), a.get_z()] for a in universe.get_atoms()]
+        )
+        displacements = np.random.default_rng(1).random((len(before), 3)) - 0.5
+        universe.displace_atoms(displacements)
+        after = np.array(
+            [[a.get_x(), a.get_y(), a.get_z()] for a in universe.get_atoms()]
+        )
+        np.testing.assert_allclose(before + displacements, after)
+        with self.assertRaises(ValueError):
+            universe.displace_atoms(displacements[:-1])
 
     def test_determine_chain_functionality_per_type(self):
         """Test chain functionality inference for B2, B1, B0, primary loops, and unreacted networks."""

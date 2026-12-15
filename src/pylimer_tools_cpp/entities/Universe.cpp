@@ -556,6 +556,24 @@ Universe::replaceAtom(const AtomId id, const Atom& replacement)
 }
 
 void
+Universe::displaceAtoms(const Eigen::Ref<const Eigen::MatrixX3d>& displacements)
+{
+  INVALIDARG_EXP_IFN(static_cast<size_t>(displacements.rows()) ==
+                       this->getNrOfAtoms(),
+                     "Expected one displacement per atom (" +
+                       std::to_string(this->getNrOfAtoms()) + "), got " +
+                       std::to_string(displacements.rows()) + ".");
+  UniverseState& state = this->ensureUnique();
+  Eigen::VectorXd& coords = state.atoms.coords;
+  const Eigen::Index nAtoms = displacements.rows();
+  for (Eigen::Index i = 0; i < nAtoms; ++i) {
+    coords[3 * i] += displacements(i, 0);
+    coords[3 * i + 1] += displacements(i, 1);
+    coords[3 * i + 2] += displacements(i, 2);
+  }
+}
+
+void
 Universe::replaceAtomType(const AtomId id, const int newType)
 {
   const VertexIdx vertexIdx = this->state_->atoms.findVertex(id);

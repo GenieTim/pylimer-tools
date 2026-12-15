@@ -190,6 +190,15 @@ init_pylimer_bound_universe(py::module_& m)
           )pbdoc",
          py::arg("atom_id"),
          py::arg("replacement_atom"))
+    .def("displace_atoms",
+         &Universe::displaceAtoms,
+         R"pbdoc(
+          Add a displacement to the (wrapped) coordinates of every atom.
+          Image flags are not updated.
+
+          :param displacements: Array of shape (number of atoms, 3), in the order of :meth:`get_atoms`
+          )pbdoc",
+         py::arg("displacements"))
     .def("replace_atom_type",
          &Universe::replaceAtomType,
          R"pbdoc(
@@ -999,6 +1008,28 @@ init_pylimer_bound_universe(py::module_& m)
 
             If the total mass is 0., returns the total mass per atom type.
             )pbdoc")
+    .def(
+      "compute_end_to_end_vectors_by_key",
+      [](const pylimer_tools::entities::Universe& u,
+         const int crosslinkerType) {
+        py::dict result;
+        for (const std::pair<std::string, Eigen::Vector3d>& entry :
+             pylimer_tools::calc::computeEndToEndVectorsByMoleculeKey(
+               u, crosslinkerType)) {
+          result[py::str(entry.first)] = py::cast(entry.second);
+        }
+        return result;
+      },
+      R"pbdoc(
+          Compute the minimum-image vector between the two crosslinkers of each
+          strand or free chain with exactly two crosslinkers
+          (primary loops and dangling chains are skipped).
+          The vectors point from the crosslinker with the lower atom ID to the other.
+
+          :param crosslinker_type: The type of crosslinker atoms
+          :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
+     )pbdoc",
+      py::arg("crosslinker_type") = 2)
     .def("compute_end_to_end_distances",
          &pylimer_tools::calc::computeEndToEndDistances,
          R"pbdoc(

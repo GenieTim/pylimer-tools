@@ -186,6 +186,35 @@ computeEndToEndVectors(const entities::Universe& u,
   return vectors;
 }
 
+std::vector<std::pair<std::string, Eigen::Vector3d>>
+computeEndToEndVectorsByMoleculeKey(const entities::Universe& u,
+                                    const int crossLinkerType)
+{
+  const std::vector<entities::Molecule>& molecules =
+    u.getChainsWithCrosslinker(crossLinkerType);
+  const entities::Box& box = u.getBox();
+  std::vector<std::pair<std::string, Eigen::Vector3d>> results;
+  results.reserve(molecules.size());
+  for (const entities::Molecule& molecule : molecules) {
+    const entities::MoleculeType type = molecule.getType();
+    if (type == entities::MoleculeType::PRIMARY_LOOP ||
+        type == entities::MoleculeType::DANGLING_CHAIN) {
+      continue;
+    }
+    std::vector<entities::Atom> crosslinkers =
+      molecule.getAtomsOfType(crossLinkerType);
+    if (crosslinkers.size() != 2) {
+      continue;
+    }
+    if (crosslinkers[0].getId() > crosslinkers[1].getId()) {
+      std::swap(crosslinkers[0], crosslinkers[1]);
+    }
+    results.emplace_back(molecule.getKey(),
+                         crosslinkers[0].vectorTo(crosslinkers[1], box));
+  }
+  return results;
+}
+
 utils::EndToEndStats
 computeEndToEndStats(const entities::Universe& u,
                      const int crossLinkerType,

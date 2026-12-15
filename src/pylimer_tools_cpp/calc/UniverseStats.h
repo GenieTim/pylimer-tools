@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <map>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace pylimer_tools::calc {
@@ -63,6 +65,22 @@ computeEndToEndVectors(
   int crossLinkerType = 2,
   utils::StrandCategory category = utils::StrandCategory::ALL,
   bool implyImageFlags = false);
+
+/**
+ * @brief Compute the minimum-image vector between the two crosslinkers of
+ *        every network strand or free chain with exactly two crosslinkers.
+ *        Primary loops and dangling chains are skipped.
+ *        The vectors point from the crosslinker with the lower atom ID to the
+ *        one with the higher atom ID.
+ *
+ * @param u The Universe to inspect
+ * @param crossLinkerType Atom type treated as crosslinker
+ * @return std::vector<std::pair<std::string, Eigen::Vector3d>> Pairs of the
+ *         molecule key (see Molecule::getKey) and its vector
+ */
+[[nodiscard]] std::vector<std::pair<std::string, Eigen::Vector3d>>
+computeEndToEndVectorsByMoleculeKey(const entities::Universe& u,
+                                    int crossLinkerType = 2);
 
 /**
  * @brief Compute summary statistics over non-zero strand end-to-end distances.

@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 # cli.py
 import os
-import random
 
 import click
+import numpy as np
 
 from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import Atom, DataFileWriter
+from pylimer_tools_cpp import DataFileWriter
 
 
 @click.command()
@@ -22,19 +22,11 @@ def cli(file: str, max_displacement: float) -> None:
     """
     universe = read_data_file(file)
 
-    atoms = universe.get_atoms()
-    for atom in atoms:
-        new_atom = Atom(
-            atom.get_id(),
-            atom.get_type(),
-            atom.get_x() + (random.random() - 0.5) * max_displacement,
-            atom.get_y() + (random.random() - 0.5) * max_displacement,
-            atom.get_z() + (random.random() - 0.5) * max_displacement,
-            atom.get_nx(),
-            atom.get_ny(),
-            atom.get_nz(),
-        )
-        universe.replace_atom(atom.get_id(), new_atom)
+    rng = np.random.default_rng()
+    displacements = (
+        rng.random((universe.get_nr_of_atoms(), 3)) - 0.5
+    ) * max_displacement
+    universe.displace_atoms(displacements)
 
     writer = DataFileWriter(universe)
 

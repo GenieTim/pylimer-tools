@@ -462,30 +462,10 @@ def compute_end_to_end_vectors(network: Universe, crosslinker_type: int = 2) -> 
     :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: Their difference vector
     :rtype: dict
     """
-    # while we could do the decomposition again with explicit removal of irrelevant strand atoms,
-    # this should not be any more expensive
-    end_to_end_vectors = {}
-    molecules = network.get_chains_with_crosslinker(crosslinker_type)
-    for molecule in molecules:
-        crosslinkers = molecule.get_atoms_by_type(crosslinker_type)
-        if (
-            len(crosslinkers) != 2
-            or molecule.get_strand_type() == MoleculeType.PRIMARY_LOOP
-            or molecule.get_strand_type() == MoleculeType.DANGLING_CHAIN
-        ):
-            # dangling, free chains and loops are irrelevant for our purposes
-            continue
-        # Sort crosslinkers by atom ID
-        crosslinkers = [crosslinkers[0], crosslinkers[1]]
-        # sort crosslinkers by name as a way to keep the vector directions
-        # consistent between timesteps
-        crosslinkers.sort(key=lambda a: a.get_id())
-        #
-        end_to_end_vectors[molecule.get_key()] = crosslinkers[0].compute_vector_to(
-            crosslinkers[1], network.get_box()
-        )
-
-    return end_to_end_vectors
+    # dangling, free chains and loops are irrelevant for our purposes;
+    # the vectors point from the crosslinker with the lower ID to the other one,
+    # which keeps the vector directions consistent between timesteps
+    return network.compute_end_to_end_vectors_by_key(crosslinker_type)
 
 
 def compute_crosslinker_conversion(
