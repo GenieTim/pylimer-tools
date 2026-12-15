@@ -27,8 +27,11 @@ SOFTWARE.
 #include <string>
 
 namespace pylimer_tools::calc {
-typedef Eigen::Matrix<unsigned long int, Eigen::Dynamic, Eigen::Dynamic>
-  MatrixXuli;
+typedef Eigen::
+  Matrix<unsigned long int, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+    MatrixXuli;
+typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+  MatrixXdRowMajor;
 typedef Eigen::Matrix<unsigned int, Eigen::Dynamic, 1> VectorXui;
 
 ////////////////////////////////////////////////////
@@ -38,9 +41,9 @@ class Correlator
 
 protected:
   /** Where the coming values are stored */
-  Eigen::MatrixXd shift;
+  MatrixXdRowMajor shift;
   /** Array containing the actual calculated correlation function */
-  Eigen::MatrixXd correlation;
+  MatrixXdRowMajor correlation;
   /** Number of values accumulated in cor */
   MatrixXuli ncorrelation;
 

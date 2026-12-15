@@ -5,6 +5,7 @@
 #include "../entities/Molecule.h"
 #include "../entities/UniverseState.h"
 #include "../topo/Decomposition.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 
 #include <algorithm>
@@ -40,6 +41,47 @@ namespace {
       default:
         return false;
     }
+  }
+
+  /**
+   * @brief Compute the end-to-end vector of each selected molecule in
+   * parallel (over molecules).
+   */
+  std::vector<Eigen::Vector3d> computeEndToEndVectorsOf(
+    const std::vector<entities::Molecule>& molecules,
+    const std::vector<size_t>& selected,
+    const int crossLinkerType,
+    const bool implyImageFlags)
+  {
+    const size_t n = selected.size();
+    std::vector<Eigen::Vector3d> out(n);
+    utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (n > 256)
+    for (size_t i = 0; i < n; ++i) {
+      guard.run([&]() {
+        const entities::Molecule& molecule = molecules[selected[i]];
+        out[i] = implyImageFlags
+                   ? molecule.computeEndToEndVectorWithDerivedImageFlags(
+                       crossLinkerType)
+                   : molecule.computeEndToEndVector();
+      });
+    }
+    guard.rethrowIfException();
+    return out;
+  }
+
+  std::vector<size_t> selectMolecules(
+    const std::vector<entities::Molecule>& molecules,
+    const utils::StrandCategory category)
+  {
+    std::vector<size_t> selected;
+    selected.reserve(molecules.size());
+    for (size_t i = 0; i < molecules.size(); ++i) {
+      if (moleculeMatchesCategory(molecules[i].getType(), category)) {
+        selected.push_back(i);
+      }
+    }
+    return selected;
   }
 
 } // namespace
@@ -133,25 +175,13 @@ computeEndToEndVectors(const entities::Universe& u,
 {
   const std::vector<entities::Molecule>& molecules =
     u.getChainsWithCrosslinker(crossLinkerType);
-  size_t count = 0;
-  for (const entities::Molecule& molecule : molecules) {
-    if (moleculeMatchesCategory(molecule.getType(), category)) {
-      count += 1;
-    }
-  }
+  const std::vector<size_t> selected = selectMolecules(molecules, category);
+  const std::vector<Eigen::Vector3d> perMolecule = computeEndToEndVectorsOf(
+    molecules, selected, crossLinkerType, implyImageFlags);
 
-  Eigen::MatrixX3d vectors(static_cast<Eigen::Index>(count), 3);
-  Eigen::Index row = 0;
-  for (const entities::Molecule& molecule : molecules) {
-    if (!moleculeMatchesCategory(molecule.getType(), category)) {
-      continue;
-    }
-    const Eigen::Vector3d vec =
-      implyImageFlags
-        ? molecule.computeEndToEndVectorWithDerivedImageFlags(crossLinkerType)
-        : molecule.computeEndToEndVector();
-    vectors.row(row) = vec.transpose();
-    row += 1;
+  Eigen::MatrixX3d vectors(static_cast<Eigen::Index>(selected.size()), 3);
+  for (size_t i = 0; i < perMolecule.size(); ++i) {
+    vectors.row(static_cast<Eigen::Index>(i)) = perMolecule[i].transpose();
   }
   return vectors;
 }
@@ -169,14 +199,11 @@ computeEndToEndStats(const entities::Universe& u,
   double sumR = 0.0;
   double sumR2 = 0.0;
 
-  for (const entities::Molecule& molecule : molecules) {
-    if (!moleculeMatchesCategory(molecule.getType(), category)) {
-      continue;
-    }
-    const double dist =
-      implyImageFlags
-        ? molecule.computeEndToEndDistanceWithDerivedImageFlags(crossLinkerType)
-        : molecule.computeEndToEndDistance();
+  const std::vector<size_t> selected = selectMolecules(molecules, category);
+  const std::vector<Eigen::Vector3d> perMolecule = computeEndToEndVectorsOf(
+    molecules, selected, crossLinkerType, implyImageFlags);
+  for (const Eigen::Vector3d& vec : perMolecule) {
+    const double dist = vec.norm();
     if (dist > 0.0) {
       stats.nrOfStrands += 1;
       sumR += dist;
@@ -202,13 +229,16 @@ computeEndToEndDistances(const entities::Universe& u,
   const std::vector<entities::Molecule>& molecules =
     u.getChainsWithCrosslinker(crossLinkerType);
 
+  std::vector<size_t> all(molecules.size());
+  for (size_t i = 0; i < all.size(); ++i) {
+    all[i] = i;
+  }
+  const std::vector<Eigen::Vector3d> perMolecule =
+    computeEndToEndVectorsOf(molecules, all, crossLinkerType, implyImageFlags);
   std::vector<double> distances;
   distances.reserve(molecules.size());
-  for (const entities::Molecule& molecule : molecules) {
-    distances.push_back(
-      implyImageFlags
-        ? molecule.computeEndToEndDistanceWithDerivedImageFlags(crossLinkerType)
-        : molecule.computeEndToEndDistance());
+  for (const Eigen::Vector3d& vec : perMolecule) {
+    distances.push_back(vec.norm());
   }
   return distances;
 }

@@ -5,6 +5,7 @@
 #include "../entities/Molecule.h"
 #include "../entities/Universe.h"
 #include "../entities/UniverseState.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 
 #include <algorithm>
@@ -69,13 +70,18 @@ computeBondDisplacements(const entities::Universe& u,
 
   const entities::AtomTable& atoms = u.atoms();
   const entities::Box& box = u.getBox();
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nBonds > 50000)
   for (size_t i = 0; i < nBonds; ++i) {
-    const entities::VertexIdx vFrom = atoms.findVertex(bondFrom[i]);
-    const entities::VertexIdx vTo = atoms.findVertex(bondTo[i]);
-    Eigen::Vector3d d = atoms.position(vTo) - atoms.position(vFrom);
-    box.handlePBC(d);
-    displacements.row(static_cast<Eigen::Index>(i)) = d.transpose();
+    guard.run([&]() {
+      const entities::VertexIdx vFrom = atoms.findVertex(bondFrom[i]);
+      const entities::VertexIdx vTo = atoms.findVertex(bondTo[i]);
+      Eigen::Vector3d d = atoms.position(vTo) - atoms.position(vFrom);
+      box.handlePBC(d);
+      displacements.row(static_cast<Eigen::Index>(i)) = d.transpose();
+    });
   }
+  guard.rethrowIfException();
 
   return displacements;
 }
@@ -267,33 +273,37 @@ computeAngles(const entities::Universe& u)
                   "Angles' state is inconsistent.");
 
   const size_t nAngles = angles.from.size();
-  std::vector<double> results;
-  results.reserve(nAngles);
+  std::vector<double> results(nAngles, 0.0);
   if (nAngles == 0) {
     return results;
   }
 
   const entities::AtomTable& atoms = u.atoms();
   const entities::Box& box = u.getBox();
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nAngles > 50000)
   for (size_t i = 0; i < nAngles; ++i) {
-    const entities::VertexIdx vFrom = atoms.findVertex(angles.from[i]);
-    const entities::VertexIdx vVia = atoms.findVertex(angles.via[i]);
-    const entities::VertexIdx vTo = atoms.findVertex(angles.to[i]);
+    guard.run([&]() {
+      const entities::VertexIdx vFrom = atoms.findVertex(angles.from[i]);
+      const entities::VertexIdx vVia = atoms.findVertex(angles.via[i]);
+      const entities::VertexIdx vTo = atoms.findVertex(angles.to[i]);
 
-    const Eigen::Vector3d posVia = atoms.position(vVia);
-    Eigen::Vector3d vec1 = atoms.position(vTo) - posVia;
-    box.handlePBC(vec1);
-    Eigen::Vector3d vec2 = atoms.position(vFrom) - posVia;
-    box.handlePBC(vec2);
+      const Eigen::Vector3d posVia = atoms.position(vVia);
+      Eigen::Vector3d vec1 = atoms.position(vTo) - posVia;
+      box.handlePBC(vec1);
+      Eigen::Vector3d vec2 = atoms.position(vFrom) - posVia;
+      box.handlePBC(vec2);
 
-    const double denom = vec1.norm() * vec2.norm();
-    if (denom <= 0.0) {
-      results.push_back(0.0);
-      continue;
-    }
-    const double cosTheta = std::clamp(vec1.dot(vec2) / denom, -1.0, 1.0);
-    results.push_back(std::acos(cosTheta));
+      const double denom = vec1.norm() * vec2.norm();
+      if (denom <= 0.0) {
+        results[i] = 0.0;
+        return;
+      }
+      const double cosTheta = std::clamp(vec1.dot(vec2) / denom, -1.0, 1.0);
+      results[i] = std::acos(cosTheta);
+    });
   }
+  guard.rethrowIfException();
 
   return results;
 }

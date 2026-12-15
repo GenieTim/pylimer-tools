@@ -99,15 +99,31 @@ namespace {
     const size_t stepSize =
       computeStepSize(totalLength - startingIndex, nrOfOrigins);
     const double invNumAtoms = 1.0 / static_cast<double>(numAtoms);
+    std::vector<size_t> parents;
     for (size_t parentUniverseIdx = startingIndex;
          parentUniverseIdx < totalLength;
          parentUniverseIdx += stepSize) {
+      parents.push_back(parentUniverseIdx);
+    }
+    // per-origin results are computed in parallel, but merged in origin
+    // order so that the summation order (and thus the result) is unchanged.
+    std::vector<std::vector<std::pair<long int, double>>> perParent(
+      parents.size());
+#pragma omp parallel for schedule(dynamic) if (parents.size() > 1)
+    for (long pi = 0; pi < static_cast<long>(parents.size()); ++pi) {
+      const size_t parentUniverseIdx = parents[static_cast<size_t>(pi)];
+      std::vector<std::pair<long int, double>>& local =
+        perParent[static_cast<size_t>(pi)];
+      local.reserve(totalLength - parentUniverseIdx);
+      const Eigen::VectorXd& parentCoords =
+        coordinates[parentUniverseIdx - startingIndex];
       for (size_t universeIdx = parentUniverseIdx + 1;
            universeIdx < totalLength;
            ++universeIdx) {
         const long int deltaT =
           timeSteps[universeIdx] - timeSteps[parentUniverseIdx];
         if (deltaT < 0 && !filePathForWarning.empty()) {
+#pragma omp critical(pylimer_msd_warn)
           std::cerr << "Encountered a negative delta time-step for universes "
                     << universeIdx << " (" << timeSteps[universeIdx] << ")"
                     << " and " << parentUniverseIdx << " ("
@@ -121,14 +137,18 @@ namespace {
         }
 
         const double localMean =
-          (coordinates[universeIdx - startingIndex] -
-           coordinates[parentUniverseIdx - startingIndex])
+          (coordinates[universeIdx - startingIndex] - parentCoords)
             .squaredNorm() *
           invNumAtoms;
-        results[deltaT].push_back(localMean);
+        local.emplace_back(deltaT, localMean);
       }
-      std::cout << "Universe " << parentUniverseIdx
-                << " as basis has been handled." << std::endl;
+    }
+    for (size_t pi = 0; pi < parents.size(); ++pi) {
+      for (const std::pair<long int, double>& entry : perParent[pi]) {
+        results[entry.first].push_back(entry.second);
+      }
+      std::cout << "Universe " << parents[pi] << " as basis has been handled."
+                << std::endl;
     }
 
     return averageVectorMap(results);
@@ -883,16 +903,29 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   std::unordered_map<long int, std::vector<double>> results;
   results.reserve(numFrames);
   const size_t stepSize = computeStepSize(numFrames, nrOfOrigins);
+  std::vector<size_t> parents;
   for (size_t parent_universe_idx = startingIndex;
        parent_universe_idx < this->getLength();
        parent_universe_idx += stepSize) {
-
-    for (size_t universe_idx = parent_universe_idx;
-         universe_idx < this->getLength();
+    parents.push_back(parent_universe_idx);
+  }
+  const size_t totalLength = this->getLength();
+  std::vector<std::vector<std::pair<long int, double>>> perParent(
+    parents.size());
+#pragma omp parallel for schedule(dynamic) if (parents.size() > 1)
+  for (long pi = 0; pi < static_cast<long>(parents.size()); ++pi) {
+    const size_t parent_universe_idx = parents[static_cast<size_t>(pi)];
+    std::vector<std::pair<long int, double>>& local =
+      perParent[static_cast<size_t>(pi)];
+    local.reserve(totalLength - parent_universe_idx);
+    const Eigen::VectorXd& parentVec =
+      endToEndVectors[parent_universe_idx - startingIndex];
+    for (size_t universe_idx = parent_universe_idx; universe_idx < totalLength;
          ++universe_idx) {
       const long int delta_t =
         (timeSteps[universe_idx] - timeSteps[parent_universe_idx]);
       if (delta_t < 0) {
+#pragma omp critical(pylimer_e2e_warn)
         std::cerr << "Encountered a negative delta time-step for universes "
                   << universe_idx << " (" << timeSteps[universe_idx] << ")"
                   << " and " << parent_universe_idx << " ("
@@ -903,17 +936,20 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
       assert(static_cast<size_t>(
                endToEndVectors[universe_idx - startingIndex].size()) ==
              nPairs * 3);
-      assert(static_cast<size_t>(
-               endToEndVectors[parent_universe_idx - startingIndex].size()) ==
-             nPairs * 3);
+      assert(static_cast<size_t>(parentVec.size()) == nPairs * 3);
+      // note: division (not multiplication by inverse) to keep results exact
       const double localMean =
-        (endToEndVectors[universe_idx - startingIndex].dot(
-          endToEndVectors[parent_universe_idx - startingIndex])) /
-        (static_cast<double>(nPairs));
-      results[delta_t].push_back(localMean);
+        endToEndVectors[universe_idx - startingIndex].dot(parentVec) /
+        static_cast<double>(nPairs);
+      local.emplace_back(delta_t, localMean);
     }
-    std::cout << "Universe " << parent_universe_idx
-              << " as basis has been handled." << std::endl;
+  }
+  for (size_t pi = 0; pi < parents.size(); ++pi) {
+    for (const std::pair<long int, double>& entry : perParent[pi]) {
+      results[entry.first].push_back(entry.second);
+    }
+    std::cout << "Universe " << parents[pi] << " as basis has been handled."
+              << std::endl;
   }
 
   return averageVectorMap(results);

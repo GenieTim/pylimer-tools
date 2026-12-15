@@ -22,6 +22,7 @@ SOFTWARE.
 
 #include "Correlator.h"
 #include "../utils/utilityMacros.h"
+#include <algorithm>
 #include <climits>
 #include <cmath>
 #include <cstdint>
@@ -68,9 +69,9 @@ Correlator::setsize(const unsigned int numcorrin,
 
   // Initialize shift slots to NaN to distinguish empty slots from any valid
   // finite signal values (including large negative numbers)
-  shift = Eigen::MatrixXd::Constant(
+  shift = MatrixXdRowMajor::Constant(
     nCorrIdx, pIdx, std::numeric_limits<double>::quiet_NaN());
-  correlation = Eigen::MatrixXd::Zero(nCorrIdx, pIdx);
+  correlation = MatrixXdRowMajor::Zero(nCorrIdx, pIdx);
   ncorrelation = MatrixXuli::Zero(nCorrIdx, pIdx);
   accumulator = Eigen::VectorXd::Zero(nCorrIdx);
   naccumulator = VectorXui::Zero(nCorrIdx);
@@ -129,35 +130,35 @@ Correlator::add(const double w, const unsigned int k)
   RUNTIME_EXP_IFN(k < numcorrelators,
                   "Cannot evaluate correlator outside its bounds.");
   RUNTIME_EXP_IFN(ind1 < p, "Cannot evaluate correlator outside its bounds.");
-  if (k == 0) { /// First correlator is different
-    int ind2 = static_cast<int>(ind1);
-    for (unsigned int j = 0; j < p; ++j) {
-      const Eigen::Index ind2Idx = static_cast<Eigen::Index>(ind2);
-      if (!std::isnan(shift(kIdx, ind2Idx))) {
-        const Eigen::Index jIdx = static_cast<Eigen::Index>(j);
-        correlation(kIdx, jIdx) += shift(kIdx, ind1Idx) * shift(kIdx, ind2Idx);
-        ncorrelation(kIdx, jIdx) += 1;
+  // lag j pairs the new value (at ind1) with the slot at (ind1 - j) mod p.
+  // The first correlator uses all lags, subsequent ones start at dmin.
+  // Rows are contiguous (row-major), and the wrap-around is split into two
+  // branch-free segments so that the compiler can vectorize them.
+  const unsigned int jStart = (k == 0) ? 0 : dmin;
+  const double newValue = shift(kIdx, ind1Idx);
+  const double* shiftRow = shift.data() + kIdx * static_cast<Eigen::Index>(p);
+  double* corrRow = correlation.data() + kIdx * static_cast<Eigen::Index>(p);
+  unsigned long int* nCorrRow =
+    ncorrelation.data() + kIdx * static_cast<Eigen::Index>(p);
+  const auto accumulateRange =
+    [&](const unsigned int jLo, const unsigned int jHi, const long ind2Offset) {
+      // ind2 = ind2Offset - j
+      for (unsigned int j = jLo; j < jHi; ++j) {
+        const double other = shiftRow[ind2Offset - static_cast<long>(j)];
+        const bool valid = !std::isnan(other);
+        corrRow[j] += valid ? newValue * other : 0.0;
+        nCorrRow[j] += valid ? 1UL : 0UL;
       }
-      --ind2;
-      if (ind2 < 0) {
-        ind2 += static_cast<int>(p);
-      }
-    }
-  } else {
-    int ind2 = static_cast<int>(ind1) - static_cast<int>(dmin);
-    for (unsigned int j = dmin; j < p; ++j) {
-      if (ind2 < 0) {
-        ind2 += static_cast<int>(p);
-      }
-      const Eigen::Index ind2Idx = static_cast<Eigen::Index>(ind2);
-      if (!std::isnan(shift(kIdx, ind2Idx))) {
-        const Eigen::Index jIdx = static_cast<Eigen::Index>(j);
-        correlation(kIdx, jIdx) += shift(kIdx, ind1Idx) * shift(kIdx, ind2Idx);
-        ncorrelation(kIdx, jIdx) += 1;
-      }
-      --ind2;
-    }
+    };
+  // segment without wrap-around: j <= ind1
+  const unsigned int jSplit = std::min(ind1 + 1, p);
+  if (jStart < jSplit) {
+    accumulateRange(jStart, jSplit, static_cast<long>(ind1));
   }
+  // segment with wrap-around: j > ind1
+  accumulateRange(std::max(jStart, jSplit),
+                  p,
+                  static_cast<long>(ind1) + static_cast<long>(p));
 
   ++insertindex[kIdx];
   if (insertindex[kIdx] == p) {
