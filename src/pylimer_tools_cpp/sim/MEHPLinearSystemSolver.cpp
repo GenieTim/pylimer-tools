@@ -1,6 +1,7 @@
 #ifdef __APPLE__
 // Avoid header symbol conflict between Eigen's lapacke.h and Apple Accelerate.h
 #undef EIGEN_USE_LAPACKE
+#undef EIGEN_USE_BLAS
 #endif
 #include "MEHPLinearSystemSolver.h"
 #ifdef USE_METAL

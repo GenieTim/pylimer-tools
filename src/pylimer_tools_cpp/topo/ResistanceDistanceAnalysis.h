@@ -1,9 +1,11 @@
 #ifndef RESISTANCE_DISTANCE_ANALYSIS_H
 #define RESISTANCE_DISTANCE_ANALYSIS_H
 
+#include "../utils/SparseLDLTSolver.h"
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <cstddef>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -204,7 +206,10 @@ private:
   std::vector<size_t> referenceNodePerComponent_{};
   std::vector<double> componentTotalWeight_{};
 
-  mutable Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> solver_{};
+  /// factorization of L_pinned_; replaced (never mutated) on refactorization,
+  /// so that copies of this object may share it
+  mutable std::shared_ptr<const pylimer_tools::utils::SparseLDLTSolver>
+    solver_{};
   mutable bool solverFactorized_{ false };
 
   void initializeFromEdges(const std::vector<size_t>& springFrom,

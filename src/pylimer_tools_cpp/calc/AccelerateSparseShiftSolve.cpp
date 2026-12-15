@@ -2,6 +2,7 @@
 
 // Avoid header symbol conflict between Eigen's lapacke.h and Apple Accelerate.h
 #undef EIGEN_USE_LAPACKE
+#undef EIGEN_USE_BLAS
 
 #include "./AccelerateSparseShiftSolve.h"
 

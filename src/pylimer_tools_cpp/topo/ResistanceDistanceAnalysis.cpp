@@ -33,7 +33,6 @@ ResistanceDistanceAnalysis::ResistanceDistanceAnalysis(
   , nodeComponentId_()
   , referenceNodePerComponent_()
   , componentTotalWeight_()
-  , solver_()
   , solverFactorized_(false)
 {
   L_.makeCompressed();
@@ -137,9 +136,11 @@ void
 ResistanceDistanceAnalysis::ensureFactorized() const
 {
   if (!solverFactorized_) {
-    solver_.compute(L_pinned_);
-    RUNTIME_EXP_IFN(solver_.info() == Eigen::Success,
-                    "SimplicialLDLT factorization of pinned Laplacian failed");
+    std::shared_ptr<pylimer_tools::utils::SparseLDLTSolver> newSolver =
+      std::make_shared<pylimer_tools::utils::SparseLDLTSolver>();
+    RUNTIME_EXP_IFN(newSolver->compute(L_pinned_),
+                    "LDLT factorization of pinned Laplacian failed");
+    solver_ = std::move(newSolver);
     solverFactorized_ = true;
   }
 }
@@ -172,7 +173,7 @@ ResistanceDistanceAnalysis::computeEffectiveResistance(const size_t i,
     b(static_cast<Eigen::Index>(j)) = -1.0;
   }
 
-  const Eigen::VectorXd v = solver_.solve(b);
+  const Eigen::VectorXd v = solver_->solve(b);
   const double vi = (i == r) ? 0.0 : v(static_cast<Eigen::Index>(i));
   const double vj = (j == r) ? 0.0 : v(static_cast<Eigen::Index>(j));
 
@@ -243,7 +244,7 @@ ResistanceDistanceAnalysis::computeEffectiveResistanceBatched(
       }
     }
 
-    const Eigen::MatrixXd V = solver_.solve(Brhs);
+    const Eigen::MatrixXd V = solver_->solve(Brhs);
 
     for (size_t c = 0; c < curChunk; ++c) {
       const size_t b = activeIndices[start + c];
@@ -289,7 +290,7 @@ ResistanceDistanceAnalysis::solveIdentityChunked(const size_t chunkSize) const
     const Eigen::Index curChunk = std::min(chunkSizeIdx, N - colStart);
     Eigen::MatrixXd I_chunk = Eigen::MatrixXd::Zero(N, curChunk);
     I_chunk.middleRows(colStart, curChunk).setIdentity();
-    X.middleCols(colStart, curChunk).noalias() = solver_.solve(I_chunk);
+    X.middleCols(colStart, curChunk).noalias() = solver_->solve(I_chunk);
   }
 
   return X;
@@ -504,7 +505,7 @@ ResistanceDistanceAnalysis::computeTotalResistancePerNode(
   // Compute rowSumsX = X * 1 via a single linear solve L_pinned * y = 1_pinned
   Eigen::VectorXd onesPinned = Eigen::VectorXd::Ones(N);
   onesPinned(rIdx) = 0.0;
-  Eigen::VectorXd rowSumsX = solver_.solve(onesPinned);
+  Eigen::VectorXd rowSumsX = solver_->solve(onesPinned);
   rowSumsX(rIdx) = 0.0;
 
   Eigen::VectorXd diagX = Eigen::VectorXd::Zero(N);
@@ -517,7 +518,7 @@ ResistanceDistanceAnalysis::computeTotalResistancePerNode(
     Eigen::MatrixXd I_chunk = Eigen::MatrixXd::Zero(N, curChunk);
     I_chunk.middleRows(colStart, curChunk).setIdentity();
 
-    const Eigen::MatrixXd X_chunk = solver_.solve(I_chunk);
+    const Eigen::MatrixXd X_chunk = solver_->solve(I_chunk);
     diagX.segment(colStart, curChunk) =
       X_chunk.middleRows(colStart, curChunk).diagonal();
   }

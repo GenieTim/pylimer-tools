@@ -44,6 +44,7 @@ add_library(pylimer_tools
     sim/RouseBrownianSimulator.cpp
     utils/CrosslinkerUniverseStats.cpp
     utils/MCUniverseGenerator.cpp
+    utils/SparseLDLTSolver.cpp
 )
 
 # Set target properties
@@ -168,8 +169,11 @@ if (APPLE)
     set_source_files_properties(
         calc/AccelerateSparseShiftSolve.cpp
         sim/MEHPLinearSystemSolver.cpp
+        utils/SparseLDLTSolver.cpp
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
     )
+    # Route Eigen's dense products (GEMM, GEMV, ...) to Accelerate's BLAS.
+    target_compile_definitions(pylimer_tools PUBLIC EIGEN_USE_BLAS)
     message(STATUS "Accelerate framework linked on Apple")
 endif()
 
