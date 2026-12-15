@@ -1,101 +1,72 @@
 # Changelog
 
-## [main]
+## v0.9.0
 
-### Periodic Boundary Conditions & x86-64 Baseline
-- **Breaking Changes**:
+This release replaces the `igraph` dependency with a custom `UniverseState` / `BondGraph` architecture, fixes several bugs that changed generated structures and weight fractions, and makes the solvers fail loudly instead of returning unconverged results. Many entries below change results, also for the same seed; read the breaking changes before upgrading.
+
+### Breaking Changes
+- **Platforms**:
+  - macOS 13.3 or newer is required (first release whose libc++ ships floating-point `std::to_chars`).
   - Builds for x86-64 on Linux (including the wheels) target x86-64-v2, i.e., need a CPU from about 2009 or later. Set `CXXFLAGS="-march=x86-64"` when installing from source to support older ones.
-  - C++ only: `Box::minImageDistances` is removed, use `Box::handlePBC`.
-- **Performance**:
-  - `Box::handlePBC` is faster for arrays of distances in orthogonal boxes, and `Box::getOffset` does not allocate for a single `Eigen::Vector3d`.
-
-### Soluble Fraction of Entangled Molecules
-- **Correctness** (changes results):
-  - With `config_assume_network_is_complete(True)`, molecules held only by entanglements (entanglement links, entanglement springs or slip-links) counted as part of the network, such that the soluble weight fraction was too low and the dangling weight fraction too high. They now count as soluble, as with the default setting.
-  - Atoms of removed primary loops (`remove_primary_loops`) dropped out of the total with `config_assume_network_is_complete(True)`, raising the soluble weight fraction. They now remain dangling (or soluble) material of their cross-linker, as with the default setting.
-  - Breaking too long strands (`spring_breaking_length`, `break_too_long_strands`) did not update the chemical clusters: parts of the network falling apart were not counted as soluble. With `config_assume_network_is_complete(True)`, the atoms of broken strands dropped out of the total instead. Half of a broken strand now stays attached to either of its ends.
-
-### `config_assume_network_is_complete` Default
-- **Breaking Changes**:
+- **API**:
   - `config_assume_network_is_complete()` now enables the setting when called without an argument (`assume` defaults to `True`, previously `False`), like `config_assume_box_large_enough()`. The setting itself is still `False` until configured.
-
-### Weight Fractions of Generated Networks
-- **Correctness** (changes results):
-  - Fix wrong soluble, dangling and active weight fractions after simplifying a network from `MCUniverseGenerator.get_mehp_simulator` or `get_mehp_network`. The atom count was inferred from the remaining strands instead of the generated system, giving e.g. $W_{dang} = 0$ after `INACTIVE_THEN_X2F`. These networks now report the same weight fractions as `MEHPSimulator(generator.get_universe())`, without needing `config_assume_network_is_complete(False)`. With `EntanglementMode.SPRING`, results may also differ before simplification: chains held only by entanglements now count as soluble.
-
-### Errors Instead of Silent Failures, Faster Partner Search and CG
-- **Breaking Changes**:
-  - `LinearSystemMEHPSolver` and `SlipLinkRelaxationSolver` raise a `RuntimeError` if they stop before converging. Set `non_convergence_behaviour = NonConvergenceBehaviour.RETURN` in their configuration to get the previous behaviour.
+  - `NLoptAlgorithm` is renamed to `NonlinearSolverAlgorithm` and gains `NEWTON_CG`, the new default of `MEHPNonlinearSolverConfig.algorithm` (previously `LD_MMA`). `MEHPNonlinearSolverConfig.method` and `NonlinearSolverMethod` are removed. `MEHPSimulator.run()` without a configuration, and the fallback of `pylimer-generate-network`, use `NEWTON_CG` as well.
+  - The default `residual_reduction` of `MEHPLinearSolverConfig` is `1e-9` (previously `1e-6`): solver noise decided which strands counted as inactive, yielding too many active strands.
+  - With `EntanglementMode.NONE`, free chains are no longer part of `MEHPNetwork`, as they carry no stress (with the other modes they are kept, since slip-links may be added to them). Their atoms still count towards weight fractions, but strand, spring and link counts are lower and the default `get_gamma_factor` average is over fewer strands. `include_free_chains` now defaults to `False`.
+  - C++ only: `Box::minImageDistances` is removed, use `Box::handlePBC`. `AtomGraphParent` and `GraphUtils` are replaced by `UniverseState` and `BondGraph`.
+- **Errors instead of silent failures**:
+  - `LinearSystemMEHPSolver` and `SlipLinkRelaxationSolver` raise a `RuntimeError` if they stop before converging. `NonlinearOptimizationSolver` raises one if the result is not in mechanical equilibrium, whatever made the optimizer stop (step limit included; `max_relative_residual` sets the criterion). Set `non_convergence_behaviour = NonConvergenceBehaviour.RETURN` in the solver configuration for the previous behaviour. Before, e.g. `LD_MMA` could stop far from equilibrium and give wrong soluble fractions.
   - Entanglement sampling raises a `RuntimeError` if fewer than the requested minimum (`min_nr_of_entanglements` and its variants) can be placed.
-  - `MCUniverseGenerator` draws partners in a different way: the distribution is unchanged, but the same seed yields different networks.
-  - Strand conformations and on-demand entanglement sampling use a different random number generator: the same seed yields different bead coordinates and entanglements.
   - On-demand entanglement sampling continues until the requested number of entanglements is reached or no pairs are left. Before, it could stop earlier if the minimum was met.
-  - `SlipLinkRelaxationSolver` counts a force residual at round-off level (1e-12 of the spring tensions) as converged, such that rerunning an equilibrated network does not fail.
-- **Performance**:
-  - With a maximum distance configured (e.g. `use_zscore_max_distance`), the partner search of `MCUniverseGenerator` samples a neighbour list cell first and accepts or rejects a site in it, instead of evaluating every crosslink in range. Linking 1e5 strands of equal length took under 0.2 s instead of 2 s (N=100) or 6 s (N=1000). The gain is smaller for mixed strand lengths, and nearly gone if a few strands are much longer than all others.
-  - Jacobi-CG solves x, y and z with one shared matrix product, on up to four threads: about twice as fast on networks of 7e4 to 1e5 links, with no clear difference at 1e4 links.
+- **Random numbers** (the same seed yields different results):
+  - `MCUniverseGenerator` draws partners in a different way; the distribution is unchanged.
+  - Strand conformations and on-demand entanglement sampling use a different random number generator.
 
-### Random Walk, Cross-Linker Sampling & Solver Tolerance Fixes
-- **Correctness** (changes generated structures and results, also for the same seed):
+### Correctness Fixes (change results)
+- **Generated structures**:
   - Random walks drew the polar angle instead of its cosine uniformly, so bonds were stretched along z (z had half of $\langle b^2 \rangle$, x and y a quarter each). Direction-dependent results of generated networks (e.g. entangled $G$ per direction) were affected.
   - The first bond of a chain between two cross-linkers consisted of two steps.
   - `MCUniverseGenerator` did not pick cross-linker sites uniformly, producing too many fully (and too few partially) reacted cross-linkers, and could skip the last link at full conversion.
-- **Breaking Changes**:
-  - The default `residual_reduction` of `MEHPLinearSolverConfig` is `1e-9` (previously `1e-6`): solver noise decided which strands counted as inactive, yielding too many active strands.
-- **Performance**:
-  - Removing the soluble fraction takes linear instead of quadratic time.
-  - The partner search of `MCUniverseGenerator` uses a finer neighbour grid.
-
-### Faster Sliding `ALTERNATING_AMG` Slip-Link Relaxation
-- Added `MEHPNetwork::equilibrateSpringPartitions`, which evaluates the spring vectors once per equilibration instead of in every sweep.
-- With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) now solves each linear system only to a thousandth of the current force residual instead of to full precision. Converged results change slightly; at ~1e5 links, the energy differed by less than $10^{-5}$ (relative) and the run was about twice as fast.
-
-### Equilibrium Checks, Free Chains & Chunk Size
-- **Breaking Changes**:
-  - `NonlinearOptimizationSolver` raises a `RuntimeError` if the result is not in mechanical equilibrium, whatever made the optimizer stop (step limit included). Set the new `non_convergence_behaviour` to `NonConvergenceBehaviour.RETURN` for the previous behaviour; `max_relative_residual` sets the criterion. Before, e.g. `LD_MMA` could stop far from equilibrium and give wrong soluble fractions.
-  - `NLoptAlgorithm` is renamed to `NonlinearSolverAlgorithm` and gains `NEWTON_CG`, the new default of `MEHPNonlinearSolverConfig.algorithm` (previously `LD_MMA`). `MEHPNonlinearSolverConfig.method` and `NonlinearSolverMethod` are removed.
-  - With `EntanglementMode.NONE`, free chains are no longer part of `MEHPNetwork`, as they carry no stress (with the other modes they are kept, since slip-links may be added to them). Their atoms still count towards weight fractions, but strand, spring and link counts are lower and the default `get_gamma_factor` average is over fewer strands. `include_free_chains` now defaults to `False`.
-- **Changes**:
-  - NLopt algorithms are restarted if they stop before reaching equilibrium.
-  - `MEHPSimulator.run()` without a configuration uses `NEWTON_CG` for nonlinear force evaluators (previously `LD_MMA`), as does the fallback of `pylimer-generate-network`.
-  - The default `chunk_size` of `ResistanceDistanceAnalysis` is 8 (previously 128), which is faster.
-
-### Sliding Slip-Links: Contour Equilibration
-- **Correctness**:
-  - Fix the three `SlipLinkRelaxationMethod`s converging to different, too high energies with sliding slip-links. Contour length was only exchanged between adjacent springs, which got stuck at any spring of minimum length; it is now distributed over all springs of a strand at once. Energies of affected networks are lower than before (about 0.3% in a test with 9e3 links).
+- **Weight fractions**:
+  - With `config_assume_network_is_complete(True)`, molecules held only by entanglements (entanglement links, entanglement springs or slip-links) counted as part of the network, such that the soluble weight fraction was too low and the dangling weight fraction too high. They now count as soluble, as with the default setting.
+  - Atoms of removed primary loops (`remove_primary_loops`) dropped out of the total with `config_assume_network_is_complete(True)`, raising the soluble weight fraction. They now remain dangling (or soluble) material of their cross-linker.
+  - Breaking too long strands (`spring_breaking_length`, `break_too_long_strands`) did not update the chemical clusters: parts of the network falling apart were not counted as soluble. With `config_assume_network_is_complete(True)`, the atoms of broken strands dropped out of the total instead. Half of a broken strand now stays attached to either of its ends.
+  - Fix wrong soluble, dangling and active weight fractions after simplifying a network from `MCUniverseGenerator.get_mehp_simulator` or `get_mehp_network`. The atom count was inferred from the remaining strands instead of the generated system, giving e.g. $W_{dang} = 0$ after `INACTIVE_THEN_X2F`. These networks now report the same weight fractions as `MEHPSimulator(generator.get_universe())`, without needing `config_assume_network_is_complete(False)`. With `EntanglementMode.SPRING`, results may also differ before simplification: chains held only by entanglements now count as soluble.
+- **Sliding slip-links**:
+  - The three `SlipLinkRelaxationMethod`s converged to different, too high energies. Contour length was only exchanged between adjacent springs, which got stuck at any spring of minimum length; it is now distributed over all springs of a strand at once. Energies of affected networks are lower than before (about 0.3% in a test with 9e3 links).
   - `ALTERNATING_AMG` no longer stalls above the requested residual for small `xtol`.
-
-### Normal Mode Analysis
-- **Changes**:
-  - Without Accelerate (or if it fails), sparse shift-invert eigenvalue computations factorize with `Eigen::SimplicialLDLT` instead of `SparseLU`, which is faster on polymer-network Laplacians. Each factorization is verified, falling back to `SparseLU` if it is inaccurate.
-  - The Metal kernels are now templates over the batch size (internal refactoring).
-
-### Linear System Solver Selection
-- **Changes**:
-  - `SLESolver.DEFAULT` and `SLESolver.AUTO` use `AMG_PCG` for networks with at least `auto_amg_min_nr_of_links` (new, default 300,000) links, and `CONJUGATE_GRADIENT` below that. Link positions agree with those of `CONJUGATE_GRADIENT` within the solver tolerance.
-  - `AMG_PCG` no longer moves the centre of floating clusters (or links without springs) to the origin, but places them like `CONJUGATE_GRADIENT` does.
-  - `CONJUGATE_GRADIENT` solves the spatial dimensions in parallel.
-
-### Number Parsing & Formatting, macOS 13.3 Minimum
-- **Breaking Changes**:
-  - macOS 13.3 or newer is now required (first release whose libc++ ships floating-point `std::to_chars`).
-- **Changes**:
-  - Parse floating-point numbers with [`fast_float`](https://github.com/fastfloat/fast_float) (new build dependency, fetched by CMake) on all platforms; `long double` tokens are parsed at `double` precision.
-  - Format floating-point numbers with `std::to_chars` unconditionally.
-- **Correctness**:
+  - `SlipLinkRelaxationSolver` counts a force residual at round-off level (1e-12 of the spring tensions) as converged, such that rerunning an equilibrated network does not fail.
+- **I/O**:
   - Fix missing rows when parsing or writing large files with an OpenMP team smaller than requested (e.g. `OMP_THREAD_LIMIT`).
   - Keep the original exception type for errors raised in parallel `DataFileWriter` and `UniverseSequence` loops.
+- **Entities**:
+  - Fix `Molecule::getOverallBondSumFromTo` sign handling on closed primary loops (`vertexIdFrom == vertexIdTo`), `Molecule::getNrOfBondsFromTo` handling of 1-atom molecules, 64-bit `Universe::hashDihedralAngleType` / `DihedralList::type` shifting without 32-bit truncation, and pruning of stale angles/dihedrals in `Universe::removeAtoms`.
 
-### `igraph` Removal, Custom `UniverseState` / `BondGraph` Architecture & Modularization
-- **Replace `AtomGraphParent` (`igraph_t`) with `UniverseState` & `BondGraph`**:
-  - Removed the `igraph` dependency from C++/Python builds, `vendor/`, `requirements.txt`, documentation, and CI workflows.
-  - Replaced `AtomGraphParent` and `GraphUtils` with `UniverseState` (`AtomTable` with contiguous 1-based ID fast path and fallback index, lazy CSR `BondGraph` preserving self-loops, and copy-on-write state sharing), `EntityTypes.h`, and `UniverseSerialization.h`.
-  - Extracted `Universe` analysis and topology algorithms into `calc/InternalCoordinates`, `calc/UniverseStats`, `topo/ActiveNetwork`, `topo/CycleFinder`, `topo/Decomposition`, and `topo/LoopAnalysis`, and split `pybind11/entities.cpp` into `entities_{atom,box,molecule,universe,universe_sequence}.cpp` with full C++ and Python API parity.
-  - Moved `Box` implementations from `Box.h` into `Box.cpp` and added `CMakePresets.json` and `bin/build-fast.sh`.
-- **Correctness, Performance & Tests**:
-  - Fixed `Molecule::getOverallBondSumFromTo` sign handling on closed primary loops (`vertexIdFrom == vertexIdTo`), `Molecule::getNrOfBondsFromTo` handling of 1-atom molecules, 64-bit `Universe::hashDihedralAngleType` / `DihedralList::type` shifting without 32-bit truncation, and pruning of stale angles/dihedrals in `Universe::removeAtoms`.
-  - Optimized `Molecule::getVerticesLinedUp` unordered traversal from $O(L^2)$ to $O(L)$ via local CSR adjacency and `detectAngles` neighbor deduplication to $O(d)$.
-  - Added C++ test suites (`test_universe_storage.cpp`, `test_decomposition.cpp`, `test_loop_analysis.cpp`, `test_active_network.cpp`, `test_universe_stats.cpp`, `test_entities_benchmark.cpp`) and removed `test_graph_utils.cpp`.
+### Performance
+- **`MCUniverseGenerator`**:
+  - With a maximum distance configured (e.g. `use_zscore_max_distance`), the partner search samples a neighbour list cell first and accepts or rejects a site in it, instead of evaluating every crosslink in range, on a finer neighbour grid. Linking 1e5 strands of equal length took under 0.2 s instead of 2 s (N=100) or 6 s (N=1000). The gain is smaller for mixed strand lengths, and nearly gone if a few strands are much longer than all others.
+  - Removing the soluble fraction takes linear instead of quadratic time.
+- **Solvers**:
+  - Jacobi-CG solves x, y and z with one shared matrix product, on up to four threads: about twice as fast on networks of 7e4 to 1e5 links, with no clear difference at 1e4 links. `CONJUGATE_GRADIENT` solves the spatial dimensions in parallel.
+  - With sliding slip-links, `SlipLinkRelaxationSolver` (`ALTERNATING_AMG`) solves each linear system only to a thousandth of the current force residual instead of to full precision, and `MEHPNetwork::equilibrateSpringPartitions` evaluates the spring vectors once per equilibration instead of in every sweep. At ~1e5 links the run was about twice as fast, and the energy differed by less than $10^{-5}$ (relative).
+  - Without Accelerate (or if it fails), sparse shift-invert eigenvalue computations of the normal mode analysis factorize with `Eigen::SimplicialLDLT` instead of `SparseLU`, which is faster on polymer-network Laplacians. Each factorization is verified, falling back to `SparseLU` if it is inaccurate.
+  - The default `chunk_size` of `ResistanceDistanceAnalysis` is 8 (previously 128), which is faster.
+- **Geometry and topology**:
+  - `Box::handlePBC` is faster for arrays of distances in orthogonal boxes, and `Box::getOffset` does not allocate for a single `Eigen::Vector3d`.
+  - `Molecule::getVerticesLinedUp` unordered traversal is $O(L)$ instead of $O(L^2)$ via local CSR adjacency, and `detectAngles` neighbour deduplication is $O(d)$.
+
+### Other Changes
+- `SLESolver.DEFAULT` and `SLESolver.AUTO` use `AMG_PCG` for networks with at least `auto_amg_min_nr_of_links` (new, default 300,000) links, and `CONJUGATE_GRADIENT` below that. Link positions agree with those of `CONJUGATE_GRADIENT` within the solver tolerance. `AMG_PCG` no longer moves the centre of floating clusters (or links without springs) to the origin, but places them like `CONJUGATE_GRADIENT` does.
+- NLopt algorithms are restarted if they stop before reaching equilibrium.
+- Floating-point numbers are parsed with [`fast_float`](https://github.com/fastfloat/fast_float) (new build dependency, fetched by CMake) on all platforms; `long double` tokens are parsed at `double` precision. They are formatted with `std::to_chars` unconditionally.
+- The Metal kernels of the normal mode analysis are templates over the batch size (internal refactoring).
+
+### Internal Architecture: `igraph` Removal & Modularization
+- Removed the `igraph` dependency from C++/Python builds, `vendor/`, `requirements.txt`, documentation, and CI workflows.
+- Replaced `AtomGraphParent` and `GraphUtils` with `UniverseState` (`AtomTable` with contiguous 1-based ID fast path and fallback index, lazy CSR `BondGraph` preserving self-loops, and copy-on-write state sharing), `EntityTypes.h`, and `UniverseSerialization.h`.
+- Extracted `Universe` analysis and topology algorithms into `calc/InternalCoordinates`, `calc/UniverseStats`, `topo/ActiveNetwork`, `topo/CycleFinder`, `topo/Decomposition`, and `topo/LoopAnalysis`, and split `pybind11/entities.cpp` into `entities_{atom,box,molecule,universe,universe_sequence}.cpp` with full C++ and Python API parity.
+- Moved `Box` implementations from `Box.h` into `Box.cpp` and added `CMakePresets.json` and `bin/build-fast.sh`.
+- Added C++ test suites (`test_universe_storage.cpp`, `test_decomposition.cpp`, `test_loop_analysis.cpp`, `test_active_network.cpp`, `test_universe_stats.cpp`, `test_entities_benchmark.cpp`) and removed `test_graph_utils.cpp`.
 
 ## v0.8.0
 
