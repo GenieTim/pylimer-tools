@@ -1,4 +1,5 @@
 #include "MetalForceBalanceSolver.h"
+#include "../utils/MetalContext.h"
 #include "../utils/utilityMacros.h"
 
 #import <Foundation/Foundation.h>
@@ -1753,13 +1754,13 @@ private:
   MetalFBSBackend()
   {
     @autoreleasepool {
-      device = MTLCreateSystemDefaultDevice();
-      if (!device)
+      const pylimer_tools::utils::MetalContext& ctx =
+        pylimer_tools::utils::MetalContext::instance();
+      if (!ctx.isAvailable()) {
         return;
-
-      queue = [device newCommandQueue];
-      if (!queue)
-        return;
+      }
+      device = ctx.getDevice();
+      queue = ctx.getQueue();
 
       NSError* error = nil;
       id<MTLLibrary> library = [device

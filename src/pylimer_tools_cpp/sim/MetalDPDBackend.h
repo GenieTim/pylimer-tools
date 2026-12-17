@@ -54,11 +54,19 @@ public:
                    const Eigen::VectorXd& forces,
                    const pylimer_tools::entities::Box& box);
 
-  void uploadTopology(int numAtoms,
-                      const Eigen::ArrayXi& bondPartnersA,
-                      const Eigen::ArrayXi& bondPartnersB,
-                      const Eigen::VectorXd& bondBoxOffsets,
-                      const Eigen::ArrayXd& bondDuplicationPenalty);
+  void uploadCovalentTopology(int numAtoms,
+                              int numCovalentBonds,
+                              const Eigen::ArrayXi& bondPartnersA,
+                              const Eigen::ArrayXi& bondPartnersB,
+                              const Eigen::VectorXd& bondBoxOffsets);
+
+  void uploadSlipSprings(int numAtoms,
+                         int numCovalentBonds,
+                         int numSlipSprings,
+                         const Eigen::ArrayXi& bondPartnersA,
+                         const Eigen::ArrayXi& bondPartnersB,
+                         const Eigen::VectorXd& bondBoxOffsets,
+                         const Eigen::ArrayXd& bondDuplicationPenalty);
 
   MetalDPDStepResult computeForcesOnly(const MetalDPDForceParams& params,
                                        bool computeStress);

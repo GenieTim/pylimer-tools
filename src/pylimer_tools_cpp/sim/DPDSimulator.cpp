@@ -145,7 +145,7 @@ DPDSimulator::resetMetalBackendOnLoad()
 {
   this->metalBackend.ptr.reset();
   this->metalStateDirty = true;
-  this->metalTopologyDirty = true;
+  this->markMetalTopologyDirty();
   this->metalHasAuthoritativeState = false;
 }
 
@@ -175,7 +175,7 @@ DPDSimulator::ensureMetalBackendCreated()
     this->metalBackend->seed(hashSeedStringFnv1a(this->currentSeedString),
                              this->metalStepCounter);
     this->metalStateDirty = true;
-    this->metalTopologyDirty = true;
+    this->markMetalTopologyDirty();
   }
 #endif
 }
@@ -184,13 +184,23 @@ void
 DPDSimulator::uploadMetalTopologyIfDirty()
 {
 #ifdef USE_METAL
-  if (this->metalTopologyDirty) {
-    this->metalBackend->uploadTopology(this->numAtoms,
-                                       this->bondPartnersA,
-                                       this->bondPartnersB,
-                                       this->bondBoxOffsets,
-                                       this->bondDuplicationPenalty);
-    this->metalTopologyDirty = false;
+  if (this->metalCovalentTopologyDirty) {
+    this->metalBackend->uploadCovalentTopology(this->numAtoms,
+                                               this->numBonds,
+                                               this->bondPartnersA,
+                                               this->bondPartnersB,
+                                               this->bondBoxOffsets);
+    this->metalCovalentTopologyDirty = false;
+  }
+  if (this->metalSlipSpringTopologyDirty) {
+    this->metalBackend->uploadSlipSprings(this->numAtoms,
+                                          this->numBonds,
+                                          this->numSlipSprings,
+                                          this->bondPartnersA,
+                                          this->bondPartnersB,
+                                          this->bondBoxOffsets,
+                                          this->bondDuplicationPenalty);
+    this->metalSlipSpringTopologyDirty = false;
   }
 #endif
 }
@@ -240,6 +250,18 @@ DPDSimulator::syncStateFromMetalToCpu()
     this->currentVelocities, this->currentVelocitiesPlus, this->currentForces);
   this->metalStepCounter = this->metalBackend->getStepCounter();
   this->metalHasAuthoritativeState = false;
+#endif
+}
+
+void
+DPDSimulator::syncMetalForOutput(const long int outputStep)
+{
+#ifdef USE_METAL
+  if (this->needsFullStateAtStep(outputStep)) {
+    this->syncStateFromMetalToCpu();
+  } else if (this->needsCoordinatesAtStep(outputStep)) {
+    this->metalBackend->downloadCoordinatesOnly(this->coordinates, this->box);
+  }
 #endif
 }
 
@@ -400,15 +422,15 @@ DPDSimulator::runSimulation(const long int nSteps,
 {
   INVALIDARG_EXP_IFN(nSteps >= 0,
                      "Number of simulation steps must be non-negative.");
-  if (this->getEffectiveBackend() == DPDBackend::METAL && this->numAtoms > 0) {
-    this->runSimulationMetal(nSteps, withMC, shouldInterrupt, cleanupInterrupt);
-    return;
+
+  const bool useMetal =
+    (this->getEffectiveBackend() == DPDBackend::METAL && this->numAtoms > 0);
+  if (!useMetal) {
+    this->metalStateDirty = true;
+    this->markMetalTopologyDirty();
   }
 
-  this->metalStateDirty = true;
-  this->metalTopologyDirty = true;
   bool wasInterrupted = false;
-
   const double halfDt = 0.5 * this->dt;
   const double lambdaDt = this->lambda * this->dt;
   double temperature = this->computeTemperature(this->currentVelocities);
@@ -423,63 +445,53 @@ DPDSimulator::runSimulation(const long int nSteps,
 
     // start iterating over the steps to take
     long int step = 0;
-    for (; step < nSteps; ++step) {
+    while (step < nSteps) {
       if (withMC && ((step % this->nStepsDPD) == 0)) {
+        if (useMetal && this->numSlipSprings > 0) {
+          // MC only reads coordinates and only changes slip-spring topology,
+          // so the GPU keeps the authoritative particle state.
+          this->syncCoordinatesFromMetalToCpu();
+        }
         this->runMCPhase(temperature, timer);
       }
-      // update coordinates & velocities
-      timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
-      this->currentVelocitiesPlus =
-        this->currentVelocities + halfDt * this->currentForces;
-      this->coordinates += dt * this->currentVelocitiesPlus;
-      if (!this->doDeformation) {
-        this->neighbourlist.resetCoordinates(this->coordinates);
-      }
-      this->currentVelocities += lambdaDt * this->currentForces;
 
-      // deformation
-      if (this->doDeformation) {
-        // adjust box
-        pylimer_tools::entities::Box nextBox = originalBox.interpolate(
-          this->deformationTargetBox,
-          (1. + static_cast<double>(step)) / static_cast<double>(nSteps));
-        this->deformBoxImmediatelyImpl(nextBox, false);
+      const int batchLen =
+        useMetal ? static_cast<int>(
+                     this->computeNextMetalBatchLen(step, nSteps, withMC))
+                 : 1;
+
+      if (useMetal) {
+        this->advanceMetalBatch(
+          step, batchLen, nSteps, withMC, originalBox, temperature, timer);
+      } else {
+        this->advanceCpuStep(
+          step, nSteps, originalBox, halfDt, lambdaDt, temperature, timer);
       }
 
-      // re-compute the forces with these updated coordinates & velocities
-      timer.section(sectionIdx(DPDPerformanceSections::FORCES));
-      computeForces(this->currentForces,
-                    this->currentStressTensor,
-                    this->coordinates,
-                    this->currentVelocities,
-                    timer,
-                    this->dt,
-                    1.0);
-
-      // correct the velocities
-      timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
-      this->currentVelocities =
-        this->currentVelocitiesPlus + halfDt * this->currentForces;
-      temperature = this->computeTemperature(this->currentVelocities);
-
-      // kinetic term of the stress/pressure
-      const double m_over_boxv = 1. / (this->box.getVolume());
-      const auto velMat = this->currentVelocities.reshaped(
-        3, static_cast<Eigen::Index>(this->numAtoms));
-      this->currentStressTensor.noalias() +=
-        m_over_boxv * (velMat * velMat.transpose());
+      this->currentStep += batchLen;
+      this->currentTime += static_cast<double>(batchLen) * this->dt;
 
       // bond formation
-      if (this->bondsToForm > 0 && step % this->formBondsEvery == 0) {
+      if (this->bondsToForm > 0 && ((step % this->formBondsEvery) == 0)) {
+        assert(batchLen == 1);
         timer.section(sectionIdx(DPDPerformanceSections::MODIFY));
+        if (useMetal) {
+          this->syncStateFromMetalToCpu();
+        }
+        // addBonds() marks the Metal topology dirty if bonds were formed
         this->attemptBondFormation();
       }
 
       // output
-      timer.section(sectionIdx(DPDPerformanceSections::OUTPUT));
-      this->currentStep += 1;
-      this->currentTime += this->dt;
-      this->handleOutput(this->currentStep);
+      if (this->needsOutputAtStep(this->currentStep)) {
+        timer.section(sectionIdx(DPDPerformanceSections::OUTPUT));
+        if (useMetal) {
+          this->syncMetalForOutput(this->currentStep);
+        }
+        this->handleOutput(this->currentStep);
+      }
+
+      step += batchLen;
 
       // allow Ctrl+C etc., without locking too much
       if (shouldInterrupt()) {
@@ -487,6 +499,10 @@ DPDSimulator::runSimulation(const long int nSteps,
         break;
       }
     }
+  }
+
+  if (useMetal) {
+    this->syncStateFromMetalToCpu();
   }
 
   this->finishSimulationRun(nSteps, wasInterrupted, cleanupInterrupt, timer);
@@ -527,138 +543,147 @@ DPDSimulator::finishSimulationRun(const long int nSteps,
   timer.output();
 }
 
-void
-DPDSimulator::runSimulationMetal(const long int nSteps,
-                                 const bool withMC,
-                                 const std::function<bool()>& shouldInterrupt,
-                                 const std::function<void()>& cleanupInterrupt)
+long int
+DPDSimulator::computeNextMetalBatchLen(const long int step,
+                                       const long int nSteps,
+                                       const bool withMC) const
 {
-#ifdef USE_METAL
-  bool wasInterrupted = false;
-  double temperature = this->computeTemperature(this->currentVelocities);
-
-  DPDPerformanceTimer timer;
-  timer.registerSections(DPDPerformanceSectionNames);
-
-  const pylimer_tools::entities::Box originalBox = this->box;
-
-  {
-    ScopedOutputSession outputSession(*this);
-
-    long int step = 0;
-    while (step < nSteps) {
-      if (withMC && ((step % this->nStepsDPD) == 0)) {
-        // MC only reads coordinates and only changes slip-spring topology,
-        // so the GPU keeps the authoritative particle state.
-        if (this->numSlipSprings > 0) {
-          this->syncCoordinatesFromMetalToCpu();
-        }
-        this->runMCPhase(temperature, timer);
-      }
-
-      long int maxBatch = std::min<long int>(64, nSteps - step);
-      if (withMC) {
-        const long int nextMcStep =
-          ((step / this->nStepsDPD) + 1) * this->nStepsDPD;
-        maxBatch = std::min(maxBatch, nextMcStep - step);
-      }
-      if (this->bondsToForm > 0) {
-        if ((step % this->formBondsEvery) == 0) {
-          maxBatch = 1;
-        } else {
-          const long int nextBondStep =
-            ((step / this->formBondsEvery) + 1) * this->formBondsEvery;
-          maxBatch = std::min(maxBatch, nextBondStep - step);
-        }
-      }
-      if (this->hasOutputsOrRestart()) {
-        for (long int kStep = 1; kStep <= maxBatch; ++kStep) {
-          if (this->needsOutputAtStep(this->currentStep + kStep)) {
-            maxBatch = kStep;
-            break;
-          }
-        }
-      }
-      const int batchLen = static_cast<int>(maxBatch);
-
-      this->ensureMetalBackendReady();
-
-      const bool needStressOrTemp =
-        this->needsOutputAtStep(this->currentStep + batchLen) ||
-        (step + batchLen == nSteps) ||
-        (withMC && (((step + batchLen) % this->nStepsDPD) == 0));
-
-      const MetalDPDForceParams params = this->metalForceParams(this->dt, 1.0);
-
-      timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
-      MetalDPDStepResult res;
-      if (this->doDeformation) {
-        res = this->metalBackend->runDeformingSteps(batchLen,
-                                                    step,
-                                                    nSteps,
-                                                    originalBox,
-                                                    this->deformationTargetBox,
-                                                    params,
-                                                    needStressOrTemp);
-        const pylimer_tools::entities::Box prevBox = this->box;
-        this->box = originalBox.interpolate(
-          this->deformationTargetBox,
-          static_cast<double>(step + batchLen) / static_cast<double>(nSteps));
-        prevBox.adjustVectorsTo(this->bondBoxOffsets, this->box);
-      } else {
-        res = this->metalBackend->runBatchedSteps(
-          batchLen, params, needStressOrTemp);
-      }
-
-      this->currentStep += batchLen;
-      this->currentTime += static_cast<double>(batchLen) * this->dt;
-      this->metalStepCounter = this->metalBackend->getStepCounter();
-      this->metalHasAuthoritativeState = true;
-      if (needStressOrTemp) {
-        this->currentStressTensor = res.stressTensor;
-        temperature = res.temperature;
-        this->lastMetalTemperature = res.temperature;
-      }
-
-      if (this->bondsToForm > 0 && ((step % this->formBondsEvery) == 0)) {
-        assert(batchLen == 1);
-        timer.section(sectionIdx(DPDPerformanceSections::MODIFY));
-        this->syncStateFromMetalToCpu();
-        const int prevBonds = this->numBonds;
-        this->attemptBondFormation();
-        if (this->numBonds != prevBonds) {
-          this->metalTopologyDirty = true;
-        }
-      }
-
-      if (this->needsOutputAtStep(this->currentStep)) {
-        timer.section(sectionIdx(DPDPerformanceSections::OUTPUT));
-        if (this->needsFullStateAtStep(this->currentStep)) {
-          this->syncStateFromMetalToCpu();
-        } else if (this->needsCoordinatesAtStep(this->currentStep)) {
-          this->metalBackend->downloadCoordinatesOnly(this->coordinates,
-                                                      this->box);
-        }
-        this->handleOutput(this->currentStep);
-      }
-
-      step += batchLen;
-
-      if (shouldInterrupt()) {
-        wasInterrupted = true;
+  const long int adaptiveCap = std::clamp<long int>(
+    500000L / std::max<long int>(1L, static_cast<long int>(this->numAtoms)),
+    64L,
+    256L);
+  long int maxBatch = std::min<long int>(adaptiveCap, nSteps - step);
+  if (withMC) {
+    const long int nextMcStep =
+      ((step / this->nStepsDPD) + 1) * this->nStepsDPD;
+    maxBatch = std::min(maxBatch, nextMcStep - step);
+  }
+  if (this->bondsToForm > 0) {
+    if ((step % this->formBondsEvery) == 0) {
+      maxBatch = 1;
+    } else {
+      const long int nextBondStep =
+        ((step / this->formBondsEvery) + 1) * this->formBondsEvery;
+      maxBatch = std::min(maxBatch, nextBondStep - step);
+    }
+  }
+  if (this->hasOutputsOrRestart()) {
+    for (long int kStep = 1; kStep <= maxBatch; ++kStep) {
+      if (this->needsOutputAtStep(this->currentStep + kStep)) {
+        maxBatch = kStep;
         break;
       }
     }
   }
+  return maxBatch;
+}
 
-  this->syncStateFromMetalToCpu();
+void
+DPDSimulator::advanceCpuStep(const long int step,
+                             const long int nSteps,
+                             const pylimer_tools::entities::Box& originalBox,
+                             const double halfDt,
+                             const double lambdaDt,
+                             double& temperature,
+                             DPDPerformanceTimer& timer)
+{
+  // update coordinates & velocities
+  timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
+  this->currentVelocitiesPlus =
+    this->currentVelocities + halfDt * this->currentForces;
+  this->coordinates += this->dt * this->currentVelocitiesPlus;
+  if (!this->doDeformation) {
+    this->neighbourlist.resetCoordinates(this->coordinates);
+  }
+  this->currentVelocities += lambdaDt * this->currentForces;
 
-  this->finishSimulationRun(nSteps, wasInterrupted, cleanupInterrupt, timer);
+  // deformation
+  if (this->doDeformation) {
+    // adjust box
+    const pylimer_tools::entities::Box nextBox = originalBox.interpolate(
+      this->deformationTargetBox,
+      (1. + static_cast<double>(step)) / static_cast<double>(nSteps));
+    this->deformBoxImmediatelyImpl(nextBox, false);
+  }
+
+  // re-compute the forces with these updated coordinates & velocities
+  timer.section(sectionIdx(DPDPerformanceSections::FORCES));
+  computeForces(this->currentForces,
+                this->currentStressTensor,
+                this->coordinates,
+                this->currentVelocities,
+                timer,
+                this->dt,
+                1.0);
+
+  // correct the velocities
+  timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
+  this->currentVelocities =
+    this->currentVelocitiesPlus + halfDt * this->currentForces;
+  temperature = this->computeTemperature(this->currentVelocities);
+
+  // kinetic term of the stress/pressure
+  const double m_over_boxv = 1. / (this->box.getVolume());
+  const auto velMat = this->currentVelocities.reshaped(
+    3, static_cast<Eigen::Index>(this->numAtoms));
+  this->currentStressTensor.noalias() +=
+    m_over_boxv * (velMat * velMat.transpose());
+}
+
+void
+DPDSimulator::advanceMetalBatch(const long int step,
+                                const int batchLen,
+                                const long int nSteps,
+                                const bool withMC,
+                                const pylimer_tools::entities::Box& originalBox,
+                                double& temperature,
+                                DPDPerformanceTimer& timer)
+{
+#ifdef USE_METAL
+  this->ensureMetalBackendReady();
+
+  const bool needStressOrTemp =
+    this->needsOutputAtStep(this->currentStep + batchLen) ||
+    (step + batchLen == nSteps) ||
+    (withMC && (((step + batchLen) % this->nStepsDPD) == 0));
+
+  const MetalDPDForceParams params = this->metalForceParams(this->dt, 1.0);
+
+  timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
+  MetalDPDStepResult res;
+  if (this->doDeformation) {
+    res = this->metalBackend->runDeformingSteps(batchLen,
+                                                step,
+                                                nSteps,
+                                                originalBox,
+                                                this->deformationTargetBox,
+                                                params,
+                                                needStressOrTemp);
+    const pylimer_tools::entities::Box prevBox = this->box;
+    this->box = originalBox.interpolate(this->deformationTargetBox,
+                                        static_cast<double>(step + batchLen) /
+                                          static_cast<double>(nSteps));
+    prevBox.adjustVectorsTo(this->bondBoxOffsets, this->box);
+  } else {
+    res =
+      this->metalBackend->runBatchedSteps(batchLen, params, needStressOrTemp);
+  }
+
+  this->metalStepCounter = this->metalBackend->getStepCounter();
+  this->metalHasAuthoritativeState = true;
+  if (needStressOrTemp) {
+    this->currentStressTensor = res.stressTensor;
+    temperature = res.temperature;
+    this->lastMetalTemperature = res.temperature;
+  }
 #else
+  (void)step;
+  (void)batchLen;
   (void)nSteps;
   (void)withMC;
-  (void)shouldInterrupt;
-  (void)cleanupInterrupt;
+  (void)originalBox;
+  (void)temperature;
+  (void)timer;
   throw std::runtime_error(
     "Metal DPD backend requested, but Metal support is not compiled in.");
 #endif
@@ -762,7 +787,7 @@ DPDSimulator::resetBondDuplicationPenalty(const size_t atomIdx)
       partners.insert(atomPartnerIdx);
     }
   }
-  this->metalTopologyDirty = true;
+  this->metalSlipSpringTopologyDirty = true;
 }
 
 /**
@@ -780,7 +805,7 @@ DPDSimulator::resetBondOffsets()
   this->bondBoxOffsets =
     this->box.getOffset(this->coordinates(this->bondPartnerCoordinatesB) -
                         this->coordinates(this->bondPartnerCoordinatesA));
-  this->metalTopologyDirty = true;
+  this->markMetalTopologyDirty();
 }
 
 void
@@ -789,7 +814,11 @@ DPDSimulator::resetBondOffset(const int bondIdx)
   this->bondBoxOffsets.segment<3>(bondIdx * 3) = this->box.getOffset(
     this->coordinates.segment<3>(3 * this->bondPartnersB[bondIdx]) -
     this->coordinates.segment<3>(3 * this->bondPartnersA[bondIdx]));
-  this->metalTopologyDirty = true;
+  if (bondIdx < this->numBonds) {
+    this->metalCovalentTopologyDirty = true;
+  } else {
+    this->metalSlipSpringTopologyDirty = true;
+  }
 }
 
 int
@@ -1098,6 +1127,8 @@ DPDSimulator::addBonds(const std::vector<long int>& fromIndices,
     this->updateRelocationTargetStatus(atomIdx);
   }
 
+  this->markMetalCovalentTopologyDirty();
+
 #ifndef NDEBUG
   this->validateState();
 #endif
@@ -1123,7 +1154,7 @@ DPDSimulator::deformBoxImmediatelyImpl(
   // reset neighbour-list in-place to reuse buffer capacities
   this->neighbourlist.initialize(this->coordinates, this->box, 1.0);
   this->metalStateDirty = true;
-  this->metalTopologyDirty = true;
+  this->markMetalTopologyDirty();
 
   if (refreshState) {
     this->refreshCurrentState();
@@ -1671,7 +1702,7 @@ DPDSimulator::addSlipSprings(const std::vector<size_t>& partnerA,
   }
 
   this->numSlipSprings += static_cast<int>(partnerA.size());
-  this->metalTopologyDirty = true;
+  this->metalSlipSpringTopologyDirty = true;
 }
 
 /**
@@ -2064,7 +2095,7 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
     } else {
       this->resetBondOffset(static_cast<int>(springIdx));
     }
-    this->metalTopologyDirty = true;
+    this->metalSlipSpringTopologyDirty = true;
     return;
   }
 

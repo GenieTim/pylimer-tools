@@ -196,10 +196,26 @@ namespace dpd {
     MetalBackendHandle metalBackend;
     uint64_t metalStepCounter = 0;
     bool metalStateDirty = true;
-    bool metalTopologyDirty = true;
+    bool metalCovalentTopologyDirty = true;
+    bool metalSlipSpringTopologyDirty = true;
     bool metalHasAuthoritativeState = false;
     double lastMetalTemperature = 0.0;
     static constexpr int kMetalAutoMinAtoms = 1000;
+
+    void markMetalTopologyDirty()
+    {
+      this->metalCovalentTopologyDirty = true;
+      this->metalSlipSpringTopologyDirty = true;
+    }
+    /** Covalent bonds precede slip-springs in the shared bond arrays, so a
+     * covalent change also shifts the slip-spring indices. */
+    void markMetalCovalentTopologyDirty()
+    {
+      this->metalCovalentTopologyDirty = true;
+      if (this->numSlipSprings > 0) {
+        this->metalSlipSpringTopologyDirty = true;
+      }
+    }
 
     void ensureMetalBackendCreated();
     void uploadMetalTopologyIfDirty();
@@ -208,16 +224,43 @@ namespace dpd {
                                          const double cutoff) const;
     void syncCoordinatesFromMetalToCpu();
     void syncStateFromMetalToCpu();
+    /** Download what the outputs due at @p outputStep need from Metal. */
+    void syncMetalForOutput(const long int outputStep);
     void resetMetalBackendOnLoad();
     void runMCPhase(const double temperature, DPDPerformanceTimer& timer);
     void finishSimulationRun(const long int nSteps,
                              const bool wasInterrupted,
                              const std::function<void()>& cleanupInterrupt,
                              DPDPerformanceTimer& timer);
-    void runSimulationMetal(const long int nSteps,
-                            const bool withMC,
-                            const std::function<bool()>& shouldInterrupt,
-                            const std::function<void()>& cleanupInterrupt);
+    /**
+     * @brief Compute the maximum number of Metal DPD steps to batch before the
+     * next MC phase, bond formation check, output step, or end of run.
+     */
+    long int computeNextMetalBatchLen(const long int step,
+                                      const long int nSteps,
+                                      const bool withMC) const;
+    /**
+     * @brief Advance the CPU simulation state by a single Velocity-Verlet
+     * DPD step, updating temperature and stress tensor.
+     */
+    void advanceCpuStep(const long int step,
+                        const long int nSteps,
+                        const pylimer_tools::entities::Box& originalBox,
+                        const double halfDt,
+                        const double lambdaDt,
+                        double& temperature,
+                        DPDPerformanceTimer& timer);
+    /**
+     * @brief Advance the Metal simulation state by `batchLen` DPD steps,
+     * syncing stress and temperature back when needed.
+     */
+    void advanceMetalBatch(const long int step,
+                           const int batchLen,
+                           const long int nSteps,
+                           const bool withMC,
+                           const pylimer_tools::entities::Box& originalBox,
+                           double& temperature,
+                           DPDPerformanceTimer& timer);
 
   public:
     /**
@@ -411,7 +454,7 @@ namespace dpd {
         this->resetBondOffsets();
       }
       this->assumeBoxLargeEnough = assume;
-      this->metalTopologyDirty = true;
+      this->markMetalTopologyDirty();
     }
 
     /**

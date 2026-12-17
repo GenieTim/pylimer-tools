@@ -744,6 +744,100 @@ TEST_CASE("DPD Metal supports slip-spring MC, bond formation, deformation, "
     CHECK_NOTHROW(sim.validateNeighbourlist(1.0));
   }
 
+  SECTION("Zero covalent bonds with slip-springs, duplicate slip-spring, and "
+          "deformation matches CPU")
+  {
+    pe::Universe uSlipOnly(10.0, 10.0, 10.0);
+    uSlipOnly.addAtoms({ 1, 2, 3, 4 },
+                       { 2, 2, 2, 2 },
+                       { 1.0, 2.2, 4.0, 8.9 },
+                       { 5.0, 5.3, 4.7, 5.1 },
+                       { 5.0, 4.8, 5.2, 5.0 },
+                       { 0, 0, 0, 0 },
+                       { 0, 0, 0, 0 },
+                       { 0, 0, 0, 0 },
+                       { { "vx", { 0.4, -0.2, 0.1, -0.3 } },
+                         { "vy", { -0.1, 0.3, -0.2, 0.0 } },
+                         { "vz", { 0.2, -0.1, 0.0, -0.1 } } });
+    // Pure slip-springs (bondType == 9), including a duplicate 1--2 and a
+    // PBC-wrapping 1--4
+    uSlipOnly.addBonds(4, { 1, 1, 1, 3 }, { 2, 2, 4, 4 }, { 9, 9, 9, 9 });
+
+    pcd::DPDSimulator simCpu(
+      uSlipOnly, 2, 9, false, "metal_zero_cov_slip_seed");
+    pcd::DPDSimulator simMetal(
+      uSlipOnly, 2, 9, false, "metal_zero_cov_slip_seed");
+    simMetal.configBackend(pcd::DPDBackend::METAL);
+    REQUIRE(simCpu.getNumBonds() == 0);
+    REQUIRE(simCpu.getNumSlipSprings() == 4);
+
+    for (pcd::DPDSimulator* sim : { &simCpu, &simMetal }) {
+      sim->configA(25.0);
+      sim->configSpringConstant(2.0);
+      sim->configSigma(0.0);
+      sim->configGamma(4.5);
+    }
+
+    compareDeterministicForcesAndStress(simCpu, simMetal, 1e-4, 1e-5);
+
+    const pe::Box shearedTarget =
+      uSlipOnly.getBox().withSimpleShear(0.4, pe::ShearPlane::XY);
+    simCpu.configBoxDeformation(shearedTarget);
+    simMetal.configBoxDeformation(shearedTarget);
+
+    simCpu.runSimulation(10, false);
+    simMetal.runSimulation(10, false);
+
+    CHECK_NOTHROW(simMetal.validateState());
+    checkVectorMatchesFp32(
+      simMetal.getCoordinates(), simCpu.getCoordinates(), 1e-3, 1e-4);
+    checkVectorMatchesFp32(
+      simMetal.getVelocities(), simCpu.getVelocities(), 1e-3, 1e-4);
+    checkMatrix3MatchesFp32(
+      simMetal.getStressTensor(), simCpu.getStressTensor(), 1e-3, 1e-4);
+    checkVectorMatchesFp32(
+      simMetal.getBondLengths(), simCpu.getBondLengths(), 1e-3, 1e-4);
+  }
+
+  SECTION("Slip-spring MC with box deformation preserves slip-spring offsets")
+  {
+    const pe::Universe universe = loadMelt83Universe();
+    pcd::DPDSimulator baseSim(
+      universe, 2, 9, false, "metal_mc_deform_offsets_seed");
+    baseSim.configA(25.0);
+    baseSim.configSigma(0.0);
+    baseSim.configGamma(0.0);
+    baseSim.configSpringConstant(2.0);
+    baseSim.configSlipspringLowCutoff(0.5);
+    baseSim.configSlipspringHighCutoff(2.0);
+    baseSim.configNumStepsDPD(5);
+    baseSim.configNumStepsMC(15);
+
+    const int created = baseSim.createSlipSprings(100, 2);
+    REQUIRE(created > 0);
+
+    const pe::Box shearedTarget =
+      universe.getBox().withSimpleShear(0.5, pe::ShearPlane::XY);
+    baseSim.configBoxDeformation(shearedTarget);
+
+    pcd::DPDSimulator simCpu(baseSim);
+    simCpu.configBackend(pcd::DPDBackend::CPU);
+    pcd::DPDSimulator simMetal(baseSim);
+    simMetal.configBackend(pcd::DPDBackend::METAL);
+
+    REQUIRE_NOTHROW(simCpu.runSimulation(20, true));
+    REQUIRE_NOTHROW(simMetal.runSimulation(20, true));
+
+    CHECK(simMetal.getNumShifts() > 0);
+    CHECK(std::abs(simMetal.getNumShifts() - simCpu.getNumShifts()) <= 10);
+    CHECK_NOTHROW(simMetal.validateState());
+    CHECK(simMetal.getUniverse(true).getBox() == shearedTarget);
+
+    pcd::DPDSimulator simCpuCheck(simMetal);
+    simCpuCheck.configBackend(pcd::DPDBackend::CPU);
+    compareDeterministicForcesAndStress(simCpuCheck, simMetal, 1e-3, 5e-4);
+  }
+
   SECTION("Bond formation during Metal simulation")
   {
     const pe::Universe universe = loadUniverseFixture(
@@ -1129,6 +1223,7 @@ TEST_CASE("DPD Metal Backend Interleaved Benchmark",
     { "N=8,300 (melt_83+500SS MC)", 8300, 100, true, true },
     { "N=50,000 (synth)", 50000, 100, false, false },
     { "N=100,000 (synth)", 100000, 100, false, false },
+    { "N=100,000 (synth+5000SS MC)", 100000, 50, false, true },
     { "N=250,000 (synth)", 250000, 50, false, false },
   };
 
@@ -1171,7 +1266,8 @@ TEST_CASE("DPD Metal Backend Interleaved Benchmark",
       baseSim.configSlipspringHighCutoff(2.0);
       baseSim.configNumStepsDPD(25);
       baseSim.configNumStepsMC(25);
-      const int nCreated = baseSim.createSlipSprings(500, 2);
+      const int nToCreate = (cfg.numAtoms >= 50000) ? 5000 : 500;
+      const int nCreated = baseSim.createSlipSprings(nToCreate, 2);
       REQUIRE(nCreated > 0);
     }
 

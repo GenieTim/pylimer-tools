@@ -80,6 +80,55 @@ computePeriodicGridDims(const Eigen::Array3d& perpL,
 }
 
 /**
+ * @brief Whether a stencil of half-width @p halfSpan covers the whole periodic
+ *        axis of @p nCells cells (so every cell must be visited exactly once).
+ */
+[[nodiscard]] constexpr bool
+isFullStencilAxis(const long int halfSpan, const long int nCells) noexcept
+{
+  return 2 * halfSpan + 1 >= nCells;
+}
+
+struct PeriodicStencilSpan
+{
+  std::array<long int, 3> halfSpan{ 1, 1, 1 };
+  std::array<bool, 3> fullAxis{ false, false, false };
+};
+
+/**
+ * @brief Compute per-axis periodic stencil half-spans and full-axis flags
+ *        for a given cutoff and perpendicular grid dimensions.
+ */
+[[nodiscard]] inline PeriodicStencilSpan
+computePeriodicStencilSpan(const Eigen::Array3d& perpL,
+                           const std::array<size_t, 3>& dims,
+                           const double cutoff) noexcept
+{
+  PeriodicStencilSpan span;
+  for (size_t d = 0; d < 3; ++d) {
+    const Eigen::Index dIdx = static_cast<Eigen::Index>(d);
+    const long int nB = static_cast<long int>(dims[d]);
+    const double bucketWidth = perpL[dIdx] / static_cast<double>(dims[d]);
+    const double neededCells = std::ceil(cutoff / bucketWidth);
+    const double maxCellsD = static_cast<double>(dims[d]);
+    long int hs = 1;
+    if (!std::isfinite(neededCells) || neededCells >= maxCellsD) {
+      hs = nB;
+    } else {
+      hs = static_cast<long int>(neededCells);
+      if (std::fma(static_cast<double>(hs), bucketWidth, -cutoff) < 0.0 &&
+          hs < nB) {
+        hs += 1;
+      }
+      hs = std::max<long int>(1, hs);
+    }
+    span.halfSpan[d] = hs;
+    span.fullAxis[d] = isFullStencilAxis(hs, nB);
+  }
+  return span;
+}
+
+/**
  * @brief Wrap an integer cell index into `[0, n)` with fast neighbor branches.
  */
 [[nodiscard]] inline size_t

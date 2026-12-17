@@ -314,6 +314,20 @@ public:
   {
     return this->reducedPerpThickness.minCoeff();
   }
+  [[nodiscard]] const std::array<Eigen::Vector3d, 13>& getVoronoiVectors()
+    const noexcept
+  {
+    return this->voronoiVectors;
+  }
+  [[nodiscard]] const std::array<double, 13>& getVoronoiHalfNormSq()
+    const noexcept
+  {
+    return this->voronoiHalfNormSq;
+  }
+  [[nodiscard]] double getSafeInscribedRadiusSq() const noexcept
+  {
+    return this->safeInscribedRadiusSq;
+  }
 
   [[nodiscard]] bool isOrthogonal() const noexcept { return this->orthogonal; }
   [[nodiscard]] bool isTriclinic() const noexcept { return !this->orthogonal; }

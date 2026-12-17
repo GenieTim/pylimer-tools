@@ -188,6 +188,7 @@ if (APPLE AND USE_METAL)
         calc/MetalNormalModeSolver.mm
         sim/MetalDPDBackend.mm
         sim/MetalForceBalanceSolver.mm
+        utils/MetalContext.mm
     )
     set_source_files_properties(
         calc/MetalNormalModeSolver.mm
@@ -196,6 +197,7 @@ if (APPLE AND USE_METAL)
     )
     set_source_files_properties(
         sim/MetalDPDBackend.mm
+        utils/MetalContext.mm
         PROPERTIES
             SKIP_PRECOMPILE_HEADERS ON
             COMPILE_OPTIONS "-fobjc-arc"

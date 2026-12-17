@@ -77,22 +77,12 @@ namespace entities {
 
     this->bucketWidths = perpL / this->nrOfBuckets.cast<double>();
 
-    for (int d = 0; d < 3; ++d) {
-      const double axisCutoff = this->cutoff;
-      const double neededCells = std::ceil(axisCutoff / this->bucketWidths[d]);
-      const double maxCells = static_cast<double>(this->nrOfBuckets[d]);
-      if (!std::isfinite(neededCells) || neededCells >= maxCells) {
-        this->defaultHalfSpan[d] = this->nrOfBuckets[d];
-      } else {
-        long int halfSpan = static_cast<long int>(neededCells);
-        if (std::fma(static_cast<double>(halfSpan),
-                     this->bucketWidths[d],
-                     -axisCutoff) < 0.0 &&
-            halfSpan < this->nrOfBuckets[d]) {
-          halfSpan += 1;
-        }
-        this->defaultHalfSpan[d] = std::max<long int>(1, halfSpan);
-      }
+    const pylimer_tools::utils::PeriodicStencilSpan stencilSpan =
+      pylimer_tools::utils::computePeriodicStencilSpan(
+        perpL, dims, this->cutoff);
+    for (size_t d = 0; d < 3; ++d) {
+      this->defaultHalfSpan[static_cast<Eigen::Index>(d)] =
+        stencilSpan.halfSpan[d];
     }
 
     this->resetCoordinates(coordinates);
@@ -874,7 +864,7 @@ namespace entities {
     for (int d = 0; d < 3; ++d) {
       const long int halfSpan = this->defaultHalfSpan[d];
       const long int nB = this->nrOfBuckets[d];
-      if (halfSpan >= nB || 2 * halfSpan + 1 >= nB) {
+      if (pylimer_tools::utils::isFullStencilAxis(halfSpan, nB)) {
         result.fullAxis[static_cast<size_t>(d)] = true;
         result.start[d] = 0;
         result.span[d] = nB;
