@@ -257,8 +257,8 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_unit_conversion.html">Unit Conversion</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
@@ -328,6 +328,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -793,10 +794,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_pbc">apply_pbc() (pylimer_tools_cpp.Box method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_simple_shear">apply_simple_shear() (pylimer_tools_cpp.Box method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.data_utility.apply_to_numeric_ignore_compat">apply_to_numeric_ignore_compat() (in module pylimer_tools.utils.data_utility)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.create_star.params.arm_length">arm_length (pylimer_tools_cpp.ResistanceDistanceAnalysis.create_star parameter)</a>, <a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.create_star.params.arm_length">[1]</a>
@@ -932,6 +933,8 @@
         <li><a href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend.AUTO">AUTO (pylimer_tools_cpp.ComputeBackend attribute)</a>
 
         <ul>
+          <li><a href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend.AUTO">(pylimer_tools_cpp.DPDBackend attribute)</a>
+</li>
           <li><a href="api/pylimer_tools_cpp.NormalModeSolver.html#pylimer_tools_cpp.NormalModeSolver.AUTO">(pylimer_tools_cpp.NormalModeSolver attribute)</a>
 </li>
           <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.AUTO">(pylimer_tools_cpp.SLESolver attribute)</a>
@@ -1023,9 +1026,11 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions.params.b2">(pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions parameter)</a>
 </li>
         </ul></li>
-        <li><a href="api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig.backend">backend (pylimer_tools_cpp.HybridConfig attribute)</a>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_backend.params.backend">backend (pylimer_tools_cpp.DPDSimulator.config_backend parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_backend.params.backend">[1]</a>
 
         <ul>
+          <li><a href="api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig.backend">(pylimer_tools_cpp.HybridConfig attribute)</a>
+</li>
           <li><a href="api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig.backend">(pylimer_tools_cpp.KPMConfig attribute)</a>
 </li>
           <li><a href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig.backend">(pylimer_tools_cpp.SLQConfig attribute)</a>
@@ -1065,10 +1070,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY">BICGSTAB_IDENTITY (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU">BICGSTAB_INCOMPLETE_LU (pylimer_tools_cpp.SLESolver attribute)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU">BICGSTAB_INCOMPLETE_LU (pylimer_tools_cpp.SLESolver attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.ComputedDoubleValues.html#pylimer_tools_cpp.ComputedDoubleValues.bit_count">bit_count() (pylimer_tools_cpp.ComputedDoubleValues method)</a>
 
         <ul>
@@ -1513,10 +1518,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_atom_style">config_atom_style() (pylimer_tools_cpp.DataFileWriter method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_atom_styles">config_atom_styles() (pylimer_tools_cpp.DataFileWriter method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset">config_attempt_image_reset() (pylimer_tools_cpp.DataFileWriter method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output">config_auto_correlator_output() (pylimer_tools_cpp.DPDSimulator method)</a>
@@ -1531,6 +1536,8 @@
           <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.config_average_output">(pylimer_tools_cpp.MEHPSimulator method)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_backend">config_backend() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_bond_formation">config_bond_formation() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_box_deformation">config_box_deformation() (pylimer_tools_cpp.DPDSimulator method)</a>
@@ -1662,7 +1669,11 @@
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.count_strands_by_functionality">count_strands_by_functionality() (in module pylimer_tools.calc.structure_analysis)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend.CPU">CPU (pylimer_tools_cpp.ComputeBackend attribute)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend.CPU">(pylimer_tools_cpp.DPDBackend attribute)</a>
 </li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.create_complete">create_complete() (pylimer_tools_cpp.ResistanceDistanceAnalysis static method)</a>
 
         <ul>
@@ -2074,6 +2085,8 @@
         <li><a href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration.double_values">double_values (pylimer_tools_cpp.OutputConfiguration attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.DPD">DPD (pylimer_tools_cpp.AtomStyle attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend">DPDBackend (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator">DPDSimulator (class in pylimer_tools_cpp)</a>
 </li>
@@ -2671,6 +2684,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.get_average_spring_length">get_average_spring_length() (pylimer_tools_cpp.MEHPSimulator method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_backend">get_backend() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters.get_base_distance_units">get_base_distance_units() (pylimer_tools.io.bead_spring_parameter_provider.Parameters method)</a>
 </li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyle.get_base_unit_of">get_base_unit_of() (pylimer_tools.io.unit_styles.UnitStyle method)</a>
@@ -2821,6 +2836,8 @@
           <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.get_edges">(pylimer_tools_cpp.Universe method)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_effective_backend">get_effective_backend() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.get_effective_functionality_of_atoms">get_effective_functionality_of_atoms() (pylimer_tools_cpp.MEHPSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.get_end_to_end_distance">get_end_to_end_distance() (pylimer_tools_cpp.RouseBrownianSimulator method)</a>
@@ -3000,6 +3017,10 @@
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network">get_mehp_network() (pylimer_tools_cpp.MCUniverseGenerator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.get_mehp_simulator">get_mehp_simulator() (pylimer_tools_cpp.MCUniverseGenerator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms">get_metal_gpu_kernel_ms() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms">get_metal_host_sync_ms() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_min_perpendicular_thickness">get_min_perpendicular_thickness() (pylimer_tools_cpp.Box method)</a>
 </li>
@@ -3563,6 +3584,8 @@
           <li><a href="api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator.is_linear">(pylimer_tools_cpp.NonGaussianSpringForceEvaluator method)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.is_metal_available">is_metal_available() (pylimer_tools_cpp.DPDSimulator static method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.is_orthogonal">is_orthogonal() (pylimer_tools_cpp.Box method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.is_sheared">is_sheared() (pylimer_tools_cpp.Box method)</a>
@@ -3967,7 +3990,11 @@
         <li><a href="api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS">MERGED_LINKS (pylimer_tools_cpp.EntanglementMode attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend.METAL">METAL (pylimer_tools_cpp.ComputeBackend attribute)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend.METAL">(pylimer_tools_cpp.DPDBackend attribute)</a>
 </li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.METAL_CG">METAL_CG (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.method">method (pylimer_tools_cpp.MEHPSlipLinkSolverConfig attribute)</a>
@@ -5037,10 +5064,10 @@
           <li><a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence.compute_msd_for_atoms.params.reduce_memory">(pylimer_tools_cpp.UniverseSequence.compute_msd_for_atoms parameter)</a>, <a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence.compute_msd_for_atoms.params.reduce_memory">[1]</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.refresh_current_state">refresh_current_state() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms.params.reindex_atoms">reindex_atoms (pylimer_tools_cpp.DataFileWriter.config_reindex_atoms parameter)</a>, <a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms.params.reindex_atoms">[1]</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.mehp_utilities.compute_cycle_rank.params.rel_tol">rel_tol (pylimer_tools.calc.mehp_utilities.compute_cycle_rank parameter)</a>
@@ -5108,6 +5135,8 @@
         <li><a href="api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator.reset">reset() (pylimer_tools_cpp.Correlator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence.reset_iterator">reset_iterator() (pylimer_tools_cpp.UniverseSequence method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings">reset_metal_profile_timings() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ComputedDoubleValues.html#pylimer_tools_cpp.ComputedDoubleValues.RESIDUAL">RESIDUAL (pylimer_tools_cpp.ComputedDoubleValues attribute)</a>
 </li>

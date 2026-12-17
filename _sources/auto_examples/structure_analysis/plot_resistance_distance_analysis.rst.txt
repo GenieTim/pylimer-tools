@@ -391,7 +391,7 @@ commute times :math:`C_{ij} = 2 M R_{ij}`, and node resistance centralities
 
     Star polymer (N=21) matrix checks:
       ||L L+ L - L||_F           = 7.53e-15
-      ||L+ 1||_2                 = 6.27e-15
+      ||L+ 1||_2                 = 5.99e-15
       ||L_pinned X - I||_F       = 0.00e+00
       max |C - 2*M*R|            = 0.00e+00 (C(0,5) = 200.0 steps)
       max |tot_res - rowsum(R)|  = 0.00e+00
@@ -724,16 +724,16 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
     Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
     Evaluated 1540 crosslinker pairs (56 crosslinkers):
-      Individual solves: 61.45 ms
-      Batched multi-RHS: 23.27 ms (speedup: 2.64x)
+      Individual solves: 39.14 ms
+      Batched multi-RHS: 16.13 ms (speedup: 2.43x)
       Max difference:    0.00e+00
 
     All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-      Pairwise loop (44,850 pairs):   143.23 ms
-      All-pairs chunk_size=1:         0.69 ms
-      All-pairs chunk_size=128:       0.79 ms (vs loop: 181.3x, vs chunk=1: 0.87x, max diff: 0.00e+00)
-      Kirchhoff spectral (O(N^3)):    22.86 ms
-      Kirchhoff fast (chunked):       0.71 ms (speedup: 32.2x, |diff|: 3.20e-07)
+      Pairwise loop (44,850 pairs):   95.52 ms
+      All-pairs chunk_size=1:         0.57 ms
+      All-pairs chunk_size=128:       0.59 ms (vs loop: 162.6x, vs chunk=1: 0.98x, max diff: 0.00e+00)
+      Kirchhoff spectral (O(N^3)):    15.42 ms
+      Kirchhoff fast (chunked):       0.56 ms (speedup: 27.6x, |diff|: 3.20e-07)
 
 
 
@@ -741,7 +741,7 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.652 seconds)
+   **Total running time of the script:** (0 minutes 1.023 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_resistance_distance_analysis.py:

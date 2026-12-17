@@ -180,6 +180,8 @@
         * [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)
       * [CrosslinkerUniverse](api/pylimer_tools_cpp.CrosslinkerUniverse.html.md)
         * [`CrosslinkerUniverse`](api/pylimer_tools_cpp.CrosslinkerUniverse.html.md#pylimer_tools_cpp.CrosslinkerUniverse)
+      * [DPDBackend](api/pylimer_tools_cpp.DPDBackend.html.md)
+        * [`DPDBackend`](api/pylimer_tools_cpp.DPDBackend.html.md#pylimer_tools_cpp.DPDBackend)
       * [DPDSimulator](api/pylimer_tools_cpp.DPDSimulator.html.md)
         * [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator)
       * [DataFileReader](api/pylimer_tools_cpp.DataFileReader.html.md)

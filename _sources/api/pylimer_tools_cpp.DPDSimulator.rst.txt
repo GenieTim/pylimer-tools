@@ -17,6 +17,7 @@ DPDSimulator
       ~DPDSimulator.config_assume_box_large_enough
       ~DPDSimulator.config_auto_correlator_output
       ~DPDSimulator.config_average_output
+      ~DPDSimulator.config_backend
       ~DPDSimulator.config_bond_formation
       ~DPDSimulator.config_box_deformation
       ~DPDSimulator.config_gamma
@@ -34,11 +35,15 @@ DPDSimulator
       ~DPDSimulator.config_time_step
       ~DPDSimulator.config_timestep
       ~DPDSimulator.create_slip_springs
+      ~DPDSimulator.get_backend
       ~DPDSimulator.get_bond_lengths
       ~DPDSimulator.get_coordinates
       ~DPDSimulator.get_current_time
       ~DPDSimulator.get_current_timestep
       ~DPDSimulator.get_dpd_gamma
+      ~DPDSimulator.get_effective_backend
+      ~DPDSimulator.get_metal_gpu_kernel_ms
+      ~DPDSimulator.get_metal_host_sync_ms
       ~DPDSimulator.get_nr_of_atoms
       ~DPDSimulator.get_nr_of_bonds
       ~DPDSimulator.get_nr_of_bonds_to_form
@@ -61,9 +66,11 @@ DPDSimulator
       ~DPDSimulator.get_universe
       ~DPDSimulator.get_velocities
       ~DPDSimulator.get_volume
+      ~DPDSimulator.is_metal_available
       ~DPDSimulator.read_restart_file
       ~DPDSimulator.refresh_current_state
       ~DPDSimulator.relocate_slip_springs
+      ~DPDSimulator.reset_metal_profile_timings
       ~DPDSimulator.run_simulation
       ~DPDSimulator.shift_slip_springs
       ~DPDSimulator.start_measuring_msd_for_atoms
@@ -80,6 +87,7 @@ DPDSimulator
    .. automethod:: config_assume_box_large_enough
    .. automethod:: config_auto_correlator_output
    .. automethod:: config_average_output
+   .. automethod:: config_backend
    .. automethod:: config_bond_formation
    .. automethod:: config_box_deformation
    .. automethod:: config_gamma
@@ -97,11 +105,15 @@ DPDSimulator
    .. automethod:: config_time_step
    .. automethod:: config_timestep
    .. automethod:: create_slip_springs
+   .. automethod:: get_backend
    .. automethod:: get_bond_lengths
    .. automethod:: get_coordinates
    .. automethod:: get_current_time
    .. automethod:: get_current_timestep
    .. automethod:: get_dpd_gamma
+   .. automethod:: get_effective_backend
+   .. automethod:: get_metal_gpu_kernel_ms
+   .. automethod:: get_metal_host_sync_ms
    .. automethod:: get_nr_of_atoms
    .. automethod:: get_nr_of_bonds
    .. automethod:: get_nr_of_bonds_to_form
@@ -124,9 +136,11 @@ DPDSimulator
    .. automethod:: get_universe
    .. automethod:: get_velocities
    .. automethod:: get_volume
+   .. automethod:: is_metal_available
    .. automethod:: read_restart_file
    .. automethod:: refresh_current_state
    .. automethod:: relocate_slip_springs
+   .. automethod:: reset_metal_profile_timings
    .. automethod:: run_simulation
    .. automethod:: shift_slip_springs
    .. automethod:: start_measuring_msd_for_atoms

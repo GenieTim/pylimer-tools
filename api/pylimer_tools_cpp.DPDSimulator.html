@@ -20,7 +20,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="pylimer_tools_cpp.DPDSimulator.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="DataFileReader" href="pylimer_tools_cpp.DataFileReader.html"><link rel="prev" title="CrosslinkerUniverse" href="pylimer_tools_cpp.CrosslinkerUniverse.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="DataFileReader" href="pylimer_tools_cpp.DataFileReader.html"><link rel="prev" title="DPDBackend" href="pylimer_tools_cpp.DPDBackend.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>DPDSimulator - pylimer-tools</title>
@@ -276,8 +276,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_unit_conversion.html">Unit Conversion</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
@@ -347,6 +347,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -487,56 +488,62 @@ and <span class="bibtex-citation" id="id2">Schneider <em>et al.</em> [<a class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_average_output" title="pylimer_tools_cpp.DPDSimulator.config_average_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_average_output</span></code></a>(self, values)</p></td>
 <td><p>Set which values to compute averages for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_bond_formation" title="pylimer_tools_cpp.DPDSimulator.config_bond_formation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_bond_formation</span></code></a>(self, ...[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_backend" title="pylimer_tools_cpp.DPDSimulator.config_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_backend</span></code></a>(self, backend)</p></td>
+<td><p>Configure the compute backend for DPD force evaluation and integration.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_bond_formation" title="pylimer_tools_cpp.DPDSimulator.config_bond_formation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_bond_formation</span></code></a>(self, ...[, ...])</p></td>
 <td><p>Configure how to do bond formation during the run.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_box_deformation" title="pylimer_tools_cpp.DPDSimulator.config_box_deformation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_box_deformation</span></code></a>(self, target_box)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_box_deformation" title="pylimer_tools_cpp.DPDSimulator.config_box_deformation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_box_deformation</span></code></a>(self, target_box)</p></td>
 <td><p>Configure where to (incrementally) deform the box to during the next simulation run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_gamma" title="pylimer_tools_cpp.DPDSimulator.config_gamma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_gamma</span></code></a>(self[, gamma])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_gamma" title="pylimer_tools_cpp.DPDSimulator.config_gamma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_gamma</span></code></a>(self[, gamma])</p></td>
 <td><p>Configure the DPD dissipative friction parameter <cite>gamma</cite> independently of <cite>sigma</cite>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_lambda" title="pylimer_tools_cpp.DPDSimulator.config_lambda"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_lambda</span></code></a>(self[, l])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_lambda" title="pylimer_tools_cpp.DPDSimulator.config_lambda"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_lambda</span></code></a>(self[, l])</p></td>
 <td><p>Configure the modified velocity verlet integration parameter <cite>lambda</cite>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_num_steps_dpd</span></code></a>(self[, num_steps])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_num_steps_dpd</span></code></a>(self[, num_steps])</p></td>
 <td><p>Configure the number of steps to do in one DPD sequence.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_mc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_num_steps_mc</span></code></a>(self[, num_steps])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_mc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_num_steps_mc</span></code></a>(self[, num_steps])</p></td>
 <td><p>Configure the number of steps to do in one MC sequence.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_restart_output" title="pylimer_tools_cpp.DPDSimulator.config_restart_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_restart_output</span></code></a>(self, file[, output_every])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_restart_output" title="pylimer_tools_cpp.DPDSimulator.config_restart_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_restart_output</span></code></a>(self, file[, output_every])</p></td>
 <td><p>Set when to output a restart file.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time" title="pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_shift_one_at_a_time</span></code></a>(self[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time" title="pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_shift_one_at_a_time</span></code></a>(self[, ...])</p></td>
 <td><p>Configure whether to shift atoms one at a time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty" title="pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_shift_possibility_empty</span></code></a>(self[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty" title="pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_shift_possibility_empty</span></code></a>(self[, ...])</p></td>
 <td><p>Configure the possibility of shifting to empty positions.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_sigma" title="pylimer_tools_cpp.DPDSimulator.config_sigma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_sigma</span></code></a>(self[, sigma])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_sigma" title="pylimer_tools_cpp.DPDSimulator.config_sigma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_sigma</span></code></a>(self[, sigma])</p></td>
 <td><p>Configure the force-field (pair-style) parameter <cite>sigma</cite> (and set <cite>gamma = 0.5 sigma^2</cite>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff" title="pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_slipspring_high_cutoff</span></code></a>(self[, cutoff])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff" title="pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_slipspring_high_cutoff</span></code></a>(self[, cutoff])</p></td>
 <td><p>Configure the higher cut-off of how far a pair may be distanced for a slip-spring to be created.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff" title="pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_slipspring_low_cutoff</span></code></a>(self[, cutoff])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff" title="pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_slipspring_low_cutoff</span></code></a>(self[, cutoff])</p></td>
 <td><p>Configure the lower cut-off of how far a pair may be distanced for a slip-spring to be created.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_spring_constant" title="pylimer_tools_cpp.DPDSimulator.config_spring_constant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_spring_constant</span></code></a>(self[, k])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_spring_constant" title="pylimer_tools_cpp.DPDSimulator.config_spring_constant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_spring_constant</span></code></a>(self[, k])</p></td>
 <td><p>Configure the force-field (bond-style) parameter <cite>k</cite>, the spring constant.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_step_output" title="pylimer_tools_cpp.DPDSimulator.config_step_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_step_output</span></code></a>(self, values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_step_output" title="pylimer_tools_cpp.DPDSimulator.config_step_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_step_output</span></code></a>(self, values)</p></td>
 <td><p>Set which values to log.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_time_step" title="pylimer_tools_cpp.DPDSimulator.config_time_step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_time_step</span></code></a>(self[, dt])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_time_step" title="pylimer_tools_cpp.DPDSimulator.config_time_step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_time_step</span></code></a>(self[, dt])</p></td>
 <td><p>Configure the integration time step <code class="docutils literal notranslate"><span class="pre">dt</span></code> (must be finite and positive).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_timestep" title="pylimer_tools_cpp.DPDSimulator.config_timestep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_timestep</span></code></a>(self[, dt])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_timestep" title="pylimer_tools_cpp.DPDSimulator.config_timestep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_timestep</span></code></a>(self[, dt])</p></td>
 <td><p>Configure the integration time step <code class="docutils literal notranslate"><span class="pre">dt</span></code> (must be finite and positive).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.create_slip_springs" title="pylimer_tools_cpp.DPDSimulator.create_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">create_slip_springs</span></code></a>(self, num[, bond_type])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.create_slip_springs" title="pylimer_tools_cpp.DPDSimulator.create_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">create_slip_springs</span></code></a>(self, num[, bond_type])</p></td>
 <td><p>Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_backend" title="pylimer_tools_cpp.DPDSimulator.get_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_backend</span></code></a>(self)</p></td>
+<td><p>Get the configured compute backend.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_bond_lengths" title="pylimer_tools_cpp.DPDSimulator.get_bond_lengths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_bond_lengths</span></code></a>(self)</p></td>
 <td><p>Get the lengths of all bonds in the system.</p></td>
@@ -553,71 +560,83 @@ and <span class="bibtex-citation" id="id2">Schneider <em>et al.</em> [<a class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma" title="pylimer_tools_cpp.DPDSimulator.get_dpd_gamma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_dpd_gamma</span></code></a>(self)</p></td>
 <td><p>Get the configured DPD dissipative friction coefficient <cite>gamma</cite>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_atoms</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_effective_backend" title="pylimer_tools_cpp.DPDSimulator.get_effective_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_effective_backend</span></code></a>(self)</p></td>
+<td><p>Get the effective compute backend after resolving <code class="docutils literal notranslate"><span class="pre">DPDBackend.AUTO</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms" title="pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_metal_gpu_kernel_ms</span></code></a>(self)</p></td>
+<td><p>Get accumulated Metal GPU kernel execution time in milliseconds.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms" title="pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_metal_host_sync_ms</span></code></a>(self)</p></td>
+<td><p>Get accumulated Metal host synchronization time in milliseconds.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_atoms</span></code></a>(self)</p></td>
 <td><p>Get the total number of atoms in the system.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_bonds</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_bonds</span></code></a>(self)</p></td>
 <td><p>Get the number of regular bonds (excluding slip-springs).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_bonds_to_form</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_bonds_to_form</span></code></a>(self)</p></td>
 <td><p>Get the number of bonds that are configured to have to be formed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_atoms" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_extra_atoms</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_atoms" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_extra_atoms</span></code></a>(self)</p></td>
 <td><p>Get the number of extra atoms (always 0 for DPD simulations).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_bonds" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_bonds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_extra_bonds</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_bonds" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_extra_bonds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_extra_bonds</span></code></a>(self)</p></td>
 <td><p>Get the number of extra bonds (slip-springs).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_slip_springs" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_slip_springs</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_slip_springs" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_slip_springs</span></code></a>(self)</p></td>
 <td><p>Get the current number of slip-springs in the system.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_dpd" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_dpd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_steps_dpd</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_dpd" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_dpd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_steps_dpd</span></code></a>(self)</p></td>
 <td><p>Get the configured number of DPD steps per sequence.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_mc" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_mc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_steps_mc</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_mc" title="pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_mc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_nr_of_steps_mc</span></code></a>(self)</p></td>
 <td><p>Get the configured number of Monte Carlo steps per sequence.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_num_relocations" title="pylimer_tools_cpp.DPDSimulator.get_num_relocations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_num_relocations</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_num_relocations" title="pylimer_tools_cpp.DPDSimulator.get_num_relocations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_num_relocations</span></code></a>(self)</p></td>
 <td><p>Get the number of accepted slip-spring relocation moves in the most recent MC sequence.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_num_shifts" title="pylimer_tools_cpp.DPDSimulator.get_num_shifts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_num_shifts</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_num_shifts" title="pylimer_tools_cpp.DPDSimulator.get_num_shifts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_num_shifts</span></code></a>(self)</p></td>
 <td><p>Get the number of accepted slip-spring shift moves in the most recent MC sequence.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time" title="pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shift_one_at_a_time</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time" title="pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shift_one_at_a_time</span></code></a>(self)</p></td>
 <td><p>Get whether slip-springs are shifted one at a time.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty" title="pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shift_possibility_empty</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty" title="pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shift_possibility_empty</span></code></a>(self)</p></td>
 <td><p>Get whether shifting to empty positions is allowed.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_sigma" title="pylimer_tools_cpp.DPDSimulator.get_sigma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_sigma</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_sigma" title="pylimer_tools_cpp.DPDSimulator.get_sigma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_sigma</span></code></a>(self)</p></td>
 <td><p>Get the configured DPD random force noise amplitude <cite>sigma</cite>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type" title="pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_slip_spring_bond_type</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type" title="pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_slip_spring_bond_type</span></code></a>(self)</p></td>
 <td><p>Get the bond type identifier used for slip-springs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_spring_constant" title="pylimer_tools_cpp.DPDSimulator.get_spring_constant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_spring_constant</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_spring_constant" title="pylimer_tools_cpp.DPDSimulator.get_spring_constant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_spring_constant</span></code></a>(self)</p></td>
 <td><p>Get the current spring constant value.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_stress_tensor" title="pylimer_tools_cpp.DPDSimulator.get_stress_tensor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_stress_tensor</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_stress_tensor" title="pylimer_tools_cpp.DPDSimulator.get_stress_tensor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_stress_tensor</span></code></a>(self)</p></td>
 <td><p>Get the current stress tensor.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_target_kbt" title="pylimer_tools_cpp.DPDSimulator.get_target_kbt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_target_kbt</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_target_kbt" title="pylimer_tools_cpp.DPDSimulator.get_target_kbt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_target_kbt</span></code></a>(self)</p></td>
 <td><p>Get the target thermal energy <span class="math notranslate nohighlight">\(k_B T = \sigma^2 / (2 \gamma)\)</span> configured on the DPD thermostat.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_temperature" title="pylimer_tools_cpp.DPDSimulator.get_temperature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_temperature</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_temperature" title="pylimer_tools_cpp.DPDSimulator.get_temperature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_temperature</span></code></a>(self)</p></td>
 <td><p>Get the current system temperature.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_timestep" title="pylimer_tools_cpp.DPDSimulator.get_timestep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_timestep</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_timestep" title="pylimer_tools_cpp.DPDSimulator.get_timestep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_timestep</span></code></a>(self)</p></td>
 <td><p>Get the timestep used in the simulation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_universe" title="pylimer_tools_cpp.DPDSimulator.get_universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_universe</span></code></a>(self[, with_slipsprings])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_universe" title="pylimer_tools_cpp.DPDSimulator.get_universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_universe</span></code></a>(self[, with_slipsprings])</p></td>
 <td><p>Get a universe instance from the current coordinates (and connectivity).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_velocities" title="pylimer_tools_cpp.DPDSimulator.get_velocities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_velocities</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_velocities" title="pylimer_tools_cpp.DPDSimulator.get_velocities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_velocities</span></code></a>(self)</p></td>
 <td><p>Get the current particle velocities.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_volume" title="pylimer_tools_cpp.DPDSimulator.get_volume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_volume</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_volume" title="pylimer_tools_cpp.DPDSimulator.get_volume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_volume</span></code></a>(self)</p></td>
 <td><p>Get the current system volume.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.is_metal_available" title="pylimer_tools_cpp.DPDSimulator.is_metal_available"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_metal_available</span></code></a>()</p></td>
+<td><p>Check whether the Metal GPU DPD backend is available on this system.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.read_restart_file" title="pylimer_tools_cpp.DPDSimulator.read_restart_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_restart_file</span></code></a>(file)</p></td>
 <td><p>Read a restart file in order to continue a simulation.</p></td>
@@ -628,22 +647,25 @@ and <span class="bibtex-citation" id="id2">Schneider <em>et al.</em> [<a class="
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.relocate_slip_springs" title="pylimer_tools_cpp.DPDSimulator.relocate_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relocate_slip_springs</span></code></a>(self[, kbt])</p></td>
 <td><p>Perform one sweep of Monte Carlo slip-spring chain-end relocation moves.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.run_simulation" title="pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_simulation</span></code></a>(self, n_steps[, dt, with_MC])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings" title="pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset_metal_profile_timings</span></code></a>(self)</p></td>
+<td><p>Reset accumulated Metal GPU profiling timings.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.run_simulation" title="pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_simulation</span></code></a>(self, n_steps[, dt, with_MC])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.shift_slip_springs" title="pylimer_tools_cpp.DPDSimulator.shift_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_slip_springs</span></code></a>(self[, kbt])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.shift_slip_springs" title="pylimer_tools_cpp.DPDSimulator.shift_slip_springs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_slip_springs</span></code></a>(self[, kbt])</p></td>
 <td><p>Perform one sweep of Monte Carlo slip-spring shift moves along polymer chains.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms" title="pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">start_measuring_msd_for_atoms</span></code></a>(self, atom_ids)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms" title="pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">start_measuring_msd_for_atoms</span></code></a>(self, atom_ids)</p></td>
 <td><p>Set a new origin for measuing the mean square displacement for a specified set of atoms</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.validate_neighbour_list" title="pylimer_tools_cpp.DPDSimulator.validate_neighbour_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_neighbour_list</span></code></a>(self, cutoff)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.validate_neighbour_list" title="pylimer_tools_cpp.DPDSimulator.validate_neighbour_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_neighbour_list</span></code></a>(self, cutoff)</p></td>
 <td><p>Validate the neighbor list consistency for debugging purposes.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.validate_state" title="pylimer_tools_cpp.DPDSimulator.validate_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_state</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.validate_state" title="pylimer_tools_cpp.DPDSimulator.validate_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_state</span></code></a>(self)</p></td>
 <td><p>Validate the current simulation state for debugging purposes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.write_restart_file" title="pylimer_tools_cpp.DPDSimulator.write_restart_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_restart_file</span></code></a>(self, file)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.write_restart_file" title="pylimer_tools_cpp.DPDSimulator.write_restart_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_restart_file</span></code></a>(self, file)</p></td>
 <td><p>Explicitly force the writing of a restart file, now!</p></td>
 </tr>
 </tbody>
@@ -714,6 +736,17 @@ If you use this, you should cite <span class="bibtex-citation" id="id3">Ramírez
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.DPDSimulator.config_average_output.params.values"></span><strong>values</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_average_output.params.values">¶</a> – A list of OutputConfiguration structs specifying what to average</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.config_backend">
+<span class="sig-name descname"><span class="pre">config_backend</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">backend</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><span class="pre">pylimer_tools_cpp.DPDBackend</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.config_backend" title="Link to this definition">¶</a></dt>
+<dd><p>Configure the compute backend for DPD force evaluation and integration.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.DPDSimulator.config_backend.params.backend"></span><strong>backend</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_backend.params.backend">¶</a> – Compute backend (<code class="docutils literal notranslate"><span class="pre">DPDBackend.CPU</span></code>, <code class="docutils literal notranslate"><span class="pre">DPDBackend.METAL</span></code>, or <code class="docutils literal notranslate"><span class="pre">DPDBackend.AUTO</span></code>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -889,6 +922,17 @@ Use the same version of pylimer-tools if you want to be sure that things work.</
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_backend">
+<span class="sig-name descname"><span class="pre">get_backend</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><span class="pre">pylimer_tools_cpp.DPDBackend</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_backend" title="Link to this definition">¶</a></dt>
+<dd><p>Get the configured compute backend.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Configured <a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDBackend</span></code></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_bond_lengths">
 <span class="sig-name descname"><span class="pre">get_bond_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_bond_lengths" title="Link to this definition">¶</a></dt>
 <dd><p>Get the lengths of all bonds in the system.</p>
@@ -939,6 +983,29 @@ Use the same version of pylimer-tools if you want to be sure that things work.</
 <dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_dpd_gamma">
 <span class="sig-name descname"><span class="pre">get_dpd_gamma</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma" title="Link to this definition">¶</a></dt>
 <dd><p>Get the configured DPD dissipative friction coefficient <cite>gamma</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_effective_backend">
+<span class="sig-name descname"><span class="pre">get_effective_backend</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><span class="pre">pylimer_tools_cpp.DPDBackend</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_effective_backend" title="Link to this definition">¶</a></dt>
+<dd><p>Get the effective compute backend after resolving <code class="docutils literal notranslate"><span class="pre">DPDBackend.AUTO</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Resolved <a class="reference internal" href="pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDBackend</span></code></a> (<code class="docutils literal notranslate"><span class="pre">CPU</span></code> or <code class="docutils literal notranslate"><span class="pre">METAL</span></code>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms">
+<span class="sig-name descname"><span class="pre">get_metal_gpu_kernel_ms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms" title="Link to this definition">¶</a></dt>
+<dd><p>Get accumulated Metal GPU kernel execution time in milliseconds.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms">
+<span class="sig-name descname"><span class="pre">get_metal_host_sync_ms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms" title="Link to this definition">¶</a></dt>
+<dd><p>Get accumulated Metal host synchronization time in milliseconds.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1164,6 +1231,17 @@ Use the same version of pylimer-tools if you want to be sure that things work.</
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.is_metal_available">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_metal_available</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.is_metal_available" title="Link to this definition">¶</a></dt>
+<dd><p>Check whether the Metal GPU DPD backend is available on this system.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if Metal GPU acceleration is available</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.read_restart_file">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">read_restart_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.read_restart_file" title="Link to this definition">¶</a></dt>
 <dd><p>Read a restart file in order to continue a simulation.</p>
@@ -1193,6 +1271,12 @@ this method should be called to update the current stress tensor etc.</p>
 <dd class="field-even"><p>Number of accepted relocation moves</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings">
+<span class="sig-name descname"><span class="pre">reset_metal_profile_timings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="pre">pylimer_tools_cpp.DPDSimulator</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings" title="Link to this definition">¶</a></dt>
+<dd><p>Reset accumulated Metal GPU profiling timings.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1268,14 +1352,14 @@ Can end in .xml, .json or anything else (-&gt; binary)</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="pylimer_tools_cpp.CrosslinkerUniverse.html">
+          <a class="prev-page" href="pylimer_tools_cpp.DPDBackend.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">CrosslinkerUniverse</div>
+                <div class="title">DPDBackend</div>
                 
               </div>
             </a>
@@ -1318,6 +1402,7 @@ Can end in .xml, .json or anything else (-&gt; binary)</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_assume_box_large_enough"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_assume_box_large_enough()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_auto_correlator_output()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_average_output"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_average_output()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_backend"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_backend()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_bond_formation"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_bond_formation()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_box_deformation"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_box_deformation()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_gamma"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_gamma()</span></code></a></li>
@@ -1335,11 +1420,15 @@ Can end in .xml, .json or anything else (-&gt; binary)</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_time_step"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_time_step()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.config_timestep"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.config_timestep()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.create_slip_springs"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.create_slip_springs()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_backend"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_backend()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_bond_lengths"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_bond_lengths()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_coordinates"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_coordinates()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_current_time"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_current_time()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_current_timestep"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_current_timestep()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_dpd_gamma()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_effective_backend"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_effective_backend()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_metal_gpu_kernel_ms()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_metal_host_sync_ms()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_nr_of_atoms()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_nr_of_bonds()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_nr_of_bonds_to_form()</span></code></a></li>
@@ -1362,9 +1451,11 @@ Can end in .xml, .json or anything else (-&gt; binary)</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_universe"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_universe()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_velocities"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_velocities()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.get_volume"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.get_volume()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.is_metal_available"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.is_metal_available()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.read_restart_file"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.read_restart_file()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.refresh_current_state"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.refresh_current_state()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.relocate_slip_springs"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.relocate_slip_springs()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.reset_metal_profile_timings()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.run_simulation()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.shift_slip_springs"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.shift_slip_springs()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms"><code class="docutils literal notranslate"><span class="pre">DPDSimulator.start_measuring_msd_for_atoms()</span></code></a></li>

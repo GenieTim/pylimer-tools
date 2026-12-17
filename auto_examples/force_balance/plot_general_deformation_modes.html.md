@@ -387,6 +387,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.063 seconds)
+**Total running time of the script:** (0 minutes 0.628 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>

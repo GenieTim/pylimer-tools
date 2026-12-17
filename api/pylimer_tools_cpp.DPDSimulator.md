@@ -20,6 +20,7 @@ Get an instance of this class
 | [`config_assume_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.config_assume_box_large_enough)(self[, assume])    | Configure whether to assume minimum-image PBC is sufficient for all bonds.                                                |
 | [`config_auto_correlator_output`](#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output)(self, values)       | Set which values to compute multiple-tau autocorrelation for.                                                             |
 | [`config_average_output`](#pylimer_tools_cpp.DPDSimulator.config_average_output)(self, values)               | Set which values to compute averages for.                                                                                 |
+| [`config_backend`](#pylimer_tools_cpp.DPDSimulator.config_backend)(self, backend)                     | Configure the compute backend for DPD force evaluation and integration.                                                   |
 | [`config_bond_formation`](#pylimer_tools_cpp.DPDSimulator.config_bond_formation)(self, ...[, ...])           | Configure how to do bond formation during the run.                                                                        |
 | [`config_box_deformation`](#pylimer_tools_cpp.DPDSimulator.config_box_deformation)(self, target_box)          | Configure where to (incrementally) deform the box to during the next simulation run.                                      |
 | [`config_gamma`](#pylimer_tools_cpp.DPDSimulator.config_gamma)(self[, gamma])                       | Configure the DPD dissipative friction parameter gamma independently of sigma.                                            |
@@ -37,11 +38,15 @@ Get an instance of this class
 | [`config_time_step`](#pylimer_tools_cpp.DPDSimulator.config_time_step)(self[, dt])                      | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`config_timestep`](#pylimer_tools_cpp.DPDSimulator.config_timestep)(self[, dt])                       | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`create_slip_springs`](#pylimer_tools_cpp.DPDSimulator.create_slip_springs)(self, num[, bond_type])       | Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.            |
+| [`get_backend`](#pylimer_tools_cpp.DPDSimulator.get_backend)(self)                                 | Get the configured compute backend.                                                                                       |
 | [`get_bond_lengths`](#pylimer_tools_cpp.DPDSimulator.get_bond_lengths)(self)                            | Get the lengths of all bonds in the system.                                                                               |
 | [`get_coordinates`](#pylimer_tools_cpp.DPDSimulator.get_coordinates)(self)                             | Get the current particle coordinates.                                                                                     |
 | [`get_current_time`](#pylimer_tools_cpp.DPDSimulator.get_current_time)(self[, current_step])            | Get the current accumulated simulation time.                                                                              |
 | [`get_current_timestep`](#pylimer_tools_cpp.DPDSimulator.get_current_timestep)(self)                        | Get the current timestep number.                                                                                          |
 | [`get_dpd_gamma`](#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma)(self)                               | Get the configured DPD dissipative friction coefficient gamma.                                                            |
+| [`get_effective_backend`](#pylimer_tools_cpp.DPDSimulator.get_effective_backend)(self)                       | Get the effective compute backend after resolving `DPDBackend.AUTO`.                                                      |
+| [`get_metal_gpu_kernel_ms`](#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms)(self)                     | Get accumulated Metal GPU kernel execution time in milliseconds.                                                          |
+| [`get_metal_host_sync_ms`](#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms)(self)                      | Get accumulated Metal host synchronization time in milliseconds.                                                          |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms)(self)                             | Get the total number of atoms in the system.                                                                              |
 | [`get_nr_of_bonds`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds)(self)                             | Get the number of regular bonds (excluding slip-springs).                                                                 |
 | [`get_nr_of_bonds_to_form`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_bonds_to_form)(self)                     | Get the number of bonds that are configured to have to be formed.                                                         |
@@ -64,9 +69,11 @@ Get an instance of this class
 | [`get_universe`](#pylimer_tools_cpp.DPDSimulator.get_universe)(self[, with_slipsprings])            | Get a universe instance from the current coordinates (and connectivity).                                                  |
 | [`get_velocities`](#pylimer_tools_cpp.DPDSimulator.get_velocities)(self)                              | Get the current particle velocities.                                                                                      |
 | [`get_volume`](#pylimer_tools_cpp.DPDSimulator.get_volume)(self)                                  | Get the current system volume.                                                                                            |
+| [`is_metal_available`](#pylimer_tools_cpp.DPDSimulator.is_metal_available)()                              | Check whether the Metal GPU DPD backend is available on this system.                                                      |
 | [`read_restart_file`](#pylimer_tools_cpp.DPDSimulator.read_restart_file)(file)                           | Read a restart file in order to continue a simulation.                                                                    |
 | [`refresh_current_state`](#pylimer_tools_cpp.DPDSimulator.refresh_current_state)(self)                       | After re-configuring the force-field parameters, this method should be called to update the current stress tensor etc.    |
 | [`relocate_slip_springs`](#pylimer_tools_cpp.DPDSimulator.relocate_slip_springs)(self[, kbt])                | Perform one sweep of Monte Carlo slip-spring chain-end relocation moves.                                                  |
+| [`reset_metal_profile_timings`](#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings)(self)                 | Reset accumulated Metal GPU profiling timings.                                                                            |
 | [`run_simulation`](#pylimer_tools_cpp.DPDSimulator.run_simulation)(self, n_steps[, dt, with_MC])      |                                                                                                                           |
 | [`shift_slip_springs`](#pylimer_tools_cpp.DPDSimulator.shift_slip_springs)(self[, kbt])                   | Perform one sweep of Monte Carlo slip-spring shift moves along polymer chains.                                            |
 | [`start_measuring_msd_for_atoms`](#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms)(self, atom_ids)     | Set a new origin for measuing the mean square displacement for a specified set of atoms                                   |
@@ -124,6 +131,13 @@ Set which values to compute averages for.
 
 * **Parameters:**
   **values** – A list of OutputConfiguration structs specifying what to average
+
+#### config_backend(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), backend: [pylimer_tools_cpp.DPDBackend](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the compute backend for DPD force evaluation and integration.
+
+* **Parameters:**
+  **backend** – Compute backend (`DPDBackend.CPU`, `DPDBackend.METAL`, or `DPDBackend.AUTO`)
 
 #### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -238,6 +252,13 @@ Randomly add up to the specified number of slip-springs to eligible neighbours w
 * **Returns:**
   Number of slip-springs actually created
 
+#### get_backend(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.DPDBackend](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend)
+
+Get the configured compute backend.
+
+* **Returns:**
+  Configured [`DPDBackend`](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend)
+
 #### get_bond_lengths(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Get the lengths of all bonds in the system.
@@ -271,6 +292,21 @@ Get the current timestep number.
 #### get_dpd_gamma(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Get the configured DPD dissipative friction coefficient gamma.
+
+#### get_effective_backend(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.DPDBackend](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend)
+
+Get the effective compute backend after resolving `DPDBackend.AUTO`.
+
+* **Returns:**
+  Resolved [`DPDBackend`](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend) (`CPU` or `METAL`)
+
+#### get_metal_gpu_kernel_ms(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get accumulated Metal GPU kernel execution time in milliseconds.
+
+#### get_metal_host_sync_ms(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get accumulated Metal host synchronization time in milliseconds.
 
 #### get_nr_of_atoms(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
@@ -414,6 +450,13 @@ Get the current system volume.
 * **Returns:**
   Current simulation box volume
 
+#### *static* is_metal_available() → [bool](https://docs.python.org/3/builtins/functions.html#bool)
+
+Check whether the Metal GPU DPD backend is available on this system.
+
+* **Returns:**
+  `True` if Metal GPU acceleration is available
+
 #### *static* read_restart_file(file: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)
 
 Read a restart file in order to continue a simulation.
@@ -434,6 +477,10 @@ Perform one sweep of Monte Carlo slip-spring chain-end relocation moves.
   **kbt** – Thermal energy scale $k_B T$ for Metropolis acceptance (must be `>= 0`)
 * **Returns:**
   Number of accepted relocation moves
+
+#### reset_metal_profile_timings(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Reset accumulated Metal GPU profiling timings.
 
 #### run_simulation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), n_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, with_MC: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

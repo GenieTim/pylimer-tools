@@ -32,6 +32,7 @@
 - [ComputedIntValues](pylimer_tools_cpp.ComputedIntValues.html.md): Bases: IntEnum
 - [Correlator](pylimer_tools_cpp.Correlator.html.md): Bases: pybind11_object
 - [CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.html.md): Bases: pybind11_object
+- [DPDBackend](pylimer_tools_cpp.DPDBackend.html.md): Bases: Enum
 - [DPDSimulator](pylimer_tools_cpp.DPDSimulator.html.md): Bases: pybind11_object
 - [DataFileReader](pylimer_tools_cpp.DataFileReader.html.md): Bases: pybind11_object
 - [DataFileWriter](pylimer_tools_cpp.DataFileWriter.html.md): Bases: pybind11_object

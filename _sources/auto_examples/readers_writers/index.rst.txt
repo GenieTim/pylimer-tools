@@ -158,23 +158,6 @@ Examples in This Section
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. It has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">
-
-.. only:: html
-
-  .. image:: /auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png
-    :alt:
-
-  :doc:`/auto_examples/readers_writers/plot_dump_file_reader`
-
-.. raw:: html
-
-      <div class="sphx-glr-thumbnail-title">Dump File Reader</div>
-    </div>
-
-
-.. raw:: html
-
     <div class="sphx-glr-thumbcontainer" tooltip="Convert LAMMPS units to SI or other unit systems:">
 
 .. only:: html
@@ -187,6 +170,23 @@ Examples in This Section
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Unit Conversion</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="The DumpFileReader processes LAMMPS trajectory files. It has a practical interface to read frames from a trajectory file and access them as Universe objects in the UniverseSequence class.">
+
+.. only:: html
+
+  .. image:: /auto_examples/readers_writers/images/thumb/sphx_glr_plot_dump_file_reader_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/readers_writers/plot_dump_file_reader`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Dump File Reader</div>
     </div>
 
 
@@ -291,8 +291,8 @@ Examples in This Section
    /auto_examples/readers_writers/plot_correlated_averages_reader
    /auto_examples/readers_writers/plot_log_thermo_file_reader
    /auto_examples/readers_writers/plot_time_averaged_data_reader
-   /auto_examples/readers_writers/plot_dump_file_reader
    /auto_examples/readers_writers/plot_unit_conversion
+   /auto_examples/readers_writers/plot_dump_file_reader
    /auto_examples/readers_writers/plot_convert_trajectory_to_frame
    /auto_examples/readers_writers/plot_convert_for_bond_swapping
    /auto_examples/readers_writers/plot_memory_efficient_dump_file_reading

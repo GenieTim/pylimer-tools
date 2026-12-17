@@ -243,6 +243,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.705 seconds)
+**Total running time of the script:** (0 minutes 0.440 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>

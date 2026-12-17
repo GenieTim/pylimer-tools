@@ -1,0 +1,21 @@
+DPDBackend
+==========
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: DPDBackend
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~DPDBackend.AUTO
+      ~DPDBackend.CPU
+      ~DPDBackend.METAL
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: AUTO
+   .. autoattribute:: CPU
+   .. autoattribute:: METAL

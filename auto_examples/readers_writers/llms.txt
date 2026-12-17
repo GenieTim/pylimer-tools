@@ -13,14 +13,14 @@
 - [Correlated Averages Reader](plot_correlated_averages_reader.html.md): Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.
 - [Log &amp; Thermo File Reader](plot_log_thermo_file_reader.html.md): Read LAMMPS log files containing thermodynamic output from the thermo command.
 - [Time-Averaged Data Reader](plot_time_averaged_data_reader.html.md): Read output from LAMMPS fix ave/time commands.
-- [Dump File Reader](plot_dump_file_reader.html.md): The DumpFileReader processes LAMMPS trajectory files.
 - [Unit Conversion](plot_unit_conversion.html.md): Convert LAMMPS units to SI or other unit systems:
+- [Dump File Reader](plot_dump_file_reader.html.md): The DumpFileReader processes LAMMPS trajectory files.
 - [Extract Trajectory Frame](plot_convert_trajectory_to_frame.html.md): Take a later entry from a LAMMPS trajectory and save it as a data file.
 - [Convert for Bond Swapping](plot_convert_for_bond_swapping.html.md): LAMMPS bond swapping can significantly speed up equilibration for polymer networks.
 - [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
 - [Data File Reader](plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
 - [Data File Writer](plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
-- [Computation times](sg_execution_times.html.md): 00:02.372 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](sg_execution_times.html.md): 00:01.421 total execution time for 13 files from auto_examples/readers_writers:
 
 ## Optional
 
