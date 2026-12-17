@@ -170,6 +170,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.221 seconds)
+**Total running time of the script:** (0 minutes 0.365 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-relaxation-py"></a>

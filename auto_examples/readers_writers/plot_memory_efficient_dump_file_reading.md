@@ -7502,9 +7502,9 @@ Processing frame 74310 with 32 atoms
 Processing frame 74320 with 32 atoms
 
 --- Memory Usage Report ---
-Memory before processing: 447.85 MB
-Memory after processing:  447.89 MB
-Memory used by script:    0.04 MB
+Memory before processing: 448.11 MB
+Memory after processing:  448.11 MB
+Memory used by script:    0.00 MB
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 58-62 -->
@@ -7536,6 +7536,6 @@ print(f"Dump file size:           {dump_file_size / (1024 * 1024):.2f} MB")
 Dump file size:           83.32 MB
 ```
 
-**Total running time of the script:** (0 minutes 0.338 seconds)
+**Total running time of the script:** (0 minutes 0.649 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py"></a>

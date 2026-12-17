@@ -10,7 +10,7 @@
 - [Normal Mode Analysis (NMA)](plot_normal_mode_analysis.html.md): This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
 - [KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
 - [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig](plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
-- [Computation times](sg_execution_times.html.md): 00:31.698 total execution time for 3 files from auto_examples/normal_mode_analysis:
+- [Computation times](sg_execution_times.html.md): 00:37.417 total execution time for 3 files from auto_examples/normal_mode_analysis:
 
 ## Optional
 

@@ -155,6 +155,6 @@ Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
 manually, you can also use the stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.158 seconds)
+**Total running time of the script:** (0 minutes 0.263 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>

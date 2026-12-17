@@ -11,7 +11,7 @@
 - [DPD Simple Shear &amp; Triclinic Deformation Rheology](plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
 - [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 - [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
-- [Computation times](sg_execution_times.html.md): 00:05.258 total execution time for 4 files from auto_examples/dpd_simulations:
+- [Computation times](sg_execution_times.html.md): 00:07.755 total execution time for 4 files from auto_examples/dpd_simulations:
 
 ## Optional
 

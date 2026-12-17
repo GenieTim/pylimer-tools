@@ -93,11 +93,11 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting network generation at 2026-12-17 14:31:35.200282
+Starting network generation at 2026-12-17 20:04:18.428284
 Adding crosslinkers...
 Adding solvent chains...
 Adding and linking polymer strands...
-Network generation completed at 2026-12-17 14:31:35.201291
+Network generation completed at 2026-12-17 20:04:18.429751
 Saved multi-component network to temporary file: multi_component_polymer_network.data
 ```
 
@@ -151,6 +151,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.076 seconds)
+**Total running time of the script:** (0 minutes 0.125 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-multi-component-system-py"></a>

@@ -168,17 +168,17 @@
 - [STOP](api/pylimer_tools_cpp.STOP.html.md): Stop the linking process
 - [TRACK_BACKWARD](api/pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
 - [TRACK_FORWARD](api/pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:05.258 total execution time for 4 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:07.755 total execution time for 4 files from auto_examples/dpd_simulations:
 - [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:10.092 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:16.879 total execution time for 14 files from auto_examples/force_balance:
 - [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:02.804 total execution time for 9 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:31.698 total execution time for 3 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.421 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.211 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.509 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:37.417 total execution time for 3 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:02.321 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:04.996 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.441 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:02.232 total execution time for 1 file from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:05.586 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:03.298 total execution time for 1 file from auto_examples/trajectory_analysis:
 
 ## Optional
 

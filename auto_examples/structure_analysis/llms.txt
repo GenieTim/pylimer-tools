@@ -15,7 +15,7 @@
 - [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
 - [Topological Resistance Distance &amp; Commute Time Analysis](plot_resistance_distance_analysis.html.md): This example demonstrates how to use
 - [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
-- [Computation times](sg_execution_times.html.md): 00:03.441 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](sg_execution_times.html.md): 00:05.586 total execution time for 8 files from auto_examples/structure_analysis:
 
 ## Optional
 
