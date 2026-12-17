@@ -153,7 +153,7 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=15.088, NMA modes=1125, static MEHP plateau=0.5196
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=14.838, NMA modes=1125, static MEHP plateau=0.4682
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 147-152 -->
@@ -604,6 +604,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.930 seconds)
+**Total running time of the script:** (0 minutes 1.250 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>

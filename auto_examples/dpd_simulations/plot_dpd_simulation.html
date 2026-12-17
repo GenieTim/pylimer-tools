@@ -22,7 +22,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="plot_dpd_simulation.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="DPD Simple Shear &amp; Triclinic Deformation Rheology" href="plot_dpd_shear_deformation.html"><link rel="prev" title="Dissipative Particle Dynamics (DPD) Simulations" href="index.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="DPD Fundamentals: Reproducing Groot &amp; Warren (1997)" href="plot_dpd_groot_warren_validation.html"><link rel="prev" title="Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)" href="plot_dpd_nikunen_bond_rest_length.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>DPD Simulations - pylimer-tools</title>
@@ -227,10 +227,13 @@
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">Dissipative Particle Dynamics (DPD) Simulations</a><input aria-label="Toggle navigation of Dissipative Particle Dynamics (DPD) Simulations" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="plot_dpd_nikunen_bond_rest_length.html">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">DPD Simulations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_dpd_groot_warren_validation.html">DPD Fundamentals: Reproducing Groot &amp; Warren (1997)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_dpd_shear_deformation.html">DPD Simple Shear &amp; Triclinic Deformation Rheology</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_dpd_slipspring_rheology.html">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_dpd_dynamic_curing_vs_mc.html">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</a></li>
@@ -390,6 +393,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSolver.html">NormalModeSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -400,6 +404,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html">SlipLinkRelaxationMethod</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
@@ -618,7 +623,7 @@ if you use more than one processor.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>DPD simulation completed.
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 3.847 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 2.855 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/7ea8883241a6011e02c758aef99af3f6/plot_dpd_simulation.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_dpd_simulation.ipynb</span></code></a></p>
@@ -638,23 +643,23 @@ if you use more than one processor.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="plot_dpd_shear_deformation.html">
+          <a class="next-page" href="plot_dpd_groot_warren_validation.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">DPD Simple Shear &amp; Triclinic Deformation Rheology</div>
+                <div class="title">DPD Fundamentals: Reproducing Groot &amp; Warren (1997)</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="index.html">
+          <a class="prev-page" href="plot_dpd_nikunen_bond_rest_length.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Dissipative Particle Dynamics (DPD) Simulations</div>
+                <div class="title">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</div>
                 
               </div>
             </a>

@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:03.298** total execution time for 1 file **from auto_examples/trajectory_analysis**:
+**00:02.213** total execution time for 1 file **from auto_examples/trajectory_analysis**:
 
 .. container::
 
@@ -33,5 +33,5 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_trajectory_analysis.py` (``plot_trajectory_analysis.py``)
-     - 00:03.298
+     - 00:02.213
      - 0.0

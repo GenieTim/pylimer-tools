@@ -56,8 +56,11 @@ Dissipative Particle Dynamics (DPD) Simulations
 ``pylimer-tools`` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
 dynamic crosslinking, and finite-strain box deformations.
-The implementation is based on :cite:t:`langeloth_recovering_2013`,
-:cite:t:`schneider_simulation_2021`, and :cite:t:`schneider_entanglements_2023`.
+The implementation is based on :cite:t:`groot_dissipative_1997`,
+:cite:t:`langeloth_recovering_2013`, :cite:t:`schneider_simulation_2021`, and
+:cite:t:`schneider_entanglements_2023`. :ref:`dpd_reference_procedures` lists how to
+configure the simulator for the procedures of these and other reference papers
+(:cite:t:`nikunen_reptational_2007`, :cite:t:`masubuchi_multichain_2016`).
 
 Refer to the full documentation of the DPD simulator in the
 :class:`~pylimer_tools_cpp.DPDSimulator` class for more details.
@@ -65,6 +68,16 @@ Refer to the full documentation of the DPD simulator in the
 Available Examples
 ~~~~~~~~~~~~~~~~~~
 
+- :doc:`/auto_examples/dpd_simulations/plot_dpd_groot_warren_validation` —
+  Temperature control against the time step, the equation of state, and a
+  demixing A/B fluid with per-type repulsions
+  (:meth:`~pylimer_tools_cpp.DPDSimulator.config_pair_a`), as in
+  :cite:t:`groot_dissipative_1997`.
+- :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` —
+  Stiff bonds with a rest length
+  (:meth:`~pylimer_tools_cpp.DPDSimulator.config_bond_rest_length`) that make
+  chains uncrossable, reproducing the bond-length statistics of
+  :cite:t:`nikunen_reptational_2007`.
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_simulation` — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
   thermodynamic/stress outputs and plotting diagonal stress components,
@@ -100,6 +113,23 @@ Available Examples
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other.">
+
+.. only:: html
+
+  .. image:: /auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_nikunen_bond_rest_length_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools.">
 
 .. only:: html
@@ -112,6 +142,23 @@ Available Examples
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example checks the core DPD force field and integrator of DPDSimulator against three results of groot_dissipative_1997:">
+
+.. only:: html
+
+  .. image:: /auto_examples/dpd_simulations/images/thumb/sphx_glr_plot_dpd_groot_warren_validation_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/dpd_simulations/plot_dpd_groot_warren_validation`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">DPD Fundamentals: Reproducing Groot & Warren (1997)</div>
     </div>
 
 

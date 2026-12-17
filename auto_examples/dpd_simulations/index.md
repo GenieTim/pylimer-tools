@@ -5,14 +5,27 @@
 `pylimer-tools` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
 dynamic crosslinking, and finite-strain box deformations.
-The implementation is based on Langeloth *et al.* [[LMBohmMullerPlathe13](../../acknowledgements.md#id11)],
-Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../../acknowledgements.md#id10)], and Schneider and De Pablo [[SDP23](../../acknowledgements.md#id9)].
+The implementation is based on Groot and Warren [[GW97](../../acknowledgements.md#id26)],
+Langeloth *et al.* [[LMBohmMullerPlathe13](../../acknowledgements.md#id11)], Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../../acknowledgements.md#id10)], and
+Schneider and De Pablo [[SDP23](../../acknowledgements.md#id9)]. [Reproducing Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures) lists how to
+configure the simulator for the procedures of these and other reference papers
+(Nikunen *et al.* [[NVK07](../../acknowledgements.md#id27)], Masubuchi *et al.* [[MLBohm+16](../../acknowledgements.md#id28)]).
 
 Refer to the full documentation of the DPD simulator in the
 [`DPDSimulator`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) class for more details.
 
 ## Available Examples
 
+- [DPD Fundamentals: Reproducing Groot & Warren (1997)](plot_dpd_groot_warren_validation.md) —
+  Temperature control against the time step, the equation of state, and a
+  demixing A/B fluid with per-type repulsions
+  ([`config_pair_a()`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_pair_a)), as in
+  Groot and Warren [[GW97](../../acknowledgements.md#id26)].
+- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](plot_dpd_nikunen_bond_rest_length.md) —
+  Stiff bonds with a rest length
+  ([`config_bond_rest_length()`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)) that make
+  chains uncrossable, reproducing the bond-length statistics of
+  Nikunen *et al.* [[NVK07](../../acknowledgements.md#id27)].
 - [DPD Simulations](plot_dpd_simulation.md) — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
   thermodynamic/stress outputs and plotting diagonal stress components,

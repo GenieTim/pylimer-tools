@@ -11,10 +11,13 @@
 - [Getting Started Guide](usage.html.md): This guide will help you get started with pylimer-tools, covering basic usage patterns and common wo...
 - [Nomenclature](nomenclature.html.md): This section defines key terms used throughout pylimer-tools documentation and the library itself.
 - [Assumptions](assumptions.html.md): Quite a few assumptions were made in the making of this library,
+- [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md): DPDSimulator implements dissipative particle dynamics
 - [Command Line Interface](cli.html.md): Apart from the Python API, pylimer-tools provides a command line interface (CLI) for various functio...
 - [Examples](auto_examples/index.html.md): The following gallery contains example scripts demonstrating the usage of various features in pylime...
 - [Dissipative Particle Dynamics (DPD) Simulations](auto_examples/dpd_simulations/index.html.md): pylimer-tools provides a framework for simulating coarse-grained polymer melts
+- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md): Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
 - [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md): This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-too...
+- [DPD Fundamentals: Reproducing Groot &amp; Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md): This example checks the core DPD force field and integrator of
 - [DPD Simple Shear &amp; Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
 - [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 - [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
@@ -149,6 +152,7 @@
 - [NormalModeSolver](api/pylimer_tools_cpp.NormalModeSolver.html.md): Bases: Enum
 - [NormalModeSpectrum](api/pylimer_tools_cpp.NormalModeSpectrum.html.md): Bases: pybind11_object
 - [OutputConfiguration](api/pylimer_tools_cpp.OutputConfiguration.html.md): Bases: pybind11_object
+- [PairVirialContribution](api/pylimer_tools_cpp.PairVirialContribution.html.md): Bases: Enum
 - [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: pybind11_object
 - [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
@@ -159,6 +163,7 @@
 - [SlipLinkRelaxationMethod](api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html.md): Bases: Enum
 - [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
+- [SlipSpringCollapseHandling](api/pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
 - [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: IntEnum
 - [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
 - [StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
@@ -168,17 +173,17 @@
 - [STOP](api/pylimer_tools_cpp.STOP.html.md): Stop the linking process
 - [TRACK_BACKWARD](api/pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
 - [TRACK_FORWARD](api/pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:07.755 total execution time for 4 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:17.633 total execution time for 6 files from auto_examples/dpd_simulations:
 - [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:16.879 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:10.011 total execution time for 14 files from auto_examples/force_balance:
 - [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.509 total execution time for 9 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:37.417 total execution time for 3 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:02.321 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:04.996 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:02.787 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:28.657 total execution time for 3 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.382 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.181 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:05.586 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:03.298 total execution time for 1 file from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.396 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:02.213 total execution time for 1 file from auto_examples/trajectory_analysis:
 
 ## Optional
 

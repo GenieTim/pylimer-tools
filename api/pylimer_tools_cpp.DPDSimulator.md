@@ -4,9 +4,12 @@
 
 Bases: `pybind11_object`
 
-A quick-and-dirty implementation of the dissipative particle dynamics (DPD) simulation
-with slip-springs as presented by Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.md#id11)]
+Dissipative particle dynamics (DPD, Groot and Warren [[GW97](../acknowledgements.md#id26)]) with optional
+slip-springs as presented by Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.md#id11)]
 and Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.md#id10)].
+
+See [Reproducing Published DPD Procedures](../dpd_reference_procedures.md#dpd-reference-procedures) for how to configure it for the procedures
+of these and other reference papers.
 
 Get an instance of this class
 
@@ -15,6 +18,7 @@ Get an instance of this class
 | [`assume_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.assume_box_large_enough)(self[, assume])           | Configure whether to assume minimum-image PBC is sufficient for all bonds.                                                |
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | [`assumes_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.assumes_box_large_enough)(self)                    | Return `True` if minimum-image PBC is assumed sufficient for bonds, `False` if per-bond periodic box offsets are tracked. |
+| [`clear_pair_a`](#pylimer_tools_cpp.DPDSimulator.clear_pair_a)(self)                                | Remove all per-type repulsion overrides, so that A applies to all pairs again.                                            |
 | [`config_a`](#pylimer_tools_cpp.DPDSimulator.config_a)(self[, A])                               | Configure the force-field (pair-style) parameter A.                                                                       |
 | [`config_allow_relocation_in_network`](#pylimer_tools_cpp.DPDSimulator.config_allow_relocation_in_network)(self[, ...])   | Configure whether a relocation step may happen when a slip-spring has ended at a crosslink.                               |
 | [`config_assume_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.config_assume_box_large_enough)(self[, assume])    | Configure whether to assume minimum-image PBC is sufficient for all bonds.                                                |
@@ -22,15 +26,19 @@ Get an instance of this class
 | [`config_average_output`](#pylimer_tools_cpp.DPDSimulator.config_average_output)(self, values)               | Set which values to compute averages for.                                                                                 |
 | [`config_backend`](#pylimer_tools_cpp.DPDSimulator.config_backend)(self, backend)                     | Configure the compute backend for DPD force evaluation and integration.                                                   |
 | [`config_bond_formation`](#pylimer_tools_cpp.DPDSimulator.config_bond_formation)(self, ...[, ...])           | Configure how to do bond formation during the run.                                                                        |
+| [`config_bond_rest_length`](#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)(self[, rest_length])      | Configure the rest length $r_0$ of the covalent bond springs, $U = \frac{k}{2} (|\mathbf{r}| - r_0)^2$.                   |
 | [`config_box_deformation`](#pylimer_tools_cpp.DPDSimulator.config_box_deformation)(self, target_box)          | Configure where to (incrementally) deform the box to during the next simulation run.                                      |
 | [`config_gamma`](#pylimer_tools_cpp.DPDSimulator.config_gamma)(self[, gamma])                       | Configure the DPD dissipative friction parameter gamma independently of sigma.                                            |
 | [`config_lambda`](#pylimer_tools_cpp.DPDSimulator.config_lambda)(self[, l])                          | Configure the modified velocity verlet integration parameter lambda.                                                      |
 | [`config_num_steps_dpd`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd)(self[, num_steps])           | Configure the number of steps to do in one DPD sequence.                                                                  |
 | [`config_num_steps_mc`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc)(self[, num_steps])            | Configure the number of steps to do in one MC sequence.                                                                   |
+| [`config_pair_a`](#pylimer_tools_cpp.DPDSimulator.config_pair_a)(self, type_i, type_j, a_ij)         | Configure the repulsion $a_{ij}$ between two atom types.                                                                  |
+| [`config_pair_virial_contribution`](#pylimer_tools_cpp.DPDSimulator.config_pair_virial_contribution)(self, ...)        | Configure which pair forces enter the virial stress tensor and pressure.                                                  |
 | [`config_restart_output`](#pylimer_tools_cpp.DPDSimulator.config_restart_output)(self, file[, output_every]) | Set when to output a restart file.                                                                                        |
 | [`config_shift_one_at_a_time`](#pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time)(self[, ...])           | Configure whether to shift atoms one at a time.                                                                           |
 | [`config_shift_possibility_empty`](#pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty)(self[, ...])       | Configure the possibility of shifting to empty positions.                                                                 |
 | [`config_sigma`](#pylimer_tools_cpp.DPDSimulator.config_sigma)(self[, sigma])                       | Configure the force-field (pair-style) parameter sigma (and set gamma = 0.5 sigma^2).                                     |
+| [`config_slip_spring_collapse_handling`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling)(self, ...)   | Configure how a shift move that would place both ends of a slip-spring on the same bead is treated.                       |
 | [`config_slipspring_high_cutoff`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff)(self[, cutoff])     | Configure the higher cut-off of how far a pair may be distanced for a slip-spring to be created.                          |
 | [`config_slipspring_low_cutoff`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff)(self[, cutoff])      | Configure the lower cut-off of how far a pair may be distanced for a slip-spring to be created.                           |
 | [`config_spring_constant`](#pylimer_tools_cpp.DPDSimulator.config_spring_constant)(self[, k])                 | Configure the force-field (bond-style) parameter k, the spring constant.                                                  |
@@ -38,8 +46,10 @@ Get an instance of this class
 | [`config_time_step`](#pylimer_tools_cpp.DPDSimulator.config_time_step)(self[, dt])                      | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`config_timestep`](#pylimer_tools_cpp.DPDSimulator.config_timestep)(self[, dt])                       | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`create_slip_springs`](#pylimer_tools_cpp.DPDSimulator.create_slip_springs)(self, num[, bond_type])       | Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.            |
+| [`get_a`](#pylimer_tools_cpp.DPDSimulator.get_a)(self)                                       | Get the repulsion parameter A used for atom-type pairs without an override.                                               |
 | [`get_backend`](#pylimer_tools_cpp.DPDSimulator.get_backend)(self)                                 | Get the configured compute backend.                                                                                       |
 | [`get_bond_lengths`](#pylimer_tools_cpp.DPDSimulator.get_bond_lengths)(self)                            | Get the lengths of all bonds in the system.                                                                               |
+| [`get_bond_rest_length`](#pylimer_tools_cpp.DPDSimulator.get_bond_rest_length)(self)                        | Get the rest length of the covalent bond springs.                                                                         |
 | [`get_coordinates`](#pylimer_tools_cpp.DPDSimulator.get_coordinates)(self)                             | Get the current particle coordinates.                                                                                     |
 | [`get_current_time`](#pylimer_tools_cpp.DPDSimulator.get_current_time)(self[, current_step])            | Get the current accumulated simulation time.                                                                              |
 | [`get_current_timestep`](#pylimer_tools_cpp.DPDSimulator.get_current_timestep)(self)                        | Get the current timestep number.                                                                                          |
@@ -57,10 +67,13 @@ Get an instance of this class
 | [`get_nr_of_steps_mc`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_steps_mc)(self)                          | Get the configured number of Monte Carlo steps per sequence.                                                              |
 | [`get_num_relocations`](#pylimer_tools_cpp.DPDSimulator.get_num_relocations)(self)                         | Get the number of accepted slip-spring relocation moves in the most recent MC sequence.                                   |
 | [`get_num_shifts`](#pylimer_tools_cpp.DPDSimulator.get_num_shifts)(self)                              | Get the number of accepted slip-spring shift moves in the most recent MC sequence.                                        |
+| [`get_pair_a`](#pylimer_tools_cpp.DPDSimulator.get_pair_a)(self, type_i, type_j)                  | Get the repulsion $a_{ij}$ between two atom types.                                                                        |
+| [`get_pair_virial_contribution`](#pylimer_tools_cpp.DPDSimulator.get_pair_virial_contribution)(self)                | Get which pair forces enter the virial stress tensor and pressure.                                                        |
 | [`get_shift_one_at_a_time`](#pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time)(self)                     | Get whether slip-springs are shifted one at a time.                                                                       |
 | [`get_shift_possibility_empty`](#pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty)(self)                 | Get whether shifting to empty positions is allowed.                                                                       |
 | [`get_sigma`](#pylimer_tools_cpp.DPDSimulator.get_sigma)(self)                                   | Get the configured DPD random force noise amplitude sigma.                                                                |
 | [`get_slip_spring_bond_type`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type)(self)                   | Get the bond type identifier used for slip-springs.                                                                       |
+| [`get_slip_spring_collapse_handling`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_collapse_handling)(self)           | Get how collapsing slip-spring shift moves are treated.                                                                   |
 | [`get_spring_constant`](#pylimer_tools_cpp.DPDSimulator.get_spring_constant)(self)                         | Get the current spring constant value.                                                                                    |
 | [`get_stress_tensor`](#pylimer_tools_cpp.DPDSimulator.get_stress_tensor)(self)                           | Get the current stress tensor.                                                                                            |
 | [`get_target_kbt`](#pylimer_tools_cpp.DPDSimulator.get_target_kbt)(self)                              | Get the target thermal energy $k_B T = \sigma^2 / (2 \gamma)$ configured on the DPD thermostat.                           |
@@ -94,9 +107,16 @@ Set to `True` to apply minimum-image PBC on every bond evaluation.
 
 Return `True` if minimum-image PBC is assumed sufficient for bonds, `False` if per-bond periodic box offsets are tracked.
 
+#### clear_pair_a(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Remove all per-type repulsion overrides, so that A applies to all pairs again.
+
 #### config_a(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), A: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 25.0) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure the force-field (pair-style) parameter A.
+
+This is the repulsion between all atom-type pairs without an override
+from [`config_pair_a()`](#pylimer_tools_cpp.DPDSimulator.config_pair_a).
 
 #### config_allow_relocation_in_network(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), allow_relocation_in_network: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -139,7 +159,7 @@ Configure the compute backend for DPD force evaluation and integration.
 * **Parameters:**
   **backend** – Compute backend (`DPDBackend.CPU`, `DPDBackend.METAL`, or `DPDBackend.AUTO`)
 
-#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1, allow_intramolecular: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure how to do bond formation during the run.
 
@@ -150,6 +170,22 @@ Configure how to do bond formation during the run.
   * **attempt_bond_formation_every** – attempt to form bonds every this many steps during the simulation run
   * **atom_type_form_from** – The atom type to start forming bonds from.
   * **atom_type_form_to** – The atom type to start forming bonds to.
+  * **allow_intramolecular** – Whether bonds may form between two atoms that
+    belonged to the same molecule (connected component of the bonds) when
+    the simulator was constructed. Set to `False` to only link different
+    chains, as in Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.md#id10)].
+
+#### config_bond_rest_length(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), rest_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.0) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the rest length $r_0$ of the covalent bond springs,
+$U = \frac{k}{2} (|\mathbf{r}| - r_0)^2$.
+
+A finite rest length together with stiff bonds and a strong repulsion
+prevents chain crossing (Nikunen *et al.* [[NVK07](../acknowledgements.md#id27)]).
+Slip-springs always keep a zero rest length.
+
+* **Parameters:**
+  **rest_length** – Rest length (`0` by default)
 
 #### config_box_deformation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), target_box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -167,6 +203,10 @@ Configure the modified velocity verlet integration parameter lambda.
 
 Configure the number of steps to do in one DPD sequence.
 
+With `with_MC=True`, an MC sequence runs whenever the global step
+([`get_current_timestep()`](#pylimer_tools_cpp.DPDSimulator.get_current_timestep)) is a multiple of this number, so that
+splitting a run into several [`run_simulation()`](#pylimer_tools_cpp.DPDSimulator.run_simulation) calls keeps the ratio.
+
 * **Parameters:**
   **num_steps** – Number of DPD steps per sequence
 
@@ -176,6 +216,29 @@ Configure the number of steps to do in one MC sequence.
 
 * **Parameters:**
   **num_steps** – Number of Monte Carlo steps per sequence
+
+#### config_pair_a(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), type_i: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), type_j: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), a_ij: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the repulsion $a_{ij}$ between two atom types.
+
+The value is symmetric in the two types and overrides A for this pair,
+e.g. to map a Flory–Huggins parameter via
+$a_{ij} \approx a_{ii} + 3.27 \chi_{ij}$ at $\rho = 3$
+(Groot and Warren [[GW97](../acknowledgements.md#id26)]).
+
+* **Parameters:**
+  * **type_i** – First atom type
+  * **type_j** – Second atom type
+  * **a_ij** – Repulsion strength between the two types
+
+#### config_pair_virial_contribution(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), contribution: [pylimer_tools_cpp.PairVirialContribution](pylimer_tools_cpp.PairVirialContribution.md#pylimer_tools_cpp.PairVirialContribution) = <PairVirialContribution.ALL_PAIR_FORCES: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure which pair forces enter the virial stress tensor and pressure.
+
+* **Parameters:**
+  **contribution** – [`PairVirialContribution.ALL_PAIR_FORCES`](pylimer_tools_cpp.PairVirialContribution.md#pylimer_tools_cpp.PairVirialContribution.ALL_PAIR_FORCES) (default) or
+  [`PairVirialContribution.CONSERVATIVE_ONLY`](pylimer_tools_cpp.PairVirialContribution.md#pylimer_tools_cpp.PairVirialContribution.CONSERVATIVE_ONLY), as used for the
+  equation of state by Groot and Warren [[GW97](../acknowledgements.md#id26)]
 
 #### config_restart_output(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), file: [str](https://docs.python.org/3/builtins/stdtypes.html#str), output_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -208,6 +271,16 @@ This setting affects Monte Carlo moves in the simulation.
 #### config_sigma(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), sigma: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 3.0) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure the force-field (pair-style) parameter sigma (and set gamma = 0.5 sigma^2).
+
+#### config_slip_spring_collapse_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), handling: [pylimer_tools_cpp.SlipSpringCollapseHandling](pylimer_tools_cpp.SlipSpringCollapseHandling.md#pylimer_tools_cpp.SlipSpringCollapseHandling) = <SlipSpringCollapseHandling.RELOCATE_RANDOMLY: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure how a shift move that would place both ends of a slip-spring
+on the same bead is treated.
+
+* **Parameters:**
+  **handling** – [`SlipSpringCollapseHandling.RELOCATE_RANDOMLY`](pylimer_tools_cpp.SlipSpringCollapseHandling.md#pylimer_tools_cpp.SlipSpringCollapseHandling.RELOCATE_RANDOMLY) (default,
+  Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.md#id11)]) or [`SlipSpringCollapseHandling.REJECT`](pylimer_tools_cpp.SlipSpringCollapseHandling.md#pylimer_tools_cpp.SlipSpringCollapseHandling.REJECT)
+  (Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.md#id10)])
 
 #### config_slipspring_high_cutoff(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), cutoff: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2.0) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -252,6 +325,10 @@ Randomly add up to the specified number of slip-springs to eligible neighbours w
 * **Returns:**
   Number of slip-springs actually created
 
+#### get_a(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the repulsion parameter A used for atom-type pairs without an override.
+
 #### get_backend(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.DPDBackend](pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend)
 
 Get the configured compute backend.
@@ -265,6 +342,10 @@ Get the lengths of all bonds in the system.
 
 * **Returns:**
   Vector containing the length of each bond
+
+#### get_bond_rest_length(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the rest length of the covalent bond springs.
 
 #### get_coordinates(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
@@ -369,6 +450,14 @@ Get the number of accepted slip-spring relocation moves in the most recent MC se
 
 Get the number of accepted slip-spring shift moves in the most recent MC sequence.
 
+#### get_pair_a(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), type_i: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), type_j: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the repulsion $a_{ij}$ between two atom types.
+
+#### get_pair_virial_contribution(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.PairVirialContribution](pylimer_tools_cpp.PairVirialContribution.md#pylimer_tools_cpp.PairVirialContribution)
+
+Get which pair forces enter the virial stress tensor and pressure.
+
 #### get_shift_one_at_a_time(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
 Get whether slip-springs are shifted one at a time.
@@ -393,6 +482,10 @@ Get the bond type identifier used for slip-springs.
 
 * **Returns:**
   Bond type for slip-springs
+
+#### get_slip_spring_collapse_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringCollapseHandling](pylimer_tools_cpp.SlipSpringCollapseHandling.md#pylimer_tools_cpp.SlipSpringCollapseHandling)
+
+Get how collapsing slip-spring shift moves are treated.
 
 #### get_spring_constant(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 

@@ -1,0 +1,19 @@
+SlipSpringCollapseHandling
+==========================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipSpringCollapseHandling
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipSpringCollapseHandling.REJECT
+      ~SlipSpringCollapseHandling.RELOCATE_RANDOMLY
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: REJECT
+   .. autoattribute:: RELOCATE_RANDOMLY

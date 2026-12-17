@@ -251,10 +251,10 @@ For a full multi-seed study on large networks, see
 
  .. code-block:: none
 
-    No cutoff (loops=1.0) : time =  30.70 ms | primary loops =  3.80% | secondary loops =  4.40%
-    z=3.0 (loops=1.0)     : time =   2.40 ms | primary loops =  3.53% | secondary loops =  3.60%
-    z=3.0 (loops=0.2)     : time =   2.51 ms | primary loops =  0.53% | secondary loops =  1.00%
-    z=3.0 (loops=0.0)     : time =   2.51 ms | primary loops =  0.00% | secondary loops =  0.00%
+    No cutoff (loops=1.0) : time =  23.24 ms | primary loops =  3.80% | secondary loops =  4.40%
+    z=3.0 (loops=1.0)     : time =   1.64 ms | primary loops =  3.53% | secondary loops =  3.60%
+    z=3.0 (loops=0.2)     : time =   1.79 ms | primary loops =  0.53% | secondary loops =  1.00%
+    z=3.0 (loops=0.0)     : time =   1.77 ms | primary loops =  0.00% | secondary loops =  0.00%
 
 
 
@@ -262,7 +262,7 @@ For a full multi-seed study on large networks, see
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.560 seconds)
+   **Total running time of the script:** (0 minutes 0.339 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_monte_carlo_configuration.py:

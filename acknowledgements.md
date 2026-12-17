@@ -45,6 +45,12 @@ Tim Bernhard, Fabian Schwarz, and Andrei A. Gusev. Pylimer-tools: A Python Pack
 ```
 
 ```rst
+GW97
+
+Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.
+```
+
+```rst
 Gus19
 
 Andrei A. Gusev. Numerical Estimates of the Topological Effects in the Elasticity of Gaussian Polymer Networks and Their Exact Theoretical Description. Macromolecules, 52(9):3244–3251, May 2019. doi:10.1021/acs.macromol.9b00262.
@@ -87,6 +93,12 @@ Christopher W. Macosko and Douglas R. Miller. A New Derivation of Average Mole
 ```
 
 ```rst
+MLBohm+16
+
+Yuichi Masubuchi, Michael Langeloth, Michael C. Böhm, Tadashi Inoue, and Florian Müller-Plathe. A multichain slip-spring dissipative particle dynamics simulation method for entangled polymer solutions. Macromolecules, 49(23):9186–9191, 2016. doi:10.1021/acs.macromol.6b01971.
+```
+
+```rst
 MM76b
 
 Douglas R. Miller and Christopher W. Macosko. A New Derivation of Post Gel Properties of Network Polymers. Macromolecules, 9(2):206–211, March 1976. doi:10.1021/ma60050a004.
@@ -102,6 +114,12 @@ Douglas R. Miller and Christopher W. Macosko. Average Property Relations for N
 MVM79
 
 Douglas R. Miller, Enrique M. Valles, and Christopher W. Macosko. Calculation of molecular parameters for stepwise polyfunctional polymerization. Polymer Engineering & Science, 19(4):272–283, 1979. doi:10.1002/pen.760190409.
+```
+
+```rst
+NVK07
+
+Petri Nikunen, Ilpo Vattulainen, and Mikko Karttunen. Reptational dynamics in dissipative particle dynamics simulations of polymer melts. Physical Review E, 75(3):036713, 2007. doi:10.1103/PhysRevE.75.036713.
 ```
 
 ```rst

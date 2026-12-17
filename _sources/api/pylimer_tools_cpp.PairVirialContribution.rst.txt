@@ -1,0 +1,19 @@
+PairVirialContribution
+======================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: PairVirialContribution
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~PairVirialContribution.ALL_PAIR_FORCES
+      ~PairVirialContribution.CONSERVATIVE_ONLY
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: ALL_PAIR_FORCES
+   .. autoattribute:: CONSERVATIVE_ONLY
