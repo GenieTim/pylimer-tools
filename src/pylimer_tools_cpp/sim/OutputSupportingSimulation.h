@@ -177,7 +177,10 @@ protected:
   std::vector<Eigen::ArrayXi> msdMeasuredIndices = {};
   std::vector<Eigen::VectorXd> msdOrigins = {};
   std::vector<size_t> msdOriginTimesteps = {};
+  // sums of the sampled values, and the number of samples per average config,
+  // since the last output of that config
   std::vector<double> runningAverages = {};
+  std::vector<long int> averageSampleCounts = {};
 
   /**
    * @brief Open all files required for output
@@ -382,6 +385,12 @@ public:
                                   const unsigned int min = 2);
 
   /**
+   * @brief Configure block averages
+   *
+   * Each output line holds the mean of the values sampled every useEvery
+   * steps since the previous output of this configuration (or since it was
+   * configured), so a first window shorter than outputEvery is averaged over
+   * the samples it actually contains.
    *
    * @param configs the configuration for the output and computation of the
    * averages
@@ -404,7 +413,7 @@ public:
 
 #ifdef CEREALIZABLE
   template<class Archive>
-  void serialize(Archive& ar, std::uint32_t const /* version */)
+  void serialize(Archive& ar, std::uint32_t const version)
   {
     ar(
       // output configurations
@@ -432,6 +441,11 @@ public:
       msdOrigins,
       msdOriginTimesteps,
       runningAverages);
+    // older versions stored pre-scaled partial sums and no sample counts: with
+    // averageSampleCounts left empty, prepareAllOutputs() starts new windows
+    if (version > 2) {
+      ar(averageSampleCounts);
+    }
   }
 #endif
 
@@ -456,6 +470,6 @@ public:
 }
 
 #ifdef CEREALIZABLE
-CEREAL_CLASS_VERSION(pylimer_tools::sim::OutputSupportingSimulation, 2);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::OutputSupportingSimulation, 3);
 #endif
 #endif

@@ -106,6 +106,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_vector_utils.cpp
         pylimer_tools_cpp/test_vector_utils_benchmark.cpp
         pylimer_tools_cpp/test_counter.cpp
+        pylimer_tools_cpp/omp_settings_listener.cpp
 )
 
 if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)

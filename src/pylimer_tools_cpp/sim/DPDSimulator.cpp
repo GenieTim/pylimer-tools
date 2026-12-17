@@ -4,9 +4,11 @@
 #endif
 #include "../utils/PerformanceTimer.h"
 #include "../utils/StringUtils.h"
+#include "../utils/VectorUtils.h"
 
 #include <fstream>
 #include <iostream>
+#include <numeric>
 #include <random>
 #include <unordered_set>
 
@@ -161,6 +163,9 @@ DPDSimulator::metalForceParams(const double timeStep, const double cutoff) const
   params.dt = timeStep;
   params.lambda = this->lambda;
   params.cutoff = cutoff;
+  params.bondRestLength = this->bondRestLength;
+  params.conservativeVirialOnly =
+    this->pairVirialContribution == PairVirialContribution::CONSERVATIVE_ONLY;
   params.assumeBoxLargeEnough = this->assumeBoxLargeEnough;
   return params;
 }
@@ -176,6 +181,7 @@ DPDSimulator::ensureMetalBackendCreated()
                              this->metalStepCounter);
     this->metalStateDirty = true;
     this->markMetalTopologyDirty();
+    this->metalPairTableDirty = true;
   }
 #endif
 }
@@ -201,6 +207,11 @@ DPDSimulator::uploadMetalTopologyIfDirty()
                                           this->bondBoxOffsets,
                                           this->bondDuplicationPenalty);
     this->metalSlipSpringTopologyDirty = false;
+  }
+  if (this->metalPairTableDirty) {
+    this->metalBackend->uploadPairRepulsion(this->compactAtomTypeIdx,
+                                            this->pairATable);
+    this->metalPairTableDirty = false;
   }
 #endif
 }
@@ -356,7 +367,6 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
         this->bondPartnersB[i] * 3 + static_cast<int>(dir);
     }
   }
-  this->isRelocationTarget = Eigen::ArrayXb::Constant(this->numAtoms, false);
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms); ++i) {
     // if we already have slip-springs, the functionality must account for
     // that: The idxFunctionalities should not include the slip-springs
@@ -372,11 +382,10 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
                                            bondIdx <
                                            static_cast<size_t>(this->numBonds));
                           });
-    if (this->idxFunctionalities[i] < 2) {
-      this->chainEndIndices.push_back(atomIdx);
-      this->isRelocationTarget[i] = true;
-    }
   }
+  this->rebuildRelocationTargets();
+  this->computeInitialMoleculeIdx();
+  this->rebuildPairATable();
 
   this->resetBondOffsets();
   this->resetBondDuplicationPenalty();
@@ -433,7 +442,6 @@ DPDSimulator::runSimulation(const long int nSteps,
   bool wasInterrupted = false;
   const double halfDt = 0.5 * this->dt;
   const double lambdaDt = this->lambda * this->dt;
-  double temperature = this->computeTemperature(this->currentVelocities);
 
   DPDPerformanceTimer timer;
   timer.registerSections(DPDPerformanceSectionNames);
@@ -443,16 +451,18 @@ DPDSimulator::runSimulation(const long int nSteps,
   {
     ScopedOutputSession outputSession(*this);
 
-    // start iterating over the steps to take
+    // start iterating over the steps to take; MC and bond formation follow
+    // the global step, so that chunked runs keep their configured cadence
     long int step = 0;
     while (step < nSteps) {
-      if (withMC && ((step % this->nStepsDPD) == 0)) {
+      const long int globalStep = this->currentStep;
+      if (withMC && ((globalStep % this->nStepsDPD) == 0)) {
         if (useMetal && this->numSlipSprings > 0) {
           // MC only reads coordinates and only changes slip-spring topology,
           // so the GPU keeps the authoritative particle state.
           this->syncCoordinatesFromMetalToCpu();
         }
-        this->runMCPhase(temperature, timer);
+        this->runMCPhase(timer);
       }
 
       const int batchLen =
@@ -461,18 +471,17 @@ DPDSimulator::runSimulation(const long int nSteps,
                  : 1;
 
       if (useMetal) {
-        this->advanceMetalBatch(
-          step, batchLen, nSteps, withMC, originalBox, temperature, timer);
+        this->advanceMetalBatch(step, batchLen, nSteps, originalBox, timer);
       } else {
         this->advanceCpuStep(
-          step, nSteps, originalBox, halfDt, lambdaDt, temperature, timer);
+          step, nSteps, originalBox, halfDt, lambdaDt, timer);
       }
 
       this->currentStep += batchLen;
       this->currentTime += static_cast<double>(batchLen) * this->dt;
 
       // bond formation
-      if (this->bondsToForm > 0 && ((step % this->formBondsEvery) == 0)) {
+      if (this->bondsToForm > 0 && ((globalStep % this->formBondsEvery) == 0)) {
         assert(batchLen == 1);
         timer.section(sectionIdx(DPDPerformanceSections::MODIFY));
         if (useMetal) {
@@ -509,9 +518,11 @@ DPDSimulator::runSimulation(const long int nSteps,
 }
 
 void
-DPDSimulator::runMCPhase(const double temperature, DPDPerformanceTimer& timer)
+DPDSimulator::runMCPhase(DPDPerformanceTimer& timer)
 {
-  const double mcKbT = temperature > 0.0 ? temperature : this->getTargetKbT();
+  // the MC moves sample the canonical ensemble at the thermostat temperature,
+  // not at the fluctuating instantaneous kinetic temperature
+  const double mcKbT = this->getTargetKbT();
   this->numShifts = 0;
   timer.section(sectionIdx(DPDPerformanceSections::RELOCATION));
   this->numRelocations = this->relocateSlipSprings(mcKbT);
@@ -553,19 +564,18 @@ DPDSimulator::computeNextMetalBatchLen(const long int step,
     64L,
     256L);
   long int maxBatch = std::min<long int>(adaptiveCap, nSteps - step);
+  // stop each batch before the next MC phase or bond formation is due
+  const auto stepsToNextMultiple = [this](const long int every) {
+    return every - (this->currentStep % every);
+  };
   if (withMC) {
-    const long int nextMcStep =
-      ((step / this->nStepsDPD) + 1) * this->nStepsDPD;
-    maxBatch = std::min(maxBatch, nextMcStep - step);
+    maxBatch = std::min(maxBatch, stepsToNextMultiple(this->nStepsDPD));
   }
   if (this->bondsToForm > 0) {
-    if ((step % this->formBondsEvery) == 0) {
-      maxBatch = 1;
-    } else {
-      const long int nextBondStep =
-        ((step / this->formBondsEvery) + 1) * this->formBondsEvery;
-      maxBatch = std::min(maxBatch, nextBondStep - step);
-    }
+    maxBatch =
+      (this->currentStep % this->formBondsEvery) == 0
+        ? 1
+        : std::min(maxBatch, stepsToNextMultiple(this->formBondsEvery));
   }
   if (this->hasOutputsOrRestart()) {
     for (long int kStep = 1; kStep <= maxBatch; ++kStep) {
@@ -584,7 +594,6 @@ DPDSimulator::advanceCpuStep(const long int step,
                              const pylimer_tools::entities::Box& originalBox,
                              const double halfDt,
                              const double lambdaDt,
-                             double& temperature,
                              DPDPerformanceTimer& timer)
 {
   // update coordinates & velocities
@@ -620,7 +629,6 @@ DPDSimulator::advanceCpuStep(const long int step,
   timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
   this->currentVelocities =
     this->currentVelocitiesPlus + halfDt * this->currentForces;
-  temperature = this->computeTemperature(this->currentVelocities);
 
   // kinetic term of the stress/pressure
   const double m_over_boxv = 1. / (this->box.getVolume());
@@ -634,9 +642,7 @@ void
 DPDSimulator::advanceMetalBatch(const long int step,
                                 const int batchLen,
                                 const long int nSteps,
-                                const bool withMC,
                                 const pylimer_tools::entities::Box& originalBox,
-                                double& temperature,
                                 DPDPerformanceTimer& timer)
 {
 #ifdef USE_METAL
@@ -644,8 +650,7 @@ DPDSimulator::advanceMetalBatch(const long int step,
 
   const bool needStressOrTemp =
     this->needsOutputAtStep(this->currentStep + batchLen) ||
-    (step + batchLen == nSteps) ||
-    (withMC && (((step + batchLen) % this->nStepsDPD) == 0));
+    (step + batchLen == nSteps);
 
   const MetalDPDForceParams params = this->metalForceParams(this->dt, 1.0);
 
@@ -673,16 +678,13 @@ DPDSimulator::advanceMetalBatch(const long int step,
   this->metalHasAuthoritativeState = true;
   if (needStressOrTemp) {
     this->currentStressTensor = res.stressTensor;
-    temperature = res.temperature;
     this->lastMetalTemperature = res.temperature;
   }
 #else
   (void)step;
   (void)batchLen;
   (void)nSteps;
-  (void)withMC;
   (void)originalBox;
-  (void)temperature;
   (void)timer;
   throw std::runtime_error(
     "Metal DPD backend requested, but Metal support is not compiled in.");
@@ -851,30 +853,124 @@ DPDSimulator::areCovalentlyBonded(const size_t atomA, const size_t atomB) const
   return false;
 }
 
+bool
+DPDSimulator::computeIsRelocationTarget(const size_t atomIdx) const
+{
+  if (!this->isSlipSpringAnchorCandidate(atomIdx)) {
+    return false;
+  }
+  const Eigen::Index atomEigen = static_cast<Eigen::Index>(atomIdx);
+  if (this->idxFunctionalities[atomEigen] == 1) {
+    return true; // chain end
+  }
+  // a bead next to a crosslink acts as a chain end in the network, if enabled
+  return this->allowRelocationInNetwork &&
+         std::ranges::any_of(
+           this->bondsOfIndex[atomIdx], [&](const size_t bondIdx) {
+             if (bondIdx >= static_cast<size_t>(this->numBonds)) {
+               return false;
+             }
+             const Eigen::Index bondEigenIdx =
+               static_cast<Eigen::Index>(bondIdx);
+             assert(this->bondPartnersA[bondEigenIdx] == atomEigen ||
+                    this->bondPartnersB[bondEigenIdx] == atomEigen);
+             return this->atomTypes[static_cast<size_t>(
+                      this->bondPartnersA[bondEigenIdx])] ==
+                      this->crossLinkerType ||
+                    this->atomTypes[static_cast<size_t>(
+                      this->bondPartnersB[bondEigenIdx])] ==
+                      this->crossLinkerType;
+           });
+}
+
+void
+DPDSimulator::rebuildRelocationTargets()
+{
+  this->isRelocationTarget = Eigen::ArrayXb::Constant(this->numAtoms, false);
+  this->chainEndIndices.clear();
+  for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+    if (this->computeIsRelocationTarget(i)) {
+      this->isRelocationTarget[static_cast<Eigen::Index>(i)] = true;
+      this->chainEndIndices.push_back(i);
+    }
+  }
+}
+
+void
+DPDSimulator::computeInitialMoleculeIdx()
+{
+  // union-find over the covalent bonds
+  std::vector<int> parent(static_cast<size_t>(this->numAtoms));
+  std::iota(parent.begin(), parent.end(), 0);
+  const auto findRoot = [&parent](int x) {
+    while (parent[static_cast<size_t>(x)] != x) {
+      parent[static_cast<size_t>(x)] =
+        parent[static_cast<size_t>(parent[static_cast<size_t>(x)])];
+      x = parent[static_cast<size_t>(x)];
+    }
+    return x;
+  };
+  for (Eigen::Index b = 0; b < static_cast<Eigen::Index>(this->numBonds); ++b) {
+    const int rootA = findRoot(this->bondPartnersA[b]);
+    const int rootB = findRoot(this->bondPartnersB[b]);
+    if (rootA != rootB) {
+      parent[static_cast<size_t>(rootA)] = rootB;
+    }
+  }
+  this->initialMoleculeIdx.resize(static_cast<size_t>(this->numAtoms));
+  for (int i = 0; i < this->numAtoms; ++i) {
+    this->initialMoleculeIdx[static_cast<size_t>(i)] = findRoot(i);
+  }
+}
+
+void
+DPDSimulator::rebuildPairATable()
+{
+  if (this->pairAOverrides.empty()) {
+    if (this->pairATable.size() > 0) {
+      this->pairATable.resize(0, 0);
+      this->metalPairTableDirty = true;
+    }
+    return;
+  }
+  // atom types never change, so the compact type indices are computed once
+  if (this->uniqueAtomTypes.empty() && !this->atomTypes.empty()) {
+    this->uniqueAtomTypes = this->atomTypes;
+    pylimer_tools::utils::sort_remove_duplicates(this->uniqueAtomTypes);
+    this->compactAtomTypeIdx.resize(this->atomTypes.size());
+    for (size_t i = 0; i < this->atomTypes.size(); ++i) {
+      this->compactAtomTypeIdx[i] = static_cast<int>(
+        std::ranges::lower_bound(this->uniqueAtomTypes, this->atomTypes[i]) -
+        this->uniqueAtomTypes.begin());
+    }
+  }
+  const auto compactIdxOf = [this](const int type) -> Eigen::Index {
+    const std::vector<int>::const_iterator it =
+      std::ranges::lower_bound(this->uniqueAtomTypes, type);
+    return (it != this->uniqueAtomTypes.end() && *it == type)
+             ? static_cast<Eigen::Index>(it - this->uniqueAtomTypes.begin())
+             : -1;
+  };
+
+  const Eigen::Index nTypes =
+    static_cast<Eigen::Index>(this->uniqueAtomTypes.size());
+  this->pairATable = Eigen::MatrixXd::Constant(nTypes, nTypes, this->A);
+  for (const auto& [typePair, aij] : this->pairAOverrides) {
+    const Eigen::Index idxI = compactIdxOf(typePair.first);
+    const Eigen::Index idxJ = compactIdxOf(typePair.second);
+    if (idxI >= 0 && idxJ >= 0) {
+      this->pairATable(idxI, idxJ) = aij;
+      this->pairATable(idxJ, idxI) = aij;
+    }
+  }
+  this->metalPairTableDirty = true;
+}
+
 void
 DPDSimulator::updateRelocationTargetStatus(const size_t atomIdx)
 {
   const Eigen::Index atomEigen = static_cast<Eigen::Index>(atomIdx);
-  bool shouldBeTarget = false;
-  if (this->idxFunctionalities[atomEigen] < 2) {
-    shouldBeTarget = true;
-  } else if (this->allowRelocationInNetwork &&
-             this->atomTypes[atomIdx] != this->crossLinkerType &&
-             this->idxFunctionalities[atomEigen] == 2) {
-    shouldBeTarget = std::ranges::any_of(
-      this->bondsOfIndex[atomIdx], [&](const size_t bondIdx) {
-        if (bondIdx >= static_cast<size_t>(this->numBonds)) {
-          return false;
-        }
-        const Eigen::Index bondEigenIdx = static_cast<Eigen::Index>(bondIdx);
-        assert(this->bondPartnersA[bondEigenIdx] == atomEigen ||
-               this->bondPartnersB[bondEigenIdx] == atomEigen);
-        return this->atomTypes[static_cast<size_t>(
-                 this->bondPartnersA[bondEigenIdx])] == this->crossLinkerType ||
-               this->atomTypes[static_cast<size_t>(
-                 this->bondPartnersB[bondEigenIdx])] == this->crossLinkerType;
-      });
-  }
+  const bool shouldBeTarget = this->computeIsRelocationTarget(atomIdx);
 
   if (shouldBeTarget != this->isRelocationTarget[atomEigen]) {
     this->isRelocationTarget[atomEigen] = shouldBeTarget;
@@ -947,7 +1043,9 @@ DPDSimulator::attemptBondFormation()
       const Eigen::Index jEigen = static_cast<Eigen::Index>(j);
       if (atom_idx == j ||
           this->atomTypes[j] != this->atomTypeBondFormationTo ||
-          pendingFunctionalities[jEigen] >= maxBondsTo) {
+          pendingFunctionalities[jEigen] >= maxBondsTo ||
+          (!this->allowIntramolecularBondFormation &&
+           this->initialMoleculeIdx[atom_idx] == this->initialMoleculeIdx[j])) {
         continue;
       }
       Eigen::Vector3d vec = this->coordinates.segment(3 * atomEigenIdx, 3) -
@@ -1292,8 +1390,25 @@ DPDSimulator::computeForces(
     }
 #endif
   }
-  forces(this->bondPartnerCoordinatesA) += this->k * bondDistances;
-  forces(this->bondPartnerCoordinatesB) -= this->k * bondDistances;
+  // spring force on partner A per bond: k (1 - r0 / |r|) r. The rest length
+  // applies to covalent bonds only (slip-springs keep r0 = 0); it is folded
+  // into an effective stretch, so that the force is k * stretch and the virial
+  // k * stretch . r. Without a rest length, no extra buffer is needed.
+  Eigen::VectorXd bondStretch;
+  if (this->bondRestLength > 0.0) {
+    bondStretch = bondDistances;
+#pragma omp parallel for if (this->numBonds > 10000)
+    for (Eigen::Index b = 0; b < static_cast<Eigen::Index>(this->numBonds);
+         ++b) {
+      const double len = bondDistances.segment<3>(3 * b).norm();
+      bondStretch.segment<3>(3 * b) *=
+        len > 0.0 ? (1.0 - this->bondRestLength / len) : 0.0;
+    }
+  }
+  const Eigen::VectorXd& stretch =
+    this->bondRestLength > 0.0 ? bondStretch : bondDistances;
+  forces(this->bondPartnerCoordinatesA) += this->k * stretch;
+  forces(this->bondPartnerCoordinatesB) -= this->k * stretch;
 
   // we use our own parallelization -> temporarily disable Eigen threading
   struct EigenThreadGuard
@@ -1310,11 +1425,11 @@ DPDSimulator::computeForces(
 
   // attractive force -> reduces pressure in the system
   assert(bondDistances.allFinite());
-  pressure -= this->k * bondDistances.squaredNorm();
-  const auto bondDistancesMat =
-    bondDistances.reshaped(3, this->bondPartnersA.size());
+  pressure -= this->k * stretch.dot(bondDistances);
   stressTensor.noalias() -=
-    this->k * (bondDistancesMat * bondDistancesMat.transpose());
+    this->k *
+    (stretch.reshaped(3, this->bondPartnersA.size()) *
+     bondDistances.reshaped(3, this->bondPartnersA.size()).transpose());
 
   timer.section(sectionIdx(DPDPerformanceSections::PAIR_FORCE));
 
@@ -1358,6 +1473,9 @@ DPDSimulator::computeForces(
     }
 
     const double invCutoff = 1.0 / cutoff;
+    const bool usePairATable = this->pairATable.size() > 0;
+    const bool conservativeVirialOnly =
+      this->pairVirialContribution == PairVirialContribution::CONSERVATIVE_ONLY;
 
     // actually loop the atoms
 #pragma omp parallel num_threads(maxThreads)
@@ -1401,6 +1519,13 @@ DPDSimulator::computeForces(
       for (Eigen::Index i = 0;
            i < static_cast<Eigen::Index>(this->numAtoms - 1);
            ++i) {
+        // the table is symmetric: column i is row i
+        const double* const aRowI =
+          usePairATable
+            ? this->pairATable
+                .col(this->compactAtomTypeIdx[static_cast<size_t>(i)])
+                .data()
+            : nullptr;
         const int numNeighbors =
           this->neighbourlist.getHigherIndicesWithinCutoff(neighbors,
                                                            pairDistances,
@@ -1438,8 +1563,13 @@ DPDSimulator::computeForces(
             this->gamma * weightD * rij_dot_vij;
 
           // conservative repulsion force - dissipative/drag force
+          const double aij =
+            usePairATable
+              ? aRowI[this->compactAtomTypeIdx[static_cast<size_t>(j)]]
+              : this->A;
+          const double conservativeForce = aij * weightR;
           double pairForceConst =
-            this->A * weightR - gamma_weighted_rij_dot_vij;
+            conservativeForce - gamma_weighted_rij_dot_vij;
 
           // random force
           const double constant_rnd_prefix = weightR * sigmaOverSqrtDt;
@@ -1455,9 +1585,13 @@ DPDSimulator::computeForces(
           localForces.segment<3>(3 * j) -= pairForce;
 
           // pressure update: repulsive force -> increases pressure
-          localPressure += pairForce.dot(pairdistance);
+          const Eigen::Vector3d virialForce =
+            conservativeVirialOnly
+              ? Eigen::Vector3d(conservativeForce * pairdistanceNormed)
+              : pairForce;
+          localPressure += virialForce.dot(pairdistance);
           assert(std::isfinite(localPressure));
-          localStress.noalias() += pairForce * pairdistance.transpose();
+          localStress.noalias() += virialForce * pairdistance.transpose();
         }
       }
 
@@ -1553,8 +1687,7 @@ DPDSimulator::collectSlipSpringPartnerCandidates(
     const size_t neighAtom = static_cast<size_t>(neighbours[j]);
     const Eigen::Index neighEigen = static_cast<Eigen::Index>(neighAtom);
     if (neighAtom == centerAtom ||
-        this->atomTypes[neighAtom] == this->crossLinkerType ||
-        this->idxFunctionalities[neighEigen] > 2) {
+        !this->isSlipSpringAnchorCandidate(neighAtom)) {
       continue;
     }
     Eigen::Vector3d distance = this->coordinates.segment(3 * centerEigen, 3) -
@@ -1571,6 +1704,19 @@ DPDSimulator::collectSlipSpringPartnerCandidates(
     }
   }
   return numCandidates;
+}
+
+std::vector<size_t>
+DPDSimulator::collectAnchorCandidates() const
+{
+  std::vector<size_t> result;
+  result.reserve(static_cast<size_t>(this->numAtoms));
+  for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+    if (this->isSlipSpringAnchorCandidate(i)) {
+      result.push_back(i);
+    }
+  }
+  return result;
 }
 
 /**
@@ -1604,14 +1750,7 @@ DPDSimulator::createSlipSprings(const int num, const int bondType)
   // randomly permute the atoms to start the search with
   // we do this over just randomly selecting an index
   // in order to reduce the probability of finding the same start twice
-  std::vector<size_t> sourceIds;
-  sourceIds.reserve(static_cast<size_t>(this->numAtoms));
-  for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
-    if (this->atomTypes[i] != this->crossLinkerType &&
-        this->idxFunctionalities[static_cast<Eigen::Index>(i)] <= 2) {
-      sourceIds.push_back(i);
-    }
-  }
+  std::vector<size_t> sourceIds = this->collectAnchorCandidates();
   if (sourceIds.empty()) {
     return 0;
   }
@@ -1745,10 +1884,7 @@ DPDSimulator::relocateSlipSprings(const double kbT)
     const size_t candidateIndex = this->chainEndIndices[chainendDist(this->e2)];
     const Eigen::Index candidateEigenIdx =
       static_cast<Eigen::Index>(candidateIndex);
-    if (this->atomTypes[candidateIndex] == this->crossLinkerType ||
-        this->idxFunctionalities[candidateEigenIdx] > 2) {
-      continue;
-    }
+    assert(this->isSlipSpringAnchorCandidate(candidateIndex));
 
     const int numCandidates = this->collectSlipSpringPartnerCandidates(
       candidateIndex, neighbours, candidates);
@@ -1799,7 +1935,7 @@ DPDSimulator::shiftSlipSprings(const double kbT)
   }
   int n_accept = 0;
   std::vector<size_t> candidates;
-  std::vector<size_t> nonCrosslinkerIndices;
+  std::vector<size_t> anchorCandidates;
   Eigen::ArrayXi neighbours = Eigen::ArrayXi(12);
 
   for (size_t springIdx = static_cast<size_t>(this->numBonds);
@@ -1831,66 +1967,47 @@ DPDSimulator::shiftSlipSprings(const double kbT)
 
     if (this->bondPartnersA[springEigenIdx] ==
         this->bondPartnersB[springEigenIdx]) {
-      // Spring collapsed onto a single bead: relocate to a random eligible pair
-      if (nonCrosslinkerIndices.empty()) {
-        nonCrosslinkerIndices.reserve(static_cast<size_t>(this->numAtoms));
-        for (size_t idx = 0; idx < static_cast<size_t>(this->numAtoms); ++idx) {
-          if (this->atomTypes[idx] != this->crossLinkerType &&
-              this->idxFunctionalities[static_cast<Eigen::Index>(idx)] <= 2) {
-            nonCrosslinkerIndices.push_back(idx);
-          }
+      // Spring collapsed onto a single bead (only with RELOCATE_RANDOMLY, as
+      // REJECT refuses such proposals): re-create it between a random pair
+      if (anchorCandidates.empty()) {
+        anchorCandidates = this->collectAnchorCandidates();
+      }
+      const auto tryRelocateAt = [&](const size_t firstPartner) -> bool {
+        const int numCandidates = this->collectSlipSpringPartnerCandidates(
+          firstPartner, neighbours, candidates);
+        if (numCandidates == 0) {
+          return false;
+        }
+        std::uniform_int_distribution<int> candidateDist(0, numCandidates - 1);
+        const size_t secondPartner =
+          candidates[static_cast<size_t>(candidateDist(this->e2))];
+        this->setSlipSpringPartners(
+          springIdx, firstPartner, secondPartner, nullptr);
+        RUNTIME_EXP_IFN(
+          this->computeBondLength(static_cast<int>(springIdx)) <=
+            this->highCutoff + 1e-10,
+          "By shifting, newly created bonds should not be too long.");
+        return true;
+      };
+
+      bool relocated = false;
+      if (!anchorCandidates.empty()) {
+        std::uniform_int_distribution<size_t> idxDist(
+          0, anchorCandidates.size() - 1);
+        constexpr size_t maxRandomProbes = 16;
+        for (size_t probe = 0; probe < maxRandomProbes && !relocated; ++probe) {
+          relocated = tryRelocateAt(anchorCandidates[idxDist(this->e2)]);
+        }
+        const size_t startIdx = idxDist(this->e2);
+        for (size_t offset = 0; offset < anchorCandidates.size() && !relocated;
+             ++offset) {
+          relocated = tryRelocateAt(
+            anchorCandidates[(startIdx + offset) % anchorCandidates.size()]);
         }
       }
-      if (!nonCrosslinkerIndices.empty()) {
-        std::uniform_int_distribution<size_t> idxDist(
-          0, nonCrosslinkerIndices.size() - 1);
-        const auto tryRelocateAt = [&](const size_t firstPartner) -> bool {
-          const int numCandidates = this->collectSlipSpringPartnerCandidates(
-            firstPartner, neighbours, candidates);
-          if (numCandidates == 0) {
-            return false;
-          }
-          std::uniform_int_distribution<int> candidateDist(0,
-                                                           numCandidates - 1);
-          const size_t secondPartner =
-            candidates[static_cast<size_t>(candidateDist(this->e2))];
-          this->setSlipSpringPartners(
-            springIdx, firstPartner, secondPartner, nullptr);
-          RUNTIME_EXP_IFN(
-            this->computeBondLength(static_cast<int>(springIdx)) <=
-              this->highCutoff + 1e-10,
-            "By shifting, newly created bonds should not be too long.");
-          return true;
-        };
-
-        bool relocated = false;
-        constexpr size_t maxRandomProbes = 16;
-        for (size_t probe = 0; probe < maxRandomProbes; ++probe) {
-          if (tryRelocateAt(nonCrosslinkerIndices[idxDist(this->e2)])) {
-            relocated = true;
-            break;
-          }
-        }
-        if (!relocated) {
-          const size_t startIdx = idxDist(this->e2);
-          for (size_t offset = 0; offset < nonCrosslinkerIndices.size();
-               ++offset) {
-            const size_t idx =
-              (startIdx + offset) % nonCrosslinkerIndices.size();
-            if (tryRelocateAt(nonCrosslinkerIndices[idx])) {
-              relocated = true;
-              break;
-            }
-          }
-        }
-        if (!relocated) {
-          // No eligible pair exists within (lowCutoff, highCutoff]: revert move
-          // so the slip-spring never remains as an invalid self-loop.
-          this->setSlipSpringPartners(
-            springIdx, prevPartnerA, prevPartnerB, &prevOffset);
-          springAccepts = 0;
-        }
-      } else {
+      if (!relocated) {
+        // No eligible pair exists within (lowCutoff, highCutoff]: revert move
+        // so the slip-spring never remains as an invalid self-loop.
         this->setSlipSpringPartners(
           springIdx, prevPartnerA, prevPartnerB, &prevOffset);
         springAccepts = 0;
@@ -1910,12 +2027,8 @@ DPDSimulator::proposeRailStep(const size_t partner,
   const Eigen::Index partnerEigen = static_cast<Eigen::Index>(partner);
   int distrLimit = this->idxFunctionalities[partnerEigen] - 1;
   if (distrLimit < 0) {
-    RUNTIME_EXP_IFN(
-      this->atomTypes[partner] == this->crossLinkerType,
-      "Only crosslinkers are allowed to be single beads. Found bead " +
-        std::to_string(partner) + " to have type " +
-        std::to_string(this->atomTypes[partner]) + " with functionality " +
-        std::to_string(distrLimit) + ".");
+    // an end on a free bead (only possible for slip-springs passed in with the
+    // universe) has no chain to move along
     return false;
   }
   if (distrLimit == 0 && this->shiftPossibilityEmpty) {
@@ -1971,8 +2084,10 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx, const double kbT)
     return false;
   }
 
-  if (this->idxFunctionalities[static_cast<Eigen::Index>(newPartnerA)] > 2 ||
-      this->idxFunctionalities[static_cast<Eigen::Index>(newPartnerB)] > 2) {
+  if (!this->isSlipSpringAnchorCandidate(newPartnerA) ||
+      !this->isSlipSpringAnchorCandidate(newPartnerB) ||
+      (newPartnerA == newPartnerB && this->slipSpringCollapseHandling ==
+                                       SlipSpringCollapseHandling::REJECT)) {
     return false;
   }
 
@@ -2027,8 +2142,11 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx,
         endToShift, replacementPartner, deltaR, deltaOffset)) {
     return false;
   }
-  if (this->idxFunctionalities[static_cast<Eigen::Index>(replacementPartner)] >
-      2) {
+  const size_t otherPartner = shiftEndIsFirst ? oldPartnerB : oldPartnerA;
+  if (!this->isSlipSpringAnchorCandidate(replacementPartner) ||
+      (replacementPartner == otherPartner &&
+       this->slipSpringCollapseHandling ==
+         SlipSpringCollapseHandling::REJECT)) {
     return false;
   }
 
@@ -2468,18 +2586,10 @@ DPDSimulator::validateState() const
     }
     RUNTIME_EXP_IFN(this->idxFunctionalities[iEigen] == num_actual_bonds,
                     "State violation: inconsistent idx functionalities");
-    RUNTIME_EXP_IFN(
-      this->idxFunctionalities[iEigen] >= 1 ||
-        this->atomTypes[i] == this->crossLinkerType,
-      "Only crosslinkers are allowed to be single beads. Found bead " +
-        std::to_string(i) + " to have type " +
-        std::to_string(this->atomTypes[i]) + " with functionality " +
-        std::to_string(this->idxFunctionalities[iEigen]) + ".");
-    if (this->idxFunctionalities[iEigen] == 1) {
-      RUNTIME_EXP_IFN(
-        this->isRelocationTarget[iEigen],
-        "Expected functionalities of 1 to be relocation targets.");
-    }
+    RUNTIME_EXP_IFN(this->isRelocationTarget[iEigen] ==
+                      this->computeIsRelocationTarget(i),
+                    "Relocation target status of bead " + std::to_string(i) +
+                      " is out of date.");
     for (size_t j = 0; j < this->bondsOfIndex[i].size(); ++j) {
       if (j < static_cast<size_t>(this->idxFunctionalities[iEigen])) {
         RUNTIME_EXP_IFN(this->bondsOfIndex[i][j] <

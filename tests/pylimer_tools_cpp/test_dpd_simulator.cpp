@@ -1845,3 +1845,273 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
       std::out_of_range);
   }
 }
+
+namespace {
+/** Return the (from, to) atom IDs of all bonds of the given type. */
+std::vector<std::pair<long int, long int>>
+bondsOfType(const pe::Universe& u, const int bondType)
+{
+  const pe::BondList bonds = u.getBonds();
+  std::vector<std::pair<long int, long int>> result;
+  for (size_t b = 0; b < bonds.size(); ++b) {
+    if (bonds.type[b] == bondType) {
+      result.emplace_back(static_cast<long int>(bonds.from[b]),
+                          static_cast<long int>(bonds.to[b]));
+    }
+  }
+  return result;
+}
+}
+
+TEST_CASE("DPD Simulator supports the procedures of the reference papers",
+          "[analysis][DPDSimulator]")
+{
+  SECTION("Bond rest length (Nikunen et al. 2007)")
+  {
+    const double r = GENERATE(0.5, 0.95, 1.4);
+    CAPTURE(r);
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 1.0 + r },
+               { 1.0, 1.0 },
+               { 1.0, 1.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    u.addBonds({ 1 }, { 2 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "rest_length_seed");
+    sim.configA(0.0);
+    sim.configSigma(0.0);
+    sim.configSpringConstant(200.0);
+    CHECK_THROWS_AS(sim.configBondRestLength(-1.0), std::invalid_argument);
+    sim.configBondRestLength(0.95);
+    CHECK(sim.getBondRestLength() == Catch::Approx(0.95));
+
+    Eigen::VectorXd forces = Eigen::VectorXd::Zero(6);
+    Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+    pcd::DPDPerformanceTimer timer;
+    const double pressure = sim.computeForces(
+      forces, stress, sim.getCoordinates(), sim.getVelocities(), timer);
+    // F_on_1 = k (r - r0) towards atom 2
+    const double expected = 200.0 * (r - 0.95);
+    CHECK(forces[0] == Catch::Approx(expected).margin(1e-9));
+    CHECK(forces[3] == Catch::Approx(-expected).margin(1e-9));
+    CHECK(stress(0, 0) == Catch::Approx(-expected * r / 1000.0).margin(1e-12));
+    CHECK(pressure == Catch::Approx(-expected * r / 3000.0).margin(1e-12));
+  }
+
+  SECTION("Per-type repulsion a_ij (Groot & Warren 1997)")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3 },
+               { 1, 2, 1 },
+               { 1.0, 1.5, 5.0 },
+               { 1.0, 1.0, 5.0 },
+               { 1.0, 1.0, 5.0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 },
+               { 0, 0, 0 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "pair_a_seed");
+    sim.configSigma(0.0);
+    sim.configA(25.0);
+    sim.configPairA(2, 1, 40.0);
+    CHECK(sim.getPairA(1, 2) == Catch::Approx(40.0));
+    CHECK(sim.getPairA(1, 1) == Catch::Approx(25.0));
+    // the global A only changes pairs without an override
+    sim.configA(30.0);
+    CHECK(sim.getPairA(1, 2) == Catch::Approx(40.0));
+    CHECK(sim.getPairA(2, 2) == Catch::Approx(30.0));
+
+    Eigen::VectorXd forces = Eigen::VectorXd::Zero(9);
+    Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+    pcd::DPDPerformanceTimer timer;
+    sim.computeForces(
+      forces, stress, sim.getCoordinates(), sim.getVelocities(), timer);
+    CHECK(forces[0] == Catch::Approx(-40.0 * 0.5));
+    CHECK(forces[3] == Catch::Approx(40.0 * 0.5));
+
+    sim.clearPairA();
+    sim.computeForces(
+      forces, stress, sim.getCoordinates(), sim.getVelocities(), timer);
+    CHECK(forces[0] == Catch::Approx(-30.0 * 0.5));
+  }
+
+  SECTION("Conservative-only virial (Groot & Warren 1997)")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 1.0, 1.5 },
+               { 1.0, 1.0 },
+               { 1.0, 1.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 },
+               { { "vx", { 1.0, -1.0 } },
+                 { "vy", { 0.0, 0.0 } },
+                 { "vz", { 0.0, 0.0 } } });
+    pcd::DPDSimulator sim(u, 2, 9, false, "virial_seed");
+    sim.configSigma(0.0);
+    sim.configGamma(4.5);
+    sim.configA(25.0);
+
+    Eigen::VectorXd forces = Eigen::VectorXd::Zero(6);
+    Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+    pcd::DPDPerformanceTimer timer;
+    const double pAll = sim.computeForces(
+      forces, stress, sim.getCoordinates(), sim.getVelocities(), timer);
+    sim.configPairVirialContribution(
+      pcd::PairVirialContribution::CONSERVATIVE_ONLY);
+    const Eigen::VectorXd forcesAll = forces;
+    const double pCons = sim.computeForces(
+      forces, stress, sim.getCoordinates(), sim.getVelocities(), timer);
+    // the forces stay the same, only the virial changes
+    CHECK(forces.isApprox(forcesAll));
+    const double w = 0.5;
+    // r_ij = r_1 - r_2 = -0.5 x, v_ij = 2 x -> e . v = -2
+    const double fCons = 25.0 * w;
+    const double fAll = fCons - 4.5 * w * w * (-2.0);
+    CHECK(pCons == Catch::Approx(fCons * 0.5 / 3000.0));
+    CHECK(pAll == Catch::Approx(fAll * 0.5 / 3000.0));
+  }
+
+  SECTION("Solvent beads never anchor slip-springs (Masubuchi et al. 2016)")
+  {
+    // two 4-bead chains plus free solvent beads all around them
+    pe::Universe u(4.0, 4.0, 4.0);
+    std::vector<pe::AtomId> ids;
+    std::vector<int> types;
+    std::vector<double> xs, ys, zs;
+    std::vector<int> zeros;
+    for (int c = 0; c < 2; ++c) {
+      for (int b = 0; b < 4; ++b) {
+        ids.push_back(static_cast<pe::AtomId>(ids.size() + 1));
+        types.push_back(1);
+        xs.push_back(0.5 + 0.8 * b);
+        ys.push_back(1.0 + 1.0 * c);
+        zs.push_back(2.0);
+      }
+    }
+    for (int s = 0; s < 40; ++s) {
+      ids.push_back(static_cast<pe::AtomId>(ids.size() + 1));
+      types.push_back(3);
+      xs.push_back(0.1 * s);
+      ys.push_back(0.37 * s - 4.0 * std::floor(0.37 * s / 4.0));
+      zs.push_back(0.53 * s - 4.0 * std::floor(0.53 * s / 4.0));
+    }
+    zeros.assign(ids.size(), 0);
+    u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+    u.addBonds({ 1, 2, 3, 5, 6, 7 }, { 2, 3, 4, 6, 7, 8 });
+
+    pcd::DPDSimulator sim(u, 2, 9, false, "solvent_seed");
+    sim.setNumOmpThreads(1);
+    sim.configNumStepsDPD(5);
+    sim.configNumStepsMC(5);
+    sim.configSlipspringLowCutoff(0.0);
+    sim.configSlipspringHighCutoff(2.5);
+    sim.createSlipSprings(4);
+    REQUIRE(sim.getNumSlipSprings() > 0);
+    REQUIRE_NOTHROW(sim.runSimulation(100, true));
+    REQUIRE_NOTHROW(sim.validateState());
+    for (const auto& [from, to] : bondsOfType(sim.getUniverse(true), 9)) {
+      CHECK(from <= 8);
+      CHECK(to <= 8);
+    }
+  }
+
+  SECTION("MC cadence follows the global step (Langeloth et al. 2013)")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 1.0, 2.0, 1.0, 2.0 },
+               { 1.0, 1.0, 2.0, 2.0 },
+               { 1.0, 1.0, 1.0, 1.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+    u.addBonds({ 1, 3 }, { 2, 4 });
+    u.addBonds(1, { 1 }, { 3 }, { 9 });
+    pcd::DPDSimulator simOnce(u, 2, 9, false, "cadence_seed");
+    pcd::DPDSimulator simChunked(u, 2, 9, false, "cadence_seed");
+    for (pcd::DPDSimulator* sim : { &simOnce, &simChunked }) {
+      sim->setNumOmpThreads(1);
+      sim->configNumStepsDPD(10);
+      sim->configNumStepsMC(3);
+    }
+    simOnce.runSimulation(20, true);
+    for (int chunk = 0; chunk < 4; ++chunk) {
+      simChunked.runSimulation(5, true);
+    }
+    CHECK(simChunked.getCurrentTimestep() == 20);
+    // identical RNG consumption <=> MC ran at the same (global) steps
+    CHECK(simChunked.getCoordinates().isApprox(simOnce.getCoordinates()));
+    CHECK(bondsOfType(simChunked.getUniverse(true), 9) ==
+          bondsOfType(simOnce.getUniverse(true), 9));
+  }
+
+  SECTION("Collapsing shifts can be rejected (Schneider et al. 2021)")
+  {
+    // chain 1-2-3 with an intra-chain slip-spring 1-3, plus a far chain 4-5-6
+    pe::Universe u(20.0, 20.0, 20.0);
+    u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+               { 1, 1, 1, 1, 1, 1 },
+               { 1.0, 1.8, 2.6, 11.0, 11.8, 12.6 },
+               { 1.0, 1.0, 1.0, 11.0, 11.0, 11.0 },
+               { 1.0, 1.0, 1.0, 11.0, 11.0, 11.0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 4, 5 }, { 2, 3, 5, 6 });
+    u.addBonds(1, { 1 }, { 3 }, { 9 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "collapse_seed");
+    sim.configSlipspringLowCutoff(0.0);
+    sim.configShiftOneAtATime(true);
+    sim.configSlipSpringCollapseHandling(
+      pcd::SlipSpringCollapseHandling::REJECT);
+    CHECK(sim.getSlipSpringCollapseHandling() ==
+          pcd::SlipSpringCollapseHandling::REJECT);
+    for (int i = 0; i < 500; ++i) {
+      sim.shiftSlipSprings(1000.0);
+      const auto springs = bondsOfType(sim.getUniverse(true), 9);
+      REQUIRE(springs.size() == 1);
+      // rejected collapses keep the slip-spring on its chain
+      REQUIRE(springs[0].first <= 3);
+      REQUIRE(springs[0].second <= 3);
+      REQUIRE(springs[0].first != springs[0].second);
+    }
+  }
+
+  SECTION("Intramolecular bond formation can be forbidden")
+  {
+    // two parallel 6-bead chains 1 apart, all within reach of each other
+    pe::Universe u(20.0, 20.0, 20.0);
+    std::vector<pe::AtomId> ids;
+    std::vector<double> xs, ys;
+    for (int c = 0; c < 2; ++c) {
+      for (int b = 0; b < 6; ++b) {
+        ids.push_back(static_cast<pe::AtomId>(ids.size() + 1));
+        xs.push_back(1.0 + 0.5 * b);
+        ys.push_back(1.0 + 0.6 * c);
+      }
+    }
+    const std::vector<int> types(ids.size(), 1);
+    const std::vector<double> zs(ids.size(), 1.0);
+    const std::vector<int> zeros(ids.size(), 0);
+    u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+    u.addBonds({ 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 },
+               { 2, 3, 4, 5, 6, 8, 9, 10, 11, 12 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "intramolecular_seed");
+    sim.configSigma(0.0);
+    sim.configA(0.0);
+    sim.configSpringConstant(0.0);
+    sim.configBondFormation(4, { { 1, 3 } }, 1.2, 1, 1, 1, false);
+    sim.runSimulation(1, false);
+    CHECK(sim.getNrOfBondsToForm() == 0);
+    for (const auto& [from, to] :
+         bondsOfType(sim.getUniverse(false), /*newBondType=*/3)) {
+      CHECK((from <= 6) != (to <= 6));
+    }
+  }
+}

@@ -1502,22 +1502,9 @@ assertExhaustedMatchesBruteForce(
 } // namespace
 
 #ifdef OPENMP_FOUND
-namespace {
-struct OmpMaxThreadsGuard
-{
-  int prevMaxThreads;
-  OmpMaxThreadsGuard()
-    : prevMaxThreads(omp_get_max_threads())
-  {
-  }
-  ~OmpMaxThreadsGuard() { omp_set_num_threads(this->prevMaxThreads); }
-};
-}
-
 TEST_CASE("On-demand entanglement detector is invariant to OpenMP thread count",
           "[analysis][EntanglementDetector][on_demand][openmp]")
 {
-  const OmpMaxThreadsGuard ompGuard;
   const pe::Box box(22.0, 22.0, 22.0);
   const pylimer_tools::sim::mehp::CrosslinkerUniverse cu =
     buildSyntheticCrosslinkerUniverse(box, 60, 280, 30, 10, 10, 10);
@@ -2221,7 +2208,6 @@ TEST_CASE("On-demand entanglement detector matches brute-force completeness on "
     assertExhaustedMatchesBruteForce(smallBox, cu, 2.8, 0.4, 3.0);
 
 #ifdef OPENMP_FOUND
-    const OmpMaxThreadsGuard ompGuard;
     omp_set_num_threads(1);
     const pt::StrandPairEntanglements es1 =
       pt::randomlyFindEntanglementsOnDemand(smallBox,

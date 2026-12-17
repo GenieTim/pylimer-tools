@@ -4,6 +4,7 @@
 #include <Eigen/Dense>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace pylimer_tools::sim::dpd {
 
@@ -19,6 +20,10 @@ struct MetalDPDForceParams
   double dt = 0.06;
   double lambda = 0.65;
   double cutoff = 1.0;
+  /** Rest length of the covalent bonds (slip-springs always use 0). */
+  double bondRestLength = 0.0;
+  /** Whether only the conservative pair forces enter the virial stress. */
+  bool conservativeVirialOnly = false;
   bool assumeBoxLargeEnough = false;
 };
 
@@ -67,6 +72,16 @@ public:
                          const Eigen::ArrayXi& bondPartnersB,
                          const Eigen::VectorXd& bondBoxOffsets,
                          const Eigen::ArrayXd& bondDuplicationPenalty);
+
+  /**
+   * @brief Upload per-type pair repulsions a_ij.
+   *
+   * @param atomTypeIdx Compact type index (into @p table) of each atom
+   * @param table Symmetric nTypes x nTypes repulsion table; an empty table
+   * disables the lookup, so that MetalDPDForceParams::A applies to all pairs
+   */
+  void uploadPairRepulsion(const std::vector<int>& atomTypeIdx,
+                           const Eigen::MatrixXd& table);
 
   MetalDPDStepResult computeForcesOnly(const MetalDPDForceParams& params,
                                        bool computeStress);

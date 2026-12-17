@@ -4,9 +4,23 @@
 
 ### Breaking Changes
 - A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
+- `DPDSimulator` (results change for the same seed):
+  - With `with_MC=True`, the MC sequences run when the *global* step is a multiple of `config_num_steps_dpd`, instead of at the start of every `run_simulation` call. Chunked runs now keep the configured DPD:MC ratio.
+  - The slip-spring MC moves use the thermostat temperature $\sigma^2 / (2\gamma)$ instead of the instantaneous kinetic temperature.
+  - Slip-springs no longer shift onto beads of the crosslinker type.
 
 ### New Features
+- `DPDSimulator` options needed to follow the procedures of the reference papers (see the new docs page "Reproducing Published DPD Procedures" and two new gallery examples):
+  - `config_bond_rest_length()` for covalent bonds $U = \frac{k}{2}(|r| - r_0)^2$ (Nikunen et al., 2007), on CPU and Metal.
+  - `config_pair_a()`, `get_pair_a()`, `clear_pair_a()` for per-type repulsions $a_{ij}$, e.g. for Flory–Huggins mixtures (Groot & Warren, 1997), on CPU and Metal.
+  - `config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)` for the conservative-force pressure of Groot & Warren (1997).
+  - `config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)` to discard shift moves that put both slip-spring ends on one bead (Schneider et al., 2021); the default keeps re-creating the slip-spring at random (Langeloth et al., 2013).
+  - `config_bond_formation(..., allow_intramolecular=False)` forms bonds only between different original molecules (Schneider et al., 2021).
 - `Universe.displace_atoms()` displaces all atoms at once; `Universe.compute_end_to_end_vectors_by_key()` returns the strand end-to-end vectors by molecule key (used by `compute_end_to_end_vectors` and `pylimer-displace-randomly`).
+
+### Bug Fixes
+- Block-average output (`config_average_output`) divided each window by the full `output_every / use_every` samples, so a window with fewer samples (e.g. the first one after configuring the averages in the middle of a run) was too small (e.g. $k_B T \approx 0.7$ instead of 1). Averages are now taken over the samples actually collected. Restart files written before this version restart their current averaging window.
+- `DPDSimulator` with free single beads (e.g. solvent): slip-springs could attach to them, after which the next shift move raised "Only crosslinkers are allowed to be single beads". Free beads are now never slip-spring partners nor relocation targets.
 
 ### Performance
 - OpenMP parallelization of bounded cycle search, loop entanglement detection, Monte Carlo network generation, bond-length and end-to-end statistics, end-to-end vectors, MSD and distance autocorrelation, bond and angle computations, `Box` batch operations and several `MEHPNetwork` loops. Results do not depend on the number of threads.

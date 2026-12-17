@@ -8,7 +8,13 @@ import unittest
 
 import numpy as np
 
-from pylimer_tools_cpp import DPDBackend, DPDSimulator, Universe
+from pylimer_tools_cpp import (
+    DPDBackend,
+    DPDSimulator,
+    PairVirialContribution,
+    SlipSpringCollapseHandling,
+    Universe,
+)
 
 
 class TestDPDSimulatorBindings(unittest.TestCase):
@@ -81,6 +87,52 @@ class TestDPDSimulatorBindings(unittest.TestCase):
                     sim_restored.get_coordinates(), sim.get_coordinates()
                 )
                 sim_restored.validate_state()
+
+    def test_dpd_reference_paper_options(self) -> None:
+        """Options needed for the procedures in docs/dpd_reference_procedures.rst."""
+        u = Universe(10.0, 10.0, 10.0)
+        u.add_atoms(
+            [1, 2, 3],
+            [1, 1, 2],
+            [1.0, 2.5, 1.0],
+            [1.0, 1.0, 1.5],
+            [1.0, 1.0, 1.0],
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0],
+        )
+        u.add_bonds([1], [2])
+        sim = DPDSimulator(u, crosslinker_type=99, seed="py_paper_options")
+        sim.config_sigma(0.0)
+
+        sim.config_bond_rest_length(1.0)
+        self.assertAlmostEqual(sim.get_bond_rest_length(), 1.0)
+        with self.assertRaises(ValueError):
+            sim.config_bond_rest_length(-0.5)
+
+        sim.config_a(25.0)
+        sim.config_pair_a(2, 1, 40.0)
+        self.assertAlmostEqual(sim.get_a(), 25.0)
+        self.assertAlmostEqual(sim.get_pair_a(1, 2), 40.0)
+        self.assertAlmostEqual(sim.get_pair_a(1, 1), 25.0)
+        sim.clear_pair_a()
+        self.assertAlmostEqual(sim.get_pair_a(1, 2), 25.0)
+
+        sim.config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)
+        self.assertEqual(
+            sim.get_slip_spring_collapse_handling(), SlipSpringCollapseHandling.REJECT
+        )
+        sim.config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)
+        self.assertEqual(
+            sim.get_pair_virial_contribution(), PairVirialContribution.CONSERVATIVE_ONLY
+        )
+
+        sim.config_bond_formation(
+            1, {1: 2, 2: 1}, 1.2, 1, 2, 1, allow_intramolecular=False
+        )
+        sim.run_simulation(n_steps=1)
+        self.assertEqual(sim.get_nr_of_bonds_to_form(), 0)
+        sim.validate_state()
 
     def test_dpd_timestep_preservation_and_validation(self) -> None:
         u = Universe(8.0, 8.0, 8.0)

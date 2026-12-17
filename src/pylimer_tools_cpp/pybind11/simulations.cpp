@@ -1862,12 +1862,44 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
            "when available, otherwise CPU.")
     .finalize();
 
+  py::native_enum<dpd::SlipSpringCollapseHandling>(
+    m,
+    "SlipSpringCollapseHandling",
+    "enum.Enum",
+    "How a slip-spring shift move that would place both slip-spring ends on "
+    "the same bead is treated.")
+    .value("RELOCATE_RANDOMLY",
+           dpd::SlipSpringCollapseHandling::RELOCATE_RANDOMLY,
+           "Re-create the slip-spring between a random eligible bead pair "
+           "(Langeloth et al., 2013).")
+    .value("REJECT",
+           dpd::SlipSpringCollapseHandling::REJECT,
+           "Reject the move (Schneider et al., 2021).")
+    .finalize();
+
+  py::native_enum<dpd::PairVirialContribution>(
+    m,
+    "PairVirialContribution",
+    "enum.Enum",
+    "Which DPD pair forces enter the virial stress tensor and pressure.")
+    .value("ALL_PAIR_FORCES",
+           dpd::PairVirialContribution::ALL_PAIR_FORCES,
+           "Conservative, dissipative and random pair forces.")
+    .value("CONSERVATIVE_ONLY",
+           dpd::PairVirialContribution::CONSERVATIVE_ONLY,
+           "Conservative pair forces only, as for the equation of state of "
+           "Groot & Warren (1997). Bond and kinetic terms are kept.")
+    .finalize();
+
   py::class_<dpd::DPDSimulator, py::smart_holder>(m,
                                                   "DPDSimulator",
                                                   R"pbdoc(
-     A quick-and-dirty implementation of the dissipative particle dynamics (DPD) simulation
-     with slip-springs as presented by :cite:t:`langeloth_recovering_2013` 
+     Dissipative particle dynamics (DPD, :cite:t:`groot_dissipative_1997`) with optional
+     slip-springs as presented by :cite:t:`langeloth_recovering_2013`
      and :cite:t:`schneider_simulation_2021`.
+
+     See :ref:`dpd_reference_procedures` for how to configure it for the procedures
+     of these and other reference papers.
      )pbdoc")
     .def(py::init<const pe::Universe&,
                   const int,
@@ -1956,8 +1988,95 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::configA,
          R"pbdoc(
           Configure the force-field (pair-style) parameter `A`.
+
+          This is the repulsion between all atom-type pairs without an override
+          from :meth:`config_pair_a`.
      )pbdoc",
          py::arg("A") = 25.)
+    .def("get_a",
+         &dpd::DPDSimulator::getA,
+         R"pbdoc(
+          Get the repulsion parameter `A` used for atom-type pairs without an override.
+     )pbdoc")
+    .def("config_pair_a",
+         &dpd::DPDSimulator::configPairA,
+         R"pbdoc(
+          Configure the repulsion :math:`a_{ij}` between two atom types.
+
+          The value is symmetric in the two types and overrides `A` for this pair,
+          e.g. to map a Flory–Huggins parameter via
+          :math:`a_{ij} \approx a_{ii} + 3.27 \chi_{ij}` at :math:`\rho = 3`
+          (:cite:t:`groot_dissipative_1997`).
+
+          :param type_i: First atom type
+          :param type_j: Second atom type
+          :param a_ij: Repulsion strength between the two types
+     )pbdoc",
+         py::arg("type_i"),
+         py::arg("type_j"),
+         py::arg("a_ij"))
+    .def("get_pair_a",
+         &dpd::DPDSimulator::getPairA,
+         R"pbdoc(
+          Get the repulsion :math:`a_{ij}` between two atom types.
+     )pbdoc",
+         py::arg("type_i"),
+         py::arg("type_j"))
+    .def("clear_pair_a",
+         &dpd::DPDSimulator::clearPairA,
+         R"pbdoc(
+          Remove all per-type repulsion overrides, so that `A` applies to all pairs again.
+     )pbdoc")
+    .def("config_bond_rest_length",
+         &dpd::DPDSimulator::configBondRestLength,
+         R"pbdoc(
+          Configure the rest length :math:`r_0` of the covalent bond springs,
+          :math:`U = \frac{k}{2} (|\mathbf{r}| - r_0)^2`.
+
+          A finite rest length together with stiff bonds and a strong repulsion
+          prevents chain crossing (:cite:t:`nikunen_reptational_2007`).
+          Slip-springs always keep a zero rest length.
+
+          :param rest_length: Rest length (``0`` by default)
+     )pbdoc",
+         py::arg("rest_length") = 0.)
+    .def("get_bond_rest_length",
+         &dpd::DPDSimulator::getBondRestLength,
+         R"pbdoc(
+          Get the rest length of the covalent bond springs.
+     )pbdoc")
+    .def("config_slip_spring_collapse_handling",
+         &dpd::DPDSimulator::configSlipSpringCollapseHandling,
+         R"pbdoc(
+          Configure how a shift move that would place both ends of a slip-spring
+          on the same bead is treated.
+
+          :param handling: :attr:`SlipSpringCollapseHandling.RELOCATE_RANDOMLY` (default,
+              :cite:t:`langeloth_recovering_2013`) or :attr:`SlipSpringCollapseHandling.REJECT`
+              (:cite:t:`schneider_simulation_2021`)
+     )pbdoc",
+         py::arg("handling") =
+           dpd::SlipSpringCollapseHandling::RELOCATE_RANDOMLY)
+    .def("get_slip_spring_collapse_handling",
+         &dpd::DPDSimulator::getSlipSpringCollapseHandling,
+         R"pbdoc(
+          Get how collapsing slip-spring shift moves are treated.
+     )pbdoc")
+    .def("config_pair_virial_contribution",
+         &dpd::DPDSimulator::configPairVirialContribution,
+         R"pbdoc(
+          Configure which pair forces enter the virial stress tensor and pressure.
+
+          :param contribution: :attr:`PairVirialContribution.ALL_PAIR_FORCES` (default) or
+              :attr:`PairVirialContribution.CONSERVATIVE_ONLY`, as used for the
+              equation of state by :cite:t:`groot_dissipative_1997`
+     )pbdoc",
+         py::arg("contribution") = dpd::PairVirialContribution::ALL_PAIR_FORCES)
+    .def("get_pair_virial_contribution",
+         &dpd::DPDSimulator::getPairVirialContribution,
+         R"pbdoc(
+          Get which pair forces enter the virial stress tensor and pressure.
+     )pbdoc")
     .def("config_sigma",
          &dpd::DPDSimulator::configSigma,
          R"pbdoc(
@@ -2100,6 +2219,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Configure the number of steps to do in one DPD sequence.
 
+          With ``with_MC=True``, an MC sequence runs whenever the global step
+          (:meth:`get_current_timestep`) is a multiple of this number, so that
+          splitting a run into several :meth:`run_simulation` calls keeps the ratio.
+
           :param num_steps: Number of DPD steps per sequence
      )pbdoc",
          py::arg("num_steps") = 500)
@@ -2130,13 +2253,18 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
           :param atom_type_form_from: The atom type to start forming bonds from.
           :param atom_type_form_to: The atom type to start forming bonds to.
+          :param allow_intramolecular: Whether bonds may form between two atoms that
+              belonged to the same molecule (connected component of the bonds) when
+              the simulator was constructed. Set to ``False`` to only link different
+              chains, as in :cite:t:`schneider_simulation_2021`.
          )pbdoc",
          py::arg("num_bonds_to_form"),
          py::arg("max_bonds_per_atom_type"),
          py::arg("bond_formation_dist") = 1.1,
          py::arg("attempt_bond_formation_every") = 10,
          py::arg("atom_type_form_from") = 2,
-         py::arg("atom_type_form_to") = 1)
+         py::arg("atom_type_form_to") = 1,
+         py::arg("allow_intramolecular") = true)
     .def("get_nr_of_bonds_to_form",
          &dpd::DPDSimulator::getNrOfBondsToForm,
          R"pbdoc(

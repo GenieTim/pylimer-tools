@@ -62,8 +62,12 @@ namespace {
     uint32_t seed0;
     uint32_t seed1;
     uint32_t numSlipAtoms;
-    uint32_t padSlip;
-    uint32_t pad2;
+    float bondRestLength;
+    uint32_t numPairTypes;
+    uint32_t conservativeVirialOnly;
+    uint32_t pad3;
+    uint32_t pad4;
+    uint32_t pad5;
   };
 
   static_assert(sizeof(MetalSimParams) % 16 == 0,
@@ -123,8 +127,12 @@ struct MetalSimParams {
     uint seed0;
     uint seed1;
     uint numSlipAtoms;
-    uint padSlip;
-    uint pad2;
+    float bondRestLength;
+    uint numPairTypes;
+    uint conservativeVirialOnly;
+    uint pad3;
+    uint pad4;
+    uint pad5;
 };
 
 struct MetalDeformParams {
@@ -257,6 +265,7 @@ inline float3 compute_spring_force_for_atom(
     device const uint* adjPartner,
     device const float4* adjOffset,
     constant MetalSimParams& params,
+    float restLength,
     thread float& s_xx,
     thread float& s_yy,
     thread float& s_zz,
@@ -276,9 +285,15 @@ inline float3 compute_spring_force_for_atom(
                 dr = handle_pbc_triclinic(dr, params);
             }
         }
-        f += params.k * dr;
+        // U = k/2 (|r| - r0)^2  ->  F = k (1 - r0/|r|) r
+        float kEff = params.k;
+        if (restLength > 0.0f) {
+            float r2 = dot(dr, dr);
+            kEff *= (r2 > 0.0f) ? (1.0f - restLength * rsqrt(r2)) : 0.0f;
+        }
+        f += kEff * dr;
         if (kComputeStress) {
-            float factor = -0.5f * params.k;
+            float factor = -0.5f * kEff;
             s_xx += factor * dr.x * dr.x;
             s_yy += factor * dr.y * dr.y;
             s_zz += factor * dr.z * dr.z;
@@ -461,6 +476,7 @@ kernel void dpd_bond_forces(
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
             wrappedPos, imageFlags, bondAdjPartner, bondAdjOffset, params,
+            params.bondRestLength,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] = float4(f, 0.0f);
     }
@@ -512,6 +528,7 @@ kernel void dpd_bond_forces_and_scatter(
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
             wrappedPos, imageFlags, bondAdjPartner, bondAdjOffset, params,
+            params.bondRestLength,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] = float4(f, 0.0f);
 
@@ -564,6 +581,7 @@ kernel void dpd_slipspring_forces(
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
             wrappedPos, imageFlags, slipAdjPartner, slipAdjOffset, params,
+            0.0f,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] += float4(f, 0.0f);
     }
@@ -587,6 +605,8 @@ kernel void dpd_pair_forces(
     device float4* forces [[buffer(5)]],
     device float* partialStress [[buffer(6)]],
     constant MetalSimParams& params [[buffer(7)]],
+    device const uint* atomTypeIdx [[buffer(8)]],
+    device const float* pairATable [[buffer(9)]],
     uint s [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]],
@@ -618,6 +638,9 @@ kernel void dpd_pair_forces(
         int xEnd   = (params.fullAxisMask & 1u) ? nCellsI.x : (int(c.x) + params.halfSpan.x + 1);
 
         float3 f_pair = float3(0.0f);
+        const bool usePairTable = params.numPairTypes > 0u;
+        const uint pairRowI =
+            usePairTable ? atomTypeIdx[origI] * params.numPairTypes : 0u;
 
         for (int kz = zStart; kz < zEnd; ++kz) {
             int nz = kz;
@@ -654,7 +677,11 @@ kernel void dpd_pair_forces(
                             float wR = 1.0f - r * params.invCutoff;
                             float3 e_ij = dr * invR;
                             float3 velJ = sortedVel[p].xyz;
-                            float f_mag = params.A * wR - params.gamma * (wR * wR) * dot(e_ij, velI - velJ);
+                            float aij = usePairTable
+                                ? pairATable[pairRowI + atomTypeIdx[sortedOrigIdx[p]]]
+                                : params.A;
+                            float f_cons = aij * wR;
+                            float f_mag = f_cons - params.gamma * (wR * wR) * dot(e_ij, velI - velJ);
                             if (kHasNoise) {
                                 uint origJ = sortedOrigIdx[p];
                                 uint lo = min(origI, origJ);
@@ -670,7 +697,8 @@ kernel void dpd_pair_forces(
                             }
                             f_pair += f_mag * e_ij;
                             if (kComputeStress) {
-                                float factor = 0.5f * f_mag * invR;
+                                float f_vir = params.conservativeVirialOnly != 0u ? f_cons : f_mag;
+                                float factor = 0.5f * f_vir * invR;
                                 s_xx += factor * dr.x * dr.x;
                                 s_yy += factor * dr.y * dr.y;
                                 s_zz += factor * dr.z * dr.z;
@@ -872,7 +900,8 @@ kernel void dpd_deform_bonds(
                                        const uint32_t numSlipAtoms,
                                        const uint64_t stepCounter,
                                        const uint32_t seed0,
-                                       const uint32_t seed1)
+                                       const uint32_t seed1,
+                                       const uint32_t numPairTypes)
   {
     const Eigen::Array3d perpL = box.getReducedPerpendicularThicknesses();
     const std::array<size_t, 3> dims =
@@ -943,6 +972,9 @@ kernel void dpd_deform_bonds(
     out.seed0 = seed0;
     out.seed1 = seed1;
     out.numSlipAtoms = numSlipAtoms;
+    out.bondRestLength = static_cast<float>(params.bondRestLength);
+    out.conservativeVirialOnly = params.conservativeVirialOnly ? 1u : 0u;
+    out.numPairTypes = numPairTypes;
     return out;
   }
 
@@ -1385,6 +1417,24 @@ struct MetalDPDBackend::Impl
   id<MTLBuffer> bufPartialStressSlip = nil;
   size_t capPartialSlipTgs = 0;
 
+  // Per-type pair repulsion (a 1-element dummy while disabled)
+  id<MTLBuffer> bufAtomTypeIdx = nil;
+  id<MTLBuffer> bufPairATable = nil;
+  uint32_t numPairTypes = 0;
+
+  void ensurePairRepulsionBuffers()
+  {
+    if (!this->bufAtomTypeIdx) {
+      id<MTLDevice> device = MetalDPDContext::instance().getDevice();
+      this->bufAtomTypeIdx =
+        [device newBufferWithLength:sizeof(uint32_t)
+                            options:MTLResourceStorageModeShared];
+      this->bufPairATable =
+        [device newBufferWithLength:sizeof(float)
+                            options:MTLResourceStorageModeShared];
+    }
+  }
+
   // Cell list + scan buffers
   id<MTLBuffer> bufCellCounts = nil;
   id<MTLBuffer> bufCellOffsets = nil;
@@ -1444,6 +1494,8 @@ struct MetalDPDBackend::Impl
         [device newBufferWithLength:this->capBondAdj * sizeof(simd_float4)
                             options:MTLResourceStorageModeShared];
     }
+
+    this->ensurePairRepulsionBuffers();
 
     const size_t numTgs =
       std::max<size_t>(1, (reqAtoms + kThreadgroupSize - 1) / kThreadgroupSize);
@@ -1777,6 +1829,8 @@ struct MetalDPDBackend::Impl
     [enc setBuffer:this->bufForces offset:0 atIndex:5];
     [enc setBuffer:this->bufPartialStressPair offset:0 atIndex:6];
     [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:7];
+    [enc setBuffer:this->bufAtomTypeIdx offset:0 atIndex:8];
+    [enc setBuffer:this->bufPairATable offset:0 atIndex:9];
     [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
   }
@@ -2259,6 +2313,44 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
 }
 
 void
+MetalDPDBackend::uploadPairRepulsion(const std::vector<int>& atomTypeIdx,
+                                     const Eigen::MatrixXd& table)
+{
+  INVALIDARG_EXP_IFN(table.rows() == table.cols(),
+                     "The pair repulsion table must be square.");
+  const size_t nTypes = static_cast<size_t>(table.rows());
+  if (nTypes == 0) {
+    this->impl->numPairTypes = 0u;
+    return;
+  }
+  id<MTLDevice> device = MetalDPDContext::instance().getDevice();
+  const size_t nAtoms = std::max<size_t>(1, atomTypeIdx.size());
+  this->impl->bufAtomTypeIdx =
+    [device newBufferWithLength:nAtoms * sizeof(uint32_t)
+                        options:MTLResourceStorageModeShared];
+  uint32_t* const typePtr =
+    static_cast<uint32_t*>([this->impl->bufAtomTypeIdx contents]);
+  for (size_t i = 0; i < atomTypeIdx.size(); ++i) {
+    INVALIDARG_EXP_IFN(atomTypeIdx[i] >= 0 &&
+                         static_cast<size_t>(atomTypeIdx[i]) < nTypes,
+                       "Atom type index out of range of the pair table.");
+    typePtr[i] = static_cast<uint32_t>(atomTypeIdx[i]);
+  }
+  this->impl->bufPairATable =
+    [device newBufferWithLength:nTypes * nTypes * sizeof(float)
+                        options:MTLResourceStorageModeShared];
+  float* const tablePtr =
+    static_cast<float*>([this->impl->bufPairATable contents]);
+  for (size_t a = 0; a < nTypes; ++a) {
+    for (size_t b = 0; b < nTypes; ++b) {
+      tablePtr[a * nTypes + b] = static_cast<float>(
+        table(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(b)));
+    }
+  }
+  this->impl->numPairTypes = static_cast<uint32_t>(nTypes);
+}
+
+void
 MetalDPDBackend::uploadSlipSprings(const int numAtoms,
                                    const int numCovalentBonds,
                                    const int numSlipSprings,
@@ -2413,7 +2505,8 @@ MetalDPDBackend::computeForcesOnly(const MetalDPDForceParams& params,
                    this->impl->numSlipAtoms,
                    this->impl->nextRngStep(hasNoise),
                    this->impl->seed0,
-                   this->impl->seed1);
+                   this->impl->seed1,
+                   this->impl->numPairTypes);
   if (this->impl->numAtoms > 1u) {
     this->impl->ensureCellAndSortBuffers(
       static_cast<size_t>(this->impl->numAtoms),
@@ -2473,7 +2566,8 @@ MetalDPDBackend::runBatchedSteps(const int numSteps,
                                             this->impl->numSlipAtoms,
                                             this->impl->stepCounter,
                                             this->impl->seed0,
-                                            this->impl->seed1);
+                                            this->impl->seed1,
+                                            this->impl->numPairTypes);
   if (this->impl->numAtoms > 1u) {
     this->impl->ensureCellAndSortBuffers(
       static_cast<size_t>(this->impl->numAtoms),
@@ -2613,14 +2707,16 @@ MetalDPDBackend::runDeformingSteps(
                                                     this->impl->numSlipAtoms,
                                                     stepForRng,
                                                     this->impl->seed0,
-                                                    this->impl->seed1);
+                                                    this->impl->seed1,
+                                                    this->impl->numPairTypes);
       const MetalSimParams nParams = buildSimParams(nextBox,
                                                     params,
                                                     this->impl->numAtoms,
                                                     this->impl->numSlipAtoms,
                                                     stepForRng,
                                                     this->impl->seed0,
-                                                    this->impl->seed1);
+                                                    this->impl->seed1,
+                                                    this->impl->numPairTypes);
       maxCellsInChunk = std::max(maxCellsInChunk, nParams.totalCells);
 
       chunkNextBoxes.push_back(nextBox);

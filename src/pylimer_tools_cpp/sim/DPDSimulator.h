@@ -16,15 +16,19 @@
 #include "../entities/UniverseSerialization.h"
 #include <cereal/access.hpp>
 #include <cereal/types/base_class.hpp>
+#include <cereal/types/map.hpp>
 #include <cereal/types/polymorphic.hpp>
+#include <cereal/types/utility.hpp>
 #endif
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #ifdef OPENMP_FOUND
 #include <omp.h>
@@ -65,6 +69,31 @@ namespace dpd {
     CPU = 0,
     METAL = 1,
     AUTO = 2
+  };
+
+  /**
+   * @brief How a slip-spring shift move that would place both slip-spring
+   * ends on the same bead is treated.
+   */
+  enum class SlipSpringCollapseHandling : int
+  {
+    /** Re-create the slip-spring between a random eligible bead pair, as
+     * described by Langeloth et al. (2013). */
+    RELOCATE_RANDOMLY = 0,
+    /** Reject (discard) the move, as described by Schneider et al. (2021). */
+    REJECT = 1
+  };
+
+  /**
+   * @brief Which pair forces enter the virial stress tensor and pressure.
+   */
+  enum class PairVirialContribution : int
+  {
+    /** Conservative, dissipative and random pair forces. */
+    ALL_PAIR_FORCES = 0,
+    /** Conservative pair forces only, as used by Groot & Warren (1997) for
+     * the equation of state. Bond and kinetic contributions are kept. */
+    CONSERVATIVE_ONLY = 1
   };
 
   class MetalDPDBackend;
@@ -114,6 +143,14 @@ namespace dpd {
     bool shiftOneAtATime = false;
     bool shiftPossibilityEmpty = true;
     double A = 25.;
+    // per atom-type pair overrides of A, keyed with first <= second
+    std::map<std::pair<int, int>, double> pairAOverrides;
+    double bondRestLength = 0.;
+    bool allowIntramolecularBondFormation = true;
+    SlipSpringCollapseHandling slipSpringCollapseHandling =
+      SlipSpringCollapseHandling::RELOCATE_RANDOMLY;
+    PairVirialContribution pairVirialContribution =
+      PairVirialContribution::ALL_PAIR_FORCES;
     double dt = 0.06;
     double gamma = 0.5 * 3. * 3.;
     double highCutoff = 2.0;
@@ -171,6 +208,15 @@ namespace dpd {
     std::vector<int> atomTypes;
     std::vector<long int> atomIds;
     std::vector<size_t> chainEndIndices;
+    // connected components of the covalent bonds at construction, used to
+    // optionally forbid intramolecular bond formation
+    std::vector<int> initialMoleculeIdx;
+    // derived (not serialized), only built once overrides are set: the sorted
+    // atom types, the compact type index per atom, and the symmetric repulsion
+    // table over the compact indices (empty without overrides)
+    std::vector<int> uniqueAtomTypes;
+    std::vector<int> compactAtomTypeIdx;
+    Eigen::MatrixXd pairATable;
     // bonds
     Eigen::ArrayXi bondPartnerCoordinatesA;
     Eigen::ArrayXi bondPartnersA;
@@ -198,6 +244,7 @@ namespace dpd {
     bool metalStateDirty = true;
     bool metalCovalentTopologyDirty = true;
     bool metalSlipSpringTopologyDirty = true;
+    bool metalPairTableDirty = true;
     bool metalHasAuthoritativeState = false;
     double lastMetalTemperature = 0.0;
     static constexpr int kMetalAutoMinAtoms = 1000;
@@ -227,7 +274,26 @@ namespace dpd {
     /** Download what the outputs due at @p outputStep need from Metal. */
     void syncMetalForOutput(const long int outputStep);
     void resetMetalBackendOnLoad();
-    void runMCPhase(const double temperature, DPDPerformanceTimer& timer);
+    void runMCPhase(DPDPerformanceTimer& timer);
+    /** Rebuild compactAtomTypeIdx and pairATable from pairAOverrides. */
+    void rebuildPairATable();
+    /** Label the connected components of the current covalent bonds. */
+    void computeInitialMoleculeIdx();
+    /** Recompute isRelocationTarget and chainEndIndices for all atoms. */
+    void rebuildRelocationTargets();
+    bool computeIsRelocationTarget(const size_t atomIdx) const;
+    /** Indices of all atoms for which isSlipSpringAnchorCandidate() holds. */
+    std::vector<size_t> collectAnchorCandidates() const;
+    /** Whether a slip-spring end may sit on this bead: a non-crosslinker
+     * chain bead with one or two covalent bonds (excludes free solvent beads
+     * and branch points). */
+    bool isSlipSpringAnchorCandidate(const size_t atomIdx) const
+    {
+      const int f =
+        this->idxFunctionalities[static_cast<Eigen::Index>(atomIdx)];
+      return this->atomTypes[atomIdx] != this->crossLinkerType && f >= 1 &&
+             f <= 2;
+    }
     void finishSimulationRun(const long int nSteps,
                              const bool wasInterrupted,
                              const std::function<void()>& cleanupInterrupt,
@@ -248,7 +314,6 @@ namespace dpd {
                         const pylimer_tools::entities::Box& originalBox,
                         const double halfDt,
                         const double lambdaDt,
-                        double& temperature,
                         DPDPerformanceTimer& timer);
     /**
      * @brief Advance the Metal simulation state by `batchLen` DPD steps,
@@ -257,9 +322,7 @@ namespace dpd {
     void advanceMetalBatch(const long int step,
                            const int batchLen,
                            const long int nSteps,
-                           const bool withMC,
                            const pylimer_tools::entities::Box& originalBox,
-                           double& temperature,
                            DPDPerformanceTimer& timer);
 
   public:
@@ -538,6 +601,24 @@ namespace dpd {
     void configSpringConstant(const double nk) { this->k = nk; }
 
     /**
+     * @brief Configure the rest length of the covalent bond springs
+     *
+     * Covalent bonds then follow U = k/2 (|r| - r0)^2, as used e.g. by
+     * Nikunen et al. (2007) to prevent chain crossing. Slip-springs always
+     * keep a zero rest length.
+     *
+     * @param r0 Rest length (default: 0, must be finite and >= 0)
+     */
+    void configBondRestLength(const double r0 = 0.)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(r0) && r0 >= 0.0,
+                         "Bond rest length must be finite and non-negative.");
+      this->bondRestLength = r0;
+    }
+
+    double getBondRestLength() const { return this->bondRestLength; }
+
+    /**
      * @brief Get the current spring constant value
      *
      * @return Current spring constant
@@ -608,48 +689,85 @@ namespace dpd {
     /**
      * @brief Configure the A parameter for DPD repulsive interactions
      *
+     * This is the repulsion between all atom-type pairs that have no
+     * override from configPairA().
+     *
      * @param newA Repulsion strength parameter
      */
-    void configA(const double newA) { this->A = newA; }
+    void configA(const double newA)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(newA), "A must be finite.");
+      this->A = newA;
+      this->rebuildPairATable();
+    }
+
+    double getA() const { return this->A; }
+
+    /**
+     * @brief Configure the repulsion a_ij between two atom types
+     *
+     * Enables e.g. the Flory–Huggins mapping of Groot & Warren (1997),
+     * a_ij = a_ii + 3.27 chi_ij at rho = 3. The value is symmetric in the two
+     * types and overrides the global A for this pair.
+     *
+     * @param typeI First atom type
+     * @param typeJ Second atom type
+     * @param aij Repulsion strength for this pair of types
+     */
+    void configPairA(const int typeI, const int typeJ, const double aij)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(aij), "a_ij must be finite.");
+      this->pairAOverrides[std::minmax(typeI, typeJ)] = aij;
+      this->rebuildPairATable();
+    }
+
+    /**
+     * @brief Get the repulsion between two atom types
+     */
+    double getPairA(const int typeI, const int typeJ) const
+    {
+      const auto it = this->pairAOverrides.find(std::minmax(typeI, typeJ));
+      return it == this->pairAOverrides.end() ? this->A : it->second;
+    }
+
+    /**
+     * @brief Remove all per-type repulsion overrides, so that A applies to
+     * all pairs again
+     */
+    void clearPairA()
+    {
+      this->pairAOverrides.clear();
+      this->rebuildPairATable();
+    }
+
+    void configSlipSpringCollapseHandling(
+      const SlipSpringCollapseHandling handling =
+        SlipSpringCollapseHandling::RELOCATE_RANDOMLY)
+    {
+      this->slipSpringCollapseHandling = handling;
+    }
+
+    SlipSpringCollapseHandling getSlipSpringCollapseHandling() const
+    {
+      return this->slipSpringCollapseHandling;
+    }
+
+    void configPairVirialContribution(
+      const PairVirialContribution contribution =
+        PairVirialContribution::ALL_PAIR_FORCES)
+    {
+      this->pairVirialContribution = contribution;
+    }
+
+    PairVirialContribution getPairVirialContribution() const
+    {
+      return this->pairVirialContribution;
+    }
 
     void configAllowRelocationInNetwork(const bool allowReloc)
     {
       this->allowRelocationInNetwork = allowReloc;
-      this->isRelocationTarget.setConstant(false);
-      this->chainEndIndices.clear();
-      for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms);
-           ++i) {
-        if (this->idxFunctionalities[i] < 2) {
-          this->isRelocationTarget[i] = true;
-          this->chainEndIndices.push_back(static_cast<size_t>(i));
-        } else if (allowReloc && this->atomTypes[static_cast<size_t>(i)] !=
-                                   this->crossLinkerType) {
-          // check if this is a bead that's connected to a crosslinker
-          if (this->idxFunctionalities[i] == 2) {
-            const bool oneOfTheBeadsIsXlink = std::ranges::any_of(
-              this->bondsOfIndex[static_cast<size_t>(i)],
-              [&](const size_t bondIdx) {
-                if (bondIdx >= static_cast<size_t>(this->numBonds)) {
-                  return false;
-                }
-                const Eigen::Index bondEigenIdx =
-                  static_cast<Eigen::Index>(bondIdx);
-                assert(this->bondPartnersA[bondEigenIdx] == i ||
-                       this->bondPartnersB[bondEigenIdx] == i);
-                return this->atomTypes[static_cast<size_t>(
-                         this->bondPartnersA[bondEigenIdx])] ==
-                         this->crossLinkerType ||
-                       this->atomTypes[static_cast<size_t>(
-                         this->bondPartnersB[bondEigenIdx])] ==
-                         this->crossLinkerType;
-              });
-            if (oneOfTheBeadsIsXlink) {
-              this->isRelocationTarget[i] = true;
-              this->chainEndIndices.push_back(static_cast<size_t>(i));
-            }
-          }
-        }
-      }
+      this->rebuildRelocationTargets();
     }
 
     void startMeasuringMSDForAtoms(const std::vector<size_t>& atomIds);
@@ -704,7 +822,8 @@ namespace dpd {
       const double bondFormationDist = 1.1,
       const int formBondEvery = 10,
       const int formFrom = 2,
-      const int formTo = 1)
+      const int formTo = 1,
+      const bool allowIntramolecular = true)
     {
       INVALIDARG_EXP_IFN(numBondsToForm >= 0,
                          "Number of bonds to form must be >= 0, got " +
@@ -751,6 +870,7 @@ namespace dpd {
       this->formBondsEvery = formBondEvery;
       this->atomTypeBondFormationFrom = formFrom;
       this->atomTypeBondFormationTo = formTo;
+      this->allowIntramolecularBondFormation = allowIntramolecular;
     }
 
     int getNrOfBondsToForm() const { return this->bondsToForm; }
@@ -1144,7 +1264,23 @@ namespace dpd {
         backend = DPDBackend::CPU;
         metalStepCounter = 0;
       }
+      if (version > 9) {
+        ar(pairAOverrides,
+           bondRestLength,
+           allowIntramolecularBondFormation,
+           slipSpringCollapseHandling,
+           pairVirialContribution,
+           initialMoleculeIdx);
+      }
       if constexpr (Archive::is_loading::value) {
+        if (version <= 9) {
+          // the relocation target rules changed in version 10; newer files
+          // keep their stored order of chainEndIndices, so that a restarted
+          // run draws the same relocation candidates as an uninterrupted one
+          this->computeInitialMoleculeIdx();
+          this->rebuildRelocationTargets();
+        }
+        this->rebuildPairATable();
         this->resetMetalBackendOnLoad();
       }
       if (version <= 6 || this->threadRNGs.size() <
@@ -1231,7 +1367,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 9);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 10);
 #endif
 
 #endif

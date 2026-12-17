@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -1028,9 +1028,12 @@ class DPDBackend(enum.Enum):
 class DPDSimulator:
     """
     
-         A quick-and-dirty implementation of the dissipative particle dynamics (DPD) simulation
-         with slip-springs as presented by :cite:t:`langeloth_recovering_2013` 
+         Dissipative particle dynamics (DPD, :cite:t:`groot_dissipative_1997`) with optional
+         slip-springs as presented by :cite:t:`langeloth_recovering_2013`
          and :cite:t:`schneider_simulation_2021`.
+    
+         See :ref:`dpd_reference_procedures` for how to configure it for the procedures
+         of these and other reference papers.
          
     """
     @staticmethod
@@ -1062,9 +1065,16 @@ class DPDSimulator:
         """
                   Return ``True`` if minimum-image PBC is assumed sufficient for bonds, ``False`` if per-bond periodic box offsets are tracked.
         """
+    def clear_pair_a(self) -> None:
+        """
+                  Remove all per-type repulsion overrides, so that `A` applies to all pairs again.
+        """
     def config_a(self, A: typing.SupportsFloat | typing.SupportsIndex = 25.0) -> None:
         """
                   Configure the force-field (pair-style) parameter `A`.
+        
+                  This is the repulsion between all atom-type pairs without an override
+                  from :meth:`config_pair_a`.
         """
     def config_allow_relocation_in_network(self, allow_relocation_in_network: bool = False) -> None:
         """
@@ -1103,7 +1113,7 @@ class DPDSimulator:
         
                   :param backend: Compute backend (``DPDBackend.CPU``, ``DPDBackend.METAL``, or ``DPDBackend.AUTO``)
         """
-    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1) -> None:
+    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1, allow_intramolecular: bool = True) -> None:
         """
                   Configure how to do bond formation during the run.
         
@@ -1113,6 +1123,21 @@ class DPDSimulator:
                   :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
                   :param atom_type_form_from: The atom type to start forming bonds from.
                   :param atom_type_form_to: The atom type to start forming bonds to.
+                  :param allow_intramolecular: Whether bonds may form between two atoms that
+                      belonged to the same molecule (connected component of the bonds) when
+                      the simulator was constructed. Set to ``False`` to only link different
+                      chains, as in :cite:t:`schneider_simulation_2021`.
+        """
+    def config_bond_rest_length(self, rest_length: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> None:
+        """
+                  Configure the rest length :math:`r_0` of the covalent bond springs,
+                  :math:`U = \\frac{k}{2} (|\\mathbf{r}| - r_0)^2`.
+        
+                  A finite rest length together with stiff bonds and a strong repulsion
+                  prevents chain crossing (:cite:t:`nikunen_reptational_2007`).
+                  Slip-springs always keep a zero rest length.
+        
+                  :param rest_length: Rest length (``0`` by default)
         """
     def config_box_deformation(self, target_box: Box) -> None:
         """
@@ -1130,6 +1155,10 @@ class DPDSimulator:
         """
                   Configure the number of steps to do in one DPD sequence.
         
+                  With ``with_MC=True``, an MC sequence runs whenever the global step
+                  (:meth:`get_current_timestep`) is a multiple of this number, so that
+                  splitting a run into several :meth:`run_simulation` calls keeps the ratio.
+        
                   :param num_steps: Number of DPD steps per sequence
         """
     def config_num_steps_mc(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 500) -> None:
@@ -1137,6 +1166,27 @@ class DPDSimulator:
                   Configure the number of steps to do in one MC sequence.
         
                   :param num_steps: Number of Monte Carlo steps per sequence
+        """
+    def config_pair_a(self, type_i: typing.SupportsInt | typing.SupportsIndex, type_j: typing.SupportsInt | typing.SupportsIndex, a_ij: typing.SupportsFloat | typing.SupportsIndex) -> None:
+        """
+                  Configure the repulsion :math:`a_{ij}` between two atom types.
+        
+                  The value is symmetric in the two types and overrides `A` for this pair,
+                  e.g. to map a Flory–Huggins parameter via
+                  :math:`a_{ij} \\approx a_{ii} + 3.27 \\chi_{ij}` at :math:`\\rho = 3`
+                  (:cite:t:`groot_dissipative_1997`).
+        
+                  :param type_i: First atom type
+                  :param type_j: Second atom type
+                  :param a_ij: Repulsion strength between the two types
+        """
+    def config_pair_virial_contribution(self, contribution: PairVirialContribution = ...) -> None:
+        """
+                  Configure which pair forces enter the virial stress tensor and pressure.
+        
+                  :param contribution: :attr:`PairVirialContribution.ALL_PAIR_FORCES` (default) or
+                      :attr:`PairVirialContribution.CONSERVATIVE_ONLY`, as used for the
+                      equation of state by :cite:t:`groot_dissipative_1997`
         """
     def config_restart_output(self, file: str, output_every: typing.SupportsInt | typing.SupportsIndex = 50000) -> None:
         """
@@ -1168,6 +1218,15 @@ class DPDSimulator:
     def config_sigma(self, sigma: typing.SupportsFloat | typing.SupportsIndex = 3.0) -> None:
         """
                   Configure the force-field (pair-style) parameter `\\sigma` (and set `\\gamma = 0.5 \\sigma^2`).
+        """
+    def config_slip_spring_collapse_handling(self, handling: SlipSpringCollapseHandling = ...) -> None:
+        """
+                  Configure how a shift move that would place both ends of a slip-spring
+                  on the same bead is treated.
+        
+                  :param handling: :attr:`SlipSpringCollapseHandling.RELOCATE_RANDOMLY` (default,
+                      :cite:t:`langeloth_recovering_2013`) or :attr:`SlipSpringCollapseHandling.REJECT`
+                      (:cite:t:`schneider_simulation_2021`)
         """
     def config_slipspring_high_cutoff(self, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0) -> None:
         """
@@ -1207,6 +1266,10 @@ class DPDSimulator:
                   :param bond_type: Bond type for created slip-springs (``0`` inherits ``slipspring_bond_type``)
                   :return: Number of slip-springs actually created
         """
+    def get_a(self) -> float:
+        """
+                  Get the repulsion parameter `A` used for atom-type pairs without an override.
+        """
     def get_backend(self) -> DPDBackend:
         """
                   Get the configured compute backend.
@@ -1218,6 +1281,10 @@ class DPDSimulator:
                   Get the lengths of all bonds in the system.
         
                   :return: Vector containing the length of each bond
+        """
+    def get_bond_rest_length(self) -> float:
+        """
+                  Get the rest length of the covalent bond springs.
         """
     def get_coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
@@ -1310,6 +1377,14 @@ class DPDSimulator:
         """
                   Get the number of accepted slip-spring shift moves in the most recent MC sequence.
         """
+    def get_pair_a(self, type_i: typing.SupportsInt | typing.SupportsIndex, type_j: typing.SupportsInt | typing.SupportsIndex) -> float:
+        """
+                  Get the repulsion :math:`a_{ij}` between two atom types.
+        """
+    def get_pair_virial_contribution(self) -> PairVirialContribution:
+        """
+                  Get which pair forces enter the virial stress tensor and pressure.
+        """
     def get_shift_one_at_a_time(self) -> bool:
         """
                   Get whether slip-springs are shifted one at a time.
@@ -1331,6 +1406,10 @@ class DPDSimulator:
                   Get the bond type identifier used for slip-springs.
         
                   :return: Bond type for slip-springs
+        """
+    def get_slip_spring_collapse_handling(self) -> SlipSpringCollapseHandling:
+        """
+                  Get how collapsing slip-spring shift moves are treated.
         """
     def get_spring_constant(self) -> float:
         """
@@ -4500,6 +4579,12 @@ class OutputConfiguration:
     @use_every.setter
     def use_every(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
+class PairVirialContribution(enum.Enum):
+    """
+    Which DPD pair forces enter the virial stress tensor and pressure.
+    """
+    ALL_PAIR_FORCES: typing.ClassVar[PairVirialContribution]  # value = <PairVirialContribution.ALL_PAIR_FORCES: 0>
+    CONSERVATIVE_ONLY: typing.ClassVar[PairVirialContribution]  # value = <PairVirialContribution.CONSERVATIVE_ONLY: 1>
 class ResistanceDistanceAnalysis:
     """
     
@@ -5104,6 +5189,12 @@ class SlipMode(enum.Enum):
     """
     FIXED: typing.ClassVar[SlipMode]  # value = <SlipMode.FIXED: 0>
     SLIDING: typing.ClassVar[SlipMode]  # value = <SlipMode.SLIDING: 1>
+class SlipSpringCollapseHandling(enum.Enum):
+    """
+    How a slip-spring shift move that would place both slip-spring ends on the same bead is treated.
+    """
+    REJECT: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.REJECT: 1>
+    RELOCATE_RANDOMLY: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.RELOCATE_RANDOMLY: 0>
 class StrandCategory(enum.IntEnum):
     """
     Topological category of a strand in a CrosslinkerUniverse.

@@ -485,3 +485,39 @@ TEST_CASE("OutputSupportingSimulation preserves high precision for small "
   const double parsed = std::stod(lines[1]);
   CHECK(parsed == Catch::Approx(smallVal).epsilon(1e-12));
 }
+
+TEST_CASE("OutputSupportingSimulation averages a partial window over the "
+          "samples it holds",
+          "[analysis][OutputSupportingSimulation]")
+{
+  const std::string avgFile =
+    (std::filesystem::temp_directory_path() / "pylimer_oss_partial_window.txt")
+      .string();
+  const TempFileGuard cleanup({ avgFile });
+
+  MockOutputSimulation sim;
+  ps::OutputConfiguration avgCfg;
+  avgCfg.filename = avgFile;
+  avgCfg.useEvery = 1;
+  avgCfg.outputEvery = 10;
+  avgCfg.intValues = { ps::ComputedIntValues::STEP };
+  REQUIRE_NOTHROW(sim.configAverageOutput({ avgCfg }));
+
+  // configured mid-run: the first window holds steps 4..10 only
+  sim.exposePrepareAllOutputs();
+  for (long int step = 4; step <= 20; ++step) {
+    sim.exposeHandleOutput(step);
+  }
+  sim.exposeCloseAllOutputs();
+
+  const std::vector<std::string> lines = readLines(avgFile);
+  REQUIRE(lines.size() == 3);
+  const std::vector<std::string> first = splitTab(lines[1]);
+  const std::vector<std::string> second = splitTab(lines[2]);
+  REQUIRE(first.size() == 2);
+  REQUIRE(second.size() == 2);
+  CHECK(first[0] == "10");
+  CHECK(std::stod(first[1]) == Catch::Approx(7.0));
+  CHECK(second[0] == "20");
+  CHECK(std::stod(second[1]) == Catch::Approx(15.5));
+}

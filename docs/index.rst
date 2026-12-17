@@ -73,6 +73,7 @@ Basic usage example:
 
    nomenclature
    assumptions
+   dpd_reference_procedures
    cli
    auto_examples/index
    acknowledgements

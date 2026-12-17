@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <chrono>
 #include <cmath>
@@ -358,6 +359,41 @@ TEST_CASE("DPD Metal deterministic conservative forces and stress match CPU",
     sim->configSpringConstant(0.0);
     sim->configSigma(0.0);
     sim->configGamma(0.0);
+  }
+
+  compareDeterministicForcesAndStress(simCpu, simMetal, 1e-3, 5e-4);
+}
+
+TEST_CASE("DPD Metal bond rest length, pair a_ij and virial modes match CPU",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+
+  pe::Universe universe = loadMelt83Universe();
+  // non-zero velocities, so that the dissipative forces enter the virial
+  universe.resampleVelocities(0.0, 1.0, "metal_paper_opts_velocities");
+  pcd::DPDSimulator simCpu(universe, 2, 9, false, "metal_paper_opts_seed");
+  pcd::DPDSimulator simMetal(universe, 2, 9, false, "metal_paper_opts_seed");
+  simMetal.configBackend(pcd::DPDBackend::METAL);
+  REQUIRE(simCpu.createSlipSprings(200) > 0);
+  REQUIRE(simMetal.createSlipSprings(200) > 0);
+
+  const pcd::PairVirialContribution virial =
+    GENERATE(pcd::PairVirialContribution::ALL_PAIR_FORCES,
+             pcd::PairVirialContribution::CONSERVATIVE_ONLY);
+  CAPTURE(static_cast<int>(virial));
+  for (pcd::DPDSimulator* sim : { &simCpu, &simMetal }) {
+    sim->configA(25.0);
+    sim->configPairA(1, 1, 30.0);
+    sim->configPairA(1, 2, 35.0);
+    sim->configPairA(2, 2, 20.0);
+    sim->configSpringConstant(20.0);
+    sim->configBondRestLength(0.8);
+    sim->configSigma(0.0);
+    sim->configGamma(4.5);
+    sim->configPairVirialContribution(virial);
   }
 
   compareDeterministicForcesAndStress(simCpu, simMetal, 1e-3, 5e-4);
@@ -828,8 +864,13 @@ TEST_CASE("DPD Metal supports slip-spring MC, bond formation, deformation, "
     REQUIRE_NOTHROW(simCpu.runSimulation(20, true));
     REQUIRE_NOTHROW(simMetal.runSimulation(20, true));
 
+    CAPTURE(simCpu.getNumShifts(), simMetal.getNumShifts());
     CHECK(simMetal.getNumShifts() > 0);
-    CHECK(std::abs(simMetal.getNumShifts() - simCpu.getNumShifts()) <= 10);
+    // fp32 rounding flips individual Metropolis decisions, after which the
+    // RNG streams diverge: compare the acceptance statistics, not the paths
+    // (the MC samples at the target k_B T = 1, accepting ~30% of the moves)
+    CHECK(std::abs(simMetal.getNumShifts() - simCpu.getNumShifts()) <=
+          0.25 * simCpu.getNumShifts());
     CHECK_NOTHROW(simMetal.validateState());
     CHECK(simMetal.getUniverse(true).getBox() == shearedTarget);
 

@@ -28,9 +28,12 @@ OutputSupportingSimulation::prepareAllOutputs()
   // prepare averages
   const int numAverages = this->openFilesOutputHeader(
     this->outputAverageConfigs, "# OutputStep\t", this->outputConfigs.size());
-  if (this->runningAverages.size() != static_cast<size_t>(numAverages)) {
-    // e.g. if startMeasuringMSDForAtoms was called after configAverageOutput
+  if (this->runningAverages.size() != static_cast<size_t>(numAverages) ||
+      this->averageSampleCounts.size() != this->outputAverageConfigs.size()) {
+    // e.g. if startMeasuringMSDForAtoms was called after configAverageOutput,
+    // or after loading an old restart file: start new averaging windows
     this->runningAverages.assign(static_cast<size_t>(numAverages), 0.0);
+    this->averageSampleCounts.assign(this->outputAverageConfigs.size(), 0);
   }
   this->doAverage = numAverages > 0;
 
@@ -223,18 +226,19 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
     bool hasCoordinates = false;
     Eigen::VectorXd relCoords;
     size_t averagesIdx = 0;
-    for (const OutputConfiguration& oc : this->outputAverageConfigs) {
+    for (size_t configIdx = 0; configIdx < this->outputAverageConfigs.size();
+         ++configIdx) {
+      const OutputConfiguration& oc = this->outputAverageConfigs[configIdx];
       const size_t previousAverageIdx = averagesIdx;
       if ((currentStep % oc.useEvery) == 0) {
-        const double multiplier = (static_cast<double>(oc.useEvery) /
-                                   static_cast<double>(oc.outputEvery));
+        this->averageSampleCounts[configIdx] += 1;
         for (const ComputedIntValues val : oc.intValues) {
           RUNTIME_EXP_IFN(averagesIdx < this->runningAverages.size(),
                           "Running averages buffer is out of sync.");
           switch (val) {
             default:
               runningAverages[averagesIdx] +=
-                static_cast<double>(intvalues[toIndex(val)]) * multiplier;
+                static_cast<double>(intvalues[toIndex(val)]);
               averagesIdx += 1;
               break;
           }
@@ -266,7 +270,7 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
                     (static_cast<double>(
                        this->msdMeasuredIndices[msdIdx].size()) /
                      3.);
-                  runningAverages[averagesIdx + msdIdx] += result * multiplier;
+                  runningAverages[averagesIdx + msdIdx] += result;
                 }
                 averagesIdx += this->msdMeasuredIndices.size();
               }
@@ -274,8 +278,7 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
             default:
               RUNTIME_EXP_IFN(averagesIdx < this->runningAverages.size(),
                               "Running averages buffer is out of sync.");
-              runningAverages[averagesIdx] +=
-                doublevalues[toIndex(val)] * multiplier;
+              runningAverages[averagesIdx] += doublevalues[toIndex(val)];
               averagesIdx += 1;
               break;
           }
@@ -294,10 +297,15 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
         assert(streamIdx < this->outputStreams.size());
         outputBuffer +=
           std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]);
+        // a window may hold fewer than outputEvery / useEvery samples, e.g.
+        // if the averaging was configured in the middle of a run
+        const double numSamples =
+          static_cast<double>(this->averageSampleCounts[configIdx]);
         for (size_t i = previousAverageIdx; i < averagesIdx; ++i) {
-          outputBuffer += "\t" + formatDouble(runningAverages[i]);
+          outputBuffer += "\t" + formatDouble(runningAverages[i] / numSamples);
           runningAverages[i] = 0.;
         }
+        this->averageSampleCounts[configIdx] = 0;
         (*(this->outputStreams[streamIdx])) << outputBuffer << std::endl;
         outputBuffer.clear();
       }
@@ -585,6 +593,7 @@ OutputSupportingSimulation::configAverageOutput(
 
   const size_t numAverages = this->countRequiredAverages(configs);
   this->runningAverages = std::vector<double>(numAverages, 0.);
+  this->averageSampleCounts.assign(configs.size(), 0);
   this->doAverage = numAverages > 0;
 }
 void
