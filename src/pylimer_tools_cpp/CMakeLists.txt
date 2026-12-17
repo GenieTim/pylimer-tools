@@ -186,12 +186,19 @@ if (APPLE AND USE_METAL)
     target_compile_definitions(pylimer_tools PUBLIC USE_METAL)
     target_sources(pylimer_tools PRIVATE
         calc/MetalNormalModeSolver.mm
+        sim/MetalDPDBackend.mm
         sim/MetalForceBalanceSolver.mm
     )
     set_source_files_properties(
         calc/MetalNormalModeSolver.mm
         sim/MetalForceBalanceSolver.mm
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+    )
+    set_source_files_properties(
+        sim/MetalDPDBackend.mm
+        PROPERTIES
+            SKIP_PRECOMPILE_HEADERS ON
+            COMPILE_OPTIONS "-fobjc-arc"
     )
     message(STATUS "Metal acceleration enabled on Apple Silicon")
 endif()

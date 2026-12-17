@@ -1847,6 +1847,21 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
 
   ////////////////////////////////////////////////////////////////
   // MARK: DPD Simulator
+  py::native_enum<dpd::DPDBackend>(
+    m,
+    "DPDBackend",
+    "enum.Enum",
+    "Compute backend for DPD force evaluation and time integration.")
+    .value("CPU", dpd::DPDBackend::CPU, "OpenMP-parallel CPU backend.")
+    .value("METAL",
+           dpd::DPDBackend::METAL,
+           "Apple Silicon Metal GPU backend (float32).")
+    .value("AUTO",
+           dpd::DPDBackend::AUTO,
+           "Automatically select Metal GPU for systems with >= 1,000 atoms "
+           "when available, otherwise CPU.")
+    .finalize();
+
   py::class_<dpd::DPDSimulator, py::smart_holder>(m,
                                                   "DPDSimulator",
                                                   R"pbdoc(
@@ -2340,6 +2355,50 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           Validate the current simulation state for debugging purposes.
           
           Checks internal data structure consistency and throws exceptions if issues are found.
+         )pbdoc")
+    .def("config_backend",
+         &dpd::DPDSimulator::configBackend,
+         R"pbdoc(
+          Configure the compute backend for DPD force evaluation and integration.
+
+          :param backend: Compute backend (``DPDBackend.CPU``, ``DPDBackend.METAL``, or ``DPDBackend.AUTO``)
+         )pbdoc",
+         py::arg("backend"))
+    .def("get_backend",
+         &dpd::DPDSimulator::getBackend,
+         R"pbdoc(
+          Get the configured compute backend.
+
+          :return: Configured :class:`DPDBackend`
+         )pbdoc")
+    .def("get_effective_backend",
+         &dpd::DPDSimulator::getEffectiveBackend,
+         R"pbdoc(
+          Get the effective compute backend after resolving ``DPDBackend.AUTO``.
+
+          :return: Resolved :class:`DPDBackend` (``CPU`` or ``METAL``)
+         )pbdoc")
+    .def_static("is_metal_available",
+                &dpd::DPDSimulator::isMetalAvailable,
+                R"pbdoc(
+          Check whether the Metal GPU DPD backend is available on this system.
+
+          :return: ``True`` if Metal GPU acceleration is available
+         )pbdoc")
+    .def("reset_metal_profile_timings",
+         &dpd::DPDSimulator::resetMetalProfileTimings,
+         R"pbdoc(
+          Reset accumulated Metal GPU profiling timings.
+         )pbdoc")
+    .def("get_metal_gpu_kernel_ms",
+         &dpd::DPDSimulator::getMetalGpuKernelMs,
+         R"pbdoc(
+          Get accumulated Metal GPU kernel execution time in milliseconds.
+         )pbdoc")
+    .def("get_metal_host_sync_ms",
+         &dpd::DPDSimulator::getMetalHostSyncMs,
+         R"pbdoc(
+          Get accumulated Metal host synchronization time in milliseconds.
          )pbdoc");
 
   py::native_enum<RouseSolverType>(

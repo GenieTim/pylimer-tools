@@ -6,8 +6,11 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_templated.hpp>
 #include <cmath>
+#include <cstdio>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace Catch {
 template<>
@@ -107,3 +110,32 @@ withinTol(const double expected,
 {
   return WithinTolMatcher(expected, relTol, absTol);
 }
+
+/**
+ * @brief RAII guard that removes the given files on construction and
+ * destruction, so tests start from and leave behind a clean state.
+ */
+struct TempFileGuard
+{
+  std::vector<std::string> paths;
+
+  explicit TempFileGuard(std::vector<std::string> filePaths)
+    : paths(std::move(filePaths))
+  {
+    for (const std::string& p : this->paths) {
+      std::remove(p.c_str());
+    }
+  }
+
+  ~TempFileGuard()
+  {
+    for (const std::string& p : this->paths) {
+      std::remove(p.c_str());
+    }
+  }
+
+  TempFileGuard(const TempFileGuard&) = delete;
+  TempFileGuard& operator=(const TempFileGuard&) = delete;
+  TempFileGuard(TempFileGuard&&) = delete;
+  TempFileGuard& operator=(TempFileGuard&&) = delete;
+};

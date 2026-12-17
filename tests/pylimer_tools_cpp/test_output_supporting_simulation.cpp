@@ -1,4 +1,5 @@
 #include "../../src/pylimer_tools_cpp/sim/OutputSupportingSimulation.h"
+#include "catch_helpers.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -16,26 +17,6 @@
 namespace ps = pylimer_tools::sim;
 
 namespace {
-
-struct TempFileGuard
-{
-  std::vector<std::string> paths;
-
-  explicit TempFileGuard(std::vector<std::string> p)
-    : paths(std::move(p))
-  {
-    for (const std::string& path : this->paths) {
-      std::remove(path.c_str());
-    }
-  }
-
-  ~TempFileGuard()
-  {
-    for (const std::string& path : this->paths) {
-      std::remove(path.c_str());
-    }
-  }
-};
 
 class MockOutputSimulation final : public ps::OutputSupportingSimulation
 {

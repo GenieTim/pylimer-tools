@@ -69,6 +69,7 @@ endif ()
 
 add_library(test_sources
         OBJECT
+        pylimer_tools_cpp/test_dpd_metal.cpp
         pylimer_tools_cpp/test_dpd_simulator.cpp
         pylimer_tools_cpp/test_eigen_neighbourlist_benchmark.cpp
         pylimer_tools_cpp/test_force_balance.cpp

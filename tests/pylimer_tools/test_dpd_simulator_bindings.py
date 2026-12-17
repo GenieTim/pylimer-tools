@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from pylimer_tools_cpp import DPDSimulator, Universe
+from pylimer_tools_cpp import DPDBackend, DPDSimulator, Universe
 
 
 class TestDPDSimulatorBindings(unittest.TestCase):
@@ -118,6 +118,74 @@ class TestDPDSimulatorBindings(unittest.TestCase):
         self.assertEqual(len(exported_atoms), 2)
         for v_prop in ("vx", "vy", "vz"):
             self.assertTrue(np.isfinite(exported_atoms[0].get_property(v_prop)))
+
+    def test_dpd_backend_selection_and_metal_simulation(self) -> None:
+        self.assertIsInstance(DPDSimulator.is_metal_available(), bool)
+
+        u_small = Universe(6.0, 6.0, 6.0)
+        u_small.add_atoms(
+            [1, 2, 3, 4],
+            [1, 1, 1, 1],
+            [1.0, 1.8, 2.6, 3.4],
+            [1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+        )
+        u_small.add_bonds([1, 2, 3], [2, 3, 4])
+
+        sim_small = DPDSimulator(u_small, crosslinker_type=2, seed="py_metal_small")
+        self.assertEqual(sim_small.get_backend(), DPDBackend.CPU)
+        self.assertEqual(sim_small.get_effective_backend(), DPDBackend.CPU)
+
+        sim_small.config_backend(DPDBackend.AUTO)
+        self.assertEqual(sim_small.get_backend(), DPDBackend.AUTO)
+        self.assertEqual(sim_small.get_effective_backend(), DPDBackend.CPU)
+
+        # Build a 1000-atom universe to test the AUTO Metal threshold
+        n_large = 1000
+        u_large = Universe(10.0, 10.0, 10.0)
+        ids = list(range(1, n_large + 1))
+        types = [1] * n_large
+        xs = [float(i % 10) + 0.5 for i in range(n_large)]
+        ys = [float((i // 10) % 10) + 0.5 for i in range(n_large)]
+        zs = [float((i // 100) % 10) + 0.5 for i in range(n_large)]
+        zeros = [0] * n_large
+        u_large.add_atoms(ids, types, xs, ys, zs, zeros, zeros, zeros)
+        u_large.add_bonds(ids[:-1], ids[1:])
+        sim_large = DPDSimulator(u_large, crosslinker_type=2, seed="py_metal_auto")
+        sim_large.config_backend(DPDBackend.AUTO)
+        self.assertEqual(sim_large.get_backend(), DPDBackend.AUTO)
+
+        if DPDSimulator.is_metal_available():
+            self.assertEqual(sim_large.get_effective_backend(), DPDBackend.METAL)
+
+            sim_small.config_backend(DPDBackend.METAL)
+            self.assertEqual(sim_small.get_backend(), DPDBackend.METAL)
+            self.assertEqual(sim_small.get_effective_backend(), DPDBackend.METAL)
+
+            sim_small.config_a(25.0)
+            sim_small.config_sigma(3.0)
+            sim_small.config_spring_constant(2.0)
+            sim_small.reset_metal_profile_timings()
+            sim_small.run_simulation(n_steps=10, dt=0.06, with_MC=False)
+            sim_small.validate_state()
+
+            coords = sim_small.get_coordinates()
+            vels = sim_small.get_velocities()
+            self.assertEqual(len(coords), 12)
+            self.assertEqual(len(vels), 12)
+            self.assertTrue(np.all(np.isfinite(coords)))
+            self.assertTrue(np.all(np.isfinite(vels)))
+            self.assertTrue(np.isfinite(sim_small.get_temperature()))
+            self.assertTrue(np.all(np.isfinite(sim_small.get_stress_tensor())))
+            self.assertGreater(sim_small.get_metal_gpu_kernel_ms(), 0.0)
+            self.assertGreater(sim_small.get_metal_host_sync_ms(), 0.0)
+        else:
+            self.assertEqual(sim_large.get_effective_backend(), DPDBackend.CPU)
+            with self.assertRaises(RuntimeError):
+                sim_small.config_backend(DPDBackend.METAL)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdint>
 #ifdef CEREALIZABLE
 #include "../entities/UniverseSerialization.h"
 #include <cereal/access.hpp>
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -53,6 +55,44 @@ namespace dpd {
   static const std::array<std::string, 8> DPDPerformanceSectionNames = {
     "Time-Stepping", "Forces", "Pair-Forces", "Bond-Forces",
     "Output",        "Shift",  "Relocation",  "Modify"
+  };
+
+  /**
+   * @brief Compute backend for DPD force evaluation and integration.
+   */
+  enum class DPDBackend : int
+  {
+    CPU = 0,
+    METAL = 1,
+    AUTO = 2
+  };
+
+  class MetalDPDBackend;
+  struct MetalDPDForceParams;
+
+  using DPDPerformanceTimer =
+    pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
+      DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>;
+
+  /**
+   * @brief Owning handle to the (optional) Metal backend of a DPDSimulator.
+   *
+   * Copying yields an empty handle, so that copies of a simulator never share
+   * GPU resources; moving transfers ownership.
+   */
+  struct MetalBackendHandle
+  {
+    std::unique_ptr<MetalDPDBackend> ptr;
+
+    MetalBackendHandle();
+    ~MetalBackendHandle();
+    MetalBackendHandle(const MetalBackendHandle& other) noexcept;
+    MetalBackendHandle& operator=(const MetalBackendHandle& other) noexcept;
+    MetalBackendHandle(MetalBackendHandle&& other) noexcept;
+    MetalBackendHandle& operator=(MetalBackendHandle&& other) noexcept;
+
+    MetalDPDBackend* operator->() const { return this->ptr.get(); }
+    explicit operator bool() const { return this->ptr != nullptr; }
   };
 
   class DPDSimulator : public pylimer_tools::sim::OutputSupportingSimulation
@@ -149,6 +189,35 @@ namespace dpd {
     std::vector<Eigen::ArrayXi> threadLocalNeighbors;
     std::vector<Eigen::Matrix3Xd> threadLocalPairDistances;
     std::vector<Eigen::ArrayXd> threadLocalPairDistancesSq;
+
+    ////////////////////////////////////////////////////////////////
+    // compute backend
+    DPDBackend backend = DPDBackend::CPU;
+    MetalBackendHandle metalBackend;
+    uint64_t metalStepCounter = 0;
+    bool metalStateDirty = true;
+    bool metalTopologyDirty = true;
+    bool metalHasAuthoritativeState = false;
+    double lastMetalTemperature = 0.0;
+    static constexpr int kMetalAutoMinAtoms = 1000;
+
+    void ensureMetalBackendCreated();
+    void uploadMetalTopologyIfDirty();
+    void ensureMetalBackendReady();
+    MetalDPDForceParams metalForceParams(const double timeStep,
+                                         const double cutoff) const;
+    void syncCoordinatesFromMetalToCpu();
+    void syncStateFromMetalToCpu();
+    void resetMetalBackendOnLoad();
+    void runMCPhase(const double temperature, DPDPerformanceTimer& timer);
+    void finishSimulationRun(const long int nSteps,
+                             const bool wasInterrupted,
+                             const std::function<void()>& cleanupInterrupt,
+                             DPDPerformanceTimer& timer);
+    void runSimulationMetal(const long int nSteps,
+                            const bool withMC,
+                            const std::function<bool()>& shouldInterrupt,
+                            const std::function<void()>& cleanupInterrupt);
 
   public:
     /**
@@ -342,6 +411,7 @@ namespace dpd {
         this->resetBondOffsets();
       }
       this->assumeBoxLargeEnough = assume;
+      this->metalTopologyDirty = true;
     }
 
     /**
@@ -352,6 +422,50 @@ namespace dpd {
      * periodic box offsets are tracked
      */
     bool assumesBoxLargeEnough() const { return this->assumeBoxLargeEnough; }
+
+    /**
+     * @brief Configure the compute backend for DPD force evaluation and
+     * integration.
+     *
+     * @param newBackend Compute backend (CPU, METAL, or AUTO)
+     */
+    void configBackend(const DPDBackend newBackend);
+
+    /**
+     * @brief Get the configured compute backend.
+     *
+     * @return Configured DPDBackend
+     */
+    DPDBackend getBackend() const { return this->backend; }
+
+    /**
+     * @brief Get the effective compute backend after resolving AUTO.
+     *
+     * @return Resolved DPDBackend (CPU or METAL)
+     */
+    DPDBackend getEffectiveBackend() const;
+
+    /**
+     * @brief Check whether the Metal GPU DPD backend is available.
+     *
+     * @return true if Metal acceleration is available
+     */
+    static bool isMetalAvailable();
+
+    /**
+     * @brief Reset accumulated Metal GPU profiling timings.
+     */
+    void resetMetalProfileTimings();
+
+    /**
+     * @brief Get accumulated Metal GPU kernel execution time in milliseconds.
+     */
+    double getMetalGpuKernelMs() const;
+
+    /**
+     * @brief Get accumulated Metal host synchronization time in milliseconds.
+     */
+    double getMetalHostSyncMs() const;
 
     /**
      * @brief Configure the simulation time step
@@ -981,6 +1095,15 @@ namespace dpd {
       }
       // neighbourlist
       ar(neighbourlist);
+      if (version > 8) {
+        ar(backend, metalStepCounter);
+      } else {
+        backend = DPDBackend::CPU;
+        metalStepCounter = 0;
+      }
+      if constexpr (Archive::is_loading::value) {
+        this->resetMetalBackendOnLoad();
+      }
       if (version <= 6 || this->threadRNGs.size() <
                             static_cast<size_t>(this->getNumOmpThreads())) {
         this->initThreadRNGs();
@@ -1065,7 +1188,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 8);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 9);
 #endif
 
 #endif

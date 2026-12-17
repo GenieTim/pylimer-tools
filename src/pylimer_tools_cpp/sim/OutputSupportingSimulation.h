@@ -237,6 +237,61 @@ protected:
   }
 
   /**
+   * @brief Check whether any configured output or restart file is due at the
+   * given simulation step.
+   */
+  bool needsOutputAtStep(const long int step) const
+  {
+    if (!this->hasOutputsOrRestart()) {
+      return false;
+    }
+    if (this->needsFullStateAtStep(step)) {
+      return true;
+    }
+    for (const OutputConfiguration& oc : this->outputConfigs) {
+      if (oc.outputEvery > 0 && (step % oc.outputEvery) == 0) {
+        return true;
+      }
+    }
+    const auto sampledOrOutputAt = [step](const OutputConfiguration& oc) {
+      return (oc.useEvery > 0 && (step % oc.useEvery) == 0) ||
+             (oc.outputEvery > 0 && (step % oc.outputEvery) == 0);
+    };
+    return std::any_of(this->outputAverageConfigs.begin(),
+                       this->outputAverageConfigs.end(),
+                       sampledOrOutputAt) ||
+           std::any_of(this->outputAutoCorrelationConfigs.begin(),
+                       this->outputAutoCorrelationConfigs.end(),
+                       sampledOrOutputAt);
+  }
+
+  /**
+   * @brief Check whether particle coordinates are required on the host at the
+   * given simulation step (for restart, bond lengths, or MSD outputs).
+   */
+  bool needsCoordinatesAtStep(const long int step) const
+  {
+    if (this->needsFullStateAtStep(step)) {
+      return true;
+    }
+    if (this->requireBondLenEvery > 0 &&
+        (step % this->requireBondLenEvery) == 0) {
+      return true;
+    }
+    return this->requiresDEvaluation(ComputedDoubleValues::MSD, step);
+  }
+
+  /**
+   * @brief Check whether the full simulation state is required on the host at
+   * the given simulation step (for restart output).
+   */
+  bool needsFullStateAtStep(const long int step) const
+  {
+    return this->outputRestartEvery > 0 &&
+           (step % this->outputRestartEvery) == 0;
+  }
+
+  /**
    * @brief Iterate all possible output configurations, handle them
    *
    * @param currentStep

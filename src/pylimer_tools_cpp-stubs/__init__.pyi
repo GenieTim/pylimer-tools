@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -1018,6 +1018,13 @@ class CrosslinkerUniverse:
     @xlink_z.setter
     def xlink_z(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
         ...
+class DPDBackend(enum.Enum):
+    """
+    Compute backend for DPD force evaluation and time integration.
+    """
+    AUTO: typing.ClassVar[DPDBackend]  # value = <DPDBackend.AUTO: 2>
+    CPU: typing.ClassVar[DPDBackend]  # value = <DPDBackend.CPU: 0>
+    METAL: typing.ClassVar[DPDBackend]  # value = <DPDBackend.METAL: 1>
 class DPDSimulator:
     """
     
@@ -1026,6 +1033,13 @@ class DPDSimulator:
          and :cite:t:`schneider_simulation_2021`.
          
     """
+    @staticmethod
+    def is_metal_available() -> bool:
+        """
+                  Check whether the Metal GPU DPD backend is available on this system.
+        
+                  :return: ``True`` if Metal GPU acceleration is available
+        """
     @staticmethod
     def read_restart_file(file: str) -> DPDSimulator:
         """
@@ -1082,6 +1096,12 @@ class DPDSimulator:
                   Set which values to compute averages for.
         
                   :param values: A list of OutputConfiguration structs specifying what to average
+        """
+    def config_backend(self, backend: DPDBackend) -> None:
+        """
+                  Configure the compute backend for DPD force evaluation and integration.
+        
+                  :param backend: Compute backend (``DPDBackend.CPU``, ``DPDBackend.METAL``, or ``DPDBackend.AUTO``)
         """
     def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1) -> None:
         """
@@ -1187,6 +1207,12 @@ class DPDSimulator:
                   :param bond_type: Bond type for created slip-springs (``0`` inherits ``slipspring_bond_type``)
                   :return: Number of slip-springs actually created
         """
+    def get_backend(self) -> DPDBackend:
+        """
+                  Get the configured compute backend.
+        
+                  :return: Configured :class:`DPDBackend`
+        """
     def get_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                   Get the lengths of all bonds in the system.
@@ -1215,6 +1241,20 @@ class DPDSimulator:
     def get_dpd_gamma(self) -> float:
         """
                   Get the configured DPD dissipative friction coefficient `\\gamma`.
+        """
+    def get_effective_backend(self) -> DPDBackend:
+        """
+                  Get the effective compute backend after resolving ``DPDBackend.AUTO``.
+        
+                  :return: Resolved :class:`DPDBackend` (``CPU`` or ``METAL``)
+        """
+    def get_metal_gpu_kernel_ms(self) -> float:
+        """
+                  Get accumulated Metal GPU kernel execution time in milliseconds.
+        """
+    def get_metal_host_sync_ms(self) -> float:
+        """
+                  Get accumulated Metal host synchronization time in milliseconds.
         """
     def get_nr_of_atoms(self) -> int:
         """
@@ -1351,6 +1391,10 @@ class DPDSimulator:
         
                   :param kbt: Thermal energy scale :math:`k_B T` for Metropolis acceptance (must be ``>= 0``)
                   :return: Number of accepted relocation moves
+        """
+    def reset_metal_profile_timings(self) -> None:
+        """
+                  Reset accumulated Metal GPU profiling timings.
         """
     def run_simulation(self, n_steps: typing.SupportsInt | typing.SupportsIndex, dt: typing.SupportsFloat | typing.SupportsIndex | None = None, with_MC: bool = False) -> None:
         ...

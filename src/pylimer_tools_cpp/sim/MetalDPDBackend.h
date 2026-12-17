@@ -1,0 +1,96 @@
+#pragma once
+
+#include "../entities/Box.h"
+#include <Eigen/Dense>
+#include <cstdint>
+#include <memory>
+
+namespace pylimer_tools::sim::dpd {
+
+bool
+isMetalDPDAvailable();
+
+struct MetalDPDForceParams
+{
+  double A = 25.0;
+  double gamma = 4.5;
+  double sigma = 3.0;
+  double k = 2.0;
+  double dt = 0.06;
+  double lambda = 0.65;
+  double cutoff = 1.0;
+  bool assumeBoxLargeEnough = false;
+};
+
+struct MetalDPDStepResult
+{
+  Eigen::Matrix3d stressTensor = Eigen::Matrix3d::Zero();
+  double virialPressure = 0.0;
+  double temperature = 0.0;
+};
+
+struct MetalDPDProfileTimings
+{
+  double gpuKernelMs = 0.0;
+  double hostSyncMs = 0.0;
+};
+
+class MetalDPDBackend
+{
+public:
+  MetalDPDBackend();
+  ~MetalDPDBackend();
+  MetalDPDBackend(const MetalDPDBackend&) = delete;
+  MetalDPDBackend& operator=(const MetalDPDBackend&) = delete;
+  MetalDPDBackend(MetalDPDBackend&&) = delete;
+  MetalDPDBackend& operator=(MetalDPDBackend&&) = delete;
+
+  void seed(uint64_t seedHash, uint64_t initialStepCounter);
+  uint64_t getStepCounter() const;
+
+  void uploadState(const Eigen::VectorXd& coordinates,
+                   const Eigen::VectorXd& velocities,
+                   const Eigen::VectorXd& velocitiesPlus,
+                   const Eigen::VectorXd& forces,
+                   const pylimer_tools::entities::Box& box);
+
+  void uploadTopology(int numAtoms,
+                      const Eigen::ArrayXi& bondPartnersA,
+                      const Eigen::ArrayXi& bondPartnersB,
+                      const Eigen::VectorXd& bondBoxOffsets,
+                      const Eigen::ArrayXd& bondDuplicationPenalty);
+
+  MetalDPDStepResult computeForcesOnly(const MetalDPDForceParams& params,
+                                       bool computeStress);
+
+  MetalDPDStepResult runBatchedSteps(int numSteps,
+                                     const MetalDPDForceParams& params,
+                                     bool computeFinalStressAndTemp);
+
+  MetalDPDStepResult runDeformingSteps(
+    int numSteps,
+    long int startStep,
+    long int totalSteps,
+    const pylimer_tools::entities::Box& originalBox,
+    const pylimer_tools::entities::Box& targetBox,
+    const MetalDPDForceParams& params,
+    bool computeFinalStressAndTemp);
+
+  void downloadVelocitiesAndForces(Eigen::VectorXd& velocities,
+                                   Eigen::VectorXd& velocitiesPlus,
+                                   Eigen::VectorXd& forces) const;
+
+  void downloadForcesOnly(Eigen::VectorXd& forces) const;
+
+  void downloadCoordinatesOnly(Eigen::VectorXd& coordinates,
+                               const pylimer_tools::entities::Box& box) const;
+
+  void resetProfileTimings();
+  MetalDPDProfileTimings getProfileTimings() const;
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> impl;
+};
+
+} // namespace pylimer_tools::sim::dpd
