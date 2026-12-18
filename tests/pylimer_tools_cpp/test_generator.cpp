@@ -2721,6 +2721,25 @@ TEST_CASE("Weight fractions of simulators from the generator survive "
     Catch::Matchers::WithinAbs(fromUniverse.getActiveWeightFraction(), 1e-9));
 }
 
+TEST_CASE("configAssumeNetworkIsComplete enables the setting by default",
+          "[generator][MEHPSimulator]")
+{
+  namespace pcm = pylimer_tools::sim::mehp;
+  pylimer_tools::utils::MCUniverseGenerator generator(10., 10., 10.);
+  generator.setSeed(42);
+  generator.configNrOfMCSteps(0);
+  generator.addCrosslinkers(20, 4);
+  generator.addStrands(30, 10);
+  generator.linkStrandsToConversion(0.7);
+
+  pcm::MEHPSimulator simulator(generator.getUniverse());
+  CHECK_FALSE(simulator.getNetwork().assumeComplete);
+  simulator.configAssumeNetworkIsComplete();
+  CHECK(simulator.getNetwork().assumeComplete);
+  simulator.configAssumeNetworkIsComplete(false);
+  CHECK_FALSE(simulator.getNetwork().assumeComplete);
+}
+
 TEST_CASE("FastRng Xoshiro256StarStar and FastNormalSampler produce valid "
           "uniform and normal distributions",
           "[topo][FastRng]")

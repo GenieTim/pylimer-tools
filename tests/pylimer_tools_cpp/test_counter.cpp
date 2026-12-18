@@ -1,8 +1,14 @@
 #include "../../src/pylimer_tools_cpp/utils/Counter.h"
+#include "../../src/pylimer_tools_cpp/utils/PerformanceTimer.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <thread>
 
 namespace pu = pylimer_tools::utils;
 
@@ -33,5 +39,69 @@ TEST_CASE("Counter counts", "[Counter][IndexCounter][header_tests][utils]")
     REQUIRE(results[3] == 1);
     REQUIRE(results[4] == 0);
     CHECK(results[9] == 1);
+  }
+}
+
+TEST_CASE("PerformanceTimer reports standard deviation and validates input",
+          "[PerformanceTimer][header_tests][utils]")
+{
+  SECTION("Out-of-range section registration throws")
+  {
+    pu::PerformanceTimer<2> timer;
+    CHECK_NOTHROW(timer.registerSection(1, "ok"));
+    CHECK_THROWS_AS(timer.registerSection(2, "bad"), std::out_of_range);
+  }
+
+  SECTION("Std column holds the standard deviation, not the variance")
+  {
+    pu::PerformanceTimer<2> timer;
+    timer.registerSection(0, "sec");
+    timer.start(0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    timer.stop();
+    timer.start(0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    timer.stop();
+
+    std::ostringstream captured;
+    std::streambuf* const oldBuf = std::cout.rdbuf(captured.rdbuf());
+    timer.output();
+    std::cout.rdbuf(oldBuf);
+
+    std::istringstream lines(captured.str());
+    std::string line;
+    bool found = false;
+    while (std::getline(lines, line)) {
+      if (line.rfind("sec", 0) != 0) {
+        continue;
+      }
+      std::istringstream tokens(line);
+      std::string name, mean, meanUnit, stdev, stdUnit;
+      int num = 0;
+      tokens >> name >> num >> mean >> meanUnit >> stdev >> stdUnit;
+      CHECK(num == 2);
+      // total > 1e3 us, so everything is printed in ms
+      CHECK(meanUnit == "[ms]");
+      CHECK(stdUnit == "[ms]");
+      const double meanVal = std::stod(mean);
+      const double stdVal = std::stod(stdev);
+      // sample std of {10, 40} ms is ~21 ms; the variance would be ~450 ms^2
+      CHECK(stdVal > 0.);
+      CHECK(stdVal < 2. * meanVal);
+      found = true;
+    }
+    CHECK(found);
+  }
+
+  SECTION("Output without measurements does not print NaN")
+  {
+    pu::PerformanceTimer<2> timer;
+    std::ostringstream captured;
+    std::streambuf* const oldBuf = std::cout.rdbuf(captured.rdbuf());
+    timer.output();
+    std::cout.rdbuf(oldBuf);
+    const std::string out = captured.str();
+    CHECK(out.find("nan") == std::string::npos);
+    CHECK(out.find("NaN") == std::string::npos);
   }
 }

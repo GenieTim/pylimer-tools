@@ -1244,6 +1244,58 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
                 sim.run(config)
                 self.assertEqual(sim.get_exit_reason(), ExitReason.MAX_STEPS)
 
+    def test_nonlinear_solver_defaults_and_equilibrium_check(self):
+        """Regression: defaults changed to NEWTON_CG/THROW; non-equilibrium raises."""
+        default_cfg = MEHPNonlinearSolverConfig()
+        self.assertEqual(default_cfg.algorithm, NonlinearSolverAlgorithm.NEWTON_CG)
+        self.assertEqual(
+            default_cfg.non_convergence_behaviour, NonConvergenceBehaviour.THROW
+        )
+        self.assertEqual(default_cfg.max_relative_residual, 1e-3)
+        self.assertEqual(MEHPLinearSolverConfig().residual_reduction, 1e-9)
+
+        generator = MCUniverseGenerator(10.0, 10.0, 10.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(50, 4)
+        generator.add_strands(100, [20] * 100)
+        generator.link_strands_to_conversion(0.9)
+        net = MEHPNetwork.from_universe(generator.get_universe())
+
+        config = MEHPNonlinearSolverConfig()
+        config.algorithm = NonlinearSolverAlgorithm.LD_MMA
+        config.max_nr_of_steps = 3
+        with self.assertRaises(RuntimeError):
+            MEHPSimulator(net).run(config)
+
+        config.non_convergence_behaviour = NonConvergenceBehaviour.RETURN
+        sim = MEHPSimulator(net)
+        sim.run(config)
+        self.assertEqual(sim.get_exit_reason(), ExitReason.MAX_STEPS)
+
+    def test_free_chains_left_out_without_entanglements(self):
+        """Regression: free chains carry no stress, so NONE mode omits them by default."""
+        generator = MCUniverseGenerator(15.0, 15.0, 15.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(20, 4)
+        generator.add_strands(60, [20] * 60)
+        generator.link_strands_to_conversion(0.5)
+        # leave some strands entirely unconnected (free chains)
+        generator.add_strands(10, [20] * 10)
+
+        default_net = generator.get_mehp_network(
+            entanglement_mode=EntanglementMode.NONE
+        )
+        with_free = generator.get_mehp_network(
+            entanglement_mode=EntanglementMode.NONE, include_free_chains=True
+        )
+        # with the other modes, free chains are always kept
+        merged_net = generator.get_mehp_network(
+            entanglement_mode=EntanglementMode.MERGED_LINKS
+        )
+        self.assertEqual(merged_net.nr_of_strands, with_free.nr_of_strands)
+        self.assertLess(default_net.nr_of_strands, with_free.nr_of_strands)
+        self.assertGreaterEqual(with_free.nr_of_strands - default_net.nr_of_strands, 10)
+
     def test_unmet_minimum_nr_of_entanglements_raises(self):
         generator = MCUniverseGenerator(100.0, 100.0, 100.0)
         generator.set_seed(4)
@@ -1256,4 +1308,54 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         with self.assertRaisesRegex(RuntimeError, "fewer than the minimum"):
             MEHPNetwork.from_universe_with_random_entanglements(
                 universe, 100, 0.01, min_nr_of_entanglements=100, seed="1"
+            )
+
+    def test_slip_link_solver_can_be_rerun_on_equilibrated_network(self):
+        generator = MCUniverseGenerator(10.0, 10.0, 10.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(50, 4)
+        generator.add_strands(100, [20] * 100)
+        generator.link_strands_to_conversion(0.9)
+        sim = MEHPSimulator(MEHPNetwork.from_universe(generator.get_universe()))
+
+        config = MEHPSlipLinkSolverConfig()
+        config.max_nr_of_steps = 100000
+        config.xtol = 1e-10
+        sim.run(config)
+        self.assertEqual(sim.get_exit_reason(), ExitReason.X_TOLERANCE)
+
+        # the force residual is at round-off level now: a relative tolerance
+        # cannot be reached any more, which must not count as non-convergence
+        for _ in range(2):
+            sim.run(config)
+            self.assertEqual(sim.get_exit_reason(), ExitReason.X_TOLERANCE)
+
+    def test_unmet_minimum_nr_of_slip_links_raises(self):
+        generator = MCUniverseGenerator(100.0, 100.0, 100.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(10, 4)
+        generator.add_strands(20, [20] * 20)
+        generator.link_strands_to_conversion(0.9)
+        sim = MEHPSimulator(MEHPNetwork.from_universe(generator.get_universe()))
+
+        # nothing to sample at all
+        with self.assertRaises(RuntimeError):
+            sim.randomly_add_slip_links(0, cutoff=4.0, min_nr_of_entanglements=1)
+        # nothing within the (tiny) cutoff
+        with self.assertRaises(RuntimeError):
+            sim.randomly_add_slip_links(
+                50, cutoff=0.01, min_nr_of_entanglements=50, seed="1"
+            )
+        # an unmet maximum is no error
+        sim.randomly_add_slip_links(50, cutoff=0.01, seed="1")
+
+    def test_unmet_minimum_without_sampling_raises(self):
+        generator = MCUniverseGenerator(100.0, 100.0, 100.0)
+        generator.set_seed(4)
+        generator.add_crosslinkers(10, 4)
+        generator.add_strands(20, [20] * 20)
+        generator.link_strands_to_conversion(0.9)
+        with self.assertRaises(RuntimeError):
+            MEHPNetwork.from_universe_with_random_entanglements(
+                generator.get_universe(), 0, 1.0, min_nr_of_entanglements=1, seed="1"
             )
