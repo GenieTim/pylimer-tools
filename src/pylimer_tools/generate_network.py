@@ -8,6 +8,7 @@ Uses an MC procedure to generate a crosslinked polymer network.
 
 import math
 import time
+import warnings
 from typing import Callable, Union
 
 import click
@@ -40,8 +41,6 @@ normal_atom_type = 1
 crosslink_type = 2
 solvent_chain_type = 3
 monofunctional_chains_type = 4
-
-run_force_relaxation = False
 ###
 
 
@@ -74,13 +73,32 @@ def prepare_structure_generation(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
+    seed: Union[int, None] = None,
+    relax_crosslinks: bool = False,
 ) -> MCUniverseGenerator:
+    """
+    Set up an MC generator and link the network according to the parameters.
+
+    The generator produces Gaussian bond statistics: only :math:`<b^2>` is taken
+    from `params`, the mean bond length follows as
+    :math:`\\sqrt{8 <b^2> / (3 \\pi)}`. A warning is issued if that differs
+    by more than 10% from the :math:`<b>` of `params`, as is the case for the
+    KG_LJ and KUHN parameter types.
+    """
     if n_beads_per_xlink < 1:
         raise ValueError("n_beads_per_xlink must be at least 1")
     if target_p is None and target_wsol is None:
         raise ValueError("target_p or target_wsol must be provided")
     if target_p is not None and target_wsol is not None:
         raise ValueError("Only one of target_p and target_wsol should be provided")
+    for n_chains, n_beads, name in (
+        (n_chains_1, n_beads_per_chain_1, "n_beads_per_chain_1"),
+        (n_chains_2, n_beads_per_chain_2, "n_beads_per_chain_2"),
+        (n_solvent_chains, n_beads_per_solvent_chain, "n_beads_per_solvent_chain"),
+        (n_mono_chains, n_mono_beads_per_chain, "n_mono_beads_per_chain"),
+    ):
+        if n_chains > 0 and n_beads <= 0:
+            raise ValueError(f"{name} must be positive if such chains are requested")
 
     n_crosslinks = n_chains_crosslinkers
 
@@ -96,6 +114,8 @@ def prepare_structure_generation(
 
     # randomly sample chains
     universe_generator = MCUniverseGenerator(box_l, box_l, box_l)
+    if seed is not None:
+        universe_generator.set_seed(seed)
     universe_generator.set_mean_squared_bead_distance(
         params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude
     )
@@ -105,17 +125,16 @@ def prepare_structure_generation(
     if disable_secondary_loops:
         universe_generator.config_secondary_loop_probability(0.0)
 
-    if params.get_name() == "own-si":
-        assert math.isclose(
-            universe_generator.get_mean_bead_distance(),
-            params.get("<b>").to(params.get("distance_units")).magnitude,
-            rel_tol=0.1,
+    mean_bond_length = params.get("<b>").to(params.get("distance_units")).magnitude
+    if not math.isclose(
+        universe_generator.get_mean_bead_distance(), mean_bond_length, rel_tol=0.1
+    ):
+        warnings.warn(
+            "The generated bonds have Gaussian statistics with <b> = {:.4g}, "
+            "not the <b> = {:.4g} of the parameters.".format(
+                universe_generator.get_mean_bead_distance(), mean_bond_length
+            )
         )
-    assert math.isclose(
-        universe_generator.get_mean_squared_bead_distance(),
-        params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude,
-        rel_tol=0.1,
-    )
     universe_generator.config_nr_of_mc_steps(0)
 
     if n_beads_per_xlink <= 1:
@@ -155,13 +174,13 @@ def prepare_structure_generation(
         [n_beads_per_chain_1] * n_chains_1,
         strand_atom_type=normal_atom_type,
     )
-    if n_chains_2 > 0 and n_beads_per_chain_2 > 0:
+    if n_chains_2 > 0:
         universe_generator.add_strands(
             n_chains_2,
             [n_beads_per_chain_2] * n_chains_2,
             strand_atom_type=normal_atom_type,
         )
-    if n_solvent_chains > 0 and n_beads_per_solvent_chain > 0:
+    if n_solvent_chains > 0:
         universe_generator.add_solvent_chains(
             n_solvent_chains,
             n_beads_per_solvent_chain,
@@ -174,19 +193,17 @@ def prepare_structure_generation(
 
     print_with_time(colored("Linking strands", "grey"))
     if target_p is not None:
-        assert target_wsol is None
         universe_generator.link_strands_to_conversion(
             crosslinker_conversion=target_p,
             c_infinity=1.0,  # params.get("C_inf").magnitude,
         )
     else:
-        assert target_wsol is not None
         universe_generator.link_strands_to_soluble_fraction(
             target_wsol,
             c_infinity=1.0,  # params.get("C_inf").magnitude,
         )
 
-    if run_force_relaxation:
+    if relax_crosslinks:
         universe_generator.relax_crosslinks()
 
     if remove_wsol:
@@ -201,7 +218,6 @@ def _run_mehp_force_balance(
 ) -> MEHPSimulator:
     """Run linear MEHP force balance, falling back to nonlinear relaxation on failure."""
     sim: MEHPSimulator = create_simulator()
-    assert isinstance(sim, MEHPSimulator), f"Expected MEHPSimulator, got {type(sim)}"
     sim.set_force_evaluator(HookeanForceEvaluator(1.0))
 
     try:
@@ -244,6 +260,8 @@ def is_active_network(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
+    seed: Union[int, None] = None,
+    relax_crosslinks: bool = False,
 ) -> bool:
     """
     Check whether the given network generation parameter choices may result in a network that
@@ -270,6 +288,8 @@ def is_active_network(
             disable_primary_loops=disable_primary_loops,
             disable_secondary_loops=disable_secondary_loops,
             z_score_std_mult=z_score_std_mult,
+            seed=seed,
+            relax_crosslinks=relax_crosslinks,
         )
     except Exception as e:
         print(f"Error during structure generation for network activity assessment: {e}")
@@ -304,6 +324,8 @@ def generate_structure(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
+    seed: Union[int, None] = None,
+    relax_crosslinks: bool = False,
 ) -> Universe:
     """
     Generate a universe with the given network generation parameter choices.
@@ -328,6 +350,8 @@ def generate_structure(
         disable_primary_loops=disable_primary_loops,
         disable_secondary_loops=disable_secondary_loops,
         z_score_std_mult=z_score_std_mult,
+        seed=seed,
+        relax_crosslinks=relax_crosslinks,
     )
     print_with_time(colored("Sampling beads", "grey"))
     universe = universe_generator.get_universe()
@@ -347,13 +371,12 @@ def generate_structure(
         comp_p = compute_crosslinker_conversion(
             universe, crosslinker_type=crosslink_type, f=target_f
         )
-        assert math.isclose(
-            target_p,
-            comp_p,
-            rel_tol=0.05,
-        ), "Wrong crosslinker conversion computed: expected {}, got {}".format(
-            target_p, comp_p
-        )
+        if not math.isclose(target_p, comp_p, rel_tol=0.05):
+            raise ValueError(
+                "Wrong crosslinker conversion computed: expected {}, got {}".format(
+                    target_p, comp_p
+                )
+            )
     elif target_wsol is not None and not remove_wsol:
         sim: MEHPSimulator = _run_mehp_force_balance(
             lambda: MEHPSimulator(
@@ -364,14 +387,12 @@ def generate_structure(
             context="to validate soluble weight fraction",
         )
         comp_wsol: float = sim.get_soluble_weight_fraction()
-        assert math.isclose(
-            target_wsol,
-            comp_wsol,
-            rel_tol=0.05,
-            abs_tol=0.05,
-        ), "Wrong soluble weight fraction computed: expected {}, got {}".format(
-            target_wsol, comp_wsol
-        )
+        if not math.isclose(target_wsol, comp_wsol, rel_tol=0.05, abs_tol=0.05):
+            raise ValueError(
+                "Wrong soluble weight fraction computed: expected {}, got {}".format(
+                    target_wsol, comp_wsol
+                )
+            )
 
     bond_stats = universe.compute_bond_length_stats()
     print(
@@ -414,10 +435,13 @@ def generate_structure(
     #             else 0.1
     #         ),
     #     )
-    assert math.isclose(
-        universe.get_nr_of_atoms() / universe.get_volume(),
-        params.get_bead_density(),
-    )
+    density = universe.get_nr_of_atoms() / universe.get_volume()
+    if not math.isclose(density, params.get_bead_density()):
+        raise ValueError(
+            "Wrong bead density: expected {}, got {}".format(
+                params.get_bead_density(), density
+            )
+        )
 
     return universe
 
@@ -433,7 +457,8 @@ def generate_structure(
     "--parameter-type",
     type=click.Choice(["GAUSSIAN", "KG_LJ", "KUHN"], case_sensitive=False),
     default="GAUSSIAN",
-    help="Type of parameters to use for the polymer model",
+    help="Type of parameters to use for the polymer model. "
+    + "The generated bonds always have Gaussian statistics with the <b^2> of the parameters.",
 )
 @click.option(
     "--target-p",
@@ -541,6 +566,17 @@ def generate_structure(
     help="Z-score standard deviation multiplier for max distance",
 )
 @click.option(
+    "--seed",
+    type=int,
+    default=None,
+    help="Seed of the random number generator, for reproducible networks",
+)
+@click.option(
+    "--relax-crosslinks",
+    is_flag=True,
+    help="Move the crosslinks to their force equilibrium before placing the beads",
+)
+@click.option(
     "--target-file",
     type=click.Path(),
     required=True,
@@ -567,6 +603,8 @@ def cli(
     disable_primary_loops: bool,
     disable_secondary_loops: bool,
     z_score_std_mult: float,
+    seed: Union[int, None],
+    relax_crosslinks: bool,
     target_file: str,
 ) -> None:
     """
@@ -577,7 +615,11 @@ def cli(
     (soluble fraction), but not both.
 
     Example:
-        pylimer-generate-network --polymer-name PDMS --parameter-type GAUSSIAN --target-p 0.8 --n-chains-crosslinkers 100 --target-file network.dat
+
+    \b
+        pylimer-generate-network --polymer-name PDMS --target-p 0.8 \\
+            --n-chains-crosslinkers 100 --n-chains-1 200 --n-beads-per-chain-1 40 \\
+            --seed 1 --target-file network.dat
     """
     # Validate mutually exclusive options
     if target_p is not None and target_wsol is not None:
@@ -611,6 +653,8 @@ def cli(
         disable_primary_loops=disable_primary_loops,
         disable_secondary_loops=disable_secondary_loops,
         z_score_std_mult=z_score_std_mult,
+        seed=seed,
+        relax_crosslinks=relax_crosslinks,
     )
 
     print_with_time(colored("Structure generation completed", "green"))

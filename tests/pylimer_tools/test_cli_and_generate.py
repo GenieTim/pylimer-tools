@@ -55,6 +55,59 @@ class TestCliAndGenerate(unittest.TestCase):
         self.assertAlmostEqual(bond_stats.min_bond_length, min(bond_lengths), places=6)
         self.assertAlmostEqual(bond_stats.max_bond_length, max(bond_lengths), places=6)
 
+    def test_cli_generate_network_documented_example_is_reproducible(self) -> None:
+        arguments = [
+            "--polymer-name",
+            "PDMS",
+            "--target-p",
+            "0.8",
+            "--n-chains-crosslinkers",
+            "100",
+            "--n-chains-1",
+            "200",
+            "--n-beads-per-chain-1",
+            "40",
+            "--seed",
+            "1",
+        ]
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            contents = []
+            for name in ("first.dat", "second.dat"):
+                target = os.path.join(tmpdir, name)
+                result = runner.invoke(
+                    generate_network_cli, arguments + ["--target-file", target]
+                )
+                self.assertEqual(result.exit_code, 0, result.output)
+                universe = read_data_file(target)
+                self.assertEqual(universe.get_nr_of_atoms(), 200 * 40 + 100)
+                contents.append(
+                    [
+                        (atom.get_id(), atom.get_x(), atom.get_y(), atom.get_z())
+                        for atom in universe.get_atoms()
+                    ]
+                )
+            self.assertEqual(contents[0], contents[1])
+
+    def test_generate_structure_rejects_chains_without_beads(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        with self.assertRaises(ValueError):
+            generate_structure(
+                params=params, target_p=0.8, n_chains_crosslinkers=10, n_chains_1=20
+            )
+
+    def test_generate_structure_warns_about_non_gaussian_bond_length(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.KG_LJ)
+        with self.assertWarnsRegex(UserWarning, "Gaussian"):
+            generate_structure(
+                params=params,
+                target_p=0.8,
+                n_chains_crosslinkers=50,
+                n_chains_1=100,
+                n_beads_per_chain_1=10,
+                seed=1,
+            )
+
     def test_generate_structure_target_wsol(self) -> None:
         params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
 
@@ -110,8 +163,8 @@ class TestCliAndGenerate(unittest.TestCase):
         )
         self.assertLess(universe_removed.get_nr_of_atoms(), 200 * 10 + 100)
 
-        # Excess solvent prevents reaching target_wsol -> validation raises AssertionError
-        with self.assertRaises(AssertionError):
+        # Excess solvent prevents reaching target_wsol -> validation raises ValueError
+        with self.assertRaises(ValueError):
             generate_structure(
                 params=params,
                 target_wsol=0.05,
