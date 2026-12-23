@@ -47,7 +47,7 @@ for universe in sequence:
     rgs.append(
         np.mean(
             [
-                m.compute_radius_of_gyration()
+                np.sqrt(m.compute_squared_radius_of_gyration())
                 for m in universe.get_molecules(
                     -1
                 )  # -1 because we don't have any crosslinks to filter out

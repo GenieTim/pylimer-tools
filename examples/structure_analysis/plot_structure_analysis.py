@@ -20,7 +20,7 @@ if "__file__" in globals():
     if _examples_dir not in sys.path:
         sys.path.insert(0, _examples_dir)
 from _example_cache import find_fixtures_dir  # noqa: E402
-from pylimer_tools.analyse_networks import (  # noqa: E402
+from pylimer_tools.calc.structure_analysis import (  # noqa: E402
     compute_crosslinker_conversion,
     compute_stoichiometric_imbalance,
 )
