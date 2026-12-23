@@ -508,7 +508,7 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
     const pu::EndToEndStats statsFalse =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::NETWORK_STRAND, false);
     CHECK(statsFalse.nrOfStrands == 1);
-    CHECK(statsFalse.nrOfExcludedZeroLength == 0);
+    CHECK(statsFalse.nrOfZeroLength == 0);
     CHECK_THAT(statsFalse.meanEndToEndDistance,
                Catch::Matchers::WithinAbs(1.0, 1e-12));
     CHECK_THAT(statsFalse.meanSquaredEndToEndDistance,
@@ -517,7 +517,7 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
     const pu::EndToEndStats statsTrue =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::NETWORK_STRAND, true);
     CHECK(statsTrue.nrOfStrands == 1);
-    CHECK(statsTrue.nrOfExcludedZeroLength == 0);
+    CHECK(statsTrue.nrOfZeroLength == 0);
     CHECK_THAT(statsTrue.meanEndToEndDistance,
                Catch::Matchers::WithinAbs(9.0, 1e-12));
     CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
@@ -534,8 +534,8 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
 
     const pu::EndToEndStats statsFalse =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::PRIMARY_LOOP, false);
-    CHECK(statsFalse.nrOfStrands == 0);
-    CHECK(statsFalse.nrOfExcludedZeroLength == 2);
+    CHECK(statsFalse.nrOfStrands == 2);
+    CHECK(statsFalse.nrOfZeroLength == 2);
     CHECK_THAT(statsFalse.meanEndToEndDistance,
                Catch::Matchers::WithinAbs(0.0, 1e-12));
 
@@ -544,31 +544,31 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
     REQUIRE(vecTrue.rows() == 2);
     const pu::EndToEndStats statsTrue =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::PRIMARY_LOOP, true);
-    CHECK(statsTrue.nrOfStrands == 1);
-    CHECK(statsTrue.nrOfExcludedZeroLength == 1);
+    CHECK(statsTrue.nrOfStrands == 2);
+    CHECK(statsTrue.nrOfZeroLength == 1);
     CHECK_THAT(statsTrue.meanEndToEndDistance,
-               Catch::Matchers::WithinAbs(10.0, 1e-12));
+               Catch::Matchers::WithinAbs(10.0 / 2.0, 1e-12));
     CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
-               Catch::Matchers::WithinAbs(100.0, 1e-12));
+               Catch::Matchers::WithinAbs(100.0 / 2.0, 1e-12));
   }
 
   SECTION("TWO_CROSSLINKERS_INCLUDING_LOOPS")
   {
     const pu::EndToEndStats statsFalse = pc::computeEndToEndStats(
       u, 2, pu::StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS, false);
-    CHECK(statsFalse.nrOfStrands == 1);
-    CHECK(statsFalse.nrOfExcludedZeroLength == 2);
+    CHECK(statsFalse.nrOfStrands == 3);
+    CHECK(statsFalse.nrOfZeroLength == 2);
     CHECK_THAT(statsFalse.meanEndToEndDistance,
-               Catch::Matchers::WithinAbs(1.0, 1e-12));
+               Catch::Matchers::WithinAbs(1.0 / 3.0, 1e-12));
 
     const pu::EndToEndStats statsTrue = pc::computeEndToEndStats(
       u, 2, pu::StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS, true);
-    CHECK(statsTrue.nrOfStrands == 2);
-    CHECK(statsTrue.nrOfExcludedZeroLength == 1);
+    CHECK(statsTrue.nrOfStrands == 3);
+    CHECK(statsTrue.nrOfZeroLength == 1);
     CHECK_THAT(statsTrue.meanEndToEndDistance,
-               Catch::Matchers::WithinAbs((9.0 + 10.0) / 2.0, 1e-12));
+               Catch::Matchers::WithinAbs((9.0 + 10.0) / 3.0, 1e-12));
     CHECK_THAT(statsTrue.meanSquaredEndToEndDistance,
-               Catch::Matchers::WithinAbs((81.0 + 100.0) / 2.0, 1e-12));
+               Catch::Matchers::WithinAbs((81.0 + 100.0) / 3.0, 1e-12));
   }
 
   SECTION("DANGLING_CHAIN and FREE_CHAIN")
@@ -583,7 +583,7 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
       const pu::EndToEndStats danglingStats = pc::computeEndToEndStats(
         u, 2, pu::StrandCategory::DANGLING_CHAIN, implyFlags);
       CHECK(danglingStats.nrOfStrands == 1);
-      CHECK(danglingStats.nrOfExcludedZeroLength == 0);
+      CHECK(danglingStats.nrOfZeroLength == 0);
       CHECK_THAT(danglingStats.meanEndToEndDistance,
                  Catch::Matchers::WithinAbs(6.0, 1e-12));
 
@@ -596,7 +596,7 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
       const pu::EndToEndStats freeStats = pc::computeEndToEndStats(
         u, 2, pu::StrandCategory::FREE_CHAIN, implyFlags);
       CHECK(freeStats.nrOfStrands == 1);
-      CHECK(freeStats.nrOfExcludedZeroLength == 0);
+      CHECK(freeStats.nrOfZeroLength == 0);
       CHECK_THAT(freeStats.meanEndToEndDistance,
                  Catch::Matchers::WithinAbs(4.0, 1e-12));
     }
@@ -610,21 +610,21 @@ TEST_CASE("computeEndToEndVectors and computeEndToEndStats cover all "
 
     const pu::EndToEndStats allFalse =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::ALL, false);
-    CHECK(allFalse.nrOfStrands == 3);
-    CHECK(allFalse.nrOfExcludedZeroLength == 2);
+    CHECK(allFalse.nrOfStrands == 5);
+    CHECK(allFalse.nrOfZeroLength == 2);
     CHECK_THAT(allFalse.meanEndToEndDistance,
-               Catch::Matchers::WithinAbs((1.0 + 6.0 + 4.0) / 3.0, 1e-12));
+               Catch::Matchers::WithinAbs((1.0 + 6.0 + 4.0) / 5.0, 1e-12));
 
     const pu::EndToEndStats allTrue =
       pc::computeEndToEndStats(u, 2, pu::StrandCategory::ALL, true);
-    CHECK(allTrue.nrOfStrands == 4);
-    CHECK(allTrue.nrOfExcludedZeroLength == 1);
+    CHECK(allTrue.nrOfStrands == 5);
+    CHECK(allTrue.nrOfZeroLength == 1);
     CHECK_THAT(
       allTrue.meanEndToEndDistance,
-      Catch::Matchers::WithinAbs((9.0 + 10.0 + 6.0 + 4.0) / 4.0, 1e-12));
+      Catch::Matchers::WithinAbs((9.0 + 10.0 + 6.0 + 4.0) / 5.0, 1e-12));
     CHECK_THAT(
       allTrue.meanSquaredEndToEndDistance,
-      Catch::Matchers::WithinAbs((81.0 + 100.0 + 36.0 + 16.0) / 4.0, 1e-12));
+      Catch::Matchers::WithinAbs((81.0 + 100.0 + 36.0 + 16.0) / 5.0, 1e-12));
   }
 }
 
@@ -809,4 +809,135 @@ TEST_CASE("inferCoordinates and interpolateEdges",
     CHECK_THROWS_AS(pc::interpolateEdges(singleBead, 2, 1.0),
                     std::runtime_error);
   }
+}
+
+TEST_CASE("computeBondVectors applies the minimum image convention",
+          "[calc][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2 },
+             { 1, 1 },
+             { 0.5, 9.5 },
+             { 0.0, 0.0 },
+             { 0.0, 0.0 },
+             { 0, 0 },
+             { 0, 0 },
+             { 0, 0 });
+  u.addBonds({ 1 }, { 2 });
+
+  const Eigen::MatrixX3d vectors = pc::computeBondVectors(u);
+  REQUIRE(vectors.rows() == 1);
+  CHECK_THAT(vectors(0, 0), Catch::Matchers::WithinAbs(-1.0, 1e-12));
+}
+
+TEST_CASE("computeDihedralAngles follows the IUPAC sign convention",
+          "[calc][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  // central bond 2 (0,0,0) -> 3 (0,0,1); atom 1 along +x; atom 4 is stored in a
+  // periodic image
+  u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+             { 1, 1, 1, 1, 1, 1 },
+             { 1.0, 0.0, 0.0, 0.0, -1.0, 0.0 },
+             { 0.0, 0.0, 0.0, -9.0, 0.0, 0.0 },
+             { 0.0, 0.0, 1.0, 1.0, 1.0, 2.0 },
+             { 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0 });
+  u.addDihedralAngles({ 1, 4, 1, 1 },
+                      { 2, 3, 2, 2 },
+                      { 3, 2, 3, 3 },
+                      { 4, 1, 5, 6 },
+                      { 1, 1, 1, 1 });
+
+  const std::vector<double> angles = pc::computeDihedralAngles(u);
+  REQUIRE(angles.size() == 4);
+  CHECK_THAT(angles[0],
+             Catch::Matchers::WithinAbs(std::numbers::pi / 2.0, 1e-12));
+  // reading the same dihedral backwards gives the same value
+  CHECK_THAT(angles[1], Catch::Matchers::WithinAbs(angles[0], 1e-12));
+  CHECK_THAT(std::abs(angles[2]),
+             Catch::Matchers::WithinAbs(std::numbers::pi, 1e-12));
+  // atoms 2, 3 and 6 are collinear
+  CHECK(std::isnan(angles[3]));
+}
+
+TEST_CASE(
+  "angle and dihedral detection accepts atom types beyond the hash range",
+  "[calc][InternalCoordinates]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2, 3, 4 },
+             { 1, 1, 1, 1001 },
+             { 0.0, 1.0, 2.0, 3.0 },
+             { 0.0, 0.0, 0.0, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0 },
+             { 0, 0, 0, 0 },
+             { 0, 0, 0, 0 },
+             { 0, 0, 0, 0 });
+  u.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+  const pe::AngleList angles = pc::detectAngles(u);
+  REQUIRE(angles.size() == 2);
+  CHECK(angles.type[0] == pe::Universe::hashAngleType(1, 1, 1));
+  CHECK(angles.type[1] == -1);
+  const pe::DihedralList dihedrals = pc::detectDihedralAngles(u);
+  REQUIRE(dihedrals.size() == 1);
+  CHECK(dihedrals.type[0] == -1);
+}
+
+TEST_CASE("CrosslinkerUniverse statistics reject inconsistent input",
+          "[utils][CrosslinkerUniverseStats]")
+{
+  pylimer_tools::sim::mehp::CrosslinkerUniverse valid;
+  valid.xlinkTypes = { 2, 2 };
+  valid.xlinkX = { 0.0, 1.0 };
+  valid.xlinkY = { 0.0, 0.0 };
+  valid.xlinkZ = { 0.0, 0.0 };
+  valid.strandFrom = { 0 };
+  valid.strandTo = { 1 };
+  valid.beadsInStrand = { 0 };
+  valid.strandBeadType = { 1 };
+  const pe::Box box(10.0, 10.0, 10.0);
+  CHECK(pu::computeEndToEndStats(box, valid).nrOfStrands == 1);
+
+  pylimer_tools::sim::mehp::CrosslinkerUniverse missingCoordinate = valid;
+  missingCoordinate.xlinkZ.pop_back();
+  pylimer_tools::sim::mehp::CrosslinkerUniverse badIndex = valid;
+  badIndex.strandTo = { 2 };
+  pylimer_tools::sim::mehp::CrosslinkerUniverse missingBeads = valid;
+  missingBeads.beadsInStrand.clear();
+
+  for (const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu :
+       { missingCoordinate, badIndex, missingBeads }) {
+    CHECK_THROWS_AS(pu::computeEndToEndStats(box, cu), std::invalid_argument);
+    CHECK_THROWS_AS(pu::computeBondLengthStats(box, cu), std::invalid_argument);
+    CHECK_THROWS_AS(pu::countAtomTypes(cu), std::invalid_argument);
+    CHECK_THROWS_AS(pu::countAtomsByDegree(cu), std::invalid_argument);
+    CHECK_THROWS_AS(pu::determineEffectiveFunctionalityPerType(cu),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pu::computeStrandBondCounts(cu), std::invalid_argument);
+  }
+}
+
+TEST_CASE("Missing masses are reported as invalid arguments",
+          "[calc][UniverseStats]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2 },
+             { 1, 2 },
+             { 0.0, 1.0 },
+             { 0.0, 0.0 },
+             { 0.0, 0.0 },
+             { 0, 0 },
+             { 0, 0 },
+             { 0, 0 });
+  u.setMasses({ { 1, 1.0 } });
+
+  CHECK_THROWS_AS(pc::computeTotalMass(u), std::invalid_argument);
+  CHECK_THROWS_AS(pc::computeWeightFractions(u), std::invalid_argument);
+  CHECK_THROWS_AS(pc::computeClusterMasses(u), std::invalid_argument);
+
+  u.setMasses({ { 1, 1.0 }, { 2, 3.0 } });
+  CHECK(pc::computeClusterMasses(u) == std::vector<double>{ 1.0, 3.0 });
 }

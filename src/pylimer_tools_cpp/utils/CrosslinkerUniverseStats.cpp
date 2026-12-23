@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <limits>
 #include <random>
+#include <string>
 
 #ifdef OPENMP_FOUND
 #include <omp.h>
@@ -60,40 +61,92 @@ namespace {
     return static_cast<size_t>(nBeads) - 1;
   }
 
+  StrandCategory categoryOfStrand(
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+    const size_t strandIdx)
+  {
+    const long int from = cu.strandFrom[strandIdx];
+    const long int to = cu.strandTo[strandIdx];
+    if (from >= 0 && to >= 0) {
+      return (from == to) ? StrandCategory::PRIMARY_LOOP
+                          : StrandCategory::NETWORK_STRAND;
+    }
+    if (from >= 0 || to >= 0) {
+      return StrandCategory::DANGLING_CHAIN;
+    }
+    return StrandCategory::FREE_CHAIN;
+  }
+
+  bool isStrandInCategory(
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+    const size_t strandIdx,
+    const StrandCategory category)
+  {
+    if (category == StrandCategory::ALL) {
+      return true;
+    }
+    const StrandCategory actual = categoryOfStrand(cu, strandIdx);
+    if (category == StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS) {
+      return actual == StrandCategory::NETWORK_STRAND ||
+             actual == StrandCategory::PRIMARY_LOOP;
+    }
+    return actual == category;
+  }
+
+  void checkStrandEnds(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+                       const size_t strandIdx)
+  {
+    const long int nXlinks = static_cast<long int>(cu.xlinkTypes.size());
+    INVALIDARG_EXP_IFN(cu.strandFrom[strandIdx] < nXlinks &&
+                         cu.strandTo[strandIdx] < nXlinks,
+                       "Strand " + std::to_string(strandIdx) +
+                         " refers to a crosslinker that does not exist.");
+  }
+
 } // namespace
+
+void
+validateCrosslinkerUniverse(
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu)
+{
+  const size_t nXlinks = cu.xlinkTypes.size();
+  INVALIDARG_EXP_IFN(cu.xlinkX.size() == nXlinks &&
+                       cu.xlinkY.size() == nXlinks &&
+                       cu.xlinkZ.size() == nXlinks,
+                     "xlink_types, xlink_x, xlink_y and xlink_z must have the "
+                     "same length.");
+  const size_t nStrands = cu.strandFrom.size();
+  INVALIDARG_EXP_IFN(cu.strandTo.size() == nStrands &&
+                       cu.beadsInStrand.size() == nStrands &&
+                       cu.strandBeadType.size() == nStrands,
+                     "strand_from, strand_to, beads_in_strand and "
+                     "strand_bead_type must have the same length.");
+  INVALIDARG_EXP_IFN(
+    (cu.beadDistanceInStrand.empty() ||
+     cu.beadDistanceInStrand.size() == nStrands) &&
+      (cu.meanSquaredBeadDistanceInStrand.empty() ||
+       cu.meanSquaredBeadDistanceInStrand.size() == nStrands) &&
+      (cu.strandSeeds.empty() || cu.strandSeeds.size() == nStrands),
+    "bead_distance_in_strand, mean_squared_bead_distance_in_strand and "
+    "strand_seeds must be empty or have one entry per strand.");
+  for (size_t s = 0; s < nStrands; ++s) {
+    checkStrandEnds(cu, s);
+    INVALIDARG_EXP_IFN(cu.beadsInStrand[s] >= 0,
+                       "Strand " + std::to_string(s) +
+                         " has a negative number of beads.");
+  }
+}
 
 StrandCategory
 classifyStrand(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
                const size_t strandIdx)
 {
-  INVALIDARG_EXP_IFN(strandIdx < cu.strandFrom.size(),
+  // only the requested strand is checked: callers loop over this function
+  INVALIDARG_EXP_IFN(strandIdx < cu.strandFrom.size() &&
+                       strandIdx < cu.strandTo.size(),
                      "Strand index out of range.");
-  const long int from = cu.strandFrom[strandIdx];
-  const long int to = cu.strandTo[strandIdx];
-  if (from >= 0 && to >= 0) {
-    return (from == to) ? StrandCategory::PRIMARY_LOOP
-                        : StrandCategory::NETWORK_STRAND;
-  }
-  if (from >= 0 || to >= 0) {
-    return StrandCategory::DANGLING_CHAIN;
-  }
-  return StrandCategory::FREE_CHAIN;
-}
-
-bool
-strandMatchesCategory(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                      const size_t strandIdx,
-                      const StrandCategory category)
-{
-  if (category == StrandCategory::ALL) {
-    return true;
-  }
-  const StrandCategory actual = classifyStrand(cu, strandIdx);
-  if (category == StrandCategory::TWO_CROSSLINKERS_INCLUDING_LOOPS) {
-    return actual == StrandCategory::NETWORK_STRAND ||
-           actual == StrandCategory::PRIMARY_LOOP;
-  }
-  return actual == category;
+  checkStrandEnds(cu, strandIdx);
+  return categoryOfStrand(cu, strandIdx);
 }
 
 BondLengthStats
@@ -101,6 +154,7 @@ computeBondLengthStats(const pylimer_tools::entities::Box& box,
                        const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
                        const int nMcSteps)
 {
+  validateCrosslinkerUniverse(cu);
   BondLengthStats stats;
   const size_t nStrands = cu.strandFrom.size();
   if (nStrands == 0) {
@@ -219,6 +273,7 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
                      const StrandCategory category,
                      const int nMcSteps)
 {
+  validateCrosslinkerUniverse(cu);
   EndToEndStats stats;
   const size_t nStrands = cu.strandFrom.size();
   if (nStrands == 0) {
@@ -237,7 +292,7 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
 #endif
   for (size_t s = 0; s < nStrands; ++s) {
     exceptionGuard.run([&]() {
-      if (!strandMatchesCategory(cu, s, category)) {
+      if (!isStrandInCategory(cu, s, category)) {
         return;
       }
       const long int from = cu.strandFrom[s];
@@ -302,13 +357,10 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
     if (dist < 0.0) {
       continue;
     }
-    if (dist > 0.0) {
-      stats.nrOfStrands += 1;
-      sumR += dist;
-      sumR2 += dist * dist;
-    } else {
-      stats.nrOfExcludedZeroLength += 1;
-    }
+    stats.nrOfStrands += 1;
+    stats.nrOfZeroLength += (dist == 0.0) ? 1 : 0;
+    sumR += dist;
+    sumR2 += dist * dist;
   }
 
   if (stats.nrOfStrands > 0) {
@@ -322,6 +374,7 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
 std::map<int, int>
 countAtomTypes(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu)
 {
+  validateCrosslinkerUniverse(cu);
   std::map<int, int> counts;
   for (const int xlinkType : cu.xlinkTypes) {
     counts[xlinkType] += 1;
@@ -339,6 +392,7 @@ countAtomTypes(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu)
 std::map<int, size_t>
 countAtomsByDegree(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu)
 {
+  validateCrosslinkerUniverse(cu);
   std::map<int, size_t> degreeCounts;
   const size_t nCrosslinks = cu.xlinkTypes.size();
   std::vector<int> xlinkDegrees(nCrosslinks, 0);
@@ -441,12 +495,13 @@ std::vector<int>
 computeStrandBondCounts(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
                         const StrandCategory category)
 {
+  validateCrosslinkerUniverse(cu);
   std::vector<int> bondCounts;
   const size_t nStrands = cu.strandFrom.size();
   bondCounts.reserve(nStrands);
 
   for (size_t s = 0; s < nStrands; ++s) {
-    if (!strandMatchesCategory(cu, s, category)) {
+    if (!isStrandInCategory(cu, s, category)) {
       continue;
     }
     const long int from = cu.strandFrom[s];

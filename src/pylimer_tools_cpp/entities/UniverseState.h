@@ -21,6 +21,19 @@
 
 namespace pylimer_tools::entities {
 
+/** The mass of an atom type; throws std::invalid_argument if it is not set */
+[[nodiscard]] inline double
+massOfType(const std::map<int, double>& massPerType, const int type)
+{
+  const std::map<int, double>::const_iterator it = massPerType.find(type);
+  if (it == massPerType.end()) {
+    throw std::invalid_argument(
+      "No mass is set for atom type " + std::to_string(type) +
+      ". Use set_masses() to specify the masses of all atom types.");
+  }
+  return it->second;
+}
+
 /**
  * @brief Structure-of-Arrays storage for atom properties in a Universe.
  */

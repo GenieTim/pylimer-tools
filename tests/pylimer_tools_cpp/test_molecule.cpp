@@ -95,7 +95,8 @@ TEST_CASE("Molecules work as intended", "[entity][Molecule]")
     REQUIRE_THAT(molecule1.computeTotalMass(),
                  Catch::Matchers::WithinRel(3.0, 1e-5));
     REQUIRE(molecule1.getType() == pe::MoleculeType::UNDEFINED);
-    // REQUIRE(molecule1.computeRadiusOfGyration() == Catch::Approx(0.0));
+    // REQUIRE(molecule1.computeSquaredRadiusOfGyration() ==
+    // Catch::Approx(0.0));
     REQUIRE_THROWS(molecule1.getIdxByAtomId(19234121));
 
     std::vector<pe::Atom> atomsInLine = molecule1.getAtomsLinedUp();
@@ -269,8 +270,9 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
                  Catch::Matchers::WithinRel(expectedCoord, 1e-5));
     }
   }
-  CHECK_THROWS(molecules[0].computeRadiusOfGyration());
-  CHECK_THROWS(molecules[0].computeRadiusOfGyrationWithDerivedImageFlags());
+  CHECK_THROWS(molecules[0].computeSquaredRadiusOfGyration());
+  CHECK_THROWS(
+    molecules[0].computeSquaredRadiusOfGyrationWithDerivedImageFlags());
   universe.setMasses(masses);
   molecules = universe.getMolecules();
   CHECK(molecules.size() == 2);
@@ -299,11 +301,12 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
     const size_t molIdx = GENERATE(0, 1);
     CAPTURE(molIdx);
     // first method
-    CHECK_THAT(molecules[molIdx].computeRadiusOfGyration(),
+    CHECK_THAT(molecules[molIdx].computeSquaredRadiusOfGyration(),
                Catch::Matchers::WithinRel(15. / 4., 1e-5));
     // second method
-    CHECK_THAT(molecules[molIdx].computeRadiusOfGyrationWithDerivedImageFlags(),
-               Catch::Matchers::WithinRel(15. / 4., 1e-5));
+    CHECK_THAT(
+      molecules[molIdx].computeSquaredRadiusOfGyrationWithDerivedImageFlags(),
+      Catch::Matchers::WithinRel(15. / 4., 1e-5));
   }
 
   SECTION("R_g is invariant under uniform translation and image-flag shifts")
@@ -326,11 +329,11 @@ TEST_CASE("Molecules compute radius of gyration", "[entity][Molecule]")
     const std::vector<pe::Molecule> shiftedMolecules = universe.getMolecules();
     REQUIRE(shiftedMolecules.size() == 2);
     for (size_t molIdx = 0; molIdx < shiftedMolecules.size(); ++molIdx) {
-      CHECK_THAT(shiftedMolecules[molIdx].computeRadiusOfGyration(),
+      CHECK_THAT(shiftedMolecules[molIdx].computeSquaredRadiusOfGyration(),
                  Catch::Matchers::WithinRel(15. / 4., 1e-5));
-      CHECK_THAT(
-        shiftedMolecules[molIdx].computeRadiusOfGyrationWithDerivedImageFlags(),
-        Catch::Matchers::WithinRel(15. / 4., 1e-5));
+      CHECK_THAT(shiftedMolecules[molIdx]
+                   .computeSquaredRadiusOfGyrationWithDerivedImageFlags(),
+                 Catch::Matchers::WithinRel(15. / 4., 1e-5));
     }
   }
 }
@@ -434,9 +437,9 @@ TEST_CASE("Molecules compute mass-weighted radius of gyration with unequal "
 
   CHECK_THAT(mol.computeTotalMass(),
              Catch::Matchers::WithinRel(totalMass, 1e-12));
-  CHECK_THAT(mol.computeRadiusOfGyration(),
+  CHECK_THAT(mol.computeSquaredRadiusOfGyration(),
              Catch::Matchers::WithinRel(expectedRg2, 1e-12));
-  CHECK_THAT(mol.computeRadiusOfGyrationWithDerivedImageFlags(),
+  CHECK_THAT(mol.computeSquaredRadiusOfGyrationWithDerivedImageFlags(),
              Catch::Matchers::WithinRel(expectedRg2, 1e-12));
 }
 

@@ -313,17 +313,22 @@ init_pylimer_bound_molecule(py::module_& m)
             
             :return: The total mass of all atoms in this molecule
             )pbdoc")
-    .def("compute_bond_lengths",
-         &Molecule::computeBondLengths,
-         R"pbdoc(
+    .def(
+      "compute_bond_lengths",
+      [](const Molecule& molecule) {
+        const std::vector<double> lengths = molecule.computeBondLengths();
+        return Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
+          lengths.data(), static_cast<Eigen::Index>(lengths.size())));
+      },
+      R"pbdoc(
          Compute the length of each bond in the molecule, respecting periodic boundaries.
-         
-         :return: A vector of bond lengths
+
+         :return: Array of bond lengths
          )pbdoc")
-    .def("compute_radius_of_gyration",
-         &Molecule::computeRadiusOfGyration,
+    .def("compute_squared_radius_of_gyration",
+         &Molecule::computeSquaredRadiusOfGyration,
          R"pbdoc(
-            Compute the radius of gyration, :math:`R_g^2` of this molecule.
+            Compute the squared radius of gyration, :math:`R_g^2`, of this molecule.
             
             :math:`{R_g}^2 = \\frac{1}{M} \sum_i m_i (r_i - r_{cm})^2`,
             where :math:`M` is the total mass of the molecule, :math:`r_{cm}`
@@ -332,10 +337,10 @@ init_pylimer_bound_molecule(py::module_& m)
             
             :return: The radius of gyration squared
             )pbdoc")
-    .def("compute_radius_of_gyration_with_derived_image_flags",
-         &Molecule::computeRadiusOfGyrationWithDerivedImageFlags,
+    .def("compute_squared_radius_of_gyration_with_derived_image_flags",
+         &Molecule::computeSquaredRadiusOfGyrationWithDerivedImageFlags,
          R"pbdoc(
-            Compute the radius of gyration, :math:`R_g^2` of this molecule,
+            Compute the squared radius of gyration, :math:`R_g^2`, of this molecule,
             but ignoring the image flags attached to the atoms.
             This only works for Molecules that can be lined up with 
             :meth:`~pylimer_tools_cpp.Molecule.get_atoms_lined_up`,
@@ -344,7 +349,7 @@ init_pylimer_bound_molecule(py::module_& m)
             assuming the distance between two lined-up beads 
             is smaller than half the periodic box in each direction.
             
-            See also: :meth:`~pylimer_tools_cpp.Molecule.compute_radius_of_gyration`.
+            See also: :meth:`~pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration`.
             
             :return: The radius of gyration squared with derived image flags
             )pbdoc")
@@ -511,7 +516,7 @@ init_pylimer_bound_molecule(py::module_& m)
   py::native_enum<StrandCategory>(
     m,
     "StrandCategory",
-    "enum.IntEnum",
+    "enum.Enum",
     "Topological category of a strand in a CrosslinkerUniverse.")
     .value("ALL", StrandCategory::ALL, "All strands")
     .value("NETWORK_STRAND",
@@ -540,19 +545,72 @@ init_pylimer_bound_molecule(py::module_& m)
     .def_readonly("mean_squared_bond_length",
                   &BondLengthStats::meanSquaredBondLength)
     .def_readonly("min_bond_length", &BondLengthStats::minBondLength)
-    .def_readonly("max_bond_length", &BondLengthStats::maxBondLength);
+    .def_readonly("max_bond_length", &BondLengthStats::maxBondLength)
+    .def(py::self == py::self)
+    .def("__repr__",
+         [](const BondLengthStats& s) {
+           return py::str("BondLengthStats(nr_of_bonds={}, "
+                          "mean_bond_length={}, mean_squared_bond_length={}, "
+                          "min_bond_length={}, max_bond_length={})")
+             .format(s.nrOfBonds,
+                     s.meanBondLength,
+                     s.meanSquaredBondLength,
+                     s.minBondLength,
+                     s.maxBondLength);
+         })
+    .def(py::pickle(
+      [](const BondLengthStats& s) {
+        return py::make_tuple(s.nrOfBonds,
+                              s.meanBondLength,
+                              s.meanSquaredBondLength,
+                              s.minBondLength,
+                              s.maxBondLength);
+      },
+      [](const py::tuple& t) {
+        return BondLengthStats{ t[0].cast<size_t>(),
+                                t[1].cast<double>(),
+                                t[2].cast<double>(),
+                                t[3].cast<double>(),
+                                t[4].cast<double>() };
+      }));
 
   py::class_<EndToEndStats>(m, "EndToEndStats", R"pbdoc(
     Summary statistics for realized end-to-end distances.
   )pbdoc")
     .def(py::init<>())
     .def_readonly("nr_of_strands", &EndToEndStats::nrOfStrands)
-    .def_readonly("nr_of_excluded_zero_length",
-                  &EndToEndStats::nrOfExcludedZeroLength)
+    .def_readonly("nr_of_zero_length",
+                  &EndToEndStats::nrOfZeroLength,
+                  "Number of strands of zero length; these are included in "
+                  "nr_of_strands and in the means.")
     .def_readonly("mean_end_to_end_distance",
                   &EndToEndStats::meanEndToEndDistance)
     .def_readonly("mean_squared_end_to_end_distance",
-                  &EndToEndStats::meanSquaredEndToEndDistance);
+                  &EndToEndStats::meanSquaredEndToEndDistance)
+    .def(py::self == py::self)
+    .def("__repr__",
+         [](const EndToEndStats& s) {
+           return py::str("EndToEndStats(nr_of_strands={}, "
+                          "nr_of_zero_length={}, mean_end_to_end_distance={}, "
+                          "mean_squared_end_to_end_distance={})")
+             .format(s.nrOfStrands,
+                     s.nrOfZeroLength,
+                     s.meanEndToEndDistance,
+                     s.meanSquaredEndToEndDistance);
+         })
+    .def(py::pickle(
+      [](const EndToEndStats& s) {
+        return py::make_tuple(s.nrOfStrands,
+                              s.nrOfZeroLength,
+                              s.meanEndToEndDistance,
+                              s.meanSquaredEndToEndDistance);
+      },
+      [](const py::tuple& t) {
+        return EndToEndStats{ t[0].cast<size_t>(),
+                              t[1].cast<size_t>(),
+                              t[2].cast<double>(),
+                              t[3].cast<double>() };
+      }));
 
   py::class_<pylimer_tools::sim::mehp::CrosslinkerUniverse, py::smart_holder>(
     m, "CrosslinkerUniverse", py::module_local(), R"pbdoc(
@@ -637,6 +695,15 @@ init_pylimer_bound_molecule(py::module_& m)
       py::arg("n_mc_steps") = 0,
       R"pbdoc(
       Stream over strands matching `category` to compute realized end-to-end distance statistics.
+      Zero-length strands are included in the count and in the means.
+
+      .. warning::
+         A CrosslinkerUniverse stores no periodic winding: the distance between
+         two crosslinkers is the minimum image of their positions. Strands
+         longer than half the box are folded back, and primary loops have zero
+         length, even if they wound around the box in the Universe this was
+         created from. Use
+         :meth:`~pylimer_tools_cpp.Universe.compute_end_to_end_stats` there.
 
       :param box: Simulation box.
       :param category: StrandCategory filter (default: NETWORK_STRAND).

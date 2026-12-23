@@ -94,8 +94,9 @@ public:
     int crossLinkerType = 2) const;
   [[nodiscard]] double computeEndToEndDistanceWithDerivedImageFlags(
     int crossLinkerType = 2) const;
-  [[nodiscard]] double computeRadiusOfGyration() const;
-  [[nodiscard]] double computeRadiusOfGyrationWithDerivedImageFlags() const;
+  [[nodiscard]] double computeSquaredRadiusOfGyration() const;
+  [[nodiscard]] double computeSquaredRadiusOfGyrationWithDerivedImageFlags()
+    const;
 
   [[nodiscard]] Eigen::Vector3d getOverallBondSum(int crossLinkerType = 2,
                                                   bool closeLoop = true) const;

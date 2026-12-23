@@ -125,15 +125,12 @@ def cli(
         end_to_end_distances = universe.compute_end_to_end_distances(
             crosslinker_type=crosslinker_type, derive_image_flags=True
         )
-        non_none_end_to_end_distances = [
-            e for e in end_to_end_distances if e is not None and e > 0
-        ]
-        if non_none_end_to_end_distances:
+        if len(end_to_end_distances) > 0:
             click.echo(
                 "End to end distance R_ee: <R_ee> = {} {}, <R_ee^2> = {} {}^2".format(
-                    statistics.mean(non_none_end_to_end_distances),
+                    end_to_end_distances.mean(),
                     sim_length_unit,
-                    statistics.mean(e**2 for e in non_none_end_to_end_distances),
+                    (end_to_end_distances**2).mean(),
                     sim_length_unit,
                 )
             )

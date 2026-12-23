@@ -531,6 +531,26 @@ Universe::removeAtoms(const std::vector<AtomId>& ids)
   graph.invalidateCsr();
 }
 
+namespace {
+  void overwriteAtom(AtomTable& atoms,
+                     const VertexIdx vertexIdx,
+                     const Atom& replacement)
+  {
+    const Eigen::Index base = static_cast<Eigen::Index>(vertexIdx) * 3;
+    atoms.coords[base] = replacement.getX();
+    atoms.coords[base + 1] = replacement.getY();
+    atoms.coords[base + 2] = replacement.getZ();
+    atoms.nx[vertexIdx] = static_cast<int32_t>(replacement.getNX());
+    atoms.ny[vertexIdx] = static_cast<int32_t>(replacement.getNY());
+    atoms.nz[vertexIdx] = static_cast<int32_t>(replacement.getNZ());
+    atoms.types[vertexIdx] = static_cast<int32_t>(replacement.getType());
+    for (const std::pair<const std::string, double>& entry :
+         replacement.getExtraData()) {
+      atoms.setPropertyValue(vertexIdx, entry.first, entry.second);
+    }
+  }
+} // namespace
+
 void
 Universe::replaceAtom(const AtomId id, const Atom& replacement)
 {
@@ -539,19 +559,21 @@ Universe::replaceAtom(const AtomId id, const Atom& replacement)
                                 "as the one of the atom to be replaced.");
   }
   const VertexIdx vertexIdx = this->state_->atoms.findVertex(id);
-  UniverseState& state = this->ensureUnique();
-  AtomTable& atoms = state.atoms;
-  const Eigen::Index base = static_cast<Eigen::Index>(vertexIdx) * 3;
-  atoms.coords[base] = replacement.getX();
-  atoms.coords[base + 1] = replacement.getY();
-  atoms.coords[base + 2] = replacement.getZ();
-  atoms.nx[vertexIdx] = static_cast<int32_t>(replacement.getNX());
-  atoms.ny[vertexIdx] = static_cast<int32_t>(replacement.getNY());
-  atoms.nz[vertexIdx] = static_cast<int32_t>(replacement.getNZ());
-  atoms.types[vertexIdx] = static_cast<int32_t>(replacement.getType());
-  for (const std::pair<const std::string, double>& entry :
-       replacement.getExtraData()) {
-    atoms.setPropertyValue(vertexIdx, entry.first, entry.second);
+  overwriteAtom(this->ensureUnique().atoms, vertexIdx, replacement);
+}
+
+void
+Universe::replaceAtoms(const std::vector<Atom>& replacements)
+{
+  std::vector<VertexIdx> vertexIndices;
+  vertexIndices.reserve(replacements.size());
+  for (const Atom& replacement : replacements) {
+    vertexIndices.push_back(
+      this->state_->atoms.findVertex(replacement.getId()));
+  }
+  AtomTable& atoms = this->ensureUnique().atoms;
+  for (size_t i = 0; i < replacements.size(); ++i) {
+    overwriteAtom(atoms, vertexIndices[i], replacements[i]);
   }
 }
 

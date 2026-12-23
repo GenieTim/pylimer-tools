@@ -54,20 +54,26 @@ computeDzs(const entities::Universe& u,
            std::span<const entities::AtomId> bondTo);
 
 /**
- * @brief Compute raw (non-PBC-wrapped) bond vectors pos[to] - pos[from] for all
- * bonds in the universe graph.
+ * @brief Compute minimum-image PBC bond vectors pos[to] - pos[from] for all
+ * bonds in the universe graph, one row per bond in edge-index order.
  */
-[[nodiscard]] std::vector<Eigen::Vector3d>
+[[nodiscard]] Eigen::MatrixX3d
 computeBondVectors(const entities::Universe& u);
 
 /**
  * @brief Detect all unique 3-atom bond angles in the universe bond graph.
+ *
+ * The type of an angle is Universe::hashAngleType of its atom types, or -1 if
+ * one of these types is outside [0, 1000].
  */
 [[nodiscard]] entities::AngleList
 detectAngles(const entities::Universe& u);
 
 /**
  * @brief Detect all unique 4-atom dihedral angles in the universe bond graph.
+ *
+ * The type of a dihedral is Universe::hashDihedralAngleType of its atom types,
+ * or -1 if one of these types is outside [0, 1000].
  */
 [[nodiscard]] entities::DihedralList
 detectDihedralAngles(const entities::Universe& u);
@@ -79,6 +85,18 @@ detectDihedralAngles(const entities::Universe& u);
  */
 [[nodiscard]] std::vector<double>
 computeAngles(const entities::Universe& u);
+
+/**
+ * @brief Compute the values (in radians, in (-pi, pi]) of all dihedral angles
+ * stored in the universe, applying minimum-image PBC to each bond vector.
+ *
+ * Sign convention (IUPAC, as used by LAMMPS): 0 is cis, pi is trans, and the
+ * angle is positive if, looking along via1 -> via2, the bond to `from` has to
+ * be rotated clockwise to eclipse the bond to `to`. NaN where the angle is
+ * undefined (three of the atoms are collinear or coincide).
+ */
+[[nodiscard]] std::vector<double>
+computeDihedralAngles(const entities::Universe& u);
 
 /**
  * @brief Infer unwrapped coordinates along each molecule (omitting

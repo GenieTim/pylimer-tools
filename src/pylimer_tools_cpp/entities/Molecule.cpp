@@ -957,7 +957,7 @@ Molecule::computeEndToEndDistanceWithDerivedImageFlags(
 }
 
 double
-Molecule::computeRadiusOfGyration() const
+Molecule::computeSquaredRadiusOfGyration() const
 {
   const size_t nAtoms = this->vertices_.size();
   if (nAtoms == 0) {
@@ -972,6 +972,11 @@ Molecule::computeRadiusOfGyration() const
 
   const AtomTable& atoms = st.atoms;
   const Box& box = st.box;
+  // Throw before entering the parallel loops, which exceptions cannot leave
+  for (const VertexIdx gv : this->vertices_) {
+    static_cast<void>(
+      massOfType(st.massPerType, static_cast<int>(atoms.types[gv])));
+  }
 
   double sumX = 0.0;
   double sumY = 0.0;
@@ -984,7 +989,8 @@ Molecule::computeRadiusOfGyration() const
 #endif
   for (size_t i = 0; i < nAtoms; ++i) {
     const VertexIdx gv = this->vertices_[i];
-    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const double mass =
+      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
     const Eigen::Vector3d pos = atoms.unwrappedPosition(gv, box);
     sumX += mass * pos[0];
     sumY += mass * pos[1];
@@ -1007,7 +1013,8 @@ Molecule::computeRadiusOfGyration() const
 #endif
   for (size_t i = 0; i < nAtoms; ++i) {
     const VertexIdx gv = this->vertices_[i];
-    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const double mass =
+      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
     const Eigen::Vector3d diff =
       atoms.unwrappedPosition(gv, box) - centerOfMass;
     rg2 += invTotalMass * mass * diff.squaredNorm();
@@ -1017,7 +1024,7 @@ Molecule::computeRadiusOfGyration() const
 }
 
 double
-Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
+Molecule::computeSquaredRadiusOfGyrationWithDerivedImageFlags() const
 {
   const std::vector<VertexIdx> vertices = this->getVerticesLinedUp();
   if (vertices.size() <= 1) {
@@ -1038,7 +1045,8 @@ Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
   Eigen::Vector3d weightedCoordSum = Eigen::Vector3d::Zero();
   for (size_t i = 0; i < vertices.size(); ++i) {
     const VertexIdx gv = this->vertices_[vertices[i]];
-    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const double mass =
+      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
     totalMass += mass;
     weightedCoordSum +=
       mass * assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i));
@@ -1055,7 +1063,8 @@ Molecule::computeRadiusOfGyrationWithDerivedImageFlags() const
   double rg2 = 0.0;
   for (size_t i = 0; i < vertices.size(); ++i) {
     const VertexIdx gv = this->vertices_[vertices[i]];
-    const double mass = st.massPerType.at(static_cast<int>(atoms.types[gv]));
+    const double mass =
+      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
     const Eigen::Vector3d diff =
       assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i)) -
       centerOfMass;

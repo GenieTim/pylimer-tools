@@ -8,6 +8,7 @@
 #include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 
+#include <Eigen/Geometry>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -34,6 +35,12 @@ namespace {
     return result;
   }
 
+  [[nodiscard]] bool isHashableType(const int type)
+  {
+    return type >= 0 && type <= 1000;
+  }
+
+  /** Neighbour slices are sorted, hence duplicates are adjacent. */
   void collectUniqueNeighborsExcluding(
     const std::span<const entities::VertexIdx> neighbors,
     const entities::VertexIdx exclude1,
@@ -42,13 +49,10 @@ namespace {
   {
     out.clear();
     for (const entities::VertexIdx nb : neighbors) {
-      if (nb != exclude1 && nb != exclude2) {
+      if (nb != exclude1 && nb != exclude2 &&
+          (out.empty() || out.back() != nb)) {
         out.push_back(nb);
       }
-    }
-    if (out.size() > 1) {
-      std::sort(out.begin(), out.end());
-      out.erase(std::unique(out.begin(), out.end()), out.end());
     }
   }
 
@@ -110,19 +114,26 @@ computeDzs(const entities::Universe& u,
   return extractDisplacementComponent(u, bondFrom, bondTo, 2);
 }
 
-std::vector<Eigen::Vector3d>
+Eigen::MatrixX3d
 computeBondVectors(const entities::Universe& u)
 {
   const entities::AtomTable& atoms = u.atoms();
   const entities::BondGraph& graph = u.graph();
+  const entities::Box& box = u.getBox();
   const size_t nEdges = graph.nrOfEdges();
-  std::vector<Eigen::Vector3d> vectors;
-  vectors.reserve(nEdges);
+  Eigen::MatrixX3d vectors(static_cast<Eigen::Index>(nEdges), 3);
 
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nEdges > 50000)
   for (size_t e = 0; e < nEdges; ++e) {
-    vectors.push_back(atoms.position(graph.edgeTo[e]) -
-                      atoms.position(graph.edgeFrom[e]));
+    guard.run([&]() {
+      Eigen::Vector3d d =
+        atoms.position(graph.edgeTo[e]) - atoms.position(graph.edgeFrom[e]);
+      box.handlePBC(d);
+      vectors.row(static_cast<Eigen::Index>(e)) = d.transpose();
+    });
   }
+  guard.rethrowIfException();
 
   return vectors;
 }
@@ -170,8 +181,11 @@ detectAngles(const entities::Universe& u)
         result.from.push_back(idFrom);
         result.via.push_back(idVia);
         result.to.push_back(idTo);
-        result.type.push_back(static_cast<int32_t>(
-          entities::Universe::hashAngleType(typeFrom, typeVia, typeTo)));
+        result.type.push_back(
+          isHashableType(typeFrom) && isHashableType(typeVia) &&
+              isHashableType(typeTo)
+            ? entities::Universe::hashAngleType(typeFrom, typeVia, typeTo)
+            : -1);
       }
     }
   }
@@ -184,54 +198,29 @@ detectDihedralAngles(const entities::Universe& u)
 {
   const entities::AtomTable& atoms = u.atoms();
   const entities::BondGraph& graph = u.graph();
-  const size_t nEdges = graph.nrOfEdges();
 
   entities::DihedralList result;
-  if (nEdges == 0 || atoms.size() < 4) {
+  if (graph.nrOfEdges() == 0 || atoms.size() < 4) {
     return result;
   }
-
-  std::vector<uint64_t> centralEdges;
-  centralEdges.reserve(nEdges);
-  for (size_t e = 0; e < nEdges; ++e) {
-    const entities::VertexIdx b = graph.edgeFrom[e];
-    const entities::VertexIdx c = graph.edgeTo[e];
-    if (b == c) {
-      continue;
-    }
-    const entities::VertexIdx uMin = std::min(b, c);
-    const entities::VertexIdx uMax = std::max(b, c);
-    centralEdges.push_back((static_cast<uint64_t>(uMin) << 32) |
-                           static_cast<uint64_t>(uMax));
-  }
-
-  std::sort(centralEdges.begin(), centralEdges.end());
-  centralEdges.erase(std::unique(centralEdges.begin(), centralEdges.end()),
-                     centralEdges.end());
 
   std::vector<entities::VertexIdx> uniqueNbsB;
   std::vector<entities::VertexIdx> uniqueNbsC;
 
-  for (const uint64_t edgeKey : centralEdges) {
-    const entities::VertexIdx b =
-      static_cast<entities::VertexIdx>(edgeKey >> 32);
-    const entities::VertexIdx c =
-      static_cast<entities::VertexIdx>(edgeKey & 0xFFFFFFFFULL);
-
+  // Visit every bonded pair b < c once; neighbour slices are sorted.
+  const auto visitCentralBond = [&](const entities::VertexIdx b,
+                                    const entities::VertexIdx c) {
     const std::span<const entities::VertexIdx> nbsB = graph.neighbors(b);
     const std::span<const entities::VertexIdx> nbsC = graph.neighbors(c);
     if (nbsB.size() <= 1 || nbsC.size() <= 1) {
-      continue;
+      return;
     }
 
     collectUniqueNeighborsExcluding(nbsB, b, c, uniqueNbsB);
     if (uniqueNbsB.empty()) {
-      continue;
+      return;
     }
     collectUniqueNeighborsExcluding(nbsC, c, b, uniqueNbsC);
-    if (uniqueNbsC.empty()) {
-      continue;
-    }
 
     for (const entities::VertexIdx a : uniqueNbsB) {
       for (const entities::VertexIdx d : uniqueNbsC) {
@@ -251,11 +240,28 @@ detectDihedralAngles(const entities::Universe& u)
         result.via1.push_back(atoms.ids[vVia1]);
         result.via2.push_back(atoms.ids[vVia2]);
         result.to.push_back(atoms.ids[vTo]);
-        result.type.push_back(entities::Universe::hashDihedralAngleType(
-          static_cast<int>(atoms.types[vFrom]),
-          static_cast<int>(atoms.types[vVia1]),
-          static_cast<int>(atoms.types[vVia2]),
-          static_cast<int>(atoms.types[vTo])));
+        const int typeFrom = static_cast<int>(atoms.types[vFrom]);
+        const int typeVia1 = static_cast<int>(atoms.types[vVia1]);
+        const int typeVia2 = static_cast<int>(atoms.types[vVia2]);
+        const int typeTo = static_cast<int>(atoms.types[vTo]);
+        result.type.push_back(
+          isHashableType(typeFrom) && isHashableType(typeVia1) &&
+              isHashableType(typeVia2) && isHashableType(typeTo)
+            ? entities::Universe::hashDihedralAngleType(
+                typeFrom, typeVia1, typeVia2, typeTo)
+            : -1);
+      }
+    }
+  };
+
+  const size_t nVertices = atoms.size();
+  for (size_t vIdx = 0; vIdx < nVertices; ++vIdx) {
+    const entities::VertexIdx b = static_cast<entities::VertexIdx>(vIdx);
+    entities::VertexIdx previous = b;
+    for (const entities::VertexIdx c : graph.neighbors(b)) {
+      if (c > b && c != previous) {
+        visitCentralBond(b, c);
+        previous = c;
       }
     }
   }
@@ -308,6 +314,53 @@ computeAngles(const entities::Universe& u)
   return results;
 }
 
+std::vector<double>
+computeDihedralAngles(const entities::Universe& u)
+{
+  const entities::DihedralList& dihedrals = u.getDihedralAngles();
+  RUNTIME_EXP_IFN(dihedrals.from.size() == dihedrals.via1.size() &&
+                    dihedrals.from.size() == dihedrals.via2.size() &&
+                    dihedrals.from.size() == dihedrals.to.size(),
+                  "Dihedral angles' state is inconsistent.");
+
+  const size_t nDihedrals = dihedrals.size();
+  std::vector<double> results(nDihedrals, 0.0);
+
+  const entities::AtomTable& atoms = u.atoms();
+  const entities::Box& box = u.getBox();
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nDihedrals > 50000)
+  for (size_t i = 0; i < nDihedrals; ++i) {
+    guard.run([&]() {
+      const Eigen::Vector3d p0 =
+        atoms.position(atoms.findVertex(dihedrals.from[i]));
+      const Eigen::Vector3d p1 =
+        atoms.position(atoms.findVertex(dihedrals.via1[i]));
+      const Eigen::Vector3d p2 =
+        atoms.position(atoms.findVertex(dihedrals.via2[i]));
+      const Eigen::Vector3d p3 =
+        atoms.position(atoms.findVertex(dihedrals.to[i]));
+      Eigen::Vector3d b1 = p1 - p0;
+      box.handlePBC(b1);
+      Eigen::Vector3d b2 = p2 - p1;
+      box.handlePBC(b2);
+      Eigen::Vector3d b3 = p3 - p2;
+      box.handlePBC(b3);
+
+      const Eigen::Vector3d n1 = b1.cross(b2);
+      const Eigen::Vector3d n2 = b2.cross(b3);
+      const double sinPart = b2.norm() * b1.dot(n2);
+      const double cosPart = n1.dot(n2);
+      results[i] = (n1.squaredNorm() == 0.0 || n2.squaredNorm() == 0.0)
+                     ? std::numeric_limits<double>::quiet_NaN()
+                     : std::atan2(sinPart, cosPart);
+    });
+  }
+  guard.rethrowIfException();
+
+  return results;
+}
+
 void
 inferCoordinates(entities::Universe& u, const int crosslinkerType)
 {
@@ -315,13 +368,15 @@ inferCoordinates(entities::Universe& u, const int crosslinkerType)
   // cachedMolecules_.
   const std::vector<entities::Molecule> molecules =
     u.getMolecules(crosslinkerType);
+  std::vector<entities::Atom> replacements;
+  replacements.reserve(u.getNrOfAtoms());
   for (const entities::Molecule& molecule : molecules) {
     const std::vector<entities::Atom> linedUpAtoms =
       molecule.getAtomsLinedUp(crosslinkerType, true, false);
-    for (const entities::Atom& atom : linedUpAtoms) {
-      u.replaceAtom(atom.getId(), atom);
-    }
+    replacements.insert(
+      replacements.end(), linedUpAtoms.begin(), linedUpAtoms.end());
   }
+  u.replaceAtoms(replacements);
 }
 
 std::vector<std::pair<size_t, size_t>>

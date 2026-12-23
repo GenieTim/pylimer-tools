@@ -28,13 +28,10 @@ def cli(files: Tuple[str, ...]) -> None:
             )
         )
         molecules = universe.get_molecules(2)
-        bond_lengths = [
-            statistics.mean(m.compute_bond_lengths())
-            if m.compute_bond_lengths()
-            else None
-            for m in molecules
+        bond_lengths = [m.compute_bond_lengths() for m in molecules]
+        non_none_bond_lengths = [
+            bl.mean() for bl in bond_lengths if len(bl) > 0 and bl.mean() > 0
         ]
-        non_none_bond_lengths = [bl for bl in bond_lengths if bl is not None and bl > 0]
         click.echo(
             "Mean bond length: {} u, (min: {}, max: {}, median: {}) u".format(
                 statistics.mean(non_none_bond_lengths),

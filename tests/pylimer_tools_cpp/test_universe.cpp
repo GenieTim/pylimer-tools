@@ -487,10 +487,11 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
       REQUIRE(pc::computeMeanBondLength(universe) ==
               Catch::Approx(1.1452634834));
       std::vector<double> lengths = pc::computeBondLengths(universe);
-      std::vector<Eigen::Vector3d> vecs = pc::computeBondVectors(universe);
-      REQUIRE(lengths.size() == vecs.size());
+      const Eigen::MatrixX3d vecs = pc::computeBondVectors(universe);
+      REQUIRE(lengths.size() == static_cast<size_t>(vecs.rows()));
       for (size_t i = 0; i < lengths.size(); i++) {
-        CHECK(lengths[i] == Catch::Approx(vecs[i].norm()));
+        CHECK(lengths[i] ==
+              Catch::Approx(vecs.row(static_cast<Eigen::Index>(i)).norm()));
       }
 
       const std::vector<pe::Molecule>& chains =
@@ -878,8 +879,11 @@ TEST_CASE("Universe can be used", "[entity][Universe]")
           (1. + 2.) / 2.);
     CHECK(chains[0].computeEndToEndDistance() == 1.0);
     CHECK(chains[1].computeEndToEndDistance() == 0.0);
-    CHECK(pc::computeMeanEndToEndDistance(universe, 2) == 1.0);
-    CHECK(pc::computeMeanSquareEndToEndDistance(universe, 2) == 1.0);
+    // the two zero-length chains are included in the means
+    CHECK(pc::computeMeanEndToEndDistance(universe, 2) ==
+          Catch::Approx(1.0 / 3.0));
+    CHECK(pc::computeMeanSquareEndToEndDistance(universe, 2) ==
+          Catch::Approx(1.0 / 3.0));
 
     SECTION("Primary loops too")
     {
@@ -1660,7 +1664,7 @@ TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
     const pylimer_tools::utils::EndToEndStats eStats = pc::computeEndToEndStats(
       universe, 2, pylimer_tools::utils::StrandCategory::ALL);
     CHECK(eStats.nrOfStrands == 0);
-    CHECK(eStats.nrOfExcludedZeroLength == 0);
+    CHECK(eStats.nrOfZeroLength == 0);
     CHECK(eStats.meanEndToEndDistance == 0.0);
     CHECK(eStats.meanSquaredEndToEndDistance == 0.0);
   }
@@ -1714,20 +1718,20 @@ TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
     CHECK(nWindingLoop == 1);
 
     // NETWORK_STRAND: only 1-3-2 (distance 3.0)
-    // PRIMARY_LOOP: 1 non-winding (excluded), 1 box-winding (distance 10.0)
-    // ALL: network (3.0), winding loop (10.0), dangling (1.0);
-    // excluded: non-winding loop (0.0) and 1-bead free chain (0.0)
+    // PRIMARY_LOOP: 1 non-winding (distance 0.0), 1 box-winding (distance 10.0)
+    // ALL: network (3.0), winding loop (10.0), dangling (1.0),
+    // non-winding loop (0.0) and 1-bead free chain (0.0)
     SECTION("EndToEndStats per StrandCategory")
     {
       pylimer_tools::utils::StrandCategory category =
         pylimer_tools::utils::StrandCategory::ALL;
       size_t expectedStrands = 0;
-      size_t expectedExcluded = 0;
+      size_t expectedZeroLength = 0;
       double expectedMean = 0.0;
       double expectedMeanSq = 0.0;
       std::tie(category,
                expectedStrands,
-               expectedExcluded,
+               expectedZeroLength,
                expectedMean,
                expectedMeanSq) =
         GENERATE(table<pylimer_tools::utils::StrandCategory,
@@ -1741,21 +1745,21 @@ TEST_CASE("Universe BondLengthStats, EndToEndStats, and PRIMARY_LOOP handling",
             3.0,
             9.0 },
           { pylimer_tools::utils::StrandCategory::PRIMARY_LOOP,
-            1,
-            1,
-            10.0,
-            100.0 },
-          { pylimer_tools::utils::StrandCategory::ALL,
-            3,
             2,
-            (3.0 + 10.0 + 1.0) / 3.0,
-            (9.0 + 100.0 + 1.0) / 3.0 },
+            1,
+            10.0 / 2.0,
+            100.0 / 2.0 },
+          { pylimer_tools::utils::StrandCategory::ALL,
+            5,
+            2,
+            (3.0 + 10.0 + 1.0) / 5.0,
+            (9.0 + 100.0 + 1.0) / 5.0 },
         }));
 
       const pylimer_tools::utils::EndToEndStats stats =
         pc::computeEndToEndStats(universe, 2, category);
       CHECK(stats.nrOfStrands == expectedStrands);
-      CHECK(stats.nrOfExcludedZeroLength == expectedExcluded);
+      CHECK(stats.nrOfZeroLength == expectedZeroLength);
       CHECK(stats.meanEndToEndDistance == Catch::Approx(expectedMean));
       CHECK(stats.meanSquaredEndToEndDistance == Catch::Approx(expectedMeanSq));
     }

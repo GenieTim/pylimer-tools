@@ -25,88 +25,69 @@ using namespace pylimer_tools::entities;
 
 namespace {
 
-[[nodiscard]] std::map<std::string, std::vector<long int>>
+/** Convert a vector to a one-dimensional NumPy array */
+template<typename Scalar, typename Source>
+[[nodiscard]] Eigen::Matrix<Scalar, Eigen::Dynamic, 1>
+toArray(const std::vector<Source>& values)
+{
+  return Eigen::Map<const Eigen::Matrix<Source, Eigen::Dynamic, 1>>(
+           values.data(), static_cast<Eigen::Index>(values.size()))
+    .template cast<Scalar>();
+}
+
+[[nodiscard]] Eigen::VectorXd
+toDoubleArray(const std::vector<double>& values)
+{
+  return toArray<double>(values);
+}
+
+template<typename Source>
+[[nodiscard]] py::object
+toIntArray(const std::vector<Source>& values)
+{
+  return py::cast(toArray<int64_t>(values));
+}
+
+[[nodiscard]] py::dict
 edgeListToDict(const EdgeList& edges)
 {
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = edges.size();
-  std::vector<long int>& edgeFrom = result["edge_from"];
-  std::vector<long int>& edgeTo = result["edge_to"];
-  std::vector<long int>& edgeType = result["edge_type"];
-  edgeFrom.reserve(n);
-  edgeTo.reserve(n);
-  edgeType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    edgeFrom.push_back(static_cast<long int>(edges.from[i]));
-    edgeTo.push_back(static_cast<long int>(edges.to[i]));
-    edgeType.push_back(static_cast<long int>(edges.type[i]));
-  }
+  py::dict result;
+  result["edge_from"] = toIntArray(edges.from);
+  result["edge_to"] = toIntArray(edges.to);
+  result["edge_type"] = toIntArray(edges.type);
   return result;
 }
 
-[[nodiscard]] std::map<std::string, std::vector<long int>>
+[[nodiscard]] py::dict
 bondListToDict(const BondList& bonds)
 {
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = bonds.size();
-  std::vector<long int>& bondFrom = result["bond_from"];
-  std::vector<long int>& bondTo = result["bond_to"];
-  std::vector<long int>& bondType = result["bond_type"];
-  bondFrom.reserve(n);
-  bondTo.reserve(n);
-  bondType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    bondFrom.push_back(static_cast<long int>(bonds.from[i]));
-    bondTo.push_back(static_cast<long int>(bonds.to[i]));
-    bondType.push_back(static_cast<long int>(bonds.type[i]));
-  }
+  py::dict result;
+  result["bond_from"] = toIntArray(bonds.from);
+  result["bond_to"] = toIntArray(bonds.to);
+  result["bond_type"] = toIntArray(bonds.type);
   return result;
 }
 
-[[nodiscard]] std::map<std::string, std::vector<long int>>
+[[nodiscard]] py::dict
 angleListToDict(const AngleList& angles)
 {
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = angles.size();
-  std::vector<long int>& angleFrom = result["angle_from"];
-  std::vector<long int>& angleVia = result["angle_via"];
-  std::vector<long int>& angleTo = result["angle_to"];
-  std::vector<long int>& angleType = result["angle_type"];
-  angleFrom.reserve(n);
-  angleVia.reserve(n);
-  angleTo.reserve(n);
-  angleType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    angleFrom.push_back(static_cast<long int>(angles.from[i]));
-    angleVia.push_back(static_cast<long int>(angles.via[i]));
-    angleTo.push_back(static_cast<long int>(angles.to[i]));
-    angleType.push_back(static_cast<long int>(angles.type[i]));
-  }
+  py::dict result;
+  result["angle_from"] = toIntArray(angles.from);
+  result["angle_via"] = toIntArray(angles.via);
+  result["angle_to"] = toIntArray(angles.to);
+  result["angle_type"] = toIntArray(angles.type);
   return result;
 }
 
-[[nodiscard]] std::map<std::string, std::vector<long int>>
+[[nodiscard]] py::dict
 dihedralListToDict(const DihedralList& dihedrals)
 {
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = dihedrals.size();
-  std::vector<long int>& dihedralFrom = result["dihedral_angle_from"];
-  std::vector<long int>& dihedralVia1 = result["dihedral_angle_via1"];
-  std::vector<long int>& dihedralVia2 = result["dihedral_angle_via2"];
-  std::vector<long int>& dihedralTo = result["dihedral_angle_to"];
-  std::vector<long int>& dihedralType = result["dihedral_angle_type"];
-  dihedralFrom.reserve(n);
-  dihedralVia1.reserve(n);
-  dihedralVia2.reserve(n);
-  dihedralTo.reserve(n);
-  dihedralType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    dihedralFrom.push_back(static_cast<long int>(dihedrals.from[i]));
-    dihedralVia1.push_back(static_cast<long int>(dihedrals.via1[i]));
-    dihedralVia2.push_back(static_cast<long int>(dihedrals.via2[i]));
-    dihedralTo.push_back(static_cast<long int>(dihedrals.to[i]));
-    dihedralType.push_back(static_cast<long int>(dihedrals.type[i]));
-  }
+  py::dict result;
+  result["dihedral_angle_from"] = toIntArray(dihedrals.from);
+  result["dihedral_angle_via1"] = toIntArray(dihedrals.via1);
+  result["dihedral_angle_via2"] = toIntArray(dihedrals.via2);
+  result["dihedral_angle_to"] = toIntArray(dihedrals.to);
+  result["dihedral_angle_type"] = toIntArray(dihedrals.type);
   return result;
 }
 
@@ -353,9 +334,10 @@ init_pylimer_bound_universe(py::module_& m)
           Convert the three integers to one long number/hash.
           Used internally for duplicate detection.
           
-          :param angle_from: First atom ID in the angle
-          :param angle_via: Middle atom ID in the angle
-          :param angle_to: Last atom ID in the angle
+          :param angle_from: Atom type (not ID) of the first atom in the angle
+          :param angle_via: Atom type of the middle atom
+          :param angle_to: Atom type of the last atom
+          :raises ValueError: If a type is outside [0, 1000]
           :return: Hash value for the angle type
      )pbdoc",
       py::arg("angle_from"),
@@ -375,10 +357,11 @@ init_pylimer_bound_universe(py::module_& m)
           Convert the four integers to one long number/hash.
           Used internally for duplicate detection.
           
-          :param angle_from: First atom ID in the dihedral
-          :param angle_via1: Second atom ID in the dihedral
-          :param angle_via2: Third atom ID in the dihedral
-          :param angle_to: Fourth atom ID in the dihedral
+          :param angle_from: Atom type (not ID) of the first atom in the dihedral
+          :param angle_via1: Atom type of the second atom
+          :param angle_via2: Atom type of the third atom
+          :param angle_to: Atom type of the fourth atom
+          :raises ValueError: If a type is outside [0, 1000]
           :return: Hash value for the dihedral angle type
      )pbdoc",
       py::arg("angle_from"),
@@ -633,6 +616,14 @@ init_pylimer_bound_universe(py::module_& m)
 
             Extracts all crosslinkers and strands, lining up beads deterministically.
 
+            .. warning::
+               Only wrapped crosslinker coordinates are kept: the periodic
+               winding of the strands (image flags, or the path along the bead
+               contour) is lost. All distances computed on the result use the
+               minimum image of the crosslinker positions, so strands longer
+               than half the box are folded back, and primary loops that wind
+               around the box have zero length.
+
             :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
             :return: CrosslinkerUniverse struct
          )pbdoc",
@@ -744,7 +735,7 @@ init_pylimer_bound_universe(py::module_& m)
       "get_edges",
       [](const Universe& u) { return edgeListToDict(u.getEdges()); },
       R"pbdoc(
-            Get all edges. Returns a dict with three properties: 'edge_from', 'edge_to' and 'edge_type'.
+            Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
             The order is not necessarily related to any structural characteristic.
             
             .. note::
@@ -769,7 +760,7 @@ init_pylimer_bound_universe(py::module_& m)
       "get_bonds",
       [](const Universe& u) { return bondListToDict(u.getBonds()); },
       R"pbdoc(
-            Get all bonds. Returns a dict with three properties: 'bond_from', 'bond_to' and 'bond_type'.
+            Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
             The order is not necessarily related to any structural characteristic.
             
             :return: Dictionary with bond information
@@ -780,13 +771,28 @@ init_pylimer_bound_universe(py::module_& m)
       R"pbdoc(
            Get all angles added to this network.
 
-           Returns a dict with three properties: 'angle_from', 'angle_via' and 'angle_to'.
+           Returns a dict of integer arrays: 'angle_from', 'angle_via', 'angle_to'
+           and 'angle_type'.
 
            .. note::
                The integer values returned refer to the atom IDs, not the vertex IDs.
                Use :meth:`~pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id` to translate them to vertex IDs.
                
            :return: Dictionary with angle information
+           )pbdoc")
+    .def(
+      "get_dihedral_angles",
+      [](const Universe& u) {
+        return dihedralListToDict(u.getDihedralAngles());
+      },
+      R"pbdoc(
+           Get all dihedral angles added to this network.
+
+           Returns a dict of integer arrays: 'dihedral_angle_from',
+           'dihedral_angle_via1', 'dihedral_angle_via2', 'dihedral_angle_to'
+           (all atom IDs) and 'dihedral_angle_type'.
+
+           :return: Dictionary with dihedral angle information
            )pbdoc")
     .def("get_box", &Universe::getBox, R"pbdoc(
             Get the underlying bounding box object.
@@ -875,23 +881,65 @@ init_pylimer_bound_universe(py::module_& m)
     .def("compute_bond_vectors",
          &pylimer_tools::calc::computeBondVectors,
          R"pbdoc(
-         Compute the vectors of each bond in the molecule, respecting periodic boundaries.
-         
-         :return: A list of bond vectors
+         Compute the vector of each bond (from its first to its second atom),
+         using the minimum image convention of the periodic box.
+
+         :return: Array of shape (number of bonds, 3), in the order of :meth:`get_edges`
          )pbdoc")
-    .def("compute_bond_lengths",
-         &pylimer_tools::calc::computeBondLengths,
-         R"pbdoc(
-         Compute the length of each bond in the molecule, respecting periodic boundaries.
-         
-         :return: A list of bond lengths
+    .def(
+      "compute_bond_lengths",
+      [](const Universe& u) {
+        return toDoubleArray(pylimer_tools::calc::computeBondLengths(u));
+      },
+      R"pbdoc(
+         Compute the length of each bond in the universe, respecting periodic boundaries.
+
+         :return: Array of bond lengths, in the order of :meth:`get_edges`
          )pbdoc")
-    .def("compute_angles",
-         &pylimer_tools::calc::computeAngles,
-         R"pbdoc(
-         Compute the angle of each angle in the molecule, respecting periodic boundaries.
-         
-         :return: A list of angle values in radians
+    .def(
+      "compute_bond_displacements",
+      [](const Universe& u,
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo) {
+        return pylimer_tools::calc::computeBondDisplacements(
+          u, atomIdsFrom, atomIdsTo);
+      },
+      R"pbdoc(
+         Compute the minimum-image vectors from one set of atoms to another.
+
+         :param atom_ids_from: IDs of the start atoms
+         :param atom_ids_to: IDs of the end atoms
+         :return: Array of shape (len(atom_ids_from), 3) with
+             ``position(to) - position(from)``
+         )pbdoc",
+      py::arg("atom_ids_from"),
+      py::arg("atom_ids_to"))
+    .def(
+      "compute_angles",
+      [](const Universe& u) {
+        return toDoubleArray(pylimer_tools::calc::computeAngles(u));
+      },
+      R"pbdoc(
+         Compute the value of each angle returned by :meth:`get_angles`, respecting periodic boundaries.
+
+         :return: Array of angles in radians, in [0, pi]
+         )pbdoc")
+    .def(
+      "compute_dihedral_angles",
+      [](const Universe& u) {
+        return toDoubleArray(pylimer_tools::calc::computeDihedralAngles(u));
+      },
+      R"pbdoc(
+         Compute the value of each dihedral angle returned by
+         :meth:`get_dihedral_angles`, respecting periodic boundaries.
+
+         Sign convention (IUPAC, as used by LAMMPS): 0 is cis, pi is trans, and
+         the angle is positive if, looking along via1 -> via2, the bond to
+         `from` has to be rotated clockwise to eclipse the bond to `to`.
+         The value is NaN where the angle is undefined (three of the atoms are
+         collinear or coincide).
+
+         :return: Array of angles in radians, in (-pi, pi]
          )pbdoc")
     .def(
       "detect_angles",
@@ -907,7 +955,8 @@ init_pylimer_bound_universe(py::module_& m)
           which serves angle types that should be mapped by you back to smaller numbers, 
           before serving them again to :meth:`~pylimer_tools_cpp.Universe.add_angles`,
           if you want to have them written e.g. for LAMMPS.
-          
+          The type is -1 for angles involving an atom type outside [0, 1000].
+
           :return: Dictionary with detected angle information
          )pbdoc")
     .def(
@@ -925,6 +974,7 @@ init_pylimer_bound_universe(py::module_& m)
           which serves angle types that should be mapped by you back to smaller numbers, 
           before serving them to :meth:`~pylimer_tools_cpp.Universe.add_dihedral_angles`,
           if you want to have them written e.g. for LAMMPS.
+          The type is -1 for dihedrals involving an atom type outside [0, 1000].
 
           :return: Dictionary with detected dihedral angle information
          )pbdoc")
@@ -943,6 +993,7 @@ init_pylimer_bound_universe(py::module_& m)
          &pylimer_tools::calc::determineFunctionalityPerType,
          R"pbdoc(
             Find the maximum functionality of each atom type in the network.
+            Bonds of an atom with itself are not counted.
             
             :return: Dictionary mapping atom types to maximum functionality
             )pbdoc")
@@ -950,13 +1001,15 @@ init_pylimer_bound_universe(py::module_& m)
          &pylimer_tools::calc::determineEffectiveFunctionalityPerType,
          R"pbdoc(
             Find the average functionality of each atom type in the network.
+            Bonds of an atom with itself are not counted.
             
             :return: Dictionary mapping atom types to average functionality
             )pbdoc")
     .def("compute_mean_strand_length",
          &pylimer_tools::calc::getMeanStrandLength,
          R"pbdoc(
-              Compute the mean number of beads per strand.
+              Compute the mean number of beads per strand, i.e. the mean number of
+              atoms of the molecules obtained when omitting the crosslinkers.
               
               :param crosslinker_type: The type of crosslinker atoms
               :return: Mean strand length
@@ -1004,10 +1057,23 @@ init_pylimer_bound_universe(py::module_& m)
          R"pbdoc(
             Compute the weight fractions of each atom type in the network.
 
-            If no masses are stored, assumes a mass of 1 for each atom.
+            If no masses are stored at all, assumes a mass of 1 for each atom.
 
-            If the total mass is 0., returns the total mass per atom type.
+            If the total mass is 0, the fraction of every type is 0.
+
+            :raises ValueError: If masses are set, but not for all atom types present.
             )pbdoc")
+    .def(
+      "get_cluster_masses",
+      [](const Universe& u) {
+        return toDoubleArray(pylimer_tools::calc::computeClusterMasses(u));
+      },
+      R"pbdoc(
+          Get the total mass of each connected component (cluster) of the universe,
+          in the order of :meth:`get_cluster_sizes`.
+
+          :return: Array of masses
+          )pbdoc")
     .def(
       "compute_end_to_end_vectors_by_key",
       [](const pylimer_tools::entities::Universe& u,
@@ -1030,59 +1096,90 @@ init_pylimer_bound_universe(py::module_& m)
           :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
      )pbdoc",
       py::arg("crosslinker_type") = 2)
-    .def("compute_end_to_end_distances",
-         &pylimer_tools::calc::computeEndToEndDistances,
+    .def("compute_end_to_end_vectors",
+         &pylimer_tools::calc::computeEndToEndVectors,
          R"pbdoc(
+          Compute the end-to-end vector of each strand matching ``category``.
+
+          Every strand of the category counts, including those of zero length
+          (primary loops which do not wind around the periodic box, and
+          single-bead chains). Strands are obtained as in
+          :meth:`get_chains_with_crosslinker`.
+
+          :param crosslinker_type: The type of crosslinker atoms (default: 2)
+          :param category: StrandCategory filter (default: ALL)
+          :param derive_image_flags: If True (default), ignore the atoms' image flags
+              and derive them along each strand, which requires all bonds to be
+              shorter than half the box. If False, use the stored image flags.
+          :return: Array of shape (number of matching strands, 3)
+     )pbdoc",
+         py::arg("crosslinker_type") = 2,
+         py::arg_v("category",
+                   pylimer_tools::utils::StrandCategory::ALL,
+                   "StrandCategory.ALL"),
+         py::arg("derive_image_flags") = true)
+    .def(
+      "compute_end_to_end_distances",
+      [](const Universe& u,
+         const int crosslinkerType,
+         const bool deriveImageFlags) {
+        return toDoubleArray(pylimer_tools::calc::computeEndToEndDistances(
+          u, crosslinkerType, deriveImageFlags));
+      },
+      R"pbdoc(
           Compute the end-to-end distance of each strand in the network.
 
-          .. note::
-               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-               depending on `derive_image_flags`.
-               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-               
-          :param crosslinker_type: The type of crosslinker atoms
-          :param derive_image_flags: Whether to derive image flags from connectivity
-          :return: List of end-to-end distances
+          Every strand of the decomposition counts, including those of zero
+          length (primary loops which do not wind around the periodic box, and
+          single-bead chains). Strands are obtained as in
+          :meth:`get_chains_with_crosslinker`.
+
+          :param crosslinker_type: The type of crosslinker atoms (default: 2)
+          :param derive_image_flags: If True (default), ignore the atoms' image flags
+              and derive them along each strand, which requires all bonds to be
+              shorter than half the box. If False, use the stored image flags.
+          :return: Array of end-to-end distances, one per strand
      )pbdoc",
-         py::arg("crosslinker_type"),
-         py::arg("derive_image_flags") = false)
+      py::arg("crosslinker_type") = 2,
+      py::arg("derive_image_flags") = true)
     .def("compute_mean_end_to_end_distance",
          &pylimer_tools::calc::computeMeanEndToEndDistance,
          R"pbdoc(
-          Compute the mean of the end-to-end distances of each strand in the network.
+          Compute the mean of the end-to-end distances of all strands in the network.
 
-          .. note::
-               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-               depending on `derive_image_flags`.
-               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-               
-          :param crosslinker_type: The type of crosslinker atoms
-          :param derive_image_flags: Whether to derive image flags from connectivity
-          :return: Mean end-to-end distance
+          Every strand of the decomposition counts, including those of zero
+          length (primary loops which do not wind around the periodic box, and
+          single-bead chains). Strands are obtained as in
+          :meth:`get_chains_with_crosslinker`.
+
+          :param crosslinker_type: The type of crosslinker atoms (default: 2)
+          :param derive_image_flags: If True (default), ignore the atoms' image flags
+              and derive them along each strand, which requires all bonds to be
+              shorter than half the box. If False, use the stored image flags.
+          :return: Mean end-to-end distance (0.0 if there are no strands)
      )pbdoc",
-         py::arg("crosslinker_type"),
-         py::arg("derive_image_flags") = false)
+         py::arg("crosslinker_type") = 2,
+         py::arg("derive_image_flags") = true)
     .def("compute_mean_squared_end_to_end_distance",
          &pylimer_tools::calc::computeMeanSquareEndToEndDistance,
          R"pbdoc(
-          Compute the mean square of the end-to-end distances of each strand (incl. crosslinks) in the network.
+          Compute the mean square of the end-to-end distances of the strands (incl. crosslinks) in the network.
 
-          .. note::
-               Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-               or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-               depending on `derive_image_flags`.
-               Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-               
-          :param crosslinker_type: The type of crosslinker atoms
-          :param only_those_with_two_crosslinkers: Whether to only consider strands with two crosslinkers
-          :param derive_image_flags: Whether to derive image flags from connectivity
-          :return: Mean squared end-to-end distance
+          Every strand of the decomposition counts, including those of zero
+          length (primary loops which do not wind around the periodic box, and
+          single-bead chains). Strands are obtained as in
+          :meth:`get_chains_with_crosslinker`.
+
+          :param crosslinker_type: The type of crosslinker atoms (default: 2)
+          :param only_those_with_two_crosslinkers: Whether to only consider strands connecting two distinct crosslinkers
+          :param derive_image_flags: If True (default), ignore the atoms' image flags
+              and derive them along each strand, which requires all bonds to be
+              shorter than half the box. If False, use the stored image flags.
+          :return: Mean squared end-to-end distance (0.0 if there are no strands)
      )pbdoc",
-         py::arg("crosslinker_type"),
+         py::arg("crosslinker_type") = 2,
          py::arg("only_those_with_two_crosslinkers") = false,
-         py::arg("derive_image_flags") = false)
+         py::arg("derive_image_flags") = true)
     .def("compute_bond_length_stats",
          &pylimer_tools::calc::computeBondLengthStats,
          R"pbdoc(
@@ -1094,12 +1191,14 @@ init_pylimer_bound_universe(py::module_& m)
     .def("compute_end_to_end_stats",
          &pylimer_tools::calc::computeEndToEndStats,
          R"pbdoc(
-          Compute summary end-to-end distance statistics (count, excluded zero-length count,
+          Compute summary end-to-end distance statistics (count, count of zero-length strands,
           mean, mean squared) for strands matching ``category`` from the Universe's actual coordinates.
+          Zero-length strands are included in the count and in the means.
 
           :param crosslinker_type: The type of crosslinker atoms (default: 2)
           :param category: StrandCategory filter (default: NETWORK_STRAND)
-          :param derive_image_flags: Whether to derive image flags from connectivity (default: True)
+          :param derive_image_flags: If True (default), derive image flags along each strand
+              (requires bonds shorter than half the box) instead of using the stored ones
           :return: EndToEndStats object.
      )pbdoc",
          py::arg("crosslinker_type") = 2,
@@ -1110,51 +1209,54 @@ init_pylimer_bound_universe(py::module_& m)
     .def(
       "compute_dxs",
       [](const Universe& u,
-         const std::vector<AtomId>& atomIdsTo,
-         const std::vector<AtomId>& atomIdsFrom) {
-        return pylimer_tools::calc::computeDxs(u, atomIdsTo, atomIdsFrom);
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo) {
+        return toDoubleArray(
+          pylimer_tools::calc::computeDxs(u, atomIdsFrom, atomIdsTo));
       },
       R"pbdoc(
-         Compute the dx distance for certain bonds (length in x direction).
-         
-         :param atom_ids_to: Vector of destination atom IDs
-         :param atom_ids_from: Vector of source atom IDs
-         :return: Vector of x-direction distances
+         Compute the minimum-image x-component of ``position(to) - position(from)``.
+
+         :param atom_ids_from: IDs of the start atoms
+         :param atom_ids_to: IDs of the end atoms
+         :return: Array of signed x-components
          )pbdoc",
-      py::arg("atom_ids_to"),
-      py::arg("atom_ids_from"))
+      py::arg("atom_ids_from"),
+      py::arg("atom_ids_to"))
     .def(
       "compute_dys",
       [](const Universe& u,
-         const std::vector<AtomId>& atomIdsTo,
-         const std::vector<AtomId>& atomIdsFrom) {
-        return pylimer_tools::calc::computeDys(u, atomIdsTo, atomIdsFrom);
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo) {
+        return toDoubleArray(
+          pylimer_tools::calc::computeDys(u, atomIdsFrom, atomIdsTo));
       },
       R"pbdoc(
-         Compute the dy distance for certain bonds (length in y direction).
-         
-         :param atom_ids_to: Vector of destination atom IDs
-         :param atom_ids_from: Vector of source atom IDs
-         :return: Vector of y-direction distances
+         Compute the minimum-image y-component of ``position(to) - position(from)``.
+
+         :param atom_ids_from: IDs of the start atoms
+         :param atom_ids_to: IDs of the end atoms
+         :return: Array of signed y-components
          )pbdoc",
-      py::arg("atom_ids_to"),
-      py::arg("atom_ids_from"))
+      py::arg("atom_ids_from"),
+      py::arg("atom_ids_to"))
     .def(
       "compute_dzs",
       [](const Universe& u,
-         const std::vector<AtomId>& atomIdsTo,
-         const std::vector<AtomId>& atomIdsFrom) {
-        return pylimer_tools::calc::computeDzs(u, atomIdsTo, atomIdsFrom);
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo) {
+        return toDoubleArray(
+          pylimer_tools::calc::computeDzs(u, atomIdsFrom, atomIdsTo));
       },
       R"pbdoc(
-         Compute the dz distance for certain bonds (length in z direction).
-         
-         :param atom_ids_to: Vector of destination atom IDs
-         :param atom_ids_from: Vector of source atom IDs
-         :return: Vector of z-direction distances
+         Compute the minimum-image z-component of ``position(to) - position(from)``.
+
+         :param atom_ids_from: IDs of the start atoms
+         :param atom_ids_to: IDs of the end atoms
+         :return: Array of signed z-components
          )pbdoc",
-      py::arg("atom_ids_to"),
-      py::arg("atom_ids_from"))
+      py::arg("atom_ids_from"),
+      py::arg("atom_ids_to"))
     .def("compute_temperature",
          &pylimer_tools::calc::computeTemperature,
          R"pbdoc(

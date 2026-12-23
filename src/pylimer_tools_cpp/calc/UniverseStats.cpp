@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,6 +21,18 @@
 namespace pylimer_tools::calc {
 
 namespace {
+
+  double bondLengthOfEdge(const entities::BondGraph& g,
+                          const Eigen::VectorXd& coords,
+                          const entities::Box& box,
+                          const size_t e)
+  {
+    Eigen::Vector3d distance =
+      coords.segment<3>(static_cast<Eigen::Index>(g.edgeTo[e]) * 3) -
+      coords.segment<3>(static_cast<Eigen::Index>(g.edgeFrom[e]) * 3);
+    box.handlePBC(distance);
+    return distance.norm();
+  }
 
   bool moleculeMatchesCategory(const entities::MoleculeType molType,
                                const utils::StrandCategory category)
@@ -99,34 +112,46 @@ computeBondLengthStats(const entities::Universe& u)
   const Eigen::VectorXd& coords = u.atoms().coords;
   const entities::Box& box = u.getBox();
 
-  double sumB = 0.0;
-  double sumB2 = 0.0;
-  for (size_t e = 0; e < nBonds; ++e) {
-    const Eigen::Index fromBase = static_cast<Eigen::Index>(g.edgeFrom[e]) * 3;
-    const Eigen::Index toBase = static_cast<Eigen::Index>(g.edgeTo[e]) * 3;
-    Eigen::Vector3d distance(coords[toBase] - coords[fromBase],
-                             coords[toBase + 1] - coords[fromBase + 1],
-                             coords[toBase + 2] - coords[fromBase + 2]);
-    box.handlePBC(distance);
-    const double len2 = distance.squaredNorm();
-    const double len = std::sqrt(len2);
-    if (stats.nrOfBonds == 0) {
-      stats.minBondLength = len;
-      stats.maxBondLength = len;
-    } else {
-      stats.minBondLength = std::min(stats.minBondLength, len);
-      stats.maxBondLength = std::max(stats.maxBondLength, len);
-    }
-    stats.nrOfBonds += 1;
-    sumB += len;
-    sumB2 += len2;
-  }
+  // Sum in blocks of fixed size, then add up the blocks in order, so that the
+  // result does not depend on the number of threads.
+  constexpr size_t kBondsPerBlock = 4096;
+  struct BlockSums
+  {
+    double sum = 0.0;
+    double sumSquared = 0.0;
+    double min = std::numeric_limits<double>::infinity();
+    double max = 0.0;
+  };
+  std::vector<BlockSums> blocks((nBonds + kBondsPerBlock - 1) / kBondsPerBlock);
 
-  if (stats.nrOfBonds > 0) {
-    const double invN = 1.0 / static_cast<double>(stats.nrOfBonds);
-    stats.meanBondLength = sumB * invN;
-    stats.meanSquaredBondLength = sumB2 * invN;
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nBonds > 50000)
+  for (size_t block = 0; block < blocks.size(); ++block) {
+    guard.run([&]() {
+      BlockSums sums;
+      const size_t end = std::min(nBonds, (block + 1) * kBondsPerBlock);
+      for (size_t e = block * kBondsPerBlock; e < end; ++e) {
+        const double len = bondLengthOfEdge(g, coords, box, e);
+        sums.sum += len;
+        sums.sumSquared += len * len;
+        sums.min = std::min(sums.min, len);
+        sums.max = std::max(sums.max, len);
+      }
+      blocks[block] = sums;
+    });
   }
+  guard.rethrowIfException();
+
+  stats.nrOfBonds = nBonds;
+  stats.minBondLength = blocks.front().min;
+  for (const BlockSums& sums : blocks) {
+    stats.meanBondLength += sums.sum;
+    stats.meanSquaredBondLength += sums.sumSquared;
+    stats.minBondLength = std::min(stats.minBondLength, sums.min);
+    stats.maxBondLength = std::max(stats.maxBondLength, sums.max);
+  }
+  stats.meanBondLength /= static_cast<double>(nBonds);
+  stats.meanSquaredBondLength /= static_cast<double>(nBonds);
   return stats;
 }
 
@@ -135,23 +160,16 @@ computeBondLengths(const entities::Universe& u)
 {
   const entities::BondGraph& g = u.graph();
   const size_t nBonds = g.nrOfEdges();
-  std::vector<double> lengths;
-  lengths.reserve(nBonds);
-  if (nBonds == 0) {
-    return lengths;
-  }
+  std::vector<double> lengths(nBonds);
 
   const Eigen::VectorXd& coords = u.atoms().coords;
   const entities::Box& box = u.getBox();
+  utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nBonds > 50000)
   for (size_t e = 0; e < nBonds; ++e) {
-    const Eigen::Index fromBase = static_cast<Eigen::Index>(g.edgeFrom[e]) * 3;
-    const Eigen::Index toBase = static_cast<Eigen::Index>(g.edgeTo[e]) * 3;
-    Eigen::Vector3d distance(coords[toBase] - coords[fromBase],
-                             coords[toBase + 1] - coords[fromBase + 1],
-                             coords[toBase + 2] - coords[fromBase + 2]);
-    box.handlePBC(distance);
-    lengths.push_back(distance.norm());
+    guard.run([&]() { lengths[e] = bondLengthOfEdge(g, coords, box, e); });
   }
+  guard.rethrowIfException();
   return lengths;
 }
 
@@ -233,13 +251,10 @@ computeEndToEndStats(const entities::Universe& u,
     molecules, selected, crossLinkerType, implyImageFlags);
   for (const Eigen::Vector3d& vec : perMolecule) {
     const double dist = vec.norm();
-    if (dist > 0.0) {
-      stats.nrOfStrands += 1;
-      sumR += dist;
-      sumR2 += dist * dist;
-    } else {
-      stats.nrOfExcludedZeroLength += 1;
-    }
+    stats.nrOfStrands += 1;
+    stats.nrOfZeroLength += (dist == 0.0) ? 1 : 0;
+    sumR += dist;
+    sumR2 += dist * dist;
   }
 
   if (stats.nrOfStrands > 0) {
@@ -393,8 +408,8 @@ computeWeightFractions(const entities::Universe& u)
   }
 
   for (const std::pair<const int, int>& entry : numberPerType) {
-    const double typeMass =
-      massPerType.at(entry.first) * static_cast<double>(entry.second);
+    const double typeMass = entities::massOfType(massPerType, entry.first) *
+                            static_cast<double>(entry.second);
     totalMass += typeMass;
     partialMasses[entry.first] += typeMass;
   }
@@ -428,7 +443,8 @@ computeWeightFractionOfClustersAssociatedWith(
   std::vector<double> clusterMass(decomp.nComponents, 0.0);
   double totalMass = 0.0;
   for (size_t v = 0; v < nAtoms; ++v) {
-    const double atomMass = massPerType.at(static_cast<int>(types[v]));
+    const double atomMass =
+      entities::massOfType(massPerType, static_cast<int>(types[v]));
     totalMass += atomMass;
     const size_t c = decomp.compOfVertex[v];
     if (c < decomp.nComponents) {
@@ -459,6 +475,22 @@ computeWeightFractionOfClustersAssociatedWith(
   }
 
   return partialMass / totalMass;
+}
+
+std::vector<double>
+computeClusterMasses(const entities::Universe& u)
+{
+  const topo::ComponentDecomposition decomp =
+    topo::computeConnectedComponents(u.graph());
+  const std::vector<int32_t>& types = u.atoms().types;
+  const std::map<int, double>& massPerType = u.getMasses();
+
+  std::vector<double> clusterMass(decomp.nComponents, 0.0);
+  for (size_t v = 0; v < types.size(); ++v) {
+    clusterMass[decomp.compOfVertex[v]] +=
+      entities::massOfType(massPerType, static_cast<int>(types[v]));
+  }
+  return clusterMass;
 }
 
 std::map<int, int>
@@ -549,7 +581,8 @@ computeTemperature(const entities::Universe& u,
     const double vSq = vx[i] * vx[i] + vy[i] * vy[i] +
                        (vz != nullptr ? (*vz)[i] * (*vz)[i] : 0.0);
     kineticEnergy +=
-      0.5 * massPerType.at(static_cast<int>(atoms.types[i])) * vSq;
+      0.5 *
+      entities::massOfType(massPerType, static_cast<int>(atoms.types[i])) * vSq;
   }
 
   return kineticEnergy / ((static_cast<double>(dimensions) / 2.0) *
@@ -569,7 +602,7 @@ computeTotalMassWithMasses(const entities::Universe& u,
   const std::vector<int32_t>& types = u.atoms().types;
   double weight = 0.0;
   for (const int32_t type : types) {
-    weight += massPerTypeToUse.at(static_cast<int>(type));
+    weight += entities::massOfType(massPerTypeToUse, static_cast<int>(type));
   }
   return weight;
 }

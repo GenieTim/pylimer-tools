@@ -533,6 +533,10 @@ def compute_effective_crosslinker_functionalities(
     """
     Compute the functionality of every crosslinker in the network
 
+    Bonds of a crosslinker with itself are not counted, consistent with
+    :meth:`pylimer_tools_cpp.Universe.determine_effective_functionality_per_type`
+    (see the definition of functionality in the nomenclature).
+
     :param network: The polymer network to do the computation for
     :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network
     :return: The functionality of every crosslinker
@@ -540,10 +544,14 @@ def compute_effective_crosslinker_functionalities(
     """
     if network.get_nr_of_atoms() == 0:
         return []
-    junctions = network.get_atoms_by_type(crosslinker_type)
-    junction_ids = [v.get_id() for v in junctions]
-    junction_degrees = [network.get_nr_of_bonds_of_atom(id) for id in junction_ids]
-    return junction_degrees
+    return [
+        sum(
+            1
+            for neighbour in network.get_atoms_connected_to(junction)
+            if neighbour.get_id() != junction.get_id()
+        )
+        for junction in network.get_atoms_by_type(crosslinker_type)
+    ]
 
 
 def compute_weight_fractions(network: Universe) -> dict:
@@ -647,23 +655,13 @@ def measure_weight_fraction_of_soluble_material(
     if network.get_nr_of_atoms() == 0:
         return 0.0
 
-    fractions = network.get_clusters()
-    weights = [f.compute_total_mass() for f in fractions]
-    total_weight = sum(weights)
-    soluble_weight = 0
-    max_weight = max(weights) if weights else 0
-    for w in weights:
-        if abs_tol is not None:
-            if w < abs_tol:
-                soluble_weight += w
-        else:
-            if w < rel_tol * max_weight:
-                soluble_weight += w
-
+    weights = network.get_cluster_masses()
+    total_weight = weights.sum()
     if total_weight == 0:
         return 0.0
 
-    return soluble_weight / total_weight
+    threshold = abs_tol if abs_tol is not None else rel_tol * weights.max()
+    return float(weights[weights < threshold].sum() / total_weight)
 
 
 def measure_lower_bound_weight_fraction_of_soluble_material(

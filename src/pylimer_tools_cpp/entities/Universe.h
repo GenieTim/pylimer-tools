@@ -90,6 +90,8 @@ public:
     const std::unordered_map<std::string, std::vector<double>>& additionalData);
   void removeAtoms(const std::vector<AtomId>& ids);
   void replaceAtom(AtomId id, const Atom& replacement);
+  /** Replace several atoms, identified by their IDs, at once */
+  void replaceAtoms(const std::vector<Atom>& replacements);
   void replaceAtomType(AtomId id, int newType);
   /**
    * @brief Add a displacement to the (wrapped) coordinates of every atom.

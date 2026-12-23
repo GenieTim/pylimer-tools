@@ -50,6 +50,13 @@ computeMeanBondLength(const entities::Universe& u);
 [[nodiscard]] double
 computeMeanSquaredBondLength(const entities::Universe& u);
 
+// The end-to-end functions below (except the one by molecule key) share these
+// rules: every strand of the selected category contributes, including those of
+// zero length (e.g. primary loops that do not wind around the periodic box,
+// or single-bead chains). With implyImageFlags, the image flags of the atoms
+// are ignored and derived along each strand contour, which requires all bonds
+// to be shorter than half the box.
+
 /**
  * @brief Compute end-to-end vectors for strands matching @p category.
  *
@@ -64,7 +71,7 @@ computeEndToEndVectors(
   const entities::Universe& u,
   int crossLinkerType = 2,
   utils::StrandCategory category = utils::StrandCategory::ALL,
-  bool implyImageFlags = false);
+  bool implyImageFlags = true);
 
 /**
  * @brief Compute the minimum-image vector between the two crosslinkers of
@@ -83,7 +90,7 @@ computeEndToEndVectorsByMoleculeKey(const entities::Universe& u,
                                     int crossLinkerType = 2);
 
 /**
- * @brief Compute summary statistics over non-zero strand end-to-end distances.
+ * @brief Compute summary statistics over strand end-to-end distances.
  *
  * @param u The Universe to inspect
  * @param crossLinkerType Atom type treated as crosslinker
@@ -108,11 +115,11 @@ computeEndToEndStats(
  */
 [[nodiscard]] std::vector<double>
 computeEndToEndDistances(const entities::Universe& u,
-                         int crossLinkerType,
-                         bool implyImageFlags = false);
+                         int crossLinkerType = 2,
+                         bool implyImageFlags = true);
 
 /**
- * @brief Compute the mean end-to-end distance across non-zero strands.
+ * @brief Compute the mean end-to-end distance across all strands.
  *
  * @param u The Universe to inspect
  * @param crossLinkerType Atom type treated as crosslinker
@@ -121,11 +128,11 @@ computeEndToEndDistances(const entities::Universe& u,
  */
 [[nodiscard]] double
 computeMeanEndToEndDistance(const entities::Universe& u,
-                            int crossLinkerType,
-                            bool implyImageFlags = false);
+                            int crossLinkerType = 2,
+                            bool implyImageFlags = true);
 
 /**
- * @brief Compute the mean square end-to-end distance across non-zero strands.
+ * @brief Compute the mean square end-to-end distance across all strands.
  *
  * @param u The Universe to inspect
  * @param crossLinkerType Atom type treated as crosslinker
@@ -135,12 +142,12 @@ computeMeanEndToEndDistance(const entities::Universe& u,
  */
 [[nodiscard]] double
 computeMeanSquareEndToEndDistance(const entities::Universe& u,
-                                  int crossLinkerType,
+                                  int crossLinkerType = 2,
                                   bool onlyThoseWithTwoCrosslinkers = false,
-                                  bool implyImageFlags = false);
+                                  bool implyImageFlags = true);
 
 /**
- * @brief Compute the mean number of bonds per molecule after omitting
+ * @brief Compute the mean number of atoms per molecule after omitting
  * @p crossLinkerType.
  *
  * @param u The Universe to inspect
@@ -207,6 +214,16 @@ computeWeightFractions(const entities::Universe& u);
 computeWeightFractionOfClustersAssociatedWith(
   const entities::Universe& u,
   std::span<const entities::AtomId> atomIds);
+
+/**
+ * @brief Compute the total mass of every connected cluster, in the order of
+ * the connected components.
+ *
+ * @param u The Universe to inspect
+ * @return std::vector<double> One mass per cluster
+ */
+[[nodiscard]] std::vector<double>
+computeClusterMasses(const entities::Universe& u);
 
 /**
  * @brief Determine the maximum bond functionality (degree without self-loops)

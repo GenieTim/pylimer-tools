@@ -33,6 +33,8 @@ struct BondLengthStats
   double meanSquaredBondLength = 0.0;
   double minBondLength = 0.0;
   double maxBondLength = 0.0;
+
+  bool operator==(const BondLengthStats& other) const = default;
 };
 
 /**
@@ -41,10 +43,24 @@ struct BondLengthStats
 struct EndToEndStats
 {
   size_t nrOfStrands = 0;
-  size_t nrOfExcludedZeroLength = 0;
+  size_t nrOfZeroLength = 0; ///< Strands of zero length (also in nrOfStrands)
   double meanEndToEndDistance = 0.0;
   double meanSquaredEndToEndDistance = 0.0;
+
+  bool operator==(const EndToEndStats& other) const = default;
 };
+
+/**
+ * @brief Check that the arrays of a CrosslinkerUniverse have consistent sizes
+ * and that all strand ends refer to existing crosslinkers (negative: dangling).
+ *
+ * Every statistics function below calls this.
+ *
+ * @throws std::invalid_argument describing the first inconsistency
+ */
+void
+validateCrosslinkerUniverse(
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu);
 
 /**
  * @brief Classify a strand in a CrosslinkerUniverse.
@@ -52,14 +68,6 @@ struct EndToEndStats
 StrandCategory
 classifyStrand(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
                size_t strandIdx);
-
-/**
- * @brief Check whether a strand matches a requested StrandCategory filter.
- */
-bool
-strandMatchesCategory(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                      size_t strandIdx,
-                      StrandCategory category);
 
 /**
  * @brief Stream over all strands in a CrosslinkerUniverse, realizing bead

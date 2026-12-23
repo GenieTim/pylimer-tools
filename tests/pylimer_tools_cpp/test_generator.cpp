@@ -2154,8 +2154,7 @@ TEST_CASE("MCUniverseGenerator streaming stats match Universe and "
     const pu::EndToEndStats genCatStats = gen.computeEndToEndStats(cat);
     const pu::EndToEndStats uCatStats = pc::computeEndToEndStats(u, 2, cat);
     CHECK(genCatStats.nrOfStrands == uCatStats.nrOfStrands);
-    CHECK(genCatStats.nrOfExcludedZeroLength ==
-          uCatStats.nrOfExcludedZeroLength);
+    CHECK(genCatStats.nrOfZeroLength == uCatStats.nrOfZeroLength);
     if (genCatStats.nrOfStrands > 0) {
       CHECK_THAT(
         genCatStats.meanEndToEndDistance,
