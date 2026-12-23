@@ -56,6 +56,9 @@ Correlator::setsize(const unsigned int numcorrin,
     numcorrin == 1 || (min >= 2 && pin >= min),
     "For multi-level correlators (numcorrelators > 1), require m >= 2 and "
     "p >= m.");
+  INVALIDARG_EXP_IFN(numcorrin == 1 || pin % min == 0,
+                     "For multi-level correlators (numcorrelators > 1), p must "
+                     "be a multiple of m.");
   numcorrelators = numcorrin;
   p = pin;
   m = min;
@@ -65,7 +68,6 @@ Correlator::setsize(const unsigned int numcorrin,
 
   const Eigen::Index nCorrIdx = static_cast<Eigen::Index>(numcorrelators);
   const Eigen::Index pIdx = static_cast<Eigen::Index>(p);
-  const Eigen::Index lenIdx = static_cast<Eigen::Index>(length);
 
   // Initialize shift slots to NaN to distinguish empty slots from any valid
   // finite signal values (including large negative numbers)
@@ -77,10 +79,6 @@ Correlator::setsize(const unsigned int numcorrin,
   naccumulator = VectorXui::Zero(nCorrIdx);
   insertindex = VectorXui::Zero(nCorrIdx);
 
-  t = Eigen::VectorXd::Zero(lenIdx);
-  f = Eigen::VectorXd::Zero(lenIdx);
-
-  npcorr = 0;
   kmax = 0;
   accval = 0.0;
 }
@@ -92,11 +90,16 @@ Correlator::reset()
 }
 
 void
-Correlator::add(const double w, const unsigned int k)
+Correlator::add(const double w)
 {
   INVALIDARG_EXP_IFN(std::isfinite(w),
                      "Correlator input value must be finite.");
+  this->addToLevel(w, 0);
+}
 
+void
+Correlator::addToLevel(const double w, const unsigned int k)
+{
   /// If we exceed the correlator size, the value is discarded
   if (k >= numcorrelators) {
     return;
@@ -119,7 +122,7 @@ Correlator::add(const double w, const unsigned int k)
   accumulator[kIdx] += w;
   ++naccumulator[kIdx];
   if (naccumulator[kIdx] == m) {
-    add(accumulator[kIdx] / static_cast<double>(m), k + 1);
+    addToLevel(accumulator[kIdx] / static_cast<double>(m), k + 1);
     accumulator[kIdx] = 0.0;
     naccumulator[kIdx] = 0;
   }
@@ -176,57 +179,39 @@ Correlator::addBatch(const Eigen::Ref<const Eigen::VectorXd>& values)
   }
 }
 
-void
-Correlator::evaluate(const bool norm)
+Correlator::Result
+Correlator::evaluate(const bool subtractSquaredMean) const
 {
+  Result result;
+  result.times.resize(static_cast<Eigen::Index>(length));
+  result.correlation.resize(static_cast<Eigen::Index>(length));
   Eigen::Index im = 0;
 
-  double aux = 0.0;
-  if (norm && ncorrelation(0, 0) > 0) {
-    const double n0 = static_cast<double>(ncorrelation(0, 0));
-    aux = (accval / n0) * (accval / n0);
-  }
+  const double mean = subtractSquaredMean ? this->getMean() : 0.0;
+  const double aux = mean * mean;
 
-  // First correlator
-  for (unsigned int i = 0; i < p; ++i) {
-    const Eigen::Index iIdx = static_cast<Eigen::Index>(i);
-    if (ncorrelation(0, iIdx) > 0) {
-      t[im] = static_cast<double>(i);
-      f[im] =
-        correlation(0, iIdx) / static_cast<double>(ncorrelation(0, iIdx)) - aux;
-      ++im;
-    }
-  }
-
-  // Subsequent correlators (including k == kmax)
-  for (unsigned int k = 1; k <= kmax && k < numcorrelators; ++k) {
+  double scale = 1.0;
+  // include level kmax
+  for (unsigned int k = 0; k <= kmax && k < numcorrelators; ++k) {
     const Eigen::Index kIdx = static_cast<Eigen::Index>(k);
-    const double scale = std::pow(static_cast<double>(m), static_cast<int>(k));
-    for (unsigned int i = dmin; i < p; ++i) {
+    // The first correlator covers all lags, subsequent ones start at dmin.
+    for (unsigned int i = (k == 0) ? 0 : dmin; i < p; ++i) {
       const Eigen::Index iIdx = static_cast<Eigen::Index>(i);
       if (ncorrelation(kIdx, iIdx) > 0) {
-        t[im] = static_cast<double>(i) * scale;
-        f[im] = correlation(kIdx, iIdx) /
-                  static_cast<double>(ncorrelation(kIdx, iIdx)) -
-                aux;
+        result.times[im] = static_cast<double>(i) * scale;
+        result.correlation[im] =
+          correlation(kIdx, iIdx) /
+            static_cast<double>(ncorrelation(kIdx, iIdx)) -
+          aux;
         ++im;
       }
     }
+    scale *= static_cast<double>(m);
   }
 
-  npcorr = static_cast<unsigned int>(im);
-}
-
-Eigen::VectorXd
-Correlator::getTimes() const
-{
-  return t.head(static_cast<Eigen::Index>(npcorr));
-}
-
-Eigen::VectorXd
-Correlator::getCorrelation() const
-{
-  return f.head(static_cast<Eigen::Index>(npcorr));
+  result.times.conservativeResize(im);
+  result.correlation.conservativeResize(im);
+  return result;
 }
 
 unsigned long int

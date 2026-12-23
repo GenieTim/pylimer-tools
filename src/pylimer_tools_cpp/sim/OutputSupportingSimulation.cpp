@@ -339,31 +339,23 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
       outputBuffer +=
         "# TimeStep " +
         std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]) + "\n";
-      this->autocorrelators[autocorrelator_idx_before].evaluate();
-      const unsigned int npcorr =
-        this->autocorrelators[autocorrelator_idx_before].npcorr;
-      RUNTIME_EXP_IFN(npcorr > 0, "Expected more than 0 correlator results.");
-      for (size_t autocorr_idx_offset = 1;
-           autocorr_idx_offset < oc.doubleValues.size();
-           ++autocorr_idx_offset) {
-        const size_t idx = autocorrelator_idx_before + autocorr_idx_offset;
-        this->autocorrelators[idx].evaluate();
-        RUNTIME_EXP_IFN(this->autocorrelators[idx].npcorr == npcorr,
+      std::vector<pylimer_tools::calc::Correlator::Result> results;
+      results.reserve(oc.doubleValues.size());
+      for (size_t offset = 0; offset < oc.doubleValues.size(); ++offset) {
+        results.push_back(
+          this->autocorrelators[autocorrelator_idx_before + offset].evaluate());
+        RUNTIME_EXP_IFN(results.back().times.size() ==
+                          results.front().times.size(),
                         "Autocorrelation states are inconsistent.");
       }
+      const Eigen::Index nrOfLags = results.front().times.size();
+      RUNTIME_EXP_IFN(nrOfLags > 0, "Expected more than 0 correlator results.");
 
-      for (Eigen::Index output_idx = 0;
-           output_idx < static_cast<Eigen::Index>(npcorr);
-           output_idx += 1) {
-        outputBuffer += formatDouble(
-          this->autocorrelators[autocorrelator_idx_before].t[output_idx] *
-          static_cast<double>(oc.useEvery));
-        for (size_t autocorr_idx_offset = 0;
-             autocorr_idx_offset < oc.doubleValues.size();
-             ++autocorr_idx_offset) {
-          const size_t idx = autocorrelator_idx_before + autocorr_idx_offset;
-          outputBuffer +=
-            "\t" + formatDouble(this->autocorrelators[idx].f[output_idx]);
+      for (Eigen::Index output_idx = 0; output_idx < nrOfLags; ++output_idx) {
+        outputBuffer += formatDouble(results.front().times[output_idx] *
+                                     static_cast<double>(oc.useEvery));
+        for (const pylimer_tools::calc::Correlator::Result& result : results) {
+          outputBuffer += "\t" + formatDouble(result.correlation[output_idx]);
         }
         outputBuffer += "\n";
       }

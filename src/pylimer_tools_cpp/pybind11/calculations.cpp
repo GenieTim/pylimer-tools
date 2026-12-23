@@ -2,7 +2,6 @@
 #define PYBIND_CALC_H
 
 #include "../calc/Correlator.h"
-#include "../calc/MMTanalysis.h"
 #include "../calc/NormalModeAnalyzer.h"
 #include "../entities/Universe.h"
 
@@ -408,7 +407,8 @@ init_pylimer_bound_calc(py::module_& m)
 
          :param num_correlators: Number of hierarchical correlator levels (default: 32)
          :param p: Number of lag points per correlator level (default: 16)
-         :param m: Averaging factor between consecutive levels; recommended ``p % m == 0`` (default: 2)
+         :param m: Averaging factor between consecutive levels; ``p`` must be a
+                   multiple of ``m`` if ``num_correlators > 1`` (default: 2)
          )pbdoc",
          py::arg("num_correlators") = 32,
          py::arg("p") = 16,
@@ -432,57 +432,55 @@ init_pylimer_bound_calc(py::module_& m)
     .def("add",
          &Correlator::add,
          R"pbdoc(
-         Add a scalar observation to correlator level ``level``.
+         Add a scalar observation.
 
          :param value: Finite scalar observation
-         :param level: Correlator level index (default: 0)
          )pbdoc",
-         py::arg("value"),
-         py::arg("level") = 0)
+         py::arg("value"))
     .def("add_batch",
          &Correlator::addBatch,
          R"pbdoc(
-         Add a 1D array of scalar observations at level 0.
+         Add a 1D array of scalar observations.
 
          :param values: 1D array of finite scalar observations
          )pbdoc",
          py::arg("values"))
-    .def("evaluate",
-         &Correlator::evaluate,
-         R"pbdoc(
-         Evaluate the autocorrelation function at all populated lag times.
+    .def(
+      "evaluate",
+      [](const Correlator& c, const bool subtractSquaredMean) {
+        Correlator::Result result = c.evaluate(subtractSquaredMean);
+        return py::make_tuple(std::move(result.times),
+                              std::move(result.correlation));
+      },
+      R"pbdoc(
+         Evaluate the correlation function from all data added so far.
 
-         :param norm: If True, subtract the squared sample mean :math:`\langle A \rangle^2` (default: False)
+         :param subtract_squared_mean: If True, subtract the squared sample mean
+             :math:`\langle A \rangle^2` from every value. This does not
+             normalize the result by its value at lag zero.
+         :return: Tuple ``(times, correlation)`` of arrays covering all
+             populated lag times
          )pbdoc",
-         py::arg("norm") = false)
+      py::arg("subtract_squared_mean") = false)
     .def_property_readonly("times",
                            &Correlator::getTimes,
-                           "Evaluated lag times (call evaluate() first).")
+                           "Lag times (in samples) populated so far.")
     .def_property_readonly(
       "correlation",
       &Correlator::getCorrelation,
-      "Evaluated correlation values (call evaluate() first).")
+      "Correlation :math:`\\langle A(t) A(t+\\tau) \\rangle` at the lags "
+      "in :attr:`times`.")
     .def_property_readonly("num_correlators",
                            &Correlator::getNumCorrelators,
                            "Number of correlator levels configured.")
     .def_property_readonly("num_samples",
                            &Correlator::getNumSamples,
-                           "Total number of samples added at level 0.")
-    .def_property_readonly(
-      "mean", &Correlator::getMean, "Running sample mean at level 0.")
-    .def_readonly("npcorr",
-                  &Correlator::npcorr,
-                  "Number of populated correlation points after evaluate().")
+                           "Total number of samples added.")
+    .def_property_readonly("mean", &Correlator::getMean, "Running sample mean.")
     .def_readonly(
       "p", &Correlator::p, "Number of lag points per correlator level.")
     .def_readonly(
       "m", &Correlator::m, "Averaging factor between consecutive levels.")
-    .def_readonly(
-      "accval", &Correlator::accval, "Accumulated sum of level-0 samples.")
-    .def_readonly(
-      "raw_t", &Correlator::t, "Full pre-allocated lag time buffer.")
-    .def_readonly(
-      "raw_f", &Correlator::f, "Full pre-allocated correlation buffer.")
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const Correlator& c) {

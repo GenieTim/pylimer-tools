@@ -355,6 +355,7 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
                                       { 4, 16, 0 },
                                       { 4, 16, 1 },
                                       { 4, 2, 4 },
+                                      { 4, 16, 3 },
                                       { 100000, 100000, 2 } }));
     CAPTURE(numCorr, p, m);
     CHECK_THROWS_AS(pylimer_tools::calc::Correlator(numCorr, p, m),
@@ -367,7 +368,6 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
     for (int i = 1; i <= 6; ++i) {
       corr.add(static_cast<double>(i));
     }
-    corr.evaluate(false);
     const Eigen::VectorXd times = corr.getTimes();
     const Eigen::VectorXd values = corr.getCorrelation();
     CHECK(corr.getNumSamples() == 6);
@@ -381,8 +381,7 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
                  Catch::Matchers::WithinAbs(static_cast<double>(i), 1e-12));
     }
 
-    corr.evaluate(true);
-    const Eigen::VectorXd normValues = corr.getCorrelation();
+    const Eigen::VectorXd normValues = corr.evaluate(true).correlation;
     REQUIRE(normValues.size() == 4);
     for (Eigen::Index i = 0; i < normValues.size(); ++i) {
       CHECK(std::isfinite(normValues(i)));
@@ -395,16 +394,14 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
     for (int i = 0; i < 10; ++i) {
       corr.add(static_cast<double>(i) + 1.0);
     }
-    corr.evaluate(false);
     REQUIRE(corr.getNumSamples() == 10);
-    REQUIRE(corr.npcorr > 0);
+    REQUIRE(corr.getTimes().size() > 0);
 
     corr.setsize(2, 4, 2);
     CHECK(corr.getNumSamples() == 0);
     CHECK(corr.getNumCorrelators() == 2);
     CHECK(corr.p == 4);
     CHECK(corr.m == 2);
-    CHECK(corr.npcorr == 0);
     CHECK_THAT(corr.accval, Catch::Matchers::WithinAbs(0.0, 1e-12));
     CHECK(corr.getTimes().size() == 0);
     CHECK(corr.getCorrelation().size() == 0);
@@ -412,7 +409,6 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
     for (int i = 0; i < 4; ++i) {
       corr.add(2.0);
     }
-    corr.evaluate(false);
     CHECK(corr.getNumSamples() == 4);
     const Eigen::VectorXd values = corr.getCorrelation();
     REQUIRE(values.size() == 4);
@@ -427,13 +423,9 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
     CHECK(corr.getNumSamples() == 0);
     CHECK_THAT(corr.getMean(), Catch::Matchers::WithinAbs(0.0, 1e-12));
 
-    corr.evaluate(false);
-    CHECK(corr.npcorr == 0);
     CHECK(corr.getTimes().size() == 0);
     CHECK(corr.getCorrelation().size() == 0);
-
-    corr.evaluate(true);
-    CHECK(corr.npcorr == 0);
+    CHECK(corr.evaluate(true).times.size() == 0);
   }
 
   SECTION("Non-finite sample inputs are rejected")
@@ -459,9 +451,8 @@ TEST_CASE("Correlator validation and edge cases", "[calc][Correlator]")
     for (int i = 0; i < 6; ++i) {
       corr.add(val);
     }
-    corr.evaluate(false);
     REQUIRE(corr.getNumSamples() == 6);
-    REQUIRE(corr.npcorr > 0);
+    REQUIRE(corr.getTimes().size() > 0);
     for (Eigen::Index i = 0; i < corr.getCorrelation().size(); ++i) {
       CHECK_THAT(corr.getCorrelation()(i),
                  Catch::Matchers::WithinRel(val * val, 1e-12));
@@ -479,7 +470,6 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
     for (int i = 0; i < 8; ++i) {
       corr.add(c);
     }
-    corr.evaluate(false);
     const Eigen::VectorXd times = corr.getTimes();
     const Eigen::VectorXd values = corr.getCorrelation();
     // Level 0: lags 0, 1, 2, 3. Level 1 (k == kmax == 1): lags 2*2=4, 3*2=6.
@@ -492,10 +482,9 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
       CHECK_THAT(values(i), Catch::Matchers::WithinAbs(c * c, 1e-12));
     }
 
-    corr.evaluate(true);
-    for (Eigen::Index i = 0; i < corr.getCorrelation().size(); ++i) {
-      CHECK_THAT(corr.getCorrelation()(i),
-                 Catch::Matchers::WithinAbs(0.0, 1e-11));
+    const Eigen::VectorXd centered = corr.evaluate(true).correlation;
+    for (Eigen::Index i = 0; i < centered.size(); ++i) {
+      CHECK_THAT(centered(i), Catch::Matchers::WithinAbs(0.0, 1e-11));
     }
   }
 
@@ -510,14 +499,14 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
       signal(i) = std::cos(omega * static_cast<double>(i));
     }
     corr.addBatch(signal);
-    corr.evaluate(true);
 
     CHECK(corr.getNumSamples() == static_cast<unsigned long int>(N));
     CHECK(corr.getNumCorrelators() == 6);
     CHECK_THAT(corr.getMean(), Catch::Matchers::WithinAbs(0.0, 5e-3));
 
-    const Eigen::VectorXd times = corr.getTimes();
-    const Eigen::VectorXd values = corr.getCorrelation();
+    const pylimer_tools::calc::Correlator::Result result = corr.evaluate(true);
+    const Eigen::VectorXd& times = result.times;
+    const Eigen::VectorXd& values = result.correlation;
     REQUIRE(times.size() > 16);
     for (Eigen::Index i = 0; i < 16; ++i) {
       const double expected = 0.5 * std::cos(omega * times(i));
@@ -526,7 +515,7 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
 
     corr.reset();
     CHECK(corr.getNumSamples() == 0);
-    CHECK(corr.npcorr == 0);
+    CHECK(corr.getTimes().size() == 0);
   }
 
 #ifdef CEREALIZABLE
@@ -536,7 +525,6 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
     for (int i = 0; i < 20; ++i) {
       corr.add(static_cast<double>(i) * 0.5);
     }
-    corr.evaluate(false);
 
     const std::string data = pylimer_tools::utils::serializeToString(corr);
     pylimer_tools::calc::Correlator restored =

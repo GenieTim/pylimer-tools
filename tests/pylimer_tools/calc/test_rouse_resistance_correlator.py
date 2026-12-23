@@ -199,23 +199,18 @@ class TestCorrelator(unittest.TestCase):
         self.assertEqual(corr.num_samples, 0)
 
         # Empty evaluate
-        corr.evaluate(norm=True)
-        self.assertEqual(corr.npcorr, 0)
+        times, centered = corr.evaluate(subtract_squared_mean=True)
+        self.assertEqual(len(times) + len(centered), 0)
         self.assertEqual(len(corr.times), 0)
         self.assertEqual(len(corr.correlation), 0)
 
-        # Single-sample add(value, level=0) and readonly properties
-        corr.add(2.0, level=0)
-        corr.add(4.0, level=0)
-        corr.add(6.0, level=0)
+        # Single-sample add(value) and readonly properties
+        corr.add(2.0)
+        corr.add(4.0)
+        corr.add(6.0)
         self.assertEqual(corr.num_samples, 3)
-        self.assertAlmostEqual(corr.accval, 12.0)
-        corr.evaluate(norm=False)
-        self.assertEqual(corr.npcorr, 3)
-        self.assertGreaterEqual(len(corr.raw_t), corr.npcorr)
-        self.assertGreaterEqual(len(corr.raw_f), corr.npcorr)
-        np.testing.assert_allclose(corr.raw_t[: corr.npcorr], corr.times)
-        np.testing.assert_allclose(corr.raw_f[: corr.npcorr], corr.correlation)
+        self.assertAlmostEqual(corr.mean, 4.0)
+        self.assertEqual(len(corr.times), 3)
 
         # Constant negative large signal
         corr.reset()
@@ -223,8 +218,7 @@ class TestCorrelator(unittest.TestCase):
         corr.add_batch(np.full(12, val))
         self.assertEqual(corr.num_samples, 12)
         self.assertAlmostEqual(corr.mean, val)
-        corr.evaluate(norm=False)
-        self.assertGreater(corr.npcorr, 4)
+        self.assertGreater(len(corr.times), 4)
         np.testing.assert_allclose(
             corr.correlation, np.full_like(corr.correlation, val * val), rtol=1e-12
         )
@@ -241,9 +235,9 @@ class TestCorrelator(unittest.TestCase):
         t = np.arange(1024, dtype=float)
         omega = 0.25
         corr.add_batch(np.cos(omega * t))
-        corr.evaluate(norm=True)
+        times, centered = corr.evaluate(subtract_squared_mean=True)
         np.testing.assert_allclose(
-            corr.correlation[:16], 0.5 * np.cos(omega * corr.times[:16]), atol=1.5e-2
+            centered[:16], 0.5 * np.cos(omega * times[:16]), atol=1.5e-2
         )
 
         corr.reset()

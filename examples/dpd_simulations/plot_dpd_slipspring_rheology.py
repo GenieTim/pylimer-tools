@@ -126,9 +126,7 @@ with tempfile.TemporaryDirectory() as _tmpdir:
 _corrs_demo = [pt.Correlator(16, 8, 2) for _ in range(3)]
 for _idx, _corr in enumerate(_corrs_demo):
     _corr.add_batch(_stress_arr[:, _idx + 1])
-    _corr.evaluate(norm=False)
 
-_n_demo_pts = _corrs_demo[0].npcorr
 _g0_demo = _vol_demo * float(np.mean([c.correlation[0] for c in _corrs_demo]))
 
 _u_snap_demo = _dpd_demo.get_universe(with_slipsprings=True)

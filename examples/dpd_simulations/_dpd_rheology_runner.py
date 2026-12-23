@@ -276,13 +276,13 @@ def _compute_green_kubo_modulus(
     for col_idx in range(3, 9):
         corr = pt.Correlator(24, 16, 2)
         corr.add_batch(data[:, col_idx])
-        corr.evaluate(norm=norm_correlator)
         corrs.append(corr)
 
-    n_pts = int(min(c.npcorr for c in corrs))
-    t_lags = np.asarray(corrs[0].raw_t[:n_pts], dtype=float) * (_GK_OUTPUT_EVERY * _DT)
-    shear_sum = np.sum([c.correlation[:n_pts] for c in corrs[:3]], axis=0)
-    normal_sum = np.sum([c.correlation[:n_pts] for c in corrs[3:]], axis=0)
+    results = [c.evaluate(subtract_squared_mean=norm_correlator) for c in corrs]
+    n_pts = min(len(times) for times, _ in results)
+    t_lags = results[0][0][:n_pts] * (_GK_OUTPUT_EVERY * _DT)
+    shear_sum = np.sum([values[:n_pts] for _, values in results[:3]], axis=0)
+    normal_sum = np.sum([values[:n_pts] for _, values in results[3:]], axis=0)
     g_gk = (vol / (5.0 * _KBT)) * (shear_sum + normal_sum / 6.0)
     return t_lags, g_gk, mean_temp, mean_press
 

@@ -443,7 +443,6 @@ for rep in range(n_traj):
     corr_sum = None
     for axis_i in range(3):
         corrs[axis_i].add_batch(r_ee_series[:, axis_i])
-        corrs[axis_i].evaluate(norm=False)
         c_vec = corrs[axis_i].correlation
         corr_sum = c_vec.copy() if corr_sum is None else corr_sum + c_vec
     assert corr_sum is not None

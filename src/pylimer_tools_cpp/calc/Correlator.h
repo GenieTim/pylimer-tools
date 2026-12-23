@@ -68,6 +68,9 @@ protected:
           -------------------------------------------------
           */
 
+  /** Add a value to correlator level k */
+  void addToLevel(double w, unsigned int k);
+
   /** Length of result arrays */
   unsigned int length;
   /** Maximum correlator attained during simulation */
@@ -76,10 +79,8 @@ protected:
 public:
   /** Points per correlator */
   unsigned int p;
-  /** Number of points over which to average; RECOMMENDED: p mod m = 0 */
+  /** Number of points over which to average; p mod m must be 0 */
   unsigned int m;
-  Eigen::VectorXd t, f;
-  unsigned int npcorr;
 
   /** Accumulated result of incoming values **/
   double accval;
@@ -97,20 +98,35 @@ public:
   /** Reset accumulated state while keeping current (numcorrelators, p, m) */
   void reset();
 
-  /** Add a scalar to the correlator number k */
-  void add(double w, unsigned int k = 0);
+  /** Add a scalar observation */
+  void add(double w);
 
-  /** Add a batch of scalar observations at level k = 0 */
+  /** Add a batch of scalar observations */
   void addBatch(const Eigen::Ref<const Eigen::VectorXd>& values);
 
-  /** Evaluate the current state of the correlator */
-  void evaluate(bool norm = false);
+  /** Lag times and the correlation function values at these lags */
+  struct Result
+  {
+    Eigen::VectorXd times;
+    Eigen::VectorXd correlation;
+  };
 
-  /** Return evaluated lag times (prefix of length npcorr) */
-  Eigen::VectorXd getTimes() const;
+  /**
+   * @brief Evaluate the correlation function from all data added so far.
+   *
+   * @param subtractSquaredMean Subtract <A>^2 (the squared sample mean) from
+   * every value. This does not normalize by C(0).
+   */
+  [[nodiscard]] Result evaluate(bool subtractSquaredMean = false) const;
 
-  /** Return evaluated correlation values (prefix of length npcorr) */
-  Eigen::VectorXd getCorrelation() const;
+  /** Return the lag times of all populated lags */
+  Eigen::VectorXd getTimes() const { return this->evaluate().times; }
+
+  /** Return <A(t)A(t+tau)> at all populated lags */
+  Eigen::VectorXd getCorrelation() const
+  {
+    return this->evaluate().correlation;
+  }
 
   /** Number of correlator levels configured */
   unsigned int getNumCorrelators() const { return numcorrelators; }
@@ -134,6 +150,11 @@ public:
   template<class Archive>
   void serialize(Archive& ar)
   {
+    // Archives contain the former result buffers (t, f, npcorr); they are
+    // derived data and are written empty and ignored when read.
+    Eigen::VectorXd unusedTimes;
+    Eigen::VectorXd unusedValues;
+    unsigned int unusedCount = 0;
     ar(
       // private...
       shift,
@@ -149,9 +170,9 @@ public:
       // ...and public members
       p,
       m,
-      t,
-      f,
-      npcorr,
+      unusedTimes,
+      unusedValues,
+      unusedCount,
       accval);
   }
 };
