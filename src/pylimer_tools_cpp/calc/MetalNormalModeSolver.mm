@@ -495,8 +495,9 @@ namespace {
 
   size_t stepsPerCommandBuffer(const size_t n, const size_t laneCount)
   {
-    return std::clamp<size_t>(
-      kRowLanesPerCommandBuffer / (n * laneCount), 1, kMaxStepsPerCommandBuffer);
+    return std::clamp<size_t>(kRowLanesPerCommandBuffer / (n * laneCount),
+                              1,
+                              kMaxStepsPerCommandBuffer);
   }
 
   id<MTLBuffer> makeBuffer(id<MTLDevice> device, const size_t bytes)
@@ -550,18 +551,8 @@ namespace {
         valuesMem[i] = static_cast<float>(mat.valuePtr()[i]);
       }
       for (size_t i = 0; i < n; ++i) {
-        double sum = 0.0;
-        double absSum = 0.0;
-        for (Eigen::SparseMatrix<double>::InnerIterator it(
-               mat, static_cast<Eigen::Index>(i));
-             it;
-             ++it) {
-          sum += it.value();
-          absSum += std::abs(it.value());
-        }
-        rowSumsMem[i] = (std::abs(sum) <= ZERO_ROW_SUM_TOLERANCE * absSum)
-                          ? 0.0f
-                          : static_cast<float>(sum);
+        rowSumsMem[i] =
+          static_cast<float>(rowSumOrZero(mat, static_cast<Eigen::Index>(i)));
       }
     }
 
@@ -578,8 +569,7 @@ namespace {
   void dispatchRows(id<MTLComputeCommandEncoder> enc, const uint32_t n)
   {
     [enc dispatchThreads:MTLSizeMake(n, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(
-                              std::min(n, kThreadgroupSize), 1, 1)];
+      threadsPerThreadgroup:MTLSizeMake(std::min(n, kThreadgroupSize), 1, 1)];
   }
 
   void dispatchGroups(id<MTLComputeCommandEncoder> enc, const uint32_t numTgs)
@@ -636,8 +626,8 @@ namespace {
       @autoreleasepool {
         id<MTLCommandBuffer> cmd = [queue commandBuffer];
         id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-        for (size_t step = 0; step < chunk && 2 * k < std::max<size_t>(
-                                                        numMoments, 1);
+        for (size_t step = 0;
+             step < chunk && 2 * k < std::max<size_t>(numMoments, 1);
              ++step, ++k) {
           if (2 * k + 1 >= numMoments) {
             const int idx = (k == 0) ? 0 : currIdx;
@@ -647,13 +637,8 @@ namespace {
             [enc setBuffer:bufPartials offset:0 atIndex:2];
             [enc setBytes:&n length:sizeof(uint32_t) atIndex:3];
             dispatchGroups(enc, numTgs);
-            encodeReduction(enc,
-                            batch,
-                            bufPartials,
-                            0,
-                            bufDots,
-                            2 * k * laneStride,
-                            numTgs);
+            encodeReduction(
+              enc, batch, bufPartials, 0, bufDots, 2 * k * laneStride, numTgs);
             continue;
           }
 
@@ -690,13 +675,8 @@ namespace {
           [enc setBuffer:bufPartials offset:partialStride atIndex:3];
           [enc setBytes:&n length:sizeof(uint32_t) atIndex:4];
           dispatchGroups(enc, numTgs);
-          encodeReduction(enc,
-                          batch,
-                          bufPartials,
-                          0,
-                          bufDots,
-                          2 * k * laneStride,
-                          numTgs);
+          encodeReduction(
+            enc, batch, bufPartials, 0, bufDots, 2 * k * laneStride, numTgs);
           encodeReduction(enc,
                           batch,
                           bufPartials,
@@ -812,11 +792,10 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
                     numTgs,
                     numMoments);
 
-        accumulateBatchMoments(
-          static_cast<const float*>([bufDots contents]),
-          numMoments,
-          laneCount,
-          avgMoments);
+        accumulateBatchMoments(static_cast<const float*>([bufDots contents]),
+                               numMoments,
+                               laneCount,
+                               avgMoments);
         vectorsProcessed += laneCount;
       }
     }
@@ -882,8 +861,8 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
         isUsed[b] = norm >= 1e-13 ? 1 : 0;
         const double invNorm = isUsed[b] != 0 ? 1.0 / norm : 0.0;
         for (uint32_t i = 0; i < N; ++i) {
-          qCurrPtr[static_cast<size_t>(i) * laneCount + b] = static_cast<float>(
-            start[static_cast<Eigen::Index>(i)] * invNorm);
+          qCurrPtr[static_cast<size_t>(i) * laneCount + b] =
+            static_cast<float>(start[static_cast<Eigen::Index>(i)] * invNorm);
         }
       }
       std::memset([bufQPrev contents], 0, vectorBytes);
@@ -921,13 +900,8 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
             [enc setBuffer:bufPartials offset:0 atIndex:2];
             [enc setBytes:&N length:sizeof(uint32_t) atIndex:3];
             dispatchGroups(enc, numTgs);
-            encodeReduction(enc,
-                            batch,
-                            bufPartials,
-                            0,
-                            bufAlpha,
-                            currScalarOffset,
-                            numTgs);
+            encodeReduction(
+              enc, batch, bufPartials, 0, bufAlpha, currScalarOffset, numTgs);
 
             [enc setComputePipelineState:batch.slqAxpyNorm2];
             [enc setBuffer:qCurr offset:0 atIndex:0];

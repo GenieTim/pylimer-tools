@@ -51,6 +51,12 @@ struct EndToEndStats
 };
 
 /**
+ * @brief Summarise end-to-end distances; negative entries are skipped.
+ */
+EndToEndStats
+summarizeEndToEndDistances(const std::vector<double>& distances);
+
+/**
  * @brief Check that the arrays of a CrosslinkerUniverse have consistent sizes
  * and that all strand ends refer to existing crosslinkers (negative: dangling).
  *

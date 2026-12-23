@@ -35,11 +35,6 @@ namespace {
     return result;
   }
 
-  [[nodiscard]] bool isHashableType(const int type)
-  {
-    return type >= 0 && type <= 1000;
-  }
-
   /** Neighbour slices are sorted, hence duplicates are adjacent. */
   void collectUniqueNeighborsExcluding(
     const std::span<const entities::VertexIdx> neighbors,
@@ -182,8 +177,9 @@ detectAngles(const entities::Universe& u)
         result.via.push_back(idVia);
         result.to.push_back(idTo);
         result.type.push_back(
-          isHashableType(typeFrom) && isHashableType(typeVia) &&
-              isHashableType(typeTo)
+          entities::Universe::isHashableType(typeFrom) &&
+              entities::Universe::isHashableType(typeVia) &&
+              entities::Universe::isHashableType(typeTo)
             ? entities::Universe::hashAngleType(typeFrom, typeVia, typeTo)
             : -1);
       }
@@ -245,8 +241,10 @@ detectDihedralAngles(const entities::Universe& u)
         const int typeVia2 = static_cast<int>(atoms.types[vVia2]);
         const int typeTo = static_cast<int>(atoms.types[vTo]);
         result.type.push_back(
-          isHashableType(typeFrom) && isHashableType(typeVia1) &&
-              isHashableType(typeVia2) && isHashableType(typeTo)
+          entities::Universe::isHashableType(typeFrom) &&
+              entities::Universe::isHashableType(typeVia1) &&
+              entities::Universe::isHashableType(typeVia2) &&
+              entities::Universe::isHashableType(typeTo)
             ? entities::Universe::hashDihedralAngleType(
                 typeFrom, typeVia1, typeVia2, typeTo)
             : -1);
@@ -368,15 +366,9 @@ inferCoordinates(entities::Universe& u, const int crosslinkerType)
   // cachedMolecules_.
   const std::vector<entities::Molecule> molecules =
     u.getMolecules(crosslinkerType);
-  std::vector<entities::Atom> replacements;
-  replacements.reserve(u.getNrOfAtoms());
   for (const entities::Molecule& molecule : molecules) {
-    const std::vector<entities::Atom> linedUpAtoms =
-      molecule.getAtomsLinedUp(crosslinkerType, true, false);
-    replacements.insert(
-      replacements.end(), linedUpAtoms.begin(), linedUpAtoms.end());
+    u.replaceAtoms(molecule.getAtomsLinedUp(crosslinkerType, true, false));
   }
-  u.replaceAtoms(replacements);
 }
 
 std::vector<std::pair<size_t, size_t>>

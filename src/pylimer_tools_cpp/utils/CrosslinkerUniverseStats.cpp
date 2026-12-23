@@ -268,6 +268,30 @@ computeBondLengthStats(const pylimer_tools::entities::Box& box,
 }
 
 EndToEndStats
+summarizeEndToEndDistances(const std::vector<double>& distances)
+{
+  EndToEndStats stats;
+  double sumR = 0.0;
+  double sumR2 = 0.0;
+  for (const double dist : distances) {
+    if (dist < 0.0) {
+      continue;
+    }
+    stats.nrOfStrands += 1;
+    stats.nrOfZeroLength += (dist == 0.0) ? 1 : 0;
+    sumR += dist;
+    sumR2 += dist * dist;
+  }
+
+  if (stats.nrOfStrands > 0) {
+    const double invN = 1.0 / static_cast<double>(stats.nrOfStrands);
+    stats.meanEndToEndDistance = sumR * invN;
+    stats.meanSquaredEndToEndDistance = sumR2 * invN;
+  }
+  return stats;
+}
+
+EndToEndStats
 computeEndToEndStats(const pylimer_tools::entities::Box& box,
                      const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
                      const StrandCategory category,
@@ -351,24 +375,7 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
   }
   exceptionGuard.rethrowIfException();
 
-  double sumR = 0.0;
-  double sumR2 = 0.0;
-  for (const double dist : distances) {
-    if (dist < 0.0) {
-      continue;
-    }
-    stats.nrOfStrands += 1;
-    stats.nrOfZeroLength += (dist == 0.0) ? 1 : 0;
-    sumR += dist;
-    sumR2 += dist * dist;
-  }
-
-  if (stats.nrOfStrands > 0) {
-    const double invN = 1.0 / static_cast<double>(stats.nrOfStrands);
-    stats.meanEndToEndDistance = sumR * invN;
-    stats.meanSquaredEndToEndDistance = sumR2 * invN;
-  }
-  return stats;
+  return summarizeEndToEndDistances(distances);
 }
 
 std::map<int, int>

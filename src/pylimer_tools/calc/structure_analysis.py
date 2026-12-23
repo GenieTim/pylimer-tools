@@ -9,6 +9,8 @@ import math
 import warnings
 from typing import TYPE_CHECKING, Tuple, Union
 
+import numpy as np
+
 from pylimer_tools_cpp import MoleculeType
 
 if TYPE_CHECKING:
@@ -544,12 +546,15 @@ def compute_effective_crosslinker_functionalities(
     """
     if network.get_nr_of_atoms() == 0:
         return []
+    bonds = network.get_bonds()
+    is_self_bond = np.equal(bonds["bond_from"], bonds["bond_to"])
+    bond_ends = np.concatenate([bonds["bond_from"], bonds["bond_to"]])
+    atom_ids, functionalities = np.unique(
+        bond_ends[~np.tile(is_self_bond, 2)], return_counts=True
+    )
+    functionality_by_id = dict(zip(atom_ids.tolist(), functionalities.tolist()))
     return [
-        sum(
-            1
-            for neighbour in network.get_atoms_connected_to(junction)
-            if neighbour.get_id() != junction.get_id()
-        )
+        functionality_by_id.get(junction.get_id(), 0)
         for junction in network.get_atoms_by_type(crosslinker_type)
     ]
 

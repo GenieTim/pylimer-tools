@@ -24,7 +24,6 @@
 #include <cassert>
 #include <cmath>
 #include <complex>
-#include <queue>
 #include <unsupported/Eigen/FFT>
 
 #include <iostream>
@@ -291,6 +290,37 @@ namespace {
   private:
     std::vector<std::mt19937_64> engines_;
   };
+
+  /** Slightly below zero, for shift-invert of positive semi-definite matrices
+   */
+  constexpr double kLowModeShift = -1e-5;
+
+  /** Sums of the absolute off-diagonal entries of each row */
+  Eigen::VectorXd offDiagonalRowSums(const Eigen::SparseMatrix<double>& mat)
+  {
+    Eigen::VectorXd sums = Eigen::VectorXd::Zero(mat.rows());
+    for (Eigen::Index col = 0; col < mat.outerSize(); ++col) {
+      for (Eigen::SparseMatrix<double>::InnerIterator it(mat, col); it; ++it) {
+        if (it.row() != col) {
+          sums[col] += std::abs(it.value());
+        }
+      }
+    }
+    return sums;
+  }
+
+  NormalModeSpectrum makeApproximateSpectrum(
+    const std::vector<double>& eigenvalues,
+    const std::vector<double>& weights)
+  {
+    return NormalModeSpectrum(
+      Eigen::Map<const Eigen::VectorXd>(
+        eigenvalues.data(), static_cast<Eigen::Index>(eigenvalues.size())),
+      Eigen::Map<const Eigen::VectorXd>(
+        weights.data(), static_cast<Eigen::Index>(weights.size())),
+      std::nullopt,
+      false);
+  }
 
   /** Whether to run on Metal; throws if Metal is required but unavailable. */
   bool useMetalBackend(const ComputeBackend backend, const Eigen::Index n)
@@ -559,13 +589,7 @@ NormalModeAnalyzer::computeNullSpace(const Eigen::SparseMatrix<double>& mat)
   result.isFloating.assign(result.components.size(), 1);
 
   for (Eigen::Index col = 0; col < mat.outerSize(); ++col) {
-    double sum = 0.0;
-    double absSum = 0.0;
-    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, col); it; ++it) {
-      sum += it.value();
-      absSum += std::abs(it.value());
-    }
-    if (std::abs(sum) > ZERO_ROW_SUM_TOLERANCE * absSum) {
+    if (rowSumOrZero(mat, col) != 0.0) {
       result.isFloating[result.labels[static_cast<size_t>(col)]] = 0;
     }
   }
@@ -612,29 +636,33 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
 
   // 1. Identify connected components and exact constant nullspace modes
   const NullSpace nullSpace = computeNullSpace(mat);
-  std::vector<std::vector<size_t>> nullComponents;
-  nullComponents.reserve(nullSpace.numZeroModes);
-  for (size_t c = 0; c < nullSpace.components.size(); ++c) {
-    if (nullSpace.isFloating[c] != 0) {
-      nullComponents.push_back(nullSpace.components[c]);
-    }
-  }
   const Eigen::VectorXd diag = mat.diagonal();
   const double avgDiag = diag.size() > 0 ? diag.mean() : 0.0;
 
-  const size_t numNullModes = nullComponents.size();
+  const size_t numNullModes = nullSpace.numZeroModes;
+  // the normalised constant modes, into the leading columns
+  const auto writeNullModes = [&nullSpace](const size_t count,
+                                           Eigen::MatrixXd& vectors) {
+    Eigen::Index col = 0;
+    for (size_t c = 0; c < nullSpace.components.size() &&
+                       col < static_cast<Eigen::Index>(count);
+         ++c) {
+      if (nullSpace.isFloating[c] == 0) {
+        continue;
+      }
+      const std::vector<size_t>& nodes = nullSpace.components[c];
+      const double value = 1.0 / std::sqrt(static_cast<double>(nodes.size()));
+      for (const size_t node : nodes) {
+        vectors(static_cast<Eigen::Index>(node), col) = value;
+      }
+      ++col;
+    }
+  };
   if (numModes <= numNullModes) {
     outEvals = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(numModes));
     if (includeEigenvectors) {
       outEvecs = Eigen::MatrixXd::Zero(n, static_cast<Eigen::Index>(numModes));
-      for (size_t c = 0; c < numModes; ++c) {
-        const std::vector<size_t>& comp = nullComponents[c];
-        const double val = 1.0 / std::sqrt(static_cast<double>(comp.size()));
-        for (const size_t node : comp) {
-          outEvecs(static_cast<Eigen::Index>(node),
-                   static_cast<Eigen::Index>(c)) = val;
-        }
-      }
+      writeNullModes(numModes, outEvecs);
     }
     return;
   }
@@ -644,25 +672,9 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
   const double resScale = avgDiag > 0.0 ? avgDiag : 1.0;
   const double convTol = 1e-8;
 
-  auto projectNullspace = [&nullComponents](Eigen::MatrixXd& M) {
-    const Eigen::Index cols = M.cols();
-    for (const std::vector<size_t>& comp : nullComponents) {
-      const size_t mSize = comp.size();
-      if (mSize == 1) {
-        M.row(static_cast<Eigen::Index>(comp[0])).setZero();
-        continue;
-      }
-      const double invM = 1.0 / static_cast<double>(mSize);
-      for (Eigen::Index col = 0; col < cols; ++col) {
-        double sum = 0.0;
-        for (const size_t node : comp) {
-          sum += M(static_cast<Eigen::Index>(node), col);
-        }
-        const double mean = sum * invM;
-        for (const size_t node : comp) {
-          M(static_cast<Eigen::Index>(node), col) -= mean;
-        }
-      }
+  const auto projectNullspace = [&nullSpace](Eigen::MatrixXd& M) {
+    for (Eigen::Index col = 0; col < M.cols(); ++col) {
+      nullSpace.project(M.col(col));
     }
   };
 
@@ -898,16 +910,9 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
     rawEvecs = Eigen::MatrixXd::Zero(n, totalModes);
   }
 
-  for (size_t c = 0; c < numNullModes; ++c) {
-    rawEvals[static_cast<Eigen::Index>(c)] = 0.0;
-    if (includeEigenvectors) {
-      const std::vector<size_t>& comp = nullComponents[c];
-      const double val = 1.0 / std::sqrt(static_cast<double>(comp.size()));
-      for (const size_t node : comp) {
-        rawEvecs(static_cast<Eigen::Index>(node),
-                 static_cast<Eigen::Index>(c)) = val;
-      }
-    }
+  rawEvals.head(static_cast<Eigen::Index>(numNullModes)).setZero();
+  if (includeEigenvectors) {
+    writeNullModes(numNullModes, rawEvecs);
   }
   for (size_t j = 0; j < lockedCount; ++j) {
     const Eigen::Index outIdx = static_cast<Eigen::Index>(numNullModes + j);
@@ -950,12 +955,11 @@ NormalModeAnalyzer::computeLowestEigenpairs(
     }
   }
 
-  const size_t ncv =
-    std::min(std::max(2 * nrOfEigenvalues + 1, nrOfEigenvalues + 2), n);
+  const size_t ncv = std::min(2 * nrOfEigenvalues + 1, n);
   if (shiftInvert(mat,
                   nrOfEigenvalues,
                   ncv,
-                  -1e-5,
+                  kLowModeShift,
                   includeEigenvectors,
                   outEvals,
                   outEvecs)) {
@@ -1100,23 +1104,10 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
   }
 
   // Gershgorin interval
-  double aLower = 0.0;
-  double bUpper = 0.0;
-  for (Eigen::Index col = 0; col < n; ++col) {
-    double diagonal = 0.0;
-    double radius = 0.0;
-    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, col); it; ++it) {
-      if (it.row() == col) {
-        diagonal = it.value();
-      } else {
-        radius += std::abs(it.value());
-      }
-    }
-    aLower = std::min(aLower, diagonal - radius);
-    bUpper = std::max(bUpper, diagonal + radius);
-  }
-  aLower -= 1e-7;
-  bUpper += 0.1;
+  const Eigen::VectorXd diagonal = mat.diagonal();
+  const Eigen::VectorXd radius = offDiagonalRowSums(mat);
+  const double aLower = std::min(0.0, (diagonal - radius).minCoeff()) - 1e-7;
+  const double bUpper = std::max(0.0, (diagonal + radius).maxCoeff()) + 0.1;
 
   Eigen::SparseMatrix<double> shifted = mat;
   for (Eigen::Index i = 0; i < n; ++i) {
@@ -1219,17 +1210,12 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
     }
 
     if (k <= targetSliceSize) {
-      bool solvedBySpectra = false;
       const double sigma = (slice.a + slice.b) / 2.0;
-      const size_t nev = k;
-      size_t ncv = std::min(2 * nev + 2, static_cast<size_t>(n));
-      if (ncv <= nev) {
-        ncv = std::min(nev + 2, static_cast<size_t>(n));
-      }
+      const size_t ncv = std::min(2 * k + 2, static_cast<size_t>(n));
 
       Eigen::VectorXd evals;
       Eigen::MatrixXd dummyEvecs;
-      if (shiftInvert(mat, nev, ncv, sigma, false, evals, dummyEvecs)) {
+      if (shiftInvert(mat, k, ncv, sigma, false, evals, dummyEvecs)) {
         std::vector<double> inSlice;
         for (Eigen::Index i = 0; i < evals.size(); ++i) {
           if (evals[i] >= slice.a && evals[i] < slice.b) {
@@ -1239,12 +1225,8 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
         if (inSlice.size() == k) {
           eigenvaluesList.insert(
             eigenvaluesList.end(), inSlice.begin(), inSlice.end());
-          solvedBySpectra = true;
+          continue;
         }
-      }
-
-      if (solvedBySpectra) {
-        continue;
       }
     }
 
@@ -1640,20 +1622,10 @@ std::pair<double, double>
 NormalModeAnalyzer::getSpectralScalingParameters() const
 {
   const Eigen::Index n = this->assembledConnectivityMatrix_.rows();
-  Eigen::VectorXd diagonal = Eigen::VectorXd::Zero(n);
-  Eigen::VectorXd radius = Eigen::VectorXd::Zero(n);
-  for (Eigen::Index col = 0; col < n; ++col) {
-    for (Eigen::SparseMatrix<double>::InnerIterator it(
-           this->assembledConnectivityMatrix_, col);
-         it;
-         ++it) {
-      if (it.row() == col) {
-        diagonal[col] = it.value();
-      } else {
-        radius[col] += std::abs(it.value());
-      }
-    }
-  }
+  const Eigen::VectorXd diagonal =
+    this->assembledConnectivityMatrix_.diagonal();
+  const Eigen::VectorXd radius =
+    offDiagonalRowSums(this->assembledConnectivityMatrix_);
 
   // Guaranteed bounds. Lower: Gershgorin (0 for Laplacians). Upper: the smaller
   // of Gershgorin and the Anderson-Morley edge bound max_{uv} (r_u + r_v), with
@@ -2063,24 +2035,28 @@ NormalModeAnalyzer::computeEffectiveSpectrumHybrid(
   const auto isLower = [](const DeflatedMode& a, const DeflatedMode& b) {
     return a.eigenvalue < b.eigenvalue;
   };
-  std::
-    priority_queue<DeflatedMode, std::vector<DeflatedMode>, decltype(isLower)>
-      lowest(isLower);
+  std::vector<DeflatedMode> deflated;
   std::vector<Eigen::Index> localIdxBuffer(static_cast<size_t>(n), -1);
 
   for (size_t c = 0; c < nullSpace.components.size(); ++c) {
     const std::vector<size_t>& nodes = nullSpace.components[c];
     const size_t compSize = nodes.size();
     const bool isFloating = nullSpace.isFloating[c] != 0;
+    const bool isSmall = compSize <= kMaxDenseComponentSize;
+    isComponentActive[c] = isSmall ? 0 : 1;
+    if (!isSmall && config.numExactLowModes == 0) {
+      continue;
+    }
     const Eigen::SparseMatrix<double> subMat =
       this->extractComponentSubmatrix(nodes, localIdxBuffer);
 
     // the constant zero mode of a floating component is not a relaxation mode
-    const auto isConstantMode = [isFloating](const Eigen::VectorXd& v) {
-      return isFloating && (v.array() - v.mean()).matrix().norm() < 0.5;
-    };
+    const auto isConstantMode =
+      [isFloating](const Eigen::Ref<const Eigen::VectorXd>& v) {
+        return isFloating && (v.array() - v.mean()).matrix().norm() < 0.5;
+      };
 
-    if (compSize <= kMaxDenseComponentSize) {
+    if (isSmall) {
       const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(
         Eigen::MatrixXd(subMat), Eigen::ComputeEigenvectors);
       RUNTIME_EXP_IFN(es.info() == Eigen::Success,
@@ -2094,10 +2070,6 @@ NormalModeAnalyzer::computeEffectiveSpectrumHybrid(
       continue;
     }
 
-    isComponentActive[c] = 1;
-    if (config.numExactLowModes == 0) {
-      continue;
-    }
     // shift-invert: for the many modes needed here, much faster than LOBPCG
     Eigen::VectorXd evals;
     Eigen::MatrixXd evecs;
@@ -2106,7 +2078,7 @@ NormalModeAnalyzer::computeEffectiveSpectrumHybrid(
     if (!shiftInvert(subMat,
                      numRequested,
                      std::min(2 * numRequested + 1, compSize),
-                     -1e-5,
+                     kLowModeShift,
                      true,
                      evals,
                      evecs)) {
@@ -2116,21 +2088,18 @@ NormalModeAnalyzer::computeEffectiveSpectrumHybrid(
       if (isConstantMode(evecs.col(j))) {
         continue;
       }
-      if (lowest.size() < config.numExactLowModes) {
-        lowest.push({ evals[j], c, evecs.col(j) });
-      } else if (evals[j] < lowest.top().eigenvalue) {
-        lowest.pop();
-        lowest.push({ evals[j], c, evecs.col(j) });
+      if (deflated.size() >= config.numExactLowModes) {
+        if (evals[j] >= deflated.front().eigenvalue) {
+          continue;
+        }
+        std::ranges::pop_heap(deflated, isLower);
+        deflated.pop_back();
       }
+      deflated.push_back({ evals[j], c, evecs.col(j) });
+      std::ranges::push_heap(deflated, isLower);
     }
   }
 
-  std::vector<DeflatedMode> deflated;
-  deflated.reserve(lowest.size());
-  while (!lowest.empty()) {
-    deflated.push_back(lowest.top());
-    lowest.pop();
-  }
   for (const DeflatedMode& mode : deflated) {
     lambdaNodes.push_back(mode.eigenvalue);
     deltaN.push_back(1.0);
@@ -2178,12 +2147,7 @@ NormalModeAnalyzer::solveApprox(const SLQConfig& config) const
                        lambdaNodes,
                        deltaN);
 
-  Eigen::VectorXd evals = Eigen::Map<const Eigen::VectorXd>(
-    lambdaNodes.data(), static_cast<Eigen::Index>(lambdaNodes.size()));
-  Eigen::VectorXd weights = Eigen::Map<const Eigen::VectorXd>(
-    deltaN.data(), static_cast<Eigen::Index>(deltaN.size()));
-  return NormalModeSpectrum(
-    std::move(evals), std::move(weights), std::nullopt, false);
+  return makeApproximateSpectrum(lambdaNodes, deltaN);
 }
 
 NormalModeSpectrum
@@ -2199,12 +2163,7 @@ NormalModeAnalyzer::solveApprox(const HybridConfig& config) const
   std::vector<double> deltaN;
   this->computeEffectiveSpectrumHybrid(config, lambdaNodes, deltaN);
 
-  Eigen::VectorXd evals = Eigen::Map<const Eigen::VectorXd>(
-    lambdaNodes.data(), static_cast<Eigen::Index>(lambdaNodes.size()));
-  Eigen::VectorXd weights = Eigen::Map<const Eigen::VectorXd>(
-    deltaN.data(), static_cast<Eigen::Index>(deltaN.size()));
-  return NormalModeSpectrum(
-    std::move(evals), std::move(weights), std::nullopt, false);
+  return makeApproximateSpectrum(lambdaNodes, deltaN);
 }
 
 Eigen::ArrayXd
@@ -2302,14 +2261,11 @@ NormalModeAnalyzer::solveApprox(const KPMConfig& config) const
     }
   }
 
-  Eigen::VectorXd evals = Eigen::Map<const Eigen::VectorXd>(
-    lambdaNodes.data(), static_cast<Eigen::Index>(lambdaNodes.size()));
-  Eigen::VectorXd weights = Eigen::Map<const Eigen::VectorXd>(
-    deltaN.data(), static_cast<Eigen::Index>(deltaN.size()));
   RUNTIME_EXP_IFN(totalWeight > 0.0, "KPM yields an empty spectrum.");
-  weights *= numNonZeroModes / totalWeight;
-  return NormalModeSpectrum(
-    std::move(evals), std::move(weights), std::nullopt, false);
+  for (double& weight : deltaN) {
+    weight *= numNonZeroModes / totalWeight;
+  }
+  return makeApproximateSpectrum(lambdaNodes, deltaN);
 }
 
 } // namespace pylimer_tools::calc

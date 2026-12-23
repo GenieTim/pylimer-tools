@@ -19,7 +19,22 @@ namespace {
     }
     return indices;
   }
+
+  /** Sample an index with probability proportional to exp(logWeight) */
+  size_t sampleFromLogWeights(std::vector<double>& logWeights,
+                              std::mt19937& rng)
+  {
+    // relative to the largest one, since all of them might underflow
+    const double maxLogWeight = *std::ranges::max_element(logWeights);
+    for (double& weight : logWeights) {
+      weight = std::exp(weight - maxLogWeight);
+    }
+    std::discrete_distribution<size_t> distribution(logWeights.begin(),
+                                                    logWeights.end());
+    return distribution(rng);
+  }
 } // namespace
+
 void
 MCUniverseGenerator::setBeadDistance(const double newBeadDistance,
                                      const bool updateMeanSquared)
@@ -818,19 +833,7 @@ MCUniverseGenerator::linkStrandsCallback(
   // prepare sampling of partners
   const size_t nCrosslinks = this->simplifiedUniverse.xlinkTypes.size();
 
-  const size_t nrOfStrands = this->simplifiedUniverse.strandFrom.size();
-  std::vector<size_t> availableStrandEnds;
-  availableStrandEnds.reserve(2 * nrOfStrands);
-  for (size_t i = 0; i < nrOfStrands; ++i) {
-    // each strand is available with two ends, assuming they are unconnected
-    if (this->simplifiedUniverse.strandFrom[i] == UNCONNECTED) {
-      availableStrandEnds.push_back(i);
-    }
-    if (this->simplifiedUniverse.strandTo[i] == UNCONNECTED) {
-      availableStrandEnds.push_back(i);
-    }
-  }
-  availableStrandEnds.shrink_to_fit();
+  std::vector<size_t> availableStrandEnds = this->findFreeStrandEnds();
   std::ranges::shuffle(availableStrandEnds, this->rng);
 
   // Each cross-linker is listed once per free site. Sites used up by partner
@@ -850,10 +853,15 @@ MCUniverseGenerator::linkStrandsCallback(
   std::uniform_real_distribution<double> acceptanceDistribution(0., 1.);
 
   // one entry per step, to be able to undo them
+  enum class LinkedEnd
+  {
+    NONE,
+    FROM,
+    TO
+  };
   struct LinkStep
   {
-    bool linked;
-    bool linkedFrom;
+    LinkedEnd linkedEnd;
     size_t strandIdx;
     size_t xlinkIdx;
     size_t nrOfSitesDrawn;
@@ -877,10 +885,10 @@ MCUniverseGenerator::linkStrandsCallback(
                          "Cannot track backward: there is no step to undo.");
       const LinkStep step = history.back();
       history.pop_back();
-      if (step.linked) {
-        (step.linkedFrom ? this->simplifiedUniverse.strandFrom
-                         : this->simplifiedUniverse.strandTo)[step.strandIdx] =
-          UNCONNECTED;
+      if (step.linkedEnd != LinkedEnd::NONE) {
+        (step.linkedEnd == LinkedEnd::FROM
+           ? this->simplifiedUniverse.strandFrom
+           : this->simplifiedUniverse.strandTo)[step.strandIdx] = UNCONNECTED;
         this->changeFreeSites(step.xlinkIdx, 1);
         this->simplifiedUniverse.strandsOfXlink[step.xlinkIdx].pop_back();
       }
@@ -894,7 +902,7 @@ MCUniverseGenerator::linkStrandsCallback(
     }
 
     const size_t strandIdx = availableStrandEnds[sampleIdx];
-    LinkStep step = { false, false, strandIdx, 0, 0 };
+    LinkStep step = { LinkedEnd::NONE, strandIdx, 0, 0 };
     RUNTIME_EXP_IFN(
       this->simplifiedUniverse.strandTo[strandIdx] < 0,
       "Expected second strand end to be free, got " +
@@ -921,7 +929,7 @@ MCUniverseGenerator::linkStrandsCallback(
 
       // without any possible partner, this end stays free
       if (partnerCrosslinker >= 0) {
-        step.linked = true;
+        step.linkedEnd = LinkedEnd::TO;
         step.xlinkIdx = static_cast<size_t>(partnerCrosslinker);
         this->simplifiedUniverse.strandTo[strandIdx] = partnerCrosslinker;
       }
@@ -948,14 +956,13 @@ MCUniverseGenerator::linkStrandsCallback(
       // than there were sites
       RUNTIME_EXP_IFN(found, "No more crosslink sites available.");
 
-      step.linked = true;
-      step.linkedFrom = true;
+      step.linkedEnd = LinkedEnd::FROM;
       step.xlinkIdx = crosslinkIdx;
       this->simplifiedUniverse.strandFrom[strandIdx] =
         static_cast<long int>(crosslinkIdx);
     }
 
-    if (step.linked) {
+    if (step.linkedEnd != LinkedEnd::NONE) {
       this->changeFreeSites(step.xlinkIdx, -1);
       this->simplifiedUniverse.strandsOfXlink[step.xlinkIdx].push_back(
         static_cast<long int>(strandIdx));
@@ -989,15 +996,7 @@ MCUniverseGenerator::linkStrandsToConversion(
       std::to_string(currentCrosslinkerConversion) + " and 1, got " +
       std::to_string(targetCrossLinkerConversion) + ".");
 
-  long int potentialNewBonds = 0;
-  for (size_t i = 0; i < this->simplifiedUniverse.strandFrom.size(); ++i) {
-    if (this->simplifiedUniverse.strandFrom[i] == UNCONNECTED) {
-      potentialNewBonds += 1;
-    }
-    if (this->simplifiedUniverse.strandTo[i] == UNCONNECTED) {
-      potentialNewBonds += 1;
-    }
-  }
+  const size_t potentialNewBonds = this->findFreeStrandEnds().size();
   if (currentCrosslinkerConversion +
         static_cast<double>(potentialNewBonds) * conversionPerBond <
       targetCrossLinkerConversion) {
@@ -1510,20 +1509,24 @@ MCUniverseGenerator::getCurrentCrosslinkerConversion() const
                static_cast<double>(this->originalNrOfAvailableCrosslinkSites));
 }
 
+size_t
+MCUniverseGenerator::countStrandEnds(const long int state) const
+{
+  return static_cast<size_t>(
+    std::ranges::count(this->simplifiedUniverse.strandFrom, state) +
+    std::ranges::count(this->simplifiedUniverse.strandTo, state));
+}
+
 double
 MCUniverseGenerator::getCurrentStrandsConversion() const
 {
-  const auto countEnds = [this](const long int value) {
-    return std::ranges::count(this->simplifiedUniverse.strandFrom, value) +
-           std::ranges::count(this->simplifiedUniverse.strandTo, value);
-  };
-  const long int nConnectableEnds =
-    2 * static_cast<long int>(this->simplifiedUniverse.strandFrom.size()) -
-    countEnds(EMPTY_BACKGROUND);
+  const size_t nConnectableEnds =
+    2 * this->simplifiedUniverse.strandFrom.size() -
+    this->countStrandEnds(EMPTY_BACKGROUND);
   if (nConnectableEnds == 0) {
     return 0.;
   }
-  return 1. - (static_cast<double>(countEnds(UNCONNECTED)) /
+  return 1. - (static_cast<double>(this->countStrandEnds(UNCONNECTED)) /
                static_cast<double>(nConnectableEnds));
 }
 
@@ -2263,9 +2266,11 @@ MCUniverseGenerator::computeStrandPairLogWeight(const size_t strandIdx1,
   const size_t from = static_cast<size_t>(anchor1);
   const size_t to = static_cast<size_t>(anchor2);
   const double distSq = this->getVectorBetween(from, to).squaredNorm();
+  if (maxDistance >= 0. && distSq >= maxDistance * maxDistance) {
+    return -std::numeric_limits<double>::infinity();
+  }
   const double loopFactor = this->computeLoopFactor(from, to);
-  if ((maxDistance >= 0. && distSq >= maxDistance * maxDistance) ||
-      loopFactor <= 0.) {
+  if (loopFactor <= 0.) {
     return -std::numeric_limits<double>::infinity();
   }
   // the logarithm, since the exponential underflows for distant pairs
@@ -2345,12 +2350,8 @@ MCUniverseGenerator::linkStrandToStrand(
     return -1;
   }
 
-  const double maxLogWeight = *std::ranges::max_element(weights);
-  for (double& weight : weights) {
-    weight = std::exp(weight - maxLogWeight);
-  }
-  std::discrete_distribution<size_t> pairDist(weights.begin(), weights.end());
-  const size_t selectedOtherStrand = validCandidates[pairDist(this->rng)];
+  const size_t selectedOtherStrand =
+    validCandidates[sampleFromLogWeights(weights, this->rng)];
 
   const size_t keptIdx = std::min(strandIdx, selectedOtherStrand);
   const size_t droppedIdx = std::max(strandIdx, selectedOtherStrand);
@@ -2383,9 +2384,7 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
   std::ranges::shuffle(tokenStrand, this->rng);
   const size_t nTokens = tokenStrand.size();
   const size_t nConnectableEnds =
-    2 * nStrands -
-    static_cast<size_t>(std::ranges::count(cu.strandFrom, EMPTY_BACKGROUND) +
-                        std::ranges::count(cu.strandTo, EMPTY_BACKGROUND));
+    2 * nStrands - this->countStrandEnds(EMPTY_BACKGROUND);
 
   std::vector<std::vector<size_t>> tokensOfStrand(nStrands);
   // the free ends, by whether their strand is connected to a crosslink
@@ -2394,7 +2393,7 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
   std::vector<std::vector<size_t>> anchoredAtXlink(nCrosslinks);
   std::vector<size_t> poolPosition(nTokens, 0);
   std::vector<bool> isUsed(nTokens, false);
-  int maxBeads = 0;
+  int maxBeads = 0; // of the anchored strands
 
   const auto insertToken = [&](const size_t token) {
     const size_t strand = tokenStrand[token];
@@ -2404,8 +2403,8 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
     pool.push_back(token);
     if (anchor >= 0) {
       anchoredAtXlink[static_cast<size_t>(anchor)].push_back(token);
+      maxBeads = std::max(maxBeads, cu.beadsInStrand[strand]);
     }
-    maxBeads = std::max(maxBeads, cu.beadsInStrand[strand]);
   };
   // must be called before the connections of the token's strand change
   const auto eraseToken = [&](const size_t token) {
@@ -2470,14 +2469,12 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
       } else {
         candidates.clear();
         weights.clear();
-        double maxLogWeight = -std::numeric_limits<double>::infinity();
         const auto consider = [&](const size_t candidate) {
           const double logWeight = this->computeStrandPairLogWeight(
             strand, tokenStrand[candidate], cInfinity);
           if (std::isfinite(logWeight)) {
             candidates.push_back(candidate);
             weights.push_back(logWeight);
-            maxLogWeight = std::max(maxLogWeight, logWeight);
           }
         };
         const double cutoff = this->maxDistanceProvider->getMaxDistance(
@@ -2500,18 +2497,10 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
         }
         // the unconnected strands, each with weight 1, as one entry
         if (!unanchored.empty()) {
-          const double logWeight =
-            std::log(static_cast<double>(unanchored.size()));
-          weights.push_back(logWeight);
-          maxLogWeight = std::max(maxLogWeight, logWeight);
+          weights.push_back(std::log(static_cast<double>(unanchored.size())));
         }
         if (!weights.empty()) {
-          for (double& weight : weights) {
-            weight = std::exp(weight - maxLogWeight);
-          }
-          std::discrete_distribution<size_t> pairDist(weights.begin(),
-                                                      weights.end());
-          const size_t chosen = pairDist(this->rng);
+          const size_t chosen = sampleFromLogWeights(weights, this->rng);
           partner = chosen < candidates.size()
                       ? candidates[chosen]
                       : unanchored[std::uniform_int_distribution<size_t>(

@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Breaking Changes
+- Structural statistics:
+  - `compute_dxs`, `compute_dys`, `compute_dzs` take `(atom_ids_from, atom_ids_to)`, and bulk results are NumPy arrays instead of lists.
+  - `compute_radius_of_gyration*` are renamed to `compute_squared_radius_of_gyration*`, which is what they always returned.
+  - The end-to-end functions share the defaults `crosslinker_type=2, derive_image_flags=True`. Pass `derive_image_flags=False` for coarse-grained universes with bonds longer than half the box.
+  - Strands of zero length count in the end-to-end statistics; `nr_of_excluded_zero_length` is now `nr_of_zero_length`.
+- `Correlator`: `evaluate(subtract_squared_mean)` returns `(times, correlation)`; `npcorr`, `raw_t`, `raw_f`, `level` and `norm` are removed; `p` must be divisible by `m`.
+- `MCUniverseGenerator`: the same seed gives a different network than before. `white_noise` is replaced by the `PositionDistribution` enum, and `get_current_nr_of_atoms`/`get_current_nr_of_bonds` are removed. Linking strands to strands respects the maximum distance strictly, and warns if the target conversion is out of reach.
+- `NormalModeAnalyzer`: the constructor takes `(spring_from, spring_to, weights, num_nodes)`; `num_soluble_clusters` is renamed to `num_connected_components`; `ComputeBackend.CUDA` is removed. Backends, solvers and mode counts that cannot be honoured raise an error instead of silently falling back.
 - A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
 - `DPDSimulator` (results change for the same seed):
   - With `with_MC=True`, the MC sequences run when the *global* step is a multiple of `config_num_steps_dpd`, instead of at the start of every `run_simulation` call. Chunked runs now keep the configured DPD:MC ratio.
@@ -10,6 +18,9 @@
   - Slip-springs no longer shift onto beads of the crosslinker type.
 
 ### New Features
+- `compute_bond_displacements()`, `compute_dihedral_angles()`, `get_dihedral_angles()`, `compute_end_to_end_vectors()` and `get_cluster_masses()`.
+- `MCUniverseGenerator` can be constructed from a `Box`, and `config_max_distance_provider()` is available from Python; `pylimer-generate-network` accepts `--seed` and `--relax-crosslinks`.
+- `NormalModeAnalyzer.from_universe(universe, entanglements=[(atom_id, atom_id), ...])`, and a `seed` for the KPM, SLQ and hybrid configurations.
 - `DPDSimulator` options needed to follow the procedures of the reference papers (see the new docs page "Reproducing Published DPD Procedures" and two new gallery examples):
   - `config_bond_rest_length()` for covalent bonds $U = \frac{k}{2}(|r| - r_0)^2$ (Nikunen et al., 2007), on CPU and Metal.
   - `config_pair_a()`, `get_pair_a()`, `clear_pair_a()` for per-type repulsions $a_{ij}$, e.g. for Flory–Huggins mixtures (Groot & Warren, 1997), on CPU and Metal.
@@ -19,10 +30,15 @@
 - `Universe.displace_atoms()` displaces all atoms at once; `Universe.compute_end_to_end_vectors_by_key()` returns the strand end-to-end vectors by molecule key (used by `compute_end_to_end_vectors` and `pylimer-displace-randomly`).
 
 ### Bug Fixes
+- `compute_bond_vectors` ignored the periodic boundary conditions.
+- `MCUniverseGenerator`: strand-to-strand linking could use negative weights, star arms were weighted by the functionality, and backtracking could undo the wrong step. Generated universes now contain wrapped coordinates with image flags.
+- `NormalModeAnalyzer`: every Metal solve leaked its buffers, and the Metal shaders failed to compile on some systems, silently running on the CPU instead. KPM could use a too small spectral bound and smeared the zero modes into slow modes. Shortcuts for ideal topologies were also applied to pinned matrices.
 - Block-average output (`config_average_output`) divided each window by the full `output_every / use_every` samples, so a window with fewer samples (e.g. the first one after configuring the averages in the middle of a run) was too small (e.g. $k_B T \approx 0.7$ instead of 1). Averages are now taken over the samples actually collected. Restart files written before this version restart their current averaging window.
 - `DPDSimulator` with free single beads (e.g. solvent): slip-springs could attach to them, after which the next shift move raised "Only crosslinkers are allowed to be single beads". Free beads are now never slip-spring partners nor relocation targets.
 
 ### Performance
+- Normal mode analysis with `HybridConfig` solves small components densely without full-length vectors: 600 chains of 50 beads take 0.15 s and 19 MB instead of about 4 s and more than 8 GB.
+- Strand-to-strand linking with a maximum distance scales nearly linearly with the number of strands (5e4 strands: 1.0 s instead of 15.6 s). Bond lengths, bonds, dihedral detection and soluble fractions are 3 to 14 times faster for 1e6 atoms.
 - OpenMP parallelization of bounded cycle search, loop entanglement detection, Monte Carlo network generation, bond-length and end-to-end statistics, end-to-end vectors, MSD and distance autocorrelation, bond and angle computations, `Box` batch operations and several `MEHPNetwork` loops. Results do not depend on the number of threads.
 - Faster `Correlator` (vectorizable, row-major), and resistance-distance factorization via Accelerate's sparse LDL^T on macOS (`SparseLDLTSolver`; Eigen's BLAS is routed to Accelerate there as well).
 

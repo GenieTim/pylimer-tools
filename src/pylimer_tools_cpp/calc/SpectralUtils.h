@@ -2,6 +2,8 @@
 #define SPECTRAL_UTILS_H
 
 #include <Eigen/Dense>
+#include <Eigen/Sparse>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <vector>
@@ -12,6 +14,22 @@ namespace pylimer_tools::calc {
  * @brief A row sum below this fraction of the absolute row sum counts as zero.
  */
 inline constexpr double ZERO_ROW_SUM_TOLERANCE = 1e-11;
+
+/**
+ * @brief The sum of a row (or column) of a symmetric matrix, exactly 0 if it
+ * vanishes up to roundoff.
+ */
+inline double
+rowSumOrZero(const Eigen::SparseMatrix<double>& mat, const Eigen::Index row)
+{
+  double sum = 0.0;
+  double absSum = 0.0;
+  for (Eigen::SparseMatrix<double>::InnerIterator it(mat, row); it; ++it) {
+    sum += it.value();
+    absSum += std::abs(it.value());
+  }
+  return std::abs(sum) <= ZERO_ROW_SUM_TOLERANCE * absSum ? 0.0 : sum;
+}
 
 /**
  * @brief Writes the (deterministic) random start vector `index` of a stochastic

@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'STOP', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TRACK_BACKWARD', 'TRACK_FORWARD', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -359,7 +359,16 @@ class BondLengthStats:
         Summary statistics for realized bond lengths.
       
     """
+    __hash__: typing.ClassVar[None] = None
+    def __eq__(self, arg0: BondLengthStats) -> bool:
+        ...
+    def __getstate__(self) -> tuple[int, float, float, float, float]:
+        ...
     def __init__(self) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def max_bond_length(self) -> float:
@@ -711,6 +720,13 @@ class ComputeBackend(enum.Enum):
     
         Hardware compute backend for approximate spectral methods.
     
+        ``AUTO`` runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
+        :math:`N \\ge 3000` nodes, if available. ``METAL`` raises a ``ValueError``
+        if Metal is not available. The Metal kernels work in ``float32``: SLQ does
+        not resolve eigenvalues below about :math:`10^{-6}` times the largest
+        diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
+        use ``CPU`` for those.
+    
         For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
         in ``float32`` precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
         well below stochastic trace estimation variance), yielding a ~2x–6x speedup
@@ -722,7 +738,6 @@ class ComputeBackend(enum.Enum):
     """
     AUTO: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.AUTO: 0>
     CPU: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.CPU: 1>
-    CUDA: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.CUDA: 3>
     METAL: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.METAL: 2>
 class ComputedDoubleValues(enum.IntEnum):
     """
@@ -790,28 +805,32 @@ class Correlator:
         
                  :param num_correlators: Number of hierarchical correlator levels (default: 32)
                  :param p: Number of lag points per correlator level (default: 16)
-                 :param m: Averaging factor between consecutive levels; recommended ``p % m == 0`` (default: 2)
+                 :param m: Averaging factor between consecutive levels; ``p`` must be a
+                           multiple of ``m`` if ``num_correlators > 1`` (default: 2)
         """
     def __setstate__(self, arg0: tuple) -> None:
         ...
-    def add(self, value: typing.SupportsFloat | typing.SupportsIndex, level: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
+    def add(self, value: typing.SupportsFloat | typing.SupportsIndex) -> None:
         """
-                 Add a scalar observation to correlator level ``level``.
+                 Add a scalar observation.
         
                  :param value: Finite scalar observation
-                 :param level: Correlator level index (default: 0)
         """
     def add_batch(self, values: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> None:
         """
-                 Add a 1D array of scalar observations at level 0.
+                 Add a 1D array of scalar observations.
         
                  :param values: 1D array of finite scalar observations
         """
-    def evaluate(self, norm: bool = False) -> None:
+    def evaluate(self, subtract_squared_mean: bool = False) -> tuple[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]]:
         """
-                 Evaluate the autocorrelation function at all populated lag times.
+                 Evaluate the correlation function from all data added so far.
         
-                 :param norm: If True, subtract the squared sample mean :math:`\\langle A \\rangle^2` (default: False)
+                 :param subtract_squared_mean: If True, subtract the squared sample mean
+                     :math:`\\langle A \\rangle^2` from every value. This does not
+                     normalize the result by its value at lag zero.
+                 :return: Tuple ``(times, correlation)`` of arrays covering all
+                     populated lag times
         """
     def reset(self) -> None:
         """
@@ -826,14 +845,9 @@ class Correlator:
                  :param m: Averaging factor between consecutive levels (default: 2)
         """
     @property
-    def accval(self) -> float:
-        """
-        Accumulated sum of level-0 samples.
-        """
-    @property
     def correlation(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-        Evaluated correlation values (call evaluate() first).
+        Correlation :math:`\\langle A(t) A(t+\\tau) \\rangle` at the lags in :attr:`times`.
         """
     @property
     def m(self) -> int:
@@ -843,12 +857,7 @@ class Correlator:
     @property
     def mean(self) -> float:
         """
-        Running sample mean at level 0.
-        """
-    @property
-    def npcorr(self) -> int:
-        """
-        Number of populated correlation points after evaluate().
+        Running sample mean.
         """
     @property
     def num_correlators(self) -> int:
@@ -858,7 +867,7 @@ class Correlator:
     @property
     def num_samples(self) -> int:
         """
-        Total number of samples added at level 0.
+        Total number of samples added.
         """
     @property
     def p(self) -> int:
@@ -866,19 +875,9 @@ class Correlator:
         Number of lag points per correlator level.
         """
     @property
-    def raw_f(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        """
-        Full pre-allocated correlation buffer.
-        """
-    @property
-    def raw_t(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
-        """
-        Full pre-allocated lag time buffer.
-        """
-    @property
     def times(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-        Evaluated lag times (call evaluate() first).
+        Lag times (in samples) populated so far.
         """
 class CrosslinkerUniverse:
     """
@@ -909,6 +908,15 @@ class CrosslinkerUniverse:
     def compute_end_to_end_stats(self, box: Box, category: StrandCategory = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> EndToEndStats:
         """
               Stream over strands matching `category` to compute realized end-to-end distance statistics.
+              Zero-length strands are included in the count and in the means.
+        
+              .. warning::
+                 A CrosslinkerUniverse stores no periodic winding: the distance between
+                 two crosslinkers is the minimum image of their positions. Strands
+                 longer than half the box are folded back, and primary loops have zero
+                 length, even if they wound around the box in the Universe this was
+                 created from. Use
+                 :meth:`~pylimer_tools_cpp.Universe.compute_end_to_end_stats` there.
         
               :param box: Simulation box.
               :param category: StrandCategory filter (default: NETWORK_STRAND).
@@ -2057,7 +2065,16 @@ class EndToEndStats:
         Summary statistics for realized end-to-end distances.
       
     """
+    __hash__: typing.ClassVar[None] = None
+    def __eq__(self, arg0: EndToEndStats) -> bool:
+        ...
+    def __getstate__(self) -> tuple[int, int, float, float]:
+        ...
     def __init__(self) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def mean_end_to_end_distance(self) -> float:
@@ -2066,11 +2083,13 @@ class EndToEndStats:
     def mean_squared_end_to_end_distance(self) -> float:
         ...
     @property
-    def nr_of_excluded_zero_length(self) -> int:
-        ...
-    @property
     def nr_of_strands(self) -> int:
         ...
+    @property
+    def nr_of_zero_length(self) -> int:
+        """
+        Number of strands of zero length; these are included in nr_of_strands and in the means.
+        """
 class EntanglementFilteringMode(enum.IntEnum):
     """
     Enum representing the filtering mode for entanglement sampling.
@@ -2132,10 +2151,17 @@ class HybridConfig:
     """
     Configuration for Hybrid exact low-modes + deflated SLQ.
     """
+    __hash__: typing.ClassVar[None] = None
     backend: ComputeBackend
-    def __init__(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 200, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, num_exact_low_modes: typing.SupportsInt | typing.SupportsIndex = 100, backend: ComputeBackend = ...) -> None:
+    def __eq__(self, arg0: HybridConfig) -> bool:
+        ...
+    def __getstate__(self) -> tuple[int, int, int, ComputeBackend, int]:
+        ...
+    def __init__(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 200, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, num_exact_low_modes: typing.SupportsInt | typing.SupportsIndex = 100, backend: ComputeBackend = ..., seed: typing.SupportsInt | typing.SupportsIndex = 42) -> None:
         ...
     def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def num_exact_low_modes(self) -> int:
@@ -2155,6 +2181,12 @@ class HybridConfig:
     @num_steps.setter
     def num_steps(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
+    @property
+    def seed(self) -> int:
+        ...
+    @seed.setter
+    def seed(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
+        ...
 class KPMConfig:
     """
     
@@ -2170,10 +2202,17 @@ class KPMConfig:
         Use ``ComputeBackend.METAL`` to force Metal for any network size.
         
     """
+    __hash__: typing.ClassVar[None] = None
     backend: ComputeBackend
-    def __init__(self, num_moments: typing.SupportsInt | typing.SupportsIndex = 1024, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, num_quadrature_points: typing.SupportsInt | typing.SupportsIndex = 2048, batch_size: typing.SupportsInt | typing.SupportsIndex = 4, backend: ComputeBackend = ...) -> None:
+    def __eq__(self, arg0: KPMConfig) -> bool:
+        ...
+    def __getstate__(self) -> tuple[int, int, int, int, ComputeBackend, int]:
+        ...
+    def __init__(self, num_moments: typing.SupportsInt | typing.SupportsIndex = 1024, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, num_quadrature_points: typing.SupportsInt | typing.SupportsIndex = 2048, batch_size: typing.SupportsInt | typing.SupportsIndex = 4, backend: ComputeBackend = ..., seed: typing.SupportsInt | typing.SupportsIndex = 42) -> None:
         ...
     def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def batch_size(self) -> int:
@@ -2198,6 +2237,12 @@ class KPMConfig:
         ...
     @num_random_vectors.setter
     def num_random_vectors(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
+        ...
+    @property
+    def seed(self) -> int:
+        ...
+    @seed.setter
+    def seed(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
 class LazyUniverseSequenceIterator:
     """
@@ -2355,6 +2400,7 @@ class MCUniverseGenerator:
         ...
     def __getstate__(self) -> tuple[str]:
         ...
+    @typing.overload
     def __init__(self, lx: typing.SupportsFloat | typing.SupportsIndex = 10.0, ly: typing.SupportsFloat | typing.SupportsIndex = 10.0, lz: typing.SupportsFloat | typing.SupportsIndex = 10.0) -> None:
         """
                  Initialize a new MCUniverseGenerator with specified box dimensions.
@@ -2363,16 +2409,23 @@ class MCUniverseGenerator:
                  :param ly: Box length in y-direction (default: 10.0).
                  :param lz: Box length in z-direction (default: 10.0).
         """
+    @typing.overload
+    def __init__(self, box: Box) -> None:
+        """
+                 Initialize a new MCUniverseGenerator with a given (possibly triclinic) box.
+        
+                 :param box: The simulation box.
+        """
     def __setstate__(self, arg0: tuple) -> None:
         ...
-    def add_crosslinkers(self, nr_of_crosslinkers: typing.SupportsInt | typing.SupportsIndex, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, white_noise: bool = True) -> None:
+    def add_crosslinkers(self, nr_of_crosslinkers: typing.SupportsInt | typing.SupportsIndex, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, position_distribution: PositionDistribution = ...) -> None:
         """
                     Add crosslinkers at random positions.
         
                     :param nr_of_crosslinkers: Number of crosslinkers to add.
                     :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
                     :param crosslinker_type: Atom type of the crosslinkers (default: 2).
-                    :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).
+                    :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).
         """
     def add_crosslinkers_at(self, coordinates: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
@@ -2382,7 +2435,7 @@ class MCUniverseGenerator:
                   :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
                   :param crosslinker_type: Atom type of the crosslinkers (default: 2).
         """
-    def add_end_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, white_noise: bool = True) -> None:
+    def add_end_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, position_distribution: PositionDistribution = ...) -> None:
         """
                     Add strands with crosslinkers at the ends.
         
@@ -2391,9 +2444,9 @@ class MCUniverseGenerator:
                     :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
                     :param crosslinker_type: Atom type of the crosslinkers (default: 2).
                     :param strand_atom_type: Atom type of the beads that are not at the ends (default: 1).
-                    :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).
+                    :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).
         """
-    def add_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], crosslink_selector: collections.abc.Callable[[int, int, int], tuple[bool, typing.SupportsInt | typing.SupportsIndex]], default_crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, white_noise: bool = True) -> None:
+    def add_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], crosslink_selector: collections.abc.Callable[[int, int, int], tuple[bool, typing.SupportsInt | typing.SupportsIndex]], default_crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, position_distribution: PositionDistribution = ...) -> None:
         """
                   Add strands with custom crosslink placement using a selector function.
         
@@ -2430,7 +2483,7 @@ class MCUniverseGenerator:
                   :param default_crosslinker_functionality: Default functionality for crosslinks (used for positioning).
                   :param crosslinker_type: Atom type of the crosslinkers (default: 2).
                   :param strand_atom_type: Atom type of the beads that stay (default: 1).
-                  :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+                  :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
         """
     def add_monofunctional_strands(self, nr_of_monofunctional_strands: typing.SupportsInt | typing.SupportsIndex, monofunctional_strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], monofunctional_strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 4) -> None:
         """
@@ -2440,7 +2493,7 @@ class MCUniverseGenerator:
                  :param monofunctional_strand_length: Vector specifying the length of each strand in beads.
                  :param monofunctional_strand_atom_type: Atom type for the strand beads (default: 4).
         """
-    def add_randomly_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], functionalization_probability: typing.SupportsFloat | typing.SupportsIndex, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, white_noise: bool = True) -> None:
+    def add_randomly_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], functionalization_probability: typing.SupportsFloat | typing.SupportsIndex, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, position_distribution: PositionDistribution = ...) -> None:
         """
                   Add strands with randomly distributed crosslinkers in between.
         
@@ -2450,9 +2503,9 @@ class MCUniverseGenerator:
                   :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
                   :param crosslinker_type: Atom type of the crosslinkers (default: 2).
                   :param strand_atom_type: Atom type of the beads that stay (default: 1).
-                  :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+                  :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
         """
-    def add_regularly_spaced_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], spacing_between_crosslinks: typing.SupportsInt | typing.SupportsIndex, offset_to_first_crosslink: typing.SupportsInt | typing.SupportsIndex = 0, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, white_noise: bool = True) -> None:
+    def add_regularly_spaced_functionalized_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_length: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], spacing_between_crosslinks: typing.SupportsInt | typing.SupportsIndex, offset_to_first_crosslink: typing.SupportsInt | typing.SupportsIndex = 0, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, position_distribution: PositionDistribution = ...) -> None:
         """
                   Add strands with regularly spaced crosslinkers in between.
         
@@ -2463,18 +2516,17 @@ class MCUniverseGenerator:
                   :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
                   :param crosslinker_type: Atom type of the crosslinkers (default: 2).
                   :param strand_atom_type: Atom type of the beads that stay (default: 1).
-                  :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+                  :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
         """
-    def add_solvent_chains(self, nr_of_solvent_chains: typing.SupportsInt | typing.SupportsIndex, solvent_chain_length: typing.SupportsInt | typing.SupportsIndex, solvent_atom_type: typing.SupportsInt | typing.SupportsIndex = 3, white_noise: bool = True) -> None:
+    def add_solvent_chains(self, nr_of_solvent_chains: typing.SupportsInt | typing.SupportsIndex, solvent_chain_length: typing.SupportsInt | typing.SupportsIndex, solvent_atom_type: typing.SupportsInt | typing.SupportsIndex = 3) -> None:
         """
                     Randomly distribute additional, free chains.
         
                     :param nr_of_solvent_chains: Number of solvent chains to add.
                     :param solvent_chain_length: Length of each solvent chain in beads.
                     :param solvent_atom_type: Atom type for solvent chain beads (default: 3).
-                    :param white_noise: Whether to use white noise (true) or blue noise (false) for positioning (default: true).
         """
-    def add_star_crosslinkers(self, nr_of_stars: typing.SupportsInt | typing.SupportsIndex, functionality: typing.SupportsInt | typing.SupportsIndex, beads_per_strand: typing.SupportsInt | typing.SupportsIndex, crosslinker_atom_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, white_noise: bool = True) -> None:
+    def add_star_crosslinkers(self, nr_of_stars: typing.SupportsInt | typing.SupportsIndex, functionality: typing.SupportsInt | typing.SupportsIndex, beads_per_strand: typing.SupportsInt | typing.SupportsIndex, crosslinker_atom_type: typing.SupportsInt | typing.SupportsIndex = 2, strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1, position_distribution: PositionDistribution = ...) -> None:
         """
                  Add star-like crosslinkers with pre-connected strands (useful e.g. for tetra-PEG networks).
                  Each star crosslinker will have the specified functionality with strands already attached.
@@ -2490,7 +2542,7 @@ class MCUniverseGenerator:
                  :param beads_per_strand: Number of beads in each strand
                  :param crosslinker_atom_type: Atom type for the crosslinker
                  :param strand_atom_type: Atom type for the strand beads
-                 :param white_noise: Whether to use white noise positioning
+                 :param position_distribution: How to place the star centres (default: PositionDistribution.WHITE_NOISE).
         """
     def add_strands(self, nr_of_strands: typing.SupportsInt | typing.SupportsIndex, strand_lengths: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], strand_atom_type: typing.SupportsInt | typing.SupportsIndex = 1) -> None:
         """
@@ -2523,6 +2575,17 @@ class MCUniverseGenerator:
         
                     :param category: StrandCategory filter (default: ALL).
                     :return: List of bond counts per matching strand.
+        """
+    def config_max_distance_provider(self, provider: MaxDistanceProvider) -> None:
+        """
+                 Set the provider of the maximum distance within which partners are searched.
+                 The generator keeps a copy.
+        
+                 For larger systems, set this to something other than the
+                 :class:`~pylimer_tools_cpp.NoMaxDistanceProvider` (the default) to avoid
+                 quadratic scaling of the linking.
+        
+                 :param provider: A :class:`~pylimer_tools_cpp.MaxDistanceProvider`.
         """
     def config_nr_of_mc_steps(self, n_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
         """
@@ -2587,25 +2650,15 @@ class MCUniverseGenerator:
     def get_current_crosslinker_conversion(self) -> float:
         """
                  Get the current conversion of crosslinkers, i.e., the fraction of crosslinkers
-                 that have been linked to strands.
+                 that have been linked to strands. 0 if there is no crosslink site.
         
                  :return: Crosslinker conversion as a fraction between 0 and 1.
         """
-    def get_current_nr_of_atoms(self) -> int:
-        """
-                 Get the current number of atoms that the universe would/will have.
-        
-                 :return: Number of atoms in the generated universe.
-        """
-    def get_current_nr_of_bonds(self) -> int:
-        """
-                 Get the current number of bonds that the universe would/will have.
-        
-                 :return: Number of bonds in the generated universe.
-        """
     def get_current_strand_conversion(self) -> float:
         """
-                 Get the current conversion of strands, i.e., the fraction of strand ends that have been consumed.
+                 Get the current conversion of strands, i.e., the fraction of the connectable strand ends
+                 that have been consumed. Ends which are never connected are not counted.
+                 0 if there is no connectable end.
         
                  :return: Strand conversion as a fraction between 0 and 1.
         """
@@ -2683,6 +2736,9 @@ class MCUniverseGenerator:
         
                     Use this method to actually (MC) place beads between the crosslinks and retrieve the generated structure.
         
+                    The atom coordinates are wrapped into the box, with image flags such that the unwrapped
+                    coordinates are the generated ones.
+        
                     :return: The generated Universe object containing all atoms, bonds, and their coordinates.
         """
     def link_strand(self, strand_idx: typing.SupportsInt | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
@@ -2711,12 +2767,16 @@ class MCUniverseGenerator:
         """
                  Link two free strand ends together directly.
                  This method finds free strand ends and combines them into a single strand based on
-                 end-to-end distance probability distributions.
+                 end-to-end distance probability distributions:
+                 the weight of two ends is the Gaussian weight of the distance between the crosslinks
+                 at the other ends of the two strands, for a chain of the combined length,
+                 times the primary and secondary loop probabilities.
+                 Pairs further apart than the maximum distance are not considered.
         
                  .. caution::
         
                        - The strand indices will change after this method is called.
-                       - The probability of linking to the end of a free strand is the same as 
+                       - The probability of linking to the end of a strand without crosslink is the same as 
                          linking to an end with a distance 0.
         
                  :param c_infinity: Statistical parameter for end-to-end distance calculation
@@ -2726,11 +2786,14 @@ class MCUniverseGenerator:
         """
                     Link strands to crosslinkers using a custom callback function to control when to stop.
         
-                    The callback function receives the current MCUniverseGenerator state and the current step number,
-                    and should return a BackTrackStatus value:
+                    The callback function is called before every step with the current MCUniverseGenerator
+                    and the number of remaining steps, and should return a BackTrackStatus value:
+        
                     - STOP: Stop the linking process
-                    - TRACK_FORWARD: Continue linking, make more bonds
-                    - TRACK_BACKWARD: Track backward in the linking process, i.e., remove bonds again
+                    - TRACK_FORWARD: Continue linking, i.e., connect the next free strand end.
+                      The end stays free if no partner is available.
+                    - TRACK_BACKWARD: Undo the latest step of this call (including one that found no partner).
+                      Raises a ValueError if there is no step to undo.
         
                     :param linking_controller: Callback function that controls the linking process. 
                                               Function signature: (MCUniverseGenerator, int) -> BackTrackStatus
@@ -2755,9 +2818,12 @@ class MCUniverseGenerator:
     def link_strands_to_strands_to_conversion(self, target_strand_conversion: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
         """
                  Link free strand ends to each other until target conversion is reached.
-                 This method repeatedly calls :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand` 
-                 in a slightly more efficient manner than you could from Python,
-                 until the specified conversion of free strand ends is achieved.
+                 Partners are chosen like in :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand`.
+                 With a maximum distance configured, the run time scales about linearly with the number
+                 of strands, without, quadratically.
+        
+                 The conversion is the fraction of connectable strand ends that are not free,
+                 i.e., ends which are never connected (of solvent or dangling chains) are not counted.
         
                  .. warning::
         
@@ -2769,13 +2835,23 @@ class MCUniverseGenerator:
         
                     Beware of the notes on :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand`.
         
-                 :param target_strand_conversion: Target conversion of free strand ends (0.0 to 1.0)
+                 :param target_strand_conversion: Target conversion of the strand ends (0.0 to 1.0)
                  :param c_infinity: Statistical parameter for end-to-end distance calculation
         """
-    def relax_crosslinks(self) -> None:
+    def relax_crosslinks(self, assume_box_large_enough: bool = False) -> None:
         """
                  Run force relaxation with the crosslinkers and their strands,
                  to have the crosslinks in their statistically most probable position.
+        
+                 Only the crosslink positions are stored, not the periodic image each strand is relaxed in:
+                 :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_universe` and
+                 :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network` connect the crosslinks by the
+                 minimum image. Strands whose relaxed end-to-end vector does not fit into half the box are
+                 therefore realised differently from how they were relaxed.
+        
+                 :param assume_box_large_enough: Use the minimum image during the relaxation too, which is
+                     consistent with the realisation afterwards, but lets strands spanning the box collapse
+                     (default: False).
         """
     def remove_soluble_fraction(self, rescale_box: bool = True) -> None:
         """
@@ -2830,7 +2906,7 @@ class MCUniverseGenerator:
         
                   Useful only for performance improvements in large systems.
         """
-    def use_zscore_max_distance(self, std_multiplier: typing.SupportsFloat | typing.SupportsIndex, in_sqrt_multiplier: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
+    def use_zscore_max_distance(self, std_multiplier: typing.SupportsFloat | typing.SupportsIndex, in_sqrt_multiplier: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None:
         """
                  Converts the :math:`N` to a maximum distance within which to sample.
                  The distance will be calculated as :math:`\\text{std_multiplier} \\times \\sqrt{N \\times \\text{in_sqrt_multiplier}}`.
@@ -2838,7 +2914,8 @@ class MCUniverseGenerator:
         
                  :param std_multiplier: The Z-Score, the multiplier of the standard deviation of the end-to-end distribution.
                        E.g., 3. for 99.9994% of all conformations.
-                 :param in_sqrt_multiplier: The multiplier with the :math:`N` in the square root. Probably :math:`<b^2>`.
+                 :param in_sqrt_multiplier: The multiplier with the :math:`N` in the square root.
+                       Defaults to the mean squared bead distance :math:`<b^2>` of this generator at the time of this call.
         """
     def validate(self) -> None:
         """
@@ -3890,6 +3967,7 @@ class MaxDistanceProvider:
     """
     
          A generic implementation of a class, that shall provide a maximum distance for the MC sampling.
+         Pass an instance to :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider`.
          
     """
     def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex) -> float:
@@ -3937,11 +4015,11 @@ class Molecule:
         """
                Get the number of atoms in this molecule.
         """
-    def compute_bond_lengths(self) -> list[float]:
+    def compute_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                  Compute the length of each bond in the molecule, respecting periodic boundaries.
-                 
-                 :return: A vector of bond lengths
+        
+                 :return: Array of bond lengths
         """
     def compute_end_to_end_distance(self) -> float:
         """
@@ -3989,9 +4067,9 @@ class Molecule:
                        
                     :return: The end-to-end vector with derived image flags
         """
-    def compute_radius_of_gyration(self) -> float:
+    def compute_squared_radius_of_gyration(self) -> float:
         """
-                    Compute the radius of gyration, :math:`R_g^2` of this molecule.
+                    Compute the squared radius of gyration, :math:`R_g^2`, of this molecule.
                     
                     :math:`{R_g}^2 = \\\\frac{1}{M} \\sum_i m_i (r_i - r_{cm})^2`,
                     where :math:`M` is the total mass of the molecule, :math:`r_{cm}`
@@ -4000,9 +4078,9 @@ class Molecule:
                     
                     :return: The radius of gyration squared
         """
-    def compute_radius_of_gyration_with_derived_image_flags(self) -> float:
+    def compute_squared_radius_of_gyration_with_derived_image_flags(self) -> float:
         """
-                    Compute the radius of gyration, :math:`R_g^2` of this molecule,
+                    Compute the squared radius of gyration, :math:`R_g^2`, of this molecule,
                     but ignoring the image flags attached to the atoms.
                     This only works for Molecules that can be lined up with 
                     :meth:`~pylimer_tools_cpp.Molecule.get_atoms_lined_up`,
@@ -4011,7 +4089,7 @@ class Molecule:
                     assuming the distance between two lined-up beads 
                     is smaller than half the periodic box in each direction.
                     
-                    See also: :meth:`~pylimer_tools_cpp.Molecule.compute_radius_of_gyration`.
+                    See also: :meth:`~pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration`.
                     
                     :return: The radius of gyration squared with derived image flags
         """
@@ -4238,6 +4316,9 @@ class NoMaxDistanceProvider(MaxDistanceProvider):
     """
     
         For MC generation, to disable the neighbour list usage.
+    
+        Every partner search then evaluates all candidates, i.e., linking scales quadratically
+        with the number of strands.
         
     """
     def __init__(self) -> None:
@@ -4333,27 +4414,30 @@ class NormalModeAnalyzer:
         """
                         Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix.
         
-                        :param matrix: Square sparse connectivity matrix
+                        :param matrix: Symmetric, finite sparse connectivity matrix. Rows need not sum to zero (e.g. for pinned nodes).
                         :return: NormalModeAnalyzer instance
         """
     @staticmethod
-    def from_universe(universe: Universe) -> NormalModeAnalyzer:
+    def from_universe(universe: Universe, entanglements: collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]] = []) -> NormalModeAnalyzer:
         """
                         Construct a NormalModeAnalyzer from a Universe's atom-bond graph.
         
-                        :param universe: Universe instance
+                        :param universe: Universe instance, whose bonds are springs of unit weight
+                        :param entanglements: Additional unit springs between pairs of atoms,
+                            given by atom IDs (not vertex indices), e.g.
+                            ``AtomPairEntanglements.pairs_of_atoms``. The universe is not modified.
                         :return: NormalModeAnalyzer instance
         """
     def __getstate__(self) -> tuple[bytes]:
         ...
-    def __init__(self, spring_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], spring_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], nr_of_nodes: typing.SupportsInt | typing.SupportsIndex = 0, weights: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex] | None = None) -> None:
+    def __init__(self, spring_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], spring_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], weights: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex] = [], num_nodes: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
         """
                  Initialize the NormalModeAnalyzer from bond/spring edge lists.
         
                  :param spring_from: Starting node indices for springs/bonds
                  :param spring_to: Ending node indices for springs/bonds
-                 :param nr_of_nodes: Optional total number of nodes (to include isolated vertices)
-                 :param weights: Optional per-spring weights (defaults to unit weight 1.0)
+                 :param weights: Per-spring weights (empty defaults to unit weight 1.0)
+                 :param num_nodes: Total number of nodes, to include isolated vertices (deduced if 0)
         """
     def __setstate__(self, arg0: tuple) -> None:
         ...
@@ -4391,7 +4475,10 @@ class NormalModeAnalyzer:
         """
                  Compute exact eigenvalues (and optionally eigenvectors).
         
-                 :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when ``num_modes < size``.
+                 :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO).
+                     For ``num_modes < size`` only ``AUTO`` and ``AMG_LOBPCG`` are possible; a full
+                     spectrum from ``AMG_LOBPCG`` is limited to 256 nodes per solved matrix; ``CUDA``
+                     requires a build with CUDA. Impossible requests raise a ``ValueError``.
                  :param compute_eigenvectors: Whether to also compute eigenvectors (default: False)
                  :param decompose_components: Whether to decompose into connected components (default: True). Ignored when ``num_modes < size``.
                  :param num_modes: Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)
@@ -4403,9 +4490,9 @@ class NormalModeAnalyzer:
         Assembled sparse connectivity matrix.
         """
     @property
-    def num_soluble_clusters(self) -> int:
+    def num_connected_components(self) -> int:
         """
-        Number of connected components (soluble clusters / zero modes).
+        Number of connected components. Each component whose rows sum to zero contributes one zero mode; pinned components have none.
         """
     @property
     def size(self) -> int:
@@ -4428,6 +4515,32 @@ class NormalModeSpectrum:
         Immutable normal mode spectrum and viscoelastic observable evaluator.
     
         Represents any discrete or quadrature-weighted spectrum :math:`\\{(\\lambda_i, w_i)\\}`.
+    
+        The observables are reduced Rouse sums over the modes with
+        :math:`\\lambda_i > 0`. With :math:`\\lambda_i` the eigenvalues of the
+        connectivity matrix in units of the spring constant :math:`K`, and
+        :math:`\\zeta` the friction coefficient per node, time and angular frequency
+        are measured in units of :math:`\\tau_0 = \\zeta / K` and :math:`1/\\tau_0`:
+    
+        .. math::
+    
+            G(t) &= \\sum_i w_i e^{-2 \\lambda_i t} \\\\
+            G'(\\omega) &= \\sum_i w_i \\frac{x_i^2}{1 + x_i^2}, \\quad
+            G''(\\omega) = \\sum_i w_i \\frac{x_i}{1 + x_i^2}, \\quad
+            x_i = \\frac{\\omega}{2 \\lambda_i}
+    
+        Multiply by :math:`k_B T / V` (:math:`V`: system volume) for a modulus in
+        physical units. These sums only contain the relaxation of fluctuations, so
+        :math:`G'(\\omega \\to 0) \\to 0` even for a percolated network. The
+        equilibrium modulus :math:`G_{eq}` (e.g. from
+        :class:`~pylimer_tools_cpp.MEHPSimulator`) has to be added:
+    
+        .. math::
+    
+            G'_{total}(\\omega) = G_{eq} + \\frac{k_B T}{V} G'(\\omega \\tau_0)
+    
+        Approximate (SLQ, Hybrid, KPM) spectra contain the non-zero modes only,
+        and their weights sum to the number of these modes.
         
     """
     def __getstate__(self) -> tuple[bytes]:
@@ -4469,7 +4582,7 @@ class NormalModeSpectrum:
         """
     def stress_autocorrelation(self, t: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Evaluate stress autocorrelation :math:`G(t)`.
+                 Evaluate stress autocorrelation :math:`G(t)` (reduced units, see class).
         
                  :param t: Time points at which to evaluate
                  :return: Stress autocorrelation values
@@ -4585,6 +4698,14 @@ class PairVirialContribution(enum.Enum):
     """
     ALL_PAIR_FORCES: typing.ClassVar[PairVirialContribution]  # value = <PairVirialContribution.ALL_PAIR_FORCES: 0>
     CONSERVATIVE_ONLY: typing.ClassVar[PairVirialContribution]  # value = <PairVirialContribution.CONSERVATIVE_ONLY: 1>
+class PositionDistribution(enum.Enum):
+    """
+    
+         How random positions are distributed in the box.
+         
+    """
+    BLUE_NOISE: typing.ClassVar[PositionDistribution]  # value = <PositionDistribution.BLUE_NOISE: 1>
+    WHITE_NOISE: typing.ClassVar[PositionDistribution]  # value = <PositionDistribution.WHITE_NOISE: 0>
 class ResistanceDistanceAnalysis:
     """
     
@@ -5138,10 +5259,17 @@ class SLQConfig:
     """
     Configuration for Stochastic Lanczos Quadrature (SLQ).
     """
+    __hash__: typing.ClassVar[None] = None
     backend: ComputeBackend
-    def __init__(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 200, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, backend: ComputeBackend = ...) -> None:
+    def __eq__(self, arg0: SLQConfig) -> bool:
+        ...
+    def __getstate__(self) -> tuple[int, int, ComputeBackend, int]:
+        ...
+    def __init__(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 200, num_random_vectors: typing.SupportsInt | typing.SupportsIndex = 20, backend: ComputeBackend = ..., seed: typing.SupportsInt | typing.SupportsIndex = 42) -> None:
         ...
     def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def num_random_vectors(self) -> int:
@@ -5154,6 +5282,12 @@ class SLQConfig:
         ...
     @num_steps.setter
     def num_steps(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
+        ...
+    @property
+    def seed(self) -> int:
+        ...
+    @seed.setter
+    def seed(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
 class ShearPlane(enum.Enum):
     """
@@ -5195,7 +5329,7 @@ class SlipSpringCollapseHandling(enum.Enum):
     """
     REJECT: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.REJECT: 1>
     RELOCATE_RANDOMLY: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.RELOCATE_RANDOMLY: 0>
-class StrandCategory(enum.IntEnum):
+class StrandCategory(enum.Enum):
     """
     Topological category of a strand in a CrosslinkerUniverse.
     """
@@ -5205,13 +5339,6 @@ class StrandCategory(enum.IntEnum):
     NETWORK_STRAND: typing.ClassVar[StrandCategory]  # value = <StrandCategory.NETWORK_STRAND: 1>
     PRIMARY_LOOP: typing.ClassVar[StrandCategory]  # value = <StrandCategory.PRIMARY_LOOP: 5>
     TWO_CROSSLINKERS_INCLUDING_LOOPS: typing.ClassVar[StrandCategory]  # value = <StrandCategory.TWO_CROSSLINKERS_INCLUDING_LOOPS: 2>
-    @classmethod
-    def __new__(cls, value):
-        ...
-    def __format__(self, format_spec):
-        """
-        Convert to a string according to format_spec.
-        """
 class StrandPairEntanglements:
     """
     
@@ -5442,11 +5569,20 @@ class Universe:
         """
                  Clear internal caches of decomposed molecules and chains with crosslinkers to reclaim memory.
         """
-    def compute_angles(self) -> list[float]:
+    def compute_angles(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Compute the angle of each angle in the molecule, respecting periodic boundaries.
-                 
-                 :return: A list of angle values in radians
+                 Compute the value of each angle returned by :meth:`get_angles`, respecting periodic boundaries.
+        
+                 :return: Array of angles in radians, in [0, pi]
+        """
+    def compute_bond_displacements(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 3]"]:
+        """
+                 Compute the minimum-image vectors from one set of atoms to another.
+        
+                 :param atom_ids_from: IDs of the start atoms
+                 :param atom_ids_to: IDs of the end atoms
+                 :return: Array of shape (len(atom_ids_from), 3) with
+                     ``position(to) - position(from)``
         """
     def compute_bond_length_stats(self) -> BondLengthStats:
         """
@@ -5455,65 +5591,98 @@ class Universe:
         
                   :return: BondLengthStats object.
         """
-    def compute_bond_lengths(self) -> list[float]:
+    def compute_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Compute the length of each bond in the molecule, respecting periodic boundaries.
-                 
-                 :return: A list of bond lengths
+                 Compute the length of each bond in the universe, respecting periodic boundaries.
+        
+                 :return: Array of bond lengths, in the order of :meth:`get_edges`
         """
-    def compute_bond_vectors(self) -> list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]]:
+    def compute_bond_vectors(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 3]"]:
         """
-                 Compute the vectors of each bond in the molecule, respecting periodic boundaries.
-                 
-                 :return: A list of bond vectors
+                 Compute the vector of each bond (from its first to its second atom),
+                 using the minimum image convention of the periodic box.
+        
+                 :return: Array of shape (number of bonds, 3), in the order of :meth:`get_edges`
         """
-    def compute_dxs(self, atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[float]:
+    def compute_dihedral_angles(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Compute the dx distance for certain bonds (length in x direction).
-                 
-                 :param atom_ids_to: Vector of destination atom IDs
-                 :param atom_ids_from: Vector of source atom IDs
-                 :return: Vector of x-direction distances
+                 Compute the value of each dihedral angle returned by
+                 :meth:`get_dihedral_angles`, respecting periodic boundaries.
+        
+                 Sign convention (IUPAC, as used by LAMMPS): 0 is cis, pi is trans, and
+                 the angle is positive if, looking along via1 -> via2, the bond to
+                 `from` has to be rotated clockwise to eclipse the bond to `to`.
+                 The value is NaN where the angle is undefined (three of the atoms are
+                 collinear or coincide).
+        
+                 :return: Array of angles in radians, in (-pi, pi]
         """
-    def compute_dys(self, atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[float]:
+    def compute_dxs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Compute the dy distance for certain bonds (length in y direction).
-                 
-                 :param atom_ids_to: Vector of destination atom IDs
-                 :param atom_ids_from: Vector of source atom IDs
-                 :return: Vector of y-direction distances
+                 Compute the minimum-image x-component of ``position(to) - position(from)``.
+        
+                 :param atom_ids_from: IDs of the start atoms
+                 :param atom_ids_to: IDs of the end atoms
+                 :return: Array of signed x-components
         """
-    def compute_dzs(self, atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> list[float]:
+    def compute_dys(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-                 Compute the dz distance for certain bonds (length in z direction).
-                 
-                 :param atom_ids_to: Vector of destination atom IDs
-                 :param atom_ids_from: Vector of source atom IDs
-                 :return: Vector of z-direction distances
+                 Compute the minimum-image y-component of ``position(to) - position(from)``.
+        
+                 :param atom_ids_from: IDs of the start atoms
+                 :param atom_ids_to: IDs of the end atoms
+                 :return: Array of signed y-components
         """
-    def compute_end_to_end_distances(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, derive_image_flags: bool = False) -> list[float]:
+    def compute_dzs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+                 Compute the minimum-image z-component of ``position(to) - position(from)``.
+        
+                 :param atom_ids_from: IDs of the start atoms
+                 :param atom_ids_to: IDs of the end atoms
+                 :return: Array of signed z-components
+        """
+    def compute_end_to_end_distances(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                   Compute the end-to-end distance of each strand in the network.
         
-                  .. note::
-                       Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-                       or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-                       depending on `derive_image_flags`.
-                       Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-                       
-                  :param crosslinker_type: The type of crosslinker atoms
-                  :param derive_image_flags: Whether to derive image flags from connectivity
-                  :return: List of end-to-end distances
+                  Every strand of the decomposition counts, including those of zero
+                  length (primary loops which do not wind around the periodic box, and
+                  single-bead chains). Strands are obtained as in
+                  :meth:`get_chains_with_crosslinker`.
+        
+                  :param crosslinker_type: The type of crosslinker atoms (default: 2)
+                  :param derive_image_flags: If True (default), ignore the atoms' image flags
+                      and derive them along each strand, which requires all bonds to be
+                      shorter than half the box. If False, use the stored image flags.
+                  :return: Array of end-to-end distances, one per strand
         """
     def compute_end_to_end_stats(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, category: StrandCategory = ..., derive_image_flags: bool = True) -> EndToEndStats:
         """
-                  Compute summary end-to-end distance statistics (count, excluded zero-length count,
+                  Compute summary end-to-end distance statistics (count, count of zero-length strands,
                   mean, mean squared) for strands matching ``category`` from the Universe's actual coordinates.
+                  Zero-length strands are included in the count and in the means.
         
                   :param crosslinker_type: The type of crosslinker atoms (default: 2)
                   :param category: StrandCategory filter (default: NETWORK_STRAND)
-                  :param derive_image_flags: Whether to derive image flags from connectivity (default: True)
+                  :param derive_image_flags: If True (default), derive image flags along each strand
+                      (requires bonds shorter than half the box) instead of using the stored ones
                   :return: EndToEndStats object.
+        """
+    def compute_end_to_end_vectors(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, category: StrandCategory = ..., derive_image_flags: bool = True) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 3]"]:
+        """
+                  Compute the end-to-end vector of each strand matching ``category``.
+        
+                  Every strand of the category counts, including those of zero length
+                  (primary loops which do not wind around the periodic box, and
+                  single-bead chains). Strands are obtained as in
+                  :meth:`get_chains_with_crosslinker`.
+        
+                  :param crosslinker_type: The type of crosslinker atoms (default: 2)
+                  :param category: StrandCategory filter (default: ALL)
+                  :param derive_image_flags: If True (default), ignore the atoms' image flags
+                      and derive them along each strand, which requires all bonds to be
+                      shorter than half the box. If False, use the stored image flags.
+                  :return: Array of shape (number of matching strands, 3)
         """
     def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> dict:
         """
@@ -5525,38 +5694,41 @@ class Universe:
                   :param crosslinker_type: The type of crosslinker atoms
                   :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
         """
-    def compute_mean_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, derive_image_flags: bool = False) -> float:
+    def compute_mean_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> float:
         """
-                  Compute the mean of the end-to-end distances of each strand in the network.
+                  Compute the mean of the end-to-end distances of all strands in the network.
         
-                  .. note::
-                       Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-                       or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-                       depending on `derive_image_flags`.
-                       Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-                       
-                  :param crosslinker_type: The type of crosslinker atoms
-                  :param derive_image_flags: Whether to derive image flags from connectivity
-                  :return: Mean end-to-end distance
-        """
-    def compute_mean_squared_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, only_those_with_two_crosslinkers: bool = False, derive_image_flags: bool = False) -> float:
-        """
-                  Compute the mean square of the end-to-end distances of each strand (incl. crosslinks) in the network.
+                  Every strand of the decomposition counts, including those of zero
+                  length (primary loops which do not wind around the periodic box, and
+                  single-bead chains). Strands are obtained as in
+                  :meth:`get_chains_with_crosslinker`.
         
-                  .. note::
-                       Internally, this uses either :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance` 
-                       or :meth:`~pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags`, 
-                       depending on `derive_image_flags`.
-                       Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-                       
-                  :param crosslinker_type: The type of crosslinker atoms
-                  :param only_those_with_two_crosslinkers: Whether to only consider strands with two crosslinkers
-                  :param derive_image_flags: Whether to derive image flags from connectivity
-                  :return: Mean squared end-to-end distance
+                  :param crosslinker_type: The type of crosslinker atoms (default: 2)
+                  :param derive_image_flags: If True (default), ignore the atoms' image flags
+                      and derive them along each strand, which requires all bonds to be
+                      shorter than half the box. If False, use the stored image flags.
+                  :return: Mean end-to-end distance (0.0 if there are no strands)
+        """
+    def compute_mean_squared_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, only_those_with_two_crosslinkers: bool = False, derive_image_flags: bool = True) -> float:
+        """
+                  Compute the mean square of the end-to-end distances of the strands (incl. crosslinks) in the network.
+        
+                  Every strand of the decomposition counts, including those of zero
+                  length (primary loops which do not wind around the periodic box, and
+                  single-bead chains). Strands are obtained as in
+                  :meth:`get_chains_with_crosslinker`.
+        
+                  :param crosslinker_type: The type of crosslinker atoms (default: 2)
+                  :param only_those_with_two_crosslinkers: Whether to only consider strands connecting two distinct crosslinkers
+                  :param derive_image_flags: If True (default), ignore the atoms' image flags
+                      and derive them along each strand, which requires all bonds to be
+                      shorter than half the box. If False, use the stored image flags.
+                  :return: Mean squared end-to-end distance (0.0 if there are no strands)
         """
     def compute_mean_strand_length(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex) -> float:
         """
-                      Compute the mean number of beads per strand.
+                      Compute the mean number of beads per strand, i.e. the mean number of
+                      atoms of the molecules obtained when omitting the crosslinkers.
                       
                       :param crosslinker_type: The type of crosslinker atoms
                       :return: Mean strand length
@@ -5605,9 +5777,11 @@ class Universe:
         """
                     Compute the weight fractions of each atom type in the network.
         
-                    If no masses are stored, assumes a mass of 1 for each atom.
+                    If no masses are stored at all, assumes a mass of 1 for each atom.
         
-                    If the total mass is 0., returns the total mass per atom type.
+                    If the total mass is 0, the fraction of every type is 0.
+        
+                    :raises ValueError: If masses are set, but not for all atom types present.
         """
     def contract_vertices_along_bond_type(self, bond_type: typing.SupportsInt | typing.SupportsIndex) -> Universe:
         """
@@ -5637,7 +5811,7 @@ class Universe:
                   Find all loops (below a specific length) and count the number of atoms involved in them.
                   Returns the count, how many loops per length are found.
         """
-    def detect_angles(self) -> dict[str, list[int]]:
+    def detect_angles(self) -> dict:
         """
                   Detect angles in the network based on the current bonds.
                   Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_angles`, 
@@ -5647,10 +5821,11 @@ class Universe:
                   which serves angle types that should be mapped by you back to smaller numbers, 
                   before serving them again to :meth:`~pylimer_tools_cpp.Universe.add_angles`,
                   if you want to have them written e.g. for LAMMPS.
-                  
+                  The type is -1 for angles involving an atom type outside [0, 1000].
+        
                   :return: Dictionary with detected angle information
         """
-    def detect_dihedral_angles(self) -> dict[str, list[int]]:
+    def detect_dihedral_angles(self) -> dict:
         """
                   Detect dihedral angles in the network based on the current bonds.
                   Returns all dihedral angles that are detected in the network, rather than the ones already set,
@@ -5661,18 +5836,21 @@ class Universe:
                   which serves angle types that should be mapped by you back to smaller numbers, 
                   before serving them to :meth:`~pylimer_tools_cpp.Universe.add_dihedral_angles`,
                   if you want to have them written e.g. for LAMMPS.
+                  The type is -1 for dihedrals involving an atom type outside [0, 1000].
         
                   :return: Dictionary with detected dihedral angle information
         """
     def determine_effective_functionality_per_type(self) -> dict[int, float]:
         """
                     Find the average functionality of each atom type in the network.
+                    Bonds of an atom with itself are not counted.
                     
                     :return: Dictionary mapping atom types to average functionality
         """
     def determine_functionality_per_type(self) -> dict[int, int]:
         """
                     Find the maximum functionality of each atom type in the network.
+                    Bonds of an atom with itself are not counted.
                     
                     :return: Dictionary mapping atom types to maximum functionality
         """
@@ -5722,11 +5900,12 @@ class Universe:
                     :param skip_self_loops: Whether to skip self-loops (i.e., loops that start and end at the same atom; only relevant if `loop_start` is equal to `loop_step1`)
                     :return: List of loops found
         """
-    def get_angles(self) -> dict[str, list[int]]:
+    def get_angles(self) -> dict:
         """
                    Get all angles added to this network.
         
-                   Returns a dict with three properties: 'angle_from', 'angle_via' and 'angle_to'.
+                   Returns a dict of integer arrays: 'angle_from', 'angle_via', 'angle_to'
+                   and 'angle_type'.
         
                    .. note::
                        The integer values returned refer to the atom IDs, not the vertex IDs.
@@ -5791,9 +5970,9 @@ class Universe:
                     :param vertex_idx: The vertex index to query
                     :return: List of connected atoms
         """
-    def get_bonds(self) -> dict[str, list[int]]:
+    def get_bonds(self) -> dict:
         """
-                    Get all bonds. Returns a dict with three properties: 'bond_from', 'bond_to' and 'bond_type'.
+                    Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
                     The order is not necessarily related to any structural characteristic.
                     
                     :return: Dictionary with bond information
@@ -5817,6 +5996,13 @@ class Universe:
                     :param crosslinker_type: The type of crosslinker atoms
                     :return: List of chains including crosslinkers
         """
+    def get_cluster_masses(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+                  Get the total mass of each connected component (cluster) of the universe,
+                  in the order of :meth:`get_cluster_sizes`.
+        
+                  :return: Array of masses
+        """
     def get_cluster_sizes(self) -> list[int]:
         """
                   Get the number of atoms in each connected component (cluster) of the universe.
@@ -5830,6 +6016,16 @@ class Universe:
                   Unconnected, free atoms/beads become their own :class:`~pylimer_tools_cpp.Universe`.
                   
                   :return: List of disconnected Universe components
+        """
+    def get_dihedral_angles(self) -> dict:
+        """
+                   Get all dihedral angles added to this network.
+        
+                   Returns a dict of integer arrays: 'dihedral_angle_from',
+                   'dihedral_angle_via1', 'dihedral_angle_via2', 'dihedral_angle_to'
+                   (all atom IDs) and 'dihedral_angle_type'.
+        
+                   :return: Dictionary with dihedral angle information
         """
     def get_edge_ids_from(self, vertex_id: typing.SupportsInt | typing.SupportsIndex) -> list[int]:
         """
@@ -5846,9 +6042,9 @@ class Universe:
                   :param vertex_id_to: The ending vertex ID
                   :return: List of edge IDs connecting the two vertices
         """
-    def get_edges(self) -> dict[str, list[int]]:
+    def get_edges(self) -> dict:
         """
-                    Get all edges. Returns a dict with three properties: 'edge_from', 'edge_to' and 'edge_type'.
+                    Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
                     The order is not necessarily related to any structural characteristic.
                     
                     .. note::
@@ -5997,9 +6193,10 @@ class Universe:
                   Convert the three integers to one long number/hash.
                   Used internally for duplicate detection.
                   
-                  :param angle_from: First atom ID in the angle
-                  :param angle_via: Middle atom ID in the angle
-                  :param angle_to: Last atom ID in the angle
+                  :param angle_from: Atom type (not ID) of the first atom in the angle
+                  :param angle_via: Atom type of the middle atom
+                  :param angle_to: Atom type of the last atom
+                  :raises ValueError: If a type is outside [0, 1000]
                   :return: Hash value for the angle type
         """
     def hash_dihedral_angle_type(self, angle_from: typing.SupportsInt | typing.SupportsIndex, angle_via1: typing.SupportsInt | typing.SupportsIndex, angle_via2: typing.SupportsInt | typing.SupportsIndex, angle_to: typing.SupportsInt | typing.SupportsIndex) -> int:
@@ -6007,10 +6204,11 @@ class Universe:
                   Convert the four integers to one long number/hash.
                   Used internally for duplicate detection.
                   
-                  :param angle_from: First atom ID in the dihedral
-                  :param angle_via1: Second atom ID in the dihedral
-                  :param angle_via2: Third atom ID in the dihedral
-                  :param angle_to: Fourth atom ID in the dihedral
+                  :param angle_from: Atom type (not ID) of the first atom in the dihedral
+                  :param angle_via1: Atom type of the second atom
+                  :param angle_via2: Atom type of the third atom
+                  :param angle_to: Atom type of the fourth atom
+                  :raises ValueError: If a type is outside [0, 1000]
                   :return: Hash value for the dihedral angle type
         """
     def identify_active_atoms(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> list[bool]:
@@ -6167,6 +6365,14 @@ class Universe:
                     Convert this Universe into a CrosslinkerUniverse representation.
         
                     Extracts all crosslinkers and strands, lining up beads deterministically.
+        
+                    .. warning::
+                       Only wrapped crosslinker coordinates are kept: the periodic
+                       winding of the strands (image flags, or the path along the bead
+                       contour) is lost. All distances computed on the result use the
+                       minimum image of the crosslinker positions, so strands longer
+                       than half the box are folded back, and primary loops that wind
+                       around the box have zero length.
         
                     :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
                     :return: CrosslinkerUniverse struct
@@ -6380,6 +6586,11 @@ def do_random_walk(chain_len: typing.SupportsInt | typing.SupportsIndex, bead_di
     """
                 Do a random walk, return the coordinates of each point visited.
     
+                Every step has an isotropic direction and a normally distributed length with mean
+                :code:`bead_distance` and mean square :code:`mean_squared_bead_distance`
+                (a negative length being a step backwards). The latter must not be smaller than the
+                square of the former.
+    
                 :param chain_len: Length of the chain to generate.
                 :param bead_distance: Mean distance between consecutive beads (default: 1.0).
                 :param mean_squared_bead_distance: Mean squared distance between consecutive beads (default: 1.0).
@@ -6519,7 +6730,4 @@ def version_information() -> str:
     """
         Returns  a string of the the current version, incl. git hash and date of compilation.
     """
-STOP: BackTrackStatus  # value = <BackTrackStatus.STOP: 0>
-TRACK_BACKWARD: BackTrackStatus  # value = <BackTrackStatus.TRACK_BACKWARD: 2>
-TRACK_FORWARD: BackTrackStatus  # value = <BackTrackStatus.TRACK_FORWARD: 1>
 __version__: str = '0.9.0'

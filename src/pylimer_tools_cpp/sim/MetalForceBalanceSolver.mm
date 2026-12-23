@@ -1426,21 +1426,15 @@ public:
   {
     if (!bufSpringIndexA || capSprings < numSprings) {
       size_t newCap = growCapacity(numSprings, capSprings);
-      bufSpringIndexA =
-        newSharedBuffer(newCap * sizeof(uint32_t));
-      bufSpringIndexB =
-        newSharedBuffer(newCap * sizeof(uint32_t));
-      bufSpringBoxOffset =
-        newSharedBuffer(newCap * 3 * sizeof(float));
-      bufSpringContour =
-        newSharedBuffer(newCap * sizeof(float));
-      bufSpringFlags =
-        newSharedBuffer(newCap * sizeof(uint32_t));
+      bufSpringIndexA = newSharedBuffer(newCap * sizeof(uint32_t));
+      bufSpringIndexB = newSharedBuffer(newCap * sizeof(uint32_t));
+      bufSpringBoxOffset = newSharedBuffer(newCap * 3 * sizeof(float));
+      bufSpringContour = newSharedBuffer(newCap * sizeof(float));
+      bufSpringFlags = newSharedBuffer(newCap * sizeof(uint32_t));
       capSprings = newCap;
     }
     if (!bufFlaggedCounters) {
-      bufFlaggedCounters =
-        newSharedBuffer(3 * sizeof(uint32_t));
+      bufFlaggedCounters = newSharedBuffer(3 * sizeof(uint32_t));
     }
   }
 
@@ -1546,10 +1540,8 @@ public:
   {
     if (!bufLowDegreeRows || capHybridRows < numRows) {
       size_t newCap = growCapacity(numRows, capHybridRows);
-      bufLowDegreeRows =
-        newSharedBuffer(newCap * sizeof(uint32_t));
-      bufHighDegreeRows =
-        newSharedBuffer(newCap * sizeof(uint32_t));
+      bufLowDegreeRows = newSharedBuffer(newCap * sizeof(uint32_t));
+      bufHighDegreeRows = newSharedBuffer(newCap * sizeof(uint32_t));
       capHybridRows = newCap;
     }
   }

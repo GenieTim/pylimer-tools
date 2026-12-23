@@ -848,6 +848,9 @@ public:
    */
   std::vector<size_t> findFreeStrandEnds() const;
 
+  /** Count the strand ends in a state such as UNCONNECTED */
+  size_t countStrandEnds(long int state) const;
+
   /**
    * @brief General implementation for adding functionalized strands with
    * customizable crosslink selection

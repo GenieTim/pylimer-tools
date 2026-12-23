@@ -5,6 +5,7 @@
 #include "../sim/MEHPUtilityStructures.h"
 #include "../topo/LoopAnalysis.h"
 #include "../utils/CrosslinkerUniverseStats.h"
+#include "ArrayConversions.h"
 
 #include <map>
 #include <pybind11/eigen.h>
@@ -316,9 +317,8 @@ init_pylimer_bound_molecule(py::module_& m)
     .def(
       "compute_bond_lengths",
       [](const Molecule& molecule) {
-        const std::vector<double> lengths = molecule.computeBondLengths();
-        return Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
-          lengths.data(), static_cast<Eigen::Index>(lengths.size())));
+        return pylimer_tools::bindings::toDoubleArray(
+          molecule.computeBondLengths());
       },
       R"pbdoc(
          Compute the length of each bond in the molecule, respecting periodic boundaries.

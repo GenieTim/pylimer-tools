@@ -150,11 +150,6 @@ public:
   template<class Archive>
   void serialize(Archive& ar)
   {
-    // Archives contain the former result buffers (t, f, npcorr); they are
-    // derived data and are written empty and ignored when read.
-    Eigen::VectorXd unusedTimes;
-    Eigen::VectorXd unusedValues;
-    unsigned int unusedCount = 0;
     ar(
       // private...
       shift,
@@ -170,9 +165,6 @@ public:
       // ...and public members
       p,
       m,
-      unusedTimes,
-      unusedValues,
-      unusedCount,
       accval);
   }
 };

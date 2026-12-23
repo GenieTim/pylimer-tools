@@ -1444,14 +1444,10 @@ Universe::computeFunctionalityForAtom(const AtomId atomId) const
 int
 Universe::hashAngleType(int typeFrom, const int typeVia, int typeTo)
 {
-  if (typeFrom < 0 || typeTo < 0 || typeVia < 0) {
-    throw std::invalid_argument(
-      "Universe::hashAngleType requires positive types");
-  }
-  if (typeFrom > 1000 || typeTo > 1000 || typeVia > 1000) {
-    throw std::invalid_argument(
-      "Universe::hashAngleType requires types <= 1000");
-  }
+  INVALIDARG_EXP_IFN(isHashableType(typeFrom) && isHashableType(typeVia) &&
+                       isHashableType(typeTo),
+                     "Universe::hashAngleType requires types in [0, " +
+                       std::to_string(MAX_HASHABLE_TYPE) + "]");
   if (typeFrom < typeTo) {
     std::swap(typeFrom, typeTo);
   }
@@ -1464,14 +1460,10 @@ Universe::hashDihedralAngleType(int typeFrom,
                                 int typeVia2,
                                 int typeTo)
 {
-  if (typeFrom < 0 || typeTo < 0 || typeVia1 < 0 || typeVia2 < 0) {
-    throw std::invalid_argument(
-      "Universe::hashDihedralAngleType requires positive types");
-  }
-  if (typeFrom > 1000 || typeTo > 1000 || typeVia1 > 1000 || typeVia2 > 1000) {
-    throw std::invalid_argument(
-      "Universe::hashDihedralAngleType requires types <= 1000");
-  }
+  INVALIDARG_EXP_IFN(isHashableType(typeFrom) && isHashableType(typeVia1) &&
+                       isHashableType(typeVia2) && isHashableType(typeTo),
+                     "Universe::hashDihedralAngleType requires types in [0, " +
+                       std::to_string(MAX_HASHABLE_TYPE) + "]");
   if (typeFrom < typeTo) {
     std::swap(typeFrom, typeTo);
     std::swap(typeVia1, typeVia2);

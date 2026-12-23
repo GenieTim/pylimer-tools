@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -32,6 +33,20 @@ namespace {
       coords.segment<3>(static_cast<Eigen::Index>(g.edgeFrom[e]) * 3);
     box.handlePBC(distance);
     return distance.norm();
+  }
+
+  std::vector<double> computeMassPerComponent(
+    const entities::Universe& u,
+    const topo::ComponentDecomposition& decomp)
+  {
+    const std::vector<int32_t>& types = u.atoms().types;
+    const std::map<int, double>& massPerType = u.getMasses();
+    std::vector<double> masses(decomp.nComponents, 0.0);
+    for (size_t v = 0; v < types.size(); ++v) {
+      masses[decomp.compOfVertex[v]] +=
+        entities::massOfType(massPerType, static_cast<int>(types[v]));
+    }
+    return masses;
   }
 
   bool moleculeMatchesCategory(const entities::MoleculeType molType,
@@ -242,27 +257,17 @@ computeEndToEndStats(const entities::Universe& u,
   const std::vector<entities::Molecule>& molecules =
     u.getChainsWithCrosslinker(crossLinkerType);
 
-  utils::EndToEndStats stats;
-  double sumR = 0.0;
-  double sumR2 = 0.0;
-
-  const std::vector<size_t> selected = selectMolecules(molecules, category);
-  const std::vector<Eigen::Vector3d> perMolecule = computeEndToEndVectorsOf(
-    molecules, selected, crossLinkerType, implyImageFlags);
-  for (const Eigen::Vector3d& vec : perMolecule) {
-    const double dist = vec.norm();
-    stats.nrOfStrands += 1;
-    stats.nrOfZeroLength += (dist == 0.0) ? 1 : 0;
-    sumR += dist;
-    sumR2 += dist * dist;
-  }
-
-  if (stats.nrOfStrands > 0) {
-    const double invN = 1.0 / static_cast<double>(stats.nrOfStrands);
-    stats.meanEndToEndDistance = sumR * invN;
-    stats.meanSquaredEndToEndDistance = sumR2 * invN;
-  }
-  return stats;
+  const std::vector<Eigen::Vector3d> vectors =
+    computeEndToEndVectorsOf(molecules,
+                             selectMolecules(molecules, category),
+                             crossLinkerType,
+                             implyImageFlags);
+  std::vector<double> distances(vectors.size());
+  std::ranges::transform(
+    vectors, distances.begin(), [](const Eigen::Vector3d& vector) {
+      return vector.norm();
+    });
+  return utils::summarizeEndToEndDistances(distances);
 }
 
 std::vector<double>
@@ -430,28 +435,11 @@ computeWeightFractionOfClustersAssociatedWith(
   const entities::Universe& u,
   const std::span<const entities::AtomId> atomIds)
 {
-  const size_t nAtoms = u.getNrOfAtoms();
-  if (nAtoms == 0) {
-    return 0.0;
-  }
-
   const topo::ComponentDecomposition decomp =
     topo::computeConnectedComponents(u.graph());
-  const std::vector<int32_t>& types = u.atoms().types;
-  const std::map<int, double>& massPerType = u.getMasses();
-
-  std::vector<double> clusterMass(decomp.nComponents, 0.0);
-  double totalMass = 0.0;
-  for (size_t v = 0; v < nAtoms; ++v) {
-    const double atomMass =
-      entities::massOfType(massPerType, static_cast<int>(types[v]));
-    totalMass += atomMass;
-    const size_t c = decomp.compOfVertex[v];
-    if (c < decomp.nComponents) {
-      clusterMass[c] += atomMass;
-    }
-  }
-
+  const std::vector<double> clusterMass = computeMassPerComponent(u, decomp);
+  const double totalMass =
+    std::accumulate(clusterMass.begin(), clusterMass.end(), 0.0);
   if (totalMass <= 0.0) {
     return 0.0;
   }
@@ -480,17 +468,8 @@ computeWeightFractionOfClustersAssociatedWith(
 std::vector<double>
 computeClusterMasses(const entities::Universe& u)
 {
-  const topo::ComponentDecomposition decomp =
-    topo::computeConnectedComponents(u.graph());
-  const std::vector<int32_t>& types = u.atoms().types;
-  const std::map<int, double>& massPerType = u.getMasses();
-
-  std::vector<double> clusterMass(decomp.nComponents, 0.0);
-  for (size_t v = 0; v < types.size(); ++v) {
-    clusterMass[decomp.compOfVertex[v]] +=
-      entities::massOfType(massPerType, static_cast<int>(types[v]));
-  }
-  return clusterMass;
+  return computeMassPerComponent(u,
+                                 topo::computeConnectedComponents(u.graph()));
 }
 
 std::map<int, int>

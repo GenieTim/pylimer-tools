@@ -219,6 +219,12 @@ public:
   [[nodiscard]] int computeFunctionalityForVertex(VertexIdx vertexIdx) const;
   [[nodiscard]] int computeFunctionalityForAtom(AtomId atomId) const;
 
+  /** Largest atom type that fits the angle and dihedral type hashes */
+  static constexpr int MAX_HASHABLE_TYPE = 1000;
+  [[nodiscard]] static constexpr bool isHashableType(const int type)
+  {
+    return type >= 0 && type <= MAX_HASHABLE_TYPE;
+  }
   [[nodiscard]] static int hashAngleType(int typeFrom, int typeVia, int typeTo);
   [[nodiscard]] static int64_t hashDihedralAngleType(int typeFrom,
                                                      int typeVia1,

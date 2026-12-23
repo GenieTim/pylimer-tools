@@ -12,6 +12,7 @@
 #include "../topo/LoopAnalysis.h"
 #include "../utils/CerealUtils.h"
 #include "../utils/CrosslinkerUniverseStats.h"
+#include "ArrayConversions.h"
 
 #include <map>
 #include <pybind11/eigen.h>
@@ -22,31 +23,11 @@
 
 namespace py = pybind11;
 using namespace pylimer_tools::entities;
+using pylimer_tools::bindings::toArray;
+using pylimer_tools::bindings::toDoubleArray;
+using pylimer_tools::bindings::toIntArray;
 
 namespace {
-
-/** Convert a vector to a one-dimensional NumPy array */
-template<typename Scalar, typename Source>
-[[nodiscard]] Eigen::Matrix<Scalar, Eigen::Dynamic, 1>
-toArray(const std::vector<Source>& values)
-{
-  return Eigen::Map<const Eigen::Matrix<Source, Eigen::Dynamic, 1>>(
-           values.data(), static_cast<Eigen::Index>(values.size()))
-    .template cast<Scalar>();
-}
-
-[[nodiscard]] Eigen::VectorXd
-toDoubleArray(const std::vector<double>& values)
-{
-  return toArray<double>(values);
-}
-
-template<typename Source>
-[[nodiscard]] py::object
-toIntArray(const std::vector<Source>& values)
-{
-  return py::cast(toArray<int64_t>(values));
-}
 
 [[nodiscard]] py::dict
 edgeListToDict(const EdgeList& edges)
