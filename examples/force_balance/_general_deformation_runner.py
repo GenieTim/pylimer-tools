@@ -117,7 +117,7 @@ def _build_pdms_kuhn_universe(
     gen.config_nr_of_mc_steps(0)
     gen.set_bead_distance(l_kuhn)
     gen.set_mean_squared_bead_distance(r02, update_mean=False)
-    gen.add_crosslinkers(n_xlinks, 4, 2, True)
+    gen.add_crosslinkers(n_xlinks, 4, 2)
     gen.add_strands(_N_STRANDS, [_N_BEADS_PER_STRAND] * _N_STRANDS, 1)
     gen.link_strands_to_conversion(_CONVERSION_P)
     universe = gen.get_universe()

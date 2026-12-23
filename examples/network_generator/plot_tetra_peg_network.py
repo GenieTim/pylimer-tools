@@ -62,7 +62,6 @@ generator.add_star_crosslinkers(
     beads_per_strand=arm_length,
     crosslinker_atom_type=2,  # Star center atoms
     strand_atom_type=1,  # PEG chain atoms
-    white_noise=True,
 )
 
 # Add some additional free chains to make the system more realistic
@@ -74,8 +73,8 @@ generator.add_strands(
 )
 
 print("System before strand-strand linking:")
-print(f"  Total atoms: {generator.get_current_nr_of_atoms()}")
-print(f"  Total bonds: {generator.get_current_nr_of_bonds()}")
+print(f"  Total atoms: {generator.get_nr_of_atoms()}")
+print(f"  Total bonds: {generator.get_nr_of_bonds()}")
 
 # Now link free strand ends to each other to form the final network
 print(f"Linking strand ends to achieve {strand_to_strand_conversion:.1%} conversion...")
@@ -84,8 +83,8 @@ generator.link_strands_to_strands_to_conversion(
 )
 
 print("System after strand-strand linking:")
-print(f"  Total atoms: {generator.get_current_nr_of_atoms()}")
-print(f"  Total bonds: {generator.get_current_nr_of_bonds()}")
+print(f"  Total atoms: {generator.get_nr_of_atoms()}")
+print(f"  Total bonds: {generator.get_nr_of_bonds()}")
 print(f"  Final strand conversion: {generator.get_current_strand_conversion():.3f}")
 
 # Optional: Relax crosslink positions for better equilibration

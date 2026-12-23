@@ -119,7 +119,13 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
 
   std::vector<int> chainLengths = pu::initializeWithValue(50, 100);
   generator.addRandomlyFunctionalizedStrands(
-    50, chainLengths, 7.2, 1, 2, 1, true);
+    50,
+    chainLengths,
+    7.2,
+    1,
+    2,
+    1,
+    pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
 
   CHECK_THAT(generator.getCurrentNrOfAvailableCrosslinkSites(),
              Catch::Matchers::WithinRel(50 * 100 * 7.2, 0.01));

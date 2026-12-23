@@ -18,7 +18,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
-#include <stack>
+#include <optional>
 #include <string>
 #include <vector>
 #ifdef CEREALIZABLE
@@ -34,18 +34,36 @@
 
 namespace pylimer_tools::utils {
 
-#define UNCONNECTED -1
-#define EMPTY_BACKGROUND -2
+/// strand end that is not (yet) connected to a crosslink, but may be
+constexpr long int UNCONNECTED = -1;
+/// strand end that is never connected to anything
+constexpr long int EMPTY_BACKGROUND = -2;
 
-enum BackTrackStatus
+enum class BackTrackStatus
 {
   STOP,
   TRACK_FORWARD,
   TRACK_BACKWARD,
 };
 
+/**
+ * @brief How random positions are distributed in the box: independently and
+ * uniformly (white noise), or spread apart from each other (blue noise,
+ * Mitchell's best candidate algorithm)
+ */
+enum class PositionDistribution
+{
+  WHITE_NOISE,
+  BLUE_NOISE,
+};
+
 using CrosslinkerUniverse = pylimer_tools::sim::mehp::CrosslinkerUniverse;
 
+/**
+ * @brief Provides the distance beyond which no partner is considered for a
+ * strand with N bonds. A negative distance means no limit. Implementations must
+ * be non-decreasing in N.
+ */
 class MaxDistanceProvider
 {
 public:
@@ -122,6 +140,10 @@ public:
 #endif
 };
 
+/**
+ * @brief No distance limit: every partner search evaluates all candidates, i.e.
+ * linking scales quadratically with the number of strands
+ */
 class NoMaxDistanceProvider : public MaxDistanceProvider
 {
 public:
@@ -167,6 +189,9 @@ public:
                       const double Ly = 10.,
                       const double Lz = 10.)
   {
+    INVALIDARG_EXP_IFN(std::isfinite(Lx) && std::isfinite(Ly) &&
+                         std::isfinite(Lz) && Lx > 0. && Ly > 0. && Lz > 0.,
+                       "Box lengths must be positive and finite.");
     std::random_device rd{};
     this->maxDistanceProvider.reset(new NoMaxDistanceProvider());
     this->rng = std::mt19937(rd());
@@ -178,7 +203,7 @@ public:
     this->setBeadDistance(0.965);
   }
 
-  MCUniverseGenerator(const pylimer_tools::entities::Box& box)
+  explicit MCUniverseGenerator(const pylimer_tools::entities::Box& box)
     : MCUniverseGenerator(box.getLx(), box.getLy(), box.getLz())
   {
     this->box = box;
@@ -243,8 +268,17 @@ public:
 
   void useLinearMaxDistance(double newMultiplier);
 
-  void useZScoreMaxDistance(double newStdMultiplier,
-                            double innerMultiplier = 1.);
+  /**
+   * @brief Limit partner searches to newStdMultiplier * sqrt(N *
+   * innerMultiplier)
+   *
+   * @param newStdMultiplier
+   * @param innerMultiplier if not given, the mean squared bead distance
+   * configured at the time of this call
+   */
+  void useZScoreMaxDistance(
+    double newStdMultiplier,
+    std::optional<double> innerMultiplier = std::nullopt);
 
   void configMaxDistanceProvider(
     std::unique_ptr<MaxDistanceProvider> newMaxDistanceProvider);
@@ -252,6 +286,9 @@ public:
   /**
    * @brief Get the Universe object after actually sampling strands' beads and
    * their positions.
+   *
+   * Atom coordinates are wrapped into the box, with image flags such that the
+   * unwrapped coordinates are the generated ones.
    *
    * @return pylimer_tools::entities::Universe
    */
@@ -336,12 +373,13 @@ public:
    * @param nrOfCrosslinkers
    * @param crosslinkerFunctionality
    * @param crossLinkerAtomType
-   * @param whiteNoise
+   * @param positionDistribution
    */
   void addCrosslinkers(int nrOfCrosslinkers,
                        int crosslinkerFunctionality = 4,
                        int crossLinkerAtomType = 2,
-                       bool whiteNoise = true);
+                       PositionDistribution positionDistribution =
+                         PositionDistribution::WHITE_NOISE);
 
   /**
    * @brief Add strands which contain crosslinks at random positions
@@ -354,15 +392,17 @@ public:
    * excl. connections to the strand
    * @param crosslinkerAtomType
    * @param strandAtomType
-   * @param whiteNoise
+   * @param positionDistribution
    */
-  void addRandomlyFunctionalizedStrands(int nrOfStrands,
-                                        std::vector<int> beadsPerStrand,
-                                        double functionalizationProbability,
-                                        int crosslinkerFunctionality = 4,
-                                        int crosslinkerAtomType = 2,
-                                        int strandAtomType = 2,
-                                        bool whiteNoise = true);
+  void addRandomlyFunctionalizedStrands(
+    int nrOfStrands,
+    const std::vector<int>& beadsPerStrand,
+    double functionalizationProbability,
+    int crosslinkerFunctionality = 4,
+    int crosslinkerAtomType = 2,
+    int strandAtomType = 1,
+    PositionDistribution positionDistribution =
+      PositionDistribution::WHITE_NOISE);
 
   /**
    * @brief Add strands which contain crosslinks at regularly spaced positions
@@ -376,16 +416,18 @@ public:
    * excl. connections to the strand
    * @param crosslinkerAtomType
    * @param strandAtomType
-   * @param whiteNoise
+   * @param positionDistribution
    */
-  void addRegularlySpacedFunctionalizedStrands(int nrOfStrands,
-                                               std::vector<int> beadsPerStrand,
-                                               int spacingBetweenCrosslinks,
-                                               int offsetToFirstCrosslink = 0,
-                                               int crosslinkerFunctionality = 4,
-                                               int crosslinkerAtomType = 2,
-                                               int strandAtomType = 2,
-                                               bool whiteNoise = true);
+  void addRegularlySpacedFunctionalizedStrands(
+    int nrOfStrands,
+    const std::vector<int>& beadsPerStrand,
+    int spacingBetweenCrosslinks,
+    int offsetToFirstCrosslink = 0,
+    int crosslinkerFunctionality = 4,
+    int crosslinkerAtomType = 2,
+    int strandAtomType = 1,
+    PositionDistribution positionDistribution =
+      PositionDistribution::WHITE_NOISE);
 
   /**
    * @brief add strands with crosslinks as ends
@@ -395,14 +437,15 @@ public:
    * @param crosslinkerAtomType
    * @param beadsPerStrand excl. crosslinks
    * @param strandAtomType
-   * @param whiteNoise
+   * @param positionDistribution
    */
   void addCrosslinkStrands(int nrOfCrosslinkStrands,
-                           std::vector<int> beadsPerStrand,
+                           const std::vector<int>& beadsPerStrand,
                            int crosslinkerFunctionality = 4,
                            int crosslinkerAtomType = 2,
-                           int strandAtomType = 2,
-                           bool whiteNoise = true);
+                           int strandAtomType = 1,
+                           PositionDistribution positionDistribution =
+                             PositionDistribution::WHITE_NOISE);
 
   /**
    * @brief Randomly distribute free "chains"
@@ -413,8 +456,7 @@ public:
    */
   void addSolventChains(int nrOfSolventChains,
                         int chainLength,
-                        int solventAtomType = 3,
-                        bool whiteNoise = true);
+                        int solventAtomType = 3);
 
   /**
    * @brief Add multiple monofunctional strands with specified bead types,
@@ -425,8 +467,8 @@ public:
    * @param strandAtomType
    */
   void addMonofunctionalStrands(int nrOfStrands,
-                                std::vector<int> beadsPerChains,
-                                int strandAtomType = 1);
+                                const std::vector<int>& beadsPerChains,
+                                int strandAtomType = 4);
 
   /**
    * @brief Add strands which only connect on one end to crosslinks
@@ -437,7 +479,7 @@ public:
    */
   void addMonofunctionalStrands(int nrOfStrands,
                                 int chainLength,
-                                int strandAtomType = 1);
+                                int strandAtomType = 4);
 
   /**
    * @brief Register one strand with specified info
@@ -453,7 +495,7 @@ public:
                  const long int connectionTo = UNCONNECTED);
 
   void addStrands(const int nrOfStrands,
-                  const std::vector<int> beadsPerChains,
+                  const std::vector<int>& beadsPerChains,
                   const int strandAtomType = 1);
 
   void addStrands(const int nrOfStrands,
@@ -478,6 +520,11 @@ public:
   /**
    * @brief Add strands, link them to the crosslinks, stop when the callback
    * says so
+   *
+   * The controller is called before every step with the number of remaining
+   * steps. TRACK_BACKWARD undoes the latest step of this call (which may not
+   * have linked anything, if no partner was found) and throws
+   * std::invalid_argument if there is no step to undo.
    *
    * @param linkingController
    * @param cInfinity `C_\infty` for `<R_ee^2>_0` from `N` and `<b^2>`
@@ -678,8 +725,17 @@ public:
    * @brief Run force relaxation to improve the statistics of the crosslinked
    * strands
    *
+   * Only the crosslink positions are stored, not the periodic image each strand
+   * is relaxed in: beads and simulators created afterwards connect the
+   * crosslinks by the minimum image. Strands whose relaxed end-to-end vector
+   * does not fit into half the box are therefore realised differently from how
+   * they were relaxed.
+   *
+   * @param assumeBoxLargeEnough if true, the minimum image is also used during
+   * the relaxation, which is consistent with the realisation afterwards but
+   * lets strands spanning the box collapse
    */
-  void relaxCrosslinks();
+  void relaxCrosslinks(bool assumeBoxLargeEnough = false);
 
   /**
    * @brief Count how many atoms are currently in the system
@@ -719,17 +775,24 @@ public:
    * @param beadsPerStrand number of beads in each strand
    * @param crosslinkerAtomType atom type for the crosslinker
    * @param strandAtomType atom type for the strand beads
-   * @param whiteNoise whether to use white noise positioning
+   * @param positionDistribution how to place the star centres
    */
   void addStarCrosslinkers(int nrOfStars,
                            int functionality,
                            int beadsPerStrand,
                            int crosslinkerAtomType = 2,
                            int strandAtomType = 1,
-                           bool whiteNoise = true);
+                           PositionDistribution positionDistribution =
+                             PositionDistribution::WHITE_NOISE);
 
   /**
    * @brief Link two free strand ends together directly
+   *
+   * The partner is chosen with the weight exp(-3 r^2 / (2 (N + 1) <b^2> C)),
+   * with r the distance between the crosslinks at the other ends of the two
+   * strands and N their total number of beads, times the loop probabilities.
+   * If one of the strands has no crosslink, the weight is 1. Pairs further
+   * apart than the max distance are not considered.
    *
    * @param strandIdx index of the strand to link
    * @param candidateStrands list of candidate strands to link to
@@ -752,19 +815,25 @@ public:
   {
     std::vector<size_t> candidates = this->findFreeStrandEnds();
 
-    if (candidates.empty()) {
-      return false; // no free strand ends available
+    // random order; an end without any partner in reach is skipped
+    std::ranges::shuffle(candidates, this->rng);
+    for (const size_t strandIdx : candidates) {
+      if (this->linkStrandToStrand(strandIdx, candidates, cInfinity) >= 0) {
+        return true;
+      }
     }
 
-    // shuffle candidates to sample a random start point
-    std::ranges::shuffle(candidates, this->rng);
-
-    return this->linkStrandToStrand(candidates[0], candidates, cInfinity) >= 0;
+    return false;
   };
 
   /**
    * @brief Link free strand ends to each other until target conversion is
    * reached
+   *
+   * The conversion is the fraction of the connectable strand ends (all but the
+   * EMPTY_BACKGROUND ones) at the time of this call that is not free anymore.
+   * Partners are chosen as in linkStrandToStrand(); with a max distance, this
+   * scales about linearly with the number of strands, without, quadratically.
    *
    * @param targetStrandConversion target conversion of free strand ends
    * @param cInfinity statistical parameter for end-to-end distance calculation
@@ -797,7 +866,7 @@ public:
    * (used for adding crosslinker atoms)
    * @param crosslinkerAtomType atom type for crosslinkers
    * @param strandAtomType atom type for strand beads
-   * @param whiteNoise whether to use white noise for positioning
+   * @param positionDistribution how to place the crosslinks
    */
   void addFunctionalizedStrandsImpl(
     int nrOfStrands,
@@ -806,7 +875,7 @@ public:
     int defaultCrosslinkFunctionality,
     int crosslinkerAtomType,
     int strandAtomType,
-    bool whiteNoise);
+    PositionDistribution positionDistribution);
 
 #ifdef CEREALIZABLE
   // This method lets cereal know which data members to serialize
@@ -897,18 +966,7 @@ private:
    */
   std::vector<size_t> addXlinkAtoms(int nrOfAtomsToAdd,
                                     int atomType,
-                                    Eigen::VectorXd coordinates);
-
-  /**
-   * @brief Add atoms (incl. random positions, id etc.) to the universe
-   *
-   * @param nrOfAtomsToAdd the nr. of atoms to add to the universe
-   * @param atomType the type of the atoms to add
-   * @return std::vector<size_t> the ids of the inserted atoms
-   */
-  std::vector<size_t> addXlinkAtoms(int nrOfAtomsToAdd,
-                                    int atomType,
-                                    bool whiteNoise = true);
+                                    const Eigen::VectorXd& coordinates);
 
   /**
    * @brief Generate positions randomly
@@ -916,10 +974,12 @@ private:
    * @param nSamples the number of positions to generate
    * @return Positions
    */
-  Eigen::VectorXd generateRandomPositions(const int nSamples,
-                                          const bool whiteNoise = true)
+  Eigen::VectorXd generateRandomPositions(
+    const int nSamples,
+    const PositionDistribution positionDistribution =
+      PositionDistribution::WHITE_NOISE)
   {
-    if (whiteNoise) {
+    if (positionDistribution == PositionDistribution::WHITE_NOISE) {
       return this->generateRandomWhitePositions(nSamples);
     } else {
       return this->generateRandomBluePositions(nSamples);
@@ -979,12 +1039,28 @@ private:
    */
   void changeFreeSites(size_t crosslinkIdx, int delta);
 
-  double evaluatePartnerProbability(
+  /**
+   * @brief The weight of linking a strand starting at `from` to the crosslink
+   * `to`: its free sites times the Gaussian and loop weights, not positive if
+   * not possible
+   */
+  [[nodiscard]] double evaluatePartnerProbability(
     size_t from,
     size_t to,
-    const double normalisationFactorInExponential,
-    const double maxDistance,
-    bool respectXlinkChains = true);
+    double normalisationFactorInExponential,
+    double maxDistance) const;
+
+  /**
+   * @brief The product of the loop probabilities that apply to a link between
+   * the crosslinks `from` and `to`
+   */
+  [[nodiscard]] double computeLoopFactor(size_t from, size_t to) const;
+
+  /**
+   * @brief The crosslink at the other end of a strand with a free end, or
+   * UNCONNECTED / EMPTY_BACKGROUND if there is none
+   */
+  [[nodiscard]] long int getAnchorOfFreeStrand(size_t strandIdx) const;
 
   double getIdealCutoff() const;
 
@@ -1013,6 +1089,17 @@ private:
 
   Eigen::Vector3d getVectorBetween(size_t i, size_t j) const;
 
+  /**
+   * @brief The id for the next crosslink chain: ids never decrease with the
+   * crosslink index
+   */
+  [[nodiscard]] int getNextXlinkChainId() const
+  {
+    return this->simplifiedUniverse.xlinkChainId.empty()
+             ? 0
+             : this->simplifiedUniverse.xlinkChainId.back() + 1;
+  }
+
   double getDistance(double x1,
                      double y1,
                      double z1,
@@ -1030,23 +1117,18 @@ private:
   Eigen::VectorXd getCrosslinkCoordinates() const;
 
   /**
-   * @brief Combine two strands into one by merging them
-   *
-   * @param strandIdx1 index of first strand
-   * @param strandIdx2 index of second strand
+   * @brief Join a free end of each of two strands. The merged strand gets the
+   * index keptIdx; droppedIdx is left without connections, to be removed by the
+   * caller.
    */
-  void combineStrands(size_t strandIdx1, size_t strandIdx2);
+  void mergeStrands(size_t keptIdx, size_t droppedIdx);
 
   /**
-   * @brief Calculate end-to-end distance probability for strand combination
-   *
-   * @param strandIdx1 index of first strand
-   * @param strandIdx2 index of second strand
-   * @param cInfinity statistical parameter
-   * @return probability weight for this combination
+   * @brief The logarithm of the weight of linking the free ends of two strands,
+   * -infinity if they cannot be linked
    */
-  double calculateStrandCombinationProbability(size_t strandIdx1,
-                                               size_t strandIdx2,
-                                               double cInfinity);
+  [[nodiscard]] double computeStrandPairLogWeight(size_t strandIdx1,
+                                                  size_t strandIdx2,
+                                                  double cInfinity) const;
 };
 } // namespace pylimer_tools::utils

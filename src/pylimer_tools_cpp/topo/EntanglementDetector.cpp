@@ -587,13 +587,13 @@ namespace {
     if (nBeads <= 0) {
       return nullptr;
     }
-    const double beadDist = cu.beadDistanceInStrand.size() > strandIdx
-                              ? cu.beadDistanceInStrand[strandIdx]
-                              : 1.0;
     const double meanSqDist =
       cu.meanSquaredBeadDistanceInStrand.size() > strandIdx
         ? cu.meanSquaredBeadDistanceInStrand[strandIdx]
         : 1.0;
+    const double beadDist = cu.beadDistanceInStrand.size() > strandIdx
+                              ? cu.beadDistanceInStrand[strandIdx]
+                              : std::min(1.0, std::sqrt(meanSqDist));
 
     pylimer_tools::utils::Xoshiro256StarStar strandRng(strandSeed);
     const long int from = cu.strandFrom[strandIdx];

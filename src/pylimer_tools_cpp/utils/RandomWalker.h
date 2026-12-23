@@ -10,11 +10,44 @@
 #include <cmath>
 #include <iostream>
 #include <random>
+#include <stdexcept>
 #include <string>
 
 namespace pylimer_tools {
 namespace utils {
   namespace detail {
+    /**
+     * @brief Reject parameters no step length distribution exists for
+     *
+     * The tolerance on <b^2> >= <b>^2 covers parameters rounded from <b^2> =
+     * <b>^2 (fixed step length).
+     */
+    inline void validateRandomWalkParameters(
+      const int chainLen,
+      const double beadDistance,
+      const double meanSquaredBeadDistance)
+    {
+      constexpr double roundingTolerance = 0.02;
+      if (chainLen < 0) {
+        throw std::invalid_argument("The chain length must not be negative.");
+      }
+      if (!(beadDistance >= 0.) || !std::isfinite(meanSquaredBeadDistance) ||
+          !(meanSquaredBeadDistance >=
+            pylimer_tools::utils::square(beadDistance) *
+              (1. - roundingTolerance))) {
+        throw std::invalid_argument(
+          "The mean squared bead distance (" +
+          std::to_string(meanSquaredBeadDistance) +
+          ") must be at least the square of the mean bead distance (" +
+          std::to_string(beadDistance) + ").");
+      }
+    }
+
+    /**
+     * @brief Sample one step: a uniformly random direction, with a length from
+     * a normal distribution with mean beadDistance and standard deviation
+     * stepStd. A negative length is a step in the opposite direction.
+     */
     template<typename Rng>
       requires std::uniform_random_bit_generator<Rng>
     inline void sampleRandomSphereStep(Rng& rng,
@@ -48,6 +81,12 @@ namespace utils {
   /**
    * @brief Do a random walk of certain length in-place into a flat buffer.
    *
+   * Every step has an isotropic direction and a normally distributed length
+   * r ~ N(<b>, <b^2> - <b>^2), such that the mean squared step length is <b^2>.
+   * Negative r (possible if the variance is large compared to <b>^2) reverse
+   * the step, i.e., the mean distance |r| is then somewhat larger than <b>. If
+   * <b^2> = <b>^2 (up to rounding), the step length is fixed.
+   *
    * @tparam Rng Uniform random bit generator type.
    * @param out Output buffer of size 3 * chainLen.
    * @param chainLen Number of beads to generate.
@@ -63,7 +102,9 @@ namespace utils {
                                     const double meanSquaredBeadDistance,
                                     Rng& rng)
   {
-    if (chainLen <= 0) {
+    detail::validateRandomWalkParameters(
+      chainLen, beadDistance, meanSquaredBeadDistance);
+    if (chainLen == 0) {
       return;
     }
 
@@ -116,7 +157,9 @@ namespace utils {
                                            const double meanSquaredBeadDistance,
                                            Rng& rng)
   {
-    if (chainLen <= 0) {
+    detail::validateRandomWalkParameters(
+      chainLen, beadDistance, meanSquaredBeadDistance);
+    if (chainLen == 0) {
       return Eigen::VectorXd(0);
     }
 
@@ -174,10 +217,12 @@ namespace utils {
     Rng& rng,
     const bool includeEnds = false)
   {
+    detail::validateRandomWalkParameters(
+      chainLen, beadDistance, meanSquaredBeadDistance);
     Eigen::Vector3d dist = to - from;
     box.handlePBC(dist);
 
-    if (chainLen <= 0) {
+    if (chainLen == 0) {
       if (includeEnds) {
         out[0] = from.x();
         out[1] = from.y();
@@ -275,7 +320,9 @@ namespace utils {
     Rng& rng,
     const bool includeEnds = false)
   {
-    const int nOutBeads = std::max(chainLen, 0) + (includeEnds ? 2 : 0);
+    detail::validateRandomWalkParameters(
+      chainLen, beadDistance, meanSquaredBeadDistance);
+    const int nOutBeads = chainLen + (includeEnds ? 2 : 0);
     Eigen::VectorXd coordinates(3 * nOutBeads);
     doRandomWalkChainFromToInto(coordinates.data(),
                                 box,
@@ -336,7 +383,9 @@ namespace utils {
     Rng& rng,
     const int numIterations)
   {
-    if (chainLen <= 0) {
+    detail::validateRandomWalkParameters(
+      chainLen, beadDistance, meanSquaredBeadDistance);
+    if (chainLen == 0) {
       return Eigen::VectorXd(0);
     }
 
@@ -374,7 +423,7 @@ namespace utils {
     const double beadDistance = 1.0,
     const double meanSquaredBeadDistance = 1.0,
     std::string seed = "",
-    const int numIterations = 1000)
+    const int numIterations = 10000)
   {
     std::mt19937 rng = [&]() {
       if (seed.empty()) {
@@ -412,6 +461,9 @@ namespace utils {
     const int chainLen,
     const bool includeEnds = false)
   {
+    if (chainLen < 0) {
+      throw std::invalid_argument("The chain length must not be negative.");
+    }
     Eigen::Vector3d dist = to - from;
     box.handlePBC(dist);
 

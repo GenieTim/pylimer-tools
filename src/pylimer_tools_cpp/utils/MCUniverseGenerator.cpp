@@ -2,7 +2,9 @@
 
 #include "BoolUtils.h"
 #include "ParallelExceptionGuard.h"
+#include <limits>
 #include <numbers>
+#include <numeric>
 
 namespace pylimer_tools::utils {
 namespace {
@@ -84,11 +86,12 @@ MCUniverseGenerator::useLinearMaxDistance(double newMultiplier)
 }
 
 void
-MCUniverseGenerator::useZScoreMaxDistance(double newStdMultiplier,
-                                          double innerMultiplier)
+MCUniverseGenerator::useZScoreMaxDistance(
+  const double newStdMultiplier,
+  const std::optional<double> innerMultiplier)
 {
   this->configMaxDistanceProvider(std::make_unique<ZScoreMaxDistanceProvider>(
-    newStdMultiplier, innerMultiplier));
+    newStdMultiplier, innerMultiplier.value_or(this->meanSquaredBeadDistance)));
 }
 
 void
@@ -109,7 +112,6 @@ MCUniverseGenerator::getUniverse() const
   entities::Universe universe = entities::Universe(this->box);
   const size_t nCrosslinks = this->simplifiedUniverse.xlinkTypes.size();
   const size_t nrOfAtoms = this->getCurrentNrOfAtoms();
-  const std::vector<int> zeros(nrOfAtoms, 0);
   std::vector<double> xs;
   xs.reserve(nrOfAtoms);
   std::vector<double> ys;
@@ -121,8 +123,11 @@ MCUniverseGenerator::getUniverse() const
   std::vector<int> types;
   types.reserve(nrOfAtoms);
 
-  std::vector<pylimer_tools::entities::AtomId> bondsFrom = {};
-  std::vector<pylimer_tools::entities::AtomId> bondsTo = {};
+  std::vector<pylimer_tools::entities::AtomId> bondsFrom;
+  std::vector<pylimer_tools::entities::AtomId> bondsTo;
+  const size_t nrOfBonds = this->getCurrentNrOfBonds();
+  bondsFrom.reserve(nrOfBonds);
+  bondsTo.reserve(nrOfBonds);
 
   // Add the crosslinkers
   pylimer_tools::entities::AtomId currentId = 1;
@@ -250,7 +255,15 @@ MCUniverseGenerator::getUniverse() const
   assert(xs.size() == ys.size() && xs.size() == zs.size() &&
          xs.size() == ids.size() && types.size() == nrOfAtoms);
 
-  universe.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  std::vector<int> nx(nTotalAtoms);
+  std::vector<int> ny(nTotalAtoms);
+  std::vector<int> nz(nTotalAtoms);
+  for (size_t i = 0; i < nTotalAtoms; ++i) {
+    this->box.wrapCoordinatesWithImageFlags(
+      xs[i], ys[i], zs[i], xs[i], ys[i], zs[i], nx[i], ny[i], nz[i]);
+  }
+
+  universe.addAtoms(ids, types, xs, ys, zs, nx, ny, nz);
   universe.addBonds(bondsFrom, bondsTo);
   return universe;
 }
@@ -288,13 +301,14 @@ MCUniverseGenerator::addCrosslinkersAt(const Eigen::VectorXd& coordinates,
 }
 
 void
-MCUniverseGenerator::addCrosslinkers(const int nrOfCrosslinkers,
-                                     const int crosslinkerFunctionality,
-                                     const int crossLinkerAtomType,
-                                     const bool whiteNoise)
+MCUniverseGenerator::addCrosslinkers(
+  const int nrOfCrosslinkers,
+  const int crosslinkerFunctionality,
+  const int crossLinkerAtomType,
+  const PositionDistribution positionDistribution)
 {
   const Eigen::VectorXd randomPos =
-    this->generateRandomPositions(nrOfCrosslinkers, whiteNoise);
+    this->generateRandomPositions(nrOfCrosslinkers, positionDistribution);
 
   this->addCrosslinkersAt(
     randomPos, crosslinkerFunctionality, crossLinkerAtomType);
@@ -303,12 +317,12 @@ MCUniverseGenerator::addCrosslinkers(const int nrOfCrosslinkers,
 void
 MCUniverseGenerator::addRandomlyFunctionalizedStrands(
   const int nrOfStrands,
-  std::vector<int> beadsPerStrand,
+  const std::vector<int>& beadsPerStrand,
   double functionalizationProbability,
   const int crosslinkerFunctionality,
   const int crosslinkerAtomType,
   const int strandAtomType,
-  const bool whiteNoise)
+  const PositionDistribution positionDistribution)
 {
   INVALIDARG_EXP_IFN(nrOfStrands > 0, "Cannot add 0 or less strands");
   INVALIDARG_EXP_IFN(
@@ -352,7 +366,7 @@ MCUniverseGenerator::addRandomlyFunctionalizedStrands(
                                      crosslinkerFunctionality,
                                      crosslinkerAtomType,
                                      strandAtomType,
-                                     whiteNoise);
+                                     positionDistribution);
 }
 
 void
@@ -363,7 +377,7 @@ MCUniverseGenerator::addFunctionalizedStrandsImpl(
   const int defaultCrosslinkFunctionality,
   const int crosslinkerAtomType,
   const int strandAtomType,
-  const bool whiteNoise)
+  const PositionDistribution positionDistribution)
 {
 #ifndef NDEBUG
   this->validateInternalState();
@@ -372,6 +386,7 @@ MCUniverseGenerator::addFunctionalizedStrandsImpl(
   const size_t nCrosslinksBefore =
     this->remainingCrossLinkerFunctionality.size();
   const size_t nStrandsBefore = this->simplifiedUniverse.strandFrom.size();
+  const int firstChainId = this->getNextXlinkChainId();
 
   size_t nCrosslinks = 0;
   size_t nEffectiveStrands = 0;
@@ -410,8 +425,7 @@ MCUniverseGenerator::addFunctionalizedStrandsImpl(
             currentSpringIdx, nCrosslinksBefore + nCrosslinks, true);
         }
 
-        strandIdOfCrosslink.push_back(
-          static_cast<int>(nCrosslinksBefore + strandI));
+        strandIdOfCrosslink.push_back(firstChainId + static_cast<int>(strandI));
         newCrosslinkFunctionality.push_back(functionality);
         nCrosslinks += 1;
         lastSampledBead = i;
@@ -449,7 +463,7 @@ MCUniverseGenerator::addFunctionalizedStrandsImpl(
   this->addCrosslinkers(static_cast<int>(nCrosslinks),
                         defaultCrosslinkFunctionality,
                         crosslinkerAtomType,
-                        whiteNoise);
+                        positionDistribution);
   for (size_t newXlinkOffset = 0; newXlinkOffset < nCrosslinks;
        ++newXlinkOffset) {
     this->simplifiedUniverse.xlinkChainId[nCrosslinksBefore + newXlinkOffset] =
@@ -525,13 +539,13 @@ MCUniverseGenerator::addFunctionalizedStrandsImpl(
 void
 MCUniverseGenerator::addRegularlySpacedFunctionalizedStrands(
   const int nrOfStrands,
-  std::vector<int> beadsPerStrand,
+  const std::vector<int>& beadsPerStrand,
   const int spacingBetweenCrosslinks,
   const int offsetToFirstCrosslink,
   const int crosslinkerFunctionality,
   const int crosslinkerAtomType,
   const int strandAtomType,
-  const bool whiteNoise)
+  const PositionDistribution positionDistribution)
 {
   INVALIDARG_EXP_IFN(nrOfStrands > 0, "Cannot add 0 or less strands");
   INVALIDARG_EXP_IFN(spacingBetweenCrosslinks > 0,
@@ -563,16 +577,17 @@ MCUniverseGenerator::addRegularlySpacedFunctionalizedStrands(
                                      crosslinkerFunctionality,
                                      crosslinkerAtomType,
                                      strandAtomType,
-                                     whiteNoise);
+                                     positionDistribution);
 }
 
 void
-MCUniverseGenerator::addCrosslinkStrands(const int nrOfCrosslinkStrands,
-                                         std::vector<int> beadsPerStrand,
-                                         const int crosslinkerFunctionality,
-                                         const int crosslinkerAtomType,
-                                         const int strandAtomType,
-                                         const bool whiteNoise)
+MCUniverseGenerator::addCrosslinkStrands(
+  const int nrOfCrosslinkStrands,
+  const std::vector<int>& beadsPerStrand,
+  const int crosslinkerFunctionality,
+  const int crosslinkerAtomType,
+  const int strandAtomType,
+  const PositionDistribution positionDistribution)
 {
   INVALIDARG_EXP_IFN(nrOfCrosslinkStrands > 0, "");
   INVALIDARG_EXP_IFN(crosslinkerFunctionality >= 2,
@@ -593,7 +608,7 @@ MCUniverseGenerator::addCrosslinkStrands(const int nrOfCrosslinkStrands,
   this->addCrosslinkers(2 * nrOfCrosslinkStrands,
                         crosslinkerFunctionality,
                         crosslinkerAtomType,
-                        whiteNoise);
+                        positionDistribution);
 
   // then, add the middle strands
   this->addStrands(nrOfCrosslinkStrands, beadsPerStrand, strandAtomType);
@@ -616,7 +631,8 @@ MCUniverseGenerator::addCrosslinkStrands(const int nrOfCrosslinkStrands,
       this->simplifiedUniverse.xlinkY[from] + delta[1];
     this->simplifiedUniverse.xlinkZ[to] =
       this->simplifiedUniverse.xlinkZ[from] + delta[2];
-    this->simplifiedUniverse.xlinkChainId[to] = static_cast<int>(from);
+    this->simplifiedUniverse.xlinkChainId[to] =
+      this->simplifiedUniverse.xlinkChainId[from];
   }
 
   this->updateNeighbourListCoordinates();
@@ -626,8 +642,7 @@ MCUniverseGenerator::addCrosslinkStrands(const int nrOfCrosslinkStrands,
 void
 MCUniverseGenerator::addSolventChains(const int nrOfSolventChains,
                                       const int chainLength,
-                                      const int solventAtomType,
-                                      bool whiteNoise)
+                                      const int solventAtomType)
 {
   std::uniform_int_distribution<uint64_t> seedDist(
     0, std::numeric_limits<uint64_t>::max());
@@ -645,9 +660,10 @@ MCUniverseGenerator::addSolventChains(const int nrOfSolventChains,
 }
 
 void
-MCUniverseGenerator::addMonofunctionalStrands(const int nrOfStrands,
-                                              std::vector<int> beadsPerChains,
-                                              const int strandAtomType)
+MCUniverseGenerator::addMonofunctionalStrands(
+  const int nrOfStrands,
+  const std::vector<int>& beadsPerChains,
+  const int strandAtomType)
 {
   INVALIDARG_EXP_IFN(nrOfStrands >= 0 && beadsPerChains.size() ==
                                            static_cast<size_t>(nrOfStrands),
@@ -712,7 +728,7 @@ MCUniverseGenerator::addStrand(const int beadsOfChain,
 
 void
 MCUniverseGenerator::addStrands(const int nrOfStrands,
-                                const std::vector<int> beadsPerChains,
+                                const std::vector<int>& beadsPerChains,
                                 const int strandAtomType)
 {
   INVALIDARG_EXP_IFN(
@@ -833,126 +849,118 @@ MCUniverseGenerator::linkStrandsCallback(
     this->remainingCrossLinkerFunctionality.end());
   std::uniform_real_distribution<double> acceptanceDistribution(0., 1.);
 
-  // sites taken from the list, and whether they were accepted, for backtracking
-  std::stack<std::pair<size_t, bool>> removedCrosslinkSites;
+  // one entry per step, to be able to undo them
+  struct LinkStep
+  {
+    bool linked;
+    bool linkedFrom;
+    size_t strandIdx;
+    size_t xlinkIdx;
+    size_t nrOfSitesDrawn;
+  };
+  std::vector<LinkStep> history;
+  std::vector<size_t> drawnSites;
 
   // link one strand at a time until we reach the target conversion
   const size_t maxStep =
     std::min(availableStrandEnds.size(), availableCrosslinkSites.size());
-  for (size_t sampleIdx = 0; sampleIdx < maxStep; ++sampleIdx) {
-    const BackTrackStatus status = linkingController(
-      *this, static_cast<long int>(maxStep) - static_cast<long int>(sampleIdx));
+  history.reserve(maxStep);
+  while (history.size() < maxStep) {
+    const size_t sampleIdx = history.size();
+    const BackTrackStatus status =
+      linkingController(*this, static_cast<long int>(maxStep - sampleIdx));
     if (status == BackTrackStatus::STOP) {
       break;
-    } else if (status == BackTrackStatus::TRACK_FORWARD) {
-      const size_t strandIdx = availableStrandEnds[sampleIdx];
-      const double timesNForR02 =
-        this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx] *
-        cInfinity;
+    }
+    if (status == BackTrackStatus::TRACK_BACKWARD) {
+      INVALIDARG_EXP_IFN(!history.empty(),
+                         "Cannot track backward: there is no step to undo.");
+      const LinkStep step = history.back();
+      history.pop_back();
+      if (step.linked) {
+        (step.linkedFrom ? this->simplifiedUniverse.strandFrom
+                         : this->simplifiedUniverse.strandTo)[step.strandIdx] =
+          UNCONNECTED;
+        this->changeFreeSites(step.xlinkIdx, 1);
+        this->simplifiedUniverse.strandsOfXlink[step.xlinkIdx].pop_back();
+      }
+      for (size_t i = 0; i < step.nrOfSitesDrawn; ++i) {
+        const size_t site = drawnSites.back();
+        drawnSites.pop_back();
+        availableCrosslinkSites.push_back(site);
+        nrOfListedSites[site] += 1;
+      }
+      continue;
+    }
+
+    const size_t strandIdx = availableStrandEnds[sampleIdx];
+    LinkStep step = { false, false, strandIdx, 0, 0 };
+    RUNTIME_EXP_IFN(
+      this->simplifiedUniverse.strandTo[strandIdx] < 0,
+      "Expected second strand end to be free, got " +
+        std::to_string(this->simplifiedUniverse.strandTo[strandIdx]) +
+        " for strand " + std::to_string(strandIdx) + ".");
+
+    if (this->simplifiedUniverse.strandFrom[strandIdx] >= 0) {
       RUNTIME_EXP_IFN(
-        this->simplifiedUniverse.strandTo[strandIdx] < 0,
-        "Expected second strand end to be free, got " +
+        this->simplifiedUniverse.strandTo[strandIdx] == UNCONNECTED,
+        "Expected second strand end of strand " + std::to_string(strandIdx) +
+          " to be free, got " +
           std::to_string(this->simplifiedUniverse.strandTo[strandIdx]) +
           " for strand " + std::to_string(strandIdx) + ".");
+      // we don't have free crosslink choice
+      // find one that follows the desired end-to-end distribution
+      const long int partnerCrosslinker = this->findAppropriateLink(
+        static_cast<size_t>(this->simplifiedUniverse.strandFrom[strandIdx]),
+        static_cast<double>(this->simplifiedUniverse.beadsInStrand[strandIdx] +
+                            1) *
+          this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx] *
+          cInfinity,
+        this->maxDistanceProvider->getMaxDistance(
+          this->simplifiedUniverse.beadsInStrand[strandIdx] + 1));
 
-      if (this->simplifiedUniverse.strandFrom[strandIdx] >= 0) {
-        RUNTIME_EXP_IFN(
-          this->simplifiedUniverse.strandTo[strandIdx] == UNCONNECTED,
-          "Expected second strand end of strand " + std::to_string(strandIdx) +
-            " to be free, got " +
-            std::to_string(this->simplifiedUniverse.strandTo[strandIdx]) +
-            " for strand " + std::to_string(strandIdx) + ".");
-        // we don't have free crosslink choice
-        // find one that follows the desired end-to-end distribution
-        const long int partnerCrosslinker = this->findAppropriateLink(
-          static_cast<size_t>(this->simplifiedUniverse.strandFrom[strandIdx]),
-          static_cast<double>(
-            this->simplifiedUniverse.beadsInStrand[strandIdx] + 1) *
-            timesNForR02,
-          this->maxDistanceProvider->getMaxDistance(
-            this->simplifiedUniverse.beadsInStrand[strandIdx] + 1));
-
-        // it should be thought through again what to do in this case, where
-        // there is no matching crosslink.
-        // RUNTIME_EXP_IFN(partnerCrosslinker >= 0, "No suitable crosslink
-        // partner found.");
-        if (partnerCrosslinker < 0) {
-          continue;
-        }
-
-        const size_t partnerIdx = static_cast<size_t>(partnerCrosslinker);
+      // without any possible partner, this end stays free
+      if (partnerCrosslinker >= 0) {
+        step.linked = true;
+        step.xlinkIdx = static_cast<size_t>(partnerCrosslinker);
         this->simplifiedUniverse.strandTo[strandIdx] = partnerCrosslinker;
-        this->changeFreeSites(partnerIdx, -1);
-        this->simplifiedUniverse.strandsOfXlink[partnerIdx].push_back(
-          static_cast<long int>(strandIdx));
-      } else {
-        // otherwise, randomly choose a free crosslink site: accepting a listed
-        // site with probability "free sites / listed sites" of its
-        // cross-linker makes all free sites equally likely
-        size_t crosslinkIdxIdx = 0;
-        bool found = false;
-        while (!found && !availableCrosslinkSites.empty()) {
-          crosslinkIdxIdx = availableCrosslinkSites.back();
-          availableCrosslinkSites.pop_back();
-          const long int nrFree =
-            this->remainingCrossLinkerFunctionality[crosslinkIdxIdx];
-          const long int nrListed = nrOfListedSites[crosslinkIdxIdx];
-          found = nrFree >= nrListed || acceptanceDistribution(this->rng) *
-                                            static_cast<double>(nrListed) <
-                                          static_cast<double>(nrFree);
-          nrOfListedSites[crosslinkIdxIdx] -= 1;
-          removedCrosslinkSites.emplace(crosslinkIdxIdx, found);
-        }
-
-        if (!found) {
-          std::cerr << "No more crosslink sites available." << std::endl;
-          break;
-        }
-
-        // link to this crosslink
-        this->simplifiedUniverse.strandFrom[strandIdx] =
-          static_cast<long int>(crosslinkIdxIdx);
-        this->changeFreeSites(crosslinkIdxIdx, -1);
-        this->simplifiedUniverse.strandsOfXlink[crosslinkIdxIdx].push_back(
-          static_cast<long int>(strandIdx));
       }
     } else {
-      assert(status == BackTrackStatus::TRACK_BACKWARD);
-      // track backward -> reset the last link done
-      sampleIdx -= 1;
-      const size_t strandIdx = availableStrandEnds[sampleIdx];
-      // this strand has been assigned a partner last step, add it again
-      long int linkedXlink = -1;
-      if (this->simplifiedUniverse.strandTo[strandIdx] >= 0) {
-        linkedXlink = this->simplifiedUniverse.strandTo[strandIdx];
-        this->simplifiedUniverse.strandTo[strandIdx] = UNCONNECTED;
-      } else {
-        linkedXlink = this->simplifiedUniverse.strandFrom[strandIdx];
-        this->simplifiedUniverse.strandFrom[strandIdx] = UNCONNECTED;
-        // need to re-fill the available crosslink sites for the
-        // first strand end: the accepted one, and the ones rejected before it
-        const auto relist = [&]() {
-          const size_t site = removedCrosslinkSites.top().first;
-          removedCrosslinkSites.pop();
-          availableCrosslinkSites.push_back(site);
-          nrOfListedSites[site] += 1;
-          return site;
-        };
-        while (relist() != static_cast<size_t>(linkedXlink)) {
-        }
-        while (!removedCrosslinkSites.empty() &&
-               !removedCrosslinkSites.top().second) {
-          relist();
-        }
+      // otherwise, randomly choose a free crosslink site: accepting a listed
+      // site with probability "free sites / listed sites" of its
+      // cross-linker makes all free sites equally likely
+      size_t crosslinkIdx = 0;
+      bool found = false;
+      while (!found && !availableCrosslinkSites.empty()) {
+        crosslinkIdx = availableCrosslinkSites.back();
+        availableCrosslinkSites.pop_back();
+        const long int nrFree =
+          this->remainingCrossLinkerFunctionality[crosslinkIdx];
+        const long int nrListed = nrOfListedSites[crosslinkIdx];
+        found = nrFree >= nrListed || acceptanceDistribution(this->rng) *
+                                          static_cast<double>(nrListed) <
+                                        static_cast<double>(nrFree);
+        nrOfListedSites[crosslinkIdx] -= 1;
+        drawnSites.push_back(crosslinkIdx);
+        step.nrOfSitesDrawn += 1;
       }
+      // there are at least as many listed as free sites, and fewer steps done
+      // than there were sites
+      RUNTIME_EXP_IFN(found, "No more crosslink sites available.");
 
-      const size_t linkedXlinkIdx = static_cast<size_t>(linkedXlink);
-      this->changeFreeSites(linkedXlinkIdx, 1);
-      this->simplifiedUniverse.strandsOfXlink[linkedXlinkIdx].pop_back();
-
-      // one step back more, since the iteration will iterate anyway
-      sampleIdx -= 1;
+      step.linked = true;
+      step.linkedFrom = true;
+      step.xlinkIdx = crosslinkIdx;
+      this->simplifiedUniverse.strandFrom[strandIdx] =
+        static_cast<long int>(crosslinkIdx);
     }
+
+    if (step.linked) {
+      this->changeFreeSites(step.xlinkIdx, -1);
+      this->simplifiedUniverse.strandsOfXlink[step.xlinkIdx].push_back(
+        static_cast<long int>(strandIdx));
+    }
+    history.push_back(step);
   }
 
   this->validateInternalState();
@@ -1022,6 +1030,14 @@ MCUniverseGenerator::linkStrandsToConversion(
       return BackTrackStatus::TRACK_FORWARD;
     },
     cInfinity);
+
+  if (this->nrOfAvailableCrosslinkSites > targetNrOfAvailableCrosslinkSites) {
+    std::cerr << "WARNING: Could not reach the crosslinker conversion of "
+              << targetCrossLinkerConversion << ", only "
+              << this->getCurrentCrosslinkerConversion()
+              << ", since no partner was found for some strand ends."
+              << std::endl;
+  }
 }
 
 void
@@ -1036,13 +1052,25 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
   long int nSteps = 0;
   long int lastStep = 0;
   long int currentStep = 0;
+  long int totalNrOfSteps = 0;
 
   this->linkStrandsCallback(
-    [targetSolubleFraction, &status, &nSteps, &lastStep, &currentStep](
-      const MCUniverseGenerator& gen, const long int nStrandsRemaining) {
+    [targetSolubleFraction,
+     &status,
+     &nSteps,
+     &lastStep,
+     &currentStep,
+     &totalNrOfSteps](const MCUniverseGenerator& gen,
+                      const long int nStrandsRemaining) {
       if (currentStep == 0) {
         // go all in, we want to jump to end to know when to stop
         nSteps = nStrandsRemaining;
+        totalNrOfSteps = nStrandsRemaining;
+      }
+      // nothing left to undo: the target cannot be approached any further
+      if (status == BackTrackStatus::TRACK_BACKWARD &&
+          nStrandsRemaining == totalNrOfSteps) {
+        return BackTrackStatus::STOP;
       }
       currentStep += 1;
       nSteps = std::max<long int>(nSteps, 1L);
@@ -1063,9 +1091,6 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
 
       // finally, calculate the soluble fraction
       const double solubleFraction = forceBalance.getSolubleWeightFraction();
-      std::cout << "Got w_sol = " << solubleFraction << " at step "
-                << currentStep << " (+" << nSteps << ") with "
-                << nStrandsRemaining << " strands remaining." << std::endl;
       if (solubleFraction > targetSolubleFraction) {
         nSteps /= 2;
         status = BackTrackStatus::TRACK_FORWARD;
@@ -1073,7 +1098,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
       } else if (APPROX_EQUAL(solubleFraction, targetSolubleFraction, 1e-12)) {
         return BackTrackStatus::STOP;
       } else {
-        if (nSteps == 1) {
+        if (nSteps == 1 || nStrandsRemaining == totalNrOfSteps) {
           return BackTrackStatus::STOP;
         }
         status = BackTrackStatus::TRACK_BACKWARD;
@@ -1415,11 +1440,11 @@ MCUniverseGenerator::getMEHPSimulator(
 }
 
 void
-MCUniverseGenerator::relaxCrosslinks()
+MCUniverseGenerator::relaxCrosslinks(const bool assumeBoxLargeEnough)
 {
   pylimer_tools::sim::mehp::MEHPNetwork net = this->getMEHPNetwork(
     {}, pylimer_tools::sim::mehp::EntanglementMode::NONE, false, true);
-  net.assumeBoxLargeEnough = true;
+  net.assumeBoxLargeEnough = assumeBoxLargeEnough;
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer(net);
   pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig config;
   config.maxNrOfSteps = 250000;
@@ -1478,6 +1503,9 @@ MCUniverseGenerator::getCurrentNrOfBonds() const
 double
 MCUniverseGenerator::getCurrentCrosslinkerConversion() const
 {
+  if (this->originalNrOfAvailableCrosslinkSites == 0) {
+    return 0.;
+  }
   return 1. - (static_cast<double>(this->nrOfAvailableCrosslinkSites) /
                static_cast<double>(this->originalNrOfAvailableCrosslinkSites));
 }
@@ -1485,16 +1513,18 @@ MCUniverseGenerator::getCurrentCrosslinkerConversion() const
 double
 MCUniverseGenerator::getCurrentStrandsConversion() const
 {
-  const size_t nStrands = this->simplifiedUniverse.strandFrom.size();
-  const size_t nFreeEndsFrom = static_cast<size_t>(std::ranges::count_if(
-    this->simplifiedUniverse.strandFrom,
-    [](const long int from) { return from == UNCONNECTED; }));
-  const size_t nFreeEndsTo = static_cast<size_t>(
-    std::ranges::count_if(this->simplifiedUniverse.strandTo,
-                          [](const long int to) { return to == UNCONNECTED; }));
-  const size_t nFreeEnds = nFreeEndsFrom + nFreeEndsTo;
-  return 1. - (static_cast<double>(nFreeEnds) /
-               (static_cast<double>(nStrands) * 2.0));
+  const auto countEnds = [this](const long int value) {
+    return std::ranges::count(this->simplifiedUniverse.strandFrom, value) +
+           std::ranges::count(this->simplifiedUniverse.strandTo, value);
+  };
+  const long int nConnectableEnds =
+    2 * static_cast<long int>(this->simplifiedUniverse.strandFrom.size()) -
+    countEnds(EMPTY_BACKGROUND);
+  if (nConnectableEnds == 0) {
+    return 0.;
+  }
+  return 1. - (static_cast<double>(countEnds(UNCONNECTED)) /
+               static_cast<double>(nConnectableEnds));
 }
 
 void
@@ -1615,7 +1645,7 @@ MCUniverseGenerator::linkStrandToCrosslink(const size_t strandIdx,
 std::vector<size_t>
 MCUniverseGenerator::addXlinkAtoms(const int nrOfAtomsToAdd,
                                    const int atomType,
-                                   Eigen::VectorXd coordinates)
+                                   const Eigen::VectorXd& coordinates)
 {
   INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
                      "Coordinates must have a size multiple of 3");
@@ -1631,6 +1661,7 @@ MCUniverseGenerator::addXlinkAtoms(const int nrOfAtomsToAdd,
 
   std::vector<size_t> indicesAdded;
   indicesAdded.reserve(nToAdd);
+  const int firstChainId = this->getNextXlinkChainId();
 
   for (size_t i = 0; i < nToAdd; ++i) {
     const Eigen::Index iIdx = static_cast<Eigen::Index>(i);
@@ -1641,22 +1672,12 @@ MCUniverseGenerator::addXlinkAtoms(const int nrOfAtomsToAdd,
     this->simplifiedUniverse.xlinkY.push_back(coordinates(3 * iIdx + 1));
     this->simplifiedUniverse.xlinkZ.push_back(coordinates(3 * iIdx + 2));
 
-    this->simplifiedUniverse.xlinkChainId.push_back(
-      static_cast<int>(currentNrOfJunctions + i));
+    this->simplifiedUniverse.xlinkChainId.push_back(firstChainId +
+                                                    static_cast<int>(i));
     this->simplifiedUniverse.strandsOfXlink.push_back({});
   }
 
   return indicesAdded;
-}
-
-std::vector<size_t>
-MCUniverseGenerator::addXlinkAtoms(const int nrOfAtomsToAdd,
-                                   const int atomType,
-                                   const bool whiteNoise)
-{
-  const Eigen::VectorXd randomPos =
-    this->generateRandomPositions(nrOfAtomsToAdd, whiteNoise);
-  return this->addXlinkAtoms(nrOfAtomsToAdd, atomType, randomPos);
 }
 
 Eigen::VectorXd
@@ -1837,7 +1858,7 @@ MCUniverseGenerator::findAppropriateLink(const size_t from,
 
   if (suitableMatches.size() == 0) {
     if (maxDistance > 0.) {
-      std::cerr << "No suitable partner found within max distance. "
+      std::cerr << "WARNING: No suitable partner found within max distance. "
                    "Increasing for this link."
                 << std::endl;
       return this->findAppropriateLink(from, desiredR02, -1.);
@@ -1963,86 +1984,68 @@ MCUniverseGenerator::evaluatePartnerProbability(
   const size_t from,
   const size_t to,
   const double normalisationFactorInExponential,
-  const double maxDistance,
-  const bool respectXlinkChains)
+  const double maxDistance) const
 {
   if (this->remainingCrossLinkerFunctionality[to] < 1) {
     return -1.;
   }
-  const Eigen::Vector3d dist = this->getVectorBetween(from, to);
-  double thisWeight = -1.;
-  const double distSq = dist.squaredNorm();
-  if (maxDistance < 0. || distSq < maxDistance * maxDistance) {
-    thisWeight =
-      static_cast<double>(this->remainingCrossLinkerFunctionality[to]) *
-      std::exp(distSq * normalisationFactorInExponential);
-    const int strand1 = this->simplifiedUniverse.xlinkChainId[from];
-    const int strand2 = this->simplifiedUniverse.xlinkChainId[to];
-    if (to == from || (respectXlinkChains && strand1 == strand2)) {
-      thisWeight *= this->primaryLoopProbability;
-    }
-    if (this->secondaryLoopProbability != 1.) {
-      // check whether this crosslink would lead to a secondary loop
-      // => apply weight for every other already existing back-link
+  const double distSq = this->getVectorBetween(from, to).squaredNorm();
+  if (maxDistance >= 0. && distSq >= maxDistance * maxDistance) {
+    return -1.;
+  }
+  return static_cast<double>(this->remainingCrossLinkerFunctionality[to]) *
+         std::exp(distSq * normalisationFactorInExponential) *
+         this->computeLoopFactor(from, to);
+}
 
-      // secondary loops in this case are any loops between two strands
-      // we store the chain ids sequentially -> use to reduce the
-      // iterations
-      size_t xlinkIdxOnStrand1 =
-        respectXlinkChains
-          ? pylimer_tools::utils::first_occuring_index(
-              this->simplifiedUniverse.xlinkChainId, strand1, from)
-          : from;
-      assert(xlinkIdxOnStrand1 < this->simplifiedUniverse.xlinkChainId.size());
-      while (xlinkIdxOnStrand1 < this->simplifiedUniverse.xlinkChainId.size() &&
-             this->simplifiedUniverse.xlinkChainId[xlinkIdxOnStrand1] ==
-               strand1) {
-        const long int xlinkIdxSigned =
-          static_cast<long int>(xlinkIdxOnStrand1);
-        for (const long int partnersSubStrandSigned :
-             this->simplifiedUniverse.strandsOfXlink[xlinkIdxOnStrand1]) {
-          const size_t partnersSubStrand =
-            static_cast<size_t>(partnersSubStrandSigned);
-          assert(this->simplifiedUniverse.strandFrom[partnersSubStrand] ==
-                   xlinkIdxSigned ||
-                 this->simplifiedUniverse.strandTo[partnersSubStrand] ==
-                   xlinkIdxSigned);
-          const long int otherStrandEnd =
-            this->simplifiedUniverse.strandFrom[partnersSubStrand] ==
-                xlinkIdxSigned
-              ? this->simplifiedUniverse.strandTo[partnersSubStrand]
-              : this->simplifiedUniverse.strandFrom[partnersSubStrand];
-          bool wouldBeSecondaryLoop = false;
-          if (otherStrandEnd >= 0) {
-            // more complex logic to consider crosslink chains
-            wouldBeSecondaryLoop = ((
-              strand2 == this->simplifiedUniverse
-                           .xlinkChainId[static_cast<size_t>(otherStrandEnd)]));
-          }
-          if (wouldBeSecondaryLoop) {
-            thisWeight *= this->secondaryLoopProbability;
-          }
-        }
-        xlinkIdxOnStrand1 += 1;
-        if (!respectXlinkChains) {
-          break;
-        }
+double
+MCUniverseGenerator::computeLoopFactor(const size_t from, const size_t to) const
+{
+  const std::vector<int>& chainIds = this->simplifiedUniverse.xlinkChainId;
+  const int chain1 = chainIds[from];
+  const int chain2 = chainIds[to];
+  if (to == from || chain1 == chain2) {
+    return this->primaryLoopProbability;
+  }
+  double factor = 1.;
+  if (this->secondaryLoopProbability == 1.) {
+    return factor;
+  }
+  // apply the weight for every already existing back-link between the two
+  // chains; the crosslinks of one chain are stored next to each other
+  for (size_t xlinkIdx =
+         pylimer_tools::utils::first_occuring_index(chainIds, chain1, from);
+       xlinkIdx < chainIds.size() && chainIds[xlinkIdx] == chain1;
+       ++xlinkIdx) {
+    const long int xlinkIdxSigned = static_cast<long int>(xlinkIdx);
+    for (const long int strandIdx :
+         this->simplifiedUniverse.strandsOfXlink[xlinkIdx]) {
+      const size_t strand = static_cast<size_t>(strandIdx);
+      const long int otherStrandEnd =
+        this->simplifiedUniverse.strandFrom[strand] == xlinkIdxSigned
+          ? this->simplifiedUniverse.strandTo[strand]
+          : this->simplifiedUniverse.strandFrom[strand];
+      if (otherStrandEnd >= 0 &&
+          chainIds[static_cast<size_t>(otherStrandEnd)] == chain2) {
+        factor *= this->secondaryLoopProbability;
       }
     }
   }
-  return thisWeight;
+  return factor;
 }
 
 double
 MCUniverseGenerator::getIdealCutoff() const
 {
-  if (this->simplifiedUniverse.beadsInStrand.size() == 0) {
+  const std::vector<int>& beads = this->simplifiedUniverse.beadsInStrand;
+  if (beads.empty()) {
     return -1.;
   }
+  // the mean rather than the largest strand: queries may exceed the cell
+  // size, whereas one long strand would make the cells useless for all others
   return this->maxDistanceProvider->getMaxDistance(
-    static_cast<double>(
-      *std::max_element(std::begin(this->simplifiedUniverse.beadsInStrand),
-                        std::end(this->simplifiedUniverse.beadsInStrand))) +
+    std::accumulate(beads.begin(), beads.end(), 0.) /
+      static_cast<double>(beads.size()) +
     1.);
 }
 
@@ -2151,12 +2154,13 @@ MCUniverseGenerator::linkStrandTo(const size_t strandIdx,
 }
 
 void
-MCUniverseGenerator::addStarCrosslinkers(const int nrOfStars,
-                                         const int functionality,
-                                         const int beadsPerStrand,
-                                         const int crosslinkerAtomType,
-                                         const int strandAtomType,
-                                         const bool whiteNoise)
+MCUniverseGenerator::addStarCrosslinkers(
+  const int nrOfStars,
+  const int functionality,
+  const int beadsPerStrand,
+  const int crosslinkerAtomType,
+  const int strandAtomType,
+  const PositionDistribution positionDistribution)
 {
   INVALIDARG_EXP_IFN(nrOfStars > 0, "Number of stars must be positive");
   INVALIDARG_EXP_IFN(functionality > 1, "Functionality must be greater than 1");
@@ -2169,7 +2173,7 @@ MCUniverseGenerator::addStarCrosslinkers(const int nrOfStars,
 
   // Add the crosslinkers first
   this->addCrosslinkers(
-    nrOfStars, functionality, crosslinkerAtomType, whiteNoise);
+    nrOfStars, functionality, crosslinkerAtomType, positionDistribution);
 
   // Add the strands
   this->addStrands(nrOfStars * functionality, beadsPerStrand, strandAtomType);
@@ -2216,147 +2220,101 @@ MCUniverseGenerator::findFreeStrandEnds() const
   return freeEnds;
 }
 
-double
-MCUniverseGenerator::calculateStrandCombinationProbability(
-  const size_t strandIdx1,
-  const size_t strandIdx2,
-  const double cInfinity)
+long int
+MCUniverseGenerator::getAnchorOfFreeStrand(const size_t strandIdx) const
 {
-  INVALIDINDEX_EXP_IFN(
-    strandIdx1 < this->simplifiedUniverse.strandFrom.size(),
-    "Strand 1 index " + std::to_string(strandIdx1) +
-      " is out of range (maximum allowed: " +
-      std::to_string(this->simplifiedUniverse.strandFrom.size() - 1) + ")");
-  INVALIDINDEX_EXP_IFN(
-    strandIdx2 < this->simplifiedUniverse.strandFrom.size(),
-    "Strand 2 index " + std::to_string(strandIdx2) +
-      " is out of range (maximum allowed: " +
-      std::to_string(this->simplifiedUniverse.strandFrom.size() - 1) + ")");
-  INVALIDARG_EXP_IFN(this->simplifiedUniverse.strandTo[strandIdx1] ==
-                       UNCONNECTED,
-                     "Expect at least one end of strand 1 to be unconnected.");
-  INVALIDARG_EXP_IFN(this->simplifiedUniverse.strandTo[strandIdx2] ==
-                       UNCONNECTED,
-                     "Expect at least one end of strand 2 to be unconnected.");
+  INVALIDINDEX_EXP_IFN(strandIdx < this->simplifiedUniverse.strandFrom.size(),
+                       "Strand index " + std::to_string(strandIdx) +
+                         " is out of range.");
+  if (this->simplifiedUniverse.strandTo[strandIdx] == UNCONNECTED) {
+    return this->simplifiedUniverse.strandFrom[strandIdx];
+  }
+  INVALIDARG_EXP_IFN(
+    this->simplifiedUniverse.strandFrom[strandIdx] == UNCONNECTED,
+    "Strand " + std::to_string(strandIdx) + " has no unconnected end.");
+  return this->simplifiedUniverse.strandTo[strandIdx];
+}
+
+double
+MCUniverseGenerator::computeStrandPairLogWeight(const size_t strandIdx1,
+                                                const size_t strandIdx2,
+                                                const double cInfinity) const
+{
+  const long int anchor1 = this->getAnchorOfFreeStrand(strandIdx1);
+  const long int anchor2 = this->getAnchorOfFreeStrand(strandIdx2);
+  const double meanSquaredBeadDistance1 =
+    this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx1];
   INVALIDARG_EXP_IFN(
     APPROX_EQUAL(
-      this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx1],
+      meanSquaredBeadDistance1,
       this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx2],
       1e-12),
     "Require both strands to have comparable mean squared bead distances.");
 
-  // For free strand ends, we don't know the exact end-to-end distance
-  // We assume a distance of 0
-  // since the positions are not constrained by existing connections
-
-  // Check if both ends are truly free (both ends of both strands are
-  // unconnected or free background)
-  bool strand1FullyFree = (this->simplifiedUniverse.strandFrom[strandIdx1] < 0);
-  bool strand2FullyFree = (this->simplifiedUniverse.strandFrom[strandIdx2] < 0);
-
-  if (strand1FullyFree || strand2FullyFree) {
-    return 1.0;
+  // without a crosslink on one side, there is no constraint on the distance
+  if (anchor1 < 0 || anchor2 < 0) {
+    return 0.;
   }
 
-  // If each one end of each strand is connected, we can estimate the distance
-  // between the connected ends and use that for probability calculation
-  long int connectedEnd1 = this->simplifiedUniverse.strandFrom[strandIdx1];
-  long int connectedEnd2 = this->simplifiedUniverse.strandFrom[strandIdx2];
-
-  assert(connectedEnd1 >= 0 && connectedEnd2 >= 0);
-
-  // Calculate combined strand length
-  int totalBeads = this->simplifiedUniverse.beadsInStrand[strandIdx1] +
-                   this->simplifiedUniverse.beadsInStrand[strandIdx2];
-
-  double desiredR02 =
-    (totalBeads + 1.) *
-    this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx1] *
-    cInfinity;
-  const double normalisationFactorInExponential = -3. / (2. * desiredR02);
-
-  return this->evaluatePartnerProbability(
-    static_cast<size_t>(connectedEnd1),
-    static_cast<size_t>(connectedEnd2),
-    normalisationFactorInExponential,
-    this->maxDistanceProvider->getMaxDistance(totalBeads + 1));
+  const int nrOfBonds = this->simplifiedUniverse.beadsInStrand[strandIdx1] +
+                        this->simplifiedUniverse.beadsInStrand[strandIdx2] + 1;
+  const double maxDistance =
+    this->maxDistanceProvider->getMaxDistance(nrOfBonds);
+  const size_t from = static_cast<size_t>(anchor1);
+  const size_t to = static_cast<size_t>(anchor2);
+  const double distSq = this->getVectorBetween(from, to).squaredNorm();
+  const double loopFactor = this->computeLoopFactor(from, to);
+  if ((maxDistance >= 0. && distSq >= maxDistance * maxDistance) ||
+      loopFactor <= 0.) {
+    return -std::numeric_limits<double>::infinity();
+  }
+  // the logarithm, since the exponential underflows for distant pairs
+  return -3. * distSq /
+           (2. * nrOfBonds * meanSquaredBeadDistance1 * cInfinity) +
+         std::log(loopFactor);
 }
 
 void
-MCUniverseGenerator::combineStrands(const size_t strandIdx1,
-                                    const size_t strandIdx2)
+MCUniverseGenerator::mergeStrands(const size_t keptIdx, const size_t droppedIdx)
 {
-  if (strandIdx2 < strandIdx1) {
-    return this->combineStrands(strandIdx2, strandIdx1);
-  }
-  INVALIDARG_EXP_IFN(strandIdx1 != strandIdx2,
+  CrosslinkerUniverse& cu = this->simplifiedUniverse;
+  INVALIDARG_EXP_IFN(keptIdx != droppedIdx,
                      "Cannot combine strand with itself (strand index: " +
-                       std::to_string(strandIdx1) + ")");
-  INVALIDINDEX_EXP_IFN(
-    strandIdx1 < this->simplifiedUniverse.strandFrom.size(),
-    "Strand 1 index " + std::to_string(strandIdx1) +
-      " is out of range (maximum allowed: " +
-      std::to_string(this->simplifiedUniverse.strandFrom.size() - 1) + ")");
-  INVALIDINDEX_EXP_IFN(
-    strandIdx2 < this->simplifiedUniverse.strandFrom.size(),
-    "Strand 2 index " + std::to_string(strandIdx2) +
-      " is out of range (maximum allowed: " +
-      std::to_string(this->simplifiedUniverse.strandFrom.size() - 1) + ")");
-  assert(strandIdx1 < strandIdx2);
+                       std::to_string(keptIdx) + ")");
+  long int newFrom = this->getAnchorOfFreeStrand(keptIdx);
+  const long int droppedAnchor = this->getAnchorOfFreeStrand(droppedIdx);
+  long int newTo = droppedAnchor;
 
   // verify that we don't override some emerging properties
   INVALIDARG_EXP_IFN(
-    APPROX_EQUAL(
-      this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx1],
-      this->simplifiedUniverse.meanSquaredBeadDistanceInStrand[strandIdx2],
-      1e-12),
+    APPROX_EQUAL(cu.meanSquaredBeadDistanceInStrand[keptIdx],
+                 cu.meanSquaredBeadDistanceInStrand[droppedIdx],
+                 1e-12),
     "Require both strands to have comparable mean squared bead distances.");
-  INVALIDARG_EXP_IFN(this->simplifiedUniverse.strandBeadType[strandIdx1] ==
-                       this->simplifiedUniverse.strandBeadType[strandIdx2],
+  INVALIDARG_EXP_IFN(cu.strandBeadType[keptIdx] ==
+                       cu.strandBeadType[droppedIdx],
                      "Require both strands to have the same bead type.");
 
-  // Verify the ends are actually free
-  INVALIDARG_EXP_IFN(this->simplifiedUniverse.strandTo[strandIdx1] ==
-                       UNCONNECTED,
-                     "Expect at least one end of strand 1 to be unconnected.");
-  INVALIDARG_EXP_IFN(this->simplifiedUniverse.strandTo[strandIdx2] ==
-                       UNCONNECTED,
-                     "Expect at least one end of strand 2 to be unconnected.");
-
-  // Create a new combined strand
-  int combinedBeads = this->simplifiedUniverse.beadsInStrand[strandIdx1] +
-                      this->simplifiedUniverse.beadsInStrand[strandIdx2];
-
-  // Determine the connections of the new combined strand
-  const long int xlinkFrom2 = this->simplifiedUniverse.strandFrom[strandIdx2];
-  long int newFrom = this->simplifiedUniverse.strandFrom[strandIdx1];
-  long int newTo = xlinkFrom2;
-
-  if (newFrom < 0) {
+  // a crosslink, else a connectable end, goes first
+  if ((newFrom < 0 && newTo >= 0) ||
+      (newFrom == EMPTY_BACKGROUND && newTo == UNCONNECTED)) {
     std::swap(newFrom, newTo);
   }
+  cu.strandFrom[keptIdx] = newFrom;
+  cu.strandTo[keptIdx] = newTo;
+  cu.beadsInStrand[keptIdx] += cu.beadsInStrand[droppedIdx];
 
-  // Use the properties of the first strand for the combined strand
-  // also, use the index of the first strand to write our new things into
-  assert(newFrom >= 0 || newTo < 0);
-  this->simplifiedUniverse.strandFrom[strandIdx1] = newFrom;
-  this->simplifiedUniverse.strandTo[strandIdx1] = newTo;
-  this->simplifiedUniverse.beadsInStrand[strandIdx1] = combinedBeads;
-
-  if (xlinkFrom2 >= 0) {
+  if (droppedAnchor >= 0) {
     std::vector<long int>& strandsOfXlink =
-      this->simplifiedUniverse.strandsOfXlink[static_cast<size_t>(xlinkFrom2)];
-    auto it = std::find(strandsOfXlink.begin(),
-                        strandsOfXlink.end(),
-                        static_cast<long int>(strandIdx2));
+      cu.strandsOfXlink[static_cast<size_t>(droppedAnchor)];
+    const auto it =
+      std::ranges::find(strandsOfXlink, static_cast<long int>(droppedIdx));
     if (it != strandsOfXlink.end()) {
-      *it = static_cast<long int>(strandIdx1);
+      *it = static_cast<long int>(keptIdx);
     }
-    this->simplifiedUniverse.strandFrom[strandIdx2] = UNCONNECTED;
   }
-
-  // Remove the old strand
-  this->removeStrand(strandIdx2);
+  cu.strandFrom[droppedIdx] = UNCONNECTED;
+  cu.strandTo[droppedIdx] = UNCONNECTED;
 }
 
 long int
@@ -2365,38 +2323,39 @@ MCUniverseGenerator::linkStrandToStrand(
   const std::vector<size_t>& candidateStrands,
   const double cInfinity)
 {
-  if (candidateStrands.size() < 2) {
-    return -1; // Need at least 2 free ends to make a link
-  }
-
-  // Calculate probabilities for all possible pairs
-  std::vector<double> probabilities;
-  probabilities.reserve(candidateStrands.size() - 1); // Exclude self-linking
+  INVALIDARG_EXP_IFN(cInfinity > 0., "C_infinity must be positive.");
+  std::vector<double> weights;
+  weights.reserve(candidateStrands.size());
   std::vector<size_t> validCandidates;
-  validCandidates.reserve(candidateStrands.size() - 1);
+  validCandidates.reserve(candidateStrands.size());
 
-  for (size_t otherEnd : candidateStrands) {
+  for (const size_t otherEnd : candidateStrands) {
     if (otherEnd == strandIdx) {
       continue; // Skip self-linking
     }
-    double prob = this->calculateStrandCombinationProbability(
-      strandIdx, otherEnd, cInfinity);
-    probabilities.push_back(prob);
-    validCandidates.push_back(otherEnd);
+    const double logWeight =
+      this->computeStrandPairLogWeight(strandIdx, otherEnd, cInfinity);
+    if (std::isfinite(logWeight)) {
+      weights.push_back(logWeight);
+      validCandidates.push_back(otherEnd);
+    }
   }
 
-  if (probabilities.empty()) {
+  if (validCandidates.empty()) {
     return -1;
   }
 
-  // Select a pair based on probability weights
-  std::discrete_distribution<size_t> pairDist(probabilities.begin(),
-                                              probabilities.end());
-  size_t selectedIdx = pairDist(this->rng);
-  size_t selectedOtherStrand = validCandidates[selectedIdx];
+  const double maxLogWeight = *std::ranges::max_element(weights);
+  for (double& weight : weights) {
+    weight = std::exp(weight - maxLogWeight);
+  }
+  std::discrete_distribution<size_t> pairDist(weights.begin(), weights.end());
+  const size_t selectedOtherStrand = validCandidates[pairDist(this->rng)];
 
-  // Combine the strands
-  this->combineStrands(strandIdx, selectedOtherStrand);
+  const size_t keptIdx = std::min(strandIdx, selectedOtherStrand);
+  const size_t droppedIdx = std::max(strandIdx, selectedOtherStrand);
+  this->mergeStrands(keptIdx, droppedIdx);
+  this->removeStrand(droppedIdx);
 
   return static_cast<long int>(selectedOtherStrand);
 }
@@ -2410,84 +2369,202 @@ MCUniverseGenerator::linkStrandsToStrandsToConversion(
                        targetStrandConversion <= 1.0,
                      "Target strand conversion must be between 0 and 1, got " +
                        std::to_string(targetStrandConversion) + ".");
+  INVALIDARG_EXP_IFN(cInfinity > 0., "C_infinity must be positive.");
 
-  // Count initial free ends
-  std::vector<size_t> freeStrandEnds = this->findFreeStrandEnds();
-  std::ranges::shuffle(freeStrandEnds, this->rng);
-  size_t initialFreeEndCount = freeStrandEnds.size();
+  CrosslinkerUniverse& cu = this->simplifiedUniverse;
+  const size_t nStrands = cu.strandFrom.size();
+  const size_t nCrosslinks = cu.xlinkTypes.size();
 
-  if (initialFreeEndCount == 0) {
-    return; // No free ends to link
+  // one entry per free strand end; tokenStrand says which strand it is on
+  std::vector<size_t> tokenStrand = this->findFreeStrandEnds();
+  if (tokenStrand.empty()) {
+    return;
+  }
+  std::ranges::shuffle(tokenStrand, this->rng);
+  const size_t nTokens = tokenStrand.size();
+  const size_t nConnectableEnds =
+    2 * nStrands -
+    static_cast<size_t>(std::ranges::count(cu.strandFrom, EMPTY_BACKGROUND) +
+                        std::ranges::count(cu.strandTo, EMPTY_BACKGROUND));
+
+  std::vector<std::vector<size_t>> tokensOfStrand(nStrands);
+  // the free ends, by whether their strand is connected to a crosslink
+  std::vector<size_t> anchored;
+  std::vector<size_t> unanchored;
+  std::vector<std::vector<size_t>> anchoredAtXlink(nCrosslinks);
+  std::vector<size_t> poolPosition(nTokens, 0);
+  std::vector<bool> isUsed(nTokens, false);
+  int maxBeads = 0;
+
+  const auto insertToken = [&](const size_t token) {
+    const size_t strand = tokenStrand[token];
+    const long int anchor = this->getAnchorOfFreeStrand(strand);
+    std::vector<size_t>& pool = anchor >= 0 ? anchored : unanchored;
+    poolPosition[token] = pool.size();
+    pool.push_back(token);
+    if (anchor >= 0) {
+      anchoredAtXlink[static_cast<size_t>(anchor)].push_back(token);
+    }
+    maxBeads = std::max(maxBeads, cu.beadsInStrand[strand]);
+  };
+  // must be called before the connections of the token's strand change
+  const auto eraseToken = [&](const size_t token) {
+    const long int anchor = this->getAnchorOfFreeStrand(tokenStrand[token]);
+    std::vector<size_t>& pool = anchor >= 0 ? anchored : unanchored;
+    pool[poolPosition[token]] = pool.back();
+    poolPosition[pool.back()] = poolPosition[token];
+    pool.pop_back();
+    if (anchor >= 0) {
+      std::erase(anchoredAtXlink[static_cast<size_t>(anchor)], token);
+    }
+  };
+
+  for (size_t token = 0; token < nTokens; ++token) {
+    tokensOfStrand[tokenStrand[token]].push_back(token);
+    insertToken(token);
   }
 
-  double nTotalStrandEnds =
-    static_cast<double>(this->simplifiedUniverse.strandFrom.size()) * 2.;
+  // with a max distance, only nearby crosslinks have to be searched
+  pylimer_tools::entities::EigenNeighbourList neighbourList;
+  const double typicalCutoff = this->getIdealCutoff();
+  if (typicalCutoff > 0. && nCrosslinks > 0) {
+    neighbourList.initialize(
+      this->getCrosslinkCoordinates(), this->box, typicalCutoff, 3.);
+  }
+  Eigen::ArrayXi nearbyXlinks;
 
-  for (size_t startingCandidateIdx = 0;
-       startingCandidateIdx < freeStrandEnds.size();
-       ++startingCandidateIdx) {
+  std::vector<size_t> candidates;
+  std::vector<double> weights;
+  std::vector<bool> isDropped(nStrands, false);
+  size_t nFreeEnds = nTokens;
+  const auto currentConversion = [&]() {
+    return static_cast<double>(nConnectableEnds - nFreeEnds) /
+           static_cast<double>(nConnectableEnds);
+  };
 
-    double currentConversion =
-      (nTotalStrandEnds - static_cast<double>(freeStrandEnds.size())) /
-      nTotalStrandEnds;
-    if (currentConversion >= targetStrandConversion) {
-      std::cout << "Target strand conversion " << targetStrandConversion
-                << " reached: " << currentConversion << " with "
-                << freeStrandEnds.size() << " free ends of " << nTotalStrandEnds
-                << " remaining." << std::endl;
-      break;
-    }
+  try {
+    for (size_t token = 0; token < nTokens && nFreeEnds >= 2 &&
+                           currentConversion() < targetStrandConversion;
+         ++token) {
+      if (isUsed[token]) {
+        continue;
+      }
+      const size_t strand = tokenStrand[token];
+      // a strand does not link to itself
+      for (const size_t own : tokensOfStrand[strand]) {
+        eraseToken(own);
+      }
+      const long int anchor = this->getAnchorOfFreeStrand(strand);
+      std::optional<size_t> partner;
 
-    size_t startingCandidate = freeStrandEnds[startingCandidateIdx];
-    long int targetStrand =
-      this->linkStrandToStrand(startingCandidate, freeStrandEnds, cInfinity);
+      if (anchor < 0) {
+        // all other free ends are equally likely
+        const size_t nOthers = anchored.size() + unanchored.size();
+        if (nOthers > 0) {
+          const size_t chosen =
+            std::uniform_int_distribution<size_t>(0, nOthers - 1)(this->rng);
+          partner = chosen < anchored.size()
+                      ? anchored[chosen]
+                      : unanchored[chosen - anchored.size()];
+        }
+      } else {
+        candidates.clear();
+        weights.clear();
+        double maxLogWeight = -std::numeric_limits<double>::infinity();
+        const auto consider = [&](const size_t candidate) {
+          const double logWeight = this->computeStrandPairLogWeight(
+            strand, tokenStrand[candidate], cInfinity);
+          if (std::isfinite(logWeight)) {
+            candidates.push_back(candidate);
+            weights.push_back(logWeight);
+            maxLogWeight = std::max(maxLogWeight, logWeight);
+          }
+        };
+        const double cutoff = this->maxDistanceProvider->getMaxDistance(
+          cu.beadsInStrand[strand] + maxBeads + 1);
+        if (neighbourList.isInitialized() && cutoff > 0.) {
+          const int nNearby = neighbourList.getIndicesCloseToCoordinates(
+            nearbyXlinks,
+            this->getCrosslinkPosition(static_cast<size_t>(anchor)),
+            cutoff);
+          for (int i = 0; i < nNearby; ++i) {
+            for (const size_t candidate :
+                 anchoredAtXlink[static_cast<size_t>(nearbyXlinks[i])]) {
+              consider(candidate);
+            }
+          }
+        } else {
+          for (const size_t candidate : anchored) {
+            consider(candidate);
+          }
+        }
+        // the unconnected strands, each with weight 1, as one entry
+        if (!unanchored.empty()) {
+          const double logWeight =
+            std::log(static_cast<double>(unanchored.size()));
+          weights.push_back(logWeight);
+          maxLogWeight = std::max(maxLogWeight, logWeight);
+        }
+        if (!weights.empty()) {
+          for (double& weight : weights) {
+            weight = std::exp(weight - maxLogWeight);
+          }
+          std::discrete_distribution<size_t> pairDist(weights.begin(),
+                                                      weights.end());
+          const size_t chosen = pairDist(this->rng);
+          partner = chosen < candidates.size()
+                      ? candidates[chosen]
+                      : unanchored[std::uniform_int_distribution<size_t>(
+                          0, unanchored.size() - 1)(this->rng)];
+        }
+      }
 
-    if (targetStrand < 0) {
-      std::cerr << "No suitable target strand found for candidate strand "
-                << startingCandidate << ". Skipping." << std::endl;
-      continue;
-    }
-    // we need to renumber the freeEnds (since merging the two strands led to
-    // them having now a new index, namely the `startingCandidate`) and remove
-    // the first occurrence of the two strands,
-    // startingCandidate and targetStrand
-    // Remove first occurrence of startingCandidate
-    freeStrandEnds.erase(freeStrandEnds.begin() +
-                         static_cast<std::ptrdiff_t>(startingCandidateIdx));
+      if (!partner.has_value()) {
+        for (const size_t own : tokensOfStrand[strand]) {
+          insertToken(own);
+        }
+        continue;
+      }
 
-    // Remove first occurrence of targetStrand
-    auto it2 =
-      std::find(freeStrandEnds.begin(), freeStrandEnds.end(), targetStrand);
-    RUNTIME_EXP_IFN(it2 != freeStrandEnds.end(),
-                    "Expected to find targetStrand");
-    freeStrandEnds.erase(it2);
+      const size_t partnerStrand = tokenStrand[*partner];
+      for (const size_t other : tokensOfStrand[partnerStrand]) {
+        eraseToken(other);
+      }
+      const size_t keptIdx = std::min(strand, partnerStrand);
+      const size_t droppedIdx = std::max(strand, partnerStrand);
+      this->mergeStrands(keptIdx, droppedIdx);
+      isDropped[droppedIdx] = true;
+      isUsed[token] = true;
+      isUsed[*partner] = true;
+      nFreeEnds -= 2;
 
-    size_t indexOfRemoved =
-      std::max(startingCandidate, static_cast<size_t>(targetStrand));
-    for (size_t i = 0; i < freeStrandEnds.size(); ++i) {
-      if (freeStrandEnds[i] > indexOfRemoved) {
-        freeStrandEnds[i]--;
-      } else if (freeStrandEnds[i] == indexOfRemoved) {
-        freeStrandEnds[i] =
-          std::min(startingCandidate, static_cast<size_t>(targetStrand));
+      // the other free ends of both strands are now on the merged one
+      std::vector<size_t> remaining;
+      for (const size_t merged : { strand, partnerStrand }) {
+        for (const size_t other : tokensOfStrand[merged]) {
+          if (!isUsed[other]) {
+            remaining.push_back(other);
+          }
+        }
+        tokensOfStrand[merged].clear();
+      }
+      for (const size_t other : remaining) {
+        tokenStrand[other] = keptIdx;
+        tokensOfStrand[keptIdx].push_back(other);
+        insertToken(other);
       }
     }
+  } catch (...) {
+    this->removeStrands(isDropped);
+    throw;
+  }
+  // remove the merged strands all at once
+  this->removeStrands(isDropped);
 
-#ifndef NDEBUG
-    for (const size_t freeEnd : freeStrandEnds) {
-      assert(freeEnd < this->simplifiedUniverse.strandFrom.size());
-    }
-#endif
-
-    // add some protection against infinite loops
-    if (freeStrandEnds.size() < 2) {
-      std::cerr << "Only " << freeStrandEnds.size()
-                << " free ends left, stopping linking strands to strands."
-                << std::endl;
-      break; // No point in continuing with only 2 or fewer ends
-    }
-
-    startingCandidateIdx -= 1;
+  if (currentConversion() < targetStrandConversion) {
+    std::cerr << "WARNING: Could not reach the strand conversion of "
+              << targetStrandConversion << ", only " << currentConversion()
+              << ", with " << nFreeEnds << " free ends remaining." << std::endl;
   }
 
   this->validateInternalState();

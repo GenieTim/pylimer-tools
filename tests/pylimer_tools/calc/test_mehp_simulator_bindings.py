@@ -297,7 +297,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         gen.set_seed(321)
         gen.set_mean_squared_bead_distance(1.0)
         gen.config_nr_of_mc_steps(0)
-        gen.add_crosslinkers(40, 4, 2, True)
+        gen.add_crosslinkers(40, 4, 2)
         gen.add_strands(75, [25] * 75, 1)
         gen.link_strands_to_conversion(0.9)
         sim = MEHPSimulator(gen.get_universe())
@@ -438,7 +438,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         gen.set_seed(999)
         gen.set_mean_squared_bead_distance(1.0)
         gen.config_nr_of_mc_steps(0)
-        gen.add_crosslinkers(40, 4, 2, True)
+        gen.add_crosslinkers(40, 4, 2)
         gen.add_strands(75, [25] * 75, 1)
         gen.link_strands_to_conversion(0.9)
 
@@ -523,7 +523,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         gen.set_seed(321)
         gen.set_mean_squared_bead_distance(1.0)
         gen.config_nr_of_mc_steps(0)
-        gen.add_crosslinkers(35, 4, 2, True)
+        gen.add_crosslinkers(35, 4, 2)
         gen.add_strands(65, [25] * 65, 1)
         gen.link_strands_to_conversion(0.9)
 
@@ -562,7 +562,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         gen.set_mean_squared_bead_distance(1.0)
         gen.config_nr_of_mc_steps(0)
 
-        gen.add_crosslinkers(60, 4, 2, True)
+        gen.add_crosslinkers(60, 4, 2)
         gen.add_strands(110, [25] * 110, 1)
         gen.add_monofunctional_strands(10, [15] * 10, 4)
         gen.link_strands_to_conversion(0.88)
@@ -717,7 +717,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         gen.set_mean_squared_bead_distance(1.0)
         gen.config_nr_of_mc_steps(0)
 
-        gen.add_crosslinkers(60, 4, 2, True)
+        gen.add_crosslinkers(60, 4, 2)
         gen.add_strands(110, [25] * 110, 1)
         gen.add_monofunctional_strands(10, [15] * 10, 4)
         gen.link_strands_to_conversion(0.88)

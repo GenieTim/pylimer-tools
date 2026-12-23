@@ -327,7 +327,7 @@ def _build_pdms_network(
     gen.set_bead_distance(l_kuhn)
     gen.set_mean_squared_bead_distance(r02, update_mean=False)
     gen.config_nr_of_mc_steps(0)
-    gen.add_crosslinkers(n_xlinks, 4, 2, True)
+    gen.add_crosslinkers(n_xlinks, 4, 2)
     gen.add_strands(n_strands, strand_lengths, 1)
     gen.link_strands_to_conversion(conversion)
     net = gen.get_mehp_network(entanglement_mode=EntanglementMode.NONE)
@@ -659,7 +659,7 @@ def _verify_slip_mode_constraint() -> Dict[str, Any]:
     gen.set_bead_distance(l_kuhn)
     gen.set_mean_squared_bead_distance(r02, update_mean=False)
     gen.config_nr_of_mc_steps(0)
-    gen.add_crosslinkers(50, 4, 2, True)
+    gen.add_crosslinkers(50, 4, 2)
     gen.add_strands(100, [25] * 100, 1)
     gen.link_strands_to_conversion(0.95)
     entanglements = gen.sample_entanglements(

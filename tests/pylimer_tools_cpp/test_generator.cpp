@@ -9,6 +9,7 @@
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
 #include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
+#include "../../src/pylimer_tools_cpp/topo/EntanglementDetector.h"
 #include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
 #include "../../src/pylimer_tools_cpp/utils/FastRng.h"
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
@@ -200,7 +201,13 @@ TEST_CASE("Universe can be generated", "[generator][MCUniverseGenerator]")
     generator.addStrands(2, 10, 1);
     REQUIRE_THROWS(generator.linkStrandsToConversion(2.0));
     REQUIRE_THROWS(generator.addRandomlyFunctionalizedStrands(
-      2, { 10, 10 }, 7, 3, 2, 2, true));
+      2,
+      { 10, 10 },
+      7,
+      3,
+      2,
+      2,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE));
     CHECK_THROWS(generator.addRandomlyFunctionalizedStrands(0, {}, 2));
     CHECK_THROWS(generator.addRandomlyFunctionalizedStrands(1, {}, 2));
     CHECK_THROWS(generator.addMonofunctionalStrands(1, std::vector<int>{}, -1));
@@ -753,7 +760,7 @@ TEST_CASE(
   SECTION("Without functionalization")
   {
     generator.addRandomlyFunctionalizedStrands(
-      10, { 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 }, 0., 2, 1, true);
+      10, { 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 }, 0., 2, 1, 1);
 
     pe::Universe universe = generator.getUniverse();
     CHECK(universe.getAtomsOfType(2).size() == 0);
@@ -770,7 +777,13 @@ TEST_CASE(
   {
     std::vector<int> chainLengths = pu::initializeWithValue(1000, 100);
     generator.addRandomlyFunctionalizedStrands(
-      1000, chainLengths, 0.2, 3, 2, 1, true);
+      1000,
+      chainLengths,
+      0.2,
+      3,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
 
     pe::Universe universe = generator.getUniverse();
     double nCrosslinks = static_cast<double>(universe.getAtomsOfType(2).size());
@@ -784,7 +797,13 @@ TEST_CASE(
   {
     std::vector<int> chainLengths = pu::initializeWithValue(1000, 100);
     generator.addRandomlyFunctionalizedStrands(
-      1000, chainLengths, 3.2, 1, 2, 1, true);
+      1000,
+      chainLengths,
+      3.2,
+      1,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
     CHECK_THAT(generator.getCurrentNrOfAvailableCrosslinkSites(),
                Catch::Matchers::WithinRel(1000 * 100 * 3.2, 0.01));
 
@@ -813,7 +832,8 @@ TEST_CASE("MCUniverseGenerator can generate with monofunctional chains",
 
   generator.addMonofunctionalStrands(100, 100, 5);
   CHECK(generator.getCurrentNrOfAtoms() == 100 * 100);
-  generator.addCrosslinkers(25, 4, 2, false);
+  generator.addCrosslinkers(
+    25, 4, 2, pylimer_tools::utils::PositionDistribution::BLUE_NOISE);
   CHECK(generator.getCurrentCrosslinkerConversion() == 0.);
   CHECK(generator.getCurrentNrOfAtoms() == 100 * 100 + 25);
   CHECK_NOTHROW(generator.linkStrandsToConversion(1.));
@@ -852,7 +872,13 @@ TEST_CASE("Randomly functionalized chains collapse",
 
   std::vector<int> chainLengths = pu::initializeWithValue(20, 100);
   generator.addRandomlyFunctionalizedStrands(
-    20, chainLengths, 7.2, 1, 2, 1, true);
+    20,
+    chainLengths,
+    7.2,
+    1,
+    2,
+    1,
+    pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
 
   CHECK_THAT(generator.getCurrentNrOfAvailableCrosslinkSites(),
              Catch::Matchers::WithinRel(20 * 100 * 7.2, 0.01));
@@ -944,7 +970,13 @@ TEST_CASE(
   const std::vector<int> chainLengths =
     noSecondaryLoops ? std::vector<int>{ 100, 100 } : std::vector<int>{ 100 };
   generator.addRandomlyFunctionalizedStrands(
-    nChains, chainLengths, 0.8, 4, 2, 1, true);
+    nChains,
+    chainLengths,
+    0.8,
+    4,
+    2,
+    1,
+    pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
   double nCrosslinkSites =
     static_cast<double>(generator.getCurrentNrOfAvailableCrosslinkSites());
   CHECK_THAT(nCrosslinkSites,
@@ -1029,7 +1061,14 @@ TEST_CASE("Regularly spaced functionalized strands can be generated",
     CAPTURE(nrOfStrands, spacing, offset, functionality);
 
     generator.addRegularlySpacedFunctionalizedStrands(
-      nrOfStrands, strandLengths, spacing, offset, functionality, 2, 1, true);
+      nrOfStrands,
+      strandLengths,
+      spacing,
+      offset,
+      functionality,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
 
     pe::Universe universe = generator.getUniverse();
     CHECK(universe.getAtomsOfType(2).size() == expectedCrosslinks);
@@ -1069,7 +1108,14 @@ TEST_CASE("Regularly spaced functionalized strands can be generated",
     CAPTURE(nrOfStrands, spacing, offset);
 
     CHECK_THROWS(generator.addRegularlySpacedFunctionalizedStrands(
-      nrOfStrands, strandLengths, spacing, offset, 4, 2, 1, true));
+      nrOfStrands,
+      strandLengths,
+      spacing,
+      offset,
+      4,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE));
   }
 }
 
@@ -1089,7 +1135,13 @@ TEST_CASE(
 
   std::vector<int> chainLengths = pu::initializeWithValue(202, 210);
   generator.addRandomlyFunctionalizedStrands(
-    202, chainLengths, 0.023809523, 1, 2, 1, true);
+    202,
+    chainLengths,
+    0.023809523,
+    1,
+    2,
+    1,
+    pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
   generator.addStrands(212, 107, 3);
   generator.addMonofunctionalStrands(586, 57, 4);
 
@@ -1186,7 +1238,13 @@ TEST_CASE("Universe generator with randomly functionalized chains use "
   SECTION("Randomly functionalized chains")
   {
     generator.addRandomlyFunctionalizedStrands(
-      chainLengths.size(), chainLengths, 0.7, 8, 2, 1, true);
+      chainLengths.size(),
+      chainLengths,
+      0.7,
+      8,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
     REQUIRE_NOTHROW(generator.validateInternalState());
 
     const pe::Universe universe = generator.getUniverse();
@@ -1198,7 +1256,12 @@ TEST_CASE("Universe generator with randomly functionalized chains use "
   SECTION("End-functionalized chains")
   {
     generator.addCrosslinkStrands(
-      chainLengths.size(), chainLengths, 8, 2, 1, true);
+      chainLengths.size(),
+      chainLengths,
+      8,
+      2,
+      1,
+      pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
     REQUIRE_NOTHROW(generator.validateInternalState());
 
     const pe::Universe universe = generator.getUniverse();
@@ -1224,13 +1287,14 @@ TEST_CASE("Universe generator uses correct w_sol even for strange structures",
 
   const std::vector<int> randomFchainLengths =
     pu::initializeWithValue(2020, 210);
-  generator.addRandomlyFunctionalizedStrands(randomFchainLengths.size(),
-                                             randomFchainLengths,
-                                             0.024285714285714285,
-                                             1,
-                                             2,
-                                             1,
-                                             true);
+  generator.addRandomlyFunctionalizedStrands(
+    randomFchainLengths.size(),
+    randomFchainLengths,
+    0.024285714285714285,
+    1,
+    2,
+    1,
+    pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
 
   const std::vector<int> chainLengths = pu::initializeWithValue(2121, 107);
   generator.addStrands(chainLengths.size(), chainLengths, 1);
@@ -1761,7 +1825,8 @@ TEST_CASE(
   generator.setMeanSquaredBeadDistance(1.0);
   generator.configNrOfMCSteps(0);
 
-  generator.addCrosslinkers(80, 4, 2, true);
+  generator.addCrosslinkers(
+    80, 4, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
   generator.addStrands(150, pu::initializeWithValue(150, 30), 1);
   generator.addMonofunctionalStrands(15, pu::initializeWithValue(15, 20), 4);
   generator.addStrands(
@@ -1903,7 +1968,8 @@ TEST_CASE(
   generator.setMeanSquaredBeadDistance(1.0);
   generator.configNrOfMCSteps(0);
 
-  generator.addCrosslinkers(80, 4, 2, true);
+  generator.addCrosslinkers(
+    80, 4, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
   generator.addStrands(150, pu::initializeWithValue(150, 30), 1);
   generator.addMonofunctionalStrands(15, pu::initializeWithValue(15, 20), 4);
   generator.addStrands(
@@ -2357,8 +2423,8 @@ TEST_CASE("MCUniverseGenerator supports triclinic/shifted boxes, blue noise, "
   gen.configPrimaryLoopProbability(0.0);
   // Exercise both white-noise and blue-noise placement inside triclinic shifted
   // box
-  gen.addCrosslinkers(12, 4, 7, /*whiteNoise=*/true);
-  gen.addCrosslinkers(12, 4, 7, /*whiteNoise=*/false);
+  gen.addCrosslinkers(12, 4, 7, pu::PositionDistribution::WHITE_NOISE);
+  gen.addCrosslinkers(12, 4, 7, pu::PositionDistribution::BLUE_NOISE);
   gen.addStrands(48, 12, 1);
   gen.addSolventChains(4, 6, 1);
   gen.linkStrandsToConversion(0.95);
@@ -3009,4 +3075,461 @@ TEST_CASE(
     const double meanB2 = sumB2 / static_cast<double>(nTotalBonds);
     CHECK_THAT(meanB2, Catch::Matchers::WithinAbs(targetB2, 0.15));
   }
+}
+
+namespace {
+/**
+ * Generator with one crosslink per strand, the strand's first end connected to
+ * it, and strand i consisting of 2^i beads (to identify merged strands)
+ */
+pu::MCUniverseGenerator
+generatorWithArms(const Eigen::VectorXd& positions,
+                  const int nrOfFreeStrands,
+                  const double side)
+{
+  pu::MCUniverseGenerator generator(side, side, side);
+  generator.setSeed(1);
+  generator.setMeanSquaredBeadDistance(4.);
+  const int nrOfArms = static_cast<int>(positions.size() / 3);
+  generator.addCrosslinkersAt(positions, 4);
+  std::vector<int> beads;
+  for (int i = 0; i < nrOfArms + nrOfFreeStrands; ++i) {
+    beads.push_back(1 << i);
+  }
+  generator.addStrands(nrOfArms + nrOfFreeStrands, beads, 1);
+  for (int i = 0; i < nrOfArms; ++i) {
+    generator.linkStrandTo(i, i);
+  }
+  return generator;
+}
+
+struct OracleStrand
+{
+  int beads;
+  long int anchor;
+  int nrOfFreeEnds;
+};
+
+/**
+ * Exact probabilities of the sets of merged strands obtained by linking free
+ * ends until no partner is left, written independently of the generator
+ */
+void
+enumerateLinking(const std::vector<OracleStrand>& strands,
+                 const Eigen::VectorXd& positions,
+                 const double maxDistanceMultiplier,
+                 const pe::Box& box,
+                 const double probability,
+                 std::map<std::vector<int>, double>& outcomes)
+{
+  const auto weight = [&](const OracleStrand& a, const OracleStrand& b) {
+    if (a.anchor < 0 || b.anchor < 0) {
+      return 1.;
+    }
+    Eigen::Vector3d distance =
+      positions.segment<3>(3 * b.anchor) - positions.segment<3>(3 * a.anchor);
+    box.handlePBC(distance);
+    const double r02 = (a.beads + b.beads + 1) * 4.;
+    if (maxDistanceMultiplier > 0. &&
+        distance.norm() >= maxDistanceMultiplier * std::sqrt(r02)) {
+      return 0.;
+    }
+    return std::exp(-1.5 * distance.squaredNorm() / r02);
+  };
+
+  std::vector<double> totalWeight(strands.size(), 0.);
+  int nrOfStarts = 0;
+  for (size_t i = 0; i < strands.size(); ++i) {
+    for (size_t j = 0; j < strands.size(); ++j) {
+      if (i != j) {
+        totalWeight[i] +=
+          strands[j].nrOfFreeEnds * weight(strands[i], strands[j]);
+      }
+    }
+    if (totalWeight[i] > 0.) {
+      nrOfStarts += strands[i].nrOfFreeEnds;
+    }
+  }
+  if (nrOfStarts == 0) {
+    std::vector<int> key;
+    for (const OracleStrand& strand : strands) {
+      key.push_back(strand.beads);
+    }
+    std::ranges::sort(key);
+    outcomes[key] += probability;
+    return;
+  }
+
+  for (size_t i = 0; i < strands.size(); ++i) {
+    if (totalWeight[i] <= 0.) {
+      continue;
+    }
+    for (size_t j = 0; j < strands.size(); ++j) {
+      const double pairWeight =
+        i == j ? 0. : strands[j].nrOfFreeEnds * weight(strands[i], strands[j]);
+      if (pairWeight <= 0.) {
+        continue;
+      }
+      std::vector<OracleStrand> next = strands;
+      next[i] = { strands[i].beads + strands[j].beads,
+                  strands[i].anchor >= 0 ? strands[i].anchor
+                                         : strands[j].anchor,
+                  strands[i].nrOfFreeEnds + strands[j].nrOfFreeEnds - 2 };
+      next.erase(next.begin() + static_cast<std::ptrdiff_t>(j));
+      enumerateLinking(next,
+                       positions,
+                       maxDistanceMultiplier,
+                       box,
+                       probability * strands[i].nrOfFreeEnds / nrOfStarts *
+                         pairWeight / totalWeight[i],
+                       outcomes);
+    }
+  }
+}
+
+std::vector<int>
+sortedBeadCounts(const pu::MCUniverseGenerator& generator)
+{
+  std::vector<int> result = generator.getCrosslinkerUniverse().beadsInStrand;
+  std::ranges::sort(result);
+  return result;
+}
+}
+
+TEST_CASE("Strand ends are linked according to their distance",
+          "[generator][MCUniverseGenerator][tetra-peg]")
+{
+  Eigen::VectorXd positions(12);
+  positions << 1., 1., 1., 3., 1., 1., 7., 1., 1., 13., 1., 1.;
+  const pu::MCUniverseGenerator generator =
+    generatorWithArms(positions, 0, 40.);
+
+  constexpr int nrOfSamples = 40000;
+  std::map<long int, int> nrOfLinks;
+  for (int sample = 0; sample < nrOfSamples; ++sample) {
+    pu::MCUniverseGenerator copy = generator;
+    copy.setSeed(sample);
+    nrOfLinks[copy.linkStrandToStrand(size_t{ 0 }, 1.)] += 1;
+  }
+
+  std::array<double, 4> weights = { 0., 0., 0., 0. };
+  double totalWeight = 0.;
+  for (int i = 1; i < 4; ++i) {
+    const double distance = positions(3 * i) - positions(0);
+    weights[i] =
+      std::exp(-1.5 * distance * distance / ((1 + (1 << i) + 1) * 4.));
+    totalWeight += weights[i];
+  }
+  for (int i = 1; i < 4; ++i) {
+    CAPTURE(i);
+    CHECK(nrOfLinks[i] / static_cast<double>(nrOfSamples) ==
+          Catch::Approx(weights[i] / totalWeight).margin(0.012));
+  }
+}
+
+TEST_CASE("Distant strand ends can be linked despite underflowing weights",
+          "[generator][MCUniverseGenerator][tetra-peg]")
+{
+  Eigen::VectorXd positions(9);
+  positions << 1., 1., 1., 30., 1., 1., 45., 1., 1.;
+  pu::MCUniverseGenerator generator = generatorWithArms(positions, 0, 100.);
+  generator.setMeanSquaredBeadDistance(1e-3);
+  pu::MCUniverseGenerator other = generatorWithArms(positions, 0, 100.);
+
+  // the weights are those of the strands' own <b^2>
+  CHECK(other.linkStrandToStrand(size_t{ 0 }, 1e-3) == 1);
+  generator.useLinearMaxDistance(1.);
+  CHECK(generator.linkStrandToStrand(size_t{ 0 }, 1.) == -1);
+}
+
+TEST_CASE("The default z-score max distance uses the generator's <b^2>",
+          "[generator][MCUniverseGenerator][MaxDistanceProvider]")
+{
+  Eigen::VectorXd positions(6);
+  positions << 1., 1., 1., 9., 1., 1.;
+  pu::MCUniverseGenerator generator = generatorWithArms(positions, 0, 40.);
+  // max distance for the 4 bonds: 3 * sqrt(4 * 4) = 12, not 3 * sqrt(4) = 6
+  generator.useZScoreMaxDistance(3.);
+  CHECK(generator.linkStrandToStrand(size_t{ 0 }, 1.) == 1);
+}
+
+TEST_CASE("linkStrandsToStrandsToConversion samples the pairs like "
+          "linkStrandToStrand",
+          "[generator][MCUniverseGenerator][tetra-peg]")
+{
+  const double maxDistanceMultiplier = GENERATE(-1., 1.2);
+  const int nrOfFreeStrands = GENERATE(0, 1);
+  CAPTURE(maxDistanceMultiplier, nrOfFreeStrands);
+
+  const pe::Box box(40., 40., 40.);
+  Eigen::VectorXd positions(12);
+  positions << 1., 1., 1., 39., 1., 1., 9., 1., 1., 14., 1., 1.;
+  pu::MCUniverseGenerator generator =
+    generatorWithArms(positions, nrOfFreeStrands, 40.);
+  if (maxDistanceMultiplier > 0.) {
+    generator.useZScoreMaxDistance(maxDistanceMultiplier);
+  }
+
+  std::vector<OracleStrand> strands;
+  for (int i = 0; i < 4; ++i) {
+    strands.push_back({ 1 << i, i, 1 });
+  }
+  if (nrOfFreeStrands > 0) {
+    strands.push_back({ 1 << 4, -1, 2 });
+  }
+  std::map<std::vector<int>, double> expected;
+  enumerateLinking(
+    strands, positions, maxDistanceMultiplier, box, 1., expected);
+
+  constexpr int nrOfSamples = 40000;
+  std::map<std::vector<int>, int> observed;
+  for (int sample = 0; sample < nrOfSamples; ++sample) {
+    pu::MCUniverseGenerator copy = generator;
+    copy.setSeed(sample);
+    copy.linkStrandsToStrandsToConversion(1.);
+    observed[sortedBeadCounts(copy)] += 1;
+  }
+
+  for (const auto& [outcome, count] : observed) {
+    CAPTURE(outcome);
+    CHECK(expected.count(outcome) == 1);
+  }
+  for (const auto& [outcome, probability] : expected) {
+    CAPTURE(outcome, probability);
+    CHECK(observed[outcome] / static_cast<double>(nrOfSamples) ==
+          Catch::Approx(probability).margin(0.012));
+  }
+}
+
+TEST_CASE("Strand ends can be linked to dangling and solvent chains",
+          "[generator][MCUniverseGenerator]")
+{
+  pu::MCUniverseGenerator generator(20., 20., 20.);
+  generator.setSeed(3);
+  generator.addStarCrosslinkers(10, 4, 8, 2, 1);
+  generator.addMonofunctionalStrands(20, 5, 1);
+  generator.addSolventChains(3, 5, 1);
+  const size_t nrOfAtoms = generator.getCurrentNrOfAtoms();
+
+  // the never connected ends do not count
+  CHECK(generator.getCurrentStrandsConversion() == Catch::Approx(40. / 100.));
+  generator.linkStrandsToStrandsToConversion(1.);
+  CHECK(generator.getCurrentStrandsConversion() == 1.);
+  CHECK_NOTHROW(generator.validateInternalState());
+  CHECK(generator.getCurrentNrOfAtoms() == nrOfAtoms);
+  CHECK(generator.getUniverse().getNrOfAtoms() == nrOfAtoms);
+}
+
+TEST_CASE("Conversions of an empty generator are zero",
+          "[generator][MCUniverseGenerator]")
+{
+  pu::MCUniverseGenerator generator(10., 10., 10.);
+  CHECK(generator.getCurrentCrosslinkerConversion() == 0.);
+  CHECK(generator.getCurrentStrandsConversion() == 0.);
+  generator.addSolventChains(3, 5);
+  CHECK(generator.getCurrentStrandsConversion() == 0.);
+}
+
+TEST_CASE("Box lengths are validated",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  CHECK_THROWS_AS(pu::MCUniverseGenerator(0., 1., 1.), std::invalid_argument);
+  CHECK_THROWS_AS(pu::MCUniverseGenerator(1., -1., 1.), std::invalid_argument);
+}
+
+TEST_CASE("Cross-linker chain ids stay ordered when mixing add methods",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  pu::MCUniverseGenerator generator(20., 20., 20.);
+  generator.setSeed(5);
+  generator.addRandomlyFunctionalizedStrands(
+    100, std::vector<int>(100, 10), 0.01);
+  CHECK_NOTHROW(generator.addCrosslinkers(3));
+  CHECK_NOTHROW(generator.addCrosslinkStrands(4, std::vector<int>(4, 5)));
+  CHECK_NOTHROW(generator.addRandomlyFunctionalizedStrands(
+    10, std::vector<int>(10, 10), 0.2));
+  CHECK_NOTHROW(generator.validateInternalState());
+
+  const std::vector<int>& ids = generator.getCrosslinkerUniverse().xlinkChainId;
+  CHECK(std::ranges::is_sorted(ids));
+}
+
+TEST_CASE("Tracking backward without a step to undo throws",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  pu::MCUniverseGenerator generator(10., 10., 10.);
+  generator.setSeed(5);
+  generator.addCrosslinkers(5);
+  generator.addStrands(5, 10);
+  CHECK_THROWS_AS(
+    generator.linkStrandsCallback([](const pu::MCUniverseGenerator&, long int) {
+      return pu::BackTrackStatus::TRACK_BACKWARD;
+    }),
+    std::invalid_argument);
+  CHECK_NOTHROW(generator.validateInternalState());
+}
+
+TEST_CASE("Backtracking restores the previous state",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  const int seed = GENERATE(range(1, 6));
+  CAPTURE(seed);
+  pu::MCUniverseGenerator generator(10., 10., 10.);
+  generator.setSeed(seed);
+  generator.configPrimaryLoopProbability(0.);
+  // only two crosslinks and no primary loops: some steps find no partner
+  generator.addCrosslinkers(2, 10);
+  generator.addStrands(8, 10);
+
+  using State = std::tuple<std::vector<long int>,
+                           std::vector<long int>,
+                           std::vector<std::vector<long int>>,
+                           size_t>;
+  std::map<long int, State> states;
+  std::mt19937 rng(seed);
+  long int nrOfCalls = 0;
+  long int maxRemaining = 0;
+  generator.linkStrandsCallback(
+    [&](const pu::MCUniverseGenerator& gen, const long int remaining) {
+      maxRemaining = std::max(maxRemaining, remaining);
+      const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+        gen.getCrosslinkerUniverse();
+      const State state(cu.strandFrom,
+                        cu.strandTo,
+                        cu.strandsOfXlink,
+                        gen.getCurrentNrOfAvailableCrosslinkSites());
+      const auto [it, isNew] = states.try_emplace(remaining, state);
+      CHECK(it->second == state);
+      CHECK_NOTHROW(gen.validateInternalState());
+
+      nrOfCalls += 1;
+      if (nrOfCalls > 200) {
+        return pu::BackTrackStatus::STOP;
+      }
+      const bool backward = remaining < maxRemaining && rng() % 2 == 0;
+      if (!backward) {
+        // a new step: it may lead to a different state
+        states.erase(remaining - 1);
+      }
+      return backward ? pu::BackTrackStatus::TRACK_BACKWARD
+                      : pu::BackTrackStatus::TRACK_FORWARD;
+    });
+  CHECK_NOTHROW(generator.validateInternalState());
+}
+
+TEST_CASE("Generated universes are wrapped, with matching image flags",
+          "[generator][MCUniverseGenerator][Box]")
+{
+  const bool triclinic = GENERATE(false, true);
+  CAPTURE(triclinic);
+  const pe::Box box = triclinic
+                        ? pe::Box(-3., 3., -3., 3., -3., 3., 1.8, -0.9, 1.2)
+                        : pe::Box(6., 6., 6.);
+  pu::MCUniverseGenerator generator(box);
+  generator.setSeed(12);
+  generator.configNrOfMCSteps(0);
+  generator.addCrosslinkers(12);
+  generator.addCrosslinkStrands(4, std::vector<int>(4, 40));
+  generator.addStrands(20, 30);
+  generator.addSolventChains(4, 50);
+  generator.linkStrandsToConversion(0.6);
+
+  const pe::Universe universe = generator.getUniverse();
+  for (const pe::Atom& atom : universe.getAtoms()) {
+    const Eigen::Vector3d fractional = box.toFractional(atom.getCoordinates());
+    CHECK(fractional.minCoeff() >= -1e-10);
+    CHECK(fractional.maxCoeff() <= 1. + 1e-10);
+  }
+
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+    generator.getCrosslinkerUniverse();
+  long int atomId = 1;
+  for (size_t i = 0; i < cu.xlinkX.size(); ++i, ++atomId) {
+    const Eigen::Vector3d generated(cu.xlinkX[i], cu.xlinkY[i], cu.xlinkZ[i]);
+    CHECK((universe.getAtom(atomId).getUnwrappedCoordinates(box) - generated)
+            .norm() < 1e-10);
+  }
+  for (size_t strand = 0; strand < cu.strandFrom.size(); ++strand) {
+    const Eigen::VectorXd beads =
+      pt::entanglement_detection::sampleStrandBeadsOnDemand(
+        box, cu, strand, cu.strandSeeds[strand], 0);
+    for (Eigen::Index i = 0; i < beads.size() / 3; ++i, ++atomId) {
+      CHECK((universe.getAtom(atomId).getUnwrappedCoordinates(box) -
+             beads.segment<3>(3 * i))
+              .norm() < 1e-10);
+    }
+  }
+}
+
+TEST_CASE("relaxCrosslinks keeps strands longer than half the box stretched",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  const bool assumeBoxLargeEnough = GENERATE(false, true);
+  CAPTURE(assumeBoxLargeEnough);
+  pu::MCUniverseGenerator generator(10., 10., 10.);
+  generator.setSeed(1);
+  Eigen::VectorXd positions(9);
+  positions << 0., 5., 5., 4., 5., 5., 7., 5., 5.;
+  generator.addCrosslinkersAt(positions, 10);
+  // a loop through the periodic box, with one soft and two stiff sections
+  generator.addStrands(11, 10);
+  size_t strand = 0;
+  for (const auto& [from, to, count] : { std::tuple{ 0, 1, 1 },
+                                         std::tuple{ 1, 2, 5 },
+                                         std::tuple{ 2, 0, 5 } }) {
+    for (int i = 0; i < count; ++i, ++strand) {
+      generator.linkStrandTo(strand, from);
+      generator.linkStrandTo(strand, to);
+    }
+  }
+  if (assumeBoxLargeEnough) {
+    generator.relaxCrosslinks(true);
+  } else {
+    generator.relaxCrosslinks();
+  }
+
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+    generator.getCrosslinkerUniverse();
+  Eigen::Vector3d secondSection(cu.xlinkX[2] - cu.xlinkX[1],
+                                cu.xlinkY[2] - cu.xlinkY[1],
+                                cu.xlinkZ[2] - cu.xlinkZ[1]);
+  generator.getBox().handlePBC(secondSection);
+  // the loop's 10 units of length split 5 : 1 : 1, or collapse
+  CHECK(secondSection.norm() ==
+        Catch::Approx(assumeBoxLargeEnough ? 0. : 10. / 7.).margin(1e-4));
+}
+
+TEST_CASE("Random walks reject impossible parameters",
+          "[topo][RandomWalker][regression]")
+{
+  const pe::Box box(10., 10., 10.);
+  const Eigen::Vector3d origin = Eigen::Vector3d::Zero();
+  const Eigen::Vector3d target = Eigen::Vector3d::Ones();
+  std::mt19937 rng(1);
+  CHECK_THROWS_AS(pu::doRandomWalkChain(5, 2., 1., rng), std::invalid_argument);
+  CHECK_THROWS_AS(pu::doRandomWalkChain(-1, 1., 1., rng),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(
+    pu::doRandomWalkChainFromTo(box, origin, target, -1, 1., 1., rng),
+    std::invalid_argument);
+  CHECK_THROWS_AS(
+    pu::doRandomWalkChainFromToMC(box, origin, target, 5, 2., 1., rng, 0),
+    std::invalid_argument);
+  CHECK_THROWS_AS(pu::doLinearWalkChainFromTo(box, origin, target, -1),
+                  std::invalid_argument);
+  // rounded parameters of a fixed step length are accepted
+  CHECK_NOTHROW(pu::doRandomWalkChain(5, 1.542, 1.542 * 1.542 * 0.99, rng));
+}
+
+TEST_CASE("linkStrandToStrand skips strand ends without a partner in reach",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  Eigen::VectorXd positions(9);
+  positions << 1., 1., 1., 3., 1., 1., 20., 20., 20.;
+  const int seed = GENERATE(range(0, 20));
+  pu::MCUniverseGenerator generator = generatorWithArms(positions, 0, 40.);
+  generator.setSeed(seed);
+  generator.useLinearMaxDistance(1.);
+  CHECK(generator.linkStrandToStrand());
+  CHECK_FALSE(generator.linkStrandToStrand());
 }

@@ -25,6 +25,7 @@ init_pylimer_bound_generators(py::module_& m)
   py::class_<MaxDistanceProvider, std::shared_ptr<MaxDistanceProvider>>(
     m, "MaxDistanceProvider", R"pbdoc(
      A generic implementation of a class, that shall provide a maximum distance for the MC sampling.
+     Pass an instance to :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider`.
      )pbdoc")
     .def("get_max_distance",
          &MaxDistanceProvider::getMaxDistance,
@@ -109,6 +110,9 @@ init_pylimer_bound_generators(py::module_& m)
              std::shared_ptr<NoMaxDistanceProvider>>(
     m, "NoMaxDistanceProvider", R"pbdoc(
     For MC generation, to disable the neighbour list usage.
+
+    Every partner search then evaluates all candidates, i.e., linking scales quadratically
+    with the number of strands.
     )pbdoc")
     .def(py::init<>())
     .def("get_max_distance",
@@ -141,7 +145,18 @@ init_pylimer_bound_generators(py::module_& m)
     .value("TRACK_BACKWARD",
            BackTrackStatus::TRACK_BACKWARD,
            "Track backward in the linking process")
-    .export_values()
+    .finalize();
+
+  py::native_enum<PositionDistribution>(
+    m, "PositionDistribution", "enum.Enum", R"pbdoc(
+     How random positions are distributed in the box.
+     )pbdoc")
+    .value("WHITE_NOISE",
+           PositionDistribution::WHITE_NOISE,
+           "Independently and uniformly")
+    .value("BLUE_NOISE",
+           PositionDistribution::BLUE_NOISE,
+           "Spread apart from each other (Mitchell's best candidate algorithm)")
     .finalize();
 
   py::class_<MCUniverseGenerator, py::smart_holder>(
@@ -175,6 +190,13 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("lx") = 10.,
          py::arg("ly") = 10.,
          py::arg("lz") = 10.)
+    .def(py::init<const pylimer_tools::entities::Box&>(),
+         R"pbdoc(
+         Initialize a new MCUniverseGenerator with a given (possibly triclinic) box.
+
+         :param box: The simulation box.
+         )pbdoc",
+         py::arg("box"))
     .def("set_seed",
          &MCUniverseGenerator::setSeed,
          R"pbdoc(
@@ -290,26 +312,27 @@ init_pylimer_bound_generators(py::module_& m)
 
          :param std_multiplier: The Z-Score, the multiplier of the standard deviation of the end-to-end distribution.
                E.g., 3. for 99.9994% of all conformations.
-         :param in_sqrt_multiplier: The multiplier with the :math:`N` in the square root. Probably :math:`<b^2>`.
+         :param in_sqrt_multiplier: The multiplier with the :math:`N` in the square root.
+               Defaults to the mean squared bead distance :math:`<b^2>` of this generator at the time of this call.
          )pbdoc",
          py::arg("std_multiplier"),
-         py::arg("in_sqrt_multiplier") = 1.)
-    //     .def("config_max_distance_provider",
-    //          &MCUniverseGenerator::configMaxDistanceProvider,
-    //          R"pbdoc(
-    //          For larger systems, you may want to set this value to something
-    //          other than the NoMaxDistanceProvider in order to improve
-    //          sampling performance.
+         py::arg("in_sqrt_multiplier") = py::none())
+    .def(
+      "config_max_distance_provider",
+      [](MCUniverseGenerator& generator, const MaxDistanceProvider& provider) {
+        generator.configMaxDistanceProvider(provider.clone());
+      },
+      R"pbdoc(
+         Set the provider of the maximum distance within which partners are searched.
+         The generator keeps a copy.
 
-    //          For example, you may expect a maximum end-to-end distance of a
-    //          chain to be :math:`N b`, in which case you would set this value
-    //          to LinearMaxDistanceProvider(:math:`b`).
+         For larger systems, set this to something other than the
+         :class:`~pylimer_tools_cpp.NoMaxDistanceProvider` (the default) to avoid
+         quadratic scaling of the linking.
 
-    //          Note that the neighbour list is initialized when this function
-    //          is called. It does respect all :math:`N` that are set at that
-    //          point. Therefore, try to call this method after adding strands,
-    //          before doing crosslinking. Before that, it's not relevant for
-    //          performance anyway. )pbdoc", py::arg("provider"))
+         :param provider: A :class:`~pylimer_tools_cpp.MaxDistanceProvider`.
+         )pbdoc",
+      py::arg("provider"))
     .def("add_crosslinkers_at",
          &MCUniverseGenerator::addCrosslinkersAt,
          R"pbdoc(
@@ -330,12 +353,14 @@ init_pylimer_bound_generators(py::module_& m)
             :param nr_of_crosslinkers: Number of crosslinkers to add.
             :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
             :param crosslinker_type: Atom type of the crosslinkers (default: 2).
-            :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).
+            :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).
             )pbdoc",
          py::arg("nr_of_crosslinkers"),
          py::arg("crosslinker_functionality") = 4,
          py::arg("crosslinker_type") = 2,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("add_randomly_functionalized_strands",
          &MCUniverseGenerator::addRandomlyFunctionalizedStrands,
          R"pbdoc(
@@ -347,7 +372,7 @@ init_pylimer_bound_generators(py::module_& m)
           :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
           :param crosslinker_type: Atom type of the crosslinkers (default: 2).
           :param strand_atom_type: Atom type of the beads that stay (default: 1).
-          :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+          :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
      )pbdoc",
          py::arg("nr_of_strands"),
          py::arg("strand_length"),
@@ -355,7 +380,9 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("crosslinker_functionality") = 4,
          py::arg("crosslinker_type") = 2,
          py::arg("strand_atom_type") = 1,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("add_regularly_spaced_functionalized_strands",
          &MCUniverseGenerator::addRegularlySpacedFunctionalizedStrands,
          R"pbdoc(
@@ -368,7 +395,7 @@ init_pylimer_bound_generators(py::module_& m)
           :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
           :param crosslinker_type: Atom type of the crosslinkers (default: 2).
           :param strand_atom_type: Atom type of the beads that stay (default: 1).
-          :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+          :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
      )pbdoc",
          py::arg("nr_of_strands"),
          py::arg("strand_length"),
@@ -377,7 +404,9 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("crosslinker_functionality") = 4,
          py::arg("crosslinker_type") = 2,
          py::arg("strand_atom_type") = 1,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("add_functionalized_strands",
          &MCUniverseGenerator::addFunctionalizedStrandsImpl,
          R"pbdoc(
@@ -416,7 +445,7 @@ init_pylimer_bound_generators(py::module_& m)
           :param default_crosslinker_functionality: Default functionality for crosslinks (used for positioning).
           :param crosslinker_type: Atom type of the crosslinkers (default: 2).
           :param strand_atom_type: Atom type of the beads that stay (default: 1).
-          :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).     
+          :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).     
      )pbdoc",
          py::arg("nr_of_strands"),
          py::arg("strand_length"),
@@ -424,7 +453,9 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("default_crosslinker_functionality"),
          py::arg("crosslinker_type") = 2,
          py::arg("strand_atom_type") = 1,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("add_end_functionalized_strands",
          &MCUniverseGenerator::addCrosslinkStrands,
          R"pbdoc(
@@ -435,14 +466,16 @@ init_pylimer_bound_generators(py::module_& m)
             :param crosslinker_functionality: Functionality of the crosslinkers (default: 4).
             :param crosslinker_type: Atom type of the crosslinkers (default: 2).
             :param strand_atom_type: Atom type of the beads that are not at the ends (default: 1).
-            :param white_noise: Whether to use white noise (true) or blue noise (false) for the positions of the crosslinkers (default: true).
+            :param position_distribution: How to place the crosslinkers (default: PositionDistribution.WHITE_NOISE).
             )pbdoc",
          py::arg("nr_of_strands"),
          py::arg("strand_length"),
          py::arg("crosslinker_functionality") = 4,
          py::arg("crosslinker_type") = 2,
          py::arg("strand_atom_type") = 1,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("add_solvent_chains",
          &MCUniverseGenerator::addSolventChains,
          R"pbdoc(
@@ -451,14 +484,12 @@ init_pylimer_bound_generators(py::module_& m)
             :param nr_of_solvent_chains: Number of solvent chains to add.
             :param solvent_chain_length: Length of each solvent chain in beads.
             :param solvent_atom_type: Atom type for solvent chain beads (default: 3).
-            :param white_noise: Whether to use white noise (true) or blue noise (false) for positioning (default: true).
             )pbdoc",
          py::arg("nr_of_solvent_chains"),
          py::arg("solvent_chain_length"),
-         py::arg("solvent_atom_type") = 3,
-         py::arg("white_noise") = true)
+         py::arg("solvent_atom_type") = 3)
     .def("add_monofunctional_strands",
-         py::overload_cast<int, std::vector<int>, int>(
+         py::overload_cast<int, const std::vector<int>&, int>(
            &MCUniverseGenerator::addMonofunctionalStrands),
          R"pbdoc(
          Add multiple monofunctional strands with specified bead types.
@@ -471,7 +502,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("monofunctional_strand_length"),
          py::arg("monofunctional_strand_atom_type") = 4)
     .def("add_strands",
-         py::overload_cast<int, std::vector<int>, int>(
+         py::overload_cast<int, const std::vector<int>&, int>(
            &MCUniverseGenerator::addStrands),
          R"pbdoc(
             Add strands.
@@ -486,7 +517,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("strand_lengths"),
          py::arg("strand_atom_type") = 1)
     .def("add_star_crosslinkers",
-         py::overload_cast<int, int, int, int, int, bool>(
+         py::overload_cast<int, int, int, int, int, PositionDistribution>(
            &MCUniverseGenerator::addStarCrosslinkers),
          R"pbdoc(
          Add star-like crosslinkers with pre-connected strands (useful e.g. for tetra-PEG networks).
@@ -503,14 +534,16 @@ init_pylimer_bound_generators(py::module_& m)
          :param beads_per_strand: Number of beads in each strand
          :param crosslinker_atom_type: Atom type for the crosslinker
          :param strand_atom_type: Atom type for the strand beads
-         :param white_noise: Whether to use white noise positioning
+         :param position_distribution: How to place the star centres (default: PositionDistribution.WHITE_NOISE).
          )pbdoc",
          py::arg("nr_of_stars"),
          py::arg("functionality"),
          py::arg("beads_per_strand"),
          py::arg("crosslinker_atom_type") = 2,
          py::arg("strand_atom_type") = 1,
-         py::arg("white_noise") = true)
+         py::arg_v("position_distribution",
+                   PositionDistribution::WHITE_NOISE,
+                   "PositionDistribution.WHITE_NOISE"))
     .def("link_strand",
          &MCUniverseGenerator::linkStrand,
          R"pbdoc(
@@ -567,11 +600,14 @@ init_pylimer_bound_generators(py::module_& m)
          R"pbdoc(
             Link strands to crosslinkers using a custom callback function to control when to stop.
 
-            The callback function receives the current MCUniverseGenerator state and the current step number,
-            and should return a BackTrackStatus value:
+            The callback function is called before every step with the current MCUniverseGenerator
+            and the number of remaining steps, and should return a BackTrackStatus value:
+
             - STOP: Stop the linking process
-            - TRACK_FORWARD: Continue linking, make more bonds
-            - TRACK_BACKWARD: Track backward in the linking process, i.e., remove bonds again
+            - TRACK_FORWARD: Continue linking, i.e., connect the next free strand end.
+              The end stays free if no partner is available.
+            - TRACK_BACKWARD: Undo the latest step of this call (including one that found no partner).
+              Raises a ValueError if there is no step to undo.
 
             :param linking_controller: Callback function that controls the linking process. 
                                       Function signature: (MCUniverseGenerator, int) -> BackTrackStatus
@@ -585,12 +621,16 @@ init_pylimer_bound_generators(py::module_& m)
       R"pbdoc(
          Link two free strand ends together directly.
          This method finds free strand ends and combines them into a single strand based on
-         end-to-end distance probability distributions.
+         end-to-end distance probability distributions:
+         the weight of two ends is the Gaussian weight of the distance between the crosslinks
+         at the other ends of the two strands, for a chain of the combined length,
+         times the primary and secondary loop probabilities.
+         Pairs further apart than the maximum distance are not considered.
 
          .. caution::
 
                - The strand indices will change after this method is called.
-               - The probability of linking to the end of a free strand is the same as 
+               - The probability of linking to the end of a strand without crosslink is the same as 
                  linking to an end with a distance 0.
 
          :param c_infinity: Statistical parameter for end-to-end distance calculation
@@ -601,9 +641,12 @@ init_pylimer_bound_generators(py::module_& m)
          &MCUniverseGenerator::linkStrandsToStrandsToConversion,
          R"pbdoc(
          Link free strand ends to each other until target conversion is reached.
-         This method repeatedly calls :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand` 
-         in a slightly more efficient manner than you could from Python,
-         until the specified conversion of free strand ends is achieved.
+         Partners are chosen like in :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand`.
+         With a maximum distance configured, the run time scales about linearly with the number
+         of strands, without, quadratically.
+
+         The conversion is the fraction of connectable strand ends that are not free,
+         i.e., ends which are never connected (of solvent or dangling chains) are not counted.
 
          .. warning::
 
@@ -615,7 +658,7 @@ init_pylimer_bound_generators(py::module_& m)
 
             Beware of the notes on :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand`.
 
-         :param target_strand_conversion: Target conversion of free strand ends (0.0 to 1.0)
+         :param target_strand_conversion: Target conversion of the strand ends (0.0 to 1.0)
          :param c_infinity: Statistical parameter for end-to-end distance calculation
          )pbdoc",
          py::arg("target_strand_conversion"),
@@ -633,33 +676,32 @@ init_pylimer_bound_generators(py::module_& m)
          R"pbdoc(
          Run force relaxation with the crosslinkers and their strands,
          to have the crosslinks in their statistically most probable position.
-         )pbdoc")
-    .def("get_current_nr_of_atoms",
-         &MCUniverseGenerator::getCurrentNrOfAtoms,
-         R"pbdoc(
-         Get the current number of atoms that the universe would/will have.
 
-         :return: Number of atoms in the generated universe.
-         )pbdoc")
-    .def("get_current_nr_of_bonds",
-         &MCUniverseGenerator::getCurrentNrOfBonds,
-         R"pbdoc(
-         Get the current number of bonds that the universe would/will have.
+         Only the crosslink positions are stored, not the periodic image each strand is relaxed in:
+         :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_universe` and
+         :meth:`~pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network` connect the crosslinks by the
+         minimum image. Strands whose relaxed end-to-end vector does not fit into half the box are
+         therefore realised differently from how they were relaxed.
 
-         :return: Number of bonds in the generated universe.
-         )pbdoc")
+         :param assume_box_large_enough: Use the minimum image during the relaxation too, which is
+             consistent with the realisation afterwards, but lets strands spanning the box collapse
+             (default: False).
+         )pbdoc",
+         py::arg("assume_box_large_enough") = false)
     .def("get_current_crosslinker_conversion",
          &MCUniverseGenerator::getCurrentCrosslinkerConversion,
          R"pbdoc(
          Get the current conversion of crosslinkers, i.e., the fraction of crosslinkers
-         that have been linked to strands.
+         that have been linked to strands. 0 if there is no crosslink site.
 
          :return: Crosslinker conversion as a fraction between 0 and 1.
     )pbdoc")
     .def("get_current_strand_conversion",
          &MCUniverseGenerator::getCurrentStrandsConversion,
          R"pbdoc(
-         Get the current conversion of strands, i.e., the fraction of strand ends that have been consumed.
+         Get the current conversion of strands, i.e., the fraction of the connectable strand ends
+         that have been consumed. Ends which are never connected are not counted.
+         0 if there is no connectable end.
 
          :return: Strand conversion as a fraction between 0 and 1.
          )pbdoc")
@@ -676,6 +718,9 @@ init_pylimer_bound_generators(py::module_& m)
             Fetch the current (or final) state of the universe.
 
             Use this method to actually (MC) place beads between the crosslinks and retrieve the generated structure.
+
+            The atom coordinates are wrapped into the box, with image flags such that the unwrapped
+            coordinates are the generated ones.
 
             :return: The generated Universe object containing all atoms, bonds, and their coordinates.
             )pbdoc")
@@ -906,6 +951,11 @@ init_pylimer_bound_generators(py::module_& m)
     },
     R"pbdoc(
             Do a random walk, return the coordinates of each point visited.
+
+            Every step has an isotropic direction and a normally distributed length with mean
+            :code:`bead_distance` and mean square :code:`mean_squared_bead_distance`
+            (a negative length being a step backwards). The latter must not be smaller than the
+            square of the former.
 
             :param chain_len: Length of the chain to generate.
             :param bead_distance: Mean distance between consecutive beads (default: 1.0).
