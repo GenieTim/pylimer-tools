@@ -126,6 +126,17 @@ assembleGraphLaplacian(const std::vector<size_t>& springFrom,
 }
 
 /**
+ * @brief Whether a square sparse matrix is symmetric up to roundoff.
+ */
+inline bool
+isSymmetricSparseMatrix(const Eigen::SparseMatrix<double>& L)
+{
+  const Eigen::SparseMatrix<double> diff =
+    L - Eigen::SparseMatrix<double>(L.transpose());
+  return diff.norm() <= 1e-10 * std::max(1.0, L.norm());
+}
+
+/**
  * @brief Validate that a sparse matrix L is a valid symmetric graph Laplacian
  *        with non-negative diagonals, non-positive off-diagonals, and
  *        zero column/row sums.
@@ -177,9 +188,7 @@ validateGraphLaplacian(const Eigen::SparseMatrix<double>& L,
                        "Laplacian matrix L columns/rows must sum to zero");
   }
 
-  const Eigen::SparseMatrix<double> diff =
-    L - Eigen::SparseMatrix<double>(L.transpose());
-  INVALIDARG_EXP_IFN(diff.norm() <= 1e-10 * std::max(1.0, L.norm()),
+  INVALIDARG_EXP_IFN(isSymmetricSparseMatrix(L),
                      "Laplacian matrix L must be symmetric");
 
   if (outNumEdges != nullptr) {

@@ -40,6 +40,13 @@ init_pylimer_bound_calc(py::module_& m)
                                         R"pbdoc(
     Hardware compute backend for approximate spectral methods.
 
+    ``AUTO`` runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
+    :math:`N \ge 3000` nodes, if available. ``METAL`` raises a ``ValueError``
+    if Metal is not available. The Metal kernels work in ``float32``: SLQ does
+    not resolve eigenvalues below about :math:`10^{-6}` times the largest
+    diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
+    use ``CPU`` for those.
+
     For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
     in ``float32`` precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
     well below stochastic trace estimation variance), yielding a ~2x–6x speedup
@@ -51,7 +58,6 @@ init_pylimer_bound_calc(py::module_& m)
     .value("AUTO", calc::ComputeBackend::AUTO)
     .value("CPU", calc::ComputeBackend::CPU)
     .value("METAL", calc::ComputeBackend::METAL)
-    .value("CUDA", calc::ComputeBackend::CUDA)
     .finalize();
 
   auto backendRepr = [](const ComputeBackend b) -> const char* {
@@ -62,8 +68,6 @@ init_pylimer_bound_calc(py::module_& m)
         return "ComputeBackend.CPU";
       case ComputeBackend::METAL:
         return "ComputeBackend.METAL";
-      case ComputeBackend::CUDA:
-        return "ComputeBackend.CUDA";
       default:
         return "ComputeBackend.AUTO";
     }
@@ -77,20 +81,39 @@ init_pylimer_bound_calc(py::module_& m)
     .def(
       py::init([](const size_t numSteps,
                   const size_t numRandomVectors,
-                  const ComputeBackend backend) {
-        return SLQConfig{ numSteps, numRandomVectors, backend };
+                  const ComputeBackend backend,
+                  const uint64_t seed) {
+        return SLQConfig{ numSteps, numRandomVectors, backend, seed };
       }),
       py::arg("num_steps") = 200,
       py::arg("num_random_vectors") = 20,
-      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"))
+      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"),
+      py::arg("seed") = 42)
     .def_readwrite("num_steps", &SLQConfig::numSteps)
     .def_readwrite("num_random_vectors", &SLQConfig::numRandomVectors)
     .def_readwrite("backend", &SLQConfig::backend)
+    .def_readwrite("seed", &SLQConfig::seed)
+    .def(
+      "__eq__",
+      [](const SLQConfig& a, const SLQConfig& b) { return a == b; },
+      py::is_operator())
+    .def(py::pickle(
+      [](const SLQConfig& c) {
+        return py::make_tuple(
+          c.numSteps, c.numRandomVectors, c.backend, c.seed);
+      },
+      [](const py::tuple& t) {
+        return SLQConfig{ t[0].cast<decltype(SLQConfig::numSteps)>(),
+                          t[1].cast<decltype(SLQConfig::numRandomVectors)>(),
+                          t[2].cast<decltype(SLQConfig::backend)>(),
+                          t[3].cast<decltype(SLQConfig::seed)>() };
+      }))
     .def("__repr__", [backendRepr](const SLQConfig& c) {
       std::ostringstream oss;
       oss << "SLQConfig(num_steps=" << c.numSteps
           << ", num_random_vectors=" << c.numRandomVectors
-          << ", backend=" << backendRepr(c.backend) << ")";
+          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
+          << ")";
       return oss.str();
     });
 
@@ -103,25 +126,50 @@ init_pylimer_bound_calc(py::module_& m)
       py::init([](const size_t numSteps,
                   const size_t numRandomVectors,
                   const size_t numExactLowModes,
-                  const ComputeBackend backend) {
+                  const ComputeBackend backend,
+                  const uint64_t seed) {
         return HybridConfig{
-          numSteps, numRandomVectors, numExactLowModes, backend
+          numSteps, numRandomVectors, numExactLowModes, backend, seed
         };
       }),
       py::arg("num_steps") = 200,
       py::arg("num_random_vectors") = 20,
       py::arg("num_exact_low_modes") = 100,
-      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"))
+      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"),
+      py::arg("seed") = 42)
     .def_readwrite("num_steps", &HybridConfig::numSteps)
     .def_readwrite("num_random_vectors", &HybridConfig::numRandomVectors)
     .def_readwrite("num_exact_low_modes", &HybridConfig::numExactLowModes)
     .def_readwrite("backend", &HybridConfig::backend)
+    .def_readwrite("seed", &HybridConfig::seed)
+    .def(
+      "__eq__",
+      [](const HybridConfig& a, const HybridConfig& b) { return a == b; },
+      py::is_operator())
+    .def(py::pickle(
+      [](const HybridConfig& c) {
+        return py::make_tuple(c.numSteps,
+                              c.numRandomVectors,
+                              c.numExactLowModes,
+                              c.backend,
+                              c.seed);
+      },
+      [](const py::tuple& t) {
+        return HybridConfig{
+          t[0].cast<decltype(HybridConfig::numSteps)>(),
+          t[1].cast<decltype(HybridConfig::numRandomVectors)>(),
+          t[2].cast<decltype(HybridConfig::numExactLowModes)>(),
+          t[3].cast<decltype(HybridConfig::backend)>(),
+          t[4].cast<decltype(HybridConfig::seed)>()
+        };
+      }))
     .def("__repr__", [backendRepr](const HybridConfig& c) {
       std::ostringstream oss;
       oss << "HybridConfig(num_steps=" << c.numSteps
           << ", num_random_vectors=" << c.numRandomVectors
           << ", num_exact_low_modes=" << c.numExactLowModes
-          << ", backend=" << backendRepr(c.backend) << ")";
+          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
+          << ")";
       return oss.str();
     });
 
@@ -145,28 +193,52 @@ init_pylimer_bound_calc(py::module_& m)
                   const size_t numRandomVectors,
                   const size_t numQuadraturePoints,
                   const size_t batchSize,
-                  const ComputeBackend backend) {
-        return KPMConfig{
-          numMoments, numRandomVectors, numQuadraturePoints, batchSize, backend
-        };
+                  const ComputeBackend backend,
+                  const uint64_t seed) {
+        return KPMConfig{ numMoments, numRandomVectors, numQuadraturePoints,
+                          batchSize,  backend,          seed };
       }),
       py::arg("num_moments") = 1024,
       py::arg("num_random_vectors") = 20,
       py::arg("num_quadrature_points") = 2048,
       py::arg("batch_size") = 4,
-      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"))
+      py::arg_v("backend", calc::ComputeBackend::AUTO, "ComputeBackend.AUTO"),
+      py::arg("seed") = 42)
     .def_readwrite("num_moments", &KPMConfig::numMoments)
     .def_readwrite("num_random_vectors", &KPMConfig::numRandomVectors)
     .def_readwrite("num_quadrature_points", &KPMConfig::numQuadraturePoints)
     .def_readwrite("batch_size", &KPMConfig::batchSize)
     .def_readwrite("backend", &KPMConfig::backend)
+    .def_readwrite("seed", &KPMConfig::seed)
+    .def(
+      "__eq__",
+      [](const KPMConfig& a, const KPMConfig& b) { return a == b; },
+      py::is_operator())
+    .def(py::pickle(
+      [](const KPMConfig& c) {
+        return py::make_tuple(c.numMoments,
+                              c.numRandomVectors,
+                              c.numQuadraturePoints,
+                              c.batchSize,
+                              c.backend,
+                              c.seed);
+      },
+      [](const py::tuple& t) {
+        return KPMConfig{ t[0].cast<decltype(KPMConfig::numMoments)>(),
+                          t[1].cast<decltype(KPMConfig::numRandomVectors)>(),
+                          t[2].cast<decltype(KPMConfig::numQuadraturePoints)>(),
+                          t[3].cast<decltype(KPMConfig::batchSize)>(),
+                          t[4].cast<decltype(KPMConfig::backend)>(),
+                          t[5].cast<decltype(KPMConfig::seed)>() };
+      }))
     .def("__repr__", [backendRepr](const KPMConfig& c) {
       std::ostringstream oss;
       oss << "KPMConfig(num_moments=" << c.numMoments
           << ", num_random_vectors=" << c.numRandomVectors
           << ", num_quadrature_points=" << c.numQuadraturePoints
           << ", batch_size=" << c.batchSize
-          << ", backend=" << backendRepr(c.backend) << ")";
+          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
+          << ")";
       return oss.str();
     });
 
@@ -177,6 +249,32 @@ init_pylimer_bound_calc(py::module_& m)
     Immutable normal mode spectrum and viscoelastic observable evaluator.
 
     Represents any discrete or quadrature-weighted spectrum :math:`\{(\lambda_i, w_i)\}`.
+
+    The observables are reduced Rouse sums over the modes with
+    :math:`\lambda_i > 0`. With :math:`\lambda_i` the eigenvalues of the
+    connectivity matrix in units of the spring constant :math:`K`, and
+    :math:`\zeta` the friction coefficient per node, time and angular frequency
+    are measured in units of :math:`\tau_0 = \zeta / K` and :math:`1/\tau_0`:
+
+    .. math::
+
+        G(t) &= \sum_i w_i e^{-2 \lambda_i t} \\
+        G'(\omega) &= \sum_i w_i \frac{x_i^2}{1 + x_i^2}, \quad
+        G''(\omega) = \sum_i w_i \frac{x_i}{1 + x_i^2}, \quad
+        x_i = \frac{\omega}{2 \lambda_i}
+
+    Multiply by :math:`k_B T / V` (:math:`V`: system volume) for a modulus in
+    physical units. These sums only contain the relaxation of fluctuations, so
+    :math:`G'(\omega \to 0) \to 0` even for a percolated network. The
+    equilibrium modulus :math:`G_{eq}` (e.g. from
+    :class:`~pylimer_tools_cpp.MEHPSimulator`) has to be added:
+
+    .. math::
+
+        G'_{total}(\omega) = G_{eq} + \frac{k_B T}{V} G'(\omega \tau_0)
+
+    Approximate (SLQ, Hybrid, KPM) spectra contain the non-zero modes only,
+    and their weights sum to the number of these modes.
     )pbdoc")
     .def(py::init<Eigen::VectorXd,
                   std::optional<Eigen::VectorXd>,
@@ -217,7 +315,7 @@ init_pylimer_bound_calc(py::module_& m)
     .def("stress_autocorrelation",
          &NormalModeSpectrum::stressAutocorrelation,
          R"pbdoc(
-         Evaluate stress autocorrelation :math:`G(t)`.
+         Evaluate stress autocorrelation :math:`G(t)` (reduced units, see class).
 
          :param t: Time points at which to evaluate
          :return: Stress autocorrelation values
@@ -274,26 +372,26 @@ init_pylimer_bound_calc(py::module_& m)
     )pbdoc")
     .def(py::init<const std::vector<size_t>&,
                   const std::vector<size_t>&,
-                  size_t,
-                  const std::optional<std::vector<double>>&>(),
+                  const std::vector<double>&,
+                  size_t>(),
          R"pbdoc(
          Initialize the NormalModeAnalyzer from bond/spring edge lists.
 
          :param spring_from: Starting node indices for springs/bonds
          :param spring_to: Ending node indices for springs/bonds
-         :param nr_of_nodes: Optional total number of nodes (to include isolated vertices)
-         :param weights: Optional per-spring weights (defaults to unit weight 1.0)
+         :param weights: Per-spring weights (empty defaults to unit weight 1.0)
+         :param num_nodes: Total number of nodes, to include isolated vertices (deduced if 0)
          )pbdoc",
          py::arg("spring_from"),
          py::arg("spring_to"),
-         py::arg("nr_of_nodes") = 0,
-         py::arg("weights") = std::nullopt)
+         py::arg("weights") = std::vector<double>{},
+         py::arg("num_nodes") = 0)
     .def_static("from_matrix",
                 &NormalModeAnalyzer::fromMatrix,
                 R"pbdoc(
                 Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix.
 
-                :param matrix: Square sparse connectivity matrix
+                :param matrix: Symmetric, finite sparse connectivity matrix. Rows need not sum to zero (e.g. for pinned nodes).
                 :return: NormalModeAnalyzer instance
                 )pbdoc",
                 py::arg("matrix"))
@@ -302,10 +400,15 @@ init_pylimer_bound_calc(py::module_& m)
                 R"pbdoc(
                 Construct a NormalModeAnalyzer from a Universe's atom-bond graph.
 
-                :param universe: Universe instance
+                :param universe: Universe instance, whose bonds are springs of unit weight
+                :param entanglements: Additional unit springs between pairs of atoms,
+                    given by atom IDs (not vertex indices), e.g.
+                    ``AtomPairEntanglements.pairs_of_atoms``. The universe is not modified.
                 :return: NormalModeAnalyzer instance
                 )pbdoc",
-                py::arg("universe"))
+                py::arg("universe"),
+                py::arg("entanglements") =
+                  std::vector<std::pair<size_t, size_t>>{})
     .def_property_readonly("size",
                            &NormalModeAnalyzer::getSize,
                            "Dimension of the connectivity matrix.")
@@ -313,15 +416,19 @@ init_pylimer_bound_calc(py::module_& m)
                            &NormalModeAnalyzer::getMatrix,
                            "Assembled sparse connectivity matrix.")
     .def_property_readonly(
-      "num_soluble_clusters",
-      &NormalModeAnalyzer::getNumSolubleClusters,
-      "Number of connected components (soluble clusters / zero modes).")
+      "num_connected_components",
+      &NormalModeAnalyzer::getNumConnectedComponents,
+      "Number of connected components. Each component whose rows sum to zero "
+      "contributes one zero mode; pinned components have none.")
     .def("solve_exact",
          &NormalModeAnalyzer::solveExact,
          R"pbdoc(
          Compute exact eigenvalues (and optionally eigenvectors).
 
-         :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when ``num_modes < size``.
+         :param solver: Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO).
+             For ``num_modes < size`` only ``AUTO`` and ``AMG_LOBPCG`` are possible; a full
+             spectrum from ``AMG_LOBPCG`` is limited to 256 nodes per solved matrix; ``CUDA``
+             requires a build with CUDA. Impossible requests raise a ``ValueError``.
          :param compute_eigenvectors: Whether to also compute eigenvectors (default: False)
          :param decompose_components: Whether to decompose into connected components (default: True). Ignored when ``num_modes < size``.
          :param num_modes: Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)

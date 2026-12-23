@@ -4,6 +4,7 @@
 #include "../utils/CerealUtils.h"
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <cstdint>
 #ifdef CEREALIZABLE
 #include <cereal/access.hpp>
 #endif
@@ -51,8 +52,7 @@ inline const NormalModeSolver allNormalModeSolvers[] = {
 #define COMPUTE_BACKENDS                                                       \
   X(AUTO, "Auto")                                                              \
   X(CPU, "CPU")                                                                \
-  X(METAL, "Metal")                                                            \
-  X(CUDA, "CUDA")
+  X(METAL, "Metal")
 
 /**
  * @brief Hardware compute backend for spectral approximations.
@@ -71,6 +71,13 @@ inline const std::string ComputeBackendNames[] = {
 };
 
 /**
+ * @brief Jackson damping factors $g_0 \dots g_{M-1}$ of the Kernel Polynomial
+ * Method.
+ */
+Eigen::VectorXd
+computeJacksonKernel(size_t numMoments);
+
+/**
  * @brief Configuration for Stochastic Lanczos Quadrature (SLQ).
  */
 struct SLQConfig
@@ -78,6 +85,9 @@ struct SLQConfig
   size_t numSteps = 200;
   size_t numRandomVectors = 20;
   ComputeBackend backend = ComputeBackend::AUTO;
+  uint64_t seed = 42;
+
+  bool operator==(const SLQConfig&) const = default;
 };
 
 /**
@@ -87,8 +97,16 @@ struct HybridConfig
 {
   size_t numSteps = 200;
   size_t numRandomVectors = 20;
+  /**
+   * Number of the smallest non-zero modes, taken over all components with more
+   * than 64 nodes together, which are computed exactly and deflated. Smaller
+   * components are always solved completely.
+   */
   size_t numExactLowModes = 100;
   ComputeBackend backend = ComputeBackend::AUTO;
+  uint64_t seed = 42;
+
+  bool operator==(const HybridConfig&) const = default;
 };
 
 /**
@@ -102,6 +120,9 @@ struct KPMConfig
   size_t numQuadraturePoints = 2048;
   size_t batchSize = 4;
   ComputeBackend backend = ComputeBackend::AUTO;
+  uint64_t seed = 42;
+
+  bool operator==(const KPMConfig&) const = default;
 };
 
 /**
@@ -110,6 +131,24 @@ struct KPMConfig
  *
  * Evaluates viscoelastic observables ($G(t)$, $G'(\omega)$, $G''(\omega)$)
  * uniformly across exact, sparse, SLQ, Hybrid, and KPM spectra.
+ *
+ * The observables are reduced Rouse sums over the modes with $\lambda_i > 0$.
+ * With $L = K \hat{L}$ the spring constant matrix, $\lambda_i$ the eigenvalues
+ * of $\hat{L}$ and $\zeta$ the friction coefficient per node, time and angular
+ * frequency are measured in units of $\tau_0 = \zeta / K$ and $1/\tau_0$
+ * ($t = t_{phys} / \tau_0$, $\omega = \omega_{phys} \tau_0$), and
+ *
+ * $G(t) = \sum_i w_i e^{-2 \lambda_i t}$,
+ * $G'(\omega) = \sum_i w_i x_i^2 / (1 + x_i^2)$,
+ * $G''(\omega) = \sum_i w_i x_i / (1 + x_i^2)$ with
+ * $x_i = \omega / (2 \lambda_i)$.
+ *
+ * A modulus in physical units is $k_B T / V$ times these sums ($V$ being the
+ * volume of the system). The sums contain the relaxation of fluctuations only:
+ * $G'(\omega \to 0) \to 0$ also for a percolated network. Add the
+ * equilibrium modulus $G_{eq}$ of the network (e.g. from MEHPSimulator) to
+ * obtain the total storage modulus,
+ * $G'_{total} = G_{eq} + (k_B T / V) G'(\omega \tau_0)$.
  */
 class NormalModeSpectrum
 {
@@ -210,28 +249,36 @@ public:
    *
    * @param springFrom Starting node indices for springs/bonds
    * @param springTo Ending node indices for springs/bonds
-   * @param nrOfNodes Optional total number of nodes (to include isolated
-   * vertices)
-   * @param weights Optional per-spring weights (defaults to unit weight 1.0)
+   * @param weights Per-spring weights (empty defaults to unit weight 1.0)
+   * @param numNodes Total number of nodes, to include isolated vertices
+   * (deduced from the springs if 0)
    */
-  NormalModeAnalyzer(
-    const std::vector<size_t>& springFrom,
-    const std::vector<size_t>& springTo,
-    size_t nrOfNodes = 0,
-    const std::optional<std::vector<double>>& weights = std::nullopt);
+  NormalModeAnalyzer(const std::vector<size_t>& springFrom,
+                     const std::vector<size_t>& springTo,
+                     const std::vector<double>& weights = {},
+                     size_t numNodes = 0);
 
   /**
    * @brief Construct directly from a square sparse Laplacian / connectivity
    * matrix.
+   *
+   * The matrix must be symmetric and finite. Its rows need not sum to zero
+   * (e.g. for pinned or tethered nodes).
    */
   static NormalModeAnalyzer fromMatrix(
     const Eigen::SparseMatrix<double>& matrix);
 
   /**
    * @brief Construct from a Universe's atom-bond graph.
+   *
+   * @param universe The universe, whose bonds are springs of unit weight
+   * @param entanglements Additional unit springs between pairs of atoms, given
+   * by their atom IDs (not vertex indices), e.g.
+   * AtomPairEntanglements::pairsOfAtoms. The universe is not modified.
    */
   static NormalModeAnalyzer fromUniverse(
-    const pylimer_tools::entities::Universe& universe);
+    const pylimer_tools::entities::Universe& universe,
+    const std::vector<std::pair<size_t, size_t>>& entanglements = {});
 
   size_t getSize() const
   {
@@ -244,10 +291,12 @@ public:
   }
 
   /**
-   * @brief Count connected components (soluble clusters / zero modes) directly
-   *        from the connectivity matrix.
+   * @brief Count the connected components of the connectivity matrix.
+   *
+   * Each component whose rows sum to zero contributes one zero mode; pinned or
+   * tethered components have none.
    */
-  size_t getNumSolubleClusters() const;
+  size_t getNumConnectedComponents() const;
 
   /**
    * @brief Compute exact eigenvalues (and optionally eigenvectors) and return
@@ -255,9 +304,11 @@ public:
    *
    * @param solver Exact solver algorithm (AUTO, DENSE_LAPACK, DENSE_EIGEN,
    *               SPARSE_SLICING, AMG_LOBPCG, or CUDA). When numModes < matrix
-   *               size, AUTO selects AMG_LOBPCG for large sparse systems and
-   *               Spectra shift-invert otherwise; AMG_LOBPCG forces the
-   *               AMG-preconditioned LOBPCG solver.
+   *               size, only AUTO (AMG_LOBPCG for large sparse systems,
+   *               Spectra shift-invert otherwise) and AMG_LOBPCG are possible.
+   *               A full spectrum from AMG_LOBPCG is limited to 256 nodes per
+   *               solved matrix. CUDA requires a build with USE_CUDA.
+   *               Impossible requests throw std::invalid_argument.
    * @param computeEigenvectors Whether to compute and store eigenvectors
    * @param decomposeComponents Whether to decompose into connected components.
    *                            Ignored when numModes < matrix size.
@@ -294,6 +345,8 @@ public:
 
   /**
    * @brief Compute Jackson-damped Chebyshev moments using KPM.
+   *
+   * Throws std::runtime_error if the moments are not finite.
    */
   Eigen::VectorXd chebyshevMoments(const KPMConfig& config = KPMConfig{}) const;
 
@@ -325,6 +378,28 @@ public:
 private:
   Eigen::SparseMatrix<double> assembledConnectivityMatrix_;
 
+  /** Connected components and which of them have a constant zero mode. */
+  struct NullSpace
+  {
+    std::vector<std::vector<size_t>> components;
+    std::vector<size_t> labels;
+    std::vector<char> isFloating;
+    size_t numZeroModes = 0;
+
+    /** Removes the constant mode of every floating component from `v`. */
+    void project(Eigen::Ref<Eigen::VectorXd> v) const;
+  };
+
+  /** An exactly computed mode, stored for the nodes of its component only. */
+  struct DeflatedMode
+  {
+    double eigenvalue;
+    size_t component;
+    Eigen::VectorXd vector;
+  };
+
+  static NullSpace computeNullSpace(const Eigen::SparseMatrix<double>& mat);
+
   static void solveMatrix(const Eigen::SparseMatrix<double>& mat,
                           NormalModeSolver solver,
                           bool includeEigenvectors,
@@ -348,11 +423,12 @@ private:
                                         Eigen::VectorXd& outEvals,
                                         Eigen::MatrixXd& outEvecs);
 
-  void findSparseEigenvaluesImpl(size_t nrOfEigenvalues,
-                                 NormalModeSolver solver,
-                                 bool includeEigenvectors,
-                                 Eigen::VectorXd& outEvals,
-                                 Eigen::MatrixXd& outEvecs) const;
+  static void computeLowestEigenpairs(const Eigen::SparseMatrix<double>& mat,
+                                      size_t nrOfEigenvalues,
+                                      NormalModeSolver solver,
+                                      bool includeEigenvectors,
+                                      Eigen::VectorXd& outEvals,
+                                      Eigen::MatrixXd& outEvecs);
 
   static void solveLowModesAMGLOBPCG(const Eigen::SparseMatrix<double>& mat,
                                      size_t numModes,
@@ -360,15 +436,17 @@ private:
                                      Eigen::VectorXd& outEvals,
                                      Eigen::MatrixXd& outEvecs);
 
-  std::pair<double, double> getSpectralScalingParameters(
-    double eps = 0.01) const;
+  /** Distance of the spectral bounds to -1 and 1 in the scaled interval. */
+  static constexpr double kSpectralMargin = 0.01;
 
-  Eigen::VectorXd computeChebyshevMomentsCPU(size_t numMoments,
-                                             size_t numRandomVectors) const;
+  /** Shift and half-width mapping the spectrum into (-1, 1) for KPM. */
+  std::pair<double, double> getSpectralScalingParameters() const;
 
-  void computeConnectedComponents(size_t& numComponents,
-                                  std::vector<size_t>& labels,
-                                  std::vector<size_t>& counts) const;
+  /**
+   * Undamped moments, of the non-zero modes only if `deflate` is given.
+   */
+  Eigen::VectorXd computeChebyshevMoments(const KPMConfig& config,
+                                          const NullSpace* deflate) const;
 
   Eigen::SparseMatrix<double> extractComponentSubmatrix(
     const std::vector<size_t>& compNodes,
@@ -377,24 +455,23 @@ private:
     size_t* outNumInternalEdges = nullptr,
     bool* outAllUnitWeights = nullptr) const;
 
+  /**
+   * Stochastic Lanczos quadrature over the components flagged in
+   * `isComponentActive`, orthogonal to their zero modes and `deflated`.
+   */
   void runDeflatedSLQ(size_t numSteps,
                       size_t numRandomVectors,
-                      size_t numComponents,
-                      const std::vector<size_t>& labels,
-                      const std::vector<size_t>& counts,
-                      const Eigen::MatrixXd* deflationBasis,
+                      uint64_t seed,
+                      const NullSpace& nullSpace,
+                      const std::vector<char>& isComponentActive,
+                      const std::vector<DeflatedMode>& deflated,
                       ComputeBackend backend,
                       std::vector<double>& lambdaNodes,
                       std::vector<double>& deltaN) const;
 
-  void computeEffectiveSpectrumHybrid(size_t numSteps,
-                                      size_t numRandomVectors,
-                                      size_t numExactLowModes,
-                                      ComputeBackend backend,
+  void computeEffectiveSpectrumHybrid(const HybridConfig& config,
                                       std::vector<double>& lambdaNodes,
                                       std::vector<double>& deltaN) const;
-
-  static Eigen::VectorXd computeJacksonKernel(size_t numMoments);
 
   NormalModeAnalyzer() = default;
 #ifdef CEREALIZABLE

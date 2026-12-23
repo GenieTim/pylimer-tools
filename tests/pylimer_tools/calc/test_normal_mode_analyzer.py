@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import pickle
+import sys
 import unittest
 
 import numpy as np
@@ -33,8 +34,8 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         mat = self.nma_ring.matrix.toarray()
         self.assertEqual(mat.shape, (3, 3))
         np.testing.assert_array_equal(np.diag(mat), [2.0, 2.0, 2.0])
-        self.assertEqual(self.nma_ring.num_soluble_clusters, 1)
-        self.assertEqual(self.nma_net.num_soluble_clusters, 2)
+        self.assertEqual(self.nma_ring.num_connected_components, 1)
+        self.assertEqual(self.nma_net.num_connected_components, 2)
 
         # from_matrix factory
         nma_from_mat = NormalModeAnalyzer.from_matrix(self.nma_ring.matrix)
@@ -45,7 +46,7 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         )
 
         # Weighted springs
-        nma_weighted = NormalModeAnalyzer([0], [1], 2, weights=[2.5])
+        nma_weighted = NormalModeAnalyzer([0], [1], weights=[2.5], num_nodes=2)
         evals_w = nma_weighted.solve_exact().eigenvalues
         np.testing.assert_allclose(evals_w, [0.0, 5.0], atol=1e-9)
 
@@ -64,7 +65,7 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         u.add_bonds([1, 2], [2, 3])
         nma_u = NormalModeAnalyzer.from_universe(u)
         self.assertEqual(nma_u.size, 3)
-        self.assertEqual(nma_u.num_soluble_clusters, 1)
+        self.assertEqual(nma_u.num_connected_components, 1)
         self.assertEqual(nma_u.solve_exact().num_zero_modes, 1)
 
         # Non-square matrix raises
@@ -186,7 +187,7 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         n = 120
         from_nodes = list(range(n - 1)) + list(range(0, 100, 10))
         to_nodes = list(range(1, n)) + list(range(20, 120, 10))
-        nma = NormalModeAnalyzer(from_nodes, to_nodes, n + 2)
+        nma = NormalModeAnalyzer(from_nodes, to_nodes, num_nodes=n + 2)
         exact_spec = nma.solve_exact()
 
         omega = np.logspace(-4, 2, 10)
@@ -219,14 +220,68 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         self.assertIn("backend=ComputeBackend.AUTO", repr(SLQConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(HybridConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(KPMConfig()))
-        slq_metal_spec = nma.solve_approx(SLQConfig(backend=ComputeBackend.METAL))
-        self.assertTrue(np.all(np.isfinite(slq_metal_spec.storage_modulus(omega))))
-        with self.assertRaises(ValueError):
-            nma.solve_approx(SLQConfig(backend=ComputeBackend.CUDA))
-        with self.assertRaises(ValueError):
-            nma.chebyshev_moments(KPMConfig(backend=ComputeBackend.CUDA))
+        self.assertFalse(hasattr(ComputeBackend, "CUDA"))
         with self.assertRaises(ValueError):
             nma.chebyshev_moments(KPMConfig(batch_size=0))
+
+    def test_explicit_metal_backend(self):
+        try:
+            spec = self.nma_net.solve_approx(SLQConfig(backend=ComputeBackend.METAL))
+        except ValueError as error:
+            self.skipTest(str(error))
+        self.assertTrue(np.all(np.isfinite(spec.storage_modulus(np.array([1.0])))))
+
+    def test_impossible_solver_requests(self):
+        with self.assertRaises(ValueError):
+            self.nma_net.solve_exact(solver=NormalModeSolver.DENSE_EIGEN, num_modes=3)
+        try:
+            self.nma_net.solve_exact(solver=NormalModeSolver.CUDA)
+        except ValueError as error:
+            self.assertIn("CUDA", str(error))
+
+    def test_from_universe_with_entanglements(self):
+        universe = Universe(10.0, 10.0, 10.0)
+        universe.add_atoms(
+            [11, 12, 13, 14],
+            [1, 1, 1, 1],
+            [0.0, 1.0, 2.0, 3.0],
+            [0.0] * 4,
+            [0.0] * 4,
+            [0] * 4,
+            [0] * 4,
+            [0] * 4,
+        )
+        universe.add_bonds([11, 13], [12, 14])
+        nma = NormalModeAnalyzer.from_universe(universe, entanglements=[(12, 13)])
+        self.assertEqual(nma.num_connected_components, 1)
+        self.assertEqual(universe.get_nr_of_bonds(), 2)
+        with self.assertRaises(ValueError):
+            NormalModeAnalyzer.from_universe(universe, entanglements=[(1, 2)])
+
+    def test_config_equality_repr_and_pickle(self):
+        for config_type in (SLQConfig, HybridConfig, KPMConfig):
+            with self.subTest(config_type=config_type.__name__):
+                config = config_type(seed=7, backend=ComputeBackend.CPU)
+                self.assertEqual(config.seed, 7)
+                self.assertIn("seed=7", repr(config))
+                self.assertNotEqual(config, config_type())
+                self.assertEqual(config_type(), config_type())
+                self.assertEqual(pickle.loads(pickle.dumps(config)), config)
+
+    @unittest.skipIf(sys.platform == "win32", "needs the resource module")
+    def test_hybrid_memory_of_many_small_chains(self):
+        import resource
+
+        n_chains, length = 600, 50
+        starts = np.arange(n_chains * length).reshape(n_chains, length)
+        nma = NormalModeAnalyzer(starts[:, :-1].ravel(), starts[:, 1:].ravel())
+        unit = 1 if sys.platform == "darwin" else 1024
+        before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+        spec = nma.solve_approx(HybridConfig())
+        after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+        self.assertAlmostEqual(spec.weights.sum(), n_chains * (length - 1))
+        # one dense length-N vector per mode would need 7 GB
+        self.assertLess(after - before, 1e9)
 
     def test_serialization(self):
         spec = self.nma_ring.solve_exact(compute_eigenvectors=True)

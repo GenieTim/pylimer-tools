@@ -9,6 +9,7 @@
 #include <Eigen/AccelerateSupport>
 #include <Eigen/Sparse>
 #include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -28,9 +29,10 @@ struct AccelerateShiftInvertOp::Impl
   Eigen::AccelerateLDLTTPP<Eigen::SparseMatrix<double>> ldltTpp =
     Eigen::AccelerateLDLTTPP<Eigen::SparseMatrix<double>>();
 
-  bool lltAnalyzed = false;
-  bool ldltAnalyzed = false;
-  bool ldltTppAnalyzed = false;
+  /** Outcome of the symbolic analysis, which is done once per factorization. */
+  std::optional<bool> lltAnalyzed;
+  std::optional<bool> ldltAnalyzed;
+  std::optional<bool> ldltTppAnalyzed;
 
   enum class ActiveFactor
   {
@@ -98,42 +100,31 @@ AccelerateShiftInvertOp::set_shift(const double sigma)
     *impl_->diagValPtrs[static_cast<size_t>(i)] = impl_->origDiag[i] - sigma;
   }
 
-  if (sigma < 0.0) {
-    if (!impl_->lltAnalyzed) {
-      impl_->llt.analyzePattern(impl_->shifted);
-      impl_->lltAnalyzed = true;
+  // info() reports the last operation, hence it must not be queried before
+  // factorizing: that would report the failure of a previous shift
+  const auto factorize = [this](auto& solver, std::optional<bool>& analyzed) {
+    if (!analyzed.has_value()) {
+      solver.analyzePattern(impl_->shifted);
+      analyzed = solver.info() == Eigen::Success;
     }
-    if (impl_->llt.info() == Eigen::Success) {
-      impl_->llt.factorize(impl_->shifted);
-      if (impl_->llt.info() == Eigen::Success) {
-        impl_->active = Impl::ActiveFactor::LLT;
-        return;
-      }
+    if (!*analyzed) {
+      return false;
     }
-  }
+    solver.factorize(impl_->shifted);
+    return solver.info() == Eigen::Success;
+  };
 
-  if (!impl_->ldltAnalyzed) {
-    impl_->ldlt.analyzePattern(impl_->shifted);
-    impl_->ldltAnalyzed = true;
+  if (sigma < 0.0 && factorize(impl_->llt, impl_->lltAnalyzed)) {
+    impl_->active = Impl::ActiveFactor::LLT;
+    return;
   }
-  if (impl_->ldlt.info() == Eigen::Success) {
-    impl_->ldlt.factorize(impl_->shifted);
-    if (impl_->ldlt.info() == Eigen::Success) {
-      impl_->active = Impl::ActiveFactor::LDLT;
-      return;
-    }
+  if (factorize(impl_->ldlt, impl_->ldltAnalyzed)) {
+    impl_->active = Impl::ActiveFactor::LDLT;
+    return;
   }
-
-  if (!impl_->ldltTppAnalyzed) {
-    impl_->ldltTpp.analyzePattern(impl_->shifted);
-    impl_->ldltTppAnalyzed = true;
-  }
-  if (impl_->ldltTpp.info() == Eigen::Success) {
-    impl_->ldltTpp.factorize(impl_->shifted);
-    if (impl_->ldltTpp.info() == Eigen::Success) {
-      impl_->active = Impl::ActiveFactor::LDLT_TPP;
-      return;
-    }
+  if (factorize(impl_->ldltTpp, impl_->ldltTppAnalyzed)) {
+    impl_->active = Impl::ActiveFactor::LDLT_TPP;
+    return;
   }
 
   impl_->active = Impl::ActiveFactor::NONE;

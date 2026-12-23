@@ -20,6 +20,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <numeric>
 #include <random>
@@ -32,7 +33,7 @@ TEST_CASE("NormalModeAnalyzer does not crash", "[analysis][NormalModeAnalyzer]")
   pc::NormalModeAnalyzer normalModeAnalyzer({ 1, 2, 3 }, { 2, 3, 4 });
 
   CHECK(normalModeAnalyzer.getSize() == 5);
-  CHECK(normalModeAnalyzer.getNumSolubleClusters() == 2);
+  CHECK(normalModeAnalyzer.getNumConnectedComponents() == 2);
 
   pc::NormalModeSpectrum spectrum = normalModeAnalyzer.solveExact();
   CHECK(spectrum.isComplete());
@@ -50,9 +51,9 @@ TEST_CASE("NormalModeAnalyzer constructor supports explicit nrOfNodes for "
           "isolated vertices",
           "[analysis][NormalModeAnalyzer]")
 {
-  pc::NormalModeAnalyzer nma({ 0, 1 }, { 1, 2 }, 6);
+  pc::NormalModeAnalyzer nma({ 0, 1 }, { 1, 2 }, {}, 6);
   CHECK(nma.getSize() == 6);
-  CHECK(nma.getNumSolubleClusters() == 4);
+  CHECK(nma.getNumConnectedComponents() == 4);
 
   pc::NormalModeSpectrum spectrum = nma.solveExact();
   CHECK(spectrum.getNumModes() == 6);
@@ -65,7 +66,7 @@ TEST_CASE("NormalModeAnalyzer fromMatrix, fromUniverse, and weighted springs",
   // Weighted springs: 2-node system with spring constant k -> evals {0, 2*k}
   const double k = GENERATE(take(5, random(0.1, 10.0)));
   CAPTURE(k);
-  pc::NormalModeAnalyzer weighted({ 0 }, { 1 }, 2, std::vector<double>{ k });
+  pc::NormalModeAnalyzer weighted({ 0 }, { 1 }, std::vector<double>{ k }, 2);
   pc::NormalModeSpectrum wSpec = weighted.solveExact();
   REQUIRE(wSpec.getNumModes() == 2);
   CHECK_THAT(wSpec.getEigenvalues()[0], Catch::Matchers::WithinAbs(0.0, 1e-9));
@@ -96,7 +97,7 @@ TEST_CASE("NormalModeAnalyzer fromMatrix, fromUniverse, and weighted springs",
   u.addBonds({ 1, 2 }, { 2, 3 });
   pc::NormalModeAnalyzer fromU = pc::NormalModeAnalyzer::fromUniverse(u);
   CHECK(fromU.getSize() == 3);
-  CHECK(fromU.getNumSolubleClusters() == 1);
+  CHECK(fromU.getNumConnectedComponents() == 1);
   pc::NormalModeSpectrum uSpec = fromU.solveExact();
   CHECK(uSpec.getNumModes() == 3);
   CHECK(uSpec.getNumZeroModes() == 1);
@@ -278,19 +279,11 @@ TEST_CASE("NormalModeAnalyzer ignores self-loops and validates spectrum inputs",
                                            Eigen::MatrixXd::Zero(3, 4)),
                     std::invalid_argument);
 
-  // Validate backend and batchSize checks
-  pc::SLQConfig badSlq;
-  badSlq.backend = pc::ComputeBackend::CUDA;
-  REQUIRE_THROWS_AS(loopChain.solveApprox(badSlq), std::invalid_argument);
-
-  pc::HybridConfig badHybrid;
-  badHybrid.backend = pc::ComputeBackend::CUDA;
-  REQUIRE_THROWS_AS(loopChain.solveApprox(badHybrid), std::invalid_argument);
-
-  pc::KPMConfig badKpmBackend;
-  badKpmBackend.backend = pc::ComputeBackend::CUDA;
-  REQUIRE_THROWS_AS(loopChain.chebyshevMoments(badKpmBackend),
+  // Validate solver and batchSize checks
+#ifndef USE_CUDA
+  REQUIRE_THROWS_AS(loopChain.solveExact(pc::NormalModeSolver::CUDA),
                     std::invalid_argument);
+#endif
 
   pc::KPMConfig badKpmBatch;
   badKpmBatch.batchSize = 0;
@@ -333,6 +326,11 @@ TEST_CASE("NormalModeAnalyzer solvers give consistent eigenvalues",
   const std::string& solverName =
     pc::NormalModeSolverNames[static_cast<int>(solver)];
   CAPTURE(solverName, withDecomposition);
+#ifndef USE_CUDA
+  if (solver == pc::NormalModeSolver::CUDA) {
+    SKIP("Built without CUDA.");
+  }
+#endif
 
   const Eigen::VectorXd actual =
     nma.solveExact(solver, false, withDecomposition).getEigenvalues();
@@ -432,7 +430,7 @@ TEST_CASE("NormalModeAnalyzer SLQ and Hybrid approximate spectra match exact",
     springTo.push_back(i + 1);
   }
 
-  pc::NormalModeAnalyzer nma(springFrom, springTo, 132);
+  pc::NormalModeAnalyzer nma(springFrom, springTo, {}, 132);
   pc::NormalModeSpectrum exactSpec = nma.solveExact();
 
   Eigen::ArrayXd omega(6);
@@ -736,7 +734,7 @@ TEST_CASE("NormalModeAnalyzer Metal SLQ matches CPU SLQ and exact observables",
     springTo.push_back(i + 1);
   }
 
-  pc::NormalModeAnalyzer nma(springFrom, springTo, 132);
+  pc::NormalModeAnalyzer nma(springFrom, springTo, {}, 132);
   const pc::NormalModeSpectrum exactSpec = nma.solveExact();
 
   const pc::SLQConfig cpuCfg{ 120, 25, pc::ComputeBackend::CPU };
@@ -829,8 +827,8 @@ TEST_CASE("NormalModeAnalyzer AMG_LOBPCG matches dense low modes including "
   springFrom.push_back(100);
   springTo.push_back(101);
 
-  pc::NormalModeAnalyzer nma(springFrom, springTo, 104);
-  REQUIRE(nma.getNumSolubleClusters() == 5);
+  pc::NormalModeAnalyzer nma(springFrom, springTo, {}, 104);
+  REQUIRE(nma.getNumConnectedComponents() == 5);
 
   const Eigen::VectorXd refEvals =
     nma.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false)
@@ -897,9 +895,13 @@ TEST_CASE("NormalModeAnalyzer AMG_LOBPCG matches dense low modes including "
   const Eigen::VectorXd autoLow =
     largeNma.solveExact(pc::NormalModeSolver::AUTO, false, false, 6)
       .getEigenvalues();
-  const Eigen::VectorXd spectraLow =
-    largeNma.solveExact(pc::NormalModeSolver::SPARSE_SLICING, false, false, 6)
-      .getEigenvalues();
+  pc::EigenShiftInvertOp op(largeNma.getMatrix());
+  Spectra::SymEigsShiftSolver<pc::EigenShiftInvertOp> eigs(op, 6, 15, -1e-5);
+  eigs.init();
+  eigs.compute(Spectra::SortRule::LargestMagn);
+  REQUIRE(eigs.info() == Spectra::CompInfo::Successful);
+  Eigen::VectorXd spectraLow = eigs.eigenvalues();
+  std::sort(spectraLow.begin(), spectraLow.end());
   REQUIRE(autoLow.size() == 6);
   for (Eigen::Index i = 0; i < 6; ++i) {
     CHECK_THAT(autoLow[i], Catch::Matchers::WithinAbs(spectraLow[i], 1e-6));
@@ -1064,4 +1066,391 @@ TEST_CASE("EigenShiftInvertOp falls back to SparseLU if LDLT is inaccurate",
       actual[i],
       Catch::Matchers::WithinAbs(expected[static_cast<size_t>(i)], 1e-8));
   }
+}
+
+namespace {
+/** Appends a linear chain of `length` nodes starting at node `first`. */
+void
+appendChain(std::vector<size_t>& from,
+            std::vector<size_t>& to,
+            const size_t first,
+            const size_t length)
+{
+  for (size_t i = 0; i + 1 < length; ++i) {
+    from.push_back(first + i);
+    to.push_back(first + i + 1);
+  }
+}
+
+double
+totalWeight(const pc::NormalModeSpectrum& spectrum)
+{
+  return spectrum.getWeights().sum();
+}
+
+#ifdef USE_METAL
+bool
+hasMetal()
+{
+  return pc::isMetalAvailable();
+}
+#else
+bool
+hasMetal()
+{
+  return false;
+}
+#endif
+} // namespace
+
+TEST_CASE("NormalModeAnalyzer Hybrid is exact for many small chains",
+          "[analysis][NormalModeAnalyzer][Hybrid]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  const size_t numChains = 200;
+  const size_t length = 20;
+  for (size_t c = 0; c < numChains; ++c) {
+    appendChain(from, to, c * length, length);
+  }
+  // plus five isolated nodes
+  const pc::NormalModeAnalyzer nma(from, to, {}, numChains * length + 5);
+  const pc::NormalModeSpectrum exact = nma.solveExact();
+  const pc::NormalModeSpectrum hybrid = nma.solveApprox(pc::HybridConfig{});
+
+  CHECK_THAT(totalWeight(hybrid),
+             Catch::Matchers::WithinAbs(numChains * (length - 1), 1e-9));
+  Eigen::ArrayXd omega(4);
+  omega << 1e-3, 1e-2, 1e-1, 1.0;
+  CHECK(
+    hybrid.storageModulus(omega).isApprox(exact.storageModulus(omega), 1e-9));
+  CHECK(hybrid.lossModulus(omega).isApprox(exact.lossModulus(omega), 1e-9));
+}
+
+TEST_CASE("NormalModeAnalyzer approximate spectra conserve the mode count",
+          "[analysis][NormalModeAnalyzer][Hybrid][SLQ][KPM]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 200);
+  appendChain(from, to, 200, 130);
+  appendChain(from, to, 330, 10);
+  from.push_back(340);
+  to.push_back(341);
+  const pc::NormalModeAnalyzer nma(from, to, {}, 345);
+  const size_t numZeroModes = nma.solveExact().getNumZeroModes();
+  REQUIRE(numZeroModes == 7);
+  const double expected = static_cast<double>(345 - numZeroModes);
+
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::SLQConfig{})),
+             Catch::Matchers::WithinAbs(expected, 1e-6));
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::HybridConfig{})),
+             Catch::Matchers::WithinAbs(expected, 1e-6));
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::KPMConfig{})),
+             Catch::Matchers::WithinAbs(expected, 1e-6));
+}
+
+TEST_CASE("NormalModeAnalyzer Hybrid deflates the globally lowest modes",
+          "[analysis][NormalModeAnalyzer][Hybrid]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 100);
+  appendChain(from, to, 100, 300);
+  const pc::NormalModeAnalyzer nma(from, to);
+
+  pc::HybridConfig config;
+  config.numExactLowModes = 5;
+  const pc::NormalModeSpectrum hybrid = nma.solveApprox(config);
+
+  std::vector<double> deflated;
+  for (Eigen::Index i = 0; i < hybrid.getEigenvalues().size(); ++i) {
+    if (hybrid.getWeights()[i] == 1.0) {
+      deflated.push_back(hybrid.getEigenvalues()[i]);
+    }
+  }
+  std::sort(deflated.begin(), deflated.end());
+
+  // the two zero modes come first in the exact spectrum
+  const Eigen::VectorXd exact = nma.solveExact().getEigenvalues();
+  REQUIRE(deflated.size() == 5);
+  for (size_t i = 0; i < deflated.size(); ++i) {
+    CHECK_THAT(deflated[i],
+               Catch::Matchers::WithinRel(
+                 exact[static_cast<Eigen::Index>(i + 2)], 1e-6));
+  }
+}
+
+TEST_CASE("NormalModeAnalyzer solves pinned matrices numerically",
+          "[analysis][NormalModeAnalyzer]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 8);
+  appendChain(from, to, 8, 2);
+  Eigen::SparseMatrix<double> matrix =
+    pc::NormalModeAnalyzer(from, to, {}, 11).getMatrix();
+  matrix.coeffRef(0, 0) += 1.0;
+  matrix.coeffRef(8, 8) += 2.0;
+  matrix.coeffRef(10, 10) = 3.0;
+  const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(matrix);
+  CHECK(nma.getNumConnectedComponents() == 3);
+
+  const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> reference(
+    Eigen::MatrixXd(matrix), Eigen::EigenvaluesOnly);
+  const pc::NormalModeSpectrum exact = nma.solveExact();
+  CHECK(exact.getEigenvalues().isApprox(reference.eigenvalues(), 1e-10));
+  CHECK(exact.getNumZeroModes() == 0);
+
+  // without zero modes, no mode may be projected out
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::SLQConfig{})),
+             Catch::Matchers::WithinAbs(11.0, 1e-6));
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::HybridConfig{})),
+             Catch::Matchers::WithinAbs(11.0, 1e-9));
+  CHECK_THAT(totalWeight(nma.solveApprox(pc::KPMConfig{})),
+             Catch::Matchers::WithinAbs(11.0, 1e-6));
+}
+
+TEST_CASE("NormalModeAnalyzer fromMatrix validates its input",
+          "[analysis][NormalModeAnalyzer]")
+{
+  Eigen::SparseMatrix<double> asymmetric(2, 2);
+  asymmetric.insert(0, 1) = -1.0;
+  REQUIRE_THROWS_AS(pc::NormalModeAnalyzer::fromMatrix(asymmetric),
+                    std::invalid_argument);
+
+  Eigen::SparseMatrix<double> notFinite(2, 2);
+  notFinite.insert(0, 0) = std::numeric_limits<double>::quiet_NaN();
+  REQUIRE_THROWS_AS(pc::NormalModeAnalyzer::fromMatrix(notFinite),
+                    std::invalid_argument);
+
+  Eigen::SparseMatrix<double> uncompressed(2, 2);
+  uncompressed.reserve(Eigen::VectorXi::Constant(2, 4));
+  uncompressed.insert(0, 0) = 1.0;
+  uncompressed.insert(1, 1) = 1.0;
+  REQUIRE_FALSE(uncompressed.isCompressed());
+  CHECK(pc::NormalModeAnalyzer::fromMatrix(uncompressed)
+          .getMatrix()
+          .isCompressed());
+}
+
+TEST_CASE("NormalModeAnalyzer KPM does not invent slow modes",
+          "[analysis][NormalModeAnalyzer][KPM]")
+{
+  // no bonds: there is nothing but zero modes
+  const pc::NormalModeAnalyzer empty({}, {}, {}, 50);
+  CHECK(empty.solveApprox(pc::KPMConfig{}).getNumModes() == 0);
+
+  // many isolated nodes and one dimer: the only mode has eigenvalue 2
+  const pc::NormalModeAnalyzer dimer({ 0 }, { 1 }, {}, 500);
+  const pc::NormalModeSpectrum spectrum = dimer.solveApprox(pc::KPMConfig{});
+  CHECK_THAT(totalWeight(spectrum), Catch::Matchers::WithinAbs(1.0, 1e-9));
+  Eigen::ArrayXd omega(1);
+  omega << 1e-3;
+  CHECK(spectrum.storageModulus(omega)[0] < 1e-4);
+}
+
+TEST_CASE("NormalModeAnalyzer KPM keeps slow modes at any spectral scale",
+          "[analysis][NormalModeAnalyzer][KPM]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 400);
+  const double k = GENERATE(1e-6, 1.0, 1e4);
+  CAPTURE(k);
+  const pc::NormalModeAnalyzer nma(
+    from, to, std::vector<double>(from.size(), k));
+
+  const pc::NormalModeSpectrum kpm = nma.solveApprox(pc::KPMConfig{});
+  CHECK_THAT(totalWeight(kpm), Catch::Matchers::WithinRel(399.0, 1e-9));
+
+  Eigen::ArrayXd omega(2);
+  omega << 0.1 * k, k;
+  const Eigen::ArrayXd expected = nma.solveExact().storageModulus(omega);
+  const Eigen::ArrayXd actual = kpm.storageModulus(omega);
+  CHECK_THAT(actual[0], Catch::Matchers::WithinRel(expected[0], 0.1));
+  CHECK_THAT(actual[1], Catch::Matchers::WithinRel(expected[1], 0.1));
+}
+
+TEST_CASE("NormalModeAnalyzer KPM bounds a localised high-degree mode",
+          "[analysis][NormalModeAnalyzer][KPM]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 3000);
+  for (size_t arm = 0; arm < 60; ++arm) {
+    from.push_back(1500);
+    to.push_back(3000 + arm);
+  }
+  const pc::NormalModeAnalyzer nma(from, to);
+
+  pc::KPMConfig config;
+  config.backend = pc::ComputeBackend::CPU;
+  const Eigen::VectorXd moments = nma.chebyshevMoments(config);
+  CHECK(moments.cwiseAbs().maxCoeff() <= 1.0 + 1e-9);
+
+  const pc::NormalModeSpectrum kpm = nma.solveApprox(config);
+  CHECK(kpm.getEigenvalues().maxCoeff() > 60.0);
+  Eigen::ArrayXd omega(3);
+  omega << 0.1, 1.0, 100.0;
+  const Eigen::ArrayXd expected = nma.solveExact().storageModulus(omega);
+  const Eigen::ArrayXd actual = kpm.storageModulus(omega);
+  for (Eigen::Index i = 0; i < omega.size(); ++i) {
+    CHECK_THAT(actual[i], Catch::Matchers::WithinRel(expected[i], 0.1));
+  }
+}
+
+TEST_CASE("NormalModeAnalyzer KPM throws on non-finite moments",
+          "[analysis][NormalModeAnalyzer][KPM]")
+{
+  const pc::NormalModeAnalyzer nma(
+    { 0, 1 }, { 1, 2 }, std::vector<double>{ 8e307, 8e307 });
+  pc::KPMConfig config;
+  config.backend = pc::ComputeBackend::CPU;
+  REQUIRE_THROWS_AS(nma.chebyshevMoments(config), std::runtime_error);
+}
+
+TEST_CASE("NormalModeAnalyzer rejects solver requests it cannot honour",
+          "[analysis][NormalModeAnalyzer]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 300);
+  for (size_t i = 0; i < 280; i += 7) {
+    from.push_back(i);
+    to.push_back(i + 13);
+  }
+  const pc::NormalModeAnalyzer nma(from, to);
+
+  for (const pc::NormalModeSolver solver :
+       { pc::NormalModeSolver::DENSE_EIGEN,
+         pc::NormalModeSolver::DENSE_LAPACK,
+         pc::NormalModeSolver::SPARSE_SLICING }) {
+    REQUIRE_THROWS_AS(nma.solveExact(solver, false, true, 5),
+                      std::invalid_argument);
+  }
+  REQUIRE_THROWS_AS(nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG),
+                    std::invalid_argument);
+  CHECK(nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, false, true, 5)
+          .getNumModes() == 5);
+}
+
+TEST_CASE("NormalModeAnalyzer approximate solvers are reproducible by seed",
+          "[analysis][NormalModeAnalyzer][SLQ][KPM]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 300);
+  const pc::NormalModeAnalyzer nma(from, to);
+
+  pc::SLQConfig slq;
+  slq.backend = pc::ComputeBackend::CPU;
+  pc::KPMConfig kpm;
+  kpm.backend = pc::ComputeBackend::CPU;
+  const Eigen::VectorXd slqWeights = nma.solveApprox(slq).getWeights();
+  const Eigen::VectorXd moments = nma.chebyshevMoments(kpm);
+  CHECK(nma.solveApprox(slq).getWeights() == slqWeights);
+  CHECK(nma.chebyshevMoments(kpm) == moments);
+
+  slq.seed = 7;
+  kpm.seed = 7;
+  CHECK_FALSE(nma.solveApprox(slq).getWeights() == slqWeights);
+  CHECK_FALSE(nma.chebyshevMoments(kpm) == moments);
+  CHECK_FALSE(slq == pc::SLQConfig{});
+}
+
+TEST_CASE("NormalModeAnalyzer fromUniverse adds entanglements by atom ID",
+          "[analysis][NormalModeAnalyzer]")
+{
+  pe::Universe universe(10.0, 10.0, 10.0);
+  universe.addAtoms({ 11, 12, 13, 14 },
+                    { 1, 1, 1, 1 },
+                    { 0., 1., 2., 3. },
+                    { 0., 0., 0., 0. },
+                    { 0., 0., 0., 0. },
+                    { 0, 0, 0, 0 },
+                    { 0, 0, 0, 0 },
+                    { 0, 0, 0, 0 });
+  universe.addBonds({ 11, 13 }, { 12, 14 });
+
+  const pc::NormalModeAnalyzer nma =
+    pc::NormalModeAnalyzer::fromUniverse(universe, { { 12, 13 } });
+  CHECK(nma.getNumConnectedComponents() == 1);
+  CHECK(nma.getMatrix().coeff(1, 2) == -1.0);
+  CHECK(universe.getNrOfBonds() == 2);
+
+  REQUIRE_THROWS_AS(
+    pc::NormalModeAnalyzer::fromUniverse(universe, { { 1, 2 } }),
+    std::invalid_argument);
+}
+
+TEST_CASE("NormalModeAnalyzer Metal matches CPU across command buffers",
+          "[analysis][NormalModeAnalyzer][Metal]")
+{
+  if (!hasMetal()) {
+    SKIP("Metal GPU backend is not available.");
+  }
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 600);
+  for (size_t i = 0; i < 500; i += 11) {
+    from.push_back(i);
+    to.push_back(i + 97);
+  }
+  // non-dyadic weights do not sum to zero rows when cast to float32 naively
+  std::vector<double> weights;
+  for (size_t i = 0; i < from.size(); ++i) {
+    weights.push_back(0.1 + 0.0173 * static_cast<double>(i % 13));
+  }
+  const pc::NormalModeAnalyzer nma(from, to, weights);
+
+  const size_t batchSize = GENERATE(size_t{ 1 }, size_t{ 4 }, size_t{ 8 });
+  CAPTURE(batchSize);
+  pc::KPMConfig cpu{ 301, 9, 2048, batchSize, pc::ComputeBackend::CPU };
+  pc::KPMConfig gpu{ 301, 9, 2048, batchSize, pc::ComputeBackend::METAL };
+  CHECK((nma.chebyshevMoments(cpu) - nma.chebyshevMoments(gpu))
+          .cwiseAbs()
+          .maxCoeff() < 1e-4);
+
+  const pc::NormalModeSpectrum slq =
+    nma.solveApprox(pc::SLQConfig{ 200, 9, pc::ComputeBackend::METAL });
+  const Eigen::VectorXd exact = nma.solveExact().getEigenvalues();
+  REQUIRE(exact[0] == 0.0);
+  CHECK(slq.getEigenvalues().minCoeff() > 0.9 * exact[1]);
+  CHECK_THAT(totalWeight(slq), Catch::Matchers::WithinRel(599.0, 1e-5));
+}
+
+TEST_CASE("NormalModeAnalyzer Metal SLQ does not depend on the weight scale",
+          "[analysis][NormalModeAnalyzer][Metal][SLQ]")
+{
+  if (!hasMetal()) {
+    SKIP("Metal GPU backend is not available.");
+  }
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 200);
+  const double k = 1e-8;
+  const pc::NormalModeAnalyzer nma(
+    from, to, std::vector<double>(from.size(), k));
+  const pc::NormalModeSpectrum slq =
+    nma.solveApprox(pc::SLQConfig{ 200, 8, pc::ComputeBackend::METAL });
+  CHECK_THAT(totalWeight(slq), Catch::Matchers::WithinRel(199.0, 1e-4));
+}
+
+TEST_CASE("NormalModeAnalyzer AMG_LOBPCG throws if it does not converge",
+          "[analysis][NormalModeAnalyzer][AMG]")
+{
+  // strongly indefinite: the AMG preconditioner is useless here
+  Eigen::SparseMatrix<double> matrix(400, 400);
+  for (int i = 0; i < 400; ++i) {
+    matrix.insert(i, i) = 2.0;
+    if (i + 1 < 400) {
+      matrix.insert(i, i + 1) = -2.0;
+      matrix.insert(i + 1, i) = -2.0;
+    }
+  }
+  const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(matrix);
+  REQUIRE_THROWS_AS(
+    nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, false, false, 30),
+    std::runtime_error);
 }

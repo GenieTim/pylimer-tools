@@ -10,8 +10,8 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
-#include <numeric>
-#include <random>
+#include <limits>
+#include <string>
 #include <vector>
 
 namespace pylimer_tools::calc {
@@ -28,6 +28,7 @@ struct Float8 {
     float4 hi;
 
     Float8() = default;
+    Float8() threadgroup = default;
     explicit Float8(float v) : lo(v), hi(v) {}
     Float8(float4 l, float4 h) : lo(l), hi(h) {}
 };
@@ -49,8 +50,8 @@ inline T sqrt_nonneg(T v) { return sqrt(max(v, T(0.0f))); }
 inline Float8 sqrt_nonneg(Float8 v) { return Float8(sqrt_nonneg(v.lo), sqrt_nonneg(v.hi)); }
 
 template <typename T>
-inline T inverse_or_zero(T b) { return select(T(0.0f), 1.0f / b, b > T(1e-6f)); }
-inline Float8 inverse_or_zero(Float8 b) { return Float8(inverse_or_zero(b.lo), inverse_or_zero(b.hi)); }
+inline T inverse_or_zero(T b, float tol) { return select(T(0.0f), 1.0f / b, b > T(tol)); }
+inline Float8 inverse_or_zero(Float8 b, float tol) { return Float8(inverse_or_zero(b.lo, tol), inverse_or_zero(b.hi, tol)); }
 
 // MARK: - Two-level simd_sum reduction helper
 
@@ -78,18 +79,22 @@ inline T tg_reduce_sum(
     return total;
 }
 
+// (A x)_row = sum_j a_ij (x_j - x_i) + (sum_j a_ij) x_i, which keeps constant
+// vectors in the null space of rows with zero row sum also in float32
 template <typename T>
 inline T csr_row_product(
     device const uint* row_ptrs,
     device const uint* col_indices,
     device const float* values,
+    device const float* row_sums,
     device const T* x,
     uint row)
 {
     const uint end = row_ptrs[row + 1];
-    T y = T(0.0f);
+    const T xi = x[row];
+    T y = row_sums[row] * xi;
     for (uint k = row_ptrs[row]; k < end; ++k) {
-        y += values[k] * x[col_indices[k]];
+        y += values[k] * (x[col_indices[k]] - xi);
     }
     return y;
 }
@@ -106,10 +111,11 @@ template <typename T>
     constant float& c [[buffer(5)]],
     constant float& w [[buffer(6)]],
     constant uint& n [[buffer(7)]],
+    device const float* row_sums [[buffer(8)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    const T y = csr_row_product(row_ptrs, col_indices, values, u0, row);
+    const T y = csr_row_product(row_ptrs, col_indices, values, row_sums, u0, row);
     u1[row] = (y - c * u0[row]) / w;
 }
 
@@ -124,10 +130,11 @@ template <typename T>
     constant float& c [[buffer(6)]],
     constant float& w [[buffer(7)]],
     constant uint& n [[buffer(8)]],
+    device const float* row_sums [[buffer(9)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    const T y = csr_row_product(row_ptrs, col_indices, values, u_curr, row);
+    const T y = csr_row_product(row_ptrs, col_indices, values, row_sums, u_curr, row);
     u_next[row] = (2.0f / w) * (y - c * u_curr[row]) - u_prev[row];
 }
 
@@ -201,10 +208,11 @@ template <typename T>
     device const T* beta_prev [[buffer(6)]],
     constant uint& n [[buffer(7)]],
     constant uint& has_prev [[buffer(8)]],
+    device const float* row_sums [[buffer(9)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= n) return;
-    T y = csr_row_product(row_ptrs, col_indices, values, q_curr, row);
+    T y = csr_row_product(row_ptrs, col_indices, values, row_sums, q_curr, row);
     if (has_prev != 0) {
         y -= beta_prev[0] * q_prev[row];
     }
@@ -233,7 +241,7 @@ inline T reduce_partials(
 }
 
 template <typename T>
-[[kernel]] void slq_reduce_alpha(
+[[kernel]] void reduce_sum(
     device const T* partialSums [[buffer(0)]],
     device T* alphaOut [[buffer(1)]],
     constant uint& num_tgs [[buffer(2)]],
@@ -287,6 +295,7 @@ template <typename T>
     device T* betaOut [[buffer(1)]],
     device T* invBetaOut [[buffer(2)]],
     constant uint& num_tgs [[buffer(3)]],
+    constant float& breakdown [[buffer(4)]],
     uint tid [[thread_index_in_threadgroup]],
     uint tg_size [[threads_per_threadgroup]],
     uint simd_lane_id [[thread_index_in_simdgroup]],
@@ -301,7 +310,7 @@ template <typename T>
     if (simd_group_id == 0 && simd_lane_id == 0) {
         const T b = sqrt_nonneg(total);
         betaOut[0] = b;
-        invBetaOut[0] = inverse_or_zero(b);
+        invBetaOut[0] = inverse_or_zero(b, breakdown);
     }
 }
 
@@ -328,7 +337,7 @@ template <typename T>
     INSTANTIATE_KERNEL(kpm_dot, suffix, T) \
     INSTANTIATE_KERNEL(kpm_dot_pair, suffix, T) \
     INSTANTIATE_KERNEL(slq_spmm_sub, suffix, T) \
-    INSTANTIATE_KERNEL(slq_reduce_alpha, suffix, T) \
+    INSTANTIATE_KERNEL(reduce_sum, suffix, T) \
     INSTANTIATE_KERNEL(slq_axpy_norm2, suffix, T) \
     INSTANTIATE_KERNEL(slq_reduce_beta_inv, suffix, T) \
     INSTANTIATE_KERNEL(slq_scale_next, suffix, T)
@@ -359,18 +368,21 @@ namespace {
     id<MTLComputePipelineState> kpmDotPair = nil;
 
     id<MTLComputePipelineState> slqSpmmSub = nil;
-    id<MTLComputePipelineState> slqReduceAlpha = nil;
+    id<MTLComputePipelineState> reduceSum = nil;
     id<MTLComputePipelineState> slqAxpyNorm2 = nil;
     id<MTLComputePipelineState> slqReduceBetaInv = nil;
     id<MTLComputePipelineState> slqScaleNext = nil;
 
     size_t laneCount() const { return static_cast<size_t>(width); }
 
-    bool hasKpm() const { return kpmFirst && kpmRec && kpmDot && kpmDotPair; }
+    bool hasKpm() const
+    {
+      return kpmFirst && kpmRec && kpmDot && kpmDotPair && reduceSum;
+    }
 
     bool hasSlq() const
     {
-      return kpmDot && slqSpmmSub && slqReduceAlpha && slqAxpyNorm2 &&
+      return kpmDot && slqSpmmSub && reduceSum && slqAxpyNorm2 &&
              slqReduceBetaInv && slqScaleNext;
     }
   };
@@ -426,7 +438,7 @@ private:
     batch.kpmDot = make(@"kpm_dot");
     batch.kpmDotPair = make(@"kpm_dot_pair");
     batch.slqSpmmSub = make(@"slq_spmm_sub");
-    batch.slqReduceAlpha = make(@"slq_reduce_alpha");
+    batch.reduceSum = make(@"reduce_sum");
     batch.slqAxpyNorm2 = make(@"slq_axpy_norm2");
     batch.slqReduceBetaInv = make(@"slq_reduce_beta_inv");
     batch.slqScaleNext = make(@"slq_scale_next");
@@ -473,138 +485,256 @@ isMetalAvailable()
 
 namespace {
 
-  void encodeKpmBatch(id<MTLComputeCommandEncoder> enc,
-                      const BatchPipelines& batch,
-                      id<MTLBuffer> bufRowPtr,
-                      id<MTLBuffer> bufColIdx,
-                      id<MTLBuffer> bufValues,
-                      id<MTLBuffer> bufU[3],
-                      id<MTLBuffer> bufPartials,
-                      const float cVal,
-                      const float wVal,
-                      const uint32_t nVal,
-                      const uint32_t tgSize,
-                      const uint32_t numTgs,
-                      const size_t numMoments)
-  {
-    const NSUInteger slotStride =
-      static_cast<NSUInteger>(numTgs) * batch.laneCount() * sizeof(float);
+  constexpr uint32_t kThreadgroupSize = 256;
+  /**
+   * Work (rows times vectors) encoded into one command buffer, which keeps each
+   * command buffer well below the GPU watchdog limit.
+   */
+  constexpr size_t kRowLanesPerCommandBuffer = 250'000'000;
+  constexpr size_t kMaxStepsPerCommandBuffer = 64;
 
-    if (numMoments == 1) {
-      [enc setComputePipelineState:batch.kpmDot];
-      [enc setBuffer:bufU[0] offset:0 atIndex:0];
-      [enc setBuffer:bufU[0] offset:0 atIndex:1];
-      [enc setBuffer:bufPartials offset:0 atIndex:2];
-      [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:3];
-      [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
-      return;
+  size_t stepsPerCommandBuffer(const size_t n, const size_t laneCount)
+  {
+    return std::clamp<size_t>(
+      kRowLanesPerCommandBuffer / (n * laneCount), 1, kMaxStepsPerCommandBuffer);
+  }
+
+  id<MTLBuffer> makeBuffer(id<MTLDevice> device, const size_t bytes)
+  {
+    id<MTLBuffer> buffer =
+      [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    RUNTIME_EXP_IFN(buffer != nil,
+                    "Failed to allocate a Metal buffer of " +
+                      std::to_string(bytes) + " bytes");
+    return buffer;
+  }
+
+  void commitAndWait(id<MTLCommandBuffer> cmd)
+  {
+    [cmd commit];
+    [cmd waitUntilCompleted];
+    RUNTIME_EXP_IFN(cmd.status == MTLCommandBufferStatusCompleted,
+                    std::string("Metal command buffer failed: ") +
+                      (cmd.error != nil
+                         ? [[cmd.error localizedDescription] UTF8String]
+                         : "unknown error"));
+  }
+
+  /** The (symmetric) matrix in float32 CSR form on the GPU. */
+  struct CsrBuffers
+  {
+    id<MTLBuffer> rowPtr = nil;
+    id<MTLBuffer> colIdx = nil;
+    id<MTLBuffer> values = nil;
+    id<MTLBuffer> rowSums = nil;
+
+    CsrBuffers(id<MTLDevice> device, const Eigen::SparseMatrix<double>& mat)
+    {
+      const size_t n = static_cast<size_t>(mat.rows());
+      const size_t nnz = static_cast<size_t>(mat.nonZeros());
+      INVALIDARG_EXP_IFN(mat.isCompressed(), "Matrix must be compressed");
+      rowPtr = makeBuffer(device, sizeof(uint32_t) * (n + 1));
+      colIdx = makeBuffer(device, sizeof(uint32_t) * std::max<size_t>(nnz, 1));
+      values = makeBuffer(device, sizeof(float) * std::max<size_t>(nnz, 1));
+      rowSums = makeBuffer(device, sizeof(float) * n);
+
+      uint32_t* rowPtrMem = static_cast<uint32_t*>([rowPtr contents]);
+      uint32_t* colIdxMem = static_cast<uint32_t*>([colIdx contents]);
+      float* valuesMem = static_cast<float*>([values contents]);
+      float* rowSumsMem = static_cast<float*>([rowSums contents]);
+      for (size_t i = 0; i <= n; ++i) {
+        rowPtrMem[i] = static_cast<uint32_t>(mat.outerIndexPtr()[i]);
+      }
+      for (size_t i = 0; i < nnz; ++i) {
+        colIdxMem[i] = static_cast<uint32_t>(mat.innerIndexPtr()[i]);
+        valuesMem[i] = static_cast<float>(mat.valuePtr()[i]);
+      }
+      for (size_t i = 0; i < n; ++i) {
+        double sum = 0.0;
+        double absSum = 0.0;
+        for (Eigen::SparseMatrix<double>::InnerIterator it(
+               mat, static_cast<Eigen::Index>(i));
+             it;
+             ++it) {
+          sum += it.value();
+          absSum += std::abs(it.value());
+        }
+        rowSumsMem[i] = (std::abs(sum) <= ZERO_ROW_SUM_TOLERANCE * absSum)
+                          ? 0.0f
+                          : static_cast<float>(sum);
+      }
     }
 
-    // u1 = (A * u0 - c * u0) / w
-    [enc setComputePipelineState:batch.kpmFirst];
-    [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-    [enc setBuffer:bufColIdx offset:0 atIndex:1];
-    [enc setBuffer:bufValues offset:0 atIndex:2];
-    [enc setBuffer:bufU[0] offset:0 atIndex:3];
-    [enc setBuffer:bufU[1] offset:0 atIndex:4];
-    [enc setBytes:&cVal length:sizeof(float) atIndex:5];
-    [enc setBytes:&wVal length:sizeof(float) atIndex:6];
-    [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:7];
-    [enc dispatchThreads:MTLSizeMake(nVal, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(std::min(nVal, 256u), 1, 1)];
+    void bind(id<MTLComputeCommandEncoder> enc,
+              const NSUInteger rowSumsIndex) const
+    {
+      [enc setBuffer:rowPtr offset:0 atIndex:0];
+      [enc setBuffer:colIdx offset:0 atIndex:1];
+      [enc setBuffer:values offset:0 atIndex:2];
+      [enc setBuffer:rowSums offset:0 atIndex:rowSumsIndex];
+    }
+  };
 
-    // Fused pair dot: slot 0 = <u0, u0>, slot 1 = <u0, u1>
-    [enc setComputePipelineState:batch.kpmDotPair];
-    [enc setBuffer:bufU[0] offset:0 atIndex:0];
-    [enc setBuffer:bufU[1] offset:0 atIndex:1];
-    [enc setBuffer:bufPartials offset:0 atIndex:2];
-    [enc setBuffer:bufPartials offset:slotStride atIndex:3];
-    [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:4];
+  void dispatchRows(id<MTLComputeCommandEncoder> enc, const uint32_t n)
+  {
+    [enc dispatchThreads:MTLSizeMake(n, 1, 1)
+      threadsPerThreadgroup:MTLSizeMake(
+                              std::min(n, kThreadgroupSize), 1, 1)];
+  }
+
+  void dispatchGroups(id<MTLComputeCommandEncoder> enc, const uint32_t numTgs)
+  {
     [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+        threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
+  }
+
+  /** Sums the per-threadgroup partial sums into `out` at `outOffset`. */
+  void encodeReduction(id<MTLComputeCommandEncoder> enc,
+                       const BatchPipelines& batch,
+                       id<MTLBuffer> partials,
+                       const NSUInteger partialsOffset,
+                       id<MTLBuffer> out,
+                       const NSUInteger outOffset,
+                       const uint32_t numTgs)
+  {
+    [enc setComputePipelineState:batch.reduceSum];
+    [enc setBuffer:partials offset:partialsOffset atIndex:0];
+    [enc setBuffer:out offset:outOffset atIndex:1];
+    [enc setBytes:&numTgs length:sizeof(uint32_t) atIndex:2];
+    dispatchGroups(enc, 1);
+  }
+
+  /**
+   * @brief Runs the Chebyshev recurrence for one batch of vectors in `bufU[0]`,
+   * writing <u_k, u_k> and <u_k, u_{k+1}> per vector to slot 2k and 2k+1 of
+   * `bufDots`.
+   */
+  void runKpmBatch(id<MTLCommandQueue> queue,
+                   const BatchPipelines& batch,
+                   const CsrBuffers& csr,
+                   const std::array<id<MTLBuffer>, 3>& bufU,
+                   id<MTLBuffer> bufPartials,
+                   id<MTLBuffer> bufDots,
+                   const float cVal,
+                   const float wVal,
+                   const uint32_t n,
+                   const uint32_t numTgs,
+                   const size_t numMoments)
+  {
+    const NSUInteger laneStride = batch.laneCount() * sizeof(float);
+    const NSUInteger partialStride =
+      static_cast<NSUInteger>(numTgs) * laneStride;
+    const size_t chunk = stepsPerCommandBuffer(n, batch.laneCount());
 
     int prevIdx = 0;
     int currIdx = 1;
     int nextIdx = 2;
 
-    // Chebyshev product identity:
-    // mu_{2k}   = 2 <u_k, u_k>     - mu_0
-    // mu_{2k+1} = 2 <u_k, u_{k+1}> - mu_1
-    for (size_t k = 1; 2 * k < numMoments; ++k) {
-      if (2 * k + 1 < numMoments) {
-        [enc setComputePipelineState:batch.kpmRec];
-        [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-        [enc setBuffer:bufColIdx offset:0 atIndex:1];
-        [enc setBuffer:bufValues offset:0 atIndex:2];
-        [enc setBuffer:bufU[currIdx] offset:0 atIndex:3];
-        [enc setBuffer:bufU[prevIdx] offset:0 atIndex:4];
-        [enc setBuffer:bufU[nextIdx] offset:0 atIndex:5];
-        [enc setBytes:&cVal length:sizeof(float) atIndex:6];
-        [enc setBytes:&wVal length:sizeof(float) atIndex:7];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:8];
-        [enc dispatchThreads:MTLSizeMake(nVal, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(std::min(nVal, 256u), 1, 1)];
+    // k = 0 yields <u0, u0> and <u0, u1>
+    size_t k = 0;
+    do {
+      @autoreleasepool {
+        id<MTLCommandBuffer> cmd = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+        for (size_t step = 0; step < chunk && 2 * k < std::max<size_t>(
+                                                        numMoments, 1);
+             ++step, ++k) {
+          if (2 * k + 1 >= numMoments) {
+            const int idx = (k == 0) ? 0 : currIdx;
+            [enc setComputePipelineState:batch.kpmDot];
+            [enc setBuffer:bufU[idx] offset:0 atIndex:0];
+            [enc setBuffer:bufU[idx] offset:0 atIndex:1];
+            [enc setBuffer:bufPartials offset:0 atIndex:2];
+            [enc setBytes:&n length:sizeof(uint32_t) atIndex:3];
+            dispatchGroups(enc, numTgs);
+            encodeReduction(enc,
+                            batch,
+                            bufPartials,
+                            0,
+                            bufDots,
+                            2 * k * laneStride,
+                            numTgs);
+            continue;
+          }
 
-        [enc setComputePipelineState:batch.kpmDotPair];
-        [enc setBuffer:bufU[currIdx] offset:0 atIndex:0];
-        [enc setBuffer:bufU[nextIdx] offset:0 atIndex:1];
-        [enc setBuffer:bufPartials offset:(2 * k) * slotStride atIndex:2];
-        [enc setBuffer:bufPartials offset:(2 * k + 1) * slotStride atIndex:3];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:4];
-        [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+          int selfIdx = 0;
+          int otherIdx = 1;
+          if (k == 0) {
+            // u1 = (A * u0 - c * u0) / w
+            [enc setComputePipelineState:batch.kpmFirst];
+            csr.bind(enc, 8);
+            [enc setBuffer:bufU[0] offset:0 atIndex:3];
+            [enc setBuffer:bufU[1] offset:0 atIndex:4];
+            [enc setBytes:&cVal length:sizeof(float) atIndex:5];
+            [enc setBytes:&wVal length:sizeof(float) atIndex:6];
+            [enc setBytes:&n length:sizeof(uint32_t) atIndex:7];
+            dispatchRows(enc, n);
+          } else {
+            [enc setComputePipelineState:batch.kpmRec];
+            csr.bind(enc, 9);
+            [enc setBuffer:bufU[currIdx] offset:0 atIndex:3];
+            [enc setBuffer:bufU[prevIdx] offset:0 atIndex:4];
+            [enc setBuffer:bufU[nextIdx] offset:0 atIndex:5];
+            [enc setBytes:&cVal length:sizeof(float) atIndex:6];
+            [enc setBytes:&wVal length:sizeof(float) atIndex:7];
+            [enc setBytes:&n length:sizeof(uint32_t) atIndex:8];
+            dispatchRows(enc, n);
+            selfIdx = currIdx;
+            otherIdx = nextIdx;
+          }
 
-        const int tmp = prevIdx;
-        prevIdx = currIdx;
-        currIdx = nextIdx;
-        nextIdx = tmp;
-      } else {
-        [enc setComputePipelineState:batch.kpmDot];
-        [enc setBuffer:bufU[currIdx] offset:0 atIndex:0];
-        [enc setBuffer:bufU[currIdx] offset:0 atIndex:1];
-        [enc setBuffer:bufPartials offset:(2 * k) * slotStride atIndex:2];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:3];
-        [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+          [enc setComputePipelineState:batch.kpmDotPair];
+          [enc setBuffer:bufU[selfIdx] offset:0 atIndex:0];
+          [enc setBuffer:bufU[otherIdx] offset:0 atIndex:1];
+          [enc setBuffer:bufPartials offset:0 atIndex:2];
+          [enc setBuffer:bufPartials offset:partialStride atIndex:3];
+          [enc setBytes:&n length:sizeof(uint32_t) atIndex:4];
+          dispatchGroups(enc, numTgs);
+          encodeReduction(enc,
+                          batch,
+                          bufPartials,
+                          0,
+                          bufDots,
+                          2 * k * laneStride,
+                          numTgs);
+          encodeReduction(enc,
+                          batch,
+                          bufPartials,
+                          partialStride,
+                          bufDots,
+                          (2 * k + 1) * laneStride,
+                          numTgs);
+
+          if (k > 0) {
+            const int tmp = prevIdx;
+            prevIdx = currIdx;
+            currIdx = nextIdx;
+            nextIdx = tmp;
+          }
+        }
+        [enc endEncoding];
+        commitAndWait(cmd);
       }
-    }
+    } while (2 * k < numMoments);
   }
 
-  void accumulateBatchMoments(const float* parts,
-                              const uint32_t numTgs,
+  void accumulateBatchMoments(const float* dots,
                               const size_t numMoments,
                               const size_t laneCount,
                               Eigen::VectorXd& avgMoments)
   {
-    auto sumSlot = [parts, numTgs, laneCount](const size_t slot) -> double {
-      double acc = 0.0;
-      const size_t base = slot * static_cast<size_t>(numTgs) * laneCount;
-      for (uint32_t tg = 0; tg < numTgs; ++tg) {
-        const size_t rowBase = base + static_cast<size_t>(tg) * laneCount;
-        for (size_t b = 0; b < laneCount; ++b) {
-          acc += static_cast<double>(parts[rowBase + b]);
-        }
+    for (size_t b = 0; b < laneCount; ++b) {
+      const double mu0 = static_cast<double>(dots[b]);
+      avgMoments[0] += mu0;
+      if (numMoments == 1) {
+        continue;
       }
-      return acc;
-    };
-
-    const double sum0 = sumSlot(0);
-    avgMoments[0] += sum0;
-    if (numMoments == 1) {
-      return;
-    }
-
-    const double sum1 = sumSlot(1);
-    avgMoments[1] += sum1;
-
-    for (size_t k = 1; 2 * k < numMoments; ++k) {
-      const double sumSelf = sumSlot(2 * k);
-      avgMoments[static_cast<Eigen::Index>(2 * k)] += 2.0 * sumSelf - sum0;
-      if (2 * k + 1 < numMoments) {
-        const double sumCross = sumSlot(2 * k + 1);
-        avgMoments[static_cast<Eigen::Index>(2 * k + 1)] +=
-          2.0 * sumCross - sum1;
+      const double mu1 = static_cast<double>(dots[laneCount + b]);
+      avgMoments[1] += mu1;
+      for (size_t m = 2; m < numMoments; ++m) {
+        avgMoments[static_cast<Eigen::Index>(m)] +=
+          2.0 * static_cast<double>(dots[m * laneCount + b]) -
+          ((m % 2 == 0) ? mu0 : mu1);
       }
     }
   }
@@ -613,11 +743,12 @@ namespace {
 
 Eigen::VectorXd
 computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
-                                size_t numMoments,
-                                size_t numRandomVectors,
-                                double c,
-                                double w,
-                                size_t batchSize)
+                                const size_t numMoments,
+                                const size_t numRandomVectors,
+                                const StartVectorGenerator& makeStartVector,
+                                const double c,
+                                const double w,
+                                const size_t batchSize)
 {
   const Eigen::Index n = mat.rows();
   if (n == 0 || numMoments == 0) {
@@ -630,47 +761,14 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
 
   @autoreleasepool {
     id<MTLDevice> device = backend.getDevice();
-    id<MTLCommandQueue> queue = backend.getQueue();
+    const CsrBuffers csr(device, mat);
 
     const uint32_t N = static_cast<uint32_t>(n);
-    const uint32_t nVal = N;
-    const float cVal = static_cast<float>(c);
-    const float wVal = static_cast<float>(w);
+    const uint32_t numTgs = (N + kThreadgroupSize - 1) / kThreadgroupSize;
 
-    const size_t nnz = static_cast<size_t>(mat.nonZeros());
-    std::vector<uint32_t> rowPtrs(N + 1);
-    std::vector<uint32_t> colIndices(nnz);
-    std::vector<float> values(nnz);
-    for (uint32_t i = 0; i <= N; ++i) {
-      rowPtrs[i] = static_cast<uint32_t>(mat.outerIndexPtr()[i]);
-    }
-    for (size_t i = 0; i < nnz; ++i) {
-      colIndices[i] = static_cast<uint32_t>(mat.innerIndexPtr()[i]);
-      values[i] = static_cast<float>(mat.valuePtr()[i]);
-    }
-
-    id<MTLBuffer> bufRowPtr =
-      [device newBufferWithBytes:rowPtrs.data()
-                          length:sizeof(uint32_t) * rowPtrs.size()
-                         options:MTLResourceStorageModeShared];
-    id<MTLBuffer> bufColIdx =
-      [device newBufferWithBytes:colIndices.data()
-                          length:sizeof(uint32_t) * colIndices.size()
-                         options:MTLResourceStorageModeShared];
-    id<MTLBuffer> bufValues =
-      [device newBufferWithBytes:values.data()
-                          length:sizeof(float) * values.size()
-                         options:MTLResourceStorageModeShared];
-
-    const uint32_t tgSize = 256;
-    const uint32_t numTgs = (N + tgSize - 1) / tgSize;
-
-    const Eigen::Index numMomentsIdx = static_cast<Eigen::Index>(numMoments);
-    Eigen::VectorXd avgMoments = Eigen::VectorXd::Zero(numMomentsIdx);
-
-    std::mt19937_64 rng(42);
-    std::uniform_int_distribution<int> coin(0, 1);
-    const double scale = 1.0 / std::sqrt(static_cast<double>(n));
+    Eigen::VectorXd avgMoments =
+      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(numMoments));
+    Eigen::VectorXd start(n);
 
     size_t vectorsProcessed = 0;
     for (const BatchPipelines& batch : backend.getBatches()) {
@@ -683,69 +781,63 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
         continue;
       }
 
-      id<MTLBuffer> bufU[3] = { nil, nil, nil };
-      for (int k = 0; k < 3; ++k) {
-        bufU[k] = [device newBufferWithLength:sizeof(float) * laneCount * N
-                                      options:MTLResourceStorageModeShared];
+      std::array<id<MTLBuffer>, 3> bufU;
+      for (id<MTLBuffer> __strong& buffer : bufU) {
+        buffer = makeBuffer(device, sizeof(float) * laneCount * N);
       }
-      id<MTLBuffer> bufPartials = [device
-        newBufferWithLength:sizeof(float) * laneCount * numMoments * numTgs
-                    options:MTLResourceStorageModeShared];
+      id<MTLBuffer> bufPartials =
+        makeBuffer(device, sizeof(float) * 2 * laneCount * numTgs);
+      id<MTLBuffer> bufDots =
+        makeBuffer(device, sizeof(float) * laneCount * (numMoments + 1));
 
       while (numRandomVectors - vectorsProcessed >= laneCount) {
         float* u0 = static_cast<float*>([bufU[0] contents]);
         for (size_t b = 0; b < laneCount; ++b) {
+          makeStartVector(vectorsProcessed + b, start);
           for (size_t i = 0; i < N; ++i) {
             u0[laneCount * i + b] =
-              static_cast<float>(coin(rng) ? scale : -scale);
+              static_cast<float>(start[static_cast<Eigen::Index>(i)]);
           }
         }
 
-        id<MTLCommandBuffer> cmd = [queue commandBuffer];
-        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+        runKpmBatch(backend.getQueue(),
+                    batch,
+                    csr,
+                    bufU,
+                    bufPartials,
+                    bufDots,
+                    static_cast<float>(c),
+                    static_cast<float>(w),
+                    N,
+                    numTgs,
+                    numMoments);
 
-        encodeKpmBatch(enc,
-                       batch,
-                       bufRowPtr,
-                       bufColIdx,
-                       bufValues,
-                       bufU,
-                       bufPartials,
-                       cVal,
-                       wVal,
-                       nVal,
-                       tgSize,
-                       numTgs,
-                       numMoments);
-
-        [enc endEncoding];
-        [cmd commit];
-        [cmd waitUntilCompleted];
-
-        const float* parts = static_cast<const float*>([bufPartials contents]);
         accumulateBatchMoments(
-          parts, numTgs, numMoments, laneCount, avgMoments);
+          static_cast<const float*>([bufDots contents]),
+          numMoments,
+          laneCount,
+          avgMoments);
         vectorsProcessed += laneCount;
       }
     }
 
     avgMoments /= static_cast<double>(numRandomVectors);
-    avgMoments.array() *= computeJacksonKernel(numMoments).array();
     return avgMoments;
   }
 }
 
-void
+size_t
 computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
-                const std::vector<Eigen::VectorXd>& initialVectors,
+                const size_t numRandomVectors,
+                const StartVectorGenerator& makeStartVector,
                 const size_t numSteps,
+                const double totalWeight,
                 std::vector<double>& outLambdaNodes,
                 std::vector<double>& outDeltaN)
 {
   const Eigen::Index n = mat.rows();
-  const size_t numRandomVectors = initialVectors.size();
   if (n == 0 || numSteps == 0 || numRandomVectors == 0) {
-    return;
+    return 0;
   }
 
   MetalBackend& backend = MetalBackend::instance();
@@ -753,251 +845,170 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
                   "Metal GPU backend is not available on this device");
 
   const size_t maxSteps = std::min(numSteps, static_cast<size_t>(n));
-  const double invR = 1.0 / static_cast<double>(numRandomVectors);
-
-  std::vector<size_t> activeIndices;
-  std::vector<double> activeNorm2;
-  activeIndices.reserve(numRandomVectors);
-  activeNorm2.reserve(numRandomVectors);
-
-  for (size_t r = 0; r < numRandomVectors; ++r) {
-    INVALIDARG_EXP_IFN(initialVectors[r].size() == n,
-                       "Initial SLQ vector size does not match matrix size");
-    const double normV = initialVectors[r].norm();
-    if (normV >= 1e-13) {
-      activeIndices.push_back(r);
-      activeNorm2.push_back(normV * normV);
-    }
-  }
-  if (activeIndices.empty()) {
-    return;
-  }
+  const double scale = mat.diagonal().cwiseAbs().maxCoeff();
+  const float breakdown = static_cast<float>(1e-7 * scale);
+  const double zeroTolerance =
+    4.0 * static_cast<double>(std::numeric_limits<float>::epsilon()) * scale;
+  size_t numUsed = 0;
 
   @autoreleasepool {
     id<MTLDevice> device = backend.getDevice();
     id<MTLCommandQueue> queue = backend.getQueue();
+    const CsrBuffers csr(device, mat);
 
     const uint32_t N = static_cast<uint32_t>(n);
-    const uint32_t nVal = N;
-    const uint32_t tgSize = 256;
-    const uint32_t numTgs = (N + tgSize - 1) / tgSize;
-    const uint32_t numTgsVal = numTgs;
-
-    const size_t nnz = static_cast<size_t>(mat.nonZeros());
-    std::vector<uint32_t> rowPtrs(N + 1);
-    std::vector<uint32_t> colIndices(nnz);
-    std::vector<float> values(nnz);
-    for (uint32_t i = 0; i <= N; ++i) {
-      rowPtrs[i] = static_cast<uint32_t>(mat.outerIndexPtr()[i]);
-    }
-    for (size_t i = 0; i < nnz; ++i) {
-      colIndices[i] = static_cast<uint32_t>(mat.innerIndexPtr()[i]);
-      values[i] = static_cast<float>(mat.valuePtr()[i]);
-    }
-
-    id<MTLBuffer> bufRowPtr =
-      [device newBufferWithBytes:rowPtrs.data()
-                          length:sizeof(uint32_t) * rowPtrs.size()
-                         options:MTLResourceStorageModeShared];
-    id<MTLBuffer> bufColIdx =
-      [device newBufferWithBytes:colIndices.data()
-                          length:sizeof(uint32_t) * colIndices.size()
-                         options:MTLResourceStorageModeShared];
-    id<MTLBuffer> bufValues =
-      [device newBufferWithBytes:values.data()
-                          length:sizeof(float) * values.size()
-                         options:MTLResourceStorageModeShared];
+    const uint32_t numTgs = (N + kThreadgroupSize - 1) / kThreadgroupSize;
+    Eigen::VectorXd start(n);
 
     const auto runLanczosBatch = [&](const BatchPipelines& batch,
-                                     const size_t startActiveIdx) {
+                                     const size_t firstVector) {
       const size_t laneCount = batch.laneCount();
-      id<MTLBuffer> bufQPrev =
-        [device newBufferWithLength:sizeof(float) * laneCount * N
-                            options:MTLResourceStorageModeShared];
-      id<MTLBuffer> bufQCurr =
-        [device newBufferWithLength:sizeof(float) * laneCount * N
-                            options:MTLResourceStorageModeShared];
-      id<MTLBuffer> bufW =
-        [device newBufferWithLength:sizeof(float) * laneCount * N
-                            options:MTLResourceStorageModeShared];
+      const size_t vectorBytes = sizeof(float) * laneCount * N;
+      const size_t scalarBytes = sizeof(float) * laneCount * maxSteps;
+      id<MTLBuffer> bufQPrev = makeBuffer(device, vectorBytes);
+      id<MTLBuffer> bufQCurr = makeBuffer(device, vectorBytes);
+      id<MTLBuffer> bufW = makeBuffer(device, vectorBytes);
       id<MTLBuffer> bufPartials =
-        [device newBufferWithLength:sizeof(float) * laneCount * numTgs
-                            options:MTLResourceStorageModeShared];
-      id<MTLBuffer> bufAlpha =
-        [device newBufferWithLength:sizeof(float) * laneCount * maxSteps
-                            options:MTLResourceStorageModeShared];
-      id<MTLBuffer> bufBeta =
-        [device newBufferWithLength:sizeof(float) * laneCount * maxSteps
-                            options:MTLResourceStorageModeShared];
-      id<MTLBuffer> bufInvBeta =
-        [device newBufferWithLength:sizeof(float) * laneCount * maxSteps
-                            options:MTLResourceStorageModeShared];
+        makeBuffer(device, sizeof(float) * laneCount * numTgs);
+      id<MTLBuffer> bufAlpha = makeBuffer(device, scalarBytes);
+      id<MTLBuffer> bufBeta = makeBuffer(device, scalarBytes);
+      id<MTLBuffer> bufInvBeta = makeBuffer(device, scalarBytes);
 
+      std::vector<char> isUsed(laneCount, 0);
       float* qCurrPtr = static_cast<float*>([bufQCurr contents]);
       for (size_t b = 0; b < laneCount; ++b) {
-        const size_t vecIdx = activeIndices[startActiveIdx + b];
-        const double normV = std::sqrt(activeNorm2[startActiveIdx + b]);
-        const double invNorm = 1.0 / normV;
-        const Eigen::VectorXd& v = initialVectors[vecIdx];
+        makeStartVector(firstVector + b, start);
+        const double norm = start.norm();
+        isUsed[b] = norm >= 1e-13 ? 1 : 0;
+        const double invNorm = isUsed[b] != 0 ? 1.0 / norm : 0.0;
         for (uint32_t i = 0; i < N; ++i) {
-          qCurrPtr[static_cast<size_t>(i) * laneCount + b] =
-            static_cast<float>(v[static_cast<Eigen::Index>(i)] * invNorm);
+          qCurrPtr[static_cast<size_t>(i) * laneCount + b] = static_cast<float>(
+            start[static_cast<Eigen::Index>(i)] * invNorm);
         }
       }
-      std::memset([bufQPrev contents], 0, sizeof(float) * laneCount * N);
-
-      id<MTLCommandBuffer> cmd = [queue commandBuffer];
-      id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+      std::memset([bufQPrev contents], 0, vectorBytes);
 
       const NSUInteger scalarStride = laneCount * sizeof(float);
       id<MTLBuffer> qPrev = bufQPrev;
       id<MTLBuffer> qCurr = bufQCurr;
+      const size_t chunk = stepsPerCommandBuffer(N, laneCount);
 
-      for (size_t step = 0; step < maxSteps; ++step) {
-        const uint32_t hasPrev = (step > 0) ? 1u : 0u;
-        const NSUInteger prevBetaOffset =
-          (step > 0) ? static_cast<NSUInteger>(step - 1) * scalarStride : 0;
-        const NSUInteger currScalarOffset =
-          static_cast<NSUInteger>(step) * scalarStride;
+      for (size_t first = 0; first < maxSteps; first += chunk) {
+        @autoreleasepool {
+          id<MTLCommandBuffer> cmd = [queue commandBuffer];
+          id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+          for (size_t step = first; step < std::min(first + chunk, maxSteps);
+               ++step) {
+            const uint32_t hasPrev = (step > 0) ? 1u : 0u;
+            const NSUInteger prevBetaOffset =
+              (step > 0) ? static_cast<NSUInteger>(step - 1) * scalarStride : 0;
+            const NSUInteger currScalarOffset =
+              static_cast<NSUInteger>(step) * scalarStride;
 
-        [enc setComputePipelineState:batch.slqSpmmSub];
-        [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-        [enc setBuffer:bufColIdx offset:0 atIndex:1];
-        [enc setBuffer:bufValues offset:0 atIndex:2];
-        [enc setBuffer:qCurr offset:0 atIndex:3];
-        [enc setBuffer:qPrev offset:0 atIndex:4];
-        [enc setBuffer:bufW offset:0 atIndex:5];
-        [enc setBuffer:bufBeta offset:prevBetaOffset atIndex:6];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:7];
-        [enc setBytes:&hasPrev length:sizeof(uint32_t) atIndex:8];
-        [enc dispatchThreads:MTLSizeMake(N, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
+            [enc setComputePipelineState:batch.slqSpmmSub];
+            csr.bind(enc, 9);
+            [enc setBuffer:qCurr offset:0 atIndex:3];
+            [enc setBuffer:qPrev offset:0 atIndex:4];
+            [enc setBuffer:bufW offset:0 atIndex:5];
+            [enc setBuffer:bufBeta offset:prevBetaOffset atIndex:6];
+            [enc setBytes:&N length:sizeof(uint32_t) atIndex:7];
+            [enc setBytes:&hasPrev length:sizeof(uint32_t) atIndex:8];
+            dispatchRows(enc, N);
 
-        [enc setComputePipelineState:batch.kpmDot];
-        [enc setBuffer:qCurr offset:0 atIndex:0];
-        [enc setBuffer:bufW offset:0 atIndex:1];
-        [enc setBuffer:bufPartials offset:0 atIndex:2];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:3];
-        [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+            [enc setComputePipelineState:batch.kpmDot];
+            [enc setBuffer:qCurr offset:0 atIndex:0];
+            [enc setBuffer:bufW offset:0 atIndex:1];
+            [enc setBuffer:bufPartials offset:0 atIndex:2];
+            [enc setBytes:&N length:sizeof(uint32_t) atIndex:3];
+            dispatchGroups(enc, numTgs);
+            encodeReduction(enc,
+                            batch,
+                            bufPartials,
+                            0,
+                            bufAlpha,
+                            currScalarOffset,
+                            numTgs);
 
-        [enc setComputePipelineState:batch.slqReduceAlpha];
-        [enc setBuffer:bufPartials offset:0 atIndex:0];
-        [enc setBuffer:bufAlpha offset:currScalarOffset atIndex:1];
-        [enc setBytes:&numTgsVal length:sizeof(uint32_t) atIndex:2];
-        [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+            [enc setComputePipelineState:batch.slqAxpyNorm2];
+            [enc setBuffer:qCurr offset:0 atIndex:0];
+            [enc setBuffer:bufW offset:0 atIndex:1];
+            [enc setBuffer:bufAlpha offset:currScalarOffset atIndex:2];
+            [enc setBuffer:bufPartials offset:0 atIndex:3];
+            [enc setBytes:&N length:sizeof(uint32_t) atIndex:4];
+            dispatchGroups(enc, numTgs);
 
-        [enc setComputePipelineState:batch.slqAxpyNorm2];
-        [enc setBuffer:qCurr offset:0 atIndex:0];
-        [enc setBuffer:bufW offset:0 atIndex:1];
-        [enc setBuffer:bufAlpha offset:currScalarOffset atIndex:2];
-        [enc setBuffer:bufPartials offset:0 atIndex:3];
-        [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:4];
-        [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+            if (step + 1 < maxSteps) {
+              [enc setComputePipelineState:batch.slqReduceBetaInv];
+              [enc setBuffer:bufPartials offset:0 atIndex:0];
+              [enc setBuffer:bufBeta offset:currScalarOffset atIndex:1];
+              [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
+              [enc setBytes:&numTgs length:sizeof(uint32_t) atIndex:3];
+              [enc setBytes:&breakdown length:sizeof(float) atIndex:4];
+              dispatchGroups(enc, 1);
 
-        if (step + 1 < maxSteps) {
-          [enc setComputePipelineState:batch.slqReduceBetaInv];
-          [enc setBuffer:bufPartials offset:0 atIndex:0];
-          [enc setBuffer:bufBeta offset:currScalarOffset atIndex:1];
-          [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
-          [enc setBytes:&numTgsVal length:sizeof(uint32_t) atIndex:3];
-          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tgSize, 1, 1)];
+              [enc setComputePipelineState:batch.slqScaleNext];
+              [enc setBuffer:bufW offset:0 atIndex:0];
+              [enc setBuffer:qPrev offset:0 atIndex:1];
+              [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
+              [enc setBytes:&N length:sizeof(uint32_t) atIndex:3];
+              dispatchRows(enc, N);
 
-          [enc setComputePipelineState:batch.slqScaleNext];
-          [enc setBuffer:bufW offset:0 atIndex:0];
-          [enc setBuffer:qPrev offset:0 atIndex:1];
-          [enc setBuffer:bufInvBeta offset:currScalarOffset atIndex:2];
-          [enc setBytes:&nVal length:sizeof(uint32_t) atIndex:3];
-          [enc dispatchThreads:MTLSizeMake(N, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
-
-          id<MTLBuffer> tmp = qPrev;
-          qPrev = qCurr;
-          qCurr = tmp;
+              id<MTLBuffer> tmp = qPrev;
+              qPrev = qCurr;
+              qCurr = tmp;
+            }
+          }
+          [enc endEncoding];
+          commitAndWait(cmd);
         }
       }
-
-      [enc endEncoding];
-      [cmd commit];
-      [cmd waitUntilCompleted];
 
       const float* alphaPtr = static_cast<const float*>([bufAlpha contents]);
       const float* betaPtr = static_cast<const float*>([bufBeta contents]);
 
       for (size_t b = 0; b < laneCount; ++b) {
-        std::vector<double> alphaVec;
-        std::vector<double> betaVec;
-        alphaVec.reserve(maxSteps);
-        betaVec.reserve(maxSteps > 0 ? maxSteps - 1 : 0);
+        if (isUsed[b] == 0) {
+          continue;
+        }
+        ++numUsed;
+        std::vector<double> alpha;
+        std::vector<double> beta;
+        alpha.reserve(maxSteps);
+        beta.reserve(maxSteps);
 
         for (size_t step = 0; step < maxSteps; ++step) {
           const float a = alphaPtr[step * laneCount + b];
-          if (!std::isfinite(a)) {
-            break;
-          }
-          alphaVec.push_back(static_cast<double>(a));
+          RUNTIME_EXP_IFN(std::isfinite(a),
+                          "Metal Lanczos iteration produced non-finite values");
+          alpha.push_back(static_cast<double>(a));
           if (step + 1 < maxSteps) {
             const float bVal = betaPtr[step * laneCount + b];
-            if (!std::isfinite(bVal) || bVal <= 1e-6f) {
+            if (!(bVal > breakdown)) {
               break;
             }
-            betaVec.push_back(static_cast<double>(bVal));
+            beta.push_back(static_cast<double>(bVal));
           }
         }
 
-        const Eigen::Index mActual = static_cast<Eigen::Index>(alphaVec.size());
-        if (mActual == 0) {
-          continue;
-        }
-        const double normV2 = activeNorm2[startActiveIdx + b];
-
-        if (mActual == 1) {
-          if (alphaVec[0] > 1e-11) {
-            outLambdaNodes.push_back(alphaVec[0]);
-            outDeltaN.push_back(normV2 * invR);
-          }
-          continue;
-        }
-
-        const Eigen::VectorXd diag =
-          Eigen::Map<const Eigen::VectorXd>(alphaVec.data(), mActual);
-        const Eigen::VectorXd subdiag =
-          Eigen::Map<const Eigen::VectorXd>(betaVec.data(), mActual - 1);
-        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> tridiagSolver;
-        tridiagSolver.computeFromTridiagonal(
-          diag, subdiag, Eigen::ComputeEigenvectors);
-        if (tridiagSolver.info() != Eigen::Success) {
-          continue;
-        }
-
-        const Eigen::VectorXd& evals = tridiagSolver.eigenvalues();
-        const Eigen::MatrixXd& evecs = tridiagSolver.eigenvectors();
-        for (Eigen::Index j = 0; j < mActual; ++j) {
-          const double lam = evals[j];
-          if (lam > 1e-11) {
-            const double q0j = evecs(0, j);
-            outLambdaNodes.push_back(lam);
-            outDeltaN.push_back(normV2 * q0j * q0j * invR);
-          }
-        }
+        appendRitzQuadrature(
+          alpha, beta, totalWeight, zeroTolerance, outLambdaNodes, outDeltaN);
       }
     };
 
-    const size_t totalActive = activeIndices.size();
     size_t processed = 0;
     for (const BatchPipelines& batch : backend.getBatches()) {
       if (!batch.hasSlq()) {
         continue;
       }
-      while (totalActive - processed >= batch.laneCount()) {
-        runLanczosBatch(batch, processed);
+      while (numRandomVectors - processed >= batch.laneCount()) {
+        @autoreleasepool {
+          runLanczosBatch(batch, processed);
+        }
         processed += batch.laneCount();
       }
     }
   }
+  return numUsed;
 }
 
 } // namespace pylimer_tools::calc
