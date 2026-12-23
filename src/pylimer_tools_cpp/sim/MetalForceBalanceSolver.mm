@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #ifdef OPENMP_FOUND
@@ -1181,6 +1182,16 @@ public:
     return pipeEvalSprings;
   }
 
+  id<MTLBuffer> newSharedBuffer(const size_t bytes) const
+  {
+    id<MTLBuffer> buffer =
+      [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    RUNTIME_EXP_IFN(buffer != nil,
+                    "Failed to allocate a Metal buffer of " +
+                      std::to_string(bytes) + " bytes");
+    return buffer;
+  }
+
   static size_t growCapacity(const size_t required, const size_t current)
   {
     return std::max(required, current + (current / 2));
@@ -1269,32 +1280,28 @@ public:
     size_t reqRowPtr = numRows + 1;
     if (!bufRowPtr || capRowPtr < reqRowPtr) {
       size_t newCap = growCapacity(reqRowPtr, capRowPtr);
-      bufRowPtr = [device newBufferWithLength:newCap * sizeof(uint32_t)
-                                      options:MTLResourceStorageModeShared];
+      bufRowPtr = newSharedBuffer(newCap * sizeof(uint32_t));
       capRowPtr = newCap;
       invalidateMatrixCache();
     }
 
     if (!bufColIdx || capColIdx < nnz) {
       size_t newCap = growCapacity(nnz, capColIdx);
-      bufColIdx = [device newBufferWithLength:newCap * sizeof(uint32_t)
-                                      options:MTLResourceStorageModeShared];
+      bufColIdx = newSharedBuffer(newCap * sizeof(uint32_t));
       capColIdx = newCap;
       invalidateMatrixCache();
     }
 
     if (!bufValues || capValues < nnz) {
       size_t newCap = growCapacity(nnz, capValues);
-      bufValues = [device newBufferWithLength:newCap * sizeof(float)
-                                      options:MTLResourceStorageModeShared];
+      bufValues = newSharedBuffer(newCap * sizeof(float));
       capValues = newCap;
       invalidateMatrixCache();
     }
 
     if (!bufInvDiag || capInvDiag < numRows) {
       size_t newCap = growCapacity(numRows, capInvDiag);
-      bufInvDiag = [device newBufferWithLength:newCap * sizeof(float)
-                                       options:MTLResourceStorageModeShared];
+      bufInvDiag = newSharedBuffer(newCap * sizeof(float));
       capInvDiag = newCap;
       cachedInvDiagValid = false;
     }
@@ -1372,10 +1379,8 @@ public:
   {
     if (!bufB || capN < N) {
       size_t newCap = growCapacity(N, capN);
-      bufB = [device newBufferWithLength:newCap * sizeof(float)
-                                 options:MTLResourceStorageModeShared];
-      bufX = [device newBufferWithLength:newCap * sizeof(float)
-                                 options:MTLResourceStorageModeShared];
+      bufB = newSharedBuffer(newCap * sizeof(float));
+      bufX = newSharedBuffer(newCap * sizeof(float));
       capN = newCap;
     }
   }
@@ -1385,27 +1390,21 @@ public:
     ensureCommonVectorBuffers(N);
     if (!bufR || capCgVectors < N) {
       size_t newCap = growCapacity(N, capCgVectors);
-      bufR = [device newBufferWithLength:newCap * sizeof(float)
-                                 options:MTLResourceStorageModeShared];
-      bufP = [device newBufferWithLength:newCap * sizeof(float)
-                                 options:MTLResourceStorageModeShared];
-      bufAp = [device newBufferWithLength:newCap * sizeof(float)
-                                  options:MTLResourceStorageModeShared];
-      bufZ = [device newBufferWithLength:newCap * sizeof(float)
-                                 options:MTLResourceStorageModeShared];
+      bufR = newSharedBuffer(newCap * sizeof(float));
+      bufP = newSharedBuffer(newCap * sizeof(float));
+      bufAp = newSharedBuffer(newCap * sizeof(float));
+      bufZ = newSharedBuffer(newCap * sizeof(float));
       capCgVectors = newCap;
     }
 
     if (!bufPartial || capPartial < numTgs) {
       size_t newCap = growCapacity(numTgs, capPartial);
-      bufPartial = [device newBufferWithLength:newCap * sizeof(float)
-                                       options:MTLResourceStorageModeShared];
+      bufPartial = newSharedBuffer(newCap * sizeof(float));
       capPartial = newCap;
     }
 
     if (!bufCGState) {
-      bufCGState = [device newBufferWithLength:sizeof(CGState)
-                                       options:MTLResourceStorageModeShared];
+      bufCGState = newSharedBuffer(sizeof(CGState));
     }
   }
 
@@ -1415,13 +1414,11 @@ public:
     (void)is3D;
     if (!bufComPartial || capComPartial < numTgs) {
       size_t newCap = growCapacity(numTgs, capComPartial);
-      bufComPartial = [device newBufferWithLength:newCap * sizeof(simd_float3)
-                                          options:MTLResourceStorageModeShared];
+      bufComPartial = newSharedBuffer(newCap * sizeof(simd_float3));
       capComPartial = newCap;
     }
     if (!bufComResult) {
-      bufComResult = [device newBufferWithLength:sizeof(simd_float3)
-                                         options:MTLResourceStorageModeShared];
+      bufComResult = newSharedBuffer(sizeof(simd_float3));
     }
   }
 
@@ -1430,26 +1427,20 @@ public:
     if (!bufSpringIndexA || capSprings < numSprings) {
       size_t newCap = growCapacity(numSprings, capSprings);
       bufSpringIndexA =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(uint32_t));
       bufSpringIndexB =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(uint32_t));
       bufSpringBoxOffset =
-        [device newBufferWithLength:newCap * 3 * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * 3 * sizeof(float));
       bufSpringContour =
-        [device newBufferWithLength:newCap * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(float));
       bufSpringFlags =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(uint32_t));
       capSprings = newCap;
     }
     if (!bufFlaggedCounters) {
       bufFlaggedCounters =
-        [device newBufferWithLength:3 * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(3 * sizeof(uint32_t));
     }
   }
 
@@ -1556,11 +1547,9 @@ public:
     if (!bufLowDegreeRows || capHybridRows < numRows) {
       size_t newCap = growCapacity(numRows, capHybridRows);
       bufLowDegreeRows =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(uint32_t));
       bufHighDegreeRows =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        newSharedBuffer(newCap * sizeof(uint32_t));
       capHybridRows = newCap;
     }
   }

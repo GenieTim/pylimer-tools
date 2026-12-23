@@ -192,11 +192,8 @@ if (APPLE AND USE_METAL)
     )
     set_source_files_properties(
         calc/MetalNormalModeSolver.mm
-        sim/MetalForceBalanceSolver.mm
-        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
-    )
-    set_source_files_properties(
         sim/MetalDPDBackend.mm
+        sim/MetalForceBalanceSolver.mm
         utils/MetalContext.mm
         PROPERTIES
             SKIP_PRECOMPILE_HEADERS ON
