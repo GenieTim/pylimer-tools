@@ -8,12 +8,11 @@ viscoelastic moduli accurately across the transition and Rouse regimes of well-c
 polymer networks (:doc:`plot_kpm_vs_exact_pdms`), its Chebyshev expansion has fundamental
 resolution limits near :math:`\lambda \to 0` (:cite:t:`gusev_molecular_2024`). Specifically:
 
-1. **Jackson-kernel smearing of zero modes**: KPM does not deflate the zero-eigenvalue
-   nullspace (:attr:`~pylimer_tools_cpp.NormalModeAnalyzer.num_soluble_clusters`), so
-   the :math:`\lambda = 0` Dirac spike is broadened over
-   :math:`\Delta\lambda \sim \pi \lambda_{\max} / M`, leaking spurious spectral weight into
-   :math:`\lambda > 10^{-4}` while truncating genuine ultra-soft modes below the
-   quadrature floor.
+1. **Finite resolution of the Jackson kernel**: KPM projects the zero modes of the
+   :attr:`~pylimer_tools_cpp.NormalModeAnalyzer.num_connected_components` connected
+   components out of its random vectors, but it broadens every remaining eigenvalue
+   over a width :math:`\Delta\lambda \propto \lambda_{\max} / M`, such that
+   eigenvalues close to zero are not resolved individually.
 2. **Low-frequency breakdown in defect-rich topologies**: Near the gelation threshold
    (:math:`p \gtrsim p_c`) and in networks carrying long monofunctional dangling brushes
    (:math:`N_{\text{dangle}} \gg N_{\text{bb}}`), dense clusters of ultra-soft,
@@ -209,15 +208,15 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 # spanning structures with eigenvalues down to :math:`\lambda \sim 10^{-6}\text{–}10^{-4}`.
 #
 # At :math:`\omega\tau_0 = 10^{-5}`, KPM (even at :math:`M = 4096`)
-# underpredicts :math:`G'(\omega)` by up to two orders of magnitude
-# (:math:`\sim 93\text{–}98\%` relative error) and mispredicts :math:`G''(\omega)`
-# by :math:`\sim 47\text{–}70\%` (and :math:`\sim 64\text{–}79\%` in the
+# misses most of :math:`G'(\omega)`
+# (:math:`\sim 88\text{–}97\%` relative error) and mispredicts :math:`G''(\omega)`
+# by :math:`\sim 40\text{–}68\%` (and :math:`\sim 41\text{–}74\%` in the
 # dangling-brush regime below).
 # Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes
 # near zero (:math:`\sim 89\%` error in :math:`G'` at :math:`\omega\tau_0 = 10^{-5}`).
 # Deflating just :math:`50\text{–}100` exact low modes via
-# :class:`~pylimer_tools_cpp.HybridConfig` restores :math:`< 1\%` accuracy across all
-# six frequency decades.
+# :class:`~pylimer_tools_cpp.HybridConfig` restores an accuracy of about
+# :math:`1\%` or better across all six frequency decades.
 
 _print_regime_summary(
     data,
@@ -258,11 +257,13 @@ _plot_regime_moduli_and_error(
 # log-spaced grid :math:`\lambda \in [10^{-6}, 10^1]` directly reveals why KPM fails:
 #
 # - **Jackson kernel damping** broadens the discrete zero-mode peak
-#   (:math:`N_{\text{zero}} = \texttt{num_soluble_clusters}` at :math:`\lambda = 0`)
+#   (:math:`N_{\text{zero}} = \texttt{num_connected_components}` at :math:`\lambda = 0`,
+#   included by :meth:`~pylimer_tools_cpp.NormalModeAnalyzer.density_of_states`)
 #   and the dense near-zero band over :math:`\Delta\lambda \sim \pi \lambda_{\max} / M`.
 #   For :math:`M = 256` (:math:`\Delta\lambda \approx 0.065`), the smeared zero-mode
-#   plateau extends over nearly three decades in :math:`\lambda`, while KPM's internal
-#   quadrature cutoff (:math:`\lambda_k > 10^{-4}`) discards ultra-soft modes.
+#   plateau extends over nearly three decades in :math:`\lambda`.
+#   :meth:`~pylimer_tools_cpp.NormalModeAnalyzer.solve_approx` removes the zero modes,
+#   but the soft nonzero modes are broadened in the same way.
 # - **Eigenvector localization**: Using ``solve_exact(compute_eigenvectors=True)``,
 #   we compute the Inverse Participation Ratio
 #   :math:`\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2`
@@ -318,13 +319,6 @@ def _plot_dos_and_localization(data: Any) -> None:
                 linewidth=1.0,
                 alpha=0.65,
             )
-        ax.axvline(
-            1e-4,
-            color="#444444",
-            linestyle="--",
-            linewidth=1.1,
-            label=r"KPM cutoff $\lambda = 10^{-4}$",
-        )
         ax.set_xlabel(r"Laplacian Eigenvalue $\lambda$")
         ax.set_ylabel(r"Density of States $\rho(\lambda)$ [modes / $\lambda$]")
         ax.set_title(rf"{title} ($N_{{\mathrm{{zero}}}} = {n_zero}$)")
@@ -426,7 +420,7 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
 # 2. **Static entanglement bonds prevent terminal relaxation**: Adding entanglements
 #    via ``universe.add_bonds`` treats transient topological constraints identically to
 #    permanent covalent bonds—merging disconnected melt chains (reducing
-#    ``num_soluble_clusters``) and suppressing free-chain Rouse relaxation. Worse,
+#    ``num_connected_components``) and suppressing free-chain Rouse relaxation. Worse,
 #    feeding those permanent entanglement bonds directly into force balance produces an
 #    unphysical permanent elastic plateau :math:`G_{\text{eq}} > 0` even at :math:`p = 0`
 #    (whereas ``gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)`` properly

@@ -155,10 +155,8 @@ def _generate_challenging_network(
     atom_pairs = es.to_atom_pair_entanglements(gen.get_crosslinker_universe())
     univ = gen.get_universe()
     pairs = atom_pairs.pairs_of_atoms
-    if pairs:
-        univ.add_bonds([p[0] for p in pairs], [p[1] for p in pairs])
 
-    nma = pt.NormalModeAnalyzer.from_universe(univ)
+    nma = pt.NormalModeAnalyzer.from_universe(univ, entanglements=pairs)
     return gen, univ, nma, len(pairs)
 
 
@@ -237,7 +235,7 @@ def _evaluate_regime_task(
     vol = box_l**3
     scale = pdms.gamma_conv / vol
     n_atoms = univ.get_nr_of_atoms()
-    n_zero = int(nma.num_soluble_clusters)
+    n_zero = int(nma.num_connected_components)
 
     fb = gen.get_mehp_simulator()
     fb.run()
@@ -352,7 +350,7 @@ def _evaluate_dos_and_localization(
         "w_soluble": w_soluble,
         "n_atoms": np.array(univ.get_nr_of_atoms(), dtype=int),
         "n_ent": np.array(n_ent, dtype=int),
-        "n_zero": np.array(int(nma.num_soluble_clusters), dtype=int),
+        "n_zero": np.array(int(nma.num_connected_components), dtype=int),
         "lambda_max": np.array(float(np.max(evals)), dtype=float),
     }
 
@@ -413,7 +411,7 @@ def _evaluate_boundary_task(
         gp_no, gpp_no = spec_no.moduli(freqs)
         gp_nma[no_ent_case] = gp_no * scale
         gpp_nma[no_ent_case] = gpp_no * scale
-        n_zero_map[no_ent_case] = int(nma_no.num_soluble_clusters)
+        n_zero_map[no_ent_case] = int(nma_no.num_connected_components)
         ev_no = np.asarray(spec_no.eigenvalues, dtype=float)
         nz_no = ev_no[ev_no > 1e-9]
         min_nz_map[no_ent_case] = float(nz_no[0]) if len(nz_no) > 0 else float("nan")
@@ -437,10 +435,11 @@ def _evaluate_boundary_task(
         n_ent_sampled = len(pairs)
 
         u_ent = gen.get_universe()
+        nma_ent = pt.NormalModeAnalyzer.from_universe(u_ent, entanglements=pairs)
+        # for the force balance below, turn the entanglements into bonds
         if pairs:
             u_ent.add_bonds([pr[0] for pr in pairs], [pr[1] for pr in pairs])
 
-        nma_ent = pt.NormalModeAnalyzer.from_universe(u_ent)
         spec_ent = nma_ent.solve_exact(
             solver=pt.NormalModeSolver.DENSE_LAPACK,
             compute_eigenvectors=False,
@@ -449,7 +448,7 @@ def _evaluate_boundary_task(
         gp_ent, gpp_ent = spec_ent.moduli(freqs)
         gp_nma[ent_case] = gp_ent * scale
         gpp_nma[ent_case] = gpp_ent * scale
-        n_zero_map[ent_case] = int(nma_ent.num_soluble_clusters)
+        n_zero_map[ent_case] = int(nma_ent.num_connected_components)
         ev_ent = np.asarray(spec_ent.eigenvalues, dtype=float)
         nz_ent = ev_ent[ev_ent > 1e-9]
         min_nz_map[ent_case] = float(nz_ent[0]) if len(nz_ent) > 0 else float("nan")

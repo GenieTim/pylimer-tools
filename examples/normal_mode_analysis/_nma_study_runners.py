@@ -88,12 +88,9 @@ def _build_pdms_nma(
 
     univ = gen.get_universe()
     pairs = atom_pairs.pairs_of_atoms
-    if pairs:
-        univ.add_bonds([p[0] for p in pairs], [p[1] for p in pairs])
 
-    edges = univ.get_edges()
     n_atoms = univ.get_nr_of_atoms()
-    nma = pt.NormalModeAnalyzer(edges["edge_from"], edges["edge_to"], n_atoms)
+    nma = pt.NormalModeAnalyzer.from_universe(univ, entanglements=pairs)
     return nma, n_atoms, len(pairs), vol
 
 

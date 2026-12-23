@@ -56,6 +56,6 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
   ``AMG_LOBPCG`` when ``N > 5000``, ``num_modes <= 256``, and
   ``num_modes < N / 4`` (``nrOfEigenvalues`` in C++; applies regardless of whether
   eigenvectors are requested).
-* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
-  DCT-III transforms in KPM leverage Apple's Accelerate framework (``AccelerateLLT`` /
-  ``AccelerateLDLT`` and ``vDSP``).
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra leverage
+  Apple's Accelerate framework (``AccelerateLLT`` / ``AccelerateLDLT``); the
+  DCT-III transforms in KPM use Eigen's FFT.
