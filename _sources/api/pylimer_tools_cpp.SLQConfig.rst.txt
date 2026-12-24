@@ -13,9 +13,11 @@ SLQConfig
       ~SLQConfig.backend
       ~SLQConfig.num_random_vectors
       ~SLQConfig.num_steps
+      ~SLQConfig.seed
 
    .. rubric:: Attributes Documentation
 
    .. autoattribute:: backend
    .. autoattribute:: num_random_vectors
    .. autoattribute:: num_steps
+   .. autoattribute:: seed

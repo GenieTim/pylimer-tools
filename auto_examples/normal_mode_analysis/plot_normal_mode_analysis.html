@@ -272,6 +272,7 @@
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -471,6 +471,16 @@ to download the full example code.</p>
 to predict the loss and storage modulus of polymer networks using exact eigenvalue
 solvers or approximate spectral methods (<a class="reference internal" href="../../api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a>,
 <a class="reference internal" href="../../api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>, and <a class="reference internal" href="../../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a>).</p>
+<p>The moduli are reduced Rouse sums over the non-zero eigenvalues
+<span class="math notranslate nohighlight">\(\lambda_i\)</span> of the graph Laplacian,
+<span class="math notranslate nohighlight">\(G'(\omega) = \sum_i x_i^2 / (1 + x_i^2)\)</span> and
+<span class="math notranslate nohighlight">\(G''(\omega) = \sum_i x_i / (1 + x_i^2)\)</span> with
+<span class="math notranslate nohighlight">\(x_i = \omega / (2 \lambda_i)\)</span>, where <span class="math notranslate nohighlight">\(\omega\)</span> is measured in units of
+<span class="math notranslate nohighlight">\(1/\tau_0 = K / \zeta\)</span> (<span class="math notranslate nohighlight">\(K\)</span>: spring constant, <span class="math notranslate nohighlight">\(\zeta\)</span>: friction
+per bead). Multiply by <span class="math notranslate nohighlight">\(k_B T / V\)</span> for physical units. The equilibrium
+modulus <span class="math notranslate nohighlight">\(G_{\mathrm{eq}}\)</span> of a network is not contained in these sums
+(<span class="math notranslate nohighlight">\(G'(\omega \to 0) \to 0\)</span>); add it, e.g. from
+<a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>, for the total storage modulus.</p>
 <p>Reference: <span class="bibtex-citation" id="id1">Gusev and Bernhard [<a class="reference internal" href="../../acknowledgements.html#id7" title="Andrei A. Gusev and Tim Bernhard. Molecular Model for Linear Viscoelastic Properties of Entangled Polymer Networks. Macromolecules, 57(21):10152–10163, November 2024. doi:10.1021/acs.macromol.4c01429.">GB24</a>]</span></p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pathlib sphx-glr-backref-type-py-class reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="pathlib.Path"><span class="n">Path</span></a><span class="w">
 </span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="w">
@@ -576,10 +586,10 @@ solvers or approximate spectral methods (<a class="reference internal" href="../
 </span><span class="nb">print</span><span class="p">(</span><a class="sphx-glr-backref-module-pandas sphx-glr-backref-type-py-method reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_string.html#pandas.DataFrame.to_string" title="pandas.DataFrame.to_string"><span class="n">summary_df</span><span class="o">.</span><span class="n">to_string</span></a><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   15.018    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.029  515.8x                 17.65                79.86                   6.99                 47.27
-   SLQ    0.059  253.7x                  2.07                41.14                   1.03                  6.65
-Hybrid    0.385   39.0x                  0.44                 1.38                   0.49                  1.41
+ Exact   20.418    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.041  497.5x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.080  255.0x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.428   47.7x                  0.10                 0.48                   0.15                  0.58
 </pre></div>
 </div>
 </section>
@@ -611,7 +621,7 @@ remain easy to read.</p>
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.tight_layout.html#matplotlib.pyplot.tight_layout" title="matplotlib.pyplot.tight_layout"><span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html#matplotlib.pyplot.show" title="matplotlib.pyplot.show"><span class="n">plt</span><span class="o">.</span><span class="n">show</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_normal_mode_analysis_001.png" srcset="../../_images/sphx_glr_plot_normal_mode_analysis_001.png" alt="Normal Mode Analysis: Exact vs. Approximate Spectral Methods, Exact vs. KPM, Exact vs. SLQ, Exact vs. Hybrid" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 16.023 seconds)</p>
+<img src="../../_images/sphx_glr_plot_normal_mode_analysis_001.png" srcset="../../_images/sphx_glr_plot_normal_mode_analysis_001.png" alt="Normal Mode Analysis: Exact vs. Approximate Spectral Methods, Exact vs. KPM, Exact vs. SLQ, Exact vs. Hybrid" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 21.695 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/fad61465a562c82c11b547553dceb6b1/plot_normal_mode_analysis.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_normal_mode_analysis.ipynb</span></code></a></p>
@@ -703,5 +713,6 @@ remain easy to read.</p>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     </body>
 </html>

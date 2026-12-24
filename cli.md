@@ -16,7 +16,13 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 (soluble fraction), but not both.
 
 Example:
-: pylimer-generate-network –polymer-name PDMS –parameter-type GAUSSIAN –target-p 0.8 –n-chains-crosslinkers 100 –target-file network.dat
+
+pylimer-generate-network –polymer-name PDMS –target-p 0.8 
+<br/>
+–n-chains-crosslinkers 100 –n-chains-1 200 –n-beads-per-chain-1 40 
+<br/>
+–seed 1 –target-file network.dat
+<br/>
 
 ### Usage
 
@@ -31,11 +37,11 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  app463 | pbd20 | sbr | pib | app | pi7 | pi50 | cispbd | ipp | apva | apoa | pe413 | pe | pom | p6n | apma | ptfe | apea | pib413 | pdms | pi20 | aps | peo | ips | aphma | apams | pc | cispi | app413 | spp | apmma | pi34 | app348 | pbd98 | pet | pi75
+  cispbd | app413 | p6n | spp | pi20 | ptfe | pc | aphma | app348 | aps | apmma | apoa | apams | app | app463 | pet | cispi | pom | pe413 | pi50 | sbr | ipp | pbd20 | apva | pbd98 | pi75 | pi7 | apma | pe | peo | pdms | ips | pib413 | pi34 | apea | pib
 
 ### --parameter-type <parameter_type>
 
-Type of parameters to use for the polymer model
+Type of parameters to use for the polymer model. The generated bonds always have Gaussian statistics with the <b^2> of the parameters.
 
 * **Options:**
   GAUSSIAN | KG_LJ | KUHN
@@ -112,6 +118,14 @@ Disable secondary loops in the network
 
 Z-score standard deviation multiplier for max distance
 
+### --seed <seed>
+
+Seed of the random number generator, for reproducible networks
+
+### --relax-crosslinks
+
+Move the crosslinks to their force equilibrium before placing the beads
+
 ### --target-file <target_file>
 
 **Required** Output file for the generated network
@@ -142,7 +156,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  app463 | pbd20 | sbr | pib | app | pi7 | pi50 | cispbd | ipp | apva | apoa | pe413 | pe | pom | p6n | apma | ptfe | apea | pib413 | pdms | pi20 | aps | peo | ips | aphma | apams | pc | cispi | app413 | spp | apmma | pi34 | app348 | pbd98 | pet | pi75
+  cispbd | app413 | p6n | spp | pi20 | ptfe | pc | aphma | app348 | aps | apmma | apoa | apams | app | app463 | pet | cispi | pom | pe413 | pi50 | sbr | ipp | pbd20 | apva | pbd98 | pi75 | pi7 | apma | pe | peo | pdms | ips | pib413 | pi34 | apea | pib
 
 ### --parameter-type <parameter_type>
 

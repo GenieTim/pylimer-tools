@@ -13,48 +13,48 @@ Construct a copy of a molecule.
 
 ### Methods Summary
 
-| [`compute_bond_lengths`](#pylimer_tools_cpp.Molecule.compute_bond_lengths)(self)                                 | Compute the length of each bond in the molecule, respecting periodic boundaries.                                                       |
-|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| [`compute_end_to_end_distance`](#pylimer_tools_cpp.Molecule.compute_end_to_end_distance)(self)                          | Compute the end-to-end distance ($R_{ee}$) of this molecule.                                                                           |
-| [`compute_end_to_end_distance_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags)(self) | Compute the end-to-end distance ($R_{ee}$) of this molecule, but ignoring the image flags attached to the atoms.                       |
-| [`compute_end_to_end_vector`](#pylimer_tools_cpp.Molecule.compute_end_to_end_vector)(self)                            | Compute the end-to-end vector ($\overrightarrow{R}_{ee}$) of this molecule.                                                            |
-| [`compute_end_to_end_vector_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_end_to_end_vector_with_derived_image_flags)(self)   | Compute the end-to-end vector ($\overrightarrow{R}_{ee}$) of this molecule, but ignoring the image flags attached to the atoms.        |
-| [`compute_radius_of_gyration`](#pylimer_tools_cpp.Molecule.compute_radius_of_gyration)(self)                           | Compute the radius of gyration, $R_g^2$ of this molecule.                                                                              |
-| [`compute_radius_of_gyration_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags)(self)  | Compute the radius of gyration, $R_g^2$ of this molecule, but ignoring the image flags attached to the atoms.                          |
-| [`compute_total_length`](#pylimer_tools_cpp.Molecule.compute_total_length)(self)                                 | Compute the sum of the lengths of all bonds.                                                                                           |
-| [`compute_total_mass`](#pylimer_tools_cpp.Molecule.compute_total_mass)(self)                                   | Compute the total mass of this molecule.                                                                                               |
-| [`compute_total_vector`](#pylimer_tools_cpp.Molecule.compute_total_vector)(self[, ...])                          | Compute the sum of all bond vectors.                                                                                                   |
-| [`compute_vector_from_to`](#pylimer_tools_cpp.Molecule.compute_vector_from_to)(self, atom_id_from, ...)            | Compute the sum of all bond vectors between two specified atoms.                                                                       |
-| [`get_atom_by_id`](#pylimer_tools_cpp.Molecule.get_atom_by_id)(self, atom_id)                              | Get an atom by its id.                                                                                                                 |
-| [`get_atom_by_vertex_idx`](#pylimer_tools_cpp.Molecule.get_atom_by_vertex_idx)(self, vertex_idx)                   | Get an atom for a specific vertex.                                                                                                     |
-| [`get_atom_id_by_vertex_idx`](#pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx)(self, vertex_id)                 | Get the ID of the atom by the vertex ID of the underlying graph.                                                                       |
-| [`get_atom_types`](#pylimer_tools_cpp.Molecule.get_atom_types)(self)                                       | Query all types (each one for each atom) ordered by atom vertex id.                                                                    |
-| [`get_atoms`](#pylimer_tools_cpp.Molecule.get_atoms)(self)                                            | Return all atom objects enclosed in this molecule, ordered by vertex id.                                                               |
-| [`get_atoms_by_degree`](#pylimer_tools_cpp.Molecule.get_atoms_by_degree)(self, degree)                          | Get the atoms that have the specified number of bonds.                                                                                 |
-| [`get_atoms_by_type`](#pylimer_tools_cpp.Molecule.get_atoms_by_type)(self, type)                              | Get the atoms with the specified type.                                                                                                 |
-| [`get_atoms_connected_to`](#pylimer_tools_cpp.Molecule.get_atoms_connected_to)(self, atom)                         | Get the atoms connected to a specified atom.                                                                                           |
-| [`get_atoms_connected_to_vertex`](#pylimer_tools_cpp.Molecule.get_atoms_connected_to_vertex)(self, vertex_idx)            | Get the atoms connected to a specified vertex id.                                                                                      |
-| [`get_atoms_lined_up`](#pylimer_tools_cpp.Molecule.get_atoms_lined_up)(self[, crosslinker_type, ...])          | Return all atom objects enclosed in this molecule based on the connectivity.                                                           |
-| [`get_bonds`](#pylimer_tools_cpp.Molecule.get_bonds)(self)                                            | Get all bonds.                                                                                                                         |
-| [`get_edge_ids_from`](#pylimer_tools_cpp.Molecule.get_edge_ids_from)(self, vertex_id)                         | Get the edge IDs incident to a specific vertex.                                                                                        |
-| [`get_edge_ids_from_to`](#pylimer_tools_cpp.Molecule.get_edge_ids_from_to)(self, vertex_id_from, ...)            | Get the edge IDs of the edges between two specific vertices.                                                                           |
-| [`get_edges`](#pylimer_tools_cpp.Molecule.get_edges)(self)                                            | Get all bonds.                                                                                                                         |
-| [`get_key`](#pylimer_tools_cpp.Molecule.get_key)(self)                                              | Get a unique identifier for this molecule.                                                                                             |
-| [`get_nr_of_atoms`](#pylimer_tools_cpp.Molecule.get_nr_of_atoms)(self)                                      | Count and return the number of atoms associated with this molecule.                                                                    |
-| [`get_nr_of_bonds`](#pylimer_tools_cpp.Molecule.get_nr_of_bonds)(self)                                      | Count and return the number of bonds associated with this molecule.                                                                    |
-| [`get_nr_of_edges_from_to`](#pylimer_tools_cpp.Molecule.get_nr_of_edges_from_to)(self, ...[, max_length])           | Get the number of edges in the shortest path between two specific vertices.                                                            |
-| [`get_strand_ends`](#pylimer_tools_cpp.Molecule.get_strand_ends)(self[, crosslinker_type, ...])             | Get the ends of the given strand (= molecule).                                                                                         |
-| [`get_strand_type`](#pylimer_tools_cpp.Molecule.get_strand_type)(self)                                      | Get the type of this molecule (see [`MoleculeType`](pylimer_tools_cpp.MoleculeType.html.md#pylimer_tools_cpp.MoleculeType) enum). |
-| [`get_vertex_idx_by_atom_id`](#pylimer_tools_cpp.Molecule.get_vertex_idx_by_atom_id)(self, atom_id)                   | Get the vertex ID of the underlying graph for an atom with a specified ID.                                                             |
+| [`compute_bond_lengths`](#pylimer_tools_cpp.Molecule.compute_bond_lengths)(self)                                        | Compute the length of each bond in the molecule, respecting periodic boundaries.                                                       |
+|--------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| [`compute_end_to_end_distance`](#pylimer_tools_cpp.Molecule.compute_end_to_end_distance)(self)                                 | Compute the end-to-end distance ($R_{ee}$) of this molecule.                                                                           |
+| [`compute_end_to_end_distance_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags)(self)        | Compute the end-to-end distance ($R_{ee}$) of this molecule, but ignoring the image flags attached to the atoms.                       |
+| [`compute_end_to_end_vector`](#pylimer_tools_cpp.Molecule.compute_end_to_end_vector)(self)                                   | Compute the end-to-end vector ($\overrightarrow{R}_{ee}$) of this molecule.                                                            |
+| [`compute_end_to_end_vector_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_end_to_end_vector_with_derived_image_flags)(self)          | Compute the end-to-end vector ($\overrightarrow{R}_{ee}$) of this molecule, but ignoring the image flags attached to the atoms.        |
+| [`compute_squared_radius_of_gyration`](#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration)(self)                          | Compute the squared radius of gyration, $R_g^2$, of this molecule.                                                                     |
+| [`compute_squared_radius_of_gyration_with_derived_image_flags`](#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags)(self) | Compute the squared radius of gyration, $R_g^2$, of this molecule, but ignoring the image flags attached to the atoms.                 |
+| [`compute_total_length`](#pylimer_tools_cpp.Molecule.compute_total_length)(self)                                        | Compute the sum of the lengths of all bonds.                                                                                           |
+| [`compute_total_mass`](#pylimer_tools_cpp.Molecule.compute_total_mass)(self)                                          | Compute the total mass of this molecule.                                                                                               |
+| [`compute_total_vector`](#pylimer_tools_cpp.Molecule.compute_total_vector)(self[, ...])                                 | Compute the sum of all bond vectors.                                                                                                   |
+| [`compute_vector_from_to`](#pylimer_tools_cpp.Molecule.compute_vector_from_to)(self, atom_id_from, ...)                   | Compute the sum of all bond vectors between two specified atoms.                                                                       |
+| [`get_atom_by_id`](#pylimer_tools_cpp.Molecule.get_atom_by_id)(self, atom_id)                                     | Get an atom by its id.                                                                                                                 |
+| [`get_atom_by_vertex_idx`](#pylimer_tools_cpp.Molecule.get_atom_by_vertex_idx)(self, vertex_idx)                          | Get an atom for a specific vertex.                                                                                                     |
+| [`get_atom_id_by_vertex_idx`](#pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx)(self, vertex_id)                        | Get the ID of the atom by the vertex ID of the underlying graph.                                                                       |
+| [`get_atom_types`](#pylimer_tools_cpp.Molecule.get_atom_types)(self)                                              | Query all types (each one for each atom) ordered by atom vertex id.                                                                    |
+| [`get_atoms`](#pylimer_tools_cpp.Molecule.get_atoms)(self)                                                   | Return all atom objects enclosed in this molecule, ordered by vertex id.                                                               |
+| [`get_atoms_by_degree`](#pylimer_tools_cpp.Molecule.get_atoms_by_degree)(self, degree)                                 | Get the atoms that have the specified number of bonds.                                                                                 |
+| [`get_atoms_by_type`](#pylimer_tools_cpp.Molecule.get_atoms_by_type)(self, type)                                     | Get the atoms with the specified type.                                                                                                 |
+| [`get_atoms_connected_to`](#pylimer_tools_cpp.Molecule.get_atoms_connected_to)(self, atom)                                | Get the atoms connected to a specified atom.                                                                                           |
+| [`get_atoms_connected_to_vertex`](#pylimer_tools_cpp.Molecule.get_atoms_connected_to_vertex)(self, vertex_idx)                   | Get the atoms connected to a specified vertex id.                                                                                      |
+| [`get_atoms_lined_up`](#pylimer_tools_cpp.Molecule.get_atoms_lined_up)(self[, crosslinker_type, ...])                 | Return all atom objects enclosed in this molecule based on the connectivity.                                                           |
+| [`get_bonds`](#pylimer_tools_cpp.Molecule.get_bonds)(self)                                                   | Get all bonds.                                                                                                                         |
+| [`get_edge_ids_from`](#pylimer_tools_cpp.Molecule.get_edge_ids_from)(self, vertex_id)                                | Get the edge IDs incident to a specific vertex.                                                                                        |
+| [`get_edge_ids_from_to`](#pylimer_tools_cpp.Molecule.get_edge_ids_from_to)(self, vertex_id_from, ...)                   | Get the edge IDs of the edges between two specific vertices.                                                                           |
+| [`get_edges`](#pylimer_tools_cpp.Molecule.get_edges)(self)                                                   | Get all bonds.                                                                                                                         |
+| [`get_key`](#pylimer_tools_cpp.Molecule.get_key)(self)                                                     | Get a unique identifier for this molecule.                                                                                             |
+| [`get_nr_of_atoms`](#pylimer_tools_cpp.Molecule.get_nr_of_atoms)(self)                                             | Count and return the number of atoms associated with this molecule.                                                                    |
+| [`get_nr_of_bonds`](#pylimer_tools_cpp.Molecule.get_nr_of_bonds)(self)                                             | Count and return the number of bonds associated with this molecule.                                                                    |
+| [`get_nr_of_edges_from_to`](#pylimer_tools_cpp.Molecule.get_nr_of_edges_from_to)(self, ...[, max_length])                  | Get the number of edges in the shortest path between two specific vertices.                                                            |
+| [`get_strand_ends`](#pylimer_tools_cpp.Molecule.get_strand_ends)(self[, crosslinker_type, ...])                    | Get the ends of the given strand (= molecule).                                                                                         |
+| [`get_strand_type`](#pylimer_tools_cpp.Molecule.get_strand_type)(self)                                             | Get the type of this molecule (see [`MoleculeType`](pylimer_tools_cpp.MoleculeType.html.md#pylimer_tools_cpp.MoleculeType) enum). |
+| [`get_vertex_idx_by_atom_id`](#pylimer_tools_cpp.Molecule.get_vertex_idx_by_atom_id)(self, atom_id)                          | Get the vertex ID of the underlying graph for an atom with a specified ID.                                                             |
 
 ### Methods Documentation
 
-#### compute_bond_lengths(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_bond_lengths(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Compute the length of each bond in the molecule, respecting periodic boundaries.
 
 * **Returns:**
-  A vector of bond lengths
+  Array of bond lengths
 
 #### compute_end_to_end_distance(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -106,9 +106,9 @@ Requires bonds to be shorter than half the box length.
 * **Returns:**
   The end-to-end vector with derived image flags
 
-#### compute_radius_of_gyration(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+#### compute_squared_radius_of_gyration(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Compute the radius of gyration, $R_g^2$ of this molecule.
+Compute the squared radius of gyration, $R_g^2$, of this molecule.
 
 ${R_g}^2 = \\frac{1}{M} \sum_i m_i (r_i - r_{cm})^2$,
 where $M$ is the total mass of the molecule, $r_{cm}$
@@ -118,9 +118,9 @@ sum is over all contained atoms.
 * **Returns:**
   The radius of gyration squared
 
-#### compute_radius_of_gyration_with_derived_image_flags(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+#### compute_squared_radius_of_gyration_with_derived_image_flags(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Compute the radius of gyration, $R_g^2$ of this molecule,
+Compute the squared radius of gyration, $R_g^2$, of this molecule,
 but ignoring the image flags attached to the atoms.
 This only works for Molecules that can be lined up with
 [`get_atoms_lined_up()`](#pylimer_tools_cpp.Molecule.get_atoms_lined_up),
@@ -129,7 +129,7 @@ In other words, this function computes the radius of gyration
 assuming the distance between two lined-up beads
 is smaller than half the periodic box in each direction.
 
-See also: [`compute_radius_of_gyration()`](#pylimer_tools_cpp.Molecule.compute_radius_of_gyration).
+See also: [`compute_squared_radius_of_gyration()`](#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration).
 
 * **Returns:**
   The radius of gyration squared with derived image flags

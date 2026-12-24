@@ -4,6 +4,11 @@
 
 Do a random walk, return the coordinates of each point visited.
 
+Every step has an isotropic direction and a normally distributed length with mean
+`bead_distance` and mean square `mean_squared_bead_distance`
+(a negative length being a step backwards). The latter must not be smaller than the
+square of the former.
+
 * **Parameters:**
   * **chain_len** – Length of the chain to generate.
   * **bead_distance** – Mean distance between consecutive beads (default: 1.0).

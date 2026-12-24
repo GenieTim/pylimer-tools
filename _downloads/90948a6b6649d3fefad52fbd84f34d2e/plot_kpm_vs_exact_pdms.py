@@ -76,9 +76,9 @@ import pylimer_tools_cpp as pt  # noqa: E402
 # ------------------------------------------------------------
 # Using :func:`~pylimer_tools.io.bead_spring_parameter_provider.get_parameters_for_polymer`
 # with ``ParameterType.GAUSSIAN``, we generate a :math:`L = 12\,\text{nm}` PDMS
-# network, sample entanglements on demand, add the entanglement springs as bonds
-# in the generated :class:`~pylimer_tools_cpp.Universe`, and compare exact vs.
-# KPM, SLQ, and Hybrid moduli.
+# network, sample entanglements on demand, pass them as additional springs to
+# :meth:`~pylimer_tools_cpp.NormalModeAnalyzer.from_universe`, and compare exact
+# vs. KPM, SLQ, and Hybrid moduli.
 
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -112,10 +112,8 @@ atom_pairs = es.to_atom_pair_entanglements(gen.get_crosslinker_universe())
 
 universe = gen.get_universe()
 pairs = atom_pairs.pairs_of_atoms
-if pairs:
-    universe.add_bonds([pair[0] for pair in pairs], [pair[1] for pair in pairs])
 
-nma = pt.NormalModeAnalyzer.from_universe(universe)
+nma = pt.NormalModeAnalyzer.from_universe(universe, entanglements=pairs)
 
 freqs_demo = np.logspace(-3, 2, 50)
 t0 = time.perf_counter()
@@ -224,7 +222,7 @@ plot_kpm_vs_exact_stoichiometry(data)
 # :math:`L = 20\,\text{nm}` (:math:`\sim 17{,}800` beads), whereas both KPM
 # and SLQ scale linearly as :math:`\mathcal{O}(N_{\text{atoms}})` and evaluate
 # :math:`L = 36\,\text{nm}` (:math:`\sim 1.04\times 10^5` beads) in under a
-# second (:math:`\sim 0.34\,\text{s}` for KPM, :math:`\sim 0.36\,\text{s}` for
+# second (:math:`\sim 0.34\,\text{s}` for KPM, :math:`\sim 0.34\,\text{s}` for
 # SLQ). Hybrid trades higher setup cost (deflating :math:`100` exact low modes)
 # for superior low-frequency accuracy when extreme soft modes are present.
 # Larger boxes also suppress finite-size scatter, reducing the number of

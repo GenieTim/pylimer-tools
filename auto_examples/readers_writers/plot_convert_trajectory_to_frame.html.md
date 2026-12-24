@@ -10,14 +10,13 @@
 
 Take a later entry from a LAMMPS trajectory and save it as a data file.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 8-23 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 8-22 -->
 ```Python
 from pathlib import Path
 import sys
 import tempfile
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 if "__file__" in globals():
     _examples_dir = str(Path(__file__).resolve().parents[1])
@@ -27,12 +26,12 @@ from _example_cache import find_fixtures_dir  # noqa: E402
 from pylimer_tools_cpp import DataFileWriter, UniverseSequence  # noqa: E402
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 24-26 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-25 -->
 
 For large trajectories, frames are loaded on-demand
 Load a LAMMPS dump trajectory file (replace with your file)
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 26-43 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 25-42 -->
 ```Python
 fixtures_dir = find_fixtures_dir()
 sequence = UniverseSequence()
@@ -56,16 +55,16 @@ with tempfile.TemporaryDirectory() as tmpdir:
 Saved final configuration to temporary file: final_configuration.data
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 44-48 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 43-47 -->
 
 ## Visualizing Extracted Frame Structure
 
 We analyze and plot the bond length distribution in the extracted final
 frame:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 48-63 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 47-62 -->
 ```Python
-bond_lengths = [np.linalg.norm(vec) for vec in final_universe.compute_bond_vectors()]
+bond_lengths = final_universe.compute_bond_lengths()
 timestep = final_universe.get_timestep()
 
 plt.figure(figsize=(6, 4))
@@ -84,6 +83,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.098 seconds)
+**Total running time of the script:** (0 minutes 0.127 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py"></a>

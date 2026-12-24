@@ -5,6 +5,7 @@
 Bases: `pybind11_object`
 
 A generic implementation of a class, that shall provide a maximum distance for the MC sampling.
+Pass an instance to [`config_max_distance_provider()`](pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider).
 
 ### Methods Summary
 

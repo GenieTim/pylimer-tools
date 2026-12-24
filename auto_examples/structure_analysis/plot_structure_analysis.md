@@ -36,7 +36,7 @@ if "__file__" in globals():
     if _examples_dir not in sys.path:
         sys.path.insert(0, _examples_dir)
 from _example_cache import find_fixtures_dir  # noqa: E402
-from pylimer_tools.analyse_networks import (  # noqa: E402
+from pylimer_tools.calc.structure_analysis import (  # noqa: E402
     compute_crosslinker_conversion,
     compute_stoichiometric_imbalance,
 )
@@ -85,6 +85,6 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.039 seconds)
+**Total running time of the script:** (0 minutes 0.052 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>

@@ -6,6 +6,9 @@ Bases: [`MaxDistanceProvider`](pylimer_tools_cpp.MaxDistanceProvider.md#pylimer_
 
 For MC generation, to disable the neighbour list usage.
 
+Every partner search then evaluates all candidates, i.e., linking scales quadratically
+with the number of strands.
+
 ### Methods Summary
 
 | [`get_max_distance`](#pylimer_tools_cpp.NoMaxDistanceProvider.get_max_distance)(self, N)   | Get the maximum distance for a given N (always returns -1 to disable).   |

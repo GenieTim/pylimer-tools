@@ -270,6 +270,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -305,6 +306,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -392,6 +394,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -409,9 +412,6 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -465,6 +465,12 @@
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pylimer_tools_cpp.</span></span><span class="sig-name descname"><span class="pre">ComputeBackend</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pylimer_tools_cpp.ComputeBackend" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a></p>
 <p>Hardware compute backend for approximate spectral methods.</p>
+<p><code class="docutils literal notranslate"><span class="pre">AUTO</span></code> runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
+<span class="math notranslate nohighlight">\(N \ge 3000\)</span> nodes, if available. <code class="docutils literal notranslate"><span class="pre">METAL</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
+if Metal is not available. The Metal kernels work in <code class="docutils literal notranslate"><span class="pre">float32</span></code>: SLQ does
+not resolve eigenvalues below about <span class="math notranslate nohighlight">\(10^{-6}\)</span> times the largest
+diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
+use <code class="docutils literal notranslate"><span class="pre">CPU</span></code> for those.</p>
 <p>For KPM on Apple Silicon, <code class="docutils literal notranslate"><span class="pre">ComputeBackend.METAL</span></code> enables GPU acceleration
 in <code class="docutils literal notranslate"><span class="pre">float32</span></code> precision (relative moment difference <span class="math notranslate nohighlight">\(\sim 10^{-6}\)</span>–<span class="math notranslate nohighlight">\(10^{-5}\)</span>,
 well below stochastic trace estimation variance), yielding a ~2x–6x speedup
@@ -482,10 +488,7 @@ for larger ones (<span class="math notranslate nohighlight">\(N \ge 3000\)</span
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.CPU" title="pylimer_tools_cpp.ComputeBackend.CPU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CPU</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.CUDA" title="pylimer_tools_cpp.ComputeBackend.CUDA"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CUDA</span></code></a></p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.METAL" title="pylimer_tools_cpp.ComputeBackend.METAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METAL</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.METAL" title="pylimer_tools_cpp.ComputeBackend.METAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METAL</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -500,11 +503,6 @@ for larger ones (<span class="math notranslate nohighlight">\(N \ge 3000\)</span
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.ComputeBackend.CPU">
 <span class="sig-name descname"><span class="pre">CPU</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#pylimer_tools_cpp.ComputeBackend.CPU" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.ComputeBackend.CUDA">
-<span class="sig-name descname"><span class="pre">CUDA</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#pylimer_tools_cpp.ComputeBackend.CUDA" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -575,7 +573,6 @@ for larger ones (<span class="math notranslate nohighlight">\(N \ge 3000\)</span
 <li><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend"><code class="docutils literal notranslate"><span class="pre">ComputeBackend</span></code></a><ul>
 <li><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.AUTO"><code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.CPU"><code class="docutils literal notranslate"><span class="pre">ComputeBackend.CPU</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.CUDA"><code class="docutils literal notranslate"><span class="pre">ComputeBackend.CUDA</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.ComputeBackend.METAL"><code class="docutils literal notranslate"><span class="pre">ComputeBackend.METAL</span></code></a></li>
 </ul>
 </li>

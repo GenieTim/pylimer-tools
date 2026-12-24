@@ -57,7 +57,7 @@ for universe in sequence:
     rgs.append(
         np.mean(
             [
-                m.compute_radius_of_gyration()
+                np.sqrt(m.compute_squared_radius_of_gyration())
                 for m in universe.get_molecules(
                     -1
                 )  # -1 because we don't have any crosslinks to filter out
@@ -142,6 +142,6 @@ msd_result = np.mean(
 )
 ```
 
-**Total running time of the script:** (0 minutes 2.213 seconds)
+**Total running time of the script:** (0 minutes 2.865 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>

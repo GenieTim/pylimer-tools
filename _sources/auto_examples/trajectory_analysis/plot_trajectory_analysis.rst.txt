@@ -82,7 +82,7 @@ into memory at once.
         rgs.append(
             np.mean(
                 [
-                    m.compute_radius_of_gyration()
+                    np.sqrt(m.compute_squared_radius_of_gyration())
                     for m in universe.get_molecules(
                         -1
                     )  # -1 because we don't have any crosslinks to filter out
@@ -189,7 +189,7 @@ consider using the ``tidynamics`` package instead like so:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.213 seconds)
+   **Total running time of the script:** (0 minutes 2.865 seconds)
 
 
 .. _sphx_glr_download_auto_examples_trajectory_analysis_plot_trajectory_analysis.py:

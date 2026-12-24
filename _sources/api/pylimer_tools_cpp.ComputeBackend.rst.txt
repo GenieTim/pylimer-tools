@@ -12,12 +12,10 @@ ComputeBackend
 
       ~ComputeBackend.AUTO
       ~ComputeBackend.CPU
-      ~ComputeBackend.CUDA
       ~ComputeBackend.METAL
 
    .. rubric:: Attributes Documentation
 
    .. autoattribute:: AUTO
    .. autoattribute:: CPU
-   .. autoattribute:: CUDA
    .. autoattribute:: METAL

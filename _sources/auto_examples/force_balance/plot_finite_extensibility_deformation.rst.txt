@@ -149,7 +149,7 @@ finite extensibility and sliding slip-links are not simultaneously supported).
     gen.set_bead_distance(l_kuhn)
     gen.set_mean_squared_bead_distance(r02, update_mean=False)
     gen.config_nr_of_mc_steps(0)
-    gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
+    gen.add_crosslinkers(n_demo_strands // 2, 4, 2)
     gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
     gen.link_strands_to_conversion(0.95)
     demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
@@ -820,7 +820,7 @@ regime where 100% of rigid Padé realizations exceed :math:`x = 0.999` and blow 
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.240 seconds)
+   **Total running time of the script:** (0 minutes 1.676 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_finite_extensibility_deformation.py:

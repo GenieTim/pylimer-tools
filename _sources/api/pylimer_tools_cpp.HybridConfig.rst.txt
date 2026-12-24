@@ -14,6 +14,7 @@ HybridConfig
       ~HybridConfig.num_exact_low_modes
       ~HybridConfig.num_random_vectors
       ~HybridConfig.num_steps
+      ~HybridConfig.seed
 
    .. rubric:: Attributes Documentation
 
@@ -21,3 +22,4 @@ HybridConfig
    .. autoattribute:: num_exact_low_modes
    .. autoattribute:: num_random_vectors
    .. autoattribute:: num_steps
+   .. autoattribute:: seed

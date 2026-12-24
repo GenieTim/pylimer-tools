@@ -26,6 +26,12 @@ Available Examples
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   :class:`~pylimer_tools_cpp.HybridConfig`, and the physics boundary between NMA
   and :class:`~pylimer_tools_cpp.MEHPSimulator`.
+- :doc:`/auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity` —
+  Quantitative factor decomposition of :math:`G_{\text{eq}}`, :math:`G'(\omega)`,
+  and :math:`G''(\omega)` (entanglements, loops, dangling/free chains, and
+  strand-length distribution), ensemble correlations between normal mode eigenvalues
+  and topological descriptors, and mode-resolved eigenvector participation across
+  the spectrum.
 
 Metal GPU Acceleration for KPM and SLQ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -60,9 +66,9 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
   ``AMG_LOBPCG`` when ``N > 5000``, ``num_modes <= 256``, and
   ``num_modes < N / 4`` (``nrOfEigenvalues`` in C++; applies regardless of whether
   eigenvectors are requested).
-* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
-  DCT-III transforms in KPM leverage Apple's Accelerate framework (``AccelerateLLT`` /
-  ``AccelerateLDLT`` and ``vDSP``).
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra leverage
+  Apple's Accelerate framework (``AccelerateLLT`` / ``AccelerateLDLT``); the
+  DCT-III transforms in KPM use Eigen's FFT.
 
 
 .. raw:: html
@@ -127,6 +133,23 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
     </div>
 
 
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="What topological features most strongly govern a polymer network&#x27;s equilibrium shear modulus G_{\text{eq}}, storage modulus G&#x27;(\omega), and loss modulus G&#x27;&#x27;(\omega)—and how do those features imprint themselves onto the Normal Mode Analysis (NMA) eigenvalue spectrum \{\lambda_i\}?">
+
+.. only:: html
+
+  .. image:: /auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_topology_eigenvalues_viscoelasticity_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
+    </div>
+
+
 .. thumbnail-parent-div-close
 
 .. raw:: html
@@ -140,4 +163,5 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
    /auto_examples/normal_mode_analysis/plot_normal_mode_analysis
    /auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms
    /auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid
+   /auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity
 

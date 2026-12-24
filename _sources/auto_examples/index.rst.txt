@@ -758,6 +758,12 @@ Available Examples
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   :class:`~pylimer_tools_cpp.HybridConfig`, and the physics boundary between NMA
   and :class:`~pylimer_tools_cpp.MEHPSimulator`.
+- :doc:`/auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity` —
+  Quantitative factor decomposition of :math:`G_{\text{eq}}`, :math:`G'(\omega)`,
+  and :math:`G''(\omega)` (entanglements, loops, dangling/free chains, and
+  strand-length distribution), ensemble correlations between normal mode eigenvalues
+  and topological descriptors, and mode-resolved eigenvector participation across
+  the spectrum.
 
 Metal GPU Acceleration for KPM and SLQ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -792,9 +798,9 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
   ``AMG_LOBPCG`` when ``N > 5000``, ``num_modes <= 256``, and
   ``num_modes < N / 4`` (``nrOfEigenvalues`` in C++; applies regardless of whether
   eigenvectors are requested).
-* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
-  DCT-III transforms in KPM leverage Apple's Accelerate framework (``AccelerateLLT`` /
-  ``AccelerateLDLT`` and ``vDSP``).
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra leverage
+  Apple's Accelerate framework (``AccelerateLLT`` / ``AccelerateLDLT``); the
+  DCT-III transforms in KPM use Eigen's FFT.
 
 
 .. raw:: html
@@ -856,6 +862,23 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="What topological features most strongly govern a polymer network&#x27;s equilibrium shear modulus G_{\text{eq}}, storage modulus G&#x27;(\omega), and loss modulus G&#x27;&#x27;(\omega)—and how do those features imprint themselves onto the Normal Mode Analysis (NMA) eigenvalue spectrum \{\lambda_i\}?">
+
+.. only:: html
+
+  .. image:: /auto_examples/normal_mode_analysis/images/thumb/sphx_glr_plot_topology_eigenvalues_viscoelasticity_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
     </div>
 
 
@@ -1496,6 +1519,7 @@ Examples in This Section
 
 - **Trajectory Analysis** (``plot_trajectory_analysis.py``): Compute mean-square displacement (MSD) with ``compute_msd_for_atoms`` and track radius of gyration :math:`R_g(t)` via lazy frame iteration (including a corrected ``tidynamics`` reference snippet).
 - **Strand Vector Autocorrelation & Pair Distances** (``plot_bond_vector_autocorrelation.py``): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with ``compute_distance_autocorrelation_from_to``, ``compute_vector_from_to_atoms``, and ``compute_distance_from_to_atoms``.
+- **Multi-Tau Autocorrelation** (``plot_multi_tau_correlator.py``): Accumulate the autocorrelation of a scalar signal on the fly with :class:`~pylimer_tools_cpp.Correlator`.
 
 
 .. raw:: html
@@ -1508,6 +1532,23 @@ Examples in This Section
     <div class="sphx-glr-thumbnails">
 
 .. thumbnail-parent-div-open
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Correlator computes the autocorrelation function \langle A(t) A(t + \tau) \rangle of a scalar signal while it is being produced, without storing the signal. Its lag times are spaced roughly logarithmically, which suits e.g. stress relaxation over many decades.">
+
+.. only:: html
+
+  .. image:: /auto_examples/trajectory_analysis/images/thumb/sphx_glr_plot_multi_tau_correlator_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/trajectory_analysis/plot_multi_tau_correlator`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Multi-Tau Autocorrelation</div>
+    </div>
+
 
 .. raw:: html
 

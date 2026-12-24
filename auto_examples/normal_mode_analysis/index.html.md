@@ -22,6 +22,12 @@ The corresponding class is [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.No
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
+- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](plot_topology_eigenvalues_viscoelasticity.html.md) —
+  Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
+  and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
+  strand-length distribution), ensemble correlations between normal mode eigenvalues
+  and topological descriptors, and mode-resolved eigenvector participation across
+  the spectrum.
 
 ## Metal GPU Acceleration for KPM and SLQ
 
@@ -54,9 +60,9 @@ and SLQ ([`solve_approx()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.
   `AMG_LOBPCG` when `N > 5000`, `num_modes <= 256`, and
   `num_modes < N / 4` (`nrOfEigenvalues` in C++; applies regardless of whether
   eigenvectors are requested).
-* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
-  DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
-  `AccelerateLDLT` and `vDSP`).
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra leverage
+  Apple’s Accelerate framework (`AccelerateLLT` / `AccelerateLDLT`); the
+  DCT-III transforms in KPM use Eigen’s FFT.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->

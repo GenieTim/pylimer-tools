@@ -89,6 +89,15 @@ Stream over all strands in O(1) strand memory to compute realized bond length st
 #### compute_end_to_end_stats(self: [pylimer_tools_cpp.CrosslinkerUniverse](#pylimer_tools_cpp.CrosslinkerUniverse), box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box), category: [pylimer_tools_cpp.StrandCategory](pylimer_tools_cpp.StrandCategory.md#pylimer_tools_cpp.StrandCategory) = StrandCategory.NETWORK_STRAND, n_mc_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [pylimer_tools_cpp.EndToEndStats](pylimer_tools_cpp.EndToEndStats.md#pylimer_tools_cpp.EndToEndStats)
 
 Stream over strands matching category to compute realized end-to-end distance statistics.
+Zero-length strands are included in the count and in the means.
+
+#### WARNING
+A CrosslinkerUniverse stores no periodic winding: the distance between
+two crosslinkers is the minimum image of their positions. Strands
+longer than half the box are folded back, and primary loops have zero
+length, even if they wound around the box in the Universe this was
+created from. Use
+[`compute_end_to_end_stats()`](pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.compute_end_to_end_stats) there.
 
 * **Parameters:**
   * **box** – Simulation box.

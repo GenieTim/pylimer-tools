@@ -1,4 +1,4 @@
-"""
+r"""
 Normal Mode Analysis (NMA)
 ==========================
 
@@ -6,6 +6,17 @@ This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
 to predict the loss and storage modulus of polymer networks using exact eigenvalue
 solvers or approximate spectral methods (:class:`~pylimer_tools_cpp.KPMConfig`,
 :class:`~pylimer_tools_cpp.SLQConfig`, and :class:`~pylimer_tools_cpp.HybridConfig`).
+
+The moduli are reduced Rouse sums over the non-zero eigenvalues
+:math:`\lambda_i` of the graph Laplacian,
+:math:`G'(\omega) = \sum_i x_i^2 / (1 + x_i^2)` and
+:math:`G''(\omega) = \sum_i x_i / (1 + x_i^2)` with
+:math:`x_i = \omega / (2 \lambda_i)`, where :math:`\omega` is measured in units of
+:math:`1/\tau_0 = K / \zeta` (:math:`K`: spring constant, :math:`\zeta`: friction
+per bead). Multiply by :math:`k_B T / V` for physical units. The equilibrium
+modulus :math:`G_{\mathrm{eq}}` of a network is not contained in these sums
+(:math:`G'(\omega \to 0) \to 0`); add it, e.g. from
+:class:`~pylimer_tools_cpp.MEHPSimulator`, for the total storage modulus.
 
 Reference: :cite:t:`gusev_molecular_2024`
 """

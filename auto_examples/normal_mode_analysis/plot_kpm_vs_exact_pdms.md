@@ -84,11 +84,11 @@ import pylimer_tools_cpp as pt  # noqa: E402
 
 Using [`get_parameters_for_polymer()`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.get_parameters_for_polymer)
 with `ParameterType.GAUSSIAN`, we generate a $L = 12\,\text{nm}$ PDMS
-network, sample entanglements on demand, add the entanglement springs as bonds
-in the generated [`Universe`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), and compare exact vs.
-KPM, SLQ, and Hybrid moduli.
+network, sample entanglements on demand, pass them as additional springs to
+[`from_universe()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.from_universe), and compare exact
+vs. KPM, SLQ, and Hybrid moduli.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 82-170 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 82-168 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 assert isinstance(params, Parameters)
@@ -122,10 +122,8 @@ atom_pairs = es.to_atom_pair_entanglements(gen.get_crosslinker_universe())
 
 universe = gen.get_universe()
 pairs = atom_pairs.pairs_of_atoms
-if pairs:
-    universe.add_bonds([pair[0] for pair in pairs], [pair[1] for pair in pairs])
 
-nma = pt.NormalModeAnalyzer.from_universe(universe)
+nma = pt.NormalModeAnalyzer.from_universe(universe, entanglements=pairs)
 
 freqs_demo = np.logspace(-3, 2, 50)
 t0 = time.perf_counter()
@@ -182,14 +180,14 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    7.128 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.045 |   157.0x |                  2.09 |                 7.23
-SLQ      |    0.053 |   135.5x |                  0.98 |                 8.25
-Hybrid   |    0.193 |    37.0x |                  0.12 |                 0.53
+Exact    |   10.279 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.063 |   162.8x |                  1.17 |                10.00
+SLQ      |    0.069 |   149.4x |                  0.75 |                 2.17
+Hybrid   |    0.219 |    46.9x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 171-182 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 169-180 -->
 
 ## Effect of Chain Length ($N$)
 
@@ -203,7 +201,7 @@ and $G''(\omega)$ accurately across the transition and Rouse regimes
 deviations only in the lowest-frequency tail where very few eigenvalues
 reside.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 182-185 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 180-183 -->
 ```Python
 plot_kpm_vs_exact_chain_length(data)
 ```
@@ -211,7 +209,7 @@ plot_kpm_vs_exact_chain_length(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 186-196 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 184-194 -->
 
 ## Effect of Cross-link Conversion ($p$)
 
@@ -224,7 +222,7 @@ frequencies while leaving the high-frequency segmental Rouse response
 ($\omega\tau_0 \gtrsim 0.1$) largely unchanged. KPM captures this
 conversion-dependent softening faithfully without computing any eigenvalues.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 196-199 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 194-197 -->
 ```Python
 plot_kpm_vs_exact_conversion(data)
 ```
@@ -232,7 +230,7 @@ plot_kpm_vs_exact_conversion(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 200-211 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 198-209 -->
 
 ## Effect of Stoichiometric Imbalance ($r$)
 
@@ -246,7 +244,7 @@ regime, whereas excess cross-linker ($r = 1.25$) maintains a higher
 strand conversion and modulus closer to the stoichiometric reference
 ($r = 1.00$). Across all $r$, KPM tracks the exact spectra closely.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 211-214 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 209-212 -->
 ```Python
 plot_kpm_vs_exact_stoichiometry(data)
 ```
@@ -254,7 +252,7 @@ plot_kpm_vs_exact_stoichiometry(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 215-233 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 213-231 -->
 
 ## Representative Volume, Sample Count, and Computational Scaling
 
@@ -268,14 +266,14 @@ becoming hundreds to thousands of times slower than KPM and SLQ by
 $L = 20\,\text{nm}$ ($\sim 17{,}800$ beads), whereas both KPM
 and SLQ scale linearly as $\mathcal{O}(N_{\text{atoms}})$ and evaluate
 $L = 36\,\text{nm}$ ($\sim 1.04\times 10^5$ beads) in under a
-second ($\sim 0.34\,\text{s}$ for KPM, $\sim 0.36\,\text{s}$ for
+second ($\sim 0.34\,\text{s}$ for KPM, $\sim 0.34\,\text{s}$ for
 SLQ). Hybrid trades higher setup cost (deflating $100$ exact low modes)
 for superior low-frequency accuracy when extreme soft modes are present.
 Larger boxes also suppress finite-size scatter, reducing the number of
 realizations $n_{\text{samples}}$ required for a target 95% confidence
 interval.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 233-287 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 231-285 -->
 ```Python
 mean_err_gp_col = "Mean Err G' [%]"
 max_err_gp_col = "Max Err G' [%]"
@@ -338,29 +336,29 @@ plot_kpm_vs_exact_rve_and_scaling(data)
 Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):
 Method   | Study         | Mean Err G' [%] | Max Err G' [%] | Mean Err G'' [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------
-KPM      | Chain Length  |           22.00 |         552.11 |             2.36 |           30.62
-KPM      | Conversion    |           10.28 |         104.53 |             3.34 |           34.02
-KPM      | Stoichiometry |            8.67 |          70.85 |             3.29 |           29.71
+KPM      | Chain Length  |           21.28 |         507.86 |             2.15 |           38.02
+KPM      | Conversion    |            8.36 |          85.16 |             2.12 |           32.01
+KPM      | Stoichiometry |            6.21 |          76.91 |             1.94 |           28.59
 SLQ      | Chain Length  |            1.93 |          45.17 |             0.46 |            4.71
-SLQ      | Conversion    |            2.30 |          44.74 |             0.60 |            5.76
-SLQ      | Stoichiometry |            1.89 |          39.23 |             0.66 |           11.66
-Hybrid   | Chain Length  |            0.18 |           0.67 |             0.22 |            0.69
-Hybrid   | Conversion    |            0.22 |           0.79 |             0.27 |            0.67
-Hybrid   | Stoichiometry |            0.15 |           0.75 |             0.22 |            0.65
+SLQ      | Conversion    |            2.30 |          44.75 |             0.60 |            5.75
+SLQ      | Stoichiometry |            1.88 |          39.24 |             0.66 |           11.64
+Hybrid   | Chain Length  |            0.18 |           0.66 |             0.22 |            0.67
+Hybrid   | Conversion    |            0.24 |           0.91 |             0.31 |            0.81
+Hybrid   | Stoichiometry |            0.15 |           0.75 |             0.20 |            0.68
 
 Runtime comparison per network (single-threaded worker, mean over repeats):
  L [nm] |  N_atoms |  N_ent |  Exact [s] |   KPM [s] |   SLQ [s] | Hybrid [s]
 -------------------------------------------------------------------------
-     10 |     2211 |     47 |      1.67s |    0.124s |    0.121s |     0.187s
-     12 |     3819 |     85 |     12.10s |    0.042s |    0.104s |     0.314s
-     14 |     6130 |    130 |     11.07s |    0.043s |    0.108s |     0.575s
-     16 |     9146 |    214 |     39.05s |    0.040s |    0.104s |     0.832s
-     20 |    17788 |    386 |    214.64s |    0.054s |    0.116s |     2.802s
-     28 |    48843 |   1097 |    skipped |    0.080s |    0.141s |     6.982s
-     36 |   103816 |   2318 |    skipped |    0.338s |    0.365s |    22.268s
+     10 |     2211 |     47 |      1.83s |    0.124s |    0.139s |     0.196s
+     12 |     3819 |     85 |     12.48s |    0.113s |    0.129s |     0.252s
+     14 |     6130 |    130 |      9.18s |    0.097s |    0.121s |     0.434s
+     16 |     9146 |    214 |     33.26s |    0.107s |    0.132s |     0.752s
+     20 |    17788 |    386 |    160.17s |    0.120s |    0.155s |     2.197s
+     28 |    48843 |   1097 |    skipped |    0.148s |    0.166s |     5.780s
+     36 |   103816 |   2318 |    skipped |    0.340s |    0.336s |    15.780s
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 288-293 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 286-291 -->
 
 ## Benchmark Hardware
 
@@ -368,15 +366,15 @@ Runtime comparison per network (single-threaded worker, mean over repeats):
 The cached runtime scaling benchmarks above were recorded on the
 hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 293-294 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 291-292 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 9.489 seconds)
+**Total running time of the script:** (0 minutes 13.522 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>

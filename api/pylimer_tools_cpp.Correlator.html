@@ -270,6 +270,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -305,6 +306,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -392,6 +394,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -409,9 +412,6 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -473,7 +473,8 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <dd class="field-odd"><ul class="simple">
 <li><p><span class="target" id="pylimer_tools_cpp.Correlator.params.num_correlators"></span><strong>num_correlators</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.params.num_correlators">¶</a> – Number of hierarchical correlator levels (default: 32)</p></li>
 <li><p><span class="target" id="pylimer_tools_cpp.Correlator.params.p"></span><strong>p</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.params.p">¶</a> – Number of lag points per correlator level (default: 16)</p></li>
-<li><p><span class="target" id="pylimer_tools_cpp.Correlator.params.m"></span><strong>m</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.params.m">¶</a> – Averaging factor between consecutive levels; recommended <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">%</span> <span class="pre">m</span> <span class="pre">==</span> <span class="pre">0</span></code> (default: 2)</p></li>
+<li><p><span class="target" id="pylimer_tools_cpp.Correlator.params.m"></span><strong>m</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.params.m">¶</a> – Averaging factor between consecutive levels; <code class="docutils literal notranslate"><span class="pre">p</span></code> must be a
+multiple of <code class="docutils literal notranslate"><span class="pre">m</span></code> if <code class="docutils literal notranslate"><span class="pre">num_correlators</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> (default: 2)</p></li>
 </ul>
 </dd>
 </dl>
@@ -481,38 +482,26 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.accval" title="pylimer_tools_cpp.Correlator.accval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">accval</span></code></a></p></td>
-<td><p>Accumulated sum of level-0 samples.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.correlation" title="pylimer_tools_cpp.Correlator.correlation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">correlation</span></code></a></p></td>
+<td><p>Correlation <span class="math notranslate nohighlight">\(\langle A(t) A(t+\tau) \rangle\)</span> at the lags in <a class="reference internal" href="#pylimer_tools_cpp.Correlator.times" title="pylimer_tools_cpp.Correlator.times"><code class="xref py py-attr docutils literal notranslate"><span class="pre">times</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.correlation" title="pylimer_tools_cpp.Correlator.correlation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">correlation</span></code></a></p></td>
-<td><p>Evaluated correlation values (call evaluate() first).</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.m" title="pylimer_tools_cpp.Correlator.m"><code class="xref py py-obj docutils literal notranslate"><span class="pre">m</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.m" title="pylimer_tools_cpp.Correlator.m"><code class="xref py py-obj docutils literal notranslate"><span class="pre">m</span></code></a></p></td>
 <td><p>Averaging factor between consecutive levels.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.mean" title="pylimer_tools_cpp.Correlator.mean"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mean</span></code></a></p></td>
-<td><p>Running sample mean at level 0.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.npcorr" title="pylimer_tools_cpp.Correlator.npcorr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">npcorr</span></code></a></p></td>
-<td><p>Number of populated correlation points after evaluate().</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.mean" title="pylimer_tools_cpp.Correlator.mean"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mean</span></code></a></p></td>
+<td><p>Running sample mean.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.num_correlators" title="pylimer_tools_cpp.Correlator.num_correlators"><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_correlators</span></code></a></p></td>
 <td><p>Number of correlator levels configured.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.num_samples" title="pylimer_tools_cpp.Correlator.num_samples"><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_samples</span></code></a></p></td>
-<td><p>Total number of samples added at level 0.</p></td>
+<td><p>Total number of samples added.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.p" title="pylimer_tools_cpp.Correlator.p"><code class="xref py py-obj docutils literal notranslate"><span class="pre">p</span></code></a></p></td>
 <td><p>Number of lag points per correlator level.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.raw_f" title="pylimer_tools_cpp.Correlator.raw_f"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_f</span></code></a></p></td>
-<td><p>Full pre-allocated correlation buffer.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.raw_t" title="pylimer_tools_cpp.Correlator.raw_t"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_t</span></code></a></p></td>
-<td><p>Full pre-allocated lag time buffer.</p></td>
-</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.times" title="pylimer_tools_cpp.Correlator.times"><code class="xref py py-obj docutils literal notranslate"><span class="pre">times</span></code></a></p></td>
-<td><p>Evaluated lag times (call evaluate() first).</p></td>
+<td><p>Lag times (in samples) populated so far.</p></td>
 </tr>
 </tbody>
 </table>
@@ -521,14 +510,14 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.add" title="pylimer_tools_cpp.Correlator.add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add</span></code></a>(self, value[, level])</p></td>
-<td><p>Add a scalar observation to correlator level <code class="docutils literal notranslate"><span class="pre">level</span></code>.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.add" title="pylimer_tools_cpp.Correlator.add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add</span></code></a>(self, value)</p></td>
+<td><p>Add a scalar observation.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.add_batch" title="pylimer_tools_cpp.Correlator.add_batch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_batch</span></code></a>(self, values)</p></td>
-<td><p>Add a 1D array of scalar observations at level 0.</p></td>
+<td><p>Add a 1D array of scalar observations.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.evaluate" title="pylimer_tools_cpp.Correlator.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a>(self[, norm])</p></td>
-<td><p>Evaluate the autocorrelation function at all populated lag times.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.evaluate" title="pylimer_tools_cpp.Correlator.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a>(self[, subtract_squared_mean])</p></td>
+<td><p>Evaluate the correlation function from all data added so far.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Correlator.reset" title="pylimer_tools_cpp.Correlator.reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset</span></code></a>(self)</p></td>
 <td><p>Reset accumulated state while keeping the current correlator dimensions.</p></td>
@@ -541,15 +530,9 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 </div>
 <p class="rubric">Attributes Documentation</p>
 <dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.accval">
-<span class="sig-name descname"><span class="pre">accval</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.accval" title="Link to this definition">¶</a></dt>
-<dd><p>Accumulated sum of level-0 samples.</p>
-</dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.correlation">
 <span class="sig-name descname"><span class="pre">correlation</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.correlation" title="Link to this definition">¶</a></dt>
-<dd><p>Evaluated correlation values (call evaluate() first).</p>
+<dd><p>Correlation <span class="math notranslate nohighlight">\(\langle A(t) A(t+\tau) \rangle\)</span> at the lags in <a class="reference internal" href="#pylimer_tools_cpp.Correlator.times" title="pylimer_tools_cpp.Correlator.times"><code class="xref py py-attr docutils literal notranslate"><span class="pre">times</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -561,13 +544,7 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.mean">
 <span class="sig-name descname"><span class="pre">mean</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.mean" title="Link to this definition">¶</a></dt>
-<dd><p>Running sample mean at level 0.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.npcorr">
-<span class="sig-name descname"><span class="pre">npcorr</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.npcorr" title="Link to this definition">¶</a></dt>
-<dd><p>Number of populated correlation points after evaluate().</p>
+<dd><p>Running sample mean.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -579,7 +556,7 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.num_samples">
 <span class="sig-name descname"><span class="pre">num_samples</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.num_samples" title="Link to this definition">¶</a></dt>
-<dd><p>Total number of samples added at level 0.</p>
+<dd><p>Total number of samples added.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -589,34 +566,19 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 </dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.raw_f">
-<span class="sig-name descname"><span class="pre">raw_f</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.raw_f" title="Link to this definition">¶</a></dt>
-<dd><p>Full pre-allocated correlation buffer.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.raw_t">
-<span class="sig-name descname"><span class="pre">raw_t</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.raw_t" title="Link to this definition">¶</a></dt>
-<dd><p>Full pre-allocated lag time buffer.</p>
-</dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.times">
 <span class="sig-name descname"><span class="pre">times</span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.times" title="Link to this definition">¶</a></dt>
-<dd><p>Evaluated lag times (call evaluate() first).</p>
+<dd><p>Lag times (in samples) populated so far.</p>
 </dd></dl>
 
 <p class="rubric">Methods Documentation</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.add">
-<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><span class="pre">pylimer_tools_cpp.Correlator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsFloat" title="(in Python v3.15)"><span class="pre">SupportsFloat</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsInt" title="(in Python v3.15)"><span class="pre">SupportsInt</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.add" title="Link to this definition">¶</a></dt>
-<dd><p>Add a scalar observation to correlator level <code class="docutils literal notranslate"><span class="pre">level</span></code>.</p>
+<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><span class="pre">pylimer_tools_cpp.Correlator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsFloat" title="(in Python v3.15)"><span class="pre">SupportsFloat</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.add" title="Link to this definition">¶</a></dt>
+<dd><p>Add a scalar observation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="pylimer_tools_cpp.Correlator.add.params.value"></span><strong>value</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.add.params.value">¶</a> – Finite scalar observation</p></li>
-<li><p><span class="target" id="pylimer_tools_cpp.Correlator.add.params.level"></span><strong>level</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.add.params.level">¶</a> – Correlator level index (default: 0)</p></li>
-</ul>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.Correlator.add.params.value"></span><strong>value</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.add.params.value">¶</a> – Finite scalar observation</p>
 </dd>
 </dl>
 </dd></dl>
@@ -624,7 +586,7 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.add_batch">
 <span class="sig-name descname"><span class="pre">add_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><span class="pre">pylimer_tools_cpp.Correlator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.add_batch" title="Link to this definition">¶</a></dt>
-<dd><p>Add a 1D array of scalar observations at level 0.</p>
+<dd><p>Add a 1D array of scalar observations.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.Correlator.add_batch.params.values"></span><strong>values</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.add_batch.params.values">¶</a> – 1D array of finite scalar observations</p>
@@ -634,11 +596,17 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Correlator.evaluate">
-<span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><span class="pre">pylimer_tools_cpp.Correlator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.evaluate" title="Link to this definition">¶</a></dt>
-<dd><p>Evaluate the autocorrelation function at all populated lag times.</p>
+<span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><span class="pre">pylimer_tools_cpp.Correlator</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">subtract_squared_mean</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Correlator.evaluate" title="Link to this definition">¶</a></dt>
+<dd><p>Evaluate the correlation function from all data added so far.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.Correlator.evaluate.params.norm"></span><strong>norm</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.evaluate.params.norm">¶</a> – If True, subtract the squared sample mean <span class="math notranslate nohighlight">\(\langle A \rangle^2\)</span> (default: False)</p>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.Correlator.evaluate.params.subtract_squared_mean"></span><strong>subtract_squared_mean</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Correlator.evaluate.params.subtract_squared_mean">¶</a> – If True, subtract the squared sample mean
+<span class="math notranslate nohighlight">\(\langle A \rangle^2\)</span> from every value. This does not
+normalize the result by its value at lag zero.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Tuple <code class="docutils literal notranslate"><span class="pre">(times,</span> <span class="pre">correlation)</span></code> of arrays covering all
+populated lag times</p>
 </dd>
 </dl>
 </dd></dl>
@@ -725,16 +693,12 @@ to evaluate time correlations across exponentially spanning lag times in O(1) am
             <ul>
 <li><a class="reference internal" href="#">Correlator</a><ul>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator"><code class="docutils literal notranslate"><span class="pre">Correlator</span></code></a><ul>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.accval"><code class="docutils literal notranslate"><span class="pre">Correlator.accval</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.correlation"><code class="docutils literal notranslate"><span class="pre">Correlator.correlation</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.m"><code class="docutils literal notranslate"><span class="pre">Correlator.m</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.mean"><code class="docutils literal notranslate"><span class="pre">Correlator.mean</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.npcorr"><code class="docutils literal notranslate"><span class="pre">Correlator.npcorr</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.num_correlators"><code class="docutils literal notranslate"><span class="pre">Correlator.num_correlators</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.num_samples"><code class="docutils literal notranslate"><span class="pre">Correlator.num_samples</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.p"><code class="docutils literal notranslate"><span class="pre">Correlator.p</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.raw_f"><code class="docutils literal notranslate"><span class="pre">Correlator.raw_f</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.raw_t"><code class="docutils literal notranslate"><span class="pre">Correlator.raw_t</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.times"><code class="docutils literal notranslate"><span class="pre">Correlator.times</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.add"><code class="docutils literal notranslate"><span class="pre">Correlator.add()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Correlator.add_batch"><code class="docutils literal notranslate"><span class="pre">Correlator.add_batch()</span></code></a></li>

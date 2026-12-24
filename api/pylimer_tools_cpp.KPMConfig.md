@@ -1,6 +1,6 @@
 # KPMConfig
 
-### *class* pylimer_tools_cpp.KPMConfig(self: [pylimer_tools_cpp.KPMConfig](#pylimer_tools_cpp.KPMConfig), num_moments: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1024, num_random_vectors: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 20, num_quadrature_points: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2048, batch_size: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 4, backend: [pylimer_tools_cpp.ComputeBackend](pylimer_tools_cpp.ComputeBackend.md#pylimer_tools_cpp.ComputeBackend) = ComputeBackend.AUTO)
+### *class* pylimer_tools_cpp.KPMConfig(self: [pylimer_tools_cpp.KPMConfig](#pylimer_tools_cpp.KPMConfig), num_moments: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1024, num_random_vectors: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 20, num_quadrature_points: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2048, batch_size: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 4, backend: [pylimer_tools_cpp.ComputeBackend](pylimer_tools_cpp.ComputeBackend.md#pylimer_tools_cpp.ComputeBackend) = ComputeBackend.AUTO, seed: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 42)
 
 Bases: `pybind11_object`
 
@@ -23,6 +23,7 @@ Use `ComputeBackend.METAL` to force Metal for any network size.
 | [`num_moments`](#pylimer_tools_cpp.KPMConfig.num_moments)           |    |
 | [`num_quadrature_points`](#pylimer_tools_cpp.KPMConfig.num_quadrature_points) |    |
 | [`num_random_vectors`](#pylimer_tools_cpp.KPMConfig.num_random_vectors)    |    |
+| [`seed`](#pylimer_tools_cpp.KPMConfig.seed)                  |    |
 
 ### Attributes Documentation
 
@@ -35,3 +36,5 @@ Use `ComputeBackend.METAL` to force Metal for any network size.
 #### num_quadrature_points
 
 #### num_random_vectors
+
+#### seed

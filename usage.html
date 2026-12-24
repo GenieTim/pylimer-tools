@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -484,8 +484,9 @@
 <p>The <a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-class docutils literal notranslate"><span class="pre">Universe</span></code></a> class represents a collection of atoms and their interactions at a specific time point.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Universe</span>
 
-<span class="c1"># Create a universe (typically loaded from file)</span>
-<span class="n">universe</span> <span class="o">=</span> <span class="n">Universe</span><span class="p">()</span>
+<span class="c1"># Create an empty universe with a box of 10 x 10 x 10</span>
+<span class="c1"># (typically, universes are loaded from files instead)</span>
+<span class="n">universe</span> <span class="o">=</span> <span class="n">Universe</span><span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">)</span>
 
 <span class="c1"># Basic properties</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Number of atoms: </span><span class="si">{</span><span class="n">universe</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -533,7 +534,7 @@
 
 <span class="c1"># Calculate properties for each molecule</span>
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">molecule</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">molecules</span><span class="p">[:</span><span class="mi">5</span><span class="p">]):</span>  <span class="c1"># First 5 molecules</span>
-    <span class="n">bond_lengths</span> <span class="o">=</span> <span class="n">molecule</span><span class="o">.</span><span class="n">compute_bond_lengths</span><span class="p">()</span>
+    <span class="n">bond_lengths</span> <span class="o">=</span> <span class="n">molecule</span><span class="o">.</span><span class="n">compute_bond_lengths</span><span class="p">()</span>  <span class="c1"># NumPy array</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Molecule </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bond_lengths</span><span class="p">)</span><span class="si">}</span><span class="s2"> bonds, "</span>
           <span class="sa">f</span><span class="s2">"mean length = </span><span class="si">{</span><span class="n">bond_lengths</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
@@ -541,13 +542,14 @@
 </section>
 <section id="polymer-analysis">
 <h3>2. Polymer Analysis<a class="headerlink" href="#polymer-analysis" title="Link to this heading">¶</a></h3>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Calculate polymer-specific properties</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Calculate polymer-specific properties of the chains between crosslinkers</span>
 <span class="n">radii_of_gyration</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="n">end_to_end_distances</span> <span class="o">=</span> <span class="p">[]</span>
 
-<span class="k">for</span> <span class="n">molecule</span> <span class="ow">in</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_molecules</span><span class="p">():</span>
+<span class="k">for</span> <span class="n">molecule</span> <span class="ow">in</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_molecules</span><span class="p">(</span><span class="n">atom_type_to_omit</span><span class="o">=</span><span class="mi">2</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">molecule</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># Skip single atoms/dimers</span>
-        <span class="n">rg</span> <span class="o">=</span> <span class="n">molecule</span><span class="o">.</span><span class="n">compute_radius_of_gyration</span><span class="p">()</span>
+        <span class="c1"># note: the squared radius of gyration is returned</span>
+        <span class="n">rg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">molecule</span><span class="o">.</span><span class="n">compute_squared_radius_of_gyration</span><span class="p">())</span>
         <span class="n">ree</span> <span class="o">=</span> <span class="n">molecule</span><span class="o">.</span><span class="n">compute_end_to_end_distance</span><span class="p">()</span>
 
         <span class="n">radii_of_gyration</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rg</span><span class="p">)</span>

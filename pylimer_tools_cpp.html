@@ -7,12 +7,12 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/pylimer_tools_cpp.html" />
 <meta property="og:site_name" content="pylimer-tools" />
-<meta property="og:description" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes: Variables:" />
+<meta property="og:description" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes:" />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
 <meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_pylimer_tools_cpp_8781fc76.png" />
-<meta property="og:image:alt" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes: Variables:" />
-<meta name="description" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes: Variables:" />
+<meta property="og:image:alt" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes:" />
+<meta name="description" content="Module contents: pylimer_tools_cpp Module: pylimer_tools_cpp: A collection of utility python functions for handling LAMMPS output and polymers in Python. Functions: Classes:" />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
 <link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -626,7 +626,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.LoopIntersectionInfo.html#pylimer_tools_cpp.LoopIntersectionInfo" title="pylimer_tools_cpp.LoopIntersectionInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoopIntersectionInfo</span></code></a></p></td>
 <td><p>Information about a topologically signed loop-loop intersection detected by <a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.find_loop_entanglements" title="pylimer_tools_cpp.Universe.find_loop_entanglements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">find_loop_entanglements()</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator" title="pylimer_tools_cpp.MCUniverseGenerator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MCUniverseGenerator</span></code></a>(self[, lx, ly, lz])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator" title="pylimer_tools_cpp.MCUniverseGenerator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MCUniverseGenerator</span></code></a>(*args, **kwargs)</p></td>
 <td><p>A <a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pylimer_tools_cpp.Universe</span></code></a> generator using a Monte-Carlo procedure.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator" title="pylimer_tools_cpp.MEHPForceEvaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEHPForceEvaluator</span></code></a>(self)</p></td>
@@ -695,74 +695,59 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html#pylimer_tools_cpp.PairVirialContribution" title="pylimer_tools_cpp.PairVirialContribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PairVirialContribution</span></code></a>(*values)</p></td>
 <td><p>Which DPD pair forces enter the virial stress tensor and pressure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html#pylimer_tools_cpp.PositionDistribution" title="pylimer_tools_cpp.PositionDistribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PositionDistribution</span></code></a>(*values)</p></td>
+<td><p>How random positions are distributed in the box.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Analysis of topological resistance distances, Kirchhoff index, and random-walk commute times on graph Laplacians.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator" title="pylimer_tools_cpp.RouseBrownianSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseBrownianSimulator</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator" title="pylimer_tools_cpp.RouseBrownianSimulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseBrownianSimulator</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Implicit time-stepping Rouse and Brownian dynamics simulator for polymer chains and general spring networks.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html#pylimer_tools_cpp.RouseSimulationResult" title="pylimer_tools_cpp.RouseSimulationResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSimulationResult</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html#pylimer_tools_cpp.RouseSimulationResult" title="pylimer_tools_cpp.RouseSimulationResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSimulationResult</span></code></a></p></td>
 <td><p>Output container for Rouse dynamics simulation runs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html#pylimer_tools_cpp.RouseSolverType" title="pylimer_tools_cpp.RouseSolverType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html#pylimer_tools_cpp.RouseSolverType" title="pylimer_tools_cpp.RouseSolverType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a>(*values)</p></td>
 <td><p>Linear solver algorithm for implicit Rouse/Brownian time-stepping.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
 <td><p>Solver for sparse linear equation systems.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
 <td><p>Configuration for Stochastic Lanczos Quadrature (SLQ).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
 <td><p>Simple shear planes specifying displaced axis followed by gradient axis.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod" title="pylimer_tools_cpp.SlipLinkRelaxationMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationMethod</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod" title="pylimer_tools_cpp.SlipLinkRelaxationMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationMethod</span></code></a>(*values)</p></td>
 <td><p>Coordinate/partition update strategy for slip-link relaxation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>(self[, config])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>(self[, config])</p></td>
 <td><p>Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode" title="pylimer_tools_cpp.SlipMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipMode</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode" title="pylimer_tools_cpp.SlipMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipMode</span></code></a>(*values)</p></td>
 <td><p>Mobility of entanglement links along polymer strands.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling" title="pylimer_tools_cpp.SlipSpringCollapseHandling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling" title="pylimer_tools_cpp.SlipSpringCollapseHandling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling</span></code></a>(*values)</p></td>
 <td><p>How a slip-spring shift move that would place both slip-spring ends on the same bead is treated.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html#pylimer_tools_cpp.StrandCategory" title="pylimer_tools_cpp.StrandCategory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StrandCategory</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html#pylimer_tools_cpp.StrandCategory" title="pylimer_tools_cpp.StrandCategory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StrandCategory</span></code></a>(*values)</p></td>
 <td><p>Topological category of a strand in a CrosslinkerUniverse.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html#pylimer_tools_cpp.StrandPairEntanglements" title="pylimer_tools_cpp.StrandPairEntanglements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StrandPairEntanglements</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html#pylimer_tools_cpp.StrandPairEntanglements" title="pylimer_tools_cpp.StrandPairEntanglements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StrandPairEntanglements</span></code></a>(self)</p></td>
 <td><p>A struct to store sampled entanglements on strands (without requiring an explicit Universe of all beads).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode" title="pylimer_tools_cpp.StructureSimplificationMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StructureSimplificationMode</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode" title="pylimer_tools_cpp.StructureSimplificationMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StructureSimplificationMode</span></code></a>(*values)</p></td>
 <td><p>How the structure shall be simplified during the optimization in order to remove non-trapped entanglement links.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Universe</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Universe</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Represents a full Polymer Network structure, a collection of molecules.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence" title="pylimer_tools_cpp.UniverseSequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UniverseSequence</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence" title="pylimer_tools_cpp.UniverseSequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UniverseSequence</span></code></a>(self)</p></td>
 <td><p>This class represents a sequence of Universes, with the Universe's data only being read on request.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html#pylimer_tools_cpp.ZScoreMaxDistanceProvider" title="pylimer_tools_cpp.ZScoreMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ZScoreMaxDistanceProvider</span></code></a>(self, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html#pylimer_tools_cpp.ZScoreMaxDistanceProvider" title="pylimer_tools_cpp.ZScoreMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ZScoreMaxDistanceProvider</span></code></a>(self, ...)</p></td>
 <td><p>For MC generation, converts the <span class="math notranslate nohighlight">\(N\)</span> to a maximum distance within which to sample.</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-<section id="variables">
-<h3>Variables<a class="headerlink" href="#variables" title="Link to this heading">¶</a></h3>
-<div class="table-wrapper autosummary longtable docutils container">
-<table class="autosummary longtable docutils align-default">
-<tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.STOP.html#pylimer_tools_cpp.STOP" title="pylimer_tools_cpp.STOP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STOP</span></code></a></p></td>
-<td><p>Stop the linking process</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_BACKWARD.html#pylimer_tools_cpp.TRACK_BACKWARD" title="pylimer_tools_cpp.TRACK_BACKWARD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRACK_BACKWARD</span></code></a></p></td>
-<td><p>Track backward in the linking process</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_FORWARD.html#pylimer_tools_cpp.TRACK_FORWARD" title="pylimer_tools_cpp.TRACK_FORWARD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRACK_FORWARD</span></code></a></p></td>
-<td><p>Continue linking forward</p></td>
 </tr>
 </tbody>
 </table>
@@ -832,7 +817,6 @@
 <li><a class="reference internal" href="#pylimer-tools-cpp">pylimer_tools_cpp</a></li>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#classes">Classes</a></li>
-<li><a class="reference internal" href="#variables">Variables</a></li>
 </ul>
 </li>
 </ul>

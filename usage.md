@@ -27,8 +27,9 @@ The [`Universe`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe) c
 ```python
 from pylimer_tools_cpp import Universe
 
-# Create a universe (typically loaded from file)
-universe = Universe()
+# Create an empty universe with a box of 10 x 10 x 10
+# (typically, universes are loaded from files instead)
+universe = Universe(10.0, 10.0, 10.0)
 
 # Basic properties
 print(f"Number of atoms: {universe.get_nr_of_atoms()}")
@@ -76,7 +77,7 @@ print(f"Number of molecules: {len(molecules)}")
 
 # Calculate properties for each molecule
 for i, molecule in enumerate(molecules[:5]):  # First 5 molecules
-    bond_lengths = molecule.compute_bond_lengths()
+    bond_lengths = molecule.compute_bond_lengths()  # NumPy array
     print(f"Molecule {i}: {len(bond_lengths)} bonds, "
           f"mean length = {bond_lengths.mean():.3f}")
 ```
@@ -84,13 +85,14 @@ for i, molecule in enumerate(molecules[:5]):  # First 5 molecules
 ### 2. Polymer Analysis
 
 ```python
-# Calculate polymer-specific properties
+# Calculate polymer-specific properties of the chains between crosslinkers
 radii_of_gyration = []
 end_to_end_distances = []
 
-for molecule in universe.get_molecules():
+for molecule in universe.get_molecules(atom_type_to_omit=2):
     if molecule.get_nr_of_atoms() > 2:  # Skip single atoms/dimers
-        rg = molecule.compute_radius_of_gyration()
+        # note: the squared radius of gyration is returned
+        rg = np.sqrt(molecule.compute_squared_radius_of_gyration())
         ree = molecule.compute_end_to_end_distance()
 
         radii_of_gyration.append(rg)

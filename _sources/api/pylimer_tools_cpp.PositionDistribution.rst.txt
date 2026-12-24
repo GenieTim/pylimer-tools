@@ -1,0 +1,19 @@
+PositionDistribution
+====================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: PositionDistribution
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~PositionDistribution.BLUE_NOISE
+      ~PositionDistribution.WHITE_NOISE
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: BLUE_NOISE
+   .. autoattribute:: WHITE_NOISE

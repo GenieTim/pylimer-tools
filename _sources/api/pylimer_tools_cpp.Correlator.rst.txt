@@ -10,16 +10,12 @@ Correlator
 
    .. autosummary::
 
-      ~Correlator.accval
       ~Correlator.correlation
       ~Correlator.m
       ~Correlator.mean
-      ~Correlator.npcorr
       ~Correlator.num_correlators
       ~Correlator.num_samples
       ~Correlator.p
-      ~Correlator.raw_f
-      ~Correlator.raw_t
       ~Correlator.times
 
    .. rubric:: Methods Summary
@@ -34,16 +30,12 @@ Correlator
 
    .. rubric:: Attributes Documentation
 
-   .. autoattribute:: accval
    .. autoattribute:: correlation
    .. autoattribute:: m
    .. autoattribute:: mean
-   .. autoattribute:: npcorr
    .. autoattribute:: num_correlators
    .. autoattribute:: num_samples
    .. autoattribute:: p
-   .. autoattribute:: raw_f
-   .. autoattribute:: raw_t
    .. autoattribute:: times
 
    .. rubric:: Methods Documentation

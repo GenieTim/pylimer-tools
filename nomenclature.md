@@ -42,6 +42,16 @@ Understanding these terms is crucial for effective use of the library.
 : A linear sequence of connected atoms, typically between junction points or chain ends.
   As a part of the network, it is referred to as a “strand”, while in isolation, it is called a “chain”.
 
+**Functionality**
+: The number of bonds of an atom, typically a crosslinker.
+  A primary loop consisting of one or more beads contributes two to the functionality of its crosslinker.
+  A bond of an atom with itself (a primary loop without beads) is not counted by
+  [`determine_functionality_per_type()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_functionality_per_type),
+  [`determine_effective_functionality_per_type()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_effective_functionality_per_type) and
+  [`pylimer_tools.calc.structure_analysis`](pylimer_tools.calc.md#module-pylimer_tools.calc.structure_analysis), whereas the graph degree
+  ([`get_nr_of_bonds_of_atom()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_atom), [`get_vertex_degrees()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.get_vertex_degrees))
+  counts it twice.
+
 **Network**
 : A collection of polymer strands connected by crosslinks, possibly also involving free chains and crosslinks.
 

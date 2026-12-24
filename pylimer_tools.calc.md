@@ -605,6 +605,10 @@ Compute the extent of reaction of the crosslinkers
 
 Compute the functionality of every crosslinker in the network
 
+Bonds of a crosslinker with itself are not counted, consistent with
+[`pylimer_tools_cpp.Universe.determine_effective_functionality_per_type()`](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_effective_functionality_per_type)
+(see the definition of functionality in the nomenclature).
+
 * **Parameters:**
   * **network** – The polymer network to do the computation for
   * **crosslinker_type** – The type of the junctions/crosslinkers to select them in the network

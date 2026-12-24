@@ -7,12 +7,12 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/auto_examples/trajectory_analysis/sg_execution_times.html" />
 <meta property="og:site_name" content="pylimer-tools" />
-<meta property="og:description" content="00:02.213 total execution time for 1 file from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.213, 0.0,,,," />
+<meta property="og:description" content="00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.865, 0.0,, Multi-Tau Autoco..." />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
-<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_trajectory_analysis_sg_execution_times_e26448ab.png" />
-<meta property="og:image:alt" content="00:02.213 total execution time for 1 file from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.213, 0.0,,,," />
-<meta name="description" content="00:02.213 total execution time for 1 file from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.213, 0.0,,,," />
+<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_trajectory_analysis_sg_execution_times_ec0d9db6.png" />
+<meta property="og:image:alt" content="00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.865, 0.0,, Multi-Tau Autoco..." />
+<meta name="description" content="00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:,,, Example, Time, Mem (MB),,, Trajectory Analysis( plot_trajectory_analysis.py), 00:02.865, 0.0,, Multi-Tau Autoco..." />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
 <link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="computation-times">
 <span id="sphx-glr-auto-examples-trajectory-analysis-sg-execution-times"></span><h1>Computation times<a class="headerlink" href="#computation-times" title="Link to this heading">¶</a></h1>
-<p><strong>00:02.213</strong> total execution time for 1 file <strong>from auto_examples/trajectory_analysis</strong>:</p>
+<p><strong>00:03.138</strong> total execution time for 2 files <strong>from auto_examples/trajectory_analysis</strong>:</p>
 <div class="docutils container">
 <style scoped>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
@@ -485,7 +485,11 @@ $(document).ready( function () {
 </thead>
 <tbody>
 <tr class="row-even"><td><p><a class="reference internal" href="plot_trajectory_analysis.html#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"><span class="std std-ref">Trajectory Analysis</span></a> (<code class="docutils literal notranslate"><span class="pre">plot_trajectory_analysis.py</span></code>)</p></td>
-<td><p>00:02.213</p></td>
+<td><p>00:02.865</p></td>
+<td><p>0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="plot_multi_tau_correlator.html#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py"><span class="std std-ref">Multi-Tau Autocorrelation</span></a> (<code class="docutils literal notranslate"><span class="pre">plot_multi_tau_correlator.py</span></code>)</p></td>
+<td><p>00:00.272</p></td>
 <td><p>0.0</p></td>
 </tr>
 </tbody>

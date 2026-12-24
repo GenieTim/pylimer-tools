@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -535,6 +535,37 @@ mode’s stationary variance by <span class="math notranslate nohighlight">\((1 
 (exact equipartition is recovered as <span class="math notranslate nohighlight">\(\Delta t \to 0\)</span>).</p></li>
 </ul>
 </section>
+<section id="normal-mode-analysis-units-and-missing-contributions">
+<h2>Normal Mode Analysis: Units and Missing Contributions<a class="headerlink" href="#normal-mode-analysis-units-and-missing-contributions" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-class docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a> uses the connectivity (Laplacian)
+matrix of the bond graph only: coordinates, box and periodic offsets are ignored.
+The matrix entries are spring constants in units of a reference spring constant
+<span class="math notranslate nohighlight">\(K\)</span> (for Gaussian strands, <span class="math notranslate nohighlight">\(K = 3 k_B T / b^2\)</span>), and every node has
+the same friction coefficient <span class="math notranslate nohighlight">\(\zeta\)</span>. With the eigenvalues
+<span class="math notranslate nohighlight">\(\lambda_i &gt; 0\)</span> of this matrix, time and angular frequency are measured in
+units of <span class="math notranslate nohighlight">\(\tau_0 = \zeta / K\)</span> and <span class="math notranslate nohighlight">\(1 / \tau_0\)</span>, and the reduced Rouse
+sums are</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G(t) = \sum_i w_i e^{-2 \lambda_i t}, \quad
+G'(\omega) = \sum_i w_i \frac{x_i^2}{1 + x_i^2}, \quad
+G''(\omega) = \sum_i w_i \frac{x_i}{1 + x_i^2}, \quad
+x_i = \frac{\omega}{2 \lambda_i},\]</div>
+</div>
+<p>where <span class="math notranslate nohighlight">\(w_i\)</span> is the number of modes represented by <span class="math notranslate nohighlight">\(\lambda_i\)</span>.
+A modulus in physical units is <span class="math notranslate nohighlight">\(k_B T / V\)</span> times these sums.</p>
+<p>The sums describe the relaxation of fluctuations only. For a percolated network
+they vanish for <span class="math notranslate nohighlight">\(\omega \to 0\)</span>: the equilibrium modulus <span class="math notranslate nohighlight">\(G_{eq}\)</span> is
+not part of them and has to be added,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G'_{total}(\omega) = G_{eq} + \frac{k_B T}{V} G'(\omega \tau_0),\]</div>
+</div>
+<p>with <span class="math notranslate nohighlight">\(G_{eq}\)</span> for instance from <a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>.
+For pinned or tethered nodes (matrices with non-zero row sums, see
+<a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.from_matrix" title="pylimer_tools_cpp.NormalModeAnalyzer.from_matrix"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_matrix()</span></code></a>), the respective
+components have no zero mode.</p>
+</section>
 </section>
 
         </article>
@@ -595,6 +626,7 @@ mode’s stationary variance by <span class="math notranslate nohighlight">\((1 
 <li><a class="reference internal" href="#">Assumptions</a><ul>
 <li><a class="reference internal" href="#periodic-boundary-conditions">Periodic Boundary Conditions</a></li>
 <li><a class="reference internal" href="#rousebrowniansimulator-free-space-dynamics">RouseBrownianSimulator (Free-Space Dynamics)</a></li>
+<li><a class="reference internal" href="#normal-mode-analysis-units-and-missing-contributions">Normal Mode Analysis: Units and Missing Contributions</a></li>
 </ul>
 </li>
 </ul>

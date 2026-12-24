@@ -15,8 +15,8 @@ Molecule
       ~Molecule.compute_end_to_end_distance_with_derived_image_flags
       ~Molecule.compute_end_to_end_vector
       ~Molecule.compute_end_to_end_vector_with_derived_image_flags
-      ~Molecule.compute_radius_of_gyration
-      ~Molecule.compute_radius_of_gyration_with_derived_image_flags
+      ~Molecule.compute_squared_radius_of_gyration
+      ~Molecule.compute_squared_radius_of_gyration_with_derived_image_flags
       ~Molecule.compute_total_length
       ~Molecule.compute_total_mass
       ~Molecule.compute_total_vector
@@ -50,8 +50,8 @@ Molecule
    .. automethod:: compute_end_to_end_distance_with_derived_image_flags
    .. automethod:: compute_end_to_end_vector
    .. automethod:: compute_end_to_end_vector_with_derived_image_flags
-   .. automethod:: compute_radius_of_gyration
-   .. automethod:: compute_radius_of_gyration_with_derived_image_flags
+   .. automethod:: compute_squared_radius_of_gyration
+   .. automethod:: compute_squared_radius_of_gyration_with_derived_image_flags
    .. automethod:: compute_total_length
    .. automethod:: compute_total_mass
    .. automethod:: compute_total_vector

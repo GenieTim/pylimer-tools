@@ -416,7 +416,7 @@ C_{\mathrm{ee}}(\tau) = \frac{\sum_{p\,\mathrm{odd}} \cot^2(\frac{\pi p}{2N}) e^
 {\sum_{p\,\mathrm{odd}} \cot^2(\frac{\pi p}{2N})}.
 $$
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 386-586 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 386-585 -->
 ```Python
 n_rouse = 16
 gamma_r, k_r, temp_r, dt_r = 1.0, 1.0, 1.0, 0.02
@@ -477,7 +477,6 @@ for rep in range(n_traj):
     corr_sum = None
     for axis_i in range(3):
         corrs[axis_i].add_batch(r_ee_series[:, axis_i])
-        corrs[axis_i].evaluate(norm=False)
         c_vec = corrs[axis_i].correlation
         corr_sum = c_vec.copy() if corr_sum is None else corr_sum + c_vec
     assert corr_sum is not None
@@ -628,6 +627,6 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 1.107 seconds)
+**Total running time of the script:** (0 minutes 1.508 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>

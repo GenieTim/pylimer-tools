@@ -22,7 +22,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="index.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Trajectory Analysis" href="plot_trajectory_analysis.html"><link rel="prev" title="Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Multi-Tau Autocorrelation" href="plot_multi_tau_correlator.html"><link rel="prev" title="Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>Trajectory Analysis - pylimer-tools</title>
@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" checked="" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -468,8 +468,12 @@
 <ul class="simple">
 <li><p><strong>Trajectory Analysis</strong> (<code class="docutils literal notranslate"><span class="pre">plot_trajectory_analysis.py</span></code>): Compute mean-square displacement (MSD) with <code class="docutils literal notranslate"><span class="pre">compute_msd_for_atoms</span></code> and track radius of gyration <span class="math notranslate nohighlight">\(R_g(t)\)</span> via lazy frame iteration (including a corrected <code class="docutils literal notranslate"><span class="pre">tidynamics</span></code> reference snippet).</p></li>
 <li><p><strong>Strand Vector Autocorrelation &amp; Pair Distances</strong> (<code class="docutils literal notranslate"><span class="pre">plot_bond_vector_autocorrelation.py</span></code>): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with <code class="docutils literal notranslate"><span class="pre">compute_distance_autocorrelation_from_to</span></code>, <code class="docutils literal notranslate"><span class="pre">compute_vector_from_to_atoms</span></code>, and <code class="docutils literal notranslate"><span class="pre">compute_distance_from_to_atoms</span></code>.</p></li>
+<li><p><strong>Multi-Tau Autocorrelation</strong> (<code class="docutils literal notranslate"><span class="pre">plot_multi_tau_correlator.py</span></code>): Accumulate the autocorrelation of a scalar signal on the fly with <a class="reference internal" href="../../api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Correlator</span></code></a>.</p></li>
 </ul>
-<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to analyze a polymer trajectory using pylimer-tools, including mean square displacement (MSD) and radius of gyration calculation."><img alt="" src="../../_images/sphx_glr_plot_trajectory_analysis_thumb.png" />
+<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="Correlator computes the autocorrelation function \langle A(t) A(t + \tau) \rangle of a scalar signal while it is being produced, without storing the signal. Its lag times are spaced roughly logarithmically, which suits e.g. stress relaxation over many decades."><img alt="" src="../../_images/sphx_glr_plot_multi_tau_correlator_thumb.png" />
+<p><a class="reference internal" href="plot_multi_tau_correlator.html"><span class="doc">Multi-Tau Autocorrelation</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Multi-Tau Autocorrelation</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to analyze a polymer trajectory using pylimer-tools, including mean square displacement (MSD) and radius of gyration calculation."><img alt="" src="../../_images/sphx_glr_plot_trajectory_analysis_thumb.png" />
 <p><a class="reference internal" href="plot_trajectory_analysis.html"><span class="doc">Trajectory Analysis</span></a></p>
   <div class="sphx-glr-thumbnail-title">Trajectory Analysis</div>
 </div></div><div class="toctree-wrapper compound">
@@ -482,12 +486,12 @@
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="plot_trajectory_analysis.html">
+          <a class="next-page" href="plot_multi_tau_correlator.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Trajectory Analysis</div>
+                <div class="title">Multi-Tau Autocorrelation</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

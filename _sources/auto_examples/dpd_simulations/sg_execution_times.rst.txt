@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:17.633** total execution time for 6 files **from auto_examples/dpd_simulations**:
+**00:23.780** total execution time for 6 files **from auto_examples/dpd_simulations**:
 
 .. container::
 
@@ -33,20 +33,20 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_groot_warren_validation.py` (``plot_dpd_groot_warren_validation.py``)
-     - 00:08.256
+     - 00:10.979
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_nikunen_bond_rest_length.py` (``plot_dpd_nikunen_bond_rest_length.py``)
-     - 00:04.096
+     - 00:05.717
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_simulation.py` (``plot_dpd_simulation.py``)
-     - 00:02.855
+     - 00:03.799
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py` (``plot_dpd_slipspring_rheology.py``)
-     - 00:01.250
+     - 00:01.685
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_dynamic_curing_vs_mc.py` (``plot_dpd_dynamic_curing_vs_mc.py``)
-     - 00:00.724
+     - 00:00.989
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_shear_deformation.py` (``plot_dpd_shear_deformation.py``)
-     - 00:00.452
+     - 00:00.611
      - 0.0

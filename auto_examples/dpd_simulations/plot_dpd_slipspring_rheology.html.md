@@ -89,7 +89,7 @@ on a compact melt (45 chains of length 25 at $\rho = 3.0$), logging shear
 stress into a `tempfile.TemporaryDirectory` and evaluating the autocorrelation
 via [`Correlator`](../../api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 85-146 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 85-144 -->
 ```Python
 _rho_demo = 3.0
 _k_demo = 2.0
@@ -134,9 +134,7 @@ with tempfile.TemporaryDirectory() as _tmpdir:
 _corrs_demo = [pt.Correlator(16, 8, 2) for _ in range(3)]
 for _idx, _corr in enumerate(_corrs_demo):
     _corr.add_batch(_stress_arr[:, _idx + 1])
-    _corr.evaluate(norm=False)
 
-_n_demo_pts = _corrs_demo[0].npcorr
 _g0_demo = _vol_demo * float(np.mean([c.correlation[0] for c in _corrs_demo]))
 
 _u_snap_demo = _dpd_demo.get_universe(with_slipsprings=True)
@@ -153,10 +151,10 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=14.838, NMA modes=1125, static MEHP plateau=0.4682
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=16.696, NMA modes=1125, static MEHP plateau=0.4999
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 147-152 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 145-150 -->
 
 ## Load Cached 6-Seed Production Ensemble
 
@@ -164,7 +162,7 @@ All production trajectories (6 seeds, $\rho_{\text{bead}} = 3.0$,
 $A = 25.0$, $\sigma = 3.0$, $k = 2.0$, $\Delta t = 0.05$)
 are loaded from cache (pass `--recompute` to regenerate).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 152-163 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 150-161 -->
 ```Python
 cache_path = get_example_cache_path(
     "dpd_slipspring_rheology_cache.npz", "dpd_simulations"
@@ -181,11 +179,11 @@ footnote = format_benchmark_footnote(data)
 Loading cached example data from dpd_slipspring_rheology_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 164-166 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 162-164 -->
 
 ## Summary Table of Thermodynamic & Mechanical Observables
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 166-249 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 164-247 -->
 ```Python
 _COND_LABELS: Dict[SystemCondition, str] = {
     SystemCondition.MELT_NO_SS: "Melt (no SS, Rouse)",
@@ -280,7 +278,7 @@ Melt + SS (MC=False, frozen)      — 1.6518                    —             
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 250-263 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 248-261 -->
 
 ## 1. Equilibrium Green–Kubo Stress Autocorrelation $G_{\text{GK}}(t)$
 
@@ -296,7 +294,7 @@ tensor components in NVT:
   quenched equilibrium state measure only internal strand relaxation
   $\Delta G(t) = G(t) - G_{\text{eq}}$ (not the static plateau).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 263-308 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 261-306 -->
 ```Python
 t_gk = np.asarray(data["t_gk"], dtype=float)
 
@@ -346,7 +344,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 309-321 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 307-319 -->
 
 ## 2. Uniaxial Step/Ramp Deformation Relaxation $G_{\text{deform}}(t)$
 
@@ -361,7 +359,7 @@ exposes both the relaxing stress and the permanent elastic plateau:
   **reloc=True** allows slip-springs to escape across crosslinks and softens
   the network toward the phantom plateau (**Network, no SS**).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 321-377 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 319-375 -->
 ```Python
 t_def = np.asarray(data["t_def"], dtype=float)
 
@@ -422,7 +420,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 378-390 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 376-388 -->
 
 ## 3. Cross-Scale Comparison: DPD vs. Static-Graph NMA + MEHP
 
@@ -437,7 +435,7 @@ units per Rouse bond relaxation time):
 - **(b) Crosslinked Network**: permanent chemical crosslinks and trapped
   slip-springs yield consistent long-time elastic plateaus across scales.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 390-483 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 388-481 -->
 ```Python
 t_nma = np.asarray(data["t_nma"], dtype=float)
 
@@ -535,7 +533,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 484-489 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 482-487 -->
 
 ## 4. Late-Time DPD Modulus vs. Static MEHP Plateau Summary
 
@@ -543,7 +541,7 @@ Quantitative comparison of the late-time DPD deformation modulus
 $G_{\text{deform}}(t > 250)$ against the equilibrium force-balance
 modulus $G_{\text{MEHP}}$ across all conditions.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 489-544 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 487-542 -->
 ```Python
 categories: List[Tuple[str, SystemCondition, str | None]] = [
     ("Melt\n(no SS)", SystemCondition.MELT_NO_SS, "melt_no_ss"),
@@ -604,6 +602,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.250 seconds)
+**Total running time of the script:** (0 minutes 1.685 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>

@@ -270,6 +270,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -305,6 +306,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -392,6 +394,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -409,9 +412,6 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -490,11 +490,11 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_end_to_end_vector_with_derived_image_flags" title="pylimer_tools_cpp.Molecule.compute_end_to_end_vector_with_derived_image_flags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_vector_with_derived_image_flags</span></code></a>(self)</p></td>
 <td><p>Compute the end-to-end vector (<span class="math notranslate nohighlight">\(\overrightarrow{R}_{ee}\)</span>) of this molecule, but ignoring the image flags attached to the atoms.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration" title="pylimer_tools_cpp.Molecule.compute_radius_of_gyration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_radius_of_gyration</span></code></a>(self)</p></td>
-<td><p>Compute the radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span> of this molecule.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration" title="pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_squared_radius_of_gyration</span></code></a>(self)</p></td>
+<td><p>Compute the squared radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span>, of this molecule.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags" title="pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_radius_of_gyration_with_derived_image_flags</span></code></a>(self)</p></td>
-<td><p>Compute the radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span> of this molecule, but ignoring the image flags attached to the atoms.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags" title="pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_squared_radius_of_gyration_with_derived_image_flags</span></code></a>(self)</p></td>
+<td><p>Compute the squared radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span>, of this molecule, but ignoring the image flags attached to the atoms.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_total_length" title="pylimer_tools_cpp.Molecule.compute_total_length"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_total_length</span></code></a>(self)</p></td>
 <td><p>Compute the sum of the lengths of all bonds.</p></td>
@@ -577,11 +577,11 @@
 <p class="rubric">Methods Documentation</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Molecule.compute_bond_lengths">
-<span class="sig-name descname"><span class="pre">compute_bond_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_bond_lengths" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compute_bond_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_bond_lengths" title="Link to this definition">¶</a></dt>
 <dd><p>Compute the length of each bond in the molecule, respecting periodic boundaries.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A vector of bond lengths</p>
+<dd class="field-odd"><p>Array of bond lengths</p>
 </dd>
 </dl>
 </dd></dl>
@@ -657,9 +657,9 @@ Requires bonds to be shorter than half the box length.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Molecule.compute_radius_of_gyration">
-<span class="sig-name descname"><span class="pre">compute_radius_of_gyration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration" title="Link to this definition">¶</a></dt>
-<dd><p>Compute the radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span> of this molecule.</p>
+<dt class="sig sig-object py" id="pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration">
+<span class="sig-name descname"><span class="pre">compute_squared_radius_of_gyration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration" title="Link to this definition">¶</a></dt>
+<dd><p>Compute the squared radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span>, of this molecule.</p>
 <p><span class="math notranslate nohighlight">\({R_g}^2 = \\frac{1}{M} \sum_i m_i (r_i - r_{cm})^2\)</span>,
 where <span class="math notranslate nohighlight">\(M\)</span> is the total mass of the molecule, <span class="math notranslate nohighlight">\(r_{cm}\)</span>
 are the coordinates of the center of mass of the molecule and the
@@ -672,9 +672,9 @@ sum is over all contained atoms.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags">
-<span class="sig-name descname"><span class="pre">compute_radius_of_gyration_with_derived_image_flags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags" title="Link to this definition">¶</a></dt>
-<dd><p>Compute the radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span> of this molecule,
+<dt class="sig sig-object py" id="pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags">
+<span class="sig-name descname"><span class="pre">compute_squared_radius_of_gyration_with_derived_image_flags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Molecule" title="pylimer_tools_cpp.Molecule"><span class="pre">pylimer_tools_cpp.Molecule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags" title="Link to this definition">¶</a></dt>
+<dd><p>Compute the squared radius of gyration, <span class="math notranslate nohighlight">\(R_g^2\)</span>, of this molecule,
 but ignoring the image flags attached to the atoms.
 This only works for Molecules that can be lined up with
 <a class="reference internal" href="#pylimer_tools_cpp.Molecule.get_atoms_lined_up" title="pylimer_tools_cpp.Molecule.get_atoms_lined_up"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_atoms_lined_up()</span></code></a>,
@@ -682,7 +682,7 @@ as it needs the atoms sorted such that the periodic box can still be respected s
 In other words, this function computes the radius of gyration
 assuming the distance between two lined-up beads
 is smaller than half the periodic box in each direction.</p>
-<p>See also: <a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration" title="pylimer_tools_cpp.Molecule.compute_radius_of_gyration"><code class="xref py py-meth docutils literal notranslate"><span class="pre">compute_radius_of_gyration()</span></code></a>.</p>
+<p>See also: <a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration" title="pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration"><code class="xref py py-meth docutils literal notranslate"><span class="pre">compute_squared_radius_of_gyration()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The radius of gyration squared with derived image flags</p>
@@ -1119,8 +1119,8 @@ Use the argument <cite>close_loop</cite> to decide, whether this should be retur
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_end_to_end_distance_with_derived_image_flags()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_end_to_end_vector"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_end_to_end_vector()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_end_to_end_vector_with_derived_image_flags"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_end_to_end_vector_with_derived_image_flags()</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_radius_of_gyration()</span></code></a></li>
-<li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_radius_of_gyration_with_derived_image_flags"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_radius_of_gyration_with_derived_image_flags()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_squared_radius_of_gyration()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_squared_radius_of_gyration_with_derived_image_flags"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_squared_radius_of_gyration_with_derived_image_flags()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_total_length"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_total_length()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_total_mass"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_total_mass()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Molecule.compute_total_vector"><code class="docutils literal notranslate"><span class="pre">Molecule.compute_total_vector()</span></code></a></li>

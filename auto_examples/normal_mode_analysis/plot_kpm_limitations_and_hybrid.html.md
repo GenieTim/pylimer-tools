@@ -13,12 +13,11 @@ viscoelastic moduli accurately across the transition and Rouse regimes of well-c
 polymer networks ([KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
 resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](../../acknowledgements.html.md#id7)]). Specifically:
 
-1. **Jackson-kernel smearing of zero modes**: KPM does not deflate the zero-eigenvalue
-   nullspace ([`num_soluble_clusters`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.num_soluble_clusters)), so
-   the $\lambda = 0$ Dirac spike is broadened over
-   $\Delta\lambda \sim \pi \lambda_{\max} / M$, leaking spurious spectral weight into
-   $\lambda > 10^{-4}$ while truncating genuine ultra-soft modes below the
-   quadrature floor.
+1. **Finite resolution of the Jackson kernel**: KPM projects the zero modes of the
+   [`num_connected_components`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.num_connected_components) connected
+   components out of its random vectors, but it broadens every remaining eigenvalue
+   over a width $\Delta\lambda \propto \lambda_{\max} / M$, such that
+   eigenvalues close to zero are not resolved individually.
 2. **Low-frequency breakdown in defect-rich topologies**: Near the gelation threshold
    ($p \gtrsim p_c$) and in networks carrying long monofunctional dangling brushes
    ($N_{\text{dangle}} \gg N_{\text{bb}}$), dense clusters of ultra-soft,
@@ -33,7 +32,7 @@ resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](../../acknowl
    Bernhard and Gusev [[BG25](../../acknowledgements.html.md#id12)]) resolves 3D equilibrium force balance across periodic
    boundaries to obtain the static plateau modulus $G_{\text{eq}}$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 31-190 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 30-189 -->
 ```Python
 from pathlib import Path
 import sys
@@ -193,7 +192,7 @@ def _print_regime_summary(data: Any, prefix: str, label: str) -> None:
         )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 191-196 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 190-195 -->
 
 ## Load Precomputed Ensemble Study
 
@@ -201,7 +200,7 @@ Both challenging PDMS network topologies ($L = 14\,\text{nm}$,
 $n = 8$ independent realizations per regime) are loaded from cache;
 pass `--recompute` to regenerate.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 196-202 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 195-201 -->
 ```Python
 cache_path = get_example_cache_path(
     "kpm_limitations_and_hybrid_cache.npz", "normal_mode_analysis"
@@ -213,7 +212,7 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 Loading cached example data from kpm_limitations_and_hybrid_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 203-221 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 202-220 -->
 
 ## Regime 1: Near-Percolation Networks ($p \gtrsim p_c$)
 
@@ -224,17 +223,17 @@ the network contains many finite soluble clusters (zero modes) alongside soft
 spanning structures with eigenvalues down to $\lambda \sim 10^{-6}\text{–}10^{-4}$.
 
 At $\omega\tau_0 = 10^{-5}$, KPM (even at $M = 4096$)
-underpredicts $G'(\omega)$ by up to two orders of magnitude
-($\sim 93\text{–}98\%$ relative error) and mispredicts $G''(\omega)$
-by $\sim 47\text{–}70\%$ (and $\sim 64\text{–}79\%$ in the
+misses most of $G'(\omega)$
+($\sim 88\text{–}97\%$ relative error) and mispredicts $G''(\omega)$
+by $\sim 40\text{–}68\%$ (and $\sim 41\text{–}74\%$ in the
 dangling-brush regime below).
 Pure SLQ ($200$ Lanczos steps) also struggles to resolve clustered modes
 near zero ($\sim 89\%$ error in $G'$ at $\omega\tau_0 = 10^{-5}$).
 Deflating just $50\text{–}100$ exact low modes via
-[`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) restores $< 1\%$ accuracy across all
-six frequency decades.
+[`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) restores an accuracy of about
+$1\%$ or better across all six frequency decades.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 221-233 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 220-232 -->
 ```Python
 _print_regime_summary(
     data,
@@ -256,16 +255,16 @@ _plot_regime_moduli_and_error(
 Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    7.503 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.110 |            96.76 |                   79.33 |             70.22 |           70.22
-KPM (M=1024)         |    0.038 |            92.97 |                   55.67 |             47.06 |           47.06
-KPM (M=4096)         |    0.079 |            97.45 |                   73.52 |             59.27 |           59.27
-SLQ (200 steps)      |    0.098 |            88.60 |                   42.35 |             34.35 |           34.35
-Hybrid (50 modes)    |    0.468 |             0.00 |                    0.02 |              0.08 |            0.44
-Hybrid (100 modes)   |    0.684 |             0.00 |                    0.00 |              0.01 |            0.38
+Exact                |    7.614 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.141 |            97.31 |                   80.01 |             67.82 |           67.82
+KPM (M=1024)         |    0.092 |            95.28 |                   66.27 |             54.68 |           54.68
+KPM (M=4096)         |    0.339 |            88.29 |                   48.03 |             39.62 |           39.62
+SLQ (200 steps)      |    0.118 |            88.60 |                   42.36 |             34.35 |           34.35
+Hybrid (50 modes)    |    0.212 |             0.00 |                    0.09 |              0.21 |            0.85
+Hybrid (100 modes)   |    0.312 |             0.00 |                    0.00 |              0.03 |            0.62
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 234-242 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 233-241 -->
 
 ## Regime 2: Dangling-Brush Networks ($b_2 = 0.7$, $N_{\text{dangle}} = 150$)
 
@@ -276,7 +275,7 @@ ultra-soft dangling-arm relaxation modes at $\omega\tau_0 \in [10^{-5}, 10^{-2}]
 Again, KPM fails catastrophically in the terminal/dangling relaxation tail, while
 [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) tracks the exact spectrum seamlessly.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 242-254 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 241-253 -->
 ```Python
 _print_regime_summary(
     data,
@@ -298,16 +297,16 @@ _plot_regime_moduli_and_error(
 Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   23.186 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.062 |            96.89 |                   87.32 |             78.50 |           78.50
-KPM (M=1024)         |    0.033 |            93.71 |                   74.51 |             63.47 |           63.47
-KPM (M=4096)         |    0.074 |            97.66 |                   84.31 |             70.89 |           70.89
-SLQ (200 steps)      |    0.088 |            77.70 |                   34.59 |             26.04 |           26.04
-Hybrid (50 modes)    |    0.238 |             0.02 |                    0.12 |              0.19 |            0.79
-Hybrid (100 modes)   |    0.622 |             0.00 |                    0.00 |              0.03 |            0.72
+Exact                |   24.329 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.086 |            97.11 |                   86.14 |             74.30 |           74.30
+KPM (M=1024)         |    0.081 |            94.57 |                   74.71 |             61.57 |           61.57
+KPM (M=4096)         |    0.322 |            82.76 |                   51.76 |             41.03 |           41.03
+SLQ (200 steps)      |    0.120 |            77.70 |                   34.60 |             26.04 |           26.04
+Hybrid (50 modes)    |    0.205 |             0.02 |                    0.17 |              0.30 |            1.16
+Hybrid (100 modes)   |    0.385 |             0.00 |                    0.01 |              0.05 |            0.85
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 255-273 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 254-274 -->
 
 ## Density-of-States Smearing & Eigenvector Localization
 
@@ -315,11 +314,13 @@ Evaluating [`density_of_states()`](../../api/pylimer_tools_cpp.NormalModeAnalyze
 log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
 
 - **Jackson kernel damping** broadens the discrete zero-mode peak
-  ($N_{\text{zero}} = \texttt{num_soluble_clusters}$ at $\lambda = 0$)
+  ($N_{\text{zero}} = \texttt{num_connected_components}$ at $\lambda = 0$,
+  included by [`density_of_states()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states))
   and the dense near-zero band over $\Delta\lambda \sim \pi \lambda_{\max} / M$.
   For $M = 256$ ($\Delta\lambda \approx 0.065$), the smeared zero-mode
-  plateau extends over nearly three decades in $\lambda$, while KPM’s internal
-  quadrature cutoff ($\lambda_k > 10^{-4}$) discards ultra-soft modes.
+  plateau extends over nearly three decades in $\lambda$.
+  [`solve_approx()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx) removes the zero modes,
+  but the soft nonzero modes are broadened in the same way.
 - **Eigenvector localization**: Using `solve_exact(compute_eigenvectors=True)`,
   we compute the Inverse Participation Ratio
   $\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2$
@@ -328,7 +329,7 @@ log-spaced grid $\lambda \in [10^{-6}, 10^1]$ directly reveals why KPM fails:
   brushes ($> 83\%$ weight on type-4 monofunctional beads) in the
   dangling-brush network and on soluble/soft clusters near percolation.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 273-412 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 274-406 -->
 ```Python
 def _plot_dos_and_localization(data: Any) -> None:
     """Plot DOS smearing (top) and IPR / mode-weight localization (bottom)."""
@@ -376,13 +377,6 @@ def _plot_dos_and_localization(data: Any) -> None:
                 linewidth=1.0,
                 alpha=0.65,
             )
-        ax.axvline(
-            1e-4,
-            color="#444444",
-            linestyle="--",
-            linewidth=1.1,
-            label=r"KPM cutoff $\lambda = 10^{-4}$",
-        )
         ax.set_xlabel(r"Laplacian Eigenvalue $\lambda$")
         ax.set_ylabel(r"Density of States $\rho(\lambda)$ [modes / $\lambda$]")
         ax.set_title(rf"{title} ($N_{{\mathrm{{zero}}}} = {n_zero}$)")
@@ -485,7 +479,7 @@ Softest 10 nonzero modes localization (representative Dangling-Brush realization
   mode 10: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 413-439 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 407-433 -->
 
 ## Physics Boundary Between NMA and MEHP
 
@@ -503,7 +497,7 @@ $n = 6$ realizations) highlights three fundamental boundaries between
 2. **Static entanglement bonds prevent terminal relaxation**: Adding entanglements
    via `universe.add_bonds` treats transient topological constraints identically to
    permanent covalent bonds—merging disconnected melt chains (reducing
-   `num_soluble_clusters`) and suppressing free-chain Rouse relaxation. Worse,
+   `num_connected_components`) and suppressing free-chain Rouse relaxation. Worse,
    feeding those permanent entanglement bonds directly into force balance produces an
    unphysical permanent elastic plateau $G_{\text{eq}} > 0$ even at $p = 0$
    (whereas `gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)` properly
@@ -514,7 +508,7 @@ $n = 6$ realizations) highlights three fundamental boundaries between
    non-PBC-spanning loops leaves NMA eigenvalues unchanged to machine precision while
    collapsing $G_{\text{eq}}^{\text{MEHP}} \to 0$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 439-583 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 433-577 -->
 ```Python
 def _plot_nma_vs_mehp_boundary(data: Any) -> None:
     """Plot NMA dynamic spectra, combined MEHP+NMA plateaus, and PBC-offset test."""
@@ -674,22 +668,22 @@ Sampled entanglements (ensemble mean): 133.0
 PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 584-588 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 578-582 -->
 
 ## Benchmark Hardware
 
 #### NOTE
 The cached simulation results above were recorded on the hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 588-589 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 582-583 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 3.145 seconds)
+**Total running time of the script:** (0 minutes 4.257 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>

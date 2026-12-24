@@ -189,6 +189,12 @@ The corresponding class is [`NormalModeAnalyzer`](../api/pylimer_tools_cpp.Norma
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
+- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md) —
+  Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
+  and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
+  strand-length distribution), ensemble correlations between normal mode eigenvalues
+  and topological descriptors, and mode-resolved eigenvector participation across
+  the spectrum.
 
 ### Metal GPU Acceleration for KPM and SLQ
 
@@ -221,9 +227,9 @@ and SLQ ([`solve_approx()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#
   `AMG_LOBPCG` when `N > 5000`, `num_modes <= 256`, and
   `num_modes < N / 4` (`nrOfEigenvalues` in C++; applies regardless of whether
   eigenvectors are requested).
-* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra and double-precision
-  DCT-III transforms in KPM leverage Apple’s Accelerate framework (`AccelerateLLT` /
-  `AccelerateLDLT` and `vDSP`).
+* **Apple Accelerate:** On macOS, sparse shift-invert solves in Spectra leverage
+  Apple’s Accelerate framework (`AccelerateLLT` / `AccelerateLDLT`); the
+  DCT-III transforms in KPM use Eigen’s FFT.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -405,6 +411,7 @@ PDMS entanglement densities and shear moduli.
 
 - **Trajectory Analysis** (`plot_trajectory_analysis.py`): Compute mean-square displacement (MSD) with `compute_msd_for_atoms` and track radius of gyration $R_g(t)$ via lazy frame iteration (including a corrected `tidynamics` reference snippet).
 - **Strand Vector Autocorrelation & Pair Distances** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
+- **Multi-Tau Autocorrelation** (`plot_multi_tau_correlator.py`): Accumulate the autocorrelation of a scalar signal on the fly with [`Correlator`](../api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator).
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->

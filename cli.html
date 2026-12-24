@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -473,10 +473,14 @@ This allows you to perform tasks directly from the terminal without writing Pyth
 <p>This command generates a crosslinked polymer network with specified parameters.
 You must specify either –target-p (crosslinker conversion) or –target-wsol
 (soluble fraction), but not both.</p>
-<dl class="simple">
-<dt>Example:</dt><dd><p>pylimer-generate-network –polymer-name PDMS –parameter-type GAUSSIAN –target-p 0.8 –n-chains-crosslinkers 100 –target-file network.dat</p>
-</dd>
-</dl>
+<p>Example:</p>
+<div class="line-block">
+<div class="line">pylimer-generate-network –polymer-name PDMS –target-p 0.8 </div>
+<div class="line-block">
+<div class="line">–n-chains-crosslinkers 100 –n-chains-1 200 –n-beads-per-chain-1 40 </div>
+<div class="line">–seed 1 –target-file network.dat</div>
+</div>
+</div>
 <p class="rubric">Usage</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pylimer-generate-network<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </pre></div>
@@ -488,7 +492,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to generate the network for</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>apoa | pi7 | pom | pib413 | cispi | sbr | aphma | pi50 | pe413 | app463 | pib | aps | pe | pet | app413 | pi75 | cispbd | ips | spp | pc | peo | app348 | ptfe | ipp | apva | apams | p6n | pi34 | apea | apmma | pbd20 | app | apma | pi20 | pdms | pbd98</p>
+<dd class="field-odd"><p>pe | pi20 | pib | app413 | pi34 | app | pom | cispbd | pi50 | app348 | aphma | p6n | sbr | apoa | pib413 | pc | apma | pet | pe413 | ptfe | apea | pbd20 | apva | app463 | pi75 | apmma | peo | pbd98 | spp | cispi | ipp | aps | apams | ips | pdms | pi7</p>
 </dd>
 </dl>
 </dd></dl>
@@ -496,7 +500,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-parameter-type">
 <span class="sig-name descname"><span class="pre">--parameter-type</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;parameter_type&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-parameter-type" title="Link to this definition">¶</a></dt>
-<dd><p>Type of parameters to use for the polymer model</p>
+<dd><p>Type of parameters to use for the polymer model. The generated bonds always have Gaussian statistics with the &lt;b^2&gt; of the parameters.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
 <dd class="field-odd"><p>GAUSSIAN | KG_LJ | KUHN</p>
@@ -613,6 +617,18 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 </dd></dl>
 
 <dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-seed">
+<span class="sig-name descname"><span class="pre">--seed</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;seed&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-seed" title="Link to this definition">¶</a></dt>
+<dd><p>Seed of the random number generator, for reproducible networks</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-relax-crosslinks">
+<span class="sig-name descname"><span class="pre">--relax-crosslinks</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-relax-crosslinks" title="Link to this definition">¶</a></dt>
+<dd><p>Move the crosslinks to their force equilibrium before placing the beads</p>
+</dd></dl>
+
+<dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-target-file">
 <span class="sig-name descname"><span class="pre">--target-file</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;target_file&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-target-file" title="Link to this definition">¶</a></dt>
 <dd><p><strong>Required</strong> Output file for the generated network</p>
@@ -648,7 +664,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to use for parameter retrieval.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>apoa | pi7 | pom | pib413 | cispi | sbr | aphma | pi50 | pe413 | app463 | pib | aps | pe | pet | app413 | pi75 | cispbd | ips | spp | pc | peo | app348 | ptfe | ipp | apva | apams | p6n | pi34 | apea | apmma | pbd20 | app | apma | pi20 | pdms | pbd98</p>
+<dd class="field-odd"><p>pe | pi20 | pib | app413 | pi34 | app | pom | cispbd | pi50 | app348 | aphma | p6n | sbr | apoa | pib413 | pc | apma | pet | pe413 | ptfe | apea | pbd20 | apva | app463 | pi75 | apmma | peo | pbd98 | spp | cispi | ipp | aps | apams | ips | pdms | pi7</p>
 </dd>
 </dl>
 </dd></dl>

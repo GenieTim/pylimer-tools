@@ -73,3 +73,37 @@ Unlike [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.
   $k_{\mathrm{eff},e} = k w_e$, and Backward Euler time-stepping damping each normal
   mode’s stationary variance by $(1 + \Delta t k \lambda_p / (2\gamma))^{-1}$
   (exact equipartition is recovered as $\Delta t \to 0$).
+
+## Normal Mode Analysis: Units and Missing Contributions
+
+[`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer) uses the connectivity (Laplacian)
+matrix of the bond graph only: coordinates, box and periodic offsets are ignored.
+The matrix entries are spring constants in units of a reference spring constant
+$K$ (for Gaussian strands, $K = 3 k_B T / b^2$), and every node has
+the same friction coefficient $\zeta$. With the eigenvalues
+$\lambda_i > 0$ of this matrix, time and angular frequency are measured in
+units of $\tau_0 = \zeta / K$ and $1 / \tau_0$, and the reduced Rouse
+sums are
+
+$$
+G(t) = \sum_i w_i e^{-2 \lambda_i t}, \quad
+G'(\omega) = \sum_i w_i \frac{x_i^2}{1 + x_i^2}, \quad
+G''(\omega) = \sum_i w_i \frac{x_i}{1 + x_i^2}, \quad
+x_i = \frac{\omega}{2 \lambda_i},
+$$
+
+where $w_i$ is the number of modes represented by $\lambda_i$.
+A modulus in physical units is $k_B T / V$ times these sums.
+
+The sums describe the relaxation of fluctuations only. For a percolated network
+they vanish for $\omega \to 0$: the equilibrium modulus $G_{eq}$ is
+not part of them and has to be added,
+
+$$
+G'_{total}(\omega) = G_{eq} + \frac{k_B T}{V} G'(\omega \tau_0),
+$$
+
+with $G_{eq}$ for instance from [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator).
+For pinned or tethered nodes (matrices with non-zero row sums, see
+[`from_matrix()`](api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer.from_matrix)), the respective
+components have no zero mode.

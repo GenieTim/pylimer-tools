@@ -90,7 +90,7 @@ gen.set_seed(17)
 gen.set_bead_distance(l_kuhn)
 gen.set_mean_squared_bead_distance(r02, update_mean=False)
 gen.config_nr_of_mc_steps(0)
-gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
+gen.add_crosslinkers(n_demo_strands // 2, 4, 2)
 gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
 gen.link_strands_to_conversion(0.96)
 demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
@@ -387,6 +387,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.627 seconds)
+**Total running time of the script:** (0 minutes 0.856 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>

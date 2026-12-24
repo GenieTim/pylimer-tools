@@ -77,6 +77,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.059 seconds)
+**Total running time of the script:** (0 minutes 0.079 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-dump-file-reader-py"></a>

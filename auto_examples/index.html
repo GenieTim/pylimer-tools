@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -726,6 +726,12 @@ of KPM low-frequency failure modes near percolation and in dangling-brush
 topologies (Jackson-kernel smearing and eigenvector localization), recovery via
 <a class="reference internal" href="../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a>, and the physics boundary between NMA
 and <a class="reference internal" href="../api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>.</p></li>
+<li><p><a class="reference internal" href="normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html"><span class="doc">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</span></a> —
+Quantitative factor decomposition of <span class="math notranslate nohighlight">\(G_{\text{eq}}\)</span>, <span class="math notranslate nohighlight">\(G'(\omega)\)</span>,
+and <span class="math notranslate nohighlight">\(G''(\omega)\)</span> (entanglements, loops, dangling/free chains, and
+strand-length distribution), ensemble correlations between normal mode eigenvalues
+and topological descriptors, and mode-resolved eigenvector participation across
+the spectrum.</p></li>
 </ul>
 </section>
 <section id="metal-gpu-acceleration-for-kpm-and-slq">
@@ -761,9 +767,9 @@ handling disconnected components and analytical constant zero modes directly. Wi
 <code class="docutils literal notranslate"><span class="pre">AMG_LOBPCG</span></code> when <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">&gt;</span> <span class="pre">5000</span></code>, <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;=</span> <span class="pre">256</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">num_modes</span> <span class="pre">&lt;</span> <span class="pre">N</span> <span class="pre">/</span> <span class="pre">4</span></code> (<code class="docutils literal notranslate"><span class="pre">nrOfEigenvalues</span></code> in C++; applies regardless of whether
 eigenvectors are requested).</p></li>
-<li><p><strong>Apple Accelerate:</strong> On macOS, sparse shift-invert solves in Spectra and double-precision
-DCT-III transforms in KPM leverage Apple’s Accelerate framework (<code class="docutils literal notranslate"><span class="pre">AccelerateLLT</span></code> /
-<code class="docutils literal notranslate"><span class="pre">AccelerateLDLT</span></code> and <code class="docutils literal notranslate"><span class="pre">vDSP</span></code>).</p></li>
+<li><p><strong>Apple Accelerate:</strong> On macOS, sparse shift-invert solves in Spectra leverage
+Apple’s Accelerate framework (<code class="docutils literal notranslate"><span class="pre">AccelerateLLT</span></code> / <code class="docutils literal notranslate"><span class="pre">AccelerateLDLT</span></code>); the
+DCT-III transforms in KPM use Eigen’s FFT.</p></li>
 </ul>
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools to predict the loss and storage modulus of polymer networks using exact eigenvalue solvers or approximate spectral methods (~pylimer_tools_cpp.KPMConfig, SLQConfig, and HybridConfig)."><img alt="" src="../_images/sphx_glr_plot_normal_mode_analysis_thumb.png" />
 <p><a class="reference internal" href="normal_mode_analysis/plot_normal_mode_analysis.html"><span class="doc">Normal Mode Analysis (NMA)</span></a></p>
@@ -774,6 +780,9 @@ DCT-III transforms in KPM leverage Apple’s Accelerate framework (<code class="
 </div><div class="sphx-glr-thumbcontainer" tooltip="While the Kernel Polynomial Method (~pylimer_tools_cpp.KPMConfig) reproduces viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked polymer networks (plot_kpm_vs_exact_pdms), its Chebyshev expansion has fundamental resolution limits near \lambda \to 0 (gusev_molecular_2024). Specifically:"><img alt="" src="../_images/sphx_glr_plot_kpm_limitations_and_hybrid_thumb.png" />
 <p><a class="reference internal" href="normal_mode_analysis/plot_kpm_limitations_and_hybrid.html"><span class="doc">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</span></a></p>
   <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="What topological features most strongly govern a polymer network&#x27;s equilibrium shear modulus G_{\text{eq}}, storage modulus G&#x27;(\omega), and loss modulus G&#x27;&#x27;(\omega)—and how do those features imprint themselves onto the Normal Mode Analysis (NMA) eigenvalue spectrum \{\lambda_i\}?"><img alt="" src="../_images/sphx_glr_plot_topology_eigenvalues_viscoelasticity_thumb.png" />
+<p><a class="reference internal" href="normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html"><span class="doc">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
 </div></div></section>
 </section>
 <section id="file-i-o-readers-writers">
@@ -1004,8 +1013,12 @@ PDMS entanglement densities and shear moduli.</p>
 <ul class="simple">
 <li><p><strong>Trajectory Analysis</strong> (<code class="docutils literal notranslate"><span class="pre">plot_trajectory_analysis.py</span></code>): Compute mean-square displacement (MSD) with <code class="docutils literal notranslate"><span class="pre">compute_msd_for_atoms</span></code> and track radius of gyration <span class="math notranslate nohighlight">\(R_g(t)\)</span> via lazy frame iteration (including a corrected <code class="docutils literal notranslate"><span class="pre">tidynamics</span></code> reference snippet).</p></li>
 <li><p><strong>Strand Vector Autocorrelation &amp; Pair Distances</strong> (<code class="docutils literal notranslate"><span class="pre">plot_bond_vector_autocorrelation.py</span></code>): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with <code class="docutils literal notranslate"><span class="pre">compute_distance_autocorrelation_from_to</span></code>, <code class="docutils literal notranslate"><span class="pre">compute_vector_from_to_atoms</span></code>, and <code class="docutils literal notranslate"><span class="pre">compute_distance_from_to_atoms</span></code>.</p></li>
+<li><p><strong>Multi-Tau Autocorrelation</strong> (<code class="docutils literal notranslate"><span class="pre">plot_multi_tau_correlator.py</span></code>): Accumulate the autocorrelation of a scalar signal on the fly with <a class="reference internal" href="../api/pylimer_tools_cpp.Correlator.html#pylimer_tools_cpp.Correlator" title="pylimer_tools_cpp.Correlator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Correlator</span></code></a>.</p></li>
 </ul>
-<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to analyze a polymer trajectory using pylimer-tools, including mean square displacement (MSD) and radius of gyration calculation."><img alt="" src="../_images/sphx_glr_plot_trajectory_analysis_thumb.png" />
+<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="Correlator computes the autocorrelation function \langle A(t) A(t + \tau) \rangle of a scalar signal while it is being produced, without storing the signal. Its lag times are spaced roughly logarithmically, which suits e.g. stress relaxation over many decades."><img alt="" src="../_images/sphx_glr_plot_multi_tau_correlator_thumb.png" />
+<p><a class="reference internal" href="trajectory_analysis/plot_multi_tau_correlator.html"><span class="doc">Multi-Tau Autocorrelation</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Multi-Tau Autocorrelation</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to analyze a polymer trajectory using pylimer-tools, including mean square displacement (MSD) and radius of gyration calculation."><img alt="" src="../_images/sphx_glr_plot_trajectory_analysis_thumb.png" />
 <p><a class="reference internal" href="trajectory_analysis/plot_trajectory_analysis.html"><span class="doc">Trajectory Analysis</span></a></p>
   <div class="sphx-glr-thumbnail-title">Trajectory Analysis</div>
 </div></div><div class="toctree-wrapper compound">

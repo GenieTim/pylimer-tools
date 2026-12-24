@@ -11,7 +11,6 @@ import sys
 import tempfile
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 if "__file__" in globals():
     _examples_dir = str(Path(__file__).resolve().parents[1])
@@ -46,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 # We analyze and plot the bond length distribution in the extracted final
 # frame:
 
-bond_lengths = [np.linalg.norm(vec) for vec in final_universe.compute_bond_vectors()]
+bond_lengths = final_universe.compute_bond_lengths()
 timestep = final_universe.get_timestep()
 
 plt.figure(figsize=(6, 4))

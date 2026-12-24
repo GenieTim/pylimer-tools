@@ -50,6 +50,7 @@
 - [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md): This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
 - [KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
 - [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
+- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md): What topological features most strongly govern a polymer network’s equilibrium
 - [File I/O: Readers &amp; Writers](auto_examples/readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
 - [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
 - [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md): Process histogram data from fix ave/hist commands.
@@ -77,6 +78,7 @@
 - [Topological Resistance Distance &amp; Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md): This example demonstrates how to use
 - [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
 - [Trajectory Analysis](auto_examples/trajectory_analysis/index.html.md): pylimer-tools provides streaming tools for analyzing molecular dynamics trajectories of polymer netw...
+- [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md): Correlator computes the autocorrelation function
 - [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
 - [Acknowledgements](acknowledgements.html.md): Please refer to the CITATION.cff file,
 - [src](modules.html.md): &#42; pylimer_tools package
@@ -153,6 +155,7 @@
 - [NormalModeSpectrum](api/pylimer_tools_cpp.NormalModeSpectrum.html.md): Bases: pybind11_object
 - [OutputConfiguration](api/pylimer_tools_cpp.OutputConfiguration.html.md): Bases: pybind11_object
 - [PairVirialContribution](api/pylimer_tools_cpp.PairVirialContribution.html.md): Bases: Enum
+- [PositionDistribution](api/pylimer_tools_cpp.PositionDistribution.html.md): Bases: Enum
 - [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: pybind11_object
 - [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
@@ -164,26 +167,23 @@
 - [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
 - [SlipSpringCollapseHandling](api/pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
-- [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: IntEnum
+- [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: Enum
 - [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
 - [StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
 - [Universe](api/pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
 - [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [STOP](api/pylimer_tools_cpp.STOP.html.md): Stop the linking process
-- [TRACK_BACKWARD](api/pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
-- [TRACK_FORWARD](api/pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:17.633 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:23.780 total execution time for 6 files from auto_examples/dpd_simulations:
 - [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:10.011 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:13.809 total execution time for 14 files from auto_examples/force_balance:
 - [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:02.787 total execution time for 9 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:28.657 total execution time for 3 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.382 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.181 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:03.799 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:42.275 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.831 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:04.177 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.396 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:02.213 total execution time for 1 file from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:04.629 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

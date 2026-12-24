@@ -8,6 +8,32 @@ Immutable normal mode spectrum and viscoelastic observable evaluator.
 
 Represents any discrete or quadrature-weighted spectrum $\{(\lambda_i, w_i)\}$.
 
+The observables are reduced Rouse sums over the modes with
+$\lambda_i > 0$. With $\lambda_i$ the eigenvalues of the
+connectivity matrix in units of the spring constant $K$, and
+$\zeta$ the friction coefficient per node, time and angular frequency
+are measured in units of $\tau_0 = \zeta / K$ and $1/\tau_0$:
+
+$$
+G(t) &= \sum_i w_i e^{-2 \lambda_i t} \\
+G'(\omega) &= \sum_i w_i \frac{x_i^2}{1 + x_i^2}, \quad
+G''(\omega) = \sum_i w_i \frac{x_i}{1 + x_i^2}, \quad
+x_i = \frac{\omega}{2 \lambda_i}
+$$
+
+Multiply by $k_B T / V$ ($V$: system volume) for a modulus in
+physical units. These sums only contain the relaxation of fluctuations, so
+$G'(\omega \to 0) \to 0$ even for a percolated network. The
+equilibrium modulus $G_{eq}$ (e.g. from
+[`MEHPSimulator`](pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)) has to be added:
+
+$$
+G'_{total}(\omega) = G_{eq} + \frac{k_B T}{V} G'(\omega \tau_0)
+$$
+
+Approximate (SLQ, Hybrid, KPM) spectra contain the non-zero modes only,
+and their weights sum to the number of these modes.
+
 Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvectors.
 
 * **Parameters:**
@@ -32,7 +58,7 @@ Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvector
 |----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`moduli`](#pylimer_tools_cpp.NormalModeSpectrum.moduli)(self, omega)             | Evaluate both storage and loss moduli $(G'(\omega), G''(\omega))$ in a single pass. |
 | [`storage_modulus`](#pylimer_tools_cpp.NormalModeSpectrum.storage_modulus)(self, omega)    | Evaluate the storage modulus $G'(\omega)$ (without prefactor).                      |
-| [`stress_autocorrelation`](#pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation)(self, t) | Evaluate stress autocorrelation $G(t)$.                                             |
+| [`stress_autocorrelation`](#pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation)(self, t) | Evaluate stress autocorrelation $G(t)$ (reduced units, see class).                  |
 
 ### Attributes Documentation
 
@@ -92,7 +118,7 @@ Evaluate the storage modulus $G'(\omega)$ (without prefactor).
 
 #### stress_autocorrelation(self: [pylimer_tools_cpp.NormalModeSpectrum](#pylimer_tools_cpp.NormalModeSpectrum), t: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Evaluate stress autocorrelation $G(t)$.
+Evaluate stress autocorrelation $G(t)$ (reduced units, see class).
 
 * **Parameters:**
   **t** – Time points at which to evaluate

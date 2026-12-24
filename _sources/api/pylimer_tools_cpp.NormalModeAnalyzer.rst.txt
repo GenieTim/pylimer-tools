@@ -11,7 +11,7 @@ NormalModeAnalyzer
    .. autosummary::
 
       ~NormalModeAnalyzer.matrix
-      ~NormalModeAnalyzer.num_soluble_clusters
+      ~NormalModeAnalyzer.num_connected_components
       ~NormalModeAnalyzer.size
 
    .. rubric:: Methods Summary
@@ -28,7 +28,7 @@ NormalModeAnalyzer
    .. rubric:: Attributes Documentation
 
    .. autoattribute:: matrix
-   .. autoattribute:: num_soluble_clusters
+   .. autoattribute:: num_connected_components
    .. autoattribute:: size
 
    .. rubric:: Methods Documentation

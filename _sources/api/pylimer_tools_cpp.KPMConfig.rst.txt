@@ -15,6 +15,7 @@ KPMConfig
       ~KPMConfig.num_moments
       ~KPMConfig.num_quadrature_points
       ~KPMConfig.num_random_vectors
+      ~KPMConfig.seed
 
    .. rubric:: Attributes Documentation
 
@@ -23,3 +24,4 @@ KPMConfig
    .. autoattribute:: num_moments
    .. autoattribute:: num_quadrature_points
    .. autoattribute:: num_random_vectors
+   .. autoattribute:: seed

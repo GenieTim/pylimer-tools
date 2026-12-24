@@ -270,6 +270,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -305,6 +306,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -392,6 +394,7 @@
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -409,9 +412,6 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -466,6 +466,29 @@
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">pybind11_object</span></code></p>
 <p>Immutable normal mode spectrum and viscoelastic observable evaluator.</p>
 <p>Represents any discrete or quadrature-weighted spectrum <span class="math notranslate nohighlight">\(\{(\lambda_i, w_i)\}\)</span>.</p>
+<p>The observables are reduced Rouse sums over the modes with
+<span class="math notranslate nohighlight">\(\lambda_i &gt; 0\)</span>. With <span class="math notranslate nohighlight">\(\lambda_i\)</span> the eigenvalues of the
+connectivity matrix in units of the spring constant <span class="math notranslate nohighlight">\(K\)</span>, and
+<span class="math notranslate nohighlight">\(\zeta\)</span> the friction coefficient per node, time and angular frequency
+are measured in units of <span class="math notranslate nohighlight">\(\tau_0 = \zeta / K\)</span> and <span class="math notranslate nohighlight">\(1/\tau_0\)</span>:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}G(t) &amp;= \sum_i w_i e^{-2 \lambda_i t} \\
+G'(\omega) &amp;= \sum_i w_i \frac{x_i^2}{1 + x_i^2}, \quad
+G''(\omega) = \sum_i w_i \frac{x_i}{1 + x_i^2}, \quad
+x_i = \frac{\omega}{2 \lambda_i}\end{split}\]</div>
+</div>
+<p>Multiply by <span class="math notranslate nohighlight">\(k_B T / V\)</span> (<span class="math notranslate nohighlight">\(V\)</span>: system volume) for a modulus in
+physical units. These sums only contain the relaxation of fluctuations, so
+<span class="math notranslate nohighlight">\(G'(\omega \to 0) \to 0\)</span> even for a percolated network. The
+equilibrium modulus <span class="math notranslate nohighlight">\(G_{eq}\)</span> (e.g. from
+<a class="reference internal" href="pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>) has to be added:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G'_{total}(\omega) = G_{eq} + \frac{k_B T}{V} G'(\omega \tau_0)\]</div>
+</div>
+<p>Approximate (SLQ, Hybrid, KPM) spectra contain the non-zero modes only,
+and their weights sum to the number of these modes.</p>
 <p>Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvectors.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -516,7 +539,7 @@
 <td><p>Evaluate the storage modulus <span class="math notranslate nohighlight">\(G'(\omega)\)</span> (without prefactor).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation" title="pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stress_autocorrelation</span></code></a>(self, t)</p></td>
-<td><p>Evaluate stress autocorrelation <span class="math notranslate nohighlight">\(G(t)\)</span>.</p></td>
+<td><p>Evaluate stress autocorrelation <span class="math notranslate nohighlight">\(G(t)\)</span> (reduced units, see class).</p></td>
 </tr>
 </tbody>
 </table>
@@ -605,7 +628,7 @@ in a single pass.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation">
 <span class="sig-name descname"><span class="pre">stress_autocorrelation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.NormalModeSpectrum" title="pylimer_tools_cpp.NormalModeSpectrum"><span class="pre">pylimer_tools_cpp.NormalModeSpectrum</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation" title="Link to this definition">¶</a></dt>
-<dd><p>Evaluate stress autocorrelation <span class="math notranslate nohighlight">\(G(t)\)</span>.</p>
+<dd><p>Evaluate stress autocorrelation <span class="math notranslate nohighlight">\(G(t)\)</span> (reduced units, see class).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation.params.t"></span><strong>t</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeSpectrum.stress_autocorrelation.params.t">¶</a> – Time points at which to evaluate</p>

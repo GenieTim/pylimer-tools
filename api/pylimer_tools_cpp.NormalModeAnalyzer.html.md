@@ -1,6 +1,6 @@
 # NormalModeAnalyzer
 
-### *class* pylimer_tools_cpp.NormalModeAnalyzer(self: [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer), spring_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], spring_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], nr_of_nodes: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0, weights: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None)
+### *class* pylimer_tools_cpp.NormalModeAnalyzer(self: [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer), spring_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], spring_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], weights: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)] = [], num_nodes: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0)
 
 Bases: `pybind11_object`
 
@@ -13,15 +13,15 @@ Initialize the NormalModeAnalyzer from bond/spring edge lists.
 * **Parameters:**
   * **spring_from** – Starting node indices for springs/bonds
   * **spring_to** – Ending node indices for springs/bonds
-  * **nr_of_nodes** – Optional total number of nodes (to include isolated vertices)
-  * **weights** – Optional per-spring weights (defaults to unit weight 1.0)
+  * **weights** – Per-spring weights (empty defaults to unit weight 1.0)
+  * **num_nodes** – Total number of nodes, to include isolated vertices (deduced if 0)
 
 ### Attributes Summary
 
-| [`matrix`](#pylimer_tools_cpp.NormalModeAnalyzer.matrix)               | Assembled sparse connectivity matrix.                           |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------|
-| [`num_soluble_clusters`](#pylimer_tools_cpp.NormalModeAnalyzer.num_soluble_clusters) | Number of connected components (soluble clusters / zero modes). |
-| [`size`](#pylimer_tools_cpp.NormalModeAnalyzer.size)                 | Dimension of the connectivity matrix.                           |
+| [`matrix`](#pylimer_tools_cpp.NormalModeAnalyzer.matrix)                   | Assembled sparse connectivity matrix.   |
+|---------------------------------------------------------------------------|-----------------------------------------|
+| [`num_connected_components`](#pylimer_tools_cpp.NormalModeAnalyzer.num_connected_components) | Number of connected components.         |
+| [`size`](#pylimer_tools_cpp.NormalModeAnalyzer.size)                     | Dimension of the connectivity matrix.   |
 
 ### Methods Summary
 
@@ -29,7 +29,7 @@ Initialize the NormalModeAnalyzer from bond/spring edge lists.
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
 | [`density_of_states`](#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states)(self, lambda_grid[, config]) | Compute continuous density of states (DOS) on lambda_grid using KPM.                 |
 | [`from_matrix`](#pylimer_tools_cpp.NormalModeAnalyzer.from_matrix)(matrix)                            | Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix. |
-| [`from_universe`](#pylimer_tools_cpp.NormalModeAnalyzer.from_universe)(universe)                        | Construct a NormalModeAnalyzer from a Universe's atom-bond graph.                    |
+| [`from_universe`](#pylimer_tools_cpp.NormalModeAnalyzer.from_universe)(universe[, entanglements])       | Construct a NormalModeAnalyzer from a Universe's atom-bond graph.                    |
 | [`solve_approx`](#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx)(self[, config])                   | Compute an approximate / stochastic normal mode spectrum.                            |
 | [`solve_exact`](#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact)(self[, solver, ...])               | Compute exact eigenvalues (and optionally eigenvectors).                             |
 
@@ -39,9 +39,9 @@ Initialize the NormalModeAnalyzer from bond/spring edge lists.
 
 Assembled sparse connectivity matrix.
 
-#### num_soluble_clusters
+#### num_connected_components
 
-Number of connected components (soluble clusters / zero modes).
+Number of connected components. Each component whose rows sum to zero contributes one zero mode; pinned components have none.
 
 #### size
 
@@ -81,16 +81,19 @@ Compute continuous density of states (DOS) on lambda_grid using KPM.
 Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix.
 
 * **Parameters:**
-  **matrix** – Square sparse connectivity matrix
+  **matrix** – Symmetric, finite sparse connectivity matrix. Rows need not sum to zero (e.g. for pinned nodes).
 * **Returns:**
   NormalModeAnalyzer instance
 
-#### *static* from_universe(universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe)) → [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer)
+#### *static* from_universe(universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe), entanglements: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]] = []) → [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer)
 
 Construct a NormalModeAnalyzer from a Universe’s atom-bond graph.
 
 * **Parameters:**
-  **universe** – Universe instance
+  * **universe** – Universe instance, whose bonds are springs of unit weight
+  * **entanglements** – Additional unit springs between pairs of atoms,
+    given by atom IDs (not vertex indices), e.g.
+    `AtomPairEntanglements.pairs_of_atoms`. The universe is not modified.
 * **Returns:**
   NormalModeAnalyzer instance
 
@@ -108,7 +111,10 @@ Compute an approximate / stochastic normal mode spectrum.
 Compute exact eigenvalues (and optionally eigenvectors).
 
 * **Parameters:**
-  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO). Controls sparse low-mode solver dispatch when `num_modes < size`.
+  * **solver** – Solver algorithm (NormalModeSolver enum; default: NormalModeSolver.AUTO).
+    For `num_modes < size` only `AUTO` and `AMG_LOBPCG` are possible; a full
+    spectrum from `AMG_LOBPCG` is limited to 256 nodes per solved matrix; `CUDA`
+    requires a build with CUDA. Impossible requests raise a `ValueError`.
   * **compute_eigenvectors** – Whether to also compute eigenvectors (default: False)
   * **decompose_components** – Whether to decompose into connected components (default: True). Ignored when `num_modes < size`.
   * **num_modes** – Optional number of smallest modes to compute via sparse eigensolver (Spectra or AMG-LOBPCG)

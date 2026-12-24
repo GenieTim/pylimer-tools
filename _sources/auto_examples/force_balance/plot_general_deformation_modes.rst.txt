@@ -115,7 +115,7 @@ round-tripping on a LAMMPS triclinic box.
     gen.set_bead_distance(l_kuhn)
     gen.set_mean_squared_bead_distance(r02, update_mean=False)
     gen.config_nr_of_mc_steps(0)
-    gen.add_crosslinkers(n_demo_strands // 2, 4, 2, True)
+    gen.add_crosslinkers(n_demo_strands // 2, 4, 2)
     gen.add_strands(n_demo_strands, [25] * n_demo_strands, 1)
     gen.link_strands_to_conversion(0.96)
     demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
@@ -445,7 +445,7 @@ Multi-Mode Collapse, Simple Shear, Slip-Links, and 6-DOF Triclinic Stress
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.627 seconds)
+   **Total running time of the script:** (0 minutes 0.856 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_general_deformation_modes.py:

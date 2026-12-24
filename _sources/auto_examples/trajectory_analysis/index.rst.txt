@@ -12,6 +12,7 @@ Examples in This Section
 
 - **Trajectory Analysis** (``plot_trajectory_analysis.py``): Compute mean-square displacement (MSD) with ``compute_msd_for_atoms`` and track radius of gyration :math:`R_g(t)` via lazy frame iteration (including a corrected ``tidynamics`` reference snippet).
 - **Strand Vector Autocorrelation & Pair Distances** (``plot_bond_vector_autocorrelation.py``): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with ``compute_distance_autocorrelation_from_to``, ``compute_vector_from_to_atoms``, and ``compute_distance_from_to_atoms``.
+- **Multi-Tau Autocorrelation** (``plot_multi_tau_correlator.py``): Accumulate the autocorrelation of a scalar signal on the fly with :class:`~pylimer_tools_cpp.Correlator`.
 
 
 .. raw:: html
@@ -24,6 +25,23 @@ Examples in This Section
     <div class="sphx-glr-thumbnails">
 
 .. thumbnail-parent-div-open
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="Correlator computes the autocorrelation function \langle A(t) A(t + \tau) \rangle of a scalar signal while it is being produced, without storing the signal. Its lag times are spaced roughly logarithmically, which suits e.g. stress relaxation over many decades.">
+
+.. only:: html
+
+  .. image:: /auto_examples/trajectory_analysis/images/thumb/sphx_glr_plot_multi_tau_correlator_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/trajectory_analysis/plot_multi_tau_correlator`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Multi-Tau Autocorrelation</div>
+    </div>
+
 
 .. raw:: html
 
@@ -52,5 +70,6 @@ Examples in This Section
 .. toctree::
    :hidden:
 
+   /auto_examples/trajectory_analysis/plot_multi_tau_correlator
    /auto_examples/trajectory_analysis/plot_trajectory_analysis
 

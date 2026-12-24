@@ -33,19 +33,22 @@ Overloaded function.
 | [`add_bonds_with_types`](#pylimer_tools_cpp.Universe.add_bonds_with_types)(self, bonds_from, ...)       | Add bonds to the underlying atoms, edges to the underlying graph.                                                                                                                                                |
 | [`add_dihedral_angles`](#pylimer_tools_cpp.Universe.add_dihedral_angles)(self, angles_from, ...)       | Add dihedral angles to the Universe.                                                                                                                                                                             |
 | [`clear_caches`](#pylimer_tools_cpp.Universe.clear_caches)(self)                                | Clear internal caches of decomposed molecules and chains with crosslinkers to reclaim memory.                                                                                                                    |
-| [`compute_angles`](#pylimer_tools_cpp.Universe.compute_angles)(self)                              | Compute the angle of each angle in the molecule, respecting periodic boundaries.                                                                                                                                 |
+| [`compute_angles`](#pylimer_tools_cpp.Universe.compute_angles)(self)                              | Compute the value of each angle returned by [`get_angles()`](#pylimer_tools_cpp.Universe.get_angles), respecting periodic boundaries.                                                                       |
+| [`compute_bond_displacements`](#pylimer_tools_cpp.Universe.compute_bond_displacements)(self, ...)             | Compute the minimum-image vectors from one set of atoms to another.                                                                                                                                              |
 | [`compute_bond_length_stats`](#pylimer_tools_cpp.Universe.compute_bond_length_stats)(self)                   | Compute summary bond length statistics (count, mean, mean squared, min, max) from the Universe's actual bond coordinates.                                                                                        |
-| [`compute_bond_lengths`](#pylimer_tools_cpp.Universe.compute_bond_lengths)(self)                        | Compute the length of each bond in the molecule, respecting periodic boundaries.                                                                                                                                 |
-| [`compute_bond_vectors`](#pylimer_tools_cpp.Universe.compute_bond_vectors)(self)                        | Compute the vectors of each bond in the molecule, respecting periodic boundaries.                                                                                                                                |
-| [`compute_dxs`](#pylimer_tools_cpp.Universe.compute_dxs)(self, atom_ids_to, atom_ids_from)     | Compute the dx distance for certain bonds (length in x direction).                                                                                                                                               |
-| [`compute_dys`](#pylimer_tools_cpp.Universe.compute_dys)(self, atom_ids_to, atom_ids_from)     | Compute the dy distance for certain bonds (length in y direction).                                                                                                                                               |
-| [`compute_dzs`](#pylimer_tools_cpp.Universe.compute_dzs)(self, atom_ids_to, atom_ids_from)     | Compute the dz distance for certain bonds (length in z direction).                                                                                                                                               |
-| [`compute_end_to_end_distances`](#pylimer_tools_cpp.Universe.compute_end_to_end_distances)(self, ...[, ...])    | Compute the end-to-end distance of each strand in the network.                                                                                                                                                   |
-| [`compute_end_to_end_stats`](#pylimer_tools_cpp.Universe.compute_end_to_end_stats)(self[, ...])             | Compute summary end-to-end distance statistics (count, excluded zero-length count, mean, mean squared) for strands matching `category` from the Universe's actual coordinates.                                   |
+| [`compute_bond_lengths`](#pylimer_tools_cpp.Universe.compute_bond_lengths)(self)                        | Compute the length of each bond in the universe, respecting periodic boundaries.                                                                                                                                 |
+| [`compute_bond_vectors`](#pylimer_tools_cpp.Universe.compute_bond_vectors)(self)                        | Compute the vector of each bond (from its first to its second atom), using the minimum image convention of the periodic box.                                                                                     |
+| [`compute_dihedral_angles`](#pylimer_tools_cpp.Universe.compute_dihedral_angles)(self)                     | Compute the value of each dihedral angle returned by [`get_dihedral_angles()`](#pylimer_tools_cpp.Universe.get_dihedral_angles), respecting periodic boundaries.                                                     |
+| [`compute_dxs`](#pylimer_tools_cpp.Universe.compute_dxs)(self, atom_ids_from, atom_ids_to)     | Compute the minimum-image x-component of `position(to) - position(from)`.                                                                                                                                        |
+| [`compute_dys`](#pylimer_tools_cpp.Universe.compute_dys)(self, atom_ids_from, atom_ids_to)     | Compute the minimum-image y-component of `position(to) - position(from)`.                                                                                                                                        |
+| [`compute_dzs`](#pylimer_tools_cpp.Universe.compute_dzs)(self, atom_ids_from, atom_ids_to)     | Compute the minimum-image z-component of `position(to) - position(from)`.                                                                                                                                        |
+| [`compute_end_to_end_distances`](#pylimer_tools_cpp.Universe.compute_end_to_end_distances)(self[, ...])         | Compute the end-to-end distance of each strand in the network.                                                                                                                                                   |
+| [`compute_end_to_end_stats`](#pylimer_tools_cpp.Universe.compute_end_to_end_stats)(self[, ...])             | Compute summary end-to-end distance statistics (count, count of zero-length strands, mean, mean squared) for strands matching `category` from the Universe's actual coordinates.                                 |
+| [`compute_end_to_end_vectors`](#pylimer_tools_cpp.Universe.compute_end_to_end_vectors)(self[, ...])           | Compute the end-to-end vector of each strand matching `category`.                                                                                                                                                |
 | [`compute_end_to_end_vectors_by_key`](#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key)(self[, ...])    | Compute the minimum-image vector between the two crosslinkers of each strand or free chain with exactly two crosslinkers (primary loops and dangling chains are skipped).                                        |
-| [`compute_mean_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance)(self, ...)       | Compute the mean of the end-to-end distances of each strand in the network.                                                                                                                                      |
-| [`compute_mean_squared_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_squared_end_to_end_distance)(...)     | Compute the mean square of the end-to-end distances of each strand (incl.                                                                                                                                        |
-| [`compute_mean_strand_length`](#pylimer_tools_cpp.Universe.compute_mean_strand_length)(self, ...)             | Compute the mean number of beads per strand.                                                                                                                                                                     |
+| [`compute_mean_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance)(self[, ...])     | Compute the mean of the end-to-end distances of all strands in the network.                                                                                                                                      |
+| [`compute_mean_squared_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_squared_end_to_end_distance)(self)    | Compute the mean square of the end-to-end distances of the strands (incl.                                                                                                                                        |
+| [`compute_mean_strand_length`](#pylimer_tools_cpp.Universe.compute_mean_strand_length)(self, ...)             | Compute the mean number of beads per strand, i.e. the mean number of atoms of the molecules obtained when omitting the crosslinkers.                                                                             |
 | [`compute_number_average_molecular_weight`](#pylimer_tools_cpp.Universe.compute_number_average_molecular_weight)(...)      | Compute the number average molecular weight.                                                                                                                                                                     |
 | [`compute_polydispersity_index`](#pylimer_tools_cpp.Universe.compute_polydispersity_index)(self, ...)           | Compute the polydispersity index: the weight average molecular weight over the number average molecular weight.                                                                                                  |
 | [`compute_temperature`](#pylimer_tools_cpp.Universe.compute_temperature)(self[, dimensions, k_b])      | Use the velocities per atom to compute the temperature from the kinetic energy of the system.                                                                                                                    |
@@ -77,8 +80,10 @@ Overloaded function.
 | [`get_bonds`](#pylimer_tools_cpp.Universe.get_bonds)(self)                                   | Get all bonds.                                                                                                                                                                                                   |
 | [`get_box`](#pylimer_tools_cpp.Universe.get_box)(self)                                     | Get the underlying bounding box object.                                                                                                                                                                          |
 | [`get_chains_with_crosslinker`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker)(self, ...)            | Decompose the Universe into strands (molecules, which could be either chains, or even lonely atoms), without omitting the crosslinkers (as in [`get_molecules()`](#pylimer_tools_cpp.Universe.get_molecules)). |
+| [`get_cluster_masses`](#pylimer_tools_cpp.Universe.get_cluster_masses)(self)                          | Get the total mass of each connected component (cluster) of the universe, in the order of [`get_cluster_sizes()`](#pylimer_tools_cpp.Universe.get_cluster_sizes).                                                  |
 | [`get_cluster_sizes`](#pylimer_tools_cpp.Universe.get_cluster_sizes)(self)                           | Get the number of atoms in each connected component (cluster) of the universe.                                                                                                                                   |
 | [`get_clusters`](#pylimer_tools_cpp.Universe.get_clusters)(self)                                | Get the components of the universe that are not connected to each other.                                                                                                                                         |
+| [`get_dihedral_angles`](#pylimer_tools_cpp.Universe.get_dihedral_angles)(self)                         | Get all dihedral angles added to this network.                                                                                                                                                                   |
 | [`get_edge_ids_from`](#pylimer_tools_cpp.Universe.get_edge_ids_from)(self, vertex_id)                | Get the edge IDs incident to a specific vertex.                                                                                                                                                                  |
 | [`get_edge_ids_from_to`](#pylimer_tools_cpp.Universe.get_edge_ids_from_to)(self, vertex_id_from, ...)   | Get the edge IDs of all edges between two specific vertices.                                                                                                                                                     |
 | [`get_edges`](#pylimer_tools_cpp.Universe.get_edges)(self)                                   | Get all edges.                                                                                                                                                                                                   |
@@ -201,12 +206,23 @@ just a method to preserve read & write capabilities.
 
 Clear internal caches of decomposed molecules and chains with crosslinkers to reclaim memory.
 
-#### compute_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute the angle of each angle in the molecule, respecting periodic boundaries.
+Compute the value of each angle returned by [`get_angles()`](#pylimer_tools_cpp.Universe.get_angles), respecting periodic boundaries.
 
 * **Returns:**
-  A list of angle values in radians
+  Array of angles in radians, in [0, pi]
+
+#### compute_bond_displacements(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 3]']
+
+Compute the minimum-image vectors from one set of atoms to another.
+
+* **Parameters:**
+  * **atom_ids_from** – IDs of the start atoms
+  * **atom_ids_to** – IDs of the end atoms
+* **Returns:**
+  Array of shape (len(atom_ids_from), 3) with
+  `position(to) - position(from)`
 
 #### compute_bond_length_stats(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [pylimer_tools_cpp.BondLengthStats](pylimer_tools_cpp.BondLengthStats.md#pylimer_tools_cpp.BondLengthStats)
 
@@ -216,77 +232,113 @@ from the Universe’s actual bond coordinates.
 * **Returns:**
   BondLengthStats object.
 
-#### compute_bond_lengths(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_bond_lengths(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute the length of each bond in the molecule, respecting periodic boundaries.
-
-* **Returns:**
-  A list of bond lengths
-
-#### compute_bond_vectors(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']]
-
-Compute the vectors of each bond in the molecule, respecting periodic boundaries.
+Compute the length of each bond in the universe, respecting periodic boundaries.
 
 * **Returns:**
-  A list of bond vectors
+  Array of bond lengths, in the order of [`get_edges()`](#pylimer_tools_cpp.Universe.get_edges)
 
-#### compute_dxs(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_bond_vectors(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 3]']
 
-Compute the dx distance for certain bonds (length in x direction).
+Compute the vector of each bond (from its first to its second atom),
+using the minimum image convention of the periodic box.
+
+* **Returns:**
+  Array of shape (number of bonds, 3), in the order of [`get_edges()`](#pylimer_tools_cpp.Universe.get_edges)
+
+#### compute_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Compute the value of each dihedral angle returned by
+[`get_dihedral_angles()`](#pylimer_tools_cpp.Universe.get_dihedral_angles), respecting periodic boundaries.
+
+Sign convention (IUPAC, as used by LAMMPS): 0 is cis, pi is trans, and
+the angle is positive if, looking along via1 -> via2, the bond to
+from has to be rotated clockwise to eclipse the bond to to.
+The value is NaN where the angle is undefined (three of the atoms are
+collinear or coincide).
+
+* **Returns:**
+  Array of angles in radians, in (-pi, pi]
+
+#### compute_dxs(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Compute the minimum-image x-component of `position(to) - position(from)`.
 
 * **Parameters:**
-  * **atom_ids_to** – Vector of destination atom IDs
-  * **atom_ids_from** – Vector of source atom IDs
+  * **atom_ids_from** – IDs of the start atoms
+  * **atom_ids_to** – IDs of the end atoms
 * **Returns:**
-  Vector of x-direction distances
+  Array of signed x-components
 
-#### compute_dys(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_dys(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute the dy distance for certain bonds (length in y direction).
+Compute the minimum-image y-component of `position(to) - position(from)`.
 
 * **Parameters:**
-  * **atom_ids_to** – Vector of destination atom IDs
-  * **atom_ids_from** – Vector of source atom IDs
+  * **atom_ids_from** – IDs of the start atoms
+  * **atom_ids_to** – IDs of the end atoms
 * **Returns:**
-  Vector of y-direction distances
+  Array of signed y-components
 
-#### compute_dzs(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_dzs(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_ids_from: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], atom_ids_to: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)]) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
-Compute the dz distance for certain bonds (length in z direction).
+Compute the minimum-image z-component of `position(to) - position(from)`.
 
 * **Parameters:**
-  * **atom_ids_to** – Vector of destination atom IDs
-  * **atom_ids_from** – Vector of source atom IDs
+  * **atom_ids_from** – IDs of the start atoms
+  * **atom_ids_to** – IDs of the end atoms
 * **Returns:**
-  Vector of z-direction distances
+  Array of signed z-components
 
-#### compute_end_to_end_distances(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### compute_end_to_end_distances(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Compute the end-to-end distance of each strand in the network.
 
-#### NOTE
-Internally, this uses either [`compute_end_to_end_distance()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance)
-or [`compute_end_to_end_distance_with_derived_image_flags()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags),
-depending on derive_image_flags.
-Invalid strands (where said function returns 0.0 or -1.0) are ignored.
+Every strand of the decomposition counts, including those of zero
+length (primary loops which do not wind around the periodic box, and
+single-bead chains). Strands are obtained as in
+[`get_chains_with_crosslinker()`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker).
 
 * **Parameters:**
-  * **crosslinker_type** – The type of crosslinker atoms
-  * **derive_image_flags** – Whether to derive image flags from connectivity
+  * **crosslinker_type** – The type of crosslinker atoms (default: 2)
+  * **derive_image_flags** – If True (default), ignore the atoms’ image flags
+    and derive them along each strand, which requires all bonds to be
+    shorter than half the box. If False, use the stored image flags.
 * **Returns:**
-  List of end-to-end distances
+  Array of end-to-end distances, one per strand
 
 #### compute_end_to_end_stats(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, category: [pylimer_tools_cpp.StrandCategory](pylimer_tools_cpp.StrandCategory.md#pylimer_tools_cpp.StrandCategory) = StrandCategory.NETWORK_STRAND, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [pylimer_tools_cpp.EndToEndStats](pylimer_tools_cpp.EndToEndStats.md#pylimer_tools_cpp.EndToEndStats)
 
-Compute summary end-to-end distance statistics (count, excluded zero-length count,
+Compute summary end-to-end distance statistics (count, count of zero-length strands,
 mean, mean squared) for strands matching `category` from the Universe’s actual coordinates.
+Zero-length strands are included in the count and in the means.
 
 * **Parameters:**
   * **crosslinker_type** – The type of crosslinker atoms (default: 2)
   * **category** – StrandCategory filter (default: NETWORK_STRAND)
-  * **derive_image_flags** – Whether to derive image flags from connectivity (default: True)
+  * **derive_image_flags** – If True (default), derive image flags along each strand
+    (requires bonds shorter than half the box) instead of using the stored ones
 * **Returns:**
   EndToEndStats object.
+
+#### compute_end_to_end_vectors(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, category: [pylimer_tools_cpp.StrandCategory](pylimer_tools_cpp.StrandCategory.md#pylimer_tools_cpp.StrandCategory) = StrandCategory.ALL, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 3]']
+
+Compute the end-to-end vector of each strand matching `category`.
+
+Every strand of the category counts, including those of zero length
+(primary loops which do not wind around the periodic box, and
+single-bead chains). Strands are obtained as in
+[`get_chains_with_crosslinker()`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker).
+
+* **Parameters:**
+  * **crosslinker_type** – The type of crosslinker atoms (default: 2)
+  * **category** – StrandCategory filter (default: ALL)
+  * **derive_image_flags** – If True (default), ignore the atoms’ image flags
+    and derive them along each strand, which requires all bonds to be
+    shorter than half the box. If False, use the stored image flags.
+* **Returns:**
+  Array of shape (number of matching strands, 3)
 
 #### compute_end_to_end_vectors_by_key(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
@@ -300,42 +352,45 @@ The vectors point from the crosslinker with the lower atom ID to the other.
 * **Returns:**
   Dictionary of molecule key (see [`get_key()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.get_key)) to the vector
 
-#### compute_mean_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [float](https://docs.python.org/3/builtins/functions.html#float)
+#### compute_mean_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Compute the mean of the end-to-end distances of each strand in the network.
+Compute the mean of the end-to-end distances of all strands in the network.
 
-#### NOTE
-Internally, this uses either [`compute_end_to_end_distance()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance)
-or [`compute_end_to_end_distance_with_derived_image_flags()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags),
-depending on derive_image_flags.
-Invalid strands (where said function returns 0.0 or -1.0) are ignored.
-
-* **Parameters:**
-  * **crosslinker_type** – The type of crosslinker atoms
-  * **derive_image_flags** – Whether to derive image flags from connectivity
-* **Returns:**
-  Mean end-to-end distance
-
-#### compute_mean_squared_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), only_those_with_two_crosslinkers: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [float](https://docs.python.org/3/builtins/functions.html#float)
-
-Compute the mean square of the end-to-end distances of each strand (incl. crosslinks) in the network.
-
-#### NOTE
-Internally, this uses either [`compute_end_to_end_distance()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance)
-or [`compute_end_to_end_distance_with_derived_image_flags()`](pylimer_tools_cpp.Molecule.md#pylimer_tools_cpp.Molecule.compute_end_to_end_distance_with_derived_image_flags),
-depending on derive_image_flags.
-Invalid strands (where said function returns 0.0 or -1.0) are ignored.
+Every strand of the decomposition counts, including those of zero
+length (primary loops which do not wind around the periodic box, and
+single-bead chains). Strands are obtained as in
+[`get_chains_with_crosslinker()`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker).
 
 * **Parameters:**
-  * **crosslinker_type** – The type of crosslinker atoms
-  * **only_those_with_two_crosslinkers** – Whether to only consider strands with two crosslinkers
-  * **derive_image_flags** – Whether to derive image flags from connectivity
+  * **crosslinker_type** – The type of crosslinker atoms (default: 2)
+  * **derive_image_flags** – If True (default), ignore the atoms’ image flags
+    and derive them along each strand, which requires all bonds to be
+    shorter than half the box. If False, use the stored image flags.
 * **Returns:**
-  Mean squared end-to-end distance
+  Mean end-to-end distance (0.0 if there are no strands)
+
+#### compute_mean_squared_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, only_those_with_two_crosslinkers: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute the mean square of the end-to-end distances of the strands (incl. crosslinks) in the network.
+
+Every strand of the decomposition counts, including those of zero
+length (primary loops which do not wind around the periodic box, and
+single-bead chains). Strands are obtained as in
+[`get_chains_with_crosslinker()`](#pylimer_tools_cpp.Universe.get_chains_with_crosslinker).
+
+* **Parameters:**
+  * **crosslinker_type** – The type of crosslinker atoms (default: 2)
+  * **only_those_with_two_crosslinkers** – Whether to only consider strands connecting two distinct crosslinkers
+  * **derive_image_flags** – If True (default), ignore the atoms’ image flags
+    and derive them along each strand, which requires all bonds to be
+    shorter than half the box. If False, use the stored image flags.
+* **Returns:**
+  Mean squared end-to-end distance (0.0 if there are no strands)
 
 #### compute_mean_strand_length(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Compute the mean number of beads per strand.
+Compute the mean number of beads per strand, i.e. the mean number of
+atoms of the molecules obtained when omitting the crosslinkers.
 
 * **Parameters:**
   **crosslinker_type** – The type of crosslinker atoms
@@ -393,9 +448,12 @@ Crosslinkers are ignored completely.
 
 Compute the weight fractions of each atom type in the network.
 
-If no masses are stored, assumes a mass of 1 for each atom.
+If no masses are stored at all, assumes a mass of 1 for each atom.
 
-If the total mass is 0., returns the total mass per atom type.
+If the total mass is 0, the fraction of every type is 0.
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If masses are set, but not for all atom types present.
 
 #### contract_vertices_along_bond_type(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), bond_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)
 
@@ -429,7 +487,7 @@ It loops through all atoms and counts neighbors within specified distance ranges
 Find all loops (below a specific length) and count the number of atoms involved in them.
 Returns the count, how many loops per length are found.
 
-#### detect_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### detect_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 Detect angles in the network based on the current bonds.
 Return the result in the same format as [`get_angles()`](#pylimer_tools_cpp.Universe.get_angles),
@@ -439,11 +497,12 @@ Note that the angle types are determined by
 which serves angle types that should be mapped by you back to smaller numbers,
 before serving them again to [`add_angles()`](#pylimer_tools_cpp.Universe.add_angles),
 if you want to have them written e.g. for LAMMPS.
+The type is -1 for angles involving an atom type outside [0, 1000].
 
 * **Returns:**
   Dictionary with detected angle information
 
-#### detect_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### detect_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 Detect dihedral angles in the network based on the current bonds.
 Returns all dihedral angles that are detected in the network, rather than the ones already set,
@@ -454,6 +513,7 @@ Note that the angle types are determined by
 which serves angle types that should be mapped by you back to smaller numbers,
 before serving them to [`add_dihedral_angles()`](#pylimer_tools_cpp.Universe.add_dihedral_angles),
 if you want to have them written e.g. for LAMMPS.
+The type is -1 for dihedrals involving an atom type outside [0, 1000].
 
 * **Returns:**
   Dictionary with detected dihedral angle information
@@ -461,6 +521,7 @@ if you want to have them written e.g. for LAMMPS.
 #### determine_effective_functionality_per_type(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [float](https://docs.python.org/3/builtins/functions.html#float)]
 
 Find the average functionality of each atom type in the network.
+Bonds of an atom with itself are not counted.
 
 * **Returns:**
   Dictionary mapping atom types to average functionality
@@ -468,6 +529,7 @@ Find the average functionality of each atom type in the network.
 #### determine_functionality_per_type(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]
 
 Find the maximum functionality of each atom type in the network.
+Bonds of an atom with itself are not counted.
 
 * **Returns:**
   Dictionary mapping atom types to maximum functionality
@@ -523,11 +585,12 @@ Use a negative value to find all loops and paths.
 * **Returns:**
   List of loops found
 
-#### get_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### get_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 Get all angles added to this network.
 
-Returns a dict with three properties: ‘angle_from’, ‘angle_via’ and ‘angle_to’.
+Returns a dict of integer arrays: ‘angle_from’, ‘angle_via’, ‘angle_to’
+and ‘angle_type’.
 
 #### NOTE
 The integer values returned refer to the atom IDs, not the vertex IDs.
@@ -605,9 +668,9 @@ Get the atoms connected to a specified vertex ID.
 * **Returns:**
   List of connected atoms
 
-#### get_bonds(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### get_bonds(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-Get all bonds. Returns a dict with three properties: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
+Get all bonds. Returns a dict of integer arrays: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
 The order is not necessarily related to any structural characteristic.
 
 * **Returns:**
@@ -635,6 +698,14 @@ Crosslinkers without bonds to non-crosslinkers are not returned
 * **Returns:**
   List of chains including crosslinkers
 
+#### get_cluster_masses(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+
+Get the total mass of each connected component (cluster) of the universe,
+in the order of [`get_cluster_sizes()`](#pylimer_tools_cpp.Universe.get_cluster_sizes).
+
+* **Returns:**
+  Array of masses
+
 #### get_cluster_sizes(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
 
 Get the number of atoms in each connected component (cluster) of the universe.
@@ -650,6 +721,17 @@ Unconnected, free atoms/beads become their own [`Universe`](#pylimer_tools_cpp.U
 
 * **Returns:**
   List of disconnected Universe components
+
+#### get_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+Get all dihedral angles added to this network.
+
+Returns a dict of integer arrays: ‘dihedral_angle_from’,
+‘dihedral_angle_via1’, ‘dihedral_angle_via2’, ‘dihedral_angle_to’
+(all atom IDs) and ‘dihedral_angle_type’.
+
+* **Returns:**
+  Dictionary with dihedral angle information
 
 #### get_edge_ids_from(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), vertex_id: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
 
@@ -670,9 +752,9 @@ Get the edge IDs of all edges between two specific vertices.
 * **Returns:**
   List of edge IDs connecting the two vertices
 
-#### get_edges(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### get_edges(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-Get all edges. Returns a dict with three properties: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
+Get all edges. Returns a dict of integer arrays: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
 The order is not necessarily related to any structural characteristic.
 
 #### NOTE
@@ -842,9 +924,11 @@ Convert the three integers to one long number/hash.
 Used internally for duplicate detection.
 
 * **Parameters:**
-  * **angle_from** – First atom ID in the angle
-  * **angle_via** – Middle atom ID in the angle
-  * **angle_to** – Last atom ID in the angle
+  * **angle_from** – Atom type (not ID) of the first atom in the angle
+  * **angle_via** – Atom type of the middle atom
+  * **angle_to** – Atom type of the last atom
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a type is outside [0, 1000]
 * **Returns:**
   Hash value for the angle type
 
@@ -854,10 +938,12 @@ Convert the four integers to one long number/hash.
 Used internally for duplicate detection.
 
 * **Parameters:**
-  * **angle_from** – First atom ID in the dihedral
-  * **angle_via1** – Second atom ID in the dihedral
-  * **angle_via2** – Third atom ID in the dihedral
-  * **angle_to** – Fourth atom ID in the dihedral
+  * **angle_from** – Atom type (not ID) of the first atom in the dihedral
+  * **angle_via1** – Atom type of the second atom
+  * **angle_via2** – Atom type of the third atom
+  * **angle_to** – Atom type of the fourth atom
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a type is outside [0, 1000]
 * **Returns:**
   Hash value for the dihedral angle type
 
@@ -1033,6 +1119,14 @@ redundant connections.
 Convert this Universe into a CrosslinkerUniverse representation.
 
 Extracts all crosslinkers and strands, lining up beads deterministically.
+
+#### WARNING
+Only wrapped crosslinker coordinates are kept: the periodic
+winding of the strands (image flags, or the path along the bead
+contour) is lost. All distances computed on the result use the
+minimum image of the crosslinker positions, so strands longer
+than half the box are folded back, and primary loops that wind
+around the box have zero length.
 
 * **Parameters:**
   **crosslinker_type** – Type ID of crosslinker atoms (default: 2)

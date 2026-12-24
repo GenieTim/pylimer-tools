@@ -13,9 +13,20 @@ to predict the loss and storage modulus of polymer networks using exact eigenval
 solvers or approximate spectral methods ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig),
 [`SLQConfig`](../../api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig), and [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig)).
 
+The moduli are reduced Rouse sums over the non-zero eigenvalues
+$\lambda_i$ of the graph Laplacian,
+$G'(\omega) = \sum_i x_i^2 / (1 + x_i^2)$ and
+$G''(\omega) = \sum_i x_i / (1 + x_i^2)$ with
+$x_i = \omega / (2 \lambda_i)$, where $\omega$ is measured in units of
+$1/\tau_0 = K / \zeta$ ($K$: spring constant, $\zeta$: friction
+per bead). Multiply by $k_B T / V$ for physical units. The equilibrium
+modulus $G_{\mathrm{eq}}$ of a network is not contained in these sums
+($G'(\omega \to 0) \to 0$); add it, e.g. from
+[`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator), for the total storage modulus.
+
 Reference: Gusev and Bernhard [[GB24](../../acknowledgements.html.md#id7)]
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 12-110 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-121 -->
 ```Python
 from pathlib import Path
 import sys
@@ -115,13 +126,13 @@ for name, cfg in approx_configs:
     )
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 111-114 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 122-125 -->
 
 ## Summary Table
 
 Compare runtime, speedup, and relative error against exact diagonalization.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 114-118 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 125-129 -->
 ```Python
 summary_df = pd.DataFrame(summary_rows)
 print(summary_df.to_string(index=False))
@@ -129,20 +140,20 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   15.018    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.029  515.8x                 17.65                79.86                   6.99                 47.27
-   SLQ    0.059  253.7x                  2.07                41.14                   1.03                  6.65
-Hybrid    0.385   39.0x                  0.44                 1.38                   0.49                  1.41
+ Exact   20.418    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.041  497.5x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.080  255.0x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.428   47.7x                  0.10                 0.48                   0.15                  0.58
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 119-123 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 130-134 -->
 
 ## Pairwise Comparison Plots (Exact vs. Each Approximate Method)
 
 Each panel compares Exact against a single approximate method so the curves
 remain easy to read.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 123-147 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 134-158 -->
 ```Python
 fig, axes = plt.subplots(
     1,
@@ -172,6 +183,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 16.023 seconds)
+**Total running time of the script:** (0 minutes 21.695 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>

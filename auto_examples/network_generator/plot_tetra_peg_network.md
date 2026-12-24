@@ -17,7 +17,7 @@ Tetra-PEG networks are model systems commonly used in soft matter research where
 
 The thumbnail was created using the [polymer-graph-sketcher](https://genietim.github.io/polymer-graph-sketcher/) tool.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 15-157 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 15-156 -->
 ```Python
 # sphinx_gallery_thumbnail_path = '_static/thumbnails/network_generator/tetra-link.png'
 import datetime
@@ -68,7 +68,6 @@ generator.add_star_crosslinkers(
     beads_per_strand=arm_length,
     crosslinker_atom_type=2,  # Star center atoms
     strand_atom_type=1,  # PEG chain atoms
-    white_noise=True,
 )
 
 # Add some additional free chains to make the system more realistic
@@ -80,8 +79,8 @@ generator.add_strands(
 )
 
 print("System before strand-strand linking:")
-print(f"  Total atoms: {generator.get_current_nr_of_atoms()}")
-print(f"  Total bonds: {generator.get_current_nr_of_bonds()}")
+print(f"  Total atoms: {generator.get_nr_of_atoms()}")
+print(f"  Total bonds: {generator.get_nr_of_bonds()}")
 
 # Now link free strand ends to each other to form the final network
 print(f"Linking strand ends to achieve {strand_to_strand_conversion:.1%} conversion...")
@@ -90,8 +89,8 @@ generator.link_strands_to_strands_to_conversion(
 )
 
 print("System after strand-strand linking:")
-print(f"  Total atoms: {generator.get_current_nr_of_atoms()}")
-print(f"  Total bonds: {generator.get_current_nr_of_bonds()}")
+print(f"  Total atoms: {generator.get_nr_of_atoms()}")
+print(f"  Total bonds: {generator.get_nr_of_bonds()}")
 print(f"  Final strand conversion: {generator.get_current_strand_conversion():.3f}")
 
 # Optional: Relax crosslink positions for better equilibration
@@ -162,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-17 22:07:00.007185
+Starting tetra-PEG network generation at 2026-12-24 06:36:14.351923
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -182,7 +181,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-17 22:07:00.012636
+Network generation completed at 2026-12-24 06:36:14.360575
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -192,18 +191,18 @@ Network analysis:
   Total star arms: 600
   Free chain ends (before linking): 700
   Free chain ends (after linking): 130
-  Fully free chains (after linking): 5
+  Fully free chains (after linking): 0
 Saving network structure...
 Network saved to temporary file: tetra_peg_network.data
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 158-161 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 157-160 -->
 
 ## Visualizing Strand Topology Breakdown
 
 We analyze and plot the distribution of strand types after crosslinking:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 161-205 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 160-204 -->
 ```Python
 import matplotlib.pyplot as plt
 
@@ -253,6 +252,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.067 seconds)
+**Total running time of the script:** (0 minutes 0.087 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>

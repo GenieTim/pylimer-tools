@@ -14,41 +14,34 @@ Construct a multi-tau scalar Correlator.
 * **Parameters:**
   * **num_correlators** – Number of hierarchical correlator levels (default: 32)
   * **p** – Number of lag points per correlator level (default: 16)
-  * **m** – Averaging factor between consecutive levels; recommended `p % m == 0` (default: 2)
+  * **m** – Averaging factor between consecutive levels; `p` must be a
+    multiple of `m` if `num_correlators > 1` (default: 2)
 
 ### Attributes Summary
 
-| [`accval`](#pylimer_tools_cpp.Correlator.accval)          | Accumulated sum of level-0 samples.                      |
-|------------------------------------------------------------------|----------------------------------------------------------|
-| [`correlation`](#pylimer_tools_cpp.Correlator.correlation)     | Evaluated correlation values (call evaluate() first).    |
-| [`m`](#pylimer_tools_cpp.Correlator.m)               | Averaging factor between consecutive levels.             |
-| [`mean`](#pylimer_tools_cpp.Correlator.mean)            | Running sample mean at level 0.                          |
-| [`npcorr`](#pylimer_tools_cpp.Correlator.npcorr)          | Number of populated correlation points after evaluate(). |
-| [`num_correlators`](#pylimer_tools_cpp.Correlator.num_correlators) | Number of correlator levels configured.                  |
-| [`num_samples`](#pylimer_tools_cpp.Correlator.num_samples)     | Total number of samples added at level 0.                |
-| [`p`](#pylimer_tools_cpp.Correlator.p)               | Number of lag points per correlator level.               |
-| [`raw_f`](#pylimer_tools_cpp.Correlator.raw_f)           | Full pre-allocated correlation buffer.                   |
-| [`raw_t`](#pylimer_tools_cpp.Correlator.raw_t)           | Full pre-allocated lag time buffer.                      |
-| [`times`](#pylimer_tools_cpp.Correlator.times)           | Evaluated lag times (call evaluate() first).             |
+| [`correlation`](#pylimer_tools_cpp.Correlator.correlation)     | Correlation $\langle A(t) A(t+\tau) \rangle$ at the lags in [`times`](#pylimer_tools_cpp.Correlator.times).   |
+|------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`m`](#pylimer_tools_cpp.Correlator.m)               | Averaging factor between consecutive levels.                                                                          |
+| [`mean`](#pylimer_tools_cpp.Correlator.mean)            | Running sample mean.                                                                                                  |
+| [`num_correlators`](#pylimer_tools_cpp.Correlator.num_correlators) | Number of correlator levels configured.                                                                               |
+| [`num_samples`](#pylimer_tools_cpp.Correlator.num_samples)     | Total number of samples added.                                                                                        |
+| [`p`](#pylimer_tools_cpp.Correlator.p)               | Number of lag points per correlator level.                                                                            |
+| [`times`](#pylimer_tools_cpp.Correlator.times)           | Lag times (in samples) populated so far.                                                                              |
 
 ### Methods Summary
 
-| [`add`](#pylimer_tools_cpp.Correlator.add)(self, value[, level])               | Add a scalar observation to correlator level `level`.                    |
+| [`add`](#pylimer_tools_cpp.Correlator.add)(self, value)                        | Add a scalar observation.                                                |
 |------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`add_batch`](#pylimer_tools_cpp.Correlator.add_batch)(self, values)                 | Add a 1D array of scalar observations at level 0.                        |
-| [`evaluate`](#pylimer_tools_cpp.Correlator.evaluate)(self[, norm])                  | Evaluate the autocorrelation function at all populated lag times.        |
+| [`add_batch`](#pylimer_tools_cpp.Correlator.add_batch)(self, values)                 | Add a 1D array of scalar observations.                                   |
+| [`evaluate`](#pylimer_tools_cpp.Correlator.evaluate)(self[, subtract_squared_mean]) | Evaluate the correlation function from all data added so far.            |
 | [`reset`](#pylimer_tools_cpp.Correlator.reset)(self)                             | Reset accumulated state while keeping the current correlator dimensions. |
 | [`set_size`](#pylimer_tools_cpp.Correlator.set_size)(self[, num_correlators, p, m]) | Reconfigure correlator dimensions and reset accumulated state.           |
 
 ### Attributes Documentation
 
-#### accval
-
-Accumulated sum of level-0 samples.
-
 #### correlation
 
-Evaluated correlation values (call evaluate() first).
+Correlation $\langle A(t) A(t+\tau) \rangle$ at the lags in [`times`](#pylimer_tools_cpp.Correlator.times).
 
 #### m
 
@@ -56,11 +49,7 @@ Averaging factor between consecutive levels.
 
 #### mean
 
-Running sample mean at level 0.
-
-#### npcorr
-
-Number of populated correlation points after evaluate().
+Running sample mean.
 
 #### num_correlators
 
@@ -68,47 +57,43 @@ Number of correlator levels configured.
 
 #### num_samples
 
-Total number of samples added at level 0.
+Total number of samples added.
 
 #### p
 
 Number of lag points per correlator level.
 
-#### raw_f
-
-Full pre-allocated correlation buffer.
-
-#### raw_t
-
-Full pre-allocated lag time buffer.
-
 #### times
 
-Evaluated lag times (call evaluate() first).
+Lag times (in samples) populated so far.
 
 ### Methods Documentation
 
-#### add(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator), value: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), level: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### add(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator), value: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
-Add a scalar observation to correlator level `level`.
+Add a scalar observation.
 
 * **Parameters:**
-  * **value** – Finite scalar observation
-  * **level** – Correlator level index (default: 0)
+  **value** – Finite scalar observation
 
 #### add_batch(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator), values: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
-Add a 1D array of scalar observations at level 0.
+Add a 1D array of scalar observations.
 
 * **Parameters:**
   **values** – 1D array of finite scalar observations
 
-#### evaluate(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator), norm: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### evaluate(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator), subtract_squared_mean: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]'], [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']]
 
-Evaluate the autocorrelation function at all populated lag times.
+Evaluate the correlation function from all data added so far.
 
 * **Parameters:**
-  **norm** – If True, subtract the squared sample mean $\langle A \rangle^2$ (default: False)
+  **subtract_squared_mean** – If True, subtract the squared sample mean
+  $\langle A \rangle^2$ from every value. This does not
+  normalize the result by its value at lag zero.
+* **Returns:**
+  Tuple `(times, correlation)` of arrays covering all
+  populated lag times
 
 #### reset(self: [pylimer_tools_cpp.Correlator](#pylimer_tools_cpp.Correlator)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

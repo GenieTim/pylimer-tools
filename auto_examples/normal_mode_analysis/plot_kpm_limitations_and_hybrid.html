@@ -22,7 +22,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="plot_kpm_limitations_and_hybrid.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="File I/O: Readers &amp; Writers" href="../readers_writers/index.html"><link rel="prev" title="KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks" href="plot_kpm_vs_exact_pdms.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations" href="plot_topology_eigenvalues_viscoelasticity.html"><link rel="prev" title="KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks" href="plot_kpm_vs_exact_pdms.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig - pylimer-tools</title>
@@ -272,6 +272,7 @@
 <li class="toctree-l3"><a class="reference internal" href="plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -307,6 +308,7 @@
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
 </ul>
 </li>
@@ -394,6 +396,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeSpectrum.html">NormalModeSpectrum</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -411,9 +414,6 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.STOP.html">STOP</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_BACKWARD.html">TRACK_BACKWARD</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TRACK_FORWARD.html">TRACK_FORWARD</a></li>
 </ul>
 </li>
 </ul>
@@ -472,12 +472,11 @@ viscoelastic moduli accurately across the transition and Rouse regimes of well-c
 polymer networks (<a class="reference internal" href="plot_kpm_vs_exact_pdms.html"><span class="doc">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</span></a>), its Chebyshev expansion has fundamental
 resolution limits near <span class="math notranslate nohighlight">\(\lambda \to 0\)</span> (<span class="bibtex-citation" id="id1">Gusev and Bernhard [<a class="reference internal" href="../../acknowledgements.html#id7" title="Andrei A. Gusev and Tim Bernhard. Molecular Model for Linear Viscoelastic Properties of Entangled Polymer Networks. Macromolecules, 57(21):10152–10163, November 2024. doi:10.1021/acs.macromol.4c01429.">GB24</a>]</span>). Specifically:</p>
 <ol class="arabic simple">
-<li><p><strong>Jackson-kernel smearing of zero modes</strong>: KPM does not deflate the zero-eigenvalue
-nullspace (<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.num_soluble_clusters" title="pylimer_tools_cpp.NormalModeAnalyzer.num_soluble_clusters"><code class="xref py py-attr docutils literal notranslate"><span class="pre">num_soluble_clusters</span></code></a>), so
-the <span class="math notranslate nohighlight">\(\lambda = 0\)</span> Dirac spike is broadened over
-<span class="math notranslate nohighlight">\(\Delta\lambda \sim \pi \lambda_{\max} / M\)</span>, leaking spurious spectral weight into
-<span class="math notranslate nohighlight">\(\lambda &gt; 10^{-4}\)</span> while truncating genuine ultra-soft modes below the
-quadrature floor.</p></li>
+<li><p><strong>Finite resolution of the Jackson kernel</strong>: KPM projects the zero modes of the
+<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.num_connected_components" title="pylimer_tools_cpp.NormalModeAnalyzer.num_connected_components"><code class="xref py py-attr docutils literal notranslate"><span class="pre">num_connected_components</span></code></a> connected
+components out of its random vectors, but it broadens every remaining eigenvalue
+over a width <span class="math notranslate nohighlight">\(\Delta\lambda \propto \lambda_{\max} / M\)</span>, such that
+eigenvalues close to zero are not resolved individually.</p></li>
 <li><p><strong>Low-frequency breakdown in defect-rich topologies</strong>: Near the gelation threshold
 (<span class="math notranslate nohighlight">\(p \gtrsim p_c\)</span>) and in networks carrying long monofunctional dangling brushes
 (<span class="math notranslate nohighlight">\(N_{\text{dangle}} \gg N_{\text{bb}}\)</span>), dense clusters of ultra-soft,
@@ -671,15 +670,15 @@ here <span class="math notranslate nohighlight">\(p = 0.65\)</span>, <span class
 the network contains many finite soluble clusters (zero modes) alongside soft
 spanning structures with eigenvalues down to <span class="math notranslate nohighlight">\(\lambda \sim 10^{-6}\text{–}10^{-4}\)</span>.</p>
 <p>At <span class="math notranslate nohighlight">\(\omega\tau_0 = 10^{-5}\)</span>, KPM (even at <span class="math notranslate nohighlight">\(M = 4096\)</span>)
-underpredicts <span class="math notranslate nohighlight">\(G'(\omega)\)</span> by up to two orders of magnitude
-(<span class="math notranslate nohighlight">\(\sim 93\text{–}98\%\)</span> relative error) and mispredicts <span class="math notranslate nohighlight">\(G''(\omega)\)</span>
-by <span class="math notranslate nohighlight">\(\sim 47\text{–}70\%\)</span> (and <span class="math notranslate nohighlight">\(\sim 64\text{–}79\%\)</span> in the
+misses most of <span class="math notranslate nohighlight">\(G'(\omega)\)</span>
+(<span class="math notranslate nohighlight">\(\sim 88\text{–}97\%\)</span> relative error) and mispredicts <span class="math notranslate nohighlight">\(G''(\omega)\)</span>
+by <span class="math notranslate nohighlight">\(\sim 40\text{–}68\%\)</span> (and <span class="math notranslate nohighlight">\(\sim 41\text{–}74\%\)</span> in the
 dangling-brush regime below).
 Pure SLQ (<span class="math notranslate nohighlight">\(200\)</span> Lanczos steps) also struggles to resolve clustered modes
 near zero (<span class="math notranslate nohighlight">\(\sim 89\%\)</span> error in <span class="math notranslate nohighlight">\(G'\)</span> at <span class="math notranslate nohighlight">\(\omega\tau_0 = 10^{-5}\)</span>).
 Deflating just <span class="math notranslate nohighlight">\(50\text{–}100\)</span> exact low modes via
-<a class="reference internal" href="../../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a> restores <span class="math notranslate nohighlight">\(&lt; 1\%\)</span> accuracy across all
-six frequency decades.</p>
+<a class="reference internal" href="../../api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">HybridConfig</span></code></a> restores an accuracy of about
+<span class="math notranslate nohighlight">\(1\%\)</span> or better across all six frequency decades.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">_print_regime_summary</span><span class="p">(</span><span class="w">
 </span>    <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">,</span><span class="w">
 </span>    <span class="s2">&quot;</span><span class="s2">np</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
@@ -695,13 +694,13 @@ six frequency decades.</p>
 Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(&lt;=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    7.503 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.110 |            96.76 |                   79.33 |             70.22 |           70.22
-KPM (M=1024)         |    0.038 |            92.97 |                   55.67 |             47.06 |           47.06
-KPM (M=4096)         |    0.079 |            97.45 |                   73.52 |             59.27 |           59.27
-SLQ (200 steps)      |    0.098 |            88.60 |                   42.35 |             34.35 |           34.35
-Hybrid (50 modes)    |    0.468 |             0.00 |                    0.02 |              0.08 |            0.44
-Hybrid (100 modes)   |    0.684 |             0.00 |                    0.00 |              0.01 |            0.38
+Exact                |    7.614 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.141 |            97.31 |                   80.01 |             67.82 |           67.82
+KPM (M=1024)         |    0.092 |            95.28 |                   66.27 |             54.68 |           54.68
+KPM (M=4096)         |    0.339 |            88.29 |                   48.03 |             39.62 |           39.62
+SLQ (200 steps)      |    0.118 |            88.60 |                   42.36 |             34.35 |           34.35
+Hybrid (50 modes)    |    0.212 |             0.00 |                    0.09 |              0.21 |            0.85
+Hybrid (100 modes)   |    0.312 |             0.00 |                    0.00 |              0.03 |            0.62
 </pre></div>
 </div>
 </section>
@@ -728,13 +727,13 @@ Again, KPM fails catastrophically in the terminal/dangling relaxation tail, whil
 Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(&lt;=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   23.186 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.062 |            96.89 |                   87.32 |             78.50 |           78.50
-KPM (M=1024)         |    0.033 |            93.71 |                   74.51 |             63.47 |           63.47
-KPM (M=4096)         |    0.074 |            97.66 |                   84.31 |             70.89 |           70.89
-SLQ (200 steps)      |    0.088 |            77.70 |                   34.59 |             26.04 |           26.04
-Hybrid (50 modes)    |    0.238 |             0.02 |                    0.12 |              0.19 |            0.79
-Hybrid (100 modes)   |    0.622 |             0.00 |                    0.00 |              0.03 |            0.72
+Exact                |   24.329 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.086 |            97.11 |                   86.14 |             74.30 |           74.30
+KPM (M=1024)         |    0.081 |            94.57 |                   74.71 |             61.57 |           61.57
+KPM (M=4096)         |    0.322 |            82.76 |                   51.76 |             41.03 |           41.03
+SLQ (200 steps)      |    0.120 |            77.70 |                   34.60 |             26.04 |           26.04
+Hybrid (50 modes)    |    0.205 |             0.02 |                    0.17 |              0.30 |            1.16
+Hybrid (100 modes)   |    0.385 |             0.00 |                    0.01 |              0.05 |            0.85
 </pre></div>
 </div>
 </section>
@@ -744,11 +743,13 @@ Hybrid (100 modes)   |    0.622 |             0.00 |                    0.00 |  
 log-spaced grid <span class="math notranslate nohighlight">\(\lambda \in [10^{-6}, 10^1]\)</span> directly reveals why KPM fails:</p>
 <ul class="simple">
 <li><p><strong>Jackson kernel damping</strong> broadens the discrete zero-mode peak
-(<span class="math notranslate nohighlight">\(N_{\text{zero}} = \texttt{num_soluble_clusters}\)</span> at <span class="math notranslate nohighlight">\(\lambda = 0\)</span>)
+(<span class="math notranslate nohighlight">\(N_{\text{zero}} = \texttt{num_connected_components}\)</span> at <span class="math notranslate nohighlight">\(\lambda = 0\)</span>,
+included by <a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states" title="pylimer_tools_cpp.NormalModeAnalyzer.density_of_states"><code class="xref py py-meth docutils literal notranslate"><span class="pre">density_of_states()</span></code></a>)
 and the dense near-zero band over <span class="math notranslate nohighlight">\(\Delta\lambda \sim \pi \lambda_{\max} / M\)</span>.
 For <span class="math notranslate nohighlight">\(M = 256\)</span> (<span class="math notranslate nohighlight">\(\Delta\lambda \approx 0.065\)</span>), the smeared zero-mode
-plateau extends over nearly three decades in <span class="math notranslate nohighlight">\(\lambda\)</span>, while KPM’s internal
-quadrature cutoff (<span class="math notranslate nohighlight">\(\lambda_k &gt; 10^{-4}\)</span>) discards ultra-soft modes.</p></li>
+plateau extends over nearly three decades in <span class="math notranslate nohighlight">\(\lambda\)</span>.
+<a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve_approx()</span></code></a> removes the zero modes,
+but the soft nonzero modes are broadened in the same way.</p></li>
 <li><p><strong>Eigenvector localization</strong>: Using <code class="docutils literal notranslate"><span class="pre">solve_exact(compute_eigenvectors=True)</span></code>,
 we compute the Inverse Participation Ratio
 <span class="math notranslate nohighlight">\(\text{IPR}_k = \sum_i v_{i,k}^4 / \left(\sum_i v_{i,k}^2\right)^2\)</span>
@@ -803,13 +804,6 @@ dangling-brush network and on soluble/soft clusters near percolation.</p></li>
 </span>                <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span><span class="w">
 </span>                <span class="n">alpha</span><span class="o">=</span><span class="mf">0.65</span><span class="p">,</span><span class="w">
 </span>            <span class="p">)</span><span class="w">
-</span>        <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="w">
-</span>            <span class="mf">1e-4</span><span class="p">,</span><span class="w">
-</span>            <span class="n">color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">#444444</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
-</span>            <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">--</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
-</span>            <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.1</span><span class="p">,</span><span class="w">
-</span>            <span class="n">label</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">KPM cutoff $</span><span class="s2">\</span><span class="s2">lambda = 10^</span><span class="s2">{</span><span class="s2">-4}$</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
-</span>        <span class="p">)</span><span class="w">
 </span>        <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Laplacian Eigenvalue $</span><span class="s2">\</span><span class="s2">lambda$</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span>        <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Density of States $</span><span class="s2">\</span><span class="s2">rho(</span><span class="s2">\</span><span class="s2">lambda)$ [modes / $</span><span class="s2">\</span><span class="s2">lambda$]</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span>        <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">rf</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2"> ($N_</span><span class="se">{{</span><span class="s2">\</span><span class="s2">mathrm</span><span class="se">{{</span><span class="s2">zero</span><span class="se">}}</span><span class="se">}}</span><span class="s2"> = </span><span class="si">{</span><span class="n">n_zero</span><span class="si">}</span><span class="s2">$)</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
@@ -924,7 +918,7 @@ crosslinked network. The static plateau must come from
 <li><p><strong>Static entanglement bonds prevent terminal relaxation</strong>: Adding entanglements
 via <code class="docutils literal notranslate"><span class="pre">universe.add_bonds</span></code> treats transient topological constraints identically to
 permanent covalent bonds—merging disconnected melt chains (reducing
-<code class="docutils literal notranslate"><span class="pre">num_soluble_clusters</span></code>) and suppressing free-chain Rouse relaxation. Worse,
+<code class="docutils literal notranslate"><span class="pre">num_connected_components</span></code>) and suppressing free-chain Rouse relaxation. Worse,
 feeding those permanent entanglement bonds directly into force balance produces an
 unphysical permanent elastic plateau <span class="math notranslate nohighlight">\(G_{\text{eq}} &gt; 0\)</span> even at <span class="math notranslate nohighlight">\(p = 0\)</span>
 (whereas <code class="docutils literal notranslate"><span class="pre">gen.get_mehp_simulator(...,</span> <span class="pre">EntanglementMode.MERGED_LINKS)</span></code> properly
@@ -1097,10 +1091,10 @@ PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(com
 </div>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="nb">print</span><span class="p">(</span><span class="n">format_benchmark_footnote</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 3.145 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 4.257 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/c2e0f6196d8c6a75dd193a14e91eaac1/plot_kpm_limitations_and_hybrid.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_kpm_limitations_and_hybrid.ipynb</span></code></a></p>
@@ -1121,12 +1115,12 @@ PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(com
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../readers_writers/index.html">
+          <a class="next-page" href="plot_topology_eigenvalues_viscoelasticity.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">File I/O: Readers &amp; Writers</div>
+                <div class="title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

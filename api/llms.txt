@@ -74,6 +74,7 @@
 - [NormalModeSpectrum](pylimer_tools_cpp.NormalModeSpectrum.html.md): Bases: pybind11_object
 - [OutputConfiguration](pylimer_tools_cpp.OutputConfiguration.html.md): Bases: pybind11_object
 - [PairVirialContribution](pylimer_tools_cpp.PairVirialContribution.html.md): Bases: Enum
+- [PositionDistribution](pylimer_tools_cpp.PositionDistribution.html.md): Bases: Enum
 - [ResistanceDistanceAnalysis](pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: pybind11_object
 - [RouseBrownianSimulator](pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
@@ -85,15 +86,12 @@
 - [SlipLinkRelaxationSolver](pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
 - [SlipSpringCollapseHandling](pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
-- [StrandCategory](pylimer_tools_cpp.StrandCategory.html.md): Bases: IntEnum
+- [StrandCategory](pylimer_tools_cpp.StrandCategory.html.md): Bases: Enum
 - [StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
 - [StructureSimplificationMode](pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
 - [Universe](pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
 - [UniverseSequence](pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
 - [ZScoreMaxDistanceProvider](pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [STOP](pylimer_tools_cpp.STOP.html.md): Stop the linking process
-- [TRACK_BACKWARD](pylimer_tools_cpp.TRACK_BACKWARD.html.md): Track backward in the linking process
-- [TRACK_FORWARD](pylimer_tools_cpp.TRACK_FORWARD.html.md): Continue linking forward
 
 ## Optional
 
