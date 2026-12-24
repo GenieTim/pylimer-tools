@@ -22,6 +22,12 @@ Available Examples
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   :class:`~pylimer_tools_cpp.HybridConfig`, and the physics boundary between NMA
   and :class:`~pylimer_tools_cpp.MEHPSimulator`.
+- :doc:`/auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity` —
+  Quantitative factor decomposition of :math:`G_{\text{eq}}`, :math:`G'(\omega)`,
+  and :math:`G''(\omega)` (entanglements, loops, dangling/free chains, and
+  strand-length distribution), ensemble correlations between normal mode eigenvalues
+  and topological descriptors, and mode-resolved eigenvector participation across
+  the spectrum.
 
 Metal GPU Acceleration for KPM and SLQ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

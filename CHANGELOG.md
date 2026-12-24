@@ -9,7 +9,7 @@
   - The end-to-end functions share the defaults `crosslinker_type=2, derive_image_flags=True`. Pass `derive_image_flags=False` for coarse-grained universes with bonds longer than half the box.
   - Strands of zero length count in the end-to-end statistics; `nr_of_excluded_zero_length` is now `nr_of_zero_length`.
 - `Correlator`: `evaluate(subtract_squared_mean)` returns `(times, correlation)`; `npcorr`, `raw_t`, `raw_f`, `level` and `norm` are removed; `p` must be divisible by `m`.
-- `MCUniverseGenerator`: the same seed gives a different network than before. `white_noise` is replaced by the `PositionDistribution` enum, and `get_current_nr_of_atoms`/`get_current_nr_of_bonds` are removed. Linking strands to strands respects the maximum distance strictly, and warns if the target conversion is out of reach.
+- `MCUniverseGenerator`: the same seed can give a different network than before, e.g. with strand-to-strand linking or star cross-linkers. `white_noise` is replaced by the `PositionDistribution` enum, and `get_current_nr_of_atoms`/`get_current_nr_of_bonds` are removed. Linking strands to strands respects the maximum distance strictly, and warns if the target conversion is out of reach.
 - `NormalModeAnalyzer`: the constructor takes `(spring_from, spring_to, weights, num_nodes)`; `num_soluble_clusters` is renamed to `num_connected_components`; `ComputeBackend.CUDA` is removed. Backends, solvers and mode counts that cannot be honoured raise an error instead of silently falling back.
 - A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
 - `DPDSimulator` (results change for the same seed):
