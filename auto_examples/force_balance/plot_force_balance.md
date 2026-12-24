@@ -139,7 +139,7 @@ mehp_phantom.run(linear_cfg)
 ```none
 Entangled final residual norm: 8.619e-08 (iterations: 178)
 
-<pylimer_tools_cpp.MEHPSolveResult object at 0x7f8e181019b0>
+<pylimer_tools_cpp.MEHPSolveResult object at 0x7f33b1848970>
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
@@ -284,6 +284,6 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 0.396 seconds)
+**Total running time of the script:** (0 minutes 0.334 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>

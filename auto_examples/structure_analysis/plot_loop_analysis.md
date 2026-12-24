@@ -16,7 +16,7 @@ This example demonstrates how to find and analyze loops in polymer networks usin
 
 ```none
 Number of loops found (max length 2*(46+1)): 2
-Loop length counts: {92: 1, 138: 1, 322: 1, 46: 2}
+Loop length counts: {322: 1, 138: 1, 92: 1, 46: 2}
 Shortest loop involving atom 1 (first step -> atom 1813): 414 atoms
 ```
 
@@ -75,6 +75,6 @@ print(
 )
 ```
 
-**Total running time of the script:** (0 minutes 0.054 seconds)
+**Total running time of the script:** (0 minutes 0.046 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-analysis-py"></a>

@@ -72,6 +72,6 @@ plt.legend()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.109 seconds)
+**Total running time of the script:** (0 minutes 0.094 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-end-to-end-distribution-py"></a>

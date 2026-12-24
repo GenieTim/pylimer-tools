@@ -9,7 +9,7 @@
 - [Trajectory Analysis](index.html.md): pylimer-tools provides streaming tools for analyzing molecular dynamics trajectories of polymer netw...
 - [Multi-Tau Autocorrelation](plot_multi_tau_correlator.html.md): Correlator computes the autocorrelation function
 - [Trajectory Analysis](plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
-- [Computation times](sg_execution_times.html.md): 00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:
+- [Computation times](sg_execution_times.html.md): 00:02.515 total execution time for 2 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

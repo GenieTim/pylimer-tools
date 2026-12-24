@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-24 06:36:14.351923
+Starting tetra-PEG network generation at 2026-12-24 08:10:44.142796
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -181,7 +181,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-24 06:36:14.360575
+Network generation completed at 2026-12-24 08:10:44.149908
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -252,6 +252,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.087 seconds)
+**Total running time of the script:** (0 minutes 0.074 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>

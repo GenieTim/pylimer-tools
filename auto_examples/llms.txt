@@ -73,17 +73,17 @@
 - [Trajectory Analysis](trajectory_analysis/index.html.md): pylimer-tools provides streaming tools for analyzing molecular dynamics trajectories of polymer netw...
 - [Multi-Tau Autocorrelation](trajectory_analysis/plot_multi_tau_correlator.html.md): Correlator computes the autocorrelation function
 - [Trajectory Analysis](trajectory_analysis/plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
-- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:23.780 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:19.822 total execution time for 6 files from auto_examples/dpd_simulations:
 - [Force Balance 2](force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [Computation times](force_balance/sg_execution_times.html.md): 00:13.809 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](force_balance/sg_execution_times.html.md): 00:12.016 total execution time for 14 files from auto_examples/force_balance:
 - [Save Generated Network](network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](network_generator/sg_execution_times.html.md): 00:03.799 total execution time for 9 files from auto_examples/network_generator:
-- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:42.275 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](readers_writers/sg_execution_times.html.md): 00:01.831 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:04.177 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](network_generator/sg_execution_times.html.md): 00:03.248 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:44.849 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](readers_writers/sg_execution_times.html.md): 00:01.619 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:03.498 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](structure_analysis/sg_execution_times.html.md): 00:04.629 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:03.138 total execution time for 2 files from auto_examples/trajectory_analysis:
+- [Computation times](structure_analysis/sg_execution_times.html.md): 00:03.841 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:02.515 total execution time for 2 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

@@ -11,7 +11,7 @@
 - [KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
 - [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig](plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
 - [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](plot_topology_eigenvalues_viscoelasticity.html.md): What topological features most strongly govern a polymer network’s equilibrium
-- [Computation times](sg_execution_times.html.md): 00:42.275 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](sg_execution_times.html.md): 00:44.849 total execution time for 4 files from auto_examples/normal_mode_analysis:
 
 ## Optional
 
