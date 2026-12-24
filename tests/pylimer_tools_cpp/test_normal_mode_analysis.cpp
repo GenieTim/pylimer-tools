@@ -1454,3 +1454,19 @@ TEST_CASE("NormalModeAnalyzer AMG_LOBPCG throws if it does not converge",
     nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, false, false, 30),
     std::runtime_error);
 }
+
+TEST_CASE("NormalModeAnalyzer keeps positive couplings within one component",
+          "[analysis][NormalModeAnalyzer]")
+{
+  Eigen::SparseMatrix<double> matrix(2, 2);
+  matrix.insert(0, 0) = 2.0;
+  matrix.insert(0, 1) = 1.0;
+  matrix.insert(1, 0) = 1.0;
+  matrix.insert(1, 1) = 2.0;
+  const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(matrix);
+  CHECK(nma.getNumConnectedComponents() == 1);
+  const Eigen::VectorXd evals = nma.solveExact().getEigenvalues();
+  REQUIRE(evals.size() == 2);
+  CHECK_THAT(evals[0], Catch::Matchers::WithinAbs(1.0, 1e-12));
+  CHECK_THAT(evals[1], Catch::Matchers::WithinAbs(3.0, 1e-12));
+}

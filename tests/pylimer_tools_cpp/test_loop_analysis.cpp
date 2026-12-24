@@ -2,17 +2,20 @@
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseState.h"
 #include "../../src/pylimer_tools_cpp/topo/CycleFinder.h"
+#include "../../src/pylimer_tools_cpp/topo/DegreeTwoContraction.h"
 #include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -489,6 +492,30 @@ TEST_CASE("CycleFinder supports early stopping and boundary validation",
       emptyCb;
     CHECK_THROWS_AS(pt::enumerateSimpleCycles(k5, 1, -1, emptyCb),
                     std::invalid_argument);
+
+    const std::function<bool(std::span<const pe::VertexIdx>,
+                             std::span<const pe::EdgeIdx>)>
+      noopCb = [](const std::span<const pe::VertexIdx>,
+                  const std::span<const pe::EdgeIdx>) -> bool { return true; };
+
+    pe::BondGraph mismatched;
+    mismatched.nrOfVertices = 3;
+    mismatched.edgeFrom = { 0, 1 };
+    mismatched.edgeTo = { 1 };
+    CHECK_THROWS_AS(pt::enumerateSimpleCycles(mismatched, 1, -1, noopCb),
+                    std::invalid_argument);
+
+    pe::BondGraph outOfRange;
+    outOfRange.nrOfVertices = 3;
+    outOfRange.edgeFrom = { 0 };
+    outOfRange.edgeTo = { 3 };
+    // effMin <= 1 triggers validation in emitLength1Cycles
+    CHECK_THROWS_AS(pt::enumerateSimpleCycles(outOfRange, 1, -1, noopCb),
+                    std::out_of_range);
+    // effMin >= 2 skips emitLength1Cycles and validates in
+    // buildSimpleMultigraph
+    CHECK_THROWS_AS(pt::enumerateSimpleCycles(outOfRange, 2, -1, noopCb),
+                    std::out_of_range);
   }
 }
 
@@ -909,5 +936,710 @@ TEST_CASE("findLoopEntanglements handles Hopf links, PBC straddling, triclinic "
                     std::invalid_argument);
     CHECK_THROWS_AS(pt::findLoopEntanglements(u, l1, l2, emptyEdges, badEdges),
                     std::invalid_argument);
+  }
+}
+
+namespace {
+
+class GraphBuilder
+{
+public:
+  pe::VertexIdx addVertex()
+  {
+    const pe::VertexIdx id = static_cast<pe::VertexIdx>(this->nrOfVertices_);
+    ++this->nrOfVertices_;
+    return id;
+  }
+
+  void addEdge(const pe::VertexIdx u, const pe::VertexIdx v)
+  {
+    this->edges_.emplace_back(u, v);
+  }
+
+  // Adds a chain of `len` edges between `u` and `v` (`len - 1` interior
+  // degree-2 vertices). `len == 1` adds a direct edge `(u, v)`.
+  void addChain(const pe::VertexIdx u, const pe::VertexIdx v, const size_t len)
+  {
+    REQUIRE(len >= 1);
+    pe::VertexIdx prev = u;
+    for (size_t i = 1; i < len; ++i) {
+      const pe::VertexIdx mid = this->addVertex();
+      this->addEdge(prev, mid);
+      prev = mid;
+    }
+    this->addEdge(prev, v);
+  }
+
+  // Adds a pure isolated cycle of `len` edges (`len >= 1`).
+  void addIsolatedRing(const size_t len)
+  {
+    REQUIRE(len >= 1);
+    const pe::VertexIdx first = this->addVertex();
+    if (len == 1) {
+      this->addEdge(first, first);
+      return;
+    }
+    this->addChain(first, first, len);
+  }
+
+  // Adds a subdivided K4 returning the 4 junction vertices.
+  std::array<pe::VertexIdx, 4> addSubdividedK4(
+    const std::array<size_t, 6>& edgeLengths)
+  {
+    const std::array<pe::VertexIdx, 4> j = {
+      this->addVertex(), this->addVertex(), this->addVertex(), this->addVertex()
+    };
+    size_t idx = 0;
+    for (size_t a = 0; a < 4; ++a) {
+      for (size_t b = a + 1; b < 4; ++b) {
+        this->addChain(j[a], j[b], edgeLengths[idx++]);
+      }
+    }
+    return j;
+  }
+
+  void addSubdividedPetersen(const size_t baseLen)
+  {
+    std::array<pe::VertexIdx, 10> j{};
+    for (size_t i = 0; i < 10; ++i) {
+      j[i] = this->addVertex();
+    }
+    for (size_t i = 0; i < 5; ++i) {
+      this->addChain(j[i], j[(i + 1) % 5], baseLen + (i % 2));
+      this->addChain(j[5 + i], j[5 + ((i + 2) % 5)], baseLen + ((i + 1) % 3));
+      this->addChain(j[i], j[5 + i], 1 + (i % 2));
+    }
+  }
+
+  pe::BondGraph build() const
+  {
+    return makeGraph(this->nrOfVertices_, this->edges_);
+  }
+
+private:
+  size_t nrOfVertices_ = 0;
+  std::vector<std::pair<pe::VertexIdx, pe::VertexIdx>> edges_{};
+};
+
+} // namespace
+
+TEST_CASE("CycleFinder degree-2 contraction and single-pass BCC match "
+          "brute-force oracle",
+          "[topo][LoopAnalysis][CycleFinder]")
+{
+  auto makeIsolatedRingsGraph = []() {
+    GraphBuilder b;
+    b.addIsolatedRing(3);
+    b.addIsolatedRing(5);
+    b.addIsolatedRing(10);
+    return b.build();
+  };
+
+  auto makeSubdividedK4Graph = []() {
+    GraphBuilder b;
+    b.addSubdividedK4({ 1, 2, 3, 4, 2, 1 });
+    return b.build();
+  };
+
+  auto makeSubdividedPetersenGraph = []() {
+    GraphBuilder b;
+    b.addSubdividedPetersen(1);
+    return b.build();
+  };
+
+  auto makeParallelChainsGraph = []() {
+    GraphBuilder b;
+    const pe::VertexIdx a = b.addVertex();
+    const pe::VertexIdx c = b.addVertex();
+    b.addChain(a, c, 1);
+    b.addChain(a, c, 1);
+    b.addChain(a, c, 2);
+    b.addChain(a, c, 5);
+    return b.build();
+  };
+
+  auto makeSelfLoopsOnSubdividedCycleGraph = []() {
+    GraphBuilder b;
+    const pe::VertexIdx v0 = b.addVertex();
+    const pe::VertexIdx v1 = b.addVertex();
+    const pe::VertexIdx v2 = b.addVertex();
+    b.addChain(v0, v1, 2);
+    b.addChain(v1, v2, 3);
+    b.addChain(v2, v0, 1);
+    // Junction-anchored self-loop chains of lengths 3 and 7
+    b.addChain(v0, v0, 3);
+    b.addChain(v1, v1, 7);
+    return b.build();
+  };
+
+  auto makeFigure8SubdividedRingsGraph = []() {
+    GraphBuilder b;
+    const pe::VertexIdx hub = b.addVertex();
+    b.addChain(hub, hub, 4);
+    b.addChain(hub, hub, 6);
+    return b.build();
+  };
+
+  auto makeBridgedSubdividedK4BlocksGraph = []() {
+    GraphBuilder b;
+    const std::array<pe::VertexIdx, 4> k1 =
+      b.addSubdividedK4({ 1, 2, 1, 3, 1, 2 });
+    const std::array<pe::VertexIdx, 4> k2 =
+      b.addSubdividedK4({ 2, 1, 2, 1, 3, 1 });
+    b.addChain(k1[3], k2[0], 6);
+    return b.build();
+  };
+
+  auto makeDisconnectedMixGraph = []() {
+    GraphBuilder b;
+    // Pure isolated rings of lengths 3, 5, 10
+    b.addIsolatedRing(3);
+    b.addIsolatedRing(5);
+    b.addIsolatedRing(10);
+    // Subdivided K4
+    const std::array<pe::VertexIdx, 4> k1 =
+      b.addSubdividedK4({ 1, 2, 3, 4, 2, 1 });
+    // Second subdivided K4 connected via a long degree-2 bridge chain
+    const std::array<pe::VertexIdx, 4> k2 =
+      b.addSubdividedK4({ 2, 1, 1, 3, 1, 2 });
+    b.addChain(k1[0], k2[1], 7);
+    // Subdivided Petersen
+    b.addSubdividedPetersen(1);
+    // Parallel chains of lengths 1, 1, 2, 5
+    const pe::VertexIdx pa = b.addVertex();
+    const pe::VertexIdx pb = b.addVertex();
+    b.addChain(pa, pb, 1);
+    b.addChain(pa, pb, 1);
+    b.addChain(pa, pb, 2);
+    b.addChain(pa, pb, 5);
+    // Subdivided cycle with junction-anchored self-loop chains (len 3 and 7)
+    const pe::VertexIdx s0 = b.addVertex();
+    const pe::VertexIdx s1 = b.addVertex();
+    const pe::VertexIdx s2 = b.addVertex();
+    b.addChain(s0, s1, 2);
+    b.addChain(s1, s2, 3);
+    b.addChain(s2, s0, 1);
+    b.addChain(s0, s0, 3);
+    b.addChain(s1, s1, 7);
+    // Figure-8 of subdivided rings
+    const pe::VertexIdx hub = b.addVertex();
+    b.addChain(hub, hub, 4);
+    b.addChain(hub, hub, 6);
+    // Trees, length-1 self-loops, length-2 parallel edges
+    const pe::VertexIdx t0 = b.addVertex();
+    const pe::VertexIdx t1 = b.addVertex();
+    const pe::VertexIdx t2 = b.addVertex();
+    const pe::VertexIdx t3 = b.addVertex();
+    b.addEdge(t0, t1);
+    b.addEdge(t1, t2);
+    b.addEdge(t1, t3);
+    b.addEdge(t0, t0);
+    b.addEdge(t2, t2);
+    b.addEdge(t2, t3);
+    b.addEdge(t2, t3);
+    // Extra dangling tree attached to k1[2]
+    const pe::VertexIdx d1 = b.addVertex();
+    const pe::VertexIdx d2 = b.addVertex();
+    b.addEdge(k1[2], d1);
+    b.addEdge(d1, d2);
+    // Isolated parallel pair with 2 parallel edges (length 2 only)
+    const pe::VertexIdx isoA = b.addVertex();
+    const pe::VertexIdx isoB = b.addVertex();
+    b.addEdge(isoA, isoB);
+    b.addEdge(isoA, isoB);
+    return b.build();
+  };
+
+  std::vector<NamedGraph> testGraphs;
+  testGraphs.push_back(
+    NamedGraph{ "isolated_rings_3_5_10", makeIsolatedRingsGraph() });
+  testGraphs.push_back(NamedGraph{ "subdivided_K4", makeSubdividedK4Graph() });
+  testGraphs.push_back(
+    NamedGraph{ "subdivided_Petersen", makeSubdividedPetersenGraph() });
+  testGraphs.push_back(
+    NamedGraph{ "parallel_chains_1_1_2_5", makeParallelChainsGraph() });
+  testGraphs.push_back(NamedGraph{ "self_loops_on_subdivided_cycle",
+                                   makeSelfLoopsOnSubdividedCycleGraph() });
+  testGraphs.push_back(NamedGraph{ "figure_8_subdivided_rings",
+                                   makeFigure8SubdividedRingsGraph() });
+  testGraphs.push_back(NamedGraph{ "bridged_subdivided_K4_blocks",
+                                   makeBridgedSubdividedK4BlocksGraph() });
+  testGraphs.push_back(
+    NamedGraph{ "disconnected_mix_all", makeDisconnectedMixGraph() });
+
+  const std::array<int, 12> lengths = {
+    -1, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20
+  };
+
+  for (const NamedGraph& ng : testGraphs) {
+    CAPTURE(ng.name);
+    for (const int minLen : lengths) {
+      for (const int maxLen : lengths) {
+        CAPTURE(minLen, maxLen);
+        const int effMin = (minLen <= 0) ? 1 : minLen;
+
+        const std::vector<CanonicalCycle> expected =
+          bruteForceSimpleCycles(ng.graph, minLen, maxLen);
+
+        std::vector<CanonicalCycle> actual;
+        pt::enumerateSimpleCycles(
+          ng.graph,
+          minLen,
+          maxLen,
+          [&](const std::span<const pe::VertexIdx> verts,
+              const std::span<const pe::EdgeIdx> edges) -> bool {
+            const std::vector<pe::VertexIdx> vVec(verts.begin(), verts.end());
+            const std::vector<pe::EdgeIdx> eVec(edges.begin(), edges.end());
+            verifyCycleValidInGraph(ng.graph, vVec, eVec, effMin, maxLen);
+            actual.push_back(canonicalizeCycle(vVec, eVec));
+            return true;
+          });
+
+        std::sort(actual.begin(), actual.end());
+        REQUIRE(actual.size() == expected.size());
+        REQUIRE(actual == expected);
+      }
+    }
+  }
+
+  SECTION("Early stopping across standalone, 2-junction, bounded, and "
+          "unbounded contracted cycles")
+  {
+    const pe::BondGraph mix = makeDisconnectedMixGraph();
+    const std::array<int, 5> stopCounts = { 1, 2, 4, 10, 25 };
+    for (const int stopAfter : stopCounts) {
+      CAPTURE(stopAfter);
+
+      int countUnbounded = 0;
+      pt::enumerateSimpleCycles(
+        mix,
+        -1,
+        -1,
+        [&](const std::span<const pe::VertexIdx>,
+            const std::span<const pe::EdgeIdx>) -> bool {
+          ++countUnbounded;
+          return countUnbounded < stopAfter;
+        });
+      CHECK(countUnbounded == stopAfter);
+
+      int countBounded = 0;
+      pt::enumerateSimpleCycles(
+        mix,
+        3,
+        20,
+        [&](const std::span<const pe::VertexIdx>,
+            const std::span<const pe::EdgeIdx>) -> bool {
+          ++countBounded;
+          return countBounded < stopAfter;
+        });
+      CHECK(countBounded == stopAfter);
+    }
+  }
+}
+
+TEST_CASE("CycleFinder preserves exact original vertex/edge indices and "
+          "canonicalization when minimum vertex is interior to a chain",
+          "[topo][LoopAnalysis][CycleFinder]")
+{
+  // Construct a graph testing BOTH 2-junction cycles and a 3-junction BCC block
+  // where the smallest original vertex is interior to a contracted chain:
+  // Part 1 (2-junction parallel chains between junctions 5 and 6):
+  //   Chain A: 5 -(e0)- 0 -(e1)- 4 -(e2)- 6   (contains global min vertex 0)
+  //   Chain B: 5 -(e3)- 2 -(e4)- 6            (middle chain)
+  //   Chain C: 5 -(e5)- 1 -(e6)- 3 -(e7)- 6   (contains vertex 1)
+  //
+  // Part 2 (true 3-junction block with junctions 10, 11, 12; interior vertices
+  //         7, 8, 9 are all < 10, plus parallel direct edges 10-11 and 10-12):
+  //   10 -(e8)- 7 -(e9)- 11   and  10 -(e14)- 11
+  //   11 -(e10)- 9 -(e11)- 12
+  //   12 -(e12)- 8 -(e13)- 10 and  10 -(e15)- 12
+  const pe::BondGraph g = makeGraph(13,
+                                    {
+                                      { 5, 0 },   // e0
+                                      { 0, 4 },   // e1
+                                      { 4, 6 },   // e2
+                                      { 5, 2 },   // e3
+                                      { 2, 6 },   // e4
+                                      { 5, 1 },   // e5
+                                      { 1, 3 },   // e6
+                                      { 3, 6 },   // e7
+                                      { 10, 7 },  // e8
+                                      { 7, 11 },  // e9
+                                      { 11, 9 },  // e10
+                                      { 9, 12 },  // e11
+                                      { 12, 8 },  // e12
+                                      { 8, 10 },  // e13
+                                      { 10, 11 }, // e14
+                                      { 10, 12 }  // e15
+                                    });
+
+  // Exact 9 simple cycles (verified by hand):
+  // Part 1 (2-junction parallel chains):
+  // 1) A + B: min 0, neighbors 4 (e1) < 5 (e0)
+  //    verts = [0, 4, 6, 2, 5], edges = [1, 2, 4, 3, 0]
+  // 2) A + C: min 0, neighbors 4 (e1) < 5 (e0)
+  //    verts = [0, 4, 6, 3, 1, 5], edges = [1, 2, 7, 6, 5, 0]
+  // 3) B + C: min 1, neighbors 3 (e6) < 5 (e5)
+  //    verts = [1, 3, 6, 2, 5], edges = [6, 7, 4, 3, 5]
+  // Part 2 (2-junction + 3-junction biconnected block):
+  // 4) 10-(e8)-7-(e9)-11-(e14)-10:
+  //    verts = [7, 10, 11], edges = [8, 14, 9]
+  // 5) 10-(e13)-8-(e12)-12-(e15)-10:
+  //    verts = [8, 10, 12], edges = [13, 15, 12]
+  // 6) 10-(e8)-7-(e9)-11-(e10)-9-(e11)-12-(e12)-8-(e13)-10:
+  //    verts = [7, 10, 8, 12, 9, 11], edges = [8, 13, 12, 11, 10, 9]
+  // 7) 10-(e8)-7-(e9)-11-(e10)-9-(e11)-12-(e15)-10:
+  //    verts = [7, 10, 12, 9, 11], edges = [8, 15, 11, 10, 9]
+  // 8) 10-(e14)-11-(e10)-9-(e11)-12-(e12)-8-(e13)-10:
+  //    verts = [8, 10, 11, 9, 12], edges = [13, 14, 10, 11, 12]
+  // 9) 10-(e14)-11-(e10)-9-(e11)-12-(e15)-10:
+  //    verts = [9, 11, 10, 12], edges = [10, 14, 15, 11]
+  struct ExactCycle
+  {
+    std::vector<pe::VertexIdx> verts{};
+    std::vector<pe::EdgeIdx> edges{};
+
+    bool operator<(const ExactCycle& other) const
+    {
+      if (this->verts != other.verts) {
+        return this->verts < other.verts;
+      }
+      return this->edges < other.edges;
+    }
+
+    bool operator==(const ExactCycle& other) const = default;
+  };
+
+  std::vector<ExactCycle> expected = {
+    ExactCycle{ { 0, 4, 6, 2, 5 }, { 1, 2, 4, 3, 0 } },
+    ExactCycle{ { 0, 4, 6, 3, 1, 5 }, { 1, 2, 7, 6, 5, 0 } },
+    ExactCycle{ { 1, 3, 6, 2, 5 }, { 6, 7, 4, 3, 5 } },
+    ExactCycle{ { 7, 10, 11 }, { 8, 14, 9 } },
+    ExactCycle{ { 8, 10, 12 }, { 13, 15, 12 } },
+    ExactCycle{ { 7, 10, 8, 12, 9, 11 }, { 8, 13, 12, 11, 10, 9 } },
+    ExactCycle{ { 7, 10, 12, 9, 11 }, { 8, 15, 11, 10, 9 } },
+    ExactCycle{ { 8, 10, 11, 9, 12 }, { 13, 14, 10, 11, 12 } },
+    ExactCycle{ { 9, 11, 10, 12 }, { 10, 14, 15, 11 } }
+  };
+  std::sort(expected.begin(), expected.end());
+
+  // Verify both unbounded and bounded paths
+  const std::array<int, 2> maxLengths = { -1, 10 };
+  for (const int maxLen : maxLengths) {
+    CAPTURE(maxLen);
+    std::vector<ExactCycle> actual;
+    pt::enumerateSimpleCycles(
+      g,
+      1,
+      maxLen,
+      [&](const std::span<const pe::VertexIdx> verts,
+          const std::span<const pe::EdgeIdx> edges) -> bool {
+        const std::vector<pe::VertexIdx> vVec(verts.begin(), verts.end());
+        const std::vector<pe::EdgeIdx> eVec(edges.begin(), edges.end());
+        verifyCycleValidInGraph(g, vVec, eVec, 1, maxLen);
+        actual.push_back(ExactCycle{ vVec, eVec });
+        return true;
+      });
+    std::sort(actual.begin(), actual.end());
+    REQUIRE(actual == expected);
+  }
+}
+
+TEST_CASE("DegreeTwoContraction handles edge cases and vertex mappings",
+          "[topo][LoopAnalysis][CycleFinder]")
+{
+  SECTION("Empty graph")
+  {
+    const pt::DegreeTwoContractionResult res = pt::contractDegreeTwoPaths(
+      0, 0, [](const size_t) -> std::pair<std::int64_t, std::int64_t> {
+        return { 0, 0 };
+      });
+    CHECK(res.junctionVertices.empty());
+    CHECK(res.vertexToJunction.empty());
+    CHECK(res.chains.empty());
+  }
+
+  SECTION("Ignored negative edges and input self-loops")
+  {
+    const std::vector<std::pair<std::int64_t, std::int64_t>> edges = {
+      { -1, 0 }, { 1, -1 }, { -1, -1 }, { 2, 2 }
+    };
+    const pt::DegreeTwoContractionResult res = pt::contractDegreeTwoPaths(
+      3,
+      edges.size(),
+      [&edges](const size_t e) -> std::pair<std::int64_t, std::int64_t> {
+        return edges[e];
+      });
+    // All vertices have degree 0 after ignoring negative and self-loop edges
+    CHECK(res.chains.empty());
+    REQUIRE(res.junctionVertices == std::vector<size_t>{ 0, 1, 2 });
+    REQUIRE(res.vertexToJunction == std::vector<size_t>{ 0, 1, 2 });
+  }
+
+  SECTION("Out-of-bounds endpoint throws std::invalid_argument")
+  {
+    const std::vector<std::pair<std::int64_t, std::int64_t>> badU = { { 3,
+                                                                        0 } };
+    CHECK_THROWS_AS(
+      pt::contractDegreeTwoPaths(
+        3,
+        badU.size(),
+        [&badU](const size_t e) -> std::pair<std::int64_t, std::int64_t> {
+          return badU[e];
+        }),
+      std::invalid_argument);
+
+    const std::vector<std::pair<std::int64_t, std::int64_t>> badV = { { 0,
+                                                                        3 } };
+    CHECK_THROWS_AS(
+      pt::contractDegreeTwoPaths(
+        3,
+        badV.size(),
+        [&badV](const size_t e) -> std::pair<std::int64_t, std::int64_t> {
+          return badV[e];
+        }),
+      std::invalid_argument);
+  }
+
+  SECTION("Degree-2 vertex with parallel edges stays a junction, isolated "
+          "vertex stays a junction, and interior vertex maps to kNotJunction")
+  {
+    // 0: isolated (deg 0) -> junction
+    // 1, 2: connected by two parallel edges (deg 2, single distinct neighbor)
+    //       -> BOTH must stay junctions
+    // 3 - 4 - 5: simple path where 4 has deg 2 with two distinct neighbors
+    //            -> 3 and 5 junctions, 4 is interior (kNotJunction)
+    const std::vector<std::pair<std::int64_t, std::int64_t>> edges = {
+      { 1, 2 }, { 1, 2 }, { 3, 4 }, { 4, 5 }
+    };
+    const pt::DegreeTwoContractionResult res = pt::contractDegreeTwoPaths(
+      6,
+      edges.size(),
+      [&edges](const size_t e) -> std::pair<std::int64_t, std::int64_t> {
+        return edges[e];
+      });
+
+    REQUIRE(res.junctionVertices == std::vector<size_t>{ 0, 1, 2, 3, 5 });
+    REQUIRE(res.vertexToJunction.size() == 6);
+    CHECK(res.vertexToJunction[0] == 0);
+    CHECK(res.vertexToJunction[1] == 1);
+    CHECK(res.vertexToJunction[2] == 2);
+    CHECK(res.vertexToJunction[3] == 3);
+    CHECK(res.vertexToJunction[4] == pt::kNotJunction);
+    CHECK(res.vertexToJunction[5] == 4);
+
+    // 2 parallel chains between (1, 2) + 1 contracted chain between (3, 5)
+    REQUIRE(res.chains.size() == 3);
+    size_t parallelCount = 0;
+    size_t pathCount = 0;
+    for (const pt::ContractedChain& c : res.chains) {
+      CHECK_FALSE(c.isSelfLoop);
+      CHECK_FALSE(c.isIsolatedCycle);
+      CHECK(res.junctionVertices[c.startJunction] == c.start);
+      CHECK(res.junctionVertices[c.endJunction] == c.end);
+      if (c.start == 1 && c.end == 2) {
+        CHECK(c.edges.size() == 1);
+        CHECK(c.interiorVertices.empty());
+        ++parallelCount;
+      } else if ((c.start == 3 && c.end == 5) || (c.start == 5 && c.end == 3)) {
+        CHECK(c.edges.size() == 2);
+        REQUIRE(c.interiorVertices == std::vector<size_t>{ 4 });
+        ++pathCount;
+      } else {
+        FAIL("Unexpected chain endpoints");
+      }
+    }
+    CHECK(parallelCount == 2);
+    CHECK(pathCount == 1);
+  }
+
+  SECTION("Pure isolated cycle promotes lowest vertex regardless of edge "
+          "insertion order")
+  {
+    // Edges ordered so vertex 0 is NOT first in insertion order
+    const std::vector<std::pair<std::int64_t, std::int64_t>> edges = {
+      { 2, 3 }, { 3, 1 }, { 1, 0 }, { 0, 2 }
+    };
+    const pt::DegreeTwoContractionResult res = pt::contractDegreeTwoPaths(
+      4,
+      edges.size(),
+      [&edges](const size_t e) -> std::pair<std::int64_t, std::int64_t> {
+        return edges[e];
+      });
+
+    REQUIRE(res.junctionVertices == std::vector<size_t>{ 0 });
+    REQUIRE(res.vertexToJunction ==
+            std::vector<size_t>{
+              0, pt::kNotJunction, pt::kNotJunction, pt::kNotJunction });
+    REQUIRE(res.chains.size() == 1);
+    const pt::ContractedChain& chain = res.chains[0];
+    CHECK(chain.start == 0);
+    CHECK(chain.end == 0);
+    CHECK(chain.startJunction == 0);
+    CHECK(chain.endJunction == 0);
+    CHECK(chain.isSelfLoop);
+    CHECK(chain.isIsolatedCycle);
+    CHECK(chain.edges.size() == 4);
+    CHECK(chain.interiorVertices.size() == 3);
+    // Verify chain connectivity around the ring
+    size_t curr = chain.start;
+    for (size_t i = 0; i < chain.edges.size(); ++i) {
+      const std::pair<std::int64_t, std::int64_t>& ep = edges[chain.edges[i]];
+      const size_t u = static_cast<size_t>(ep.first);
+      const size_t v = static_cast<size_t>(ep.second);
+      const size_t next =
+        (i + 1 < chain.edges.size()) ? chain.interiorVertices[i] : chain.end;
+      const bool ok = ((u == curr && v == next) || (u == next && v == curr));
+      CHECK(ok);
+      curr = next;
+    }
+  }
+}
+
+TEST_CASE("CycleFinder parallel bounded path handles 2050-vertex circular "
+          "ladder deterministically with early stopping",
+          "[topo][LoopAnalysis][CycleFinder]")
+{
+  // 1025-rung circular ladder: 2050 vertices, 3075 edges.
+  // Every vertex has degree 3 -> zero contraction, single biconnected block
+  // with nVerts == 2050 >= kMinVerticesForParallel (256).
+  // Bipartite with ring length 1025 -> exactly 1025 simple cycles of length <=
+  // 4 (one 4-cycle per pair of consecutive rungs).
+  constexpr size_t kRungs = 1025;
+  const size_t nVerts = 2 * kRungs;
+  std::vector<std::pair<pe::VertexIdx, pe::VertexIdx>> edges;
+  edges.reserve(3 * kRungs);
+  for (size_t i = 0; i < kRungs; ++i) {
+    const pe::VertexIdx outer = static_cast<pe::VertexIdx>(i);
+    const pe::VertexIdx outerNext =
+      static_cast<pe::VertexIdx>((i + 1) % kRungs);
+    const pe::VertexIdx inner = static_cast<pe::VertexIdx>(kRungs + i);
+    const pe::VertexIdx innerNext =
+      static_cast<pe::VertexIdx>(kRungs + ((i + 1) % kRungs));
+    edges.emplace_back(outer, outerNext);
+    edges.emplace_back(inner, innerNext);
+    edges.emplace_back(outer, inner);
+  }
+  const pe::BondGraph ladder = makeGraph(nVerts, edges);
+
+  std::vector<CanonicalCycle> firstRun;
+  firstRun.reserve(kRungs);
+  pt::enumerateSimpleCycles(
+    ladder,
+    3,
+    4,
+    [&](const std::span<const pe::VertexIdx> verts,
+        const std::span<const pe::EdgeIdx> cycleEdges) -> bool {
+      const std::vector<pe::VertexIdx> vVec(verts.begin(), verts.end());
+      const std::vector<pe::EdgeIdx> eVec(cycleEdges.begin(), cycleEdges.end());
+      verifyCycleValidInGraph(ladder, vVec, eVec, 3, 4);
+      REQUIRE(vVec.size() == 4);
+      firstRun.push_back(canonicalizeCycle(vVec, eVec));
+      return true;
+    });
+  REQUIRE(firstRun.size() == kRungs);
+
+  // Ensure all 1025 emitted cycles are unique
+  std::vector<CanonicalCycle> uniqueCheck = firstRun;
+  std::sort(uniqueCheck.begin(), uniqueCheck.end());
+  REQUIRE(std::unique(uniqueCheck.begin(), uniqueCheck.end()) ==
+          uniqueCheck.end());
+
+  // Determinism check: second full run matches exact emission order
+  std::vector<CanonicalCycle> secondRun;
+  secondRun.reserve(kRungs);
+  pt::enumerateSimpleCycles(
+    ladder,
+    3,
+    4,
+    [&](const std::span<const pe::VertexIdx> verts,
+        const std::span<const pe::EdgeIdx> cycleEdges) -> bool {
+      secondRun.push_back(canonicalizeCycle(
+        std::vector<pe::VertexIdx>(verts.begin(), verts.end()),
+        std::vector<pe::EdgeIdx>(cycleEdges.begin(), cycleEdges.end())));
+      return true;
+    });
+  REQUIRE(secondRun == firstRun);
+
+  // Early stopping after 1, 5, and 100 cycles matches prefix of full run
+  const std::array<size_t, 3> stopCounts = { 1, 5, 100 };
+  for (const size_t stopAfter : stopCounts) {
+    CAPTURE(stopAfter);
+    std::vector<CanonicalCycle> partial;
+    pt::enumerateSimpleCycles(
+      ladder,
+      3,
+      4,
+      [&](const std::span<const pe::VertexIdx> verts,
+          const std::span<const pe::EdgeIdx> cycleEdges) -> bool {
+        partial.push_back(canonicalizeCycle(
+          std::vector<pe::VertexIdx>(verts.begin(), verts.end()),
+          std::vector<pe::EdgeIdx>(cycleEdges.begin(), cycleEdges.end())));
+        return partial.size() < stopAfter;
+      });
+    REQUIRE(partial.size() == stopAfter);
+    for (size_t i = 0; i < stopAfter; ++i) {
+      CHECK(partial[i] == firstRun[i]);
+    }
+  }
+}
+
+TEST_CASE("CycleFinder Johnson foundCycle propagation when pathVerts[1] > "
+          "frame.vertex matches brute-force oracle",
+          "[topo][LoopAnalysis][CycleFinder]")
+{
+  // K4 on {0, 1, 2, 3} with a 5th vertex (4) attached to two vertices.
+  // During root s = 0, oriented-out cycles such as 0 -> 2 -> 1 -> 0 and
+  // 0 -> 2 -> 3 -> 1 -> 0 hit w == s with pathVerts[1] > frame.vertex;
+  // Johnson must still mark foundCycle = true so shared vertices unblock.
+  const std::vector<NamedGraph> graphs = {
+    NamedGraph{ "K4_plus_v4_on_0_2",
+                makeGraph(5,
+                          { { 0, 1 },
+                            { 0, 2 },
+                            { 0, 3 },
+                            { 1, 2 },
+                            { 1, 3 },
+                            { 2, 3 },
+                            { 4, 0 },
+                            { 4, 2 } }) },
+    NamedGraph{ "K4_plus_v4_on_1_3",
+                makeGraph(5,
+                          { { 0, 1 },
+                            { 0, 2 },
+                            { 0, 3 },
+                            { 1, 2 },
+                            { 1, 3 },
+                            { 2, 3 },
+                            { 4, 1 },
+                            { 4, 3 } }) }
+  };
+
+  const std::array<int, 2> maxLengths = { -1, 5 };
+  for (const NamedGraph& ng : graphs) {
+    CAPTURE(ng.name);
+    for (const int maxLen : maxLengths) {
+      CAPTURE(maxLen);
+      const std::vector<CanonicalCycle> expected =
+        bruteForceSimpleCycles(ng.graph, 3, maxLen);
+
+      std::vector<CanonicalCycle> actual;
+      pt::enumerateSimpleCycles(
+        ng.graph,
+        3,
+        maxLen,
+        [&](const std::span<const pe::VertexIdx> verts,
+            const std::span<const pe::EdgeIdx> cycleEdges) -> bool {
+          const std::vector<pe::VertexIdx> vVec(verts.begin(), verts.end());
+          const std::vector<pe::EdgeIdx> eVec(cycleEdges.begin(),
+                                              cycleEdges.end());
+          verifyCycleValidInGraph(ng.graph, vVec, eVec, 3, maxLen);
+          actual.push_back(canonicalizeCycle(vVec, eVec));
+          return true;
+        });
+
+      std::sort(actual.begin(), actual.end());
+      REQUIRE(actual == expected);
+    }
   }
 }

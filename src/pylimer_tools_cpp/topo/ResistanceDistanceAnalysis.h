@@ -6,6 +6,7 @@
 #include <Eigen/Sparse>
 #include <cstddef>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -140,7 +141,8 @@ public:
    * For connected graphs, K(G) = N * Tr(L^+) = N * sum_{k=2}^N (1 / lambda_k).
    * Returns infinity if the graph is disconnected.
    *
-   * @param chunkSize Number of columns per solve chunk
+   * @param chunkSize Validated (> 0) for backward compatibility, but unused
+   *                  by the contraction/Takahashi implementation.
    */
   double computeKirchhoffIndex(size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
 
@@ -179,7 +181,8 @@ public:
    * @brief Compute total effective resistance from each node to all other
    * nodes: S_i = sum_{j} R_ij.
    *
-   * @param chunkSize Number of columns per solve chunk
+   * @param chunkSize Validated (> 0) for backward compatibility, but unused
+   *                  by the contraction/Takahashi implementation.
    */
   Eigen::VectorXd computeTotalResistancePerNode(
     size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
@@ -189,7 +192,8 @@ public:
    * R_ij. Higher values indicate nodes closer to all other nodes in resistance
    * distance.
    *
-   * @param chunkSize Number of columns per solve chunk
+   * @param chunkSize Validated (> 0) for backward compatibility, but unused
+   *                  by the contraction/Takahashi implementation.
    */
   Eigen::VectorXd computeResistanceCentrality(
     size_t chunkSize = DEFAULT_CHUNK_SIZE) const;
@@ -206,11 +210,29 @@ private:
   std::vector<size_t> referenceNodePerComponent_{};
   std::vector<double> componentTotalWeight_{};
 
+  /// guards lazy factorization in ensureFactorized() /
+  /// ensureReducedFactorized() while keeping ResistanceDistanceAnalysis
+  /// copyable
+  std::shared_ptr<std::mutex> factorizationMutex_{
+    std::make_shared<std::mutex>()
+  };
+
   /// factorization of L_pinned_; replaced (never mutated) on refactorization,
   /// so that copies of this object may share it
   mutable std::shared_ptr<const pylimer_tools::utils::SparseLDLTSolver>
     solver_{};
   mutable bool solverFactorized_{ false };
+
+  /// immutable degree-1 tree peeling and degree-2 chain contraction metadata;
+  /// shared safely across copies
+  struct ContractedGraphData;
+  std::shared_ptr<const ContractedGraphData> contracted_{};
+
+  /// factorization of L_reduced_pinned; replaced (never mutated) on
+  /// refactorization, so that copies of this object may share it
+  mutable std::shared_ptr<const pylimer_tools::utils::SparseLDLTSolver>
+    reducedSolver_{};
+  mutable bool reducedSolverFactorized_{ false };
 
   void initializeFromEdges(const std::vector<size_t>& springFrom,
                            const std::vector<size_t>& springTo,
@@ -218,6 +240,7 @@ private:
                            size_t numNodes);
   void findComponentsAndSetupPinnedSystem();
   void ensureFactorized() const;
+  void ensureReducedFactorized() const;
 };
 
 } // namespace pylimer_tools::topo

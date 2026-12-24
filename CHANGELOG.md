@@ -40,6 +40,9 @@
 - Normal mode analysis with `HybridConfig` solves small components densely without full-length vectors: 600 chains of 50 beads take 0.15 s and 19 MB instead of about 4 s and more than 8 GB.
 - Strand-to-strand linking with a maximum distance scales nearly linearly with the number of strands (5e4 strands: 1.0 s instead of 15.6 s). Bond lengths, bonds, dihedral detection and soluble fractions are 3 to 14 times faster for 1e6 atoms.
 - OpenMP parallelization of bounded cycle search, loop entanglement detection, Monte Carlo network generation, bond-length and end-to-end statistics, end-to-end vectors, MSD and distance autocorrelation, bond and angle computations, `Box` batch operations and several `MEHPNetwork` loops. Results do not depend on the number of threads.
+- `ResistanceDistanceAnalysis` peels dangling trees and contracts chains of bifunctional beads, and obtains the total resistance per node, Kirchhoff index and resistance centrality by selected inversion instead of one linear solve per bead (#11).
+- Loop search (`find_loops`, `count_loop_lengths`) runs on the network with contracted chains and computes biconnected components only once. The order of the returned loops can differ from before (#12).
+- Time-averaged MSD and end-to-end autocorrelation of `RouseBrownianSimulator` use FFTs, i.e., scale as $O(M \log M)$ instead of $O(M^2)$ with the number of frames $M$ (#12).
 - Faster `Correlator` (vectorizable, row-major), and resistance-distance factorization via Accelerate's sparse LDL^T on macOS (`SparseLDLTSolver`; Eigen's BLAS is routed to Accelerate there as well).
 
 ## v0.9.0

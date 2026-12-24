@@ -2,6 +2,7 @@
 #include "../../src/pylimer_tools_cpp/sim/RouseBrownianSimulator.h"
 #include "../../src/pylimer_tools_cpp/topo/ResistanceDistanceAnalysis.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
@@ -1450,5 +1451,890 @@ TEST_CASE("RouseBrownianSimulator edge cases, CG config, and move semantics",
     ref.step(5);
     movedAssigned.step(5);
     CHECK((ref.getPositions() - movedAssigned.getPositions()).norm() < 1e-12);
+  }
+}
+
+namespace {
+
+void
+verifyResistanceContractionAndTakahashi(
+  const pt::ResistanceDistanceAnalysis& rda,
+  const double tol = 1e-9)
+{
+  const size_t N = rda.getNrOfNodes();
+  const Eigen::MatrixXd Rref = rda.computeAllPairsEffectiveResistance();
+  REQUIRE(Rref.rows() == static_cast<Eigen::Index>(N));
+  REQUIRE(Rref.cols() == static_cast<Eigen::Index>(N));
+
+  std::vector<std::pair<size_t, size_t>> allPairs;
+  allPairs.reserve(N * N);
+  for (size_t i = 0; i < N; ++i) {
+    for (size_t j = 0; j < N; ++j) {
+      allPairs.emplace_back(i, j);
+      const double rij = rda.computeEffectiveResistance(i, j);
+      const double expected =
+        Rref(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j));
+      if (std::isinf(expected)) {
+        CHECK(std::isinf(rij));
+        CHECK(rij > 0.0);
+      } else {
+        CHECK_THAT(rij,
+                   Catch::Matchers::WithinAbs(
+                     expected, tol * std::max(1.0, std::abs(expected))));
+      }
+    }
+  }
+
+  for (const size_t chunkSize : std::vector<size_t>{ 1, 8 }) {
+    const Eigen::VectorXd batched =
+      rda.computeEffectiveResistanceBatched(allPairs, chunkSize);
+    REQUIRE(batched.size() == static_cast<Eigen::Index>(allPairs.size()));
+    for (size_t idx = 0; idx < allPairs.size(); ++idx) {
+      const size_t i = allPairs[idx].first;
+      const size_t j = allPairs[idx].second;
+      const double expected =
+        Rref(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j));
+      const double got = batched(static_cast<Eigen::Index>(idx));
+      if (std::isinf(expected)) {
+        CHECK(std::isinf(got));
+        CHECK(got > 0.0);
+      } else {
+        CHECK_THAT(got,
+                   Catch::Matchers::WithinAbs(
+                     expected, tol * std::max(1.0, std::abs(expected))));
+      }
+    }
+  }
+
+  const Eigen::VectorXd tot = rda.computeTotalResistancePerNode();
+  const Eigen::VectorXd cent = rda.computeResistanceCentrality();
+  REQUIRE(tot.size() == static_cast<Eigen::Index>(N));
+  REQUIRE(cent.size() == static_cast<Eigen::Index>(N));
+
+  if (rda.isConnected()) {
+    const Eigen::VectorXd refTot = Rref.rowwise().sum();
+    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(N); ++i) {
+      const double expTot = refTot(i);
+      CHECK_THAT(tot(i),
+                 Catch::Matchers::WithinAbs(
+                   expTot, tol * std::max(1.0, std::abs(expTot))));
+      const double expCent =
+        (N > 1 && expTot > 0.0) ? static_cast<double>(N - 1) / expTot : 0.0;
+      CHECK_THAT(cent(i),
+                 Catch::Matchers::WithinAbs(
+                   expCent, tol * std::max(1.0, std::abs(expCent))));
+    }
+    const double kFast = rda.computeKirchhoffIndex();
+    const double kSpec = rda.computeKirchhoffIndexSpectral();
+    CHECK_THAT(
+      kFast,
+      Catch::Matchers::WithinAbs(kSpec, tol * std::max(1.0, std::abs(kSpec))));
+  } else {
+    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(N); ++i) {
+      CHECK(std::isinf(tot(i)));
+      CHECK(tot(i) > 0.0);
+      CHECK_THAT(cent(i), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    }
+    CHECK(std::isinf(rda.computeKirchhoffIndex()));
+  }
+}
+
+void
+addSubdividedChain(std::vector<size_t>& from,
+                   std::vector<size_t>& to,
+                   std::vector<double>& weights,
+                   size_t& nextNode,
+                   const size_t startNode,
+                   const size_t endNode,
+                   const size_t numEdges,
+                   const std::vector<double>& edgeWeights)
+{
+  REQUIRE(numEdges >= 1);
+  REQUIRE(edgeWeights.size() == numEdges);
+  size_t prev = startNode;
+  for (size_t e = 0; e + 1 < numEdges; ++e) {
+    const size_t curr = nextNode++;
+    from.push_back(prev);
+    to.push_back(curr);
+    weights.push_back(edgeWeights[e]);
+    prev = curr;
+  }
+  from.push_back(prev);
+  to.push_back(endNode);
+  weights.push_back(edgeWeights[numEdges - 1]);
+}
+
+Eigen::VectorXd
+bruteForceTimeAveragedMSD(const std::vector<Eigen::MatrixXd>& trajectory)
+{
+  const size_t M = trajectory.size();
+  const Eigen::Index N = trajectory[0].rows();
+  Eigen::VectorXd msd = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(M));
+  for (size_t tau = 0; tau < M; ++tau) {
+    const size_t count = M - tau;
+    double sumSq = 0.0;
+    for (size_t t = 0; t < count; ++t) {
+      sumSq += (trajectory[t + tau] - trajectory[t]).squaredNorm();
+    }
+    msd(static_cast<Eigen::Index>(tau)) =
+      sumSq / (static_cast<double>(count) * static_cast<double>(N));
+  }
+  return msd;
+}
+
+Eigen::VectorXd
+bruteForceTimeAveragedComMSD(const std::vector<Eigen::MatrixXd>& trajectory)
+{
+  const size_t M = trajectory.size();
+  std::vector<Eigen::Vector3d> cms(M);
+  for (size_t t = 0; t < M; ++t) {
+    cms[t] = trajectory[t].colwise().mean().transpose();
+  }
+  Eigen::VectorXd msd = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(M));
+  for (size_t tau = 0; tau < M; ++tau) {
+    const size_t count = M - tau;
+    double sumSq = 0.0;
+    for (size_t t = 0; t < count; ++t) {
+      sumSq += (cms[t + tau] - cms[t]).squaredNorm();
+    }
+    msd(static_cast<Eigen::Index>(tau)) = sumSq / static_cast<double>(count);
+  }
+  return msd;
+}
+
+Eigen::VectorXd
+bruteForceTimeAveragedEndToEndAutocorrelation(
+  const std::vector<Eigen::MatrixXd>& trajectory,
+  const size_t nodeA,
+  const size_t nodeB)
+{
+  const size_t M = trajectory.size();
+  std::vector<Eigen::Vector3d> rEe(M);
+  double totalNormSq = 0.0;
+  for (size_t t = 0; t < M; ++t) {
+    rEe[t] = (trajectory[t].row(static_cast<Eigen::Index>(nodeB)) -
+              trajectory[t].row(static_cast<Eigen::Index>(nodeA)))
+               .transpose();
+    totalNormSq += rEe[t].squaredNorm();
+  }
+  const double meanNormSq = totalNormSq / static_cast<double>(M);
+  const double normFactor = (meanNormSq > 0.0) ? meanNormSq : 1.0;
+
+  Eigen::VectorXd corr = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(M));
+  for (size_t tau = 0; tau < M; ++tau) {
+    const size_t count = M - tau;
+    double sumDot = 0.0;
+    for (size_t t = 0; t < count; ++t) {
+      sumDot += rEe[t + tau].dot(rEe[t]);
+    }
+    corr(static_cast<Eigen::Index>(tau)) =
+      (sumDot / static_cast<double>(count)) / normFactor;
+  }
+  return corr;
+}
+
+} // namespace
+
+TEST_CASE("ResistanceDistanceAnalysis peeling, contraction, and Takahashi",
+          "[topo][ResistanceDistanceAnalysis]")
+{
+  SECTION("Linear chain (unweighted and weighted, N = 20)")
+  {
+    const pt::ResistanceDistanceAnalysis chain =
+      pt::ResistanceDistanceAnalysis::createLinearChain(20);
+    verifyResistanceContractionAndTakahashi(chain);
+
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    for (size_t i = 0; i < 19; ++i) {
+      from.push_back(i);
+      to.push_back(i + 1);
+      weights.push_back(0.35 + 0.41 * static_cast<double>((i * 7) % 11));
+    }
+    const pt::ResistanceDistanceAnalysis weightedChain(from, to, weights, 20);
+    verifyResistanceContractionAndTakahashi(weightedChain);
+  }
+
+  SECTION("Star with multi-bead arms (4 arms, length 6)")
+  {
+    const pt::ResistanceDistanceAnalysis star =
+      pt::ResistanceDistanceAnalysis::createStar(4, 6);
+    verifyResistanceContractionAndTakahashi(star);
+  }
+
+  SECTION("Pure ring (unweighted and weighted, N = 15)")
+  {
+    const pt::ResistanceDistanceAnalysis ring =
+      pt::ResistanceDistanceAnalysis::createRing(15);
+    verifyResistanceContractionAndTakahashi(ring);
+
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    for (size_t i = 0; i < 15; ++i) {
+      from.push_back(i);
+      to.push_back((i + 1) % 15);
+      weights.push_back(0.25 + 0.63 * static_cast<double>((i * 5 + 3) % 9));
+    }
+    const pt::ResistanceDistanceAnalysis weightedRing(from, to, weights, 15);
+    verifyResistanceContractionAndTakahashi(weightedRing);
+  }
+
+  SECTION("Pure ring with dangling trees attached to interior ring beads")
+  {
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    const size_t ringSize = 12;
+    size_t nextNode = ringSize;
+    for (size_t i = 0; i < ringSize; ++i) {
+      from.push_back(i);
+      to.push_back((i + 1) % ringSize);
+      weights.push_back(0.7 + 0.25 * static_cast<double>(i % 5));
+    }
+    // Attach branching trees to vertices 0, 3, 7, 10
+    const size_t t0 = nextNode++;
+    const size_t t1 = nextNode++;
+    const size_t t2 = nextNode++;
+    from.insert(from.end(), { 0, t0, t0 });
+    to.insert(to.end(), { t0, t1, t2 });
+    weights.insert(weights.end(), { 1.4, 0.8, 2.3 });
+
+    const size_t t3 = nextNode++;
+    const size_t t4 = nextNode++;
+    from.insert(from.end(), { 3, t3 });
+    to.insert(to.end(), { t3, t4 });
+    weights.insert(weights.end(), { 0.5, 1.9 });
+
+    const size_t t5 = nextNode++;
+    const size_t t6 = nextNode++;
+    const size_t t7 = nextNode++;
+    from.insert(from.end(), { 7, t5, t5 });
+    to.insert(to.end(), { t5, t6, t7 });
+    weights.insert(weights.end(), { 3.1, 0.9, 1.2 });
+
+    const size_t t8 = nextNode++;
+    from.push_back(10);
+    to.push_back(t8);
+    weights.push_back(0.6);
+
+    const pt::ResistanceDistanceAnalysis ringWithTrees(
+      from, to, weights, nextNode);
+    verifyResistanceContractionAndTakahashi(ringWithTrees);
+  }
+
+  SECTION("Subdivided K4 with parallel strands, self-loops, and dangling trees")
+  {
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    size_t nextNode = 4; // K4 junctions: 0, 1, 2, 3
+
+    // Parallel strands of length 1, 3, 6 between 0 and 1
+    addSubdividedChain(from, to, weights, nextNode, 0, 1, 1, { 1.5 });
+    addSubdividedChain(from, to, weights, nextNode, 0, 1, 3, { 0.7, 2.2, 1.1 });
+    addSubdividedChain(
+      from, to, weights, nextNode, 0, 1, 6, { 0.4, 1.3, 0.9, 3.0, 0.8, 1.7 });
+    const size_t interiorOn01 = nextNode - 3;
+
+    // Remaining K4 edges with varied lengths and non-unit weights
+    addSubdividedChain(from, to, weights, nextNode, 0, 2, 2, { 0.6, 1.8 });
+    addSubdividedChain(
+      from, to, weights, nextNode, 0, 3, 4, { 2.0, 0.5, 1.2, 0.9 });
+    addSubdividedChain(from, to, weights, nextNode, 1, 2, 3, { 1.4, 0.8, 2.5 });
+    addSubdividedChain(from, to, weights, nextNode, 1, 3, 1, { 3.2 });
+    addSubdividedChain(
+      from, to, weights, nextNode, 2, 3, 5, { 0.5, 1.1, 2.3, 0.7, 1.6 });
+
+    // Primary self-loop strands attached to junctions:
+    // - 1-edge self-loop (ignored by Laplacian)
+    from.push_back(0);
+    to.push_back(0);
+    weights.push_back(2.0);
+    // - 2-edge loop (interior node has identical neighbors)
+    addSubdividedChain(from, to, weights, nextNode, 1, 1, 2, { 1.2, 0.9 });
+    // - 3-edge and 5-edge self-loop chains (contracted isSelfLoop chains)
+    addSubdividedChain(from, to, weights, nextNode, 2, 2, 3, { 0.8, 1.5, 2.1 });
+    addSubdividedChain(
+      from, to, weights, nextNode, 3, 3, 5, { 1.1, 0.4, 1.9, 2.6, 0.7 });
+    const size_t interiorOnSelfLoop = nextNode - 2;
+
+    // Multi-bead dangling chains attached to a junction, a chain interior, and
+    // a self-loop interior
+    const size_t dj0 = nextNode++;
+    const size_t dj1 = nextNode++;
+    const size_t dj2 = nextNode++;
+    from.insert(from.end(), { 0, dj0, dj0 });
+    to.insert(to.end(), { dj0, dj1, dj2 });
+    weights.insert(weights.end(), { 0.9, 1.7, 2.4 });
+
+    const size_t dc0 = nextNode++;
+    const size_t dc1 = nextNode++;
+    from.insert(from.end(), { interiorOn01, dc0 });
+    to.insert(to.end(), { dc0, dc1 });
+    weights.insert(weights.end(), { 1.3, 0.6 });
+
+    const size_t dl0 = nextNode++;
+    from.push_back(interiorOnSelfLoop);
+    to.push_back(dl0);
+    weights.push_back(2.2);
+
+    const pt::ResistanceDistanceAnalysis multigraph(
+      from, to, weights, nextNode);
+    verifyResistanceContractionAndTakahashi(multigraph);
+  }
+
+  SECTION(
+    "Disconnected mixture of isolated node, edge, tree, ring, and multigraph")
+  {
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+
+    // Component 0: isolated node 0
+    size_t nextNode = 1;
+
+    // Component 1: 2-node weighted edge (1, 2)
+    const size_t eA = nextNode++;
+    const size_t eB = nextNode++;
+    from.push_back(eA);
+    to.push_back(eB);
+    weights.push_back(2.5);
+
+    // Component 2: 5-node branching tree
+    const size_t tr0 = nextNode++;
+    const size_t tr1 = nextNode++;
+    const size_t tr2 = nextNode++;
+    const size_t tr3 = nextNode++;
+    const size_t tr4 = nextNode++;
+    from.insert(from.end(), { tr0, tr0, tr1, tr1 });
+    to.insert(to.end(), { tr1, tr2, tr3, tr4 });
+    weights.insert(weights.end(), { 1.1, 0.7, 2.3, 0.5 });
+
+    // Component 3: pure weighted 6-node ring
+    const size_t ringStart = nextNode;
+    nextNode += 6;
+    for (size_t i = 0; i < 6; ++i) {
+      from.push_back(ringStart + i);
+      to.push_back(ringStart + ((i + 1) % 6));
+      weights.push_back(0.6 + 0.35 * static_cast<double>(i));
+    }
+
+    // Component 4: subdivided multigraph with parallel chains, self-loop, and
+    // dangling chain
+    const size_t m0 = nextNode++;
+    const size_t m1 = nextNode++;
+    const size_t m2 = nextNode++;
+    addSubdividedChain(from, to, weights, nextNode, m0, m1, 1, { 1.2 });
+    addSubdividedChain(
+      from, to, weights, nextNode, m0, m1, 3, { 0.8, 1.5, 0.4 });
+    addSubdividedChain(from, to, weights, nextNode, m1, m2, 2, { 2.0, 0.9 });
+    addSubdividedChain(
+      from, to, weights, nextNode, m0, m2, 3, { 0.7, 1.3, 1.8 });
+    addSubdividedChain(
+      from, to, weights, nextNode, m2, m2, 3, { 0.9, 1.1, 2.2 });
+    const size_t md0 = nextNode++;
+    const size_t md1 = nextNode++;
+    from.insert(from.end(), { m1, md0 });
+    to.insert(to.end(), { md0, md1 });
+    weights.insert(weights.end(), { 1.7, 0.5 });
+
+    const pt::ResistanceDistanceAnalysis mixed(from, to, weights, nextNode);
+    CHECK(mixed.getNrOfConnectedComponents() == 5);
+    verifyResistanceContractionAndTakahashi(mixed);
+  }
+
+  SECTION("Copy safety shares immutable contraction data and factorizations")
+  {
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    size_t nextNode = 3;
+    addSubdividedChain(from, to, weights, nextNode, 0, 1, 3, { 0.8, 1.5, 2.1 });
+    addSubdividedChain(from, to, weights, nextNode, 1, 2, 2, { 1.2, 0.7 });
+    addSubdividedChain(
+      from, to, weights, nextNode, 0, 2, 4, { 0.5, 1.9, 0.9, 1.3 });
+    addSubdividedChain(from, to, weights, nextNode, 2, 2, 3, { 1.1, 0.6, 2.4 });
+    const size_t d0 = nextNode++;
+    from.push_back(1);
+    to.push_back(d0);
+    weights.push_back(1.4);
+
+    const pt::ResistanceDistanceAnalysis orig(from, to, weights, nextNode);
+    const pt::ResistanceDistanceAnalysis copyBefore(orig);
+
+    const double kOrig = orig.computeKirchhoffIndex();
+    const double rOrig = orig.computeEffectiveResistance(0, d0);
+    const pt::ResistanceDistanceAnalysis copyAfter(orig);
+
+    verifyResistanceContractionAndTakahashi(orig);
+    verifyResistanceContractionAndTakahashi(copyBefore);
+    verifyResistanceContractionAndTakahashi(copyAfter);
+    CHECK_THAT(copyBefore.computeKirchhoffIndex(),
+               Catch::Matchers::WithinAbs(kOrig, 1e-12));
+    CHECK_THAT(copyAfter.computeKirchhoffIndex(),
+               Catch::Matchers::WithinAbs(kOrig, 1e-12));
+    CHECK_THAT(copyBefore.computeEffectiveResistance(0, d0),
+               Catch::Matchers::WithinAbs(rOrig, 1e-12));
+    CHECK_THAT(copyAfter.computeEffectiveResistance(0, d0),
+               Catch::Matchers::WithinAbs(rOrig, 1e-12));
+  }
+
+  SECTION("Subdivided 2D 4x4 grid with varied weights and dangling trees")
+  {
+    const size_t side = 4;
+    auto node2d = [](const size_t r, const size_t c) -> size_t {
+      return r * side + c;
+    };
+
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    size_t nextNode = side * side;
+    size_t edgeIdx = 0;
+    size_t capturedInteriorA = 0;
+    size_t capturedInteriorB = 0;
+
+    for (size_t r = 0; r < side; ++r) {
+      for (size_t c = 0; c < side; ++c) {
+        if (c + 1 < side) {
+          const size_t numEdges = 3 + (edgeIdx % 3); // 2-4 interior beads
+          std::vector<double> eWeights;
+          eWeights.reserve(numEdges);
+          for (size_t e = 0; e < numEdges; ++e) {
+            eWeights.push_back(
+              0.4 + 0.37 * static_cast<double>((edgeIdx * 5 + e * 3) % 11));
+          }
+          addSubdividedChain(from,
+                             to,
+                             weights,
+                             nextNode,
+                             node2d(r, c),
+                             node2d(r, c + 1),
+                             numEdges,
+                             eWeights);
+          if (edgeIdx == 2) {
+            capturedInteriorA = nextNode - 1;
+          }
+          ++edgeIdx;
+        }
+        if (r + 1 < side) {
+          const size_t numEdges = 3 + (edgeIdx % 3); // 2-4 interior beads
+          std::vector<double> eWeights;
+          eWeights.reserve(numEdges);
+          for (size_t e = 0; e < numEdges; ++e) {
+            eWeights.push_back(
+              0.5 + 0.29 * static_cast<double>((edgeIdx * 7 + e * 2) % 13));
+          }
+          addSubdividedChain(from,
+                             to,
+                             weights,
+                             nextNode,
+                             node2d(r, c),
+                             node2d(r + 1, c),
+                             numEdges,
+                             eWeights);
+          if (edgeIdx == 10) {
+            capturedInteriorB = nextNode - 1;
+          }
+          ++edgeIdx;
+        }
+      }
+    }
+
+    // Dangling trees attached to junctions and interior beads
+    const size_t dj0 = nextNode++;
+    const size_t dj1 = nextNode++;
+    const size_t dj2 = nextNode++;
+    from.insert(from.end(), { node2d(0, 0), dj0, dj0 });
+    to.insert(to.end(), { dj0, dj1, dj2 });
+    weights.insert(weights.end(), { 1.3, 0.7, 2.1 });
+
+    const size_t dj3 = nextNode++;
+    const size_t dj4 = nextNode++;
+    from.insert(from.end(), { node2d(1, 2), dj3 });
+    to.insert(to.end(), { dj3, dj4 });
+    weights.insert(weights.end(), { 0.8, 1.6 });
+
+    const size_t dj5 = nextNode++;
+    from.push_back(node2d(3, 3));
+    to.push_back(dj5);
+    weights.push_back(2.4);
+
+    const size_t di0 = nextNode++;
+    const size_t di1 = nextNode++;
+    from.insert(from.end(), { capturedInteriorA, di0 });
+    to.insert(to.end(), { di0, di1 });
+    weights.insert(weights.end(), { 1.1, 0.6 });
+
+    const size_t di2 = nextNode++;
+    const size_t di3 = nextNode++;
+    const size_t di4 = nextNode++;
+    from.insert(from.end(), { capturedInteriorB, di2, di2 });
+    to.insert(to.end(), { di2, di3, di4 });
+    weights.insert(weights.end(), { 0.9, 1.8, 1.2 });
+
+    const pt::ResistanceDistanceAnalysis grid2d(from, to, weights, nextNode);
+    verifyResistanceContractionAndTakahashi(grid2d);
+  }
+
+  SECTION("Subdivided 3D 3x3x3 grid (nJ = 27) exercises Takahashi fill-in")
+  {
+    const size_t side = 3;
+    auto node3d = [](const size_t x, const size_t y, const size_t z) -> size_t {
+      return (x * side + y) * side + z;
+    };
+
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> weights;
+    size_t nextNode = side * side * side; // 27 junctions
+    size_t edgeIdx = 0;
+
+    for (size_t x = 0; x < side; ++x) {
+      for (size_t y = 0; y < side; ++y) {
+        for (size_t z = 0; z < side; ++z) {
+          const size_t u = node3d(x, y, z);
+          if (x + 1 < side) {
+            const double w1 =
+              0.6 + 0.31 * static_cast<double>((edgeIdx * 5) % 9);
+            const double w2 =
+              0.5 + 0.43 * static_cast<double>((edgeIdx * 3 + 2) % 9);
+            addSubdividedChain(from,
+                               to,
+                               weights,
+                               nextNode,
+                               u,
+                               node3d(x + 1, y, z),
+                               2,
+                               { w1, w2 });
+            ++edgeIdx;
+          }
+          if (y + 1 < side) {
+            const double w1 =
+              0.7 + 0.27 * static_cast<double>((edgeIdx * 7 + 1) % 11);
+            const double w2 =
+              0.4 + 0.39 * static_cast<double>((edgeIdx * 2 + 4) % 11);
+            addSubdividedChain(from,
+                               to,
+                               weights,
+                               nextNode,
+                               u,
+                               node3d(x, y + 1, z),
+                               2,
+                               { w1, w2 });
+            ++edgeIdx;
+          }
+          if (z + 1 < side) {
+            const double w1 =
+              0.55 + 0.33 * static_cast<double>((edgeIdx * 4 + 3) % 7);
+            const double w2 =
+              0.65 + 0.29 * static_cast<double>((edgeIdx * 6 + 1) % 7);
+            addSubdividedChain(from,
+                               to,
+                               weights,
+                               nextNode,
+                               u,
+                               node3d(x, y, z + 1),
+                               2,
+                               { w1, w2 });
+            ++edgeIdx;
+          }
+        }
+      }
+    }
+
+    const pt::ResistanceDistanceAnalysis grid3d(from, to, weights, nextNode);
+    verifyResistanceContractionAndTakahashi(grid3d);
+  }
+
+  SECTION("Edge cases: N=1, N=2 edge, N=3 ring, extreme contrast, tiny weights")
+  {
+    const pt::ResistanceDistanceAnalysis isolated =
+      pt::ResistanceDistanceAnalysis::createLinearChain(1);
+    verifyResistanceContractionAndTakahashi(isolated);
+
+    const pt::ResistanceDistanceAnalysis singleEdge({ 0 }, { 1 }, { 3.5 }, 2);
+    verifyResistanceContractionAndTakahashi(singleEdge);
+
+    const pt::ResistanceDistanceAnalysis ring3 =
+      pt::ResistanceDistanceAnalysis::createRing(3);
+    verifyResistanceContractionAndTakahashi(ring3);
+
+    // Extreme weight contrast (1e-10 vs 1.0) on a branching tree:
+    // 0 --(1e-10)-- 1 --(1.0)-- 2, 1 --(1.0)-- 3
+    // Exercises zero-cancellation LCA on peeled leaves behind a high-resistance
+    // stem
+    const pt::ResistanceDistanceAnalysis contrastTree(
+      { 0, 1, 1 }, { 1, 2, 3 }, { 1e-10, 1.0, 1.0 }, 4);
+    CHECK_THAT(contrastTree.computeEffectiveResistance(2, 3),
+               Catch::Matchers::WithinAbs(2.0, 1e-12));
+    CHECK_THAT(contrastTree.computeEffectiveResistance(1, 2),
+               Catch::Matchers::WithinAbs(1.0, 1e-12));
+    CHECK_THAT(contrastTree.computeEffectiveResistance(0, 1),
+               Catch::Matchers::WithinRel(1e10, 1e-9));
+    // Exact Kirchhoff index: (1e10) + (1e10+1) + (1e10+1) + 1 + 1 + 2 = 3e10 +
+    // 6
+    CHECK_THAT(contrastTree.computeKirchhoffIndex(),
+               Catch::Matchers::WithinRel(3e10 + 6.0, 1e-9));
+
+    const pt::ResistanceDistanceAnalysis contrastChain(
+      { 0, 1, 2 }, { 1, 2, 3 }, { 1e-10, 1.0, 1.0 }, 4);
+    CHECK_THAT(contrastChain.computeEffectiveResistance(1, 3),
+               Catch::Matchers::WithinAbs(2.0, 1e-12));
+    CHECK_THAT(contrastChain.computeEffectiveResistance(0, 3),
+               Catch::Matchers::WithinRel(1e10 + 2.0, 1e-9));
+    verifyResistanceContractionAndTakahashi(contrastTree, 1e-5);
+    verifyResistanceContractionAndTakahashi(contrastChain, 1e-5);
+
+    // Tiny weights (w = 1e-160, r = 1e160): ensure no intermediate overflow
+    const double tinyW = 1e-160;
+    const double hugeR = 1.0 / tinyW;
+    const pt::ResistanceDistanceAnalysis tinyChain(
+      { 0, 1 }, { 1, 2 }, { tinyW, tinyW }, 3);
+    const double tinyChainR01 = tinyChain.computeEffectiveResistance(0, 1);
+    const double tinyChainR02 = tinyChain.computeEffectiveResistance(0, 2);
+    const double tinyChainK = tinyChain.computeKirchhoffIndex();
+    CHECK(std::isfinite(tinyChainR01));
+    CHECK(std::isfinite(tinyChainR02));
+    CHECK(std::isfinite(tinyChainK));
+    CHECK_THAT(tinyChainR01, Catch::Matchers::WithinRel(hugeR, 1e-12));
+    CHECK_THAT(tinyChainR02, Catch::Matchers::WithinRel(2.0 * hugeR, 1e-12));
+    CHECK_THAT(tinyChainK, Catch::Matchers::WithinRel(4.0 * hugeR, 1e-12));
+
+    // Tiny-weight 4-node ring also exercises contracted-chain localGreenDiag
+    // and prepareReducedPair without s * (running - s) overflow
+    const pt::ResistanceDistanceAnalysis tinyRing(
+      { 0, 1, 2, 3 }, { 1, 2, 3, 0 }, { tinyW, tinyW, tinyW, tinyW }, 4);
+    const std::vector<std::pair<size_t, size_t>> ringPairs = {
+      { 0, 1 }, { 1, 2 }, { 1, 3 }, { 0, 2 }
+    };
+    const Eigen::VectorXd tinyRingBatched =
+      tinyRing.computeEffectiveResistanceBatched(ringPairs, 2);
+    for (Eigen::Index idx = 0; idx < tinyRingBatched.size(); ++idx) {
+      CHECK(std::isfinite(tinyRingBatched(idx)));
+    }
+    CHECK_THAT(tinyRingBatched(0),
+               Catch::Matchers::WithinRel(0.75 * hugeR, 1e-12));
+    CHECK_THAT(tinyRingBatched(1),
+               Catch::Matchers::WithinRel(0.75 * hugeR, 1e-12));
+    CHECK_THAT(tinyRingBatched(2),
+               Catch::Matchers::WithinRel(1.0 * hugeR, 1e-12));
+    CHECK_THAT(tinyRingBatched(3),
+               Catch::Matchers::WithinRel(1.0 * hugeR, 1e-12));
+    const double tinyRingK = tinyRing.computeKirchhoffIndex();
+    CHECK(std::isfinite(tinyRingK));
+    CHECK_THAT(tinyRingK, Catch::Matchers::WithinRel(5.0 * hugeR, 1e-12));
+  }
+
+  SECTION("fromMatrix ignores tiny positive off-diagonal roundoff")
+  {
+    Eigen::SparseMatrix<double> L(4, 4);
+    L.insert(0, 0) = 1.0;
+    L.insert(0, 1) = -1.0;
+    L.insert(1, 0) = -1.0;
+    L.insert(1, 1) = 1.0;
+    L.insert(1, 2) = 1e-13;
+    L.insert(2, 1) = 1e-13;
+    L.insert(2, 2) = 1.0;
+    L.insert(2, 3) = -1.0;
+    L.insert(3, 2) = -1.0;
+    L.insert(3, 3) = 1.0;
+    L.makeCompressed();
+
+    const pt::ResistanceDistanceAnalysis rda =
+      pt::ResistanceDistanceAnalysis::fromMatrix(L);
+    CHECK(rda.getNrOfConnectedComponents() == 2);
+    CHECK_FALSE(rda.isConnected());
+    CHECK_THAT(rda.computeEffectiveResistance(0, 1),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK_THAT(rda.computeEffectiveResistance(2, 3),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK(std::isinf(rda.computeEffectiveResistance(0, 2)));
+    const Eigen::MatrixXd allR = rda.computeAllPairsEffectiveResistance();
+    REQUIRE(allR.rows() == 4);
+    CHECK_THAT(allR(0, 1), Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK_THAT(allR(2, 3), Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK(std::isinf(allR(0, 2)));
+  }
+
+  SECTION("fromMatrix handles one-sided negative off-diagonal roundoff")
+  {
+    // Two edges 0-1 and 2-3, joined only by a lower-triangle entry
+    Eigen::SparseMatrix<double> L(4, 4);
+    L.insert(0, 0) = 1.0;
+    L.insert(0, 1) = -1.0;
+    L.insert(1, 0) = -1.0;
+    L.insert(1, 1) = 1.0;
+    L.insert(2, 1) = -1e-13;
+    L.insert(2, 2) = 1.0;
+    L.insert(2, 3) = -1.0;
+    L.insert(3, 2) = -1.0;
+    L.insert(3, 3) = 1.0;
+    L.makeCompressed();
+
+    const pt::ResistanceDistanceAnalysis rda =
+      pt::ResistanceDistanceAnalysis::fromMatrix(L);
+    CHECK(rda.getNrOfConnectedComponents() == 1);
+    CHECK_THAT(rda.computeEffectiveResistance(0, 1),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK_THAT(rda.computeEffectiveResistance(2, 3),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK_THAT(rda.computeEffectiveResistance(0, 3),
+               Catch::Matchers::WithinRel(2e13, 1e-6));
+    CHECK(rda.computeTotalResistancePerNode().allFinite());
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator FFT time-averaged observables",
+          "[sim][RouseBrownianSimulator]")
+{
+  SECTION("Exact agreement with O(N M^2) reference across frame counts")
+  {
+    const size_t N = 5;
+    const std::vector<size_t> frameCounts = {
+      1, 2, 17, 32, 33, 64, 65, 100, 257
+    };
+    const size_t maxFrames = frameCounts.back();
+
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(N, 1.0, 1.5, 1.2, 0.02);
+    sim.initializeRandomWalk(1.0, 77);
+    sim.setSeed(12345);
+    const ps::RouseSimulationResult fullRes = sim.run(maxFrames - 1, 1, true);
+    REQUIRE(fullRes.trajectory.size() == maxFrames);
+
+    for (const size_t M : frameCounts) {
+      CAPTURE(M);
+      const std::vector<Eigen::MatrixXd> traj(fullRes.trajectory.cbegin(),
+                                              fullRes.trajectory.cbegin() +
+                                                static_cast<std::ptrdiff_t>(M));
+
+      const Eigen::VectorXd refMsd = bruteForceTimeAveragedMSD(traj);
+      const Eigen::VectorXd gotMsd =
+        ps::RouseBrownianSimulator::computeMSD(traj, true);
+      REQUIRE(gotMsd.size() == static_cast<Eigen::Index>(M));
+
+      const Eigen::VectorXd refComMsd = bruteForceTimeAveragedComMSD(traj);
+      const Eigen::VectorXd gotComMsd =
+        ps::RouseBrownianSimulator::computeCenterOfMassMSD(traj, true);
+      REQUIRE(gotComMsd.size() == static_cast<Eigen::Index>(M));
+
+      const Eigen::VectorXd refAc =
+        bruteForceTimeAveragedEndToEndAutocorrelation(traj, 0, N - 1);
+      const Eigen::VectorXd gotAc =
+        ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+          traj, 0, N - 1, true);
+      REQUIRE(gotAc.size() == static_cast<Eigen::Index>(M));
+
+      for (Eigen::Index tau = 0; tau < static_cast<Eigen::Index>(M); ++tau) {
+        CHECK_THAT(
+          gotMsd(tau),
+          Catch::Matchers::WithinAbs(
+            refMsd(tau), 1e-10 * std::max(1.0, std::abs(refMsd(tau)))));
+        CHECK_THAT(
+          gotComMsd(tau),
+          Catch::Matchers::WithinAbs(
+            refComMsd(tau), 1e-10 * std::max(1.0, std::abs(refComMsd(tau)))));
+        CHECK_THAT(gotAc(tau),
+                   Catch::Matchers::WithinAbs(
+                     refAc(tau), 1e-10 * std::max(1.0, std::abs(refAc(tau)))));
+      }
+    }
+  }
+
+  SECTION("Cancellation immunity under large constant coordinate offset")
+  {
+    const size_t N = 6;
+    const size_t M = 100;
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(N, 1.0, 1.0, 1.0, 0.02);
+    sim.initializeRandomWalk(1.0, 99);
+    sim.setSeed(54321);
+    const ps::RouseSimulationResult res = sim.run(M - 1, 1, true);
+    REQUIRE(res.trajectory.size() == M);
+
+    std::vector<Eigen::MatrixXd> shiftedTraj;
+    shiftedTraj.reserve(M);
+    for (const Eigen::MatrixXd& frame : res.trajectory) {
+      shiftedTraj.push_back(frame.array() + 1e6);
+    }
+
+    const Eigen::VectorXd msdUnshifted =
+      ps::RouseBrownianSimulator::computeMSD(res.trajectory, true);
+    const Eigen::VectorXd msdShifted =
+      ps::RouseBrownianSimulator::computeMSD(shiftedTraj, true);
+
+    const Eigen::VectorXd comMsdUnshifted =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(res.trajectory, true);
+    const Eigen::VectorXd comMsdShifted =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(shiftedTraj, true);
+
+    const Eigen::VectorXd acUnshifted =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        res.trajectory, 0, N - 1, true);
+    const Eigen::VectorXd acShifted =
+      ps::RouseBrownianSimulator::computeEndToEndAutocorrelation(
+        shiftedTraj, 0, N - 1, true);
+
+    for (Eigen::Index tau = 0; tau < static_cast<Eigen::Index>(M); ++tau) {
+      CHECK_THAT(msdShifted(tau),
+                 Catch::Matchers::WithinAbs(
+                   msdUnshifted(tau),
+                   1e-9 * std::max(1.0, std::abs(msdUnshifted(tau)))));
+      CHECK_THAT(comMsdShifted(tau),
+                 Catch::Matchers::WithinAbs(
+                   comMsdUnshifted(tau),
+                   1e-9 * std::max(1.0, std::abs(comMsdUnshifted(tau)))));
+      CHECK_THAT(
+        acShifted(tau),
+        Catch::Matchers::WithinAbs(
+          acUnshifted(tau), 1e-9 * std::max(1.0, std::abs(acUnshifted(tau)))));
+    }
+  }
+
+  SECTION("Zero-displacement constant trajectory and N = 1 trajectory")
+  {
+    const size_t M = 100;
+    Eigen::MatrixXd constFrame(5, 3);
+    constFrame << 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0,
+      13.0, 14.0, 15.0;
+    const std::vector<Eigen::MatrixXd> constTraj(M, constFrame);
+    const Eigen::VectorXd constMsd =
+      ps::RouseBrownianSimulator::computeMSD(constTraj, true);
+    const Eigen::VectorXd constComMsd =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(constTraj, true);
+    REQUIRE(constMsd.size() == static_cast<Eigen::Index>(M));
+    REQUIRE(constComMsd.size() == static_cast<Eigen::Index>(M));
+    for (Eigen::Index tau = 0; tau < static_cast<Eigen::Index>(M); ++tau) {
+      CHECK_THAT(constMsd(tau), Catch::Matchers::WithinAbs(0.0, 1e-12));
+      CHECK_THAT(constComMsd(tau), Catch::Matchers::WithinAbs(0.0, 1e-12));
+    }
+
+    ps::RouseBrownianSimulator single =
+      ps::RouseBrownianSimulator::createLinearChain(1, 1.0, 1.0, 1.5, 0.02);
+    single.setSeed(2468);
+    const ps::RouseSimulationResult singleRes = single.run(M - 1, 1, true);
+    REQUIRE(singleRes.trajectory.size() == M);
+    const Eigen::VectorXd singleRef =
+      bruteForceTimeAveragedMSD(singleRes.trajectory);
+    const Eigen::VectorXd singleMsd =
+      ps::RouseBrownianSimulator::computeMSD(singleRes.trajectory, true);
+    const Eigen::VectorXd singleComMsd =
+      ps::RouseBrownianSimulator::computeCenterOfMassMSD(singleRes.trajectory,
+                                                         true);
+    REQUIRE(singleMsd.size() == static_cast<Eigen::Index>(M));
+    REQUIRE(singleComMsd.size() == static_cast<Eigen::Index>(M));
+    for (Eigen::Index tau = 0; tau < static_cast<Eigen::Index>(M); ++tau) {
+      CHECK_THAT(singleMsd(tau),
+                 Catch::Matchers::WithinAbs(
+                   singleComMsd(tau),
+                   1e-10 * std::max(1.0, std::abs(singleComMsd(tau)))));
+      CHECK_THAT(
+        singleMsd(tau),
+        Catch::Matchers::WithinAbs(
+          singleRef(tau), 1e-10 * std::max(1.0, std::abs(singleRef(tau)))));
+    }
   }
 }
