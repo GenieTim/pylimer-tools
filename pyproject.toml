@@ -19,7 +19,7 @@ before-all = "choco install -y eigen"
 
 [build-system]
 requires = [
-    "setuptools>=42",
+    "setuptools>=84.2.1",
     "wheel",
     "scikit-build",
     "pybind11",
