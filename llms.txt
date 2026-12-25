@@ -106,8 +106,10 @@
 - [AveFileReader](api/pylimer_tools_cpp.AveFileReader.html.md): Bases: pybind11_object
 - [Axis](api/pylimer_tools_cpp.Axis.html.md): Bases: Enum
 - [BackTrackStatus](api/pylimer_tools_cpp.BackTrackStatus.html.md): Bases: Enum
+- [BatchedCorrelator](api/pylimer_tools_cpp.BatchedCorrelator.html.md): Bases: pybind11_object
 - [BondLengthStats](api/pylimer_tools_cpp.BondLengthStats.html.md): Bases: pybind11_object
 - [Box](api/pylimer_tools_cpp.Box.html.md): Bases: pybind11_object
+- [ChainEquilibrationMode](api/pylimer_tools_cpp.ChainEquilibrationMode.html.md): Bases: Enum
 - [ComputeBackend](api/pylimer_tools_cpp.ComputeBackend.html.md): Bases: Enum
 - [ComputedDoubleValues](api/pylimer_tools_cpp.ComputedDoubleValues.html.md): Bases: IntEnum
 - [ComputedIntValues](api/pylimer_tools_cpp.ComputedIntValues.html.md): Bases: IntEnum
@@ -173,17 +175,17 @@
 - [Universe](api/pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
 - [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:19.822 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:18.914 total execution time for 6 files from auto_examples/dpd_simulations:
 - [Force Balance 2](auto_examples/force_balance/plot_force_balance_2.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:12.016 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:11.057 total execution time for 14 files from auto_examples/force_balance:
 - [Save Generated Network](auto_examples/network_generator/plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:03.248 total execution time for 9 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:44.849 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.619 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.498 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:03.105 total execution time for 9 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:37.317 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.523 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.279 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.841 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:02.515 total execution time for 2 files from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.734 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:02.606 total execution time for 2 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

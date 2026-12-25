@@ -21,6 +21,7 @@ Universe
       ~Universe.compute_bond_length_stats
       ~Universe.compute_bond_lengths
       ~Universe.compute_bond_vectors
+      ~Universe.compute_dangling_chain_weight_fraction
       ~Universe.compute_dihedral_angles
       ~Universe.compute_dxs
       ~Universe.compute_dys
@@ -29,6 +30,7 @@ Universe
       ~Universe.compute_end_to_end_stats
       ~Universe.compute_end_to_end_vectors
       ~Universe.compute_end_to_end_vectors_by_key
+      ~Universe.compute_lower_bound_soluble_weight_fraction
       ~Universe.compute_mean_end_to_end_distance
       ~Universe.compute_mean_squared_end_to_end_distance
       ~Universe.compute_mean_strand_length
@@ -123,6 +125,7 @@ Universe
    .. automethod:: compute_bond_length_stats
    .. automethod:: compute_bond_lengths
    .. automethod:: compute_bond_vectors
+   .. automethod:: compute_dangling_chain_weight_fraction
    .. automethod:: compute_dihedral_angles
    .. automethod:: compute_dxs
    .. automethod:: compute_dys
@@ -131,6 +134,7 @@ Universe
    .. automethod:: compute_end_to_end_stats
    .. automethod:: compute_end_to_end_vectors
    .. automethod:: compute_end_to_end_vectors_by_key
+   .. automethod:: compute_lower_bound_soluble_weight_fraction
    .. automethod:: compute_mean_end_to_end_distance
    .. automethod:: compute_mean_squared_end_to_end_distance
    .. automethod:: compute_mean_strand_length

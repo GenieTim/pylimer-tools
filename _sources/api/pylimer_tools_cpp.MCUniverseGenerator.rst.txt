@@ -23,6 +23,7 @@ MCUniverseGenerator
       ~MCUniverseGenerator.compute_bond_length_stats
       ~MCUniverseGenerator.compute_end_to_end_stats
       ~MCUniverseGenerator.compute_strand_bond_counts
+      ~MCUniverseGenerator.config_chain_equilibration_mode
       ~MCUniverseGenerator.config_max_distance_provider
       ~MCUniverseGenerator.config_nr_of_mc_steps
       ~MCUniverseGenerator.config_primary_loop_probability
@@ -32,6 +33,7 @@ MCUniverseGenerator
       ~MCUniverseGenerator.determine_effective_functionality_per_type
       ~MCUniverseGenerator.disable_max_distance
       ~MCUniverseGenerator.get_box
+      ~MCUniverseGenerator.get_chain_equilibration_mode
       ~MCUniverseGenerator.get_crosslinker_universe
       ~MCUniverseGenerator.get_current_crosslinker_conversion
       ~MCUniverseGenerator.get_current_strand_conversion
@@ -74,6 +76,7 @@ MCUniverseGenerator
    .. automethod:: compute_bond_length_stats
    .. automethod:: compute_end_to_end_stats
    .. automethod:: compute_strand_bond_counts
+   .. automethod:: config_chain_equilibration_mode
    .. automethod:: config_max_distance_provider
    .. automethod:: config_nr_of_mc_steps
    .. automethod:: config_primary_loop_probability
@@ -83,6 +86,7 @@ MCUniverseGenerator
    .. automethod:: determine_effective_functionality_per_type
    .. automethod:: disable_max_distance
    .. automethod:: get_box
+   .. automethod:: get_chain_equilibration_mode
    .. automethod:: get_crosslinker_universe
    .. automethod:: get_current_crosslinker_conversion
    .. automethod:: get_current_strand_conversion

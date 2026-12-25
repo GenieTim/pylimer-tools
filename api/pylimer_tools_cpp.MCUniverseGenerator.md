@@ -52,6 +52,7 @@ Overloaded function.
 | [`compute_bond_length_stats`](#pylimer_tools_cpp.MCUniverseGenerator.compute_bond_length_stats)(self)                     | Stream over strands in O(1) strand memory to compute realized bond length statistics without constructing a Universe.                                                                      |
 | [`compute_end_to_end_stats`](#pylimer_tools_cpp.MCUniverseGenerator.compute_end_to_end_stats)(self[, category])          | Stream over strands matching category to compute end-to-end distance statistics without constructing a Universe.                                                                           |
 | [`compute_strand_bond_counts`](#pylimer_tools_cpp.MCUniverseGenerator.compute_strand_bond_counts)(self[, category])        | Return the number of bonds for each strand matching category.                                                                                                                              |
+| [`config_chain_equilibration_mode`](#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode)(self, mode)         | Set the algorithm used to sample or equilibrate internal bead positions of chains.                                                                                                         |
 | [`config_max_distance_provider`](#pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider)(self, provider)        | Set the provider of the maximum distance within which partners are searched.                                                                                                               |
 | [`config_nr_of_mc_steps`](#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)(self[, n_steps])              | Set the number of Monte-Carlo steps during bond length equilibration.                                                                                                                      |
 | [`config_primary_loop_probability`](#pylimer_tools_cpp.MCUniverseGenerator.config_primary_loop_probability)(self[, ...])        | Configure an additional weight reduction for the primary loop formation.                                                                                                                   |
@@ -61,6 +62,7 @@ Overloaded function.
 | [`determine_effective_functionality_per_type`](#pylimer_tools_cpp.MCUniverseGenerator.determine_effective_functionality_per_type)(self)    | Compute effective functionality (mean degree) per atom type without constructing a Universe.                                                                                               |
 | [`disable_max_distance`](#pylimer_tools_cpp.MCUniverseGenerator.disable_max_distance)(self)                          | Disable the maximum distance provider to allow unlimited distance sampling.                                                                                                                |
 | [`get_box`](#pylimer_tools_cpp.MCUniverseGenerator.get_box)(self)                                       | Get the simulation box of the generator.                                                                                                                                                   |
+| [`get_chain_equilibration_mode`](#pylimer_tools_cpp.MCUniverseGenerator.get_chain_equilibration_mode)(self)                  | Get the configured chain equilibration mode.                                                                                                                                               |
 | [`get_crosslinker_universe`](#pylimer_tools_cpp.MCUniverseGenerator.get_crosslinker_universe)(self)                      | Get a copy of the internal CrosslinkerUniverse (crosslinker coordinates and strand topology) without instantiating individual strand beads or constructing a Universe.                     |
 | [`get_current_crosslinker_conversion`](#pylimer_tools_cpp.MCUniverseGenerator.get_current_crosslinker_conversion)(self)            | Get the current conversion of crosslinkers, i.e., the fraction of crosslinkers that have been linked to strands.                                                                           |
 | [`get_current_strand_conversion`](#pylimer_tools_cpp.MCUniverseGenerator.get_current_strand_conversion)(self)                 | Get the current conversion of strands, i.e., the fraction of the connectable strand ends that have been consumed.                                                                          |
@@ -263,6 +265,13 @@ Return the number of bonds for each strand matching category.
 * **Returns:**
   List of bond counts per matching strand.
 
+#### config_chain_equilibration_mode(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), mode: [pylimer_tools_cpp.ChainEquilibrationMode](pylimer_tools_cpp.ChainEquilibrationMode.md#pylimer_tools_cpp.ChainEquilibrationMode)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Set the algorithm used to sample or equilibrate internal bead positions of chains.
+
+* **Parameters:**
+  **mode** – ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+
 #### config_max_distance_provider(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), provider: [pylimer_tools_cpp.MaxDistanceProvider](pylimer_tools_cpp.MaxDistanceProvider.md#pylimer_tools_cpp.MaxDistanceProvider)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Set the provider of the maximum distance within which partners are searched.
@@ -332,6 +341,13 @@ Get the simulation box of the generator.
 
 * **Returns:**
   The Box object.
+
+#### get_chain_equilibration_mode(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator)) → [pylimer_tools_cpp.ChainEquilibrationMode](pylimer_tools_cpp.ChainEquilibrationMode.md#pylimer_tools_cpp.ChainEquilibrationMode)
+
+Get the configured chain equilibration mode.
+
+* **Returns:**
+  Current ChainEquilibrationMode.
 
 #### get_crosslinker_universe(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator)) → [pylimer_tools_cpp.CrosslinkerUniverse](pylimer_tools_cpp.CrosslinkerUniverse.md#pylimer_tools_cpp.CrosslinkerUniverse)
 

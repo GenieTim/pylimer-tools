@@ -345,8 +345,10 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.AveFileReader.html">AveFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Axis.html">Axis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BackTrackStatus.html">BackTrackStatus</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BatchedCorrelator.html">BatchedCorrelator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BondLengthStats.html">BondLengthStats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Box.html">Box</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ChainEquilibrationMode.html">ChainEquilibrationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputeBackend.html">ComputeBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedDoubleValues.html">ComputedDoubleValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
@@ -465,7 +467,7 @@
 <span class="sig-prename descclassname"><span class="pre">pylimer_tools_cpp.</span></span><span class="sig-name descname"><span class="pre">randomly_sample_entanglements_on_demand</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pylimer_tools_cpp.randomly_sample_entanglements_on_demand" title="Link to this definition">¶</a></dt>
 <dd><p>Overloaded function.</p>
 <ol class="arabic">
-<li><p>randomly_sample_entanglements_on_demand(box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -&gt; pylimer_tools_cpp.StrandPairEntanglements</p>
+<li><p>randomly_sample_entanglements_on_demand(box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -&gt; pylimer_tools_cpp.StrandPairEntanglements</p>
 <blockquote>
 <div><p>Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
 using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
@@ -502,10 +504,13 @@ while sampling from the exact discrete multi-bead chain conformations.</p>
 <dt class="field-even">param n_mc_steps<span class="colon">:</span></dt>
 <dd class="field-even"><p>Number of MC equilibration steps per chain (default: 0).</p>
 </dd>
+<dt class="field-odd">param equilibration_mode<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use <cite>n_mc_steps</cite>.</p>
+</dd>
 </dl>
 </div></blockquote>
 </li>
-<li><p>randomly_sample_entanglements_on_demand(crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, box: pylimer_tools_cpp.Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -&gt; pylimer_tools_cpp.StrandPairEntanglements</p></li>
+<li><p>randomly_sample_entanglements_on_demand(crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, box: pylimer_tools_cpp.Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -&gt; pylimer_tools_cpp.StrandPairEntanglements</p></li>
 </ol>
 </dd></dl>
 

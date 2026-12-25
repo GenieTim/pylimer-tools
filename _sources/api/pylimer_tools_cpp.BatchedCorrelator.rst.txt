@@ -1,0 +1,51 @@
+BatchedCorrelator
+=================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: BatchedCorrelator
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~BatchedCorrelator.correlation
+      ~BatchedCorrelator.m
+      ~BatchedCorrelator.means
+      ~BatchedCorrelator.num_correlators
+      ~BatchedCorrelator.num_samples
+      ~BatchedCorrelator.num_signals
+      ~BatchedCorrelator.p
+      ~BatchedCorrelator.times
+
+   .. rubric:: Methods Summary
+
+   .. autosummary::
+
+      ~BatchedCorrelator.add
+      ~BatchedCorrelator.add_batch
+      ~BatchedCorrelator.evaluate
+      ~BatchedCorrelator.evaluate_mean
+      ~BatchedCorrelator.reset
+      ~BatchedCorrelator.set_size
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: correlation
+   .. autoattribute:: m
+   .. autoattribute:: means
+   .. autoattribute:: num_correlators
+   .. autoattribute:: num_samples
+   .. autoattribute:: num_signals
+   .. autoattribute:: p
+   .. autoattribute:: times
+
+   .. rubric:: Methods Documentation
+
+   .. automethod:: add
+   .. automethod:: add_batch
+   .. automethod:: evaluate
+   .. automethod:: evaluate_mean
+   .. automethod:: reset
+   .. automethod:: set_size

@@ -347,8 +347,10 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.AveFileReader.html">AveFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Axis.html">Axis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.BackTrackStatus.html">BackTrackStatus</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.BatchedCorrelator.html">BatchedCorrelator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.BondLengthStats.html">BondLengthStats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Box.html">Box</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ChainEquilibrationMode.html">ChainEquilibrationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ComputeBackend.html">ComputeBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ComputedDoubleValues.html">ComputedDoubleValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
@@ -548,11 +550,17 @@
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.BackTrackStatus.html#pylimer_tools_cpp.BackTrackStatus" title="pylimer_tools_cpp.BackTrackStatus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BackTrackStatus</span></code></a>(*values)</p></td>
 <td><p>Enum for controlling the strand linking process in linkStrandsCallback.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.BondLengthStats.html#pylimer_tools_cpp.BondLengthStats" title="pylimer_tools_cpp.BondLengthStats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BondLengthStats</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.BatchedCorrelator.html#pylimer_tools_cpp.BatchedCorrelator" title="pylimer_tools_cpp.BatchedCorrelator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BatchedCorrelator</span></code></a>(self[, num_signals, ...])</p></td>
+<td><p>Batched multi-tau scalar autocorrelator operating on <code class="docutils literal notranslate"><span class="pre">num_signals</span></code> synchronized signals simultaneously.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.BondLengthStats.html#pylimer_tools_cpp.BondLengthStats" title="pylimer_tools_cpp.BondLengthStats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BondLengthStats</span></code></a>(self)</p></td>
 <td><p>Summary statistics for realized bond lengths.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box" title="pylimer_tools_cpp.Box"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Box</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box" title="pylimer_tools_cpp.Box"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Box</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Periodic simulation box supporting orthorhombic, LAMMPS triclinic, and general 3D parallelepiped cell matrices with exact Voronoi minimum-image periodic boundary conditions.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ChainEquilibrationMode.html#pylimer_tools_cpp.ChainEquilibrationMode" title="pylimer_tools_cpp.ChainEquilibrationMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChainEquilibrationMode</span></code></a>(*values)</p></td>
+<td><p>Algorithm used to sample or equilibrate internal bead positions of chains.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend" title="pylimer_tools_cpp.ComputeBackend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ComputeBackend</span></code></a>(*values)</p></td>
 <td><p>Hardware compute backend for approximate spectral methods.</p></td>

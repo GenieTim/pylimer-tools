@@ -38,6 +38,7 @@ Overloaded function.
 | [`compute_bond_length_stats`](#pylimer_tools_cpp.Universe.compute_bond_length_stats)(self)                   | Compute summary bond length statistics (count, mean, mean squared, min, max) from the Universe's actual bond coordinates.                                                                                        |
 | [`compute_bond_lengths`](#pylimer_tools_cpp.Universe.compute_bond_lengths)(self)                        | Compute the length of each bond in the universe, respecting periodic boundaries.                                                                                                                                 |
 | [`compute_bond_vectors`](#pylimer_tools_cpp.Universe.compute_bond_vectors)(self)                        | Compute the vector of each bond (from its first to its second atom), using the minimum image convention of the periodic box.                                                                                     |
+| [`compute_dangling_chain_weight_fraction`](#pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction)(self)      | Compute the weight fraction and number fraction of primary dangling chains in the network.                                                                                                                       |
 | [`compute_dihedral_angles`](#pylimer_tools_cpp.Universe.compute_dihedral_angles)(self)                     | Compute the value of each dihedral angle returned by [`get_dihedral_angles()`](#pylimer_tools_cpp.Universe.get_dihedral_angles), respecting periodic boundaries.                                                     |
 | [`compute_dxs`](#pylimer_tools_cpp.Universe.compute_dxs)(self, atom_ids_from, atom_ids_to)     | Compute the minimum-image x-component of `position(to) - position(from)`.                                                                                                                                        |
 | [`compute_dys`](#pylimer_tools_cpp.Universe.compute_dys)(self, atom_ids_from, atom_ids_to)     | Compute the minimum-image y-component of `position(to) - position(from)`.                                                                                                                                        |
@@ -46,6 +47,7 @@ Overloaded function.
 | [`compute_end_to_end_stats`](#pylimer_tools_cpp.Universe.compute_end_to_end_stats)(self[, ...])             | Compute summary end-to-end distance statistics (count, count of zero-length strands, mean, mean squared) for strands matching `category` from the Universe's actual coordinates.                                 |
 | [`compute_end_to_end_vectors`](#pylimer_tools_cpp.Universe.compute_end_to_end_vectors)(self[, ...])           | Compute the end-to-end vector of each strand matching `category`.                                                                                                                                                |
 | [`compute_end_to_end_vectors_by_key`](#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key)(self[, ...])    | Compute the minimum-image vector between the two crosslinkers of each strand or free chain with exactly two crosslinkers (primary loops and dangling chains are skipped).                                        |
+| [`compute_lower_bound_soluble_weight_fraction`](#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction)(self) | Compute a lower bound on the weight fraction of soluble material by summing the masses of cycle-free connected components below the mass threshold.                                                              |
 | [`compute_mean_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance)(self[, ...])     | Compute the mean of the end-to-end distances of all strands in the network.                                                                                                                                      |
 | [`compute_mean_squared_end_to_end_distance`](#pylimer_tools_cpp.Universe.compute_mean_squared_end_to_end_distance)(self)    | Compute the mean square of the end-to-end distances of the strands (incl.                                                                                                                                        |
 | [`compute_mean_strand_length`](#pylimer_tools_cpp.Universe.compute_mean_strand_length)(self, ...)             | Compute the mean number of beads per strand, i.e. the mean number of atoms of the molecules obtained when omitting the crosslinkers.                                                                             |
@@ -247,6 +249,18 @@ using the minimum image convention of the periodic box.
 * **Returns:**
   Array of shape (number of bonds, 3), in the order of [`get_edges()`](#pylimer_tools_cpp.Universe.get_edges)
 
+#### compute_dangling_chain_weight_fraction(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2) → [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[float](https://docs.python.org/3/builtins/functions.html#float), [float](https://docs.python.org/3/builtins/functions.html#float)]
+
+Compute the weight fraction and number fraction of primary dangling
+chains in the network.
+
+Missing atom-type masses default to `1.0`.
+
+* **Parameters:**
+  **crosslinker_type** – Atom type used to split strands (default: 2)
+* **Returns:**
+  Tuple `(weight_fraction, number_fraction)`
+
 #### compute_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Compute the value of each dihedral angle returned by
@@ -351,6 +365,19 @@ The vectors point from the crosslinker with the lower atom ID to the other.
   **crosslinker_type** – The type of crosslinker atoms
 * **Returns:**
   Dictionary of molecule key (see [`get_key()`](pylimer_tools_cpp.Molecule.html.md#pylimer_tools_cpp.Molecule.get_key)) to the vector
+
+#### compute_lower_bound_soluble_weight_fraction(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), rel_tol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.75, abs_tol: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute a lower bound on the weight fraction of soluble material by
+summing the masses of cycle-free connected components below the mass
+threshold.
+
+* **Parameters:**
+  * **rel_tol** – Fraction of the largest component mass used as
+    threshold when `abs_tol` is None (default: 0.75)
+  * **abs_tol** – Optional absolute mass threshold overriding `rel_tol`
+* **Returns:**
+  Lower-bound soluble weight fraction (0.0 if empty or zero mass)
 
 #### compute_mean_end_to_end_distance(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, derive_image_flags: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [float](https://docs.python.org/3/builtins/functions.html#float)
 

@@ -345,8 +345,10 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.AveFileReader.html">AveFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Axis.html">Axis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BackTrackStatus.html">BackTrackStatus</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BatchedCorrelator.html">BatchedCorrelator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BondLengthStats.html">BondLengthStats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Box.html">Box</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ChainEquilibrationMode.html">ChainEquilibrationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputeBackend.html">ComputeBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedDoubleValues.html">ComputedDoubleValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
@@ -533,29 +535,35 @@ atoms, bonds, angles, and the simulation box.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_bond_vectors" title="pylimer_tools_cpp.Universe.compute_bond_vectors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_bond_vectors</span></code></a>(self)</p></td>
 <td><p>Compute the vector of each bond (from its first to its second atom), using the minimum image convention of the periodic box.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dihedral_angles" title="pylimer_tools_cpp.Universe.compute_dihedral_angles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dihedral_angles</span></code></a>(self)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction" title="pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dangling_chain_weight_fraction</span></code></a>(self)</p></td>
+<td><p>Compute the weight fraction and number fraction of primary dangling chains in the network.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dihedral_angles" title="pylimer_tools_cpp.Universe.compute_dihedral_angles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dihedral_angles</span></code></a>(self)</p></td>
 <td><p>Compute the value of each dihedral angle returned by <a class="reference internal" href="#pylimer_tools_cpp.Universe.get_dihedral_angles" title="pylimer_tools_cpp.Universe.get_dihedral_angles"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_dihedral_angles()</span></code></a>, respecting periodic boundaries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dxs" title="pylimer_tools_cpp.Universe.compute_dxs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dxs</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dxs" title="pylimer_tools_cpp.Universe.compute_dxs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dxs</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
 <td><p>Compute the minimum-image x-component of <code class="docutils literal notranslate"><span class="pre">position(to)</span> <span class="pre">-</span> <span class="pre">position(from)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dys" title="pylimer_tools_cpp.Universe.compute_dys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dys</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dys" title="pylimer_tools_cpp.Universe.compute_dys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dys</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
 <td><p>Compute the minimum-image y-component of <code class="docutils literal notranslate"><span class="pre">position(to)</span> <span class="pre">-</span> <span class="pre">position(from)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dzs" title="pylimer_tools_cpp.Universe.compute_dzs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dzs</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dzs" title="pylimer_tools_cpp.Universe.compute_dzs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dzs</span></code></a>(self, atom_ids_from, atom_ids_to)</p></td>
 <td><p>Compute the minimum-image z-component of <code class="docutils literal notranslate"><span class="pre">position(to)</span> <span class="pre">-</span> <span class="pre">position(from)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_distances" title="pylimer_tools_cpp.Universe.compute_end_to_end_distances"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_distances</span></code></a>(self[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_distances" title="pylimer_tools_cpp.Universe.compute_end_to_end_distances"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_distances</span></code></a>(self[, ...])</p></td>
 <td><p>Compute the end-to-end distance of each strand in the network.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_stats" title="pylimer_tools_cpp.Universe.compute_end_to_end_stats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_stats</span></code></a>(self[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_stats" title="pylimer_tools_cpp.Universe.compute_end_to_end_stats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_stats</span></code></a>(self[, ...])</p></td>
 <td><p>Compute summary end-to-end distance statistics (count, count of zero-length strands, mean, mean squared) for strands matching <code class="docutils literal notranslate"><span class="pre">category</span></code> from the Universe's actual coordinates.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors" title="pylimer_tools_cpp.Universe.compute_end_to_end_vectors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_vectors</span></code></a>(self[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors" title="pylimer_tools_cpp.Universe.compute_end_to_end_vectors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_vectors</span></code></a>(self[, ...])</p></td>
 <td><p>Compute the end-to-end vector of each strand matching <code class="docutils literal notranslate"><span class="pre">category</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key" title="pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_vectors_by_key</span></code></a>(self[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key" title="pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_end_to_end_vectors_by_key</span></code></a>(self[, ...])</p></td>
 <td><p>Compute the minimum-image vector between the two crosslinkers of each strand or free chain with exactly two crosslinkers (primary loops and dangling chains are skipped).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction" title="pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_lower_bound_soluble_weight_fraction</span></code></a>(self)</p></td>
+<td><p>Compute a lower bound on the weight fraction of soluble material by summing the masses of cycle-free connected components below the mass threshold.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance" title="pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_mean_end_to_end_distance</span></code></a>(self[, ...])</p></td>
 <td><p>Compute the mean of the end-to-end distances of all strands in the network.</p></td>
@@ -990,6 +998,22 @@ using the minimum image convention of the periodic box.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction">
+<span class="sig-name descname"><span class="pre">compute_dangling_chain_weight_fraction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><span class="pre">pylimer_tools_cpp.Universe</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">crosslinker_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsInt" title="(in Python v3.15)"><span class="pre">SupportsInt</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction" title="Link to this definition">¶</a></dt>
+<dd><p>Compute the weight fraction and number fraction of primary dangling
+chains in the network.</p>
+<p>Missing atom-type masses default to <code class="docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction.params.crosslinker_type"></span><strong>crosslinker_type</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction.params.crosslinker_type">¶</a> – Atom type used to split strands (default: 2)</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Tuple <code class="docutils literal notranslate"><span class="pre">(weight_fraction,</span> <span class="pre">number_fraction)</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.Universe.compute_dihedral_angles">
 <span class="sig-name descname"><span class="pre">compute_dihedral_angles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><span class="pre">pylimer_tools_cpp.Universe</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.Universe.compute_dihedral_angles" title="Link to this definition">¶</a></dt>
 <dd><p>Compute the value of each dihedral angle returned by
@@ -1138,6 +1162,26 @@ The vectors point from the crosslinker with the lower atom ID to the other.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Dictionary of molecule key (see <a class="reference internal" href="pylimer_tools_cpp.Molecule.html#pylimer_tools_cpp.Molecule.get_key" title="pylimer_tools_cpp.Molecule.get_key"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_key()</span></code></a>) to the vector</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction">
+<span class="sig-name descname"><span class="pre">compute_lower_bound_soluble_weight_fraction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><span class="pre">pylimer_tools_cpp.Universe</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">rel_tol</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsFloat" title="(in Python v3.15)"><span class="pre">SupportsFloat</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.75</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">abs_tol</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsFloat" title="(in Python v3.15)"><span class="pre">SupportsFloat</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction" title="Link to this definition">¶</a></dt>
+<dd><p>Compute a lower bound on the weight fraction of soluble material by
+summing the masses of cycle-free connected components below the mass
+threshold.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.rel_tol"></span><strong>rel_tol</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.rel_tol">¶</a> – Fraction of the largest component mass used as
+threshold when <code class="docutils literal notranslate"><span class="pre">abs_tol</span></code> is None (default: 0.75)</p></li>
+<li><p><span class="target" id="pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.abs_tol"></span><strong>abs_tol</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.abs_tol">¶</a> – Optional absolute mass threshold overriding <code class="docutils literal notranslate"><span class="pre">rel_tol</span></code></p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Lower-bound soluble weight fraction (0.0 if empty or zero mass)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2371,6 +2415,7 @@ around the box have zero length.</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_bond_length_stats"><code class="docutils literal notranslate"><span class="pre">Universe.compute_bond_length_stats()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_bond_lengths"><code class="docutils literal notranslate"><span class="pre">Universe.compute_bond_lengths()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_bond_vectors"><code class="docutils literal notranslate"><span class="pre">Universe.compute_bond_vectors()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dangling_chain_weight_fraction"><code class="docutils literal notranslate"><span class="pre">Universe.compute_dangling_chain_weight_fraction()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dihedral_angles"><code class="docutils literal notranslate"><span class="pre">Universe.compute_dihedral_angles()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dxs"><code class="docutils literal notranslate"><span class="pre">Universe.compute_dxs()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_dys"><code class="docutils literal notranslate"><span class="pre">Universe.compute_dys()</span></code></a></li>
@@ -2379,6 +2424,7 @@ around the box have zero length.</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_stats"><code class="docutils literal notranslate"><span class="pre">Universe.compute_end_to_end_stats()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors"><code class="docutils literal notranslate"><span class="pre">Universe.compute_end_to_end_vectors()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_end_to_end_vectors_by_key"><code class="docutils literal notranslate"><span class="pre">Universe.compute_end_to_end_vectors_by_key()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction"><code class="docutils literal notranslate"><span class="pre">Universe.compute_lower_bound_soluble_weight_fraction()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_mean_end_to_end_distance"><code class="docutils literal notranslate"><span class="pre">Universe.compute_mean_end_to_end_distance()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_mean_squared_end_to_end_distance"><code class="docutils literal notranslate"><span class="pre">Universe.compute_mean_squared_end_to_end_distance()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.Universe.compute_mean_strand_length"><code class="docutils literal notranslate"><span class="pre">Universe.compute_mean_strand_length()</span></code></a></li>

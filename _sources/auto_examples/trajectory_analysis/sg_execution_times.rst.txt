@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:02.515** total execution time for 2 files **from auto_examples/trajectory_analysis**:
+**00:02.606** total execution time for 2 files **from auto_examples/trajectory_analysis**:
 
 .. container::
 
@@ -33,8 +33,8 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_trajectory_analysis.py` (``plot_trajectory_analysis.py``)
-     - 00:02.271
+     - 00:02.380
      - 0.0
    * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_multi_tau_correlator.py` (``plot_multi_tau_correlator.py``)
-     - 00:00.244
+     - 00:00.227
      - 0.0

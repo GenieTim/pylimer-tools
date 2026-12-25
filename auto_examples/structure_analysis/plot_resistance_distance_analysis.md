@@ -650,18 +650,18 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 0.98 ms
-  Batched multi-RHS: 0.40 ms (speedup: 2.48x)
+  Individual solves: 0.82 ms
+  Batched multi-RHS: 0.33 ms (speedup: 2.48x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   61.64 ms
-  All-pairs chunk_size=1:         0.46 ms
-  All-pairs chunk_size=128:       0.68 ms (vs loop: 90.3x, vs chunk=1: 0.68x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    15.57 ms
-  Kirchhoff fast (chunked):       0.06 ms (speedup: 266.5x, |diff|: 3.37e-07)
+  Pairwise loop (44,850 pairs):   48.83 ms
+  All-pairs chunk_size=1:         0.52 ms
+  All-pairs chunk_size=128:       0.76 ms (vs loop: 64.0x, vs chunk=1: 0.69x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    15.87 ms
+  Kirchhoff fast (chunked):       0.09 ms (speedup: 181.4x, |diff|: 3.37e-07)
 ```
 
-**Total running time of the script:** (0 minutes 1.072 seconds)
+**Total running time of the script:** (0 minutes 1.039 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>

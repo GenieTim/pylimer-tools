@@ -807,7 +807,7 @@ are counted as soluble
 
 * **Parameters:**
   * **network** – The polymer network to do the computation for
-  * **crosslinker_type** – The type of the junctions/crosslinkers to select them in the network
+  * **crosslinker_type** – The type of the junctions/crosslinkers to select them in the network (kept for backward compatibility)
   * **rel_tol** – The fraction of the maximum weight that counts as soluble. Ignored if abs_tol is specified
   * **abs_tol** – The weight from which on a component is not soluble anymore
 * **Returns:**

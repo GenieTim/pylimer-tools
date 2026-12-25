@@ -1,0 +1,19 @@
+ChainEquilibrationMode
+======================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: ChainEquilibrationMode
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~ChainEquilibrationMode.EXACT_GAUSSIAN
+      ~ChainEquilibrationMode.METROPOLIS_MC
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: EXACT_GAUSSIAN
+   .. autoattribute:: METROPOLIS_MC
