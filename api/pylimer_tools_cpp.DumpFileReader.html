@@ -351,6 +351,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BondLengthStats.html">BondLengthStats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Box.html">Box</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ChainEquilibrationMode.html">ChainEquilibrationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.CompressionFormat.html">CompressionFormat</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputeBackend.html">ComputeBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedDoubleValues.html">ComputedDoubleValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
@@ -494,13 +495,16 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.has_key" title="pylimer_tools_cpp.DumpFileReader.has_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_key</span></code></a>(self, header_key)</p></td>
 <td><p>Check whether the read section metadata contains the specified header.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_column" title="pylimer_tools_cpp.DumpFileReader.key_has_column"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_has_column</span></code></a>(self, header_key, column_name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.is_compressed_file" title="pylimer_tools_cpp.DumpFileReader.is_compressed_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_compressed_file</span></code></a>(self)</p></td>
+<td><p>Check whether the opened dump file is compressed (.gz or .zst).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_column" title="pylimer_tools_cpp.DumpFileReader.key_has_column"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_has_column</span></code></a>(self, header_key, column_name)</p></td>
 <td><p>Check whether the specified header defines the given column name.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_directional_column" title="pylimer_tools_cpp.DumpFileReader.key_has_directional_column"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_has_directional_column</span></code></a>(self, header_key)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_directional_column" title="pylimer_tools_cpp.DumpFileReader.key_has_directional_column"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_has_directional_column</span></code></a>(self, header_key)</p></td>
 <td><p>Check whether the header of the first section has all the three columns {dir_prefix}{x|y|z}{dir_suffix}.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.read" title="pylimer_tools_cpp.DumpFileReader.read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read</span></code></a>(self)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.read" title="pylimer_tools_cpp.DumpFileReader.read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read</span></code></a>(self)</p></td>
 <td><p>Read the whole file.</p></td>
 </tr>
 </tbody>
@@ -638,6 +642,17 @@
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DumpFileReader.is_compressed_file">
+<span class="sig-name descname"><span class="pre">is_compressed_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader" title="pylimer_tools_cpp.DumpFileReader"><span class="pre">pylimer_tools_cpp.DumpFileReader</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DumpFileReader.is_compressed_file" title="Link to this definition">¶</a></dt>
+<dd><p>Check whether the opened dump file is compressed (.gz or .zst).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if the dump file uses gzip or zstd compression</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.DumpFileReader.key_has_column">
 <span class="sig-name descname"><span class="pre">key_has_column</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader" title="pylimer_tools_cpp.DumpFileReader"><span class="pre">pylimer_tools_cpp.DumpFileReader</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">header_key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">column_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DumpFileReader.key_has_column" title="Link to this definition">¶</a></dt>
 <dd><p>Check whether the specified header defines the given column name.</p>
@@ -744,6 +759,7 @@
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.get_numeric_values_for_at"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.get_numeric_values_for_at()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.get_string_values_for_at"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.get_string_values_for_at()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.has_key"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.has_key()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.is_compressed_file"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.is_compressed_file()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_column"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.key_has_column()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.key_has_directional_column"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.key_has_directional_column()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DumpFileReader.read"><code class="docutils literal notranslate"><span class="pre">DumpFileReader.read()</span></code></a></li>

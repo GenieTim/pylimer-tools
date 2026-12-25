@@ -137,7 +137,7 @@ Loading cached example data from entanglement_sampling_comparison_cache.npz...
 
 Explicit bead generation inflates peak resident memory (RSS) due to bead coordinate arrays,
 neighbor search structures, and bond graphs. On-demand bounding-box sampling keeps memory
-nearly flat while also running faster on large networks.
+nearly flat at a similar runtime.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 123-127 -->
 ```Python
@@ -222,9 +222,9 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 1.096 seconds)
+**Total running time of the script:** (0 minutes 1.464 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>

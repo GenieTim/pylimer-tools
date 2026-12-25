@@ -102,6 +102,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.201 seconds)
+**Total running time of the script:** (0 minutes 0.260 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-polydisperse-system-py"></a>

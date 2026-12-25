@@ -185,7 +185,7 @@ via :class:`~pylimer_tools_cpp.BatchedCorrelator`.
 
  .. code-block:: none
 
-    Demo melt (N_atoms=1125, SS=225): G_GK(0)=19.101, NMA modes=1125, static MEHP plateau=0.5379
+    Demo melt (N_atoms=1125, SS=225): G_GK(0)=16.898, NMA modes=1125, static MEHP plateau=0.4767
 
 
 
@@ -327,13 +327,13 @@ Summary Table of Thermodynamic & Mechanical Observables
  .. code-block:: none
 
                        Condition    <T>  <b^2> G_MEHP [kBT / r_c^3] G_deform(t>250) [kBT / r_c^3]
-             Melt (no SS, Rouse) 1.0016 1.6468    0.0000 +/- 0.0000             0.0171 +/- 0.0153
-             Melt + SS (MC=True) 1.0006 1.6462    0.5142 +/- 0.0238             0.0971 +/- 0.0433
-    Melt + SS (MC=False, frozen)      — 1.6518                    —             0.5507 +/- 0.0434
-        Network (no SS, phantom) 1.0016 1.6022    0.0096 +/- 0.0025             0.0305 +/- 0.0275
-      Network + SS (reloc=False) 1.0005 1.6520    0.5603 +/- 0.0271             0.2472 +/- 0.0568
-       Network + SS (reloc=True)      — 1.6352    0.5767 +/- 0.0162             0.1614 +/- 0.0574
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+             Melt (no SS, Rouse) 1.0015 1.6392    0.0000 +/- 0.0000             0.0118 +/- 0.0329
+             Melt + SS (MC=True) 1.0001 1.6337    0.5201 +/- 0.0160             0.1057 +/- 0.0549
+    Melt + SS (MC=False, frozen)      — 1.6267                    —             0.5181 +/- 0.0626
+        Network (no SS, phantom) 1.0015 1.6313    0.0094 +/- 0.0023             0.0486 +/- 0.0432
+      Network + SS (reloc=False) 1.0003 1.6397    0.5533 +/- 0.0105             0.2482 +/- 0.0752
+       Network + SS (reloc=True)      — 1.6436    0.5896 +/- 0.0192             0.1338 +/- 0.0409
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 
 
 
@@ -708,7 +708,7 @@ modulus :math:`G_{\text{MEHP}}` across all conditions.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.061 seconds)
+   **Total running time of the script:** (0 minutes 1.730 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py:

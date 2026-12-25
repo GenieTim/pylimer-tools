@@ -26,6 +26,8 @@ Initialize the writer with the universe to write.
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
 | [`config_atom_styles`](#pylimer_tools_cpp.DataFileWriter.config_atom_styles)(self, atom_styles)             | Set a list of (LAMMPS) atom styles to use for writing the atoms (e.g. `[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]`).               |
 | [`config_attempt_image_reset`](#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset)(self[, ...])           | Set whether to attempt to reset image flags so that output coordinates lie in the box.                                                       |
+| [`config_compression`](#pylimer_tools_cpp.DataFileWriter.config_compression)(self[, format])                | Set the output file compression format.                                                                                                      |
+| [`config_compression_level`](#pylimer_tools_cpp.DataFileWriter.config_compression_level)(self[, level])           | Set the output compression level (`0` uses the library default).                                                                             |
 | [`config_crosslinker_type`](#pylimer_tools_cpp.DataFileWriter.config_crosslinker_type)(self[, crosslinker_type]) | Set which atom type represents crosslinkers.                                                                                                 |
 | [`config_include_angles`](#pylimer_tools_cpp.DataFileWriter.config_include_angles)(self[, include_angles])     | Set whether to include the angles from the universe in the file or not.                                                                      |
 | [`config_include_dihedral_angles`](#pylimer_tools_cpp.DataFileWriter.config_include_dihedral_angles)(self[, ...])       | Set whether to include the dihedral angles from the universe in the file or not.                                                             |
@@ -61,6 +63,22 @@ Set whether to attempt to reset image flags so that output coordinates lie in th
 
 * **Parameters:**
   **attempt_image_reset** – Whether to attempt image flag reset (default: False)
+
+#### config_compression(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), format: [pylimer_tools_cpp.CompressionFormat](pylimer_tools_cpp.CompressionFormat.html.md#pylimer_tools_cpp.CompressionFormat) = CompressionFormat.AUTO) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Set the output file compression format.
+`CompressionFormat.AUTO` infers the format from the file extension
+(`.gz`/`.gzip` for gzip, `.zst`/`.zstd` for zstd, otherwise uncompressed).
+
+* **Parameters:**
+  **format** – The compression format to use (default: CompressionFormat.AUTO)
+
+#### config_compression_level(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), level: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Set the output compression level (`0` uses the library default).
+
+* **Parameters:**
+  **level** – Non-negative compression level (default: 0)
 
 #### config_crosslinker_type(self: [pylimer_tools_cpp.DataFileWriter](#pylimer_tools_cpp.DataFileWriter), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

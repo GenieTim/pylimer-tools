@@ -13,6 +13,8 @@ DataFileWriter
       ~DataFileWriter.config_atom_style
       ~DataFileWriter.config_atom_styles
       ~DataFileWriter.config_attempt_image_reset
+      ~DataFileWriter.config_compression
+      ~DataFileWriter.config_compression_level
       ~DataFileWriter.config_crosslinker_type
       ~DataFileWriter.config_include_angles
       ~DataFileWriter.config_include_dihedral_angles
@@ -30,6 +32,8 @@ DataFileWriter
    .. automethod:: config_atom_style
    .. automethod:: config_atom_styles
    .. automethod:: config_attempt_image_reset
+   .. automethod:: config_compression
+   .. automethod:: config_compression_level
    .. automethod:: config_crosslinker_type
    .. automethod:: config_include_angles
    .. automethod:: config_include_dihedral_angles

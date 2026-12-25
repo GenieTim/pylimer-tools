@@ -174,6 +174,8 @@
         * [`Box`](api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)
       * [ChainEquilibrationMode](api/pylimer_tools_cpp.ChainEquilibrationMode.md)
         * [`ChainEquilibrationMode`](api/pylimer_tools_cpp.ChainEquilibrationMode.md#pylimer_tools_cpp.ChainEquilibrationMode)
+      * [CompressionFormat](api/pylimer_tools_cpp.CompressionFormat.md)
+        * [`CompressionFormat`](api/pylimer_tools_cpp.CompressionFormat.md#pylimer_tools_cpp.CompressionFormat)
       * [ComputeBackend](api/pylimer_tools_cpp.ComputeBackend.md)
         * [`ComputeBackend`](api/pylimer_tools_cpp.ComputeBackend.md#pylimer_tools_cpp.ComputeBackend)
       * [ComputedDoubleValues](api/pylimer_tools_cpp.ComputedDoubleValues.md)

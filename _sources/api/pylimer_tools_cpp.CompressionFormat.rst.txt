@@ -1,0 +1,23 @@
+CompressionFormat
+=================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: CompressionFormat
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~CompressionFormat.AUTO
+      ~CompressionFormat.GZIP
+      ~CompressionFormat.NONE
+      ~CompressionFormat.ZSTD
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: AUTO
+   .. autoattribute:: GZIP
+   .. autoattribute:: NONE
+   .. autoattribute:: ZSTD

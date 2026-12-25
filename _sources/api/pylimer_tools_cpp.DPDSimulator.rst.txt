@@ -39,6 +39,7 @@ DPDSimulator
       ~DPDSimulator.config_step_output
       ~DPDSimulator.config_time_step
       ~DPDSimulator.config_timestep
+      ~DPDSimulator.config_verlet_skin
       ~DPDSimulator.create_slip_springs
       ~DPDSimulator.get_a
       ~DPDSimulator.get_backend
@@ -75,6 +76,8 @@ DPDSimulator
       ~DPDSimulator.get_timestep
       ~DPDSimulator.get_universe
       ~DPDSimulator.get_velocities
+      ~DPDSimulator.get_verlet_rebuild_count
+      ~DPDSimulator.get_verlet_skin
       ~DPDSimulator.get_volume
       ~DPDSimulator.is_metal_available
       ~DPDSimulator.read_restart_file
@@ -119,6 +122,7 @@ DPDSimulator
    .. automethod:: config_step_output
    .. automethod:: config_time_step
    .. automethod:: config_timestep
+   .. automethod:: config_verlet_skin
    .. automethod:: create_slip_springs
    .. automethod:: get_a
    .. automethod:: get_backend
@@ -155,6 +159,8 @@ DPDSimulator
    .. automethod:: get_timestep
    .. automethod:: get_universe
    .. automethod:: get_velocities
+   .. automethod:: get_verlet_rebuild_count
+   .. automethod:: get_verlet_skin
    .. automethod:: get_volume
    .. automethod:: is_metal_available
    .. automethod:: read_restart_file

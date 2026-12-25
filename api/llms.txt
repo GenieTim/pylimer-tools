@@ -29,6 +29,7 @@
 - [BondLengthStats](pylimer_tools_cpp.BondLengthStats.html.md): Bases: pybind11_object
 - [Box](pylimer_tools_cpp.Box.html.md): Bases: pybind11_object
 - [ChainEquilibrationMode](pylimer_tools_cpp.ChainEquilibrationMode.html.md): Bases: Enum
+- [CompressionFormat](pylimer_tools_cpp.CompressionFormat.html.md): Bases: Enum
 - [ComputeBackend](pylimer_tools_cpp.ComputeBackend.html.md): Bases: Enum
 - [ComputedDoubleValues](pylimer_tools_cpp.ComputedDoubleValues.html.md): Bases: IntEnum
 - [ComputedIntValues](pylimer_tools_cpp.ComputedIntValues.html.md): Bases: IntEnum

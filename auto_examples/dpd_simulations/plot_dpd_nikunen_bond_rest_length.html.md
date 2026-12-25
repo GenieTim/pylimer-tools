@@ -119,6 +119,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.257 seconds)
+**Total running time of the script:** (0 minutes 5.574 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>

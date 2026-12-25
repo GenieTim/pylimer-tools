@@ -351,6 +351,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.BondLengthStats.html">BondLengthStats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Box.html">Box</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ChainEquilibrationMode.html">ChainEquilibrationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.CompressionFormat.html">CompressionFormat</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputeBackend.html">ComputeBackend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedDoubleValues.html">ComputedDoubleValues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ComputedIntValues.html">ComputedIntValues</a></li>
@@ -498,6 +499,12 @@ and either <a class="reference internal" href="pylimer_tools_cpp.Universe.html#p
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset" title="pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_attempt_image_reset</span></code></a>(self[, ...])</p></td>
 <td><p>Set whether to attempt to reset image flags so that output coordinates lie in the box.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression" title="pylimer_tools_cpp.DataFileWriter.config_compression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_compression</span></code></a>(self[, format])</p></td>
+<td><p>Set the output file compression format.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression_level" title="pylimer_tools_cpp.DataFileWriter.config_compression_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_compression_level</span></code></a>(self[, level])</p></td>
+<td><p>Set the output compression level (<code class="docutils literal notranslate"><span class="pre">0</span></code> uses the library default).</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_crosslinker_type" title="pylimer_tools_cpp.DataFileWriter.config_crosslinker_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_crosslinker_type</span></code></a>(self[, crosslinker_type])</p></td>
 <td><p>Set which atom type represents crosslinkers.</p></td>
 </tr>
@@ -565,6 +572,30 @@ and either <a class="reference internal" href="pylimer_tools_cpp.Universe.html#p
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset.params.attempt_image_reset"></span><strong>attempt_image_reset</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset.params.attempt_image_reset">¶</a> – Whether to attempt image flag reset (default: False)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DataFileWriter.config_compression">
+<span class="sig-name descname"><span class="pre">config_compression</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter" title="pylimer_tools_cpp.DataFileWriter"><span class="pre">pylimer_tools_cpp.DataFileWriter</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">format</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pylimer_tools_cpp.CompressionFormat.html#pylimer_tools_cpp.CompressionFormat" title="pylimer_tools_cpp.CompressionFormat"><span class="pre">pylimer_tools_cpp.CompressionFormat</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">CompressionFormat.AUTO</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DataFileWriter.config_compression" title="Link to this definition">¶</a></dt>
+<dd><p>Set the output file compression format.
+<code class="docutils literal notranslate"><span class="pre">CompressionFormat.AUTO</span></code> infers the format from the file extension
+(<code class="docutils literal notranslate"><span class="pre">.gz</span></code>/<code class="docutils literal notranslate"><span class="pre">.gzip</span></code> for gzip, <code class="docutils literal notranslate"><span class="pre">.zst</span></code>/<code class="docutils literal notranslate"><span class="pre">.zstd</span></code> for zstd, otherwise uncompressed).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.DataFileWriter.config_compression.params.format"></span><strong>format</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression.params.format">¶</a> – The compression format to use (default: CompressionFormat.AUTO)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.DataFileWriter.config_compression_level">
+<span class="sig-name descname"><span class="pre">config_compression_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter" title="pylimer_tools_cpp.DataFileWriter"><span class="pre">pylimer_tools_cpp.DataFileWriter</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsInt" title="(in Python v3.15)"><span class="pre">SupportsInt</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.SupportsIndex" title="(in Python v3.15)"><span class="pre">SupportsIndex</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.DataFileWriter.config_compression_level" title="Link to this definition">¶</a></dt>
+<dd><p>Set the output compression level (<code class="docutils literal notranslate"><span class="pre">0</span></code> uses the library default).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.DataFileWriter.config_compression_level.params.level"></span><strong>level</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression_level.params.level">¶</a> – Non-negative compression level (default: 0)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -781,6 +812,8 @@ so that the file can be read correctly again.</p>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_atom_style"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_atom_style()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_atom_styles"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_atom_styles()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_attempt_image_reset"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_attempt_image_reset()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_compression()</span></code></a></li>
+<li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_compression_level"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_compression_level()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_crosslinker_type"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_crosslinker_type()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_include_angles"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_include_angles()</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.DataFileWriter.config_include_dihedral_angles"><code class="docutils literal notranslate"><span class="pre">DataFileWriter.config_include_dihedral_angles()</span></code></a></li>

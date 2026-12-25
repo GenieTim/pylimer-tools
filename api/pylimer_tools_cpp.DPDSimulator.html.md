@@ -45,6 +45,7 @@ Get an instance of this class
 | [`config_step_output`](#pylimer_tools_cpp.DPDSimulator.config_step_output)(self, values)                  | Set which values to log.                                                                                                  |
 | [`config_time_step`](#pylimer_tools_cpp.DPDSimulator.config_time_step)(self[, dt])                      | Configure the integration time step `dt` (must be finite and positive).                                                   |
 | [`config_timestep`](#pylimer_tools_cpp.DPDSimulator.config_timestep)(self[, dt])                       | Configure the integration time step `dt` (must be finite and positive).                                                   |
+| [`config_verlet_skin`](#pylimer_tools_cpp.DPDSimulator.config_verlet_skin)(self[, skin])                  | Configure the Verlet skin distance added to the pair cutoff.                                                              |
 | [`create_slip_springs`](#pylimer_tools_cpp.DPDSimulator.create_slip_springs)(self, num[, bond_type])       | Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.            |
 | [`get_a`](#pylimer_tools_cpp.DPDSimulator.get_a)(self)                                       | Get the repulsion parameter A used for atom-type pairs without an override.                                               |
 | [`get_backend`](#pylimer_tools_cpp.DPDSimulator.get_backend)(self)                                 | Get the configured compute backend.                                                                                       |
@@ -81,6 +82,8 @@ Get an instance of this class
 | [`get_timestep`](#pylimer_tools_cpp.DPDSimulator.get_timestep)(self)                                | Get the timestep used in the simulation.                                                                                  |
 | [`get_universe`](#pylimer_tools_cpp.DPDSimulator.get_universe)(self[, with_slipsprings])            | Get a universe instance from the current coordinates (and connectivity).                                                  |
 | [`get_velocities`](#pylimer_tools_cpp.DPDSimulator.get_velocities)(self)                              | Get the current particle velocities.                                                                                      |
+| [`get_verlet_rebuild_count`](#pylimer_tools_cpp.DPDSimulator.get_verlet_rebuild_count)(self)                    | Get the number of Verlet neighbour list rebuilds performed so far.                                                        |
+| [`get_verlet_skin`](#pylimer_tools_cpp.DPDSimulator.get_verlet_skin)(self)                             | Get the configured Verlet skin distance.                                                                                  |
 | [`get_volume`](#pylimer_tools_cpp.DPDSimulator.get_volume)(self)                                  | Get the current system volume.                                                                                            |
 | [`is_metal_available`](#pylimer_tools_cpp.DPDSimulator.is_metal_available)()                              | Check whether the Metal GPU DPD backend is available on this system.                                                      |
 | [`read_restart_file`](#pylimer_tools_cpp.DPDSimulator.read_restart_file)(file)                           | Read a restart file in order to continue a simulation.                                                                    |
@@ -315,6 +318,16 @@ Configure the integration time step `dt` (must be finite and positive).
 * **Parameters:**
   **dt** – Simulation time step
 
+#### config_verlet_skin(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), skin: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.4) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the Verlet skin distance added to the pair cutoff.
+
+Set to `0.0` to disable Verlet pair caching and evaluate the
+half-shell directly every step.
+
+* **Parameters:**
+  **skin** – Non-negative finite skin distance (default: `0.4`)
+
 #### create_slip_springs(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), bond_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.
@@ -535,6 +548,14 @@ Get the current particle velocities.
 
 * **Returns:**
   Vector of particle velocities (vx1,vy1,vz1,vx2,vy2,vz2,…)
+
+#### get_verlet_rebuild_count(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+
+Get the number of Verlet neighbour list rebuilds performed so far.
+
+#### get_verlet_skin(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the configured Verlet skin distance.
 
 #### get_volume(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 

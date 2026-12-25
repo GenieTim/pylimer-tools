@@ -19,6 +19,7 @@ Initialize the dump file reader.
 | [`get_numeric_values_for_at`](#pylimer_tools_cpp.DumpFileReader.get_numeric_values_for_at)(\*args, \*\*kwargs) | Overloaded function.                                                                                     |
 | [`get_string_values_for_at`](#pylimer_tools_cpp.DumpFileReader.get_string_values_for_at)(\*args, \*\*kwargs)  | Overloaded function.                                                                                     |
 | [`has_key`](#pylimer_tools_cpp.DumpFileReader.has_key)(self, header_key)                     | Check whether the read section metadata contains the specified header.                                   |
+| [`is_compressed_file`](#pylimer_tools_cpp.DumpFileReader.is_compressed_file)(self)                      | Check whether the opened dump file is compressed (.gz or .zst).                                          |
 | [`key_has_column`](#pylimer_tools_cpp.DumpFileReader.key_has_column)(self, header_key, column_name) | Check whether the specified header defines the given column name.                                        |
 | [`key_has_directional_column`](#pylimer_tools_cpp.DumpFileReader.key_has_directional_column)(self, header_key)  | Check whether the header of the first section has all the three columns {dir_prefix}{x|y|z}{dir_suffix}. |
 | [`read`](#pylimer_tools_cpp.DumpFileReader.read)(self)                                    | Read the whole file.                                                                                     |
@@ -99,6 +100,13 @@ Check whether the read section metadata contains the specified header.
   **header_key** – Normalized name of the header to check for
 * **Returns:**
   True if the header exists
+
+#### is_compressed_file(self: [pylimer_tools_cpp.DumpFileReader](#pylimer_tools_cpp.DumpFileReader)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
+
+Check whether the opened dump file is compressed (.gz or .zst).
+
+* **Returns:**
+  True if the dump file uses gzip or zstd compression
 
 #### key_has_column(self: [pylimer_tools_cpp.DumpFileReader](#pylimer_tools_cpp.DumpFileReader), header_key: [str](https://docs.python.org/3/builtins/stdtypes.html#str), column_name: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 

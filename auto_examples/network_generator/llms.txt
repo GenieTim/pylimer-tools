@@ -18,7 +18,7 @@
 - [Tetra-PEG Network Generation](plot_tetra_peg_network.html.md): This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
 - [Algorithmic &amp; PBC Failure Modes: &#96;MaxDistanceProvider&#96; Bias &amp; &#96;assume_box_large_enough&#96;](plot_mc_cutoff_and_pbc_artifacts.html.md): Accurate polymer network modeling requires not only physically sound force fields
 - [Save Generated Network](plot_save_network.html.md): This example shows how to save a generated polymer network to a LAMMPS data file.
-- [Computation times](sg_execution_times.html.md): 00:07.026 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](sg_execution_times.html.md): 00:07.607 total execution time for 10 files from auto_examples/network_generator:
 
 ## Optional
 

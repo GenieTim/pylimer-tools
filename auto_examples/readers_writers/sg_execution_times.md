@@ -2,20 +2,20 @@
 
 # Computation times
 
-**00:01.523** total execution time for 13 files **from auto_examples/readers_writers**:
+**00:01.969** total execution time for 13 files **from auto_examples/readers_writers**:
 
 | Example                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.344 |          0 |
-| [Unit Conversion](plot_unit_conversion.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.304 |          0 |
-| [Data File Reader](plot_data_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.143 |          0 |
-| [Data File Writer](plot_data_file_writer.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.112 |          0 |
-| [Extract Trajectory Frame](plot_convert_trajectory_to_frame.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.111 |          0 |
-| [Convert for Bond Swapping](plot_convert_for_bond_swapping.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.085 |          0 |
-| [Correlated Averages Reader](plot_correlated_averages_reader.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.084 |          0 |
-| [Log & Thermo File Reader](plot_log_thermo_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.079 |          0 |
-| [Time-Averaged Data Reader](plot_time_averaged_data_reader.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.076 |          0 |
-| [Dump File Reader](plot_dump_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.064 |          0 |
-| [Histogram Reader](plot_histogram_reader.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.050 |          0 |
-| [pylimer-tools Output Reader](plot_pylimer_tools_output_reader.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.041 |          0 |
-| [Performance and Caching](plot_performance_caching.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.031 |          0 |
+| [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.490 |          0 |
+| [Unit Conversion](plot_unit_conversion.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.404 |          0 |
+| [Data File Reader](plot_data_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.173 |          0 |
+| [Data File Writer](plot_data_file_writer.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.133 |          0 |
+| [Extract Trajectory Frame](plot_convert_trajectory_to_frame.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.131 |          0 |
+| [Convert for Bond Swapping](plot_convert_for_bond_swapping.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.109 |          0 |
+| [Correlated Averages Reader](plot_correlated_averages_reader.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.102 |          0 |
+| [Time-Averaged Data Reader](plot_time_averaged_data_reader.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.101 |          0 |
+| [Log & Thermo File Reader](plot_log_thermo_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.099 |          0 |
+| [Dump File Reader](plot_dump_file_reader.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.083 |          0 |
+| [Histogram Reader](plot_histogram_reader.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.060 |          0 |
+| [pylimer-tools Output Reader](plot_pylimer_tools_output_reader.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.048 |          0 |
+| [Performance and Caching](plot_performance_caching.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.036 |          0 |

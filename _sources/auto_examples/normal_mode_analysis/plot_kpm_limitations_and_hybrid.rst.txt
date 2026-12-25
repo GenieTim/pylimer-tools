@@ -788,7 +788,7 @@ Benchmark Hardware
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 3.513 seconds)
+   **Total running time of the script:** (0 minutes 4.517 seconds)
 
 
 .. _sphx_glr_download_auto_examples_normal_mode_analysis_plot_kpm_limitations_and_hybrid.py:

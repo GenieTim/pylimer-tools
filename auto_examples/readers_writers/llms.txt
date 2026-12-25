@@ -20,7 +20,7 @@
 - [Streaming Dump File Reader](plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
 - [Data File Reader](plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
 - [Data File Writer](plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
-- [Computation times](sg_execution_times.html.md): 00:01.523 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](sg_execution_times.html.md): 00:01.969 total execution time for 13 files from auto_examples/readers_writers:
 
 ## Optional
 

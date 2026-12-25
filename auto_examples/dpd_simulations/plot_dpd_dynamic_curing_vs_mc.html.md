@@ -133,11 +133,11 @@ print(format_benchmark_footnote(data))
 ```none
 Loading cached example data from dpd_dynamic_curing_vs_mc_cache.npz...
 System: 100 f=4 crosslinkers + 200 strands (N=20), L=11.10, rho=3.0, 6 seeds
-Equilibrated DPD melt: <b^2> = 1.645 +/- 0.012 (ideal 3kT/k = 1.500), C_inf_eff = 1.046 +/- 0.074
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Equilibrated DPD melt: <b^2> = 1.635 +/- 0.022 (ideal 3kT/k = 1.500), C_inf_eff = 1.083 +/- 0.050
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 123-137 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 123-136 -->
 
 ## 1. Curing Kinetics & Gelation Weight Fractions
 
@@ -148,13 +148,12 @@ and diffusion-limited within the emerging network.
 
 Right below the mean-field end-linking gel point
 ($p_c = 1/\sqrt{3} \approx 0.577$), the soluble fraction dominates
-($w_{\text{sol}} \approx 0.88$ for DPD vs. $1.00$ for MC at $p = 0.55$).
+($w_{\text{sol}} \approx 0.84$ for DPD vs. $1.00$ for MC at $p = 0.55$).
 Above $p_c$, both DPD-cured and
 MC networks exhibit nearly identical active, dangling, and soluble weight
-fractions, with DPD showing a slightly higher active fraction at intermediate
-conversions ($p = 0.70, 0.80$).
+fractions, within the 95% confidence intervals.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 137-234 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 136-233 -->
 ```Python
 t_cure = np.asarray(data["t_cure_grid"], dtype=float)
 p_kin_mean = np.asarray(data["p_kinetics_mean"], dtype=float)
@@ -256,7 +255,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 235-254 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 234-253 -->
 
 ## 2. Topological Loop Spectrum: DPD vs. MCUniverseGenerator
 
@@ -265,20 +264,20 @@ network cycles into loop orders $k = 1, 2, 3, 4$ (primary, secondary,
 tertiary, quaternary), where each loop of order $k$ contains
 $k(N + 1)$ atoms.
 
-Across the conversion sweep, **in-situ DPD curing yields slightly lower
-primary-loop averages than matched-box MC synthesis** (at $p = 0.94$:
-$2.17 \pm 1.54$ vs. $2.83 \pm 2.04$ primary loops per 100
-crosslinkers, with overlapping 95% confidence intervals across 6 seeds).
+Across the conversion sweep, **the primary-loop averages of in-situ DPD curing
+and matched-box MC synthesis agree within the 95% confidence intervals** across
+6 seeds (at $p = 0.94$: $3.17 \pm 2.43$ vs. $4.50 \pm 1.59$
+primary loops per 100 crosslinkers).
 Two physical effects influence loop statistics in this box:
 (i) soft repulsive DPD forces ($A = 25$) swell chains slightly
-($C_\infty^{\text{eff}} \approx 1.05$) and create a depletion shell
+($C_\infty^{\text{eff}} \approx 1.08$) and create a depletion shell
 around crosslinkers, lowering the probability that a strand returns to the
 same or an immediately adjacent crosslinker; and
-(ii) in a periodic box with $L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.88$,
+(ii) in a periodic box with $L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.86$,
 `MCUniverseGenerator` links crosslinkers via minimum-image distances,
 slightly biasing it toward shorter/self-returning pairs.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 254-347 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 253-346 -->
 ```Python
 loop_orders = np.asarray(data["loop_orders"], dtype=int)
 dpd_loops_mean = np.asarray(data["dpd_loops_mean"], dtype=float)
@@ -376,7 +375,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 348-369 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 347-368 -->
 
 ## 3. Spatial Crosslink Homogeneity & Strand End-to-End Conformations
 
@@ -387,20 +386,20 @@ conformational fingerprint compared to ideal-gas MC placement:
   carve a clear depletion hole in the crosslink–crosslink radial
   distribution function $g_{xx}(r)$ for $r \lesssim 0.6$ and
   suppress sub-box count fluctuations to a **sub-Poissonian Fano factor**
-  ($\sigma_n^2 / \langle n \rangle \approx 0.64 \pm 0.21 < 1$), whereas
+  ($\sigma_n^2 / \langle n \rangle \approx 0.55 \pm 0.09 < 1$), whereas
   white-noise MC crosslinkers exhibit $g_{xx}(r) \approx 1$ down to
   $r \to 0$ and a near-Poissonian Fano factor ($\approx 0.91 \pm 0.42$).
 - **Strand end-to-end distances** $P(R_{\text{ee}})$: In DPD, strands
   equilibrate and wind freely across periodic boundaries, recovering the
   untruncated Gaussian distribution with
-  $R_{\text{ee}}^{\text{rms}} \approx 5.92 \pm 0.23$ (close to
-  $\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.01$).
+  $R_{\text{ee}}^{\text{rms}} \approx 6.10 \pm 0.10$ (close to
+  $\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.10$).
   In `MCUniverseGenerator`, candidate crosslink pairs are evaluated via
   minimum-image distances, which truncates the upper tail of $P(R_{\text{ee}})$
   when $L/2 = 5.55 \lesssim R_{\text{ee}}^{\text{rms}}$ and compresses
-  $R_{\text{ee}}^{\text{rms}}$ to $\approx 4.62 \pm 0.14$.
+  $R_{\text{ee}}^{\text{rms}}$ to $\approx 4.59 \pm 0.15$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 369-499 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 368-498 -->
 ```Python
 r_grid = np.asarray(data["rdf_centers"], dtype=float)
 dpd_gxx = np.asarray(data["dpd_g_xx_final_mean"], dtype=float)
@@ -535,7 +534,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 500-529 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 499-527 -->
 
 ## 4. MEHP Shear Moduli & DPD Practical Limitations
 
@@ -545,8 +544,7 @@ Bernhard and Gusev [[BG25](../../acknowledgements.html.md#id12)]) in both the ph
 ([`NONE`](../../api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.NONE)) and the entangled limit
 ([`MERGED_LINKS`](../../api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS) with 5% randomly
 sampled entanglements). Because DPD-cured strands are untruncated across
-periodic boundaries and have fewer primary loops than matched-box MC
-networks, DPD-cured networks yield consistently higher phantom and entangled
+periodic boundaries, DPD-cured networks yield consistently higher phantom and entangled
 shear moduli across the entire post-gel conversion range.
 
 **Two important DPD limitations to keep in mind**:
@@ -567,7 +565,7 @@ shear moduli across the entire post-gel conversion range.
    (zero coordinate RMSD and identical bond count across repeated runs), as
    verified in the right panel below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 529-636 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 527-634 -->
 ```Python
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.8))
 
@@ -679,14 +677,14 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 637-641 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 635-639 -->
 
 ## Summary Table
 
 Quantitative comparison of DPD dynamic curing vs. `MCUniverseGenerator`
 across all five conversion snapshots (mean across 6 seeds).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 641-659 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 639-657 -->
 ```Python
 summary_df = pd.DataFrame(
     {
@@ -709,13 +707,13 @@ print(summary_df.to_string(index=False))
 
 ```none
    p  t_cure  Loops(1) DPD  Loops(1) MC  Fano DPD  Fano MC  R_ee DPD  R_ee MC  G_ph DPD  G_ph MC  G_ent DPD  G_ent MC
-0.55     9.0          0.33         1.50      0.84     1.04      5.94     4.65    0.0005   0.0000     0.1124    0.0971
-0.70    15.6          1.00         1.67      0.93     1.08      5.81     4.67    0.0053   0.0039     0.1482    0.1312
-0.80    24.6          1.33         3.17      0.72     0.93      5.97     4.69    0.0219   0.0108     0.1819    0.1457
-0.88    42.9          1.83         3.67      0.62     1.07      5.94     4.66    0.0393   0.0227     0.2237    0.1671
-0.94    80.0          2.17         2.83      0.64     0.91      5.92     4.62    0.0544   0.0337     0.2406    0.1835
+0.55     9.8          1.67         1.50      0.85     1.04      6.25     4.65    0.0009   0.0000     0.1065    0.0955
+0.70    16.7          2.50         1.83      0.90     1.08      6.14     4.66    0.0071   0.0034     0.1643    0.1227
+0.80    26.7          2.67         3.33      0.58     0.93      6.03     4.63    0.0221   0.0110     0.1881    0.1509
+0.88    41.7          3.00         3.00      0.69     1.07      6.11     4.69    0.0412   0.0238     0.2210    0.1713
+0.94    84.6          3.17         4.50      0.55     0.91      6.10     4.59    0.0570   0.0322     0.2341    0.1720
 ```
 
-**Total running time of the script:** (0 minutes 0.807 seconds)
+**Total running time of the script:** (0 minutes 1.038 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>

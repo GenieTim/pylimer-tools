@@ -562,9 +562,9 @@ print(f"\n{format_benchmark_footnote(data)}")
 ```none
 Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_c) spans 0.037 to 0.083 nm^-3; median d_min = 0.32 nm (N=60), 0.25 nm (N=150).
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 1.028 seconds)
+**Total running time of the script:** (0 minutes 1.260 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>

@@ -178,6 +178,6 @@ plt.show()
 DPD simulation completed.
 ```
 
-**Total running time of the script:** (0 minutes 3.040 seconds)
+**Total running time of the script:** (0 minutes 3.043 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>

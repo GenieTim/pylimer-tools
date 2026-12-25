@@ -15,6 +15,7 @@ DumpFileReader
       ~DumpFileReader.get_numeric_values_for_at
       ~DumpFileReader.get_string_values_for_at
       ~DumpFileReader.has_key
+      ~DumpFileReader.is_compressed_file
       ~DumpFileReader.key_has_column
       ~DumpFileReader.key_has_directional_column
       ~DumpFileReader.read
@@ -26,6 +27,7 @@ DumpFileReader
    .. automethod:: get_numeric_values_for_at
    .. automethod:: get_string_values_for_at
    .. automethod:: has_key
+   .. automethod:: is_compressed_file
    .. automethod:: key_has_column
    .. automethod:: key_has_directional_column
    .. automethod:: read
