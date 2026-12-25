@@ -720,6 +720,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-18).
 ```
 
-**Total running time of the script:** (0 minutes 2.911 seconds)
+**Total running time of the script:** (0 minutes 1.481 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>

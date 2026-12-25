@@ -9,7 +9,7 @@
 - [Rouse &amp; Brownian Dynamics Simulations](index.html.md): pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 - [Polymer Architectures &amp; Resistance-Fluctuation Duality in Rouse Dynamics](plot_rouse_topologies_and_resistance.html.md): This example bridges RouseBrownianSimulator and
 - [Rouse &amp; Brownian Dynamics Simulation](plot_rouse_brownian_simulation.html.md): This example demonstrates how to use
-- [Computation times](sg_execution_times.html.md): 00:04.083 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](sg_execution_times.html.md): 00:02.481 total execution time for 2 files from auto_examples/rouse_simulations:
 
 ## Optional
 

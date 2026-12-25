@@ -58,6 +58,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.036 seconds)
+**Total running time of the script:** (0 minutes 0.025 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>

@@ -885,7 +885,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pi7 | ipp | apams | pib413 | pbd20 | pi34 | pdms | pc | spp | aps | aphma | pom | apva | pe | cispi | pib | peo | p6n | pi75 | ptfe | apea | pet | app413 | app348 | apma | apmma | app | pi50 | sbr | pe413 | app463 | pi20 | ips | apoa | pbd98 | cispbd
+  ptfe | apma | pi50 | apva | pib413 | app413 | ips | pbd20 | pi7 | aphma | app463 | spp | pe413 | app348 | apams | pib | peo | pdms | apmma | pc | ipp | sbr | pi20 | pet | apoa | app | cispi | p6n | pe | pi75 | apea | pom | cispbd | pbd98 | aps | pi34
 
 ### --parameter-type <parameter_type>
 
@@ -1004,7 +1004,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pi7 | ipp | apams | pib413 | pbd20 | pi34 | pdms | pc | spp | aps | aphma | pom | apva | pe | cispi | pib | peo | p6n | pi75 | ptfe | apea | pet | app413 | app348 | apma | apmma | app | pi50 | sbr | pe413 | app463 | pi20 | ips | apoa | pbd98 | cispbd
+  ptfe | apma | pi50 | apva | pib413 | app413 | ips | pbd20 | pi7 | aphma | app463 | spp | pe413 | app348 | apams | pib | peo | pdms | apmma | pc | ipp | sbr | pi20 | pet | apoa | app | cispi | p6n | pe | pi75 | apea | pom | cispbd | pbd98 | aps | pi34
 
 ### --parameter-type <parameter_type>
 
@@ -1671,7 +1671,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 5.574 seconds)
+**Total running time of the script:** (0 minutes 3.016 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>
 
@@ -1858,7 +1858,7 @@ plt.show()
 DPD simulation completed.
 ```
 
-**Total running time of the script:** (0 minutes 3.043 seconds)
+**Total running time of the script:** (0 minutes 1.624 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
@@ -2066,7 +2066,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 9.969 seconds)
+**Total running time of the script:** (0 minutes 5.205 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
 
@@ -2318,7 +2318,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.693 seconds)
+**Total running time of the script:** (0 minutes 0.377 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
@@ -2930,7 +2930,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.730 seconds)
+**Total running time of the script:** (0 minutes 0.946 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
@@ -3653,7 +3653,7 @@ print(summary_df.to_string(index=False))
 0.94    84.6          3.17         4.50      0.55     0.91      6.10     4.59    0.0570   0.0322     0.2341    0.1720
 ```
 
-**Total running time of the script:** (0 minutes 1.038 seconds)
+**Total running time of the script:** (0 minutes 0.578 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>
 
@@ -3840,7 +3840,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.288 seconds)
+**Total running time of the script:** (0 minutes 0.163 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
@@ -3969,7 +3969,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.317 seconds)
+**Total running time of the script:** (0 minutes 0.172 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-polydispersity-study-py"></a>
 
@@ -4131,7 +4131,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.769 seconds)
+**Total running time of the script:** (0 minutes 0.429 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>
 
@@ -4262,7 +4262,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.362 seconds)
+**Total running time of the script:** (0 minutes 0.209 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>
 
@@ -4431,7 +4431,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 0.737 seconds)
+**Total running time of the script:** (0 minutes 0.409 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>
 
@@ -4665,7 +4665,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 1.464 seconds)
+**Total running time of the script:** (0 minutes 0.775 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
@@ -4886,7 +4886,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 2.444 seconds)
+**Total running time of the script:** (0 minutes 1.238 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
@@ -5050,7 +5050,7 @@ Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
 manually, you can also use the stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.224 seconds)
+**Total running time of the script:** (0 minutes 0.118 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>
 
@@ -5229,7 +5229,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.316 seconds)
+**Total running time of the script:** (0 minutes 0.175 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-relaxation-py"></a>
 
@@ -5377,7 +5377,7 @@ mehp_phantom.run(linear_cfg)
 ```none
 Entangled final residual norm: 8.619e-08 (iterations: 178)
 
-<pylimer_tools_cpp.MEHPSolveResult object at 0x7f4ae4096cf0>
+<pylimer_tools_cpp.MEHPSolveResult object at 0x7f10303590f0>
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
@@ -5522,7 +5522,7 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 0.419 seconds)
+**Total running time of the script:** (0 minutes 0.224 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 
@@ -5918,7 +5918,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.895 seconds)
+**Total running time of the script:** (0 minutes 0.519 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
@@ -6591,7 +6591,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.367 seconds)
+**Total running time of the script:** (0 minutes 0.743 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
@@ -7277,7 +7277,7 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 2.812 seconds)
+**Total running time of the script:** (0 minutes 1.427 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
@@ -8023,7 +8023,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.761 seconds)
+**Total running time of the script:** (0 minutes 0.969 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
@@ -8176,7 +8176,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.260 seconds)
+**Total running time of the script:** (0 minutes 0.141 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-polydisperse-system-py"></a>
 
@@ -8298,7 +8298,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.096 seconds)
+**Total running time of the script:** (0 minutes 0.056 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-simple-crosslinked-network-py"></a>
 
@@ -8440,7 +8440,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.084 seconds)
+**Total running time of the script:** (0 minutes 0.049 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-add-angles-py"></a>
 
@@ -8542,11 +8542,11 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting network generation at 2026-12-25 17:25:35.268247
+Starting network generation at 2026-12-25 21:41:43.450440
 Adding crosslinkers...
 Adding solvent chains...
 Adding and linking polymer strands...
-Network generation completed at 2026-12-25 17:25:35.269365
+Network generation completed at 2026-12-25 21:41:43.451189
 Saved multi-component network to temporary file: multi_component_polymer_network.data
 ```
 
@@ -8600,7 +8600,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.105 seconds)
+**Total running time of the script:** (0 minutes 0.062 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-multi-component-system-py"></a>
 
@@ -8735,7 +8735,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.436 seconds)
+**Total running time of the script:** (0 minutes 0.247 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
@@ -8903,7 +8903,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.442 seconds)
+**Total running time of the script:** (0 minutes 0.252 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
@@ -9025,17 +9025,17 @@ for label, mode, n_steps in settings:
 
 ```none
                  mode    <b^2>  <b^4>/<b^2>^2  time [ms]
-  Metropolis, 0 steps   0.9998         1.5615       55.1
-  Metropolis, 1 steps   0.9995         1.5767       49.4
-  Metropolis, 2 steps   0.9993         1.5895       52.8
-  Metropolis, 5 steps   0.9992         1.6178       61.9
- Metropolis, 10 steps   0.9971         1.6445       78.9
- Metropolis, 20 steps   0.9989         1.6608      111.4
- Metropolis, 50 steps   1.0000         1.6657      212.9
-Metropolis, 100 steps   0.9989         1.6675      366.7
-Metropolis, 200 steps   0.9988         1.6689      677.1
-Metropolis, 500 steps   0.9978         1.6653     1597.4
-       Exact Gaussian   0.9991         1.6676       47.9
+  Metropolis, 0 steps   0.9998         1.5615       36.2
+  Metropolis, 1 steps   0.9995         1.5767       30.2
+  Metropolis, 2 steps   0.9993         1.5895       32.0
+  Metropolis, 5 steps   0.9992         1.6178       38.4
+ Metropolis, 10 steps   0.9971         1.6445       47.7
+ Metropolis, 20 steps   0.9989         1.6608       68.4
+ Metropolis, 50 steps   1.0000         1.6657      131.9
+Metropolis, 100 steps   0.9989         1.6675      223.3
+Metropolis, 200 steps   0.9988         1.6689      409.8
+Metropolis, 500 steps   0.9978         1.6653      963.2
+       Exact Gaussian   0.9991         1.6676       28.3
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
@@ -9118,7 +9118,7 @@ plt.show()
 - Quantities that depend on the cross-linkers and the connectivity only,
   such as the phantom modulus, do not depend on this choice.
 
-**Total running time of the script:** (0 minutes 3.717 seconds)
+**Total running time of the script:** (0 minutes 2.227 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
 
@@ -9346,13 +9346,13 @@ plt.show()
 ```
 
 ```none
-No cutoff (loops=1.0) : time =  30.54 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   2.17 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   2.36 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   2.35 ms | primary loops =  0.00% | secondary loops =  0.00%
+No cutoff (loops=1.0) : time =  20.43 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   1.41 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   1.57 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   1.57 ms | primary loops =  0.00% | secondary loops =  0.00%
 ```
 
-**Total running time of the script:** (0 minutes 0.484 seconds)
+**Total running time of the script:** (0 minutes 0.264 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 
@@ -9522,7 +9522,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-25 17:25:41.274827
+Starting tetra-PEG network generation at 2026-12-25 21:41:47.001401
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -9542,7 +9542,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-25 17:25:41.283827
+Network generation completed at 2026-12-25 21:41:47.006984
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -9613,7 +9613,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.091 seconds)
+**Total running time of the script:** (0 minutes 0.052 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 
@@ -10606,7 +10606,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.891 seconds)
+**Total running time of the script:** (0 minutes 1.024 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
@@ -10827,10 +10827,10 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   21.630    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.051  420.8x                 12.58                81.47                   4.59                 40.40
-   SLQ    0.102  212.1x                  1.50                35.77                   0.86                  8.06
-Hybrid    0.422   51.3x                  0.10                 0.48                   0.15                  0.58
+ Exact   16.029    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.023  690.4x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.049  326.9x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.191   84.0x                  0.10                 0.48                   0.15                  0.58
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 130-134 -->
@@ -10870,7 +10870,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 22.978 seconds)
+**Total running time of the script:** (0 minutes 16.721 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
@@ -11059,10 +11059,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |   11.365 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.084 |   135.7x |                  1.17 |                10.00
-SLQ      |    0.090 |   127.0x |                  0.75 |                 2.17
-Hybrid   |    0.239 |    47.5x |                  0.39 |                 0.87
+Exact    |    8.691 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.036 |   241.8x |                  1.17 |                10.00
+SLQ      |    0.041 |   210.4x |                  0.75 |                 2.17
+Hybrid   |    0.109 |    80.0x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -11254,7 +11254,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 14.777 seconds)
+**Total running time of the script:** (0 minutes 10.552 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
@@ -11947,7 +11947,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 4.517 seconds)
+**Total running time of the script:** (0 minutes 2.551 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
@@ -12676,7 +12676,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-18).
 ```
 
-**Total running time of the script:** (0 minutes 2.911 seconds)
+**Total running time of the script:** (0 minutes 1.481 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>
 
@@ -12781,7 +12781,7 @@ plt.ylabel("Temperature")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.048 seconds)
+**Total running time of the script:** (0 minutes 0.029 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py"></a>
 
@@ -12833,7 +12833,7 @@ plt.title(f"Density Distribution at Step {final_timestep}")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.060 seconds)
+**Total running time of the script:** (0 minutes 0.035 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-histogram-reader-py"></a>
 
@@ -12900,7 +12900,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.036 seconds)
+**Total running time of the script:** (0 minutes 0.025 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>
 
@@ -12957,7 +12957,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.102 seconds)
+**Total running time of the script:** (0 minutes 0.059 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-correlated-averages-reader-py"></a>
 
@@ -13032,7 +13032,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.099 seconds)
+**Total running time of the script:** (0 minutes 0.057 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-log-thermo-file-reader-py"></a>
 
@@ -13113,7 +13113,7 @@ for timestep, group in sectioned_data.groupby("TimeStep"):
     print(f"Timestep {timestep}: {len(group)} data points")
 ```
 
-**Total running time of the script:** (0 minutes 0.101 seconds)
+**Total running time of the script:** (0 minutes 0.057 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-time-averaged-data-reader-py"></a>
 
@@ -13164,7 +13164,7 @@ print(f"1 'lj' pressure in Pascal: {pressure_lj_pa:.2f} Pa")
 ```
 
 ```none
-/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pylimer_tools/io/unit_styles.py:186: UserWarning: LJ unit styles are derived. Reference used: https://doi.org/10.1021/acs.macromol.9b02428
+/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pylimer_tools/io/unit_styles.py:186: UserWarning: LJ unit styles are derived. Reference used: https://doi.org/10.1021/acs.macromol.9b02428
   warnings.warn(
 1 'real' pressure (atm) in Pascal: 101325.00 Pa
 1 'lj' pressure in Pascal: 17600000.00 Pa
@@ -13210,7 +13210,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.404 seconds)
+**Total running time of the script:** (0 minutes 0.216 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-unit-conversion-py"></a>
 
@@ -13296,7 +13296,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.083 seconds)
+**Total running time of the script:** (0 minutes 0.047 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-dump-file-reader-py"></a>
 
@@ -13388,7 +13388,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.131 seconds)
+**Total running time of the script:** (0 minutes 0.095 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py"></a>
 
@@ -13477,7 +13477,7 @@ plt.show()
 To convert it back to the molecule index relating to their current connectivity,
 simply repeat the process with `config_molecule_idx_for_swap(False)`
 
-**Total running time of the script:** (0 minutes 0.109 seconds)
+**Total running time of the script:** (0 minutes 0.068 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-for-bond-swapping-py"></a>
 
@@ -20988,8 +20988,8 @@ Processing frame 74310 with 32 atoms
 Processing frame 74320 with 32 atoms
 
 --- Memory Usage Report ---
-Memory before processing: 455.14 MB
-Memory after processing:  455.14 MB
+Memory before processing: 403.30 MB
+Memory after processing:  403.30 MB
 Memory used by script:    0.00 MB
 ```
 
@@ -21022,7 +21022,7 @@ print(f"Dump file size:           {dump_file_size / (1024 * 1024):.2f} MB")
 Dump file size:           83.32 MB
 ```
 
-**Total running time of the script:** (0 minutes 0.490 seconds)
+**Total running time of the script:** (0 minutes 0.286 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py"></a>
 
@@ -21137,7 +21137,7 @@ If your data files don’t hint the atom style in the line that starts with “A
 you should specify it manually, see [`read()`](api/pylimer_tools_cpp.DataFileReader.html.md#pylimer_tools_cpp.DataFileReader.read)
 and [`set_data_file_atom_style()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.set_data_file_atom_style).
 
-**Total running time of the script:** (0 minutes 0.173 seconds)
+**Total running time of the script:** (0 minutes 0.093 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-reader-py"></a>
 
@@ -21288,7 +21288,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.133 seconds)
+**Total running time of the script:** (0 minutes 0.076 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py"></a>
 
@@ -21799,7 +21799,7 @@ plt.show()
 Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 2.591 seconds)
+**Total running time of the script:** (0 minutes 1.625 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
@@ -22435,7 +22435,7 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 1.492 seconds)
+**Total running time of the script:** (0 minutes 0.856 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
@@ -22618,7 +22618,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.050 seconds)
+**Total running time of the script:** (0 minutes 0.029 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
@@ -22699,7 +22699,7 @@ plt.legend()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.121 seconds)
+**Total running time of the script:** (0 minutes 0.065 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-end-to-end-distribution-py"></a>
 
@@ -22783,7 +22783,7 @@ print(
 )
 ```
 
-**Total running time of the script:** (0 minutes 0.054 seconds)
+**Total running time of the script:** (0 minutes 0.031 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-analysis-py"></a>
 
@@ -22877,7 +22877,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.054 seconds)
+**Total running time of the script:** (0 minutes 0.032 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
@@ -23096,7 +23096,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.133 seconds)
+**Total running time of the script:** (0 minutes 0.076 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
@@ -23670,7 +23670,7 @@ Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 1.260 seconds)
+**Total running time of the script:** (0 minutes 0.686 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
@@ -24329,19 +24329,19 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 1.37 ms
-  Batched multi-RHS: 0.54 ms (speedup: 2.55x)
+  Individual solves: 0.69 ms
+  Batched multi-RHS: 0.20 ms (speedup: 3.41x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   65.01 ms
-  All-pairs chunk_size=1:         0.78 ms
-  All-pairs chunk_size=128:       1.29 ms (vs loop: 50.4x, vs chunk=1: 0.61x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    21.45 ms
-  Kirchhoff fast (chunked):       0.07 ms (speedup: 301.1x, |diff|: 3.37e-07)
+  Pairwise loop (44,850 pairs):   44.84 ms
+  All-pairs chunk_size=1:         0.31 ms
+  All-pairs chunk_size=128:       0.40 ms (vs loop: 112.4x, vs chunk=1: 0.77x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    12.26 ms
+  Kirchhoff fast (chunked):       0.03 ms (speedup: 385.1x, |diff|: 3.37e-07)
 ```
 
-**Total running time of the script:** (0 minutes 1.325 seconds)
+**Total running time of the script:** (0 minutes 0.734 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
@@ -25119,7 +25119,7 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.670 seconds)
+**Total running time of the script:** (0 minutes 0.898 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
@@ -25219,7 +25219,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.287 seconds)
+**Total running time of the script:** (0 minutes 0.175 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py"></a>
 
@@ -25370,7 +25370,7 @@ msd_result = np.mean(
 )
 ```
 
-**Total running time of the script:** (0 minutes 3.003 seconds)
+**Total running time of the script:** (0 minutes 1.676 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>
 
@@ -25647,7 +25647,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.375 seconds)
+**Total running time of the script:** (0 minutes 2.729 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
 
@@ -29674,7 +29674,7 @@ Floating point output quantities
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](api/pylimer_tools_cpp.ComputedDoubleValues.html.md#pylimer_tools_cpp.ComputedDoubleValues.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -29786,24 +29786,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -29814,26 +29811,22 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.
 
 
 # api/pylimer_tools_cpp.ComputedIntValues.html.md
@@ -29868,7 +29861,7 @@ Integer output quantities
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](api/pylimer_tools_cpp.ComputedIntValues.html.md#pylimer_tools_cpp.ComputedIntValues.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -29958,24 +29951,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -29986,26 +29976,22 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.
 
 
 # api/pylimer_tools_cpp.Correlator.html.md
@@ -31727,7 +31713,7 @@ Enum representing the filtering mode for entanglement sampling.
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](api/pylimer_tools_cpp.EntanglementFilteringMode.html.md#pylimer_tools_cpp.EntanglementFilteringMode.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -31807,24 +31793,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -31835,26 +31818,22 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.
 
 
 # api/pylimer_tools_cpp.EntanglementMode.html.md
@@ -31916,7 +31895,7 @@ the simulation or optimization procedure.
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](api/pylimer_tools_cpp.ExitReason.html.md#pylimer_tools_cpp.ExitReason.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -32006,24 +31985,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -32034,26 +32010,22 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.
 
 
 # api/pylimer_tools_cpp.HookeanForceEvaluator.html.md
@@ -32356,7 +32328,7 @@ Cycle basis extraction mode for network-wide loop entanglement detection.
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](api/pylimer_tools_cpp.LoopCycleMode.html.md#pylimer_tools_cpp.LoopCycleMode.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -32434,24 +32406,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -32462,26 +32431,22 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.
 
 
 # api/pylimer_tools_cpp.LoopEntanglementResult.html.md
@@ -37963,308 +37928,16 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:22.047** total execution time for 6 files **from auto_examples/dpd_simulations**:
+**00:11.745** total execution time for 6 files **from auto_examples/dpd_simulations**:
 
 | Example                                                                                                                                                                                                                             | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)               | 00:09.969 |          0 |
-| [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`)       | 00:05.574 |          0 |
-| [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:03.043 |          0 |
-| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:01.730 |          0 |
-| [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:01.038 |          0 |
-| [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.693 |          0 |
-
-
-# auto_examples/force_balance/plot_force_balance_2.html.md
-
-<!-- DO NOT EDIT. -->
-<!-- THIS FILE WAS AUTOMATICALLY GENERATED BY SPHINX-GALLERY. -->
-<!-- TO MAKE CHANGES, EDIT THE SOURCE PYTHON FILE: -->
-<!-- "auto_examples/force_balance/plot_force_balance_2.py" -->
-<!-- LINE NUMBERS ARE GIVEN BELOW. -->
-
-<a id="sphx-glr-auto-examples-force-balance-plot-force-balance-2-py"></a>
-
-# Force Balance 2
-
-[`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) paired with [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver)
-provides a high-performance implementation of the Maximum Entropy Homogenization Procedure (MEHP)
-(Gusev [[Gus19](acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)]).
-
-Unlike dynamic sliding slip-links ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)), the fixed-link
-linear solver models topological entanglements using localized static entanglement links (instantaneous
-tetrafunctional nodes) or Hookean entanglement springs, eliminating slipping along the
-polymer chain contour to improve numerical stability and physical fidelity.
-
-This example demonstrates how to:
-
-1. Load an end-linked polymer network structure.
-2. Sample topological entanglements based on realistic polymer melt density.
-3. Relax internal forces using fast preconditioned conjugate gradients.
-4. Evaluate the macroscopic elastic shear modulus $G$ from strand-level $\Gamma$ factors.
-5. Compare the entangled network modulus against the bare phantom network baseline.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 23-43 -->
-```Python
-from pathlib import Path
-
-import matplotlib.pyplot as plt
-import numpy as np
-
-from pylimer_tools.io.bead_spring_parameter_provider import (
-    ParameterType,
-    Parameters,
-    get_parameters_for_polymer,
-)
-from pylimer_tools.io.read_lammps_output_file import read_data_file
-from pylimer_tools_cpp import (
-    Axis,
-    EntanglementMode,
-    MEHPLinearSolverConfig,
-    MEHPSimulator,
-    Universe,
-)
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 44-49 -->
-
-## Polymer Parameters & Conversion Factors
-
-We load Gaussian bead-spring parameters for PDMS (polydimethylsiloxane),
-providing the mean-squared bond distance $\langle R_0^2 \rangle$,
-melt entanglement density, and unit conversions.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 49-61 -->
-```Python
-params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
-assert isinstance(params, Parameters)
-
-r02_slope = params.get("R02")
-r02_slope_magnitude = r02_slope.to(params.get("distance_units") ** 2).magnitude
-kbt = params.get("T") * params.get("kb")
-gamma_conversion_factor = (
-    (kbt / ((params.get("distance_units")) ** 3)).to("MPa").magnitude
-)
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 62-65 -->
-
-## Network Structure Loading
-
-Load a pre-equilibrated test network structure:
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 65-85 -->
-```Python
-def _find_fixtures_dir() -> Path:
-    for cur in (
-        [Path(__file__).resolve().parent] if "__file__" in globals() else []
-    ) + [Path.cwd()]:
-        for p in [cur] + list(cur.parents):
-            candidate = p / "tests" / "pylimer_tools" / "fixtures"
-            if candidate.is_dir():
-                return candidate
-    return Path("tests/pylimer_tools/fixtures").resolve()
-
-
-_fixtures_dir = _find_fixtures_dir()
-universe = read_data_file(
-    str(_fixtures_dir / "structure/network_100_a_46.structure.out")
-)
-assert isinstance(universe, Universe)
-vol = universe.get_volume()
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 86-94 -->
-
-## Force Balance Relaxation (Entangled vs. Phantom)
-
-We configure two simulations:
-
-1. **Entangled Network**: Stochastically sampled static entanglement links
-   matching the melt entanglement density.
-2. **Phantom Network**: Zero entanglements, providing the baseline elasticity
-   governed solely by permanent chemical crosslinks.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 94-121 -->
-```Python
-# 1. Entangled network simulation
-n_entanglements = int(params.get_entanglement_density() * vol)
-mehp_fb = MEHPSimulator.construct_with_random_entanglements(
-    universe,
-    nr_of_entanglements_to_sample=n_entanglements,
-    upper_sampling_cutoff=params.get_sampling_cutoff(),
-    entanglement_mode=EntanglementMode.MERGED_LINKS,
-    seed="42",
-)
-mehp_fb.run(MEHPLinearSolverConfig())
-
-print(
-    f"Entangled final residual norm: {mehp_fb.get_residual_norm():.3e} "
-    f"(iterations: {mehp_fb.get_nr_of_iterations()})"
-)
-
-# 2. Phantom network baseline simulation (0 entanglements)
-mehp_phantom = MEHPSimulator.construct_with_random_entanglements(
-    universe,
-    nr_of_entanglements_to_sample=0,
-    upper_sampling_cutoff=params.get_sampling_cutoff(),
-    entanglement_mode=EntanglementMode.MERGED_LINKS,
-    seed="42",
-)
-mehp_phantom.run(MEHPLinearSolverConfig())
-```
-
-```none
-Entangled final residual norm: 2.773e-07 (iterations: 107)
-
-<pylimer_tools_cpp.MEHPSolveResult object at 0x7e5ed010d6b0>
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
-
-## Elastic Modulus & Directional Decomposition
-
-The macroscopic shear modulus $G$ is computed by summing the strand-level
-$\Gamma$ factors:
-
-$$
-G = \frac{k_B T}{V} \sum_{i} \Gamma_i
-$$
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 130-162 -->
-```Python
-gamma_factors = mehp_fb.get_gamma_factors(r02_slope_magnitude)
-shear_modulus = gamma_conversion_factor * np.sum(gamma_factors) / vol
-
-phantom_gammas = mehp_phantom.get_gamma_factors(r02_slope_magnitude)
-phantom_modulus = gamma_conversion_factor * np.sum(phantom_gammas) / vol
-
-# Directional shear moduli to evaluate isotropy
-gx = (
-    gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.X, r02_slope_magnitude))
-    / vol
-)
-gy = (
-    gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Y, r02_slope_magnitude))
-    / vol
-)
-gz = (
-    gamma_conversion_factor
-    * np.sum(mehp_fb.get_gamma_factors_in_dir(Axis.Z, r02_slope_magnitude))
-    / vol
-)
-
-print(f"Shear Modulus (Entangled): {shear_modulus:.4f} MPa")
-print(f"Shear Modulus (Phantom)  : {phantom_modulus:.4f} MPa")
-print(
-    f"Directional Moduli       : Gx={gx:.4f}, Gy={gy:.4f}, Gz={gz:.4f} MPa (sum={
-        gx + gy + gz:.4f})"
-)
-print(f"Active weight fraction   : {mehp_fb.get_active_weight_fraction():.3f}")
-```
-
-```none
-Shear Modulus (Entangled): 0.2704 MPa
-Shear Modulus (Phantom)  : 0.0061 MPa
-Directional Moduli       : Gx=0.0971, Gy=0.0763, Gz=0.0970 MPa (sum=0.2704)
-Active weight fraction   : 0.589
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 163-172 -->
-
-## Visualization of Elastic Contributions & Isotropy
-
-We visualize:
-
-- **First figure**: The distribution of strand $\Gamma$ factors for active network strands.
-  Phantom network theory predicts $\Gamma_{\text{phantom}} = 1 - 2/f = 0.5$ for
-  4-functional crosslinks; topological entanglements substantially enhance individual strand tension.
-- **Second figure**: Modulus comparison between phantom and entangled states, alongside
-  Cartesian components $G_x, G_y, G_z$, showing mechanical isotropy.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 172-242 -->
-```Python
-active_gammas = gamma_factors[gamma_factors > 1e-4]
-
-# Figure 1: Distribution of Gamma factors
-fig, ax1 = plt.subplots(figsize=(7, 4.5))
-
-# Panel 1: Distribution of Gamma factors
-ax1.hist(
-    active_gammas,
-    bins=30,
-    color="#4C72B0",
-    edgecolor="white",
-    alpha=0.8,
-    density=True,
-    label="Active Strands",
-)
-ax1.axvline(
-    0.5,
-    color="#C44E52",
-    linestyle="--",
-    lw=2,
-    label=r"Phantom Baseline ($\Gamma = 1 - 2/f = 0.5$)",
-)
-ax1.axvline(
-    np.mean(active_gammas),
-    color="#2CA02C",
-    linestyle="-",
-    lw=2,
-    label=rf"Mean $\langle\Gamma\rangle = {np.mean(active_gammas):.2f}$",
-)
-ax1.set_xlabel(r"Strand Elastic Factor ($\Gamma_i$)", fontsize=11)
-ax1.set_ylabel("Probability Density", fontsize=11)
-ax1.set_title("Distribution of Strand Elastic Factors", fontsize=12)
-ax1.grid(True, linestyle=":", alpha=0.5)
-ax1.legend(loc="upper right", framealpha=0.9)
-plt.tight_layout()
-plt.show()
-
-# Figure 2: Modulus Comparison & Directional Components
-fig, ax2 = plt.subplots(figsize=(7, 4.5))
-labels = ["Phantom", "Entangled\n(Total)", r"$G_x$", r"$G_y$", r"$G_z$"]
-values = [phantom_modulus, shear_modulus, gx, gy, gz]
-colors = ["#797979", "#1F77B4", "#4C72B0", "#55A868", "#DD8452"]
-
-bars = ax2.bar(labels, values, color=colors, edgecolor="black", linewidth=0.8)
-ax2.axhline(
-    shear_modulus / 3.0,
-    color="navy",
-    linestyle=":",
-    alpha=0.7,
-    label=r"Isotropic Avg ($G / 3$)",
-)
-for bar in bars:
-    yval = bar.get_height()
-    ax2.text(
-        bar.get_x() + bar.get_width() / 2.0,
-        yval + 0.002,
-        f"{yval:.4f}",
-        ha="center",
-        va="bottom",
-        fontsize=9,
-    )
-
-ax2.set_ylabel("Modulus [MPa]", fontsize=11)
-ax2.set_title("Shear Modulus & Directional Decomposition", fontsize=12)
-ax2.grid(True, axis="y", linestyle=":", alpha=0.5)
-ax2.legend(loc="upper left", framealpha=0.9)
-
-plt.tight_layout()
-plt.show()
-```
-
-* ```rst
-  ```
-* ```rst
-  ```
-
-**Total running time of the script:** (0 minutes 0.461 seconds)
-
-<a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-2-py"></a>
+| [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)               | 00:05.205 |          0 |
+| [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`)       | 00:03.016 |          0 |
+| [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:01.624 |          0 |
+| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:00.946 |          0 |
+| [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:00.578 |          0 |
+| [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.377 |          0 |
 
 
 # auto_examples/force_balance/sg_execution_times.html.md
@@ -38273,117 +37946,24 @@ plt.show()
 
 # Computation times
 
-**00:14.174** total execution time for 14 files **from auto_examples/force_balance**:
+**00:07.569** total execution time for 14 files **from auto_examples/force_balance**:
 
 | Example                                                                                                                                                                                                                                                            | Time      |   Mem (MB) |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`) | 00:02.812 |          0 |
-| [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)                                                        | 00:02.444 |          0 |
-| [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)                                           | 00:01.761 |          0 |
-| [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`)                                                            | 00:01.464 |          0 |
-| [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)                 | 00:01.367 |          0 |
-| [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)                           | 00:00.895 |          0 |
-| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                                                                                      | 00:00.769 |          0 |
-| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`)                                                                    | 00:00.737 |          0 |
-| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                                                                                                  | 00:00.419 |          0 |
-| [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                                                                      | 00:00.362 |          0 |
-| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                                                                                             | 00:00.317 |          0 |
-| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                                                                                    | 00:00.316 |          0 |
-| [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)                                                                     | 00:00.288 |          0 |
-| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                                                                                               | 00:00.224 |          0 |
-
-
-# auto_examples/network_generator/plot_save_network.html.md
-
-<!-- DO NOT EDIT. -->
-<!-- THIS FILE WAS AUTOMATICALLY GENERATED BY SPHINX-GALLERY. -->
-<!-- TO MAKE CHANGES, EDIT THE SOURCE PYTHON FILE: -->
-<!-- "auto_examples/network_generator/plot_save_network.py" -->
-<!-- LINE NUMBERS ARE GIVEN BELOW. -->
-
-<a id="sphx-glr-auto-examples-network-generator-plot-save-network-py"></a>
-
-# Save Generated Network
-
-This example shows how to save a generated polymer network to a LAMMPS data file.
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 8-40 -->
-```Python
-from pathlib import Path
-
-from pylimer_tools_cpp import AtomStyle, DataFileWriter, MCUniverseGenerator
-
-# Generate network
-generator = MCUniverseGenerator(45, 45, 45)
-generator.set_seed(12345)
-generator.set_bead_distance(1.0)
-generator.add_crosslinkers(50, 4)
-generator.add_strands(
-    nr_of_strands=100,
-    strand_lengths=[20 for _ in range(100)],
-)
-generator.link_strands_to_conversion(crosslinker_conversion=0.9)
-universe = generator.get_universe()
-
-# Create output directory
-output_dir = Path("generated_structures")
-output_dir.mkdir(exist_ok=True)
-
-# Write LAMMPS data file
-writer = DataFileWriter(universe)
-writer.config_include_angles(True)
-writer.config_reindex_atoms(True)
-writer.config_atom_style(AtomStyle.ANGLE)
-
-output_file = output_dir / "polymer_network.data"
-writer.write_to_file(str(output_file))
-
-print(f"Network saved to: {output_file}")
-```
-
-```none
-Network saved to: generated_structures/polymer_network.data
-```
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 41-43 -->
-
-## Network Structure Summary
-
-<!-- GENERATED FROM PYTHON SOURCE LINES 43-68 -->
-```Python
-import matplotlib.pyplot as plt
-
-metrics = ["Atoms", "Bonds"]
-values = [universe.get_nr_of_atoms(), universe.get_nr_of_bonds()]
-
-plt.figure(figsize=(5, 3.5))
-bars = plt.bar(
-    metrics, values, color=["#4C72B0", "#55A868"], edgecolor="black", width=0.4
-)
-for bar in bars:
-    yval = bar.get_height()
-    plt.text(
-        bar.get_x() + bar.get_width() / 2.0,
-        yval + 20,
-        f"{yval:,}",
-        ha="center",
-        va="bottom",
-        fontsize=10,
-    )
-
-plt.ylabel("Count", fontsize=11)
-plt.title(f"Saved Network ({universe.get_nr_of_atoms():,} atoms)", fontsize=12)
-plt.grid(True, axis="y", linestyle=":", alpha=0.6)
-plt.tight_layout()
-plt.show()
-```
-
-```rst
-```
-
-**Total running time of the script:** (0 minutes 0.084 seconds)
-
-<a id="sphx-glr-download-auto-examples-network-generator-plot-save-network-py"></a>
+| [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`) | 00:01.427 |          0 |
+| [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)                                                        | 00:01.238 |          0 |
+| [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)                                           | 00:00.969 |          0 |
+| [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`)                                                            | 00:00.775 |          0 |
+| [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)                 | 00:00.743 |          0 |
+| [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)                           | 00:00.519 |          0 |
+| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                                                                                      | 00:00.429 |          0 |
+| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`)                                                                    | 00:00.409 |          0 |
+| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                                                                                                  | 00:00.224 |          0 |
+| [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                                                                      | 00:00.209 |          0 |
+| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                                                                                    | 00:00.175 |          0 |
+| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                                                                                             | 00:00.172 |          0 |
+| [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)                                                                     | 00:00.163 |          0 |
+| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                                                                                               | 00:00.118 |          0 |
 
 
 # auto_examples/network_generator/sg_execution_times.html.md
@@ -38392,20 +37972,20 @@ plt.show()
 
 # Computation times
 
-**00:07.607** total execution time for 10 files **from auto_examples/network_generator**:
+**00:04.373** total execution time for 10 files **from auto_examples/network_generator**:
 
 | Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                                    | 00:03.717 |          0 |
-| [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.891 |          0 |
-| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.484 |          0 |
-| [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.442 |          0 |
-| [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:00.436 |          0 |
-| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.260 |          0 |
-| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)                                                                        | 00:00.105 |          0 |
-| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`)                                                            | 00:00.096 |          0 |
-| [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                                                                            | 00:00.091 |          0 |
-| [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.084 |          0 |
+| [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                                    | 00:02.227 |          0 |
+| [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.024 |          0 |
+| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.264 |          0 |
+| [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.252 |          0 |
+| [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:00.247 |          0 |
+| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.141 |          0 |
+| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)                                                                        | 00:00.062 |          0 |
+| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`)                                                            | 00:00.056 |          0 |
+| [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                                                                            | 00:00.052 |          0 |
+| [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.049 |          0 |
 
 
 # auto_examples/normal_mode_analysis/sg_execution_times.html.md
@@ -38414,14 +37994,14 @@ plt.show()
 
 # Computation times
 
-**00:45.183** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
+**00:31.305** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
 
 | Example                                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                                                                     | 00:22.978 |          0 |
-| [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                         | 00:14.777 |          0 |
-| [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                 | 00:04.517 |          0 |
-| [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:02.911 |          0 |
+| [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                                                                     | 00:16.721 |          0 |
+| [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                         | 00:10.552 |          0 |
+| [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                 | 00:02.551 |          0 |
+| [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:01.481 |          0 |
 
 
 # auto_examples/readers_writers/sg_execution_times.html.md
@@ -38430,23 +38010,23 @@ plt.show()
 
 # Computation times
 
-**00:01.969** total execution time for 13 files **from auto_examples/readers_writers**:
+**00:01.142** total execution time for 13 files **from auto_examples/readers_writers**:
 
 | Example                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.490 |          0 |
-| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.404 |          0 |
-| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.173 |          0 |
-| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.133 |          0 |
-| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.131 |          0 |
-| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.109 |          0 |
-| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.102 |          0 |
-| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.101 |          0 |
-| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.099 |          0 |
-| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.083 |          0 |
-| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.060 |          0 |
-| [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.048 |          0 |
-| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.036 |          0 |
+| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.286 |          0 |
+| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.216 |          0 |
+| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.095 |          0 |
+| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.093 |          0 |
+| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.076 |          0 |
+| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.068 |          0 |
+| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.059 |          0 |
+| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.057 |          0 |
+| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.057 |          0 |
+| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.047 |          0 |
+| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.035 |          0 |
+| [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.029 |          0 |
+| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.025 |          0 |
 
 
 # auto_examples/rouse_simulations/sg_execution_times.html.md
@@ -38455,12 +38035,12 @@ plt.show()
 
 # Computation times
 
-**00:04.083** total execution time for 2 files **from auto_examples/rouse_simulations**:
+**00:02.481** total execution time for 2 files **from auto_examples/rouse_simulations**:
 
 | Example                                                                                                                                                                                                                                              | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:02.591 |          0 |
-| [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                                                 | 00:01.492 |          0 |
+| [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:01.625 |          0 |
+| [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                                                 | 00:00.856 |          0 |
 
 
 # auto_examples/sg_execution_times.html.md
@@ -38482,18 +38062,18 @@ plt.show()
 
 # Computation times
 
-**00:04.668** total execution time for 8 files **from auto_examples/structure_analysis**:
+**00:02.550** total execution time for 8 files **from auto_examples/structure_analysis**:
 
 | Example                                                                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`) | 00:01.670 |          0 |
-| [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)                             | 00:01.325 |          0 |
-| [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`)      | 00:01.260 |          0 |
-| [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)                          | 00:00.133 |          0 |
-| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                                                                       | 00:00.121 |          0 |
-| [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                                                         | 00:00.054 |          0 |
-| [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                                                                            | 00:00.054 |          0 |
-| [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                                                                             | 00:00.050 |          0 |
+| [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`) | 00:00.898 |          0 |
+| [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)                             | 00:00.734 |          0 |
+| [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`)      | 00:00.686 |          0 |
+| [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)                          | 00:00.076 |          0 |
+| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                                                                       | 00:00.065 |          0 |
+| [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                                                                            | 00:00.032 |          0 |
+| [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                                                         | 00:00.031 |          0 |
+| [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                                                                             | 00:00.029 |          0 |
 
 
 # auto_examples/trajectory_analysis/sg_execution_times.html.md
@@ -38502,12 +38082,12 @@ plt.show()
 
 # Computation times
 
-**00:07.665** total execution time for 3 files **from auto_examples/trajectory_analysis**:
+**00:04.580** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
 | Example                                                                                                                                                                                                              | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Strand Vector Autocorrelation & Pair Distances](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:04.375 |          0 |
-| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:03.003 |          0 |
-| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.287 |          0 |
+| [Strand Vector Autocorrelation & Pair Distances](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:02.729 |          0 |
+| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:01.676 |          0 |
+| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.175 |          0 |
 
 

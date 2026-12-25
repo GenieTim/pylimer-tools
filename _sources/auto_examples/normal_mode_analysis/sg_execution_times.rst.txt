@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:45.183** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
+**00:31.305** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
 
 .. container::
 
@@ -33,14 +33,14 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_normal_mode_analysis.py` (``plot_normal_mode_analysis.py``)
-     - 00:22.978
+     - 00:16.721
      - 0.0
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_vs_exact_pdms.py` (``plot_kpm_vs_exact_pdms.py``)
-     - 00:14.777
+     - 00:10.552
      - 0.0
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_limitations_and_hybrid.py` (``plot_kpm_limitations_and_hybrid.py``)
-     - 00:04.517
+     - 00:02.551
      - 0.0
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_topology_eigenvalues_viscoelasticity.py` (``plot_topology_eigenvalues_viscoelasticity.py``)
-     - 00:02.911
+     - 00:01.481
      - 0.0

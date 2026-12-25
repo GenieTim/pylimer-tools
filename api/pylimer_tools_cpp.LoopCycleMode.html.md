@@ -22,7 +22,7 @@ Cycle basis extraction mode for network-wide loop entanglement detection.
 |-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`bit_count`](#pylimer_tools_cpp.LoopCycleMode.bit_count)()                            | Number of ones in the binary representation of the absolute value of self. |
 | [`bit_length`](#pylimer_tools_cpp.LoopCycleMode.bit_length)()                           | Number of bits necessary to represent self in binary.                      |
-| [`conjugate`](#pylimer_tools_cpp.LoopCycleMode.conjugate)                              | Returns self, the complex conjugate of any int.                            |
+| [`conjugate`](#pylimer_tools_cpp.LoopCycleMode.conjugate)()                            | Returns self, the complex conjugate of any int.                            |
 | [`from_bytes`](#pylimer_tools_cpp.LoopCycleMode.from_bytes)(bytes[, byteorder, signed]) | Return the integer represented by the given array of bytes.                |
 | [`is_integer`](#pylimer_tools_cpp.LoopCycleMode.is_integer)()                           | Returns True.                                                              |
 | [`to_bytes`](#pylimer_tools_cpp.LoopCycleMode.to_bytes)([length, byteorder, signed])  | Return an array of bytes representing an integer.                          |
@@ -100,24 +100,21 @@ Return the integer represented by the given array of bytes.
 
 bytes
 : Holds the array of bytes to convert.  The argument must either
-  support the buffer protocol or be an iterable object producing bytes.
-  Bytes and bytearray are examples of built-in objects that support the
-  buffer protocol.
+  support the buffer protocol or be an iterable object producing
+  bytes.  Bytes and bytearray are examples of built-in objects that
+  support the buffer protocol.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Indicates whether two’s complement is used to represent the integer.
+: Indicates whether two’s complement is used to represent the
+  integer.
 
 #### is_integer()
 
@@ -128,23 +125,19 @@ Returns True. Exists for duck type compatibility with float.is_integer.
 Return an array of bytes representing an integer.
 
 length
-: Length of bytes object to use.  An OverflowError is raised if the
-  integer is not representable with the given number of bytes.  Default
-  is length 1.
+: Length of bytes object to use.  An OverflowError is raised if
+  the integer is not representable with the given number of bytes.
+  Default is length 1.
 
 byteorder
-: The byte order used to represent the integer.  If byteorder is ‘big’,
-  the most significant byte is at the beginning of the byte array.  If
-  byteorder is ‘little’, the most significant byte is at the end of the
-  byte array.  To request the native byte order of the host system, use
-  <br/>
-  ```
-  `
-  ```
-  <br/>
-  sys.byteorder’ as the byte order value.  Default is to use ‘big’.
+: The byte order used to represent the integer.  If byteorder is
+  ‘big’, the most significant byte is at the beginning of the byte
+  array.  If byteorder is ‘little’, the most significant byte is at
+  the end of the byte array.  To request the native byte order of
+  the host system, use sys.byteorder as the byte order value.
+  Default is to use ‘big’.
 
 signed
-: Determines whether two’s complement is used to represent the integer.
-  If signed is False and a negative integer is given, an OverflowError
-  is raised.
+: Determines whether two’s complement is used to represent the
+  integer.  If signed is False and a negative integer is given,
+  an OverflowError is raised.

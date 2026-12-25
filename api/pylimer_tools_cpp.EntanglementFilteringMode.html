@@ -22,7 +22,7 @@
 <link rel="alternate" type="text/markdown" href="pylimer_tools_cpp.EntanglementFilteringMode.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="EntanglementMode" href="pylimer_tools_cpp.EntanglementMode.html"><link rel="prev" title="EndToEndStats" href="pylimer_tools_cpp.EndToEndStats.html">
 
-    <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>EntanglementFilteringMode - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
@@ -32,7 +32,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css?v=dd72e65a" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/css/custom.css?v=bafda8c6" />
     
@@ -511,7 +511,7 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.EntanglementFilteringMode.bit_length" title="pylimer_tools_cpp.EntanglementFilteringMode.bit_length"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bit_length</span></code></a>()</p></td>
 <td><p>Number of bits necessary to represent self in binary.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.EntanglementFilteringMode.conjugate" title="pylimer_tools_cpp.EntanglementFilteringMode.conjugate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">conjugate</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.EntanglementFilteringMode.conjugate" title="pylimer_tools_cpp.EntanglementFilteringMode.conjugate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">conjugate</span></code></a>()</p></td>
 <td><p>Returns self, the complex conjugate of any int.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.EntanglementFilteringMode.from_bytes" title="pylimer_tools_cpp.EntanglementFilteringMode.from_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_bytes</span></code></a>(bytes[, byteorder, signed])</p></td>
@@ -619,17 +619,19 @@
 <dd><p>Return the integer represented by the given array of bytes.</p>
 <dl class="simple">
 <dt>bytes</dt><dd><p>Holds the array of bytes to convert.  The argument must either
-support the buffer protocol or be an iterable object producing bytes.
-Bytes and bytearray are examples of built-in objects that support the
-buffer protocol.</p>
+support the buffer protocol or be an iterable object producing
+bytes.  Bytes and bytearray are examples of built-in objects that
+support the buffer protocol.</p>
 </dd>
-<dt>byteorder</dt><dd><p>The byte order used to represent the integer.  If byteorder is ‘big’,
-the most significant byte is at the beginning of the byte array.  If
-byteorder is ‘little’, the most significant byte is at the end of the
-byte array.  To request the native byte order of the host system, use
-<a href="#id1"><span class="problematic" id="id2">`</span></a>sys.byteorder’ as the byte order value.  Default is to use ‘big’.</p>
+<dt>byteorder</dt><dd><p>The byte order used to represent the integer.  If byteorder is
+‘big’, the most significant byte is at the beginning of the byte
+array.  If byteorder is ‘little’, the most significant byte is at
+the end of the byte array.  To request the native byte order of
+the host system, use sys.byteorder as the byte order value.
+Default is to use ‘big’.</p>
 </dd>
-<dt>signed</dt><dd><p>Indicates whether two’s complement is used to represent the integer.</p>
+<dt>signed</dt><dd><p>Indicates whether two’s complement is used to represent the
+integer.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -645,19 +647,20 @@ byte array.  To request the native byte order of the host system, use
 <span class="sig-name descname"><span class="pre">to_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">byteorder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'big'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">signed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pylimer_tools_cpp.EntanglementFilteringMode.to_bytes" title="Link to this definition">¶</a></dt>
 <dd><p>Return an array of bytes representing an integer.</p>
 <dl class="simple">
-<dt>length</dt><dd><p>Length of bytes object to use.  An OverflowError is raised if the
-integer is not representable with the given number of bytes.  Default
-is length 1.</p>
+<dt>length</dt><dd><p>Length of bytes object to use.  An OverflowError is raised if
+the integer is not representable with the given number of bytes.
+Default is length 1.</p>
 </dd>
-<dt>byteorder</dt><dd><p>The byte order used to represent the integer.  If byteorder is ‘big’,
-the most significant byte is at the beginning of the byte array.  If
-byteorder is ‘little’, the most significant byte is at the end of the
-byte array.  To request the native byte order of the host system, use
-<a href="#id3"><span class="problematic" id="id4">`</span></a>sys.byteorder’ as the byte order value.  Default is to use ‘big’.</p>
+<dt>byteorder</dt><dd><p>The byte order used to represent the integer.  If byteorder is
+‘big’, the most significant byte is at the beginning of the byte
+array.  If byteorder is ‘little’, the most significant byte is at
+the end of the byte array.  To request the native byte order of
+the host system, use sys.byteorder as the byte order value.
+Default is to use ‘big’.</p>
 </dd>
-<dt>signed</dt><dd><p>Determines whether two’s complement is used to represent the integer.
-If signed is False and a negative integer is given, an OverflowError
-is raised.</p>
+<dt>signed</dt><dd><p>Determines whether two’s complement is used to represent the
+integer.  If signed is False and a negative integer is given,
+an OverflowError is raised.</p>
 </dd>
 </dl>
 </dd></dl>

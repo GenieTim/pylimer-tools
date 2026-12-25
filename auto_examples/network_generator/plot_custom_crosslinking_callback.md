@@ -159,6 +159,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.442 seconds)
+**Total running time of the script:** (0 minutes 0.252 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>

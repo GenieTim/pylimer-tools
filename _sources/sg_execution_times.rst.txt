@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**01:47.396** total execution time for 60 files **from all galleries**:
+**01:05.746** total execution time for 60 files **from all galleries**:
 
 .. container::
 
@@ -33,182 +33,182 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_normal_mode_analysis.py` (``../examples/normal_mode_analysis/plot_normal_mode_analysis.py``)
-     - 00:22.978
+     - 00:16.721
      - 0.0
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_vs_exact_pdms.py` (``../examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.py``)
-     - 00:14.777
+     - 00:10.552
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_groot_warren_validation.py` (``../examples/dpd_simulations/plot_dpd_groot_warren_validation.py``)
-     - 00:09.969
+     - 00:05.205
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_nikunen_bond_rest_length.py` (``../examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.py``)
-     - 00:05.574
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_limitations_and_hybrid.py` (``../examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.py``)
-     - 00:04.517
+     - 00:03.016
      - 0.0
    * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_bond_vector_autocorrelation.py` (``../examples/trajectory_analysis/plot_bond_vector_autocorrelation.py``)
-     - 00:04.375
+     - 00:02.729
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_limitations_and_hybrid.py` (``../examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.py``)
+     - 00:02.551
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_chain_equilibration_modes.py` (``../examples/network_generator/plot_chain_equilibration_modes.py``)
-     - 00:03.717
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_simulation.py` (``../examples/dpd_simulations/plot_dpd_simulation.py``)
-     - 00:03.043
+     - 00:02.227
      - 0.0
    * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_trajectory_analysis.py` (``../examples/trajectory_analysis/plot_trajectory_analysis.py``)
-     - 00:03.003
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_topology_eigenvalues_viscoelasticity.py` (``../examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.py``)
-     - 00:02.911
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_multichemistry_and_coarse_graining.py` (``../examples/force_balance/plot_multichemistry_and_coarse_graining.py``)
-     - 00:02.812
+     - 00:01.676
      - 0.0
    * - :ref:`sphx_glr_auto_examples_rouse_simulations_plot_rouse_topologies_and_resistance.py` (``../examples/rouse_simulations/plot_rouse_topologies_and_resistance.py``)
-     - 00:02.591
+     - 00:01.625
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_simulation.py` (``../examples/dpd_simulations/plot_dpd_simulation.py``)
+     - 00:01.624
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_topology_eigenvalues_viscoelasticity.py` (``../examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.py``)
+     - 00:01.481
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_multichemistry_and_coarse_graining.py` (``../examples/force_balance/plot_multichemistry_and_coarse_graining.py``)
+     - 00:01.427
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_representative_volume_pdms.py` (``../examples/force_balance/plot_representative_volume_pdms.py``)
-     - 00:02.444
+     - 00:01.238
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py` (``../examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.py``)
-     - 00:01.891
+     - 00:01.024
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_finite_extensibility_deformation.py` (``../examples/force_balance/plot_finite_extensibility_deformation.py``)
-     - 00:01.761
+     - 00:00.969
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py` (``../examples/dpd_simulations/plot_dpd_slipspring_rheology.py``)
-     - 00:01.730
+     - 00:00.946
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_vs_mehp_stress.py` (``../examples/structure_analysis/plot_resistance_vs_mehp_stress.py``)
-     - 00:01.670
+     - 00:00.898
      - 0.0
    * - :ref:`sphx_glr_auto_examples_rouse_simulations_plot_rouse_brownian_simulation.py` (``../examples/rouse_simulations/plot_rouse_brownian_simulation.py``)
-     - 00:01.492
+     - 00:00.856
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_entanglement_sampling_comparison.py` (``../examples/force_balance/plot_entanglement_sampling_comparison.py``)
-     - 00:01.464
+     - 00:00.775
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_mmt_vs_mehp_gelation_and_loops.py` (``../examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.py``)
-     - 00:01.367
+     - 00:00.743
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_distance_analysis.py` (``../examples/structure_analysis/plot_resistance_distance_analysis.py``)
-     - 00:01.325
+     - 00:00.734
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_entanglement_detection_pdms.py` (``../examples/structure_analysis/plot_loop_entanglement_detection_pdms.py``)
-     - 00:01.260
+     - 00:00.686
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_dynamic_curing_vs_mc.py` (``../examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.py``)
-     - 00:01.038
+     - 00:00.578
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_general_deformation_modes.py` (``../examples/force_balance/plot_general_deformation_modes.py``)
-     - 00:00.895
+     - 00:00.519
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_sampling_cutoff_effect.py` (``../examples/force_balance/plot_sampling_cutoff_effect.py``)
-     - 00:00.769
+     - 00:00.429
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_inactive_removal_and_sampling.py` (``../examples/force_balance/plot_inactive_removal_and_sampling.py``)
-     - 00:00.737
+     - 00:00.409
      - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_shear_deformation.py` (``../examples/dpd_simulations/plot_dpd_shear_deformation.py``)
-     - 00:00.693
+     - 00:00.377
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_memory_efficient_dump_file_reading.py` (``../examples/readers_writers/plot_memory_efficient_dump_file_reading.py``)
-     - 00:00.490
+     - 00:00.286
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_monte_carlo_configuration.py` (``../examples/network_generator/plot_monte_carlo_configuration.py``)
-     - 00:00.484
+     - 00:00.264
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_custom_crosslinking_callback.py` (``../examples/network_generator/plot_custom_crosslinking_callback.py``)
-     - 00:00.442
+     - 00:00.252
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_vulcanized_network.py` (``../examples/network_generator/plot_vulcanized_network.py``)
-     - 00:00.436
+     - 00:00.247
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_balance.py` (``../examples/force_balance/plot_force_balance.py``)
-     - 00:00.419
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_unit_conversion.py` (``../examples/readers_writers/plot_unit_conversion.py``)
-     - 00:00.404
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_slipping_vs_fixed_links.py` (``../examples/force_balance/plot_slipping_vs_fixed_links.py``)
-     - 00:00.362
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_polydispersity_study.py` (``../examples/force_balance/plot_polydispersity_study.py``)
-     - 00:00.317
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_relaxation.py` (``../examples/force_balance/plot_force_relaxation.py``)
-     - 00:00.316
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_entanglement_link_vs_spring.py` (``../examples/force_balance/plot_entanglement_link_vs_spring.py``)
-     - 00:00.288
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_multi_tau_correlator.py` (``../examples/trajectory_analysis/plot_multi_tau_correlator.py``)
-     - 00:00.287
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_network_generator_plot_polydisperse_system.py` (``../examples/network_generator/plot_polydisperse_system.py``)
-     - 00:00.260
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_force_balance_plot_fb_deformation_exp.py` (``../examples/force_balance/plot_fb_deformation_exp.py``)
      - 00:00.224
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_reader.py` (``../examples/readers_writers/plot_data_file_reader.py``)
-     - 00:00.173
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_unit_conversion.py` (``../examples/readers_writers/plot_unit_conversion.py``)
+     - 00:00.216
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_topological_leaf_pruning_vs_pbc.py` (``../examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.py``)
-     - 00:00.133
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_slipping_vs_fixed_links.py` (``../examples/force_balance/plot_slipping_vs_fixed_links.py``)
+     - 00:00.209
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_writer.py` (``../examples/readers_writers/plot_data_file_writer.py``)
-     - 00:00.133
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_force_relaxation.py` (``../examples/force_balance/plot_force_relaxation.py``)
+     - 00:00.175
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_multi_tau_correlator.py` (``../examples/trajectory_analysis/plot_multi_tau_correlator.py``)
+     - 00:00.175
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_polydispersity_study.py` (``../examples/force_balance/plot_polydispersity_study.py``)
+     - 00:00.172
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_entanglement_link_vs_spring.py` (``../examples/force_balance/plot_entanglement_link_vs_spring.py``)
+     - 00:00.163
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_network_generator_plot_polydisperse_system.py` (``../examples/network_generator/plot_polydisperse_system.py``)
+     - 00:00.141
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_force_balance_plot_fb_deformation_exp.py` (``../examples/force_balance/plot_fb_deformation_exp.py``)
+     - 00:00.118
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_trajectory_to_frame.py` (``../examples/readers_writers/plot_convert_trajectory_to_frame.py``)
-     - 00:00.131
+     - 00:00.095
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_end_to_end_distribution.py` (``../examples/structure_analysis/plot_end_to_end_distribution.py``)
-     - 00:00.121
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_reader.py` (``../examples/readers_writers/plot_data_file_reader.py``)
+     - 00:00.093
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_topological_leaf_pruning_vs_pbc.py` (``../examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.py``)
+     - 00:00.076
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_data_file_writer.py` (``../examples/readers_writers/plot_data_file_writer.py``)
+     - 00:00.076
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_convert_for_bond_swapping.py` (``../examples/readers_writers/plot_convert_for_bond_swapping.py``)
-     - 00:00.109
+     - 00:00.068
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_end_to_end_distribution.py` (``../examples/structure_analysis/plot_end_to_end_distribution.py``)
+     - 00:00.065
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_multi_component_system.py` (``../examples/network_generator/plot_multi_component_system.py``)
-     - 00:00.105
+     - 00:00.062
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_correlated_averages_reader.py` (``../examples/readers_writers/plot_correlated_averages_reader.py``)
-     - 00:00.102
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_time_averaged_data_reader.py` (``../examples/readers_writers/plot_time_averaged_data_reader.py``)
-     - 00:00.101
+     - 00:00.059
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_log_thermo_file_reader.py` (``../examples/readers_writers/plot_log_thermo_file_reader.py``)
-     - 00:00.099
+     - 00:00.057
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_readers_writers_plot_time_averaged_data_reader.py` (``../examples/readers_writers/plot_time_averaged_data_reader.py``)
+     - 00:00.057
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_simple_crosslinked_network.py` (``../examples/network_generator/plot_simple_crosslinked_network.py``)
-     - 00:00.096
+     - 00:00.056
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_tetra_peg_network.py` (``../examples/network_generator/plot_tetra_peg_network.py``)
-     - 00:00.091
+     - 00:00.052
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_add_angles.py` (``../examples/network_generator/plot_add_angles.py``)
-     - 00:00.084
+     - 00:00.049
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_dump_file_reader.py` (``../examples/readers_writers/plot_dump_file_reader.py``)
-     - 00:00.083
+     - 00:00.047
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_histogram_reader.py` (``../examples/readers_writers/plot_histogram_reader.py``)
-     - 00:00.060
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_analysis.py` (``../examples/structure_analysis/plot_loop_analysis.py``)
-     - 00:00.054
+     - 00:00.035
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_structure_analysis.py` (``../examples/structure_analysis/plot_structure_analysis.py``)
-     - 00:00.054
+     - 00:00.032
      - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_decompose_structure.py` (``../examples/structure_analysis/plot_decompose_structure.py``)
-     - 00:00.050
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_analysis.py` (``../examples/structure_analysis/plot_loop_analysis.py``)
+     - 00:00.031
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_pylimer_tools_output_reader.py` (``../examples/readers_writers/plot_pylimer_tools_output_reader.py``)
-     - 00:00.048
+     - 00:00.029
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_decompose_structure.py` (``../examples/structure_analysis/plot_decompose_structure.py``)
+     - 00:00.029
      - 0.0
    * - :ref:`sphx_glr_auto_examples_readers_writers_plot_performance_caching.py` (``../examples/readers_writers/plot_performance_caching.py``)
-     - 00:00.036
+     - 00:00.025
      - 0.0
