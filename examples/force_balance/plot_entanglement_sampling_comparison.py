@@ -119,7 +119,7 @@ data = load_or_compute_cache(cache_path, run_all_benchmarks)
 # ----------------------------------
 # Explicit bead generation inflates peak resident memory (RSS) due to bead coordinate arrays,
 # neighbor search structures, and bond graphs. On-demand bounding-box sampling keeps memory
-# nearly flat while also running faster on large networks.
+# nearly flat at a similar runtime.
 
 plot_sampling_memory_scaling(data)
 plot_sampling_runtime_scaling(data)

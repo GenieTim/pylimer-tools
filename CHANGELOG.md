@@ -10,19 +10,23 @@
   - Strands of zero length count in the end-to-end statistics; `nr_of_excluded_zero_length` is now `nr_of_zero_length`.
 - `Correlator`: `evaluate(subtract_squared_mean)` returns `(times, correlation)`; `npcorr`, `raw_t`, `raw_f`, `level` and `norm` are removed; `p` must be divisible by `m`.
 - `MCUniverseGenerator`: the same seed can give a different network than before, e.g. with strand-to-strand linking or star cross-linkers. `white_noise` is replaced by the `PositionDistribution` enum, and `get_current_nr_of_atoms`/`get_current_nr_of_bonds` are removed. Linking strands to strands respects the maximum distance strictly, and warns if the target conversion is out of reach.
+- `MCUniverseGenerator.relax_crosslinks()` relaxes with tracked periodic offsets by default; pass `assume_box_large_enough=True` for the previous minimum-image behaviour. The `in_sqrt_multiplier` of `use_zscore_max_distance()` defaults to the mean squared bead distance of the generator (previously `1.0`).
 - `NormalModeAnalyzer`: the constructor takes `(spring_from, spring_to, weights, num_nodes)`; `num_soluble_clusters` is renamed to `num_connected_components`; `ComputeBackend.CUDA` is removed. Backends, solvers and mode counts that cannot be honoured raise an error instead of silently falling back.
 - A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
 - An `MCUniverseGenerator` serialized by an earlier version cannot be loaded anymore (it stores the chain equilibration mode now).
 - `count_atoms_in_skin_distance` raises a `ValueError` for bin edges that are not finite.
+- `StrandCategory` is an `enum.Enum` instead of an `enum.IntEnum`, i.e., its members no longer compare equal to integers.
 - `DPDSimulator` (results change for the same seed):
   - With `with_MC=True`, the MC sequences run when the *global* step is a multiple of `config_num_steps_dpd`, instead of at the start of every `run_simulation` call. Chunked runs now keep the configured DPD:MC ratio.
   - The slip-spring MC moves use the thermostat temperature $\sigma^2 / (2\gamma)$ instead of the instantaneous kinetic temperature.
   - Slip-springs no longer shift onto beads of the crosslinker type.
+  - Bond formation is attempted when the *global* step is a multiple of `attempt_bond_formation_every`, instead of counting from the start of every `run_simulation` call.
 
 ### New Features
 - `compute_bond_displacements()`, `compute_dihedral_angles()`, `get_dihedral_angles()`, `compute_end_to_end_vectors()` and `get_cluster_masses()`.
 - `MCUniverseGenerator` can be constructed from a `Box`, and `config_max_distance_provider()` is available from Python; `pylimer-generate-network` accepts `--seed` and `--relax-crosslinks`.
 - `NormalModeAnalyzer.from_universe(universe, entanglements=[(atom_id, atom_id), ...])`, and a `seed` for the KPM, SLQ and hybrid configurations.
+- Metal GPU backend for `DPDSimulator` on Apple Silicon (single precision): select it with `config_backend(DPDBackend.METAL)`, or with `DPDBackend.AUTO` for systems of at least 1000 atoms. The default remains `DPDBackend.CPU`. `is_metal_available()` and `get_effective_backend()` tell what is used.
 - `DPDSimulator` options needed to follow the procedures of the reference papers (see the new docs page "Reproducing Published DPD Procedures" and two new gallery examples):
   - `config_bond_rest_length()` for covalent bonds $U = \frac{k}{2}(|r| - r_0)^2$ (Nikunen et al., 2007), on CPU and Metal.
   - `config_pair_a()`, `get_pair_a()`, `clear_pair_a()` for per-type repulsions $a_{ij}$, e.g. for Flory–Huggins mixtures (Groot & Warren, 1997), on CPU and Metal.
@@ -40,6 +44,8 @@
 - `NormalModeAnalyzer`: every Metal solve leaked its buffers, and the Metal shaders failed to compile on some systems, silently running on the CPU instead. KPM could use a too small spectral bound and smeared the zero modes into slow modes. Shortcuts for ideal topologies were also applied to pinned matrices.
 - Block-average output (`config_average_output`) divided each window by the full `output_every / use_every` samples, so a window with fewer samples (e.g. the first one after configuring the averages in the middle of a run) was too small (e.g. $k_B T \approx 0.7$ instead of 1). Averages are now taken over the samples actually collected. Restart files written before this version restart their current averaging window.
 - `DPDSimulator` with free single beads (e.g. solvent): slip-springs could attach to them, after which the next shift move raised "Only crosslinkers are allowed to be single beads". Free beads are now never slip-spring partners nor relocation targets.
+- `DPDSimulator` restart files keep the order of the chain ends, so that a restarted run matches an uninterrupted one.
+- `link_strands_to_soluble_fraction` could stop above the target soluble fraction after undoing links. The result is now at or below the target, unless there are no more strand ends to link.
 
 ### Performance
 - Normal mode analysis with `HybridConfig` solves small components densely without full-length vectors: 600 chains of 50 beads take 0.15 s and 19 MB instead of about 4 s and more than 8 GB.
