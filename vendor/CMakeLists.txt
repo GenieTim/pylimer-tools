@@ -12,6 +12,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/myCompilerDefaultFlags.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/vendorForwardArgs.cmake)
 
 include(${CMAKE_CURRENT_LIST_DIR}/openmp.CMakeLists.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/compression.CMakeLists.cmake)
 # include(${CMAKE_CURRENT_LIST_DIR}/cppNumericalSolvers.CMakeLists.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/nlopt.CMakeLists.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/eigen.CMakeLists.cmake)

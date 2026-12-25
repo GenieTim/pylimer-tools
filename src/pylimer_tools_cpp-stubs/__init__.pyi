@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -837,6 +837,14 @@ class ChainEquilibrationMode(enum.Enum):
     """
     EXACT_GAUSSIAN: typing.ClassVar[ChainEquilibrationMode]  # value = <ChainEquilibrationMode.EXACT_GAUSSIAN: 1>
     METROPOLIS_MC: typing.ClassVar[ChainEquilibrationMode]  # value = <ChainEquilibrationMode.METROPOLIS_MC: 0>
+class CompressionFormat(enum.Enum):
+    """
+    Compression format for LAMMPS data and dump file I/O.
+    """
+    AUTO: typing.ClassVar[CompressionFormat]  # value = <CompressionFormat.AUTO: 0>
+    GZIP: typing.ClassVar[CompressionFormat]  # value = <CompressionFormat.GZIP: 2>
+    NONE: typing.ClassVar[CompressionFormat]  # value = <CompressionFormat.NONE: 1>
+    ZSTD: typing.ClassVar[CompressionFormat]  # value = <CompressionFormat.ZSTD: 3>
 class ComputeBackend(enum.Enum):
     """
     
@@ -1388,6 +1396,15 @@ class DPDSimulator:
         
                   :param dt: Simulation time step
         """
+    def config_verlet_skin(self, skin: typing.SupportsFloat | typing.SupportsIndex = 0.4) -> None:
+        """
+                  Configure the Verlet skin distance added to the pair cutoff.
+        
+                  Set to ``0.0`` to disable Verlet pair caching and evaluate the
+                  half-shell directly every step.
+        
+                  :param skin: Non-negative finite skin distance (default: ``0.4``)
+        """
     def create_slip_springs(self, num: typing.SupportsInt | typing.SupportsIndex, bond_type: typing.SupportsInt | typing.SupportsIndex = 0) -> int:
         """
                   Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.
@@ -1582,6 +1599,14 @@ class DPDSimulator:
                   Get the current particle velocities.
         
                   :return: Vector of particle velocities (vx1,vy1,vz1,vx2,vy2,vz2,...)
+        """
+    def get_verlet_rebuild_count(self) -> int:
+        """
+                  Get the number of Verlet neighbour list rebuilds performed so far.
+        """
+    def get_verlet_skin(self) -> float:
+        """
+                  Get the configured Verlet skin distance.
         """
     def get_volume(self) -> float:
         """
@@ -1985,6 +2010,20 @@ class DataFileWriter:
         
                 :param attempt_image_reset: Whether to attempt image flag reset (default: False)
         """
+    def config_compression(self, format: CompressionFormat = ...) -> None:
+        """
+                Set the output file compression format.
+                ``CompressionFormat.AUTO`` infers the format from the file extension
+                (``.gz``/``.gzip`` for gzip, ``.zst``/``.zstd`` for zstd, otherwise uncompressed).
+        
+                :param format: The compression format to use (default: CompressionFormat.AUTO)
+        """
+    def config_compression_level(self, level: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
+        """
+                Set the output compression level (``0`` uses the library default).
+        
+                :param level: Non-negative compression level (default: 0)
+        """
     def config_crosslinker_type(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
                 Set which atom type represents crosslinkers.
@@ -2159,6 +2198,12 @@ class DumpFileReader:
                  
                  :param header_key: Normalized name of the header to check for
                  :return: True if the header exists
+        """
+    def is_compressed_file(self) -> bool:
+        """
+                 Check whether the opened dump file is compressed (.gz or .zst).
+        
+                 :return: True if the dump file uses gzip or zstd compression
         """
     def key_has_column(self, header_key: str, column_name: str) -> bool:
         """

@@ -173,6 +173,26 @@ init_pylimer_bound_writers(py::module_& m)
         :param enable_swappability: Whether to enable molecule index swappability (default: False)
         )pbdoc",
          py::arg("enable_swappability") = false)
+    .def("config_compression",
+         &DataFileWriter::configCompression,
+         R"pbdoc(
+        Set the output file compression format.
+        ``CompressionFormat.AUTO`` infers the format from the file extension
+        (``.gz``/``.gzip`` for gzip, ``.zst``/``.zstd`` for zstd, otherwise uncompressed).
+
+        :param format: The compression format to use (default: CompressionFormat.AUTO)
+        )pbdoc",
+         py::arg_v("format",
+                   pylimer_tools::utils::CompressionFormat::AUTO,
+                   "CompressionFormat.AUTO"))
+    .def("config_compression_level",
+         &DataFileWriter::configCompressionLevel,
+         R"pbdoc(
+        Set the output compression level (``0`` uses the library default).
+
+        :param level: Non-negative compression level (default: 0)
+        )pbdoc",
+         py::arg("level") = 0)
     .def("write_to_file",
          &DataFileWriter::writeToFile,
          R"pbdoc(

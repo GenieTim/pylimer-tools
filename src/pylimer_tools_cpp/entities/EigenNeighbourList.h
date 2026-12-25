@@ -1,9 +1,11 @@
 #pragma once
 
 #include "../utils/ExtraEigenTypes.h"
+#include "../utils/PeriodicGridUtils.h"
 #include "Box.h"
 #include <Eigen/Dense>
 #include <array>
+#include <cstdint>
 #include <span>
 #include <utility>
 #include <vector>
@@ -238,6 +240,38 @@ namespace entities {
     }
 
     /**
+     * @brief The number of buckets along each reduced lattice axis
+     */
+    [[nodiscard]] const Eigen::Array3li& getNrOfBuckets() const noexcept
+    {
+      return this->nrOfBuckets;
+    }
+
+    /**
+     * @brief The default stencil half-span along each reduced lattice axis
+     */
+    [[nodiscard]] const Eigen::Array3li& getDefaultHalfSpan() const noexcept
+    {
+      return this->defaultHalfSpan;
+    }
+
+    /**
+     * @brief Read-only view of the flat CSR atom-index array grouped by bucket
+     */
+    [[nodiscard]] std::span<const int> getFlatBuckets() const noexcept
+    {
+      return this->flatBuckets;
+    }
+
+    /**
+     * @brief Read-only view of the CSR bucket offset array (size B + 1)
+     */
+    [[nodiscard]] std::span<const size_t> getBucketOffsets() const noexcept
+    {
+      return this->bucketOffsets;
+    }
+
+    /**
      * @brief The bucket in which the given coordinates are binned
      *
      * @param coordinates Physical 3D coordinates
@@ -317,6 +351,17 @@ namespace entities {
          defaultHalfSpan,
          flatBuckets,
          bucketOffsets);
+      if constexpr (Archive::is_loading::value) {
+        if (this->totalNrOfBuckets > 0) {
+          this->gridGeom = pylimer_tools::utils::PeriodicGridGeometry(
+            this->box,
+            { static_cast<size_t>(this->nrOfBuckets[0]),
+              static_cast<size_t>(this->nrOfBuckets[1]),
+              static_cast<size_t>(this->nrOfBuckets[2]) });
+        } else {
+          this->gridGeom = pylimer_tools::utils::PeriodicGridGeometry();
+        }
+      }
     }
 #endif
 
@@ -409,12 +454,14 @@ namespace entities {
     double actualCutoff = 1.0;
 
     pylimer_tools::entities::Box box;
+    pylimer_tools::utils::PeriodicGridGeometry gridGeom;
 
     Eigen::Array3li defaultHalfSpan = Eigen::Array3li::Zero();
     std::vector<int> flatBuckets;
     std::vector<size_t> bucketOffsets;
     std::vector<bucket_idx_t> atomBucketsScratch;
     std::vector<size_t> bucketCursorScratch;
+    std::vector<uint32_t> threadBucketCountsScratch;
   };
 }
 }

@@ -21,8 +21,12 @@
   - The slip-spring MC moves use the thermostat temperature $\sigma^2 / (2\gamma)$ instead of the instantaneous kinetic temperature.
   - Slip-springs no longer shift onto beads of the crosslinker type.
   - Bond formation is attempted when the *global* step is a multiple of `attempt_bond_formation_every`, instead of counting from the start of every `run_simulation` call.
+  - Pair forces on the CPU are evaluated in cell order, so the same seed assigns the random numbers to other pairs than before.
+- `DataFileWriter` compresses its output if the file name ends in `.gz`, `.gzip`, `.zst` or `.zstd`; pass `CompressionFormat.NONE` to `config_compression()` for the previous behaviour.
 
 ### New Features
+- `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. Support depends on zlib and libzstd being available at build time (#15).
+- `DPDSimulator.config_verlet_skin()` sets the skin of the new Verlet neighbour list on the CPU; by default, the skin is chosen from the time step (#9).
 - `compute_bond_displacements()`, `compute_dihedral_angles()`, `get_dihedral_angles()`, `compute_end_to_end_vectors()` and `get_cluster_masses()`.
 - `MCUniverseGenerator` can be constructed from a `Box`, and `config_max_distance_provider()` is available from Python; `pylimer-generate-network` accepts `--seed` and `--relax-crosslinks`.
 - `NormalModeAnalyzer.from_universe(universe, entanglements=[(atom_id, atom_id), ...])`, and a `seed` for the KPM, SLQ and hybrid configurations.

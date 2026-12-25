@@ -9,6 +9,7 @@
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -39,7 +40,7 @@ namespace {
   }
 
   template<typename FormatRowFn>
-  void writeFormattedRows(std::ofstream& file,
+  void writeFormattedRows(std::ostream& file,
                           const size_t count,
                           const size_t approxBytesPerRow,
                           FormatRowFn&& formatRow)
@@ -326,7 +327,7 @@ DataFileWriter::buildWriteColumns(const int resolvedTdpdSpeciesCount) const
 }
 
 void
-DataFileWriter::writeAtomsHeader(std::ofstream& file,
+DataFileWriter::writeAtomsHeader(std::ostream& file,
                                  const int resolvedTdpdSpeciesCount) const
 {
   if (!this->customAtomFormat.empty()) {
@@ -352,7 +353,7 @@ DataFileWriter::writeAtomsHeader(std::ofstream& file,
 }
 
 void
-DataFileWriter::writeAtoms(std::ofstream& file)
+DataFileWriter::writeAtoms(std::ostream& file)
 {
   const int resolvedTdpdSpeciesCount = this->resolveTdpdSpeciesCount();
   this->writeAtomsHeader(file, resolvedTdpdSpeciesCount);
@@ -659,15 +660,30 @@ DataFileWriter::writeToFile(const std::string& filePath)
       "(xy, xz, yz).");
   }
 
-  std::ofstream file;
-  std::vector<char> ioBuffer(WRITE_IO_BUFFER_SIZE);
-  file.rdbuf()->pubsetbuf(ioBuffer.data(),
-                          static_cast<std::streamsize>(ioBuffer.size()));
-  file.open(filePath, std::ios::out | std::ios::trunc);
-  if (!file.is_open()) {
-    throw std::invalid_argument("Failed to open '" + filePath +
-                                "' for writing.");
+  const CompressionFormat resolvedFormat =
+    resolveOutputCompression(filePath, this->compressionFormat);
+  std::ofstream plainFile;
+  std::vector<char> ioBuffer;
+  std::unique_ptr<CompressedOStream> compressedFile;
+  std::ostream* filePtr = nullptr;
+
+  if (resolvedFormat == CompressionFormat::NONE) {
+    ioBuffer.resize(WRITE_IO_BUFFER_SIZE);
+    plainFile.rdbuf()->pubsetbuf(ioBuffer.data(),
+                                 static_cast<std::streamsize>(ioBuffer.size()));
+    plainFile.open(filePath, std::ios::out | std::ios::trunc);
+    if (!plainFile.is_open()) {
+      throw std::invalid_argument("Failed to open '" + filePath +
+                                  "' for writing.");
+    }
+    filePtr = &plainFile;
+  } else {
+    compressedFile = std::make_unique<CompressedOStream>(
+      filePath, resolvedFormat, this->compressionLevel);
+    filePtr = compressedFile.get();
   }
+
+  std::ostream& file = *filePtr;
   file << std::setprecision(std::numeric_limits<double>::digits10 + 1);
 
   // write header
@@ -823,7 +839,11 @@ DataFileWriter::writeToFile(const std::string& filePath)
     file << '\n';
   }
 
-  file.close();
+  if (compressedFile != nullptr) {
+    compressedFile->close();
+  } else {
+    plainFile.close();
+  }
 }
 
 } // namespace pylimer_tools::utils

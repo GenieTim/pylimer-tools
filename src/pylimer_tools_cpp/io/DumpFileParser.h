@@ -7,6 +7,7 @@
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
 #include "../utils/utilityMacros.h"
+#include "CompressedStream.h"
 #include "MappedFileView.h"
 #include <Eigen/Core>
 #include <algorithm>
@@ -252,6 +253,14 @@ public:
   [[nodiscard]] bool isBinaryFile() const noexcept { return this->isBinary; }
 
   /**
+   * @brief Check whether the opened dump file is compressed (`.gz` or `.zst`).
+   */
+  [[nodiscard]] bool isCompressedFile() const noexcept
+  {
+    return this->compressionFormat != CompressionFormat::NONE;
+  }
+
+  /**
    * @brief Check whether a header key exists in the parsed section metadata.
    */
   [[nodiscard]] bool hasKey(const std::string& headerKey) const;
@@ -340,6 +349,8 @@ public:
     ReadableDumpFileSections sectionsToRead);
 
 private:
+  struct CompressedStreamState;
+
   void mergeHeaderColumns(const std::string& headerKey,
                           const std::vector<std::string>& cols);
   void ensureFileOpen();
@@ -354,11 +365,26 @@ private:
     size_t endOffset,
     ReadableDumpFileSections sectionsToRead,
     const std::optional<pylimer_tools::entities::Box>& fallbackBox) const;
+  DumpFrameSoA readTextFrameSoAFromStream(
+    size_t startOffset,
+    size_t endOffset,
+    ReadableDumpFileSections sectionsToRead,
+    const std::optional<pylimer_tools::entities::Box>& fallbackBox) const;
+  DumpFrameSoA readBinaryFrameSoAFromStream(
+    size_t startOffset,
+    size_t endOffset,
+    ReadableDumpFileSections sectionsToRead,
+    const std::optional<pylimer_tools::entities::Box>& fallbackBox,
+    int32_t* outTriclinic = nullptr,
+    std::vector<std::string>* outColNames = nullptr) const;
 
   //// data
   std::string filePath = "";
   std::string newGroupKey = "";
   std::shared_ptr<const MappedFileView> mappedFile;
+  CompressionFormat compressionFormat = CompressionFormat::NONE;
+  // shared by copies, like the mapped file; its mutex guards the position
+  std::shared_ptr<CompressedStreamState> compressedStream;
   size_t nrOfGroups = 0;
   bool isBinary = false;
   std::vector<std::string> binaryColumnNames;

@@ -1,12 +1,15 @@
 #include "DataFileParser.h"
 #include "../utils/StringUtils.h"
 #include "../utils/utilityMacros.h"
+#include "ChunkedLineReader.h"
+#include "CompressedStream.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <initializer_list>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -163,6 +166,21 @@ namespace {
     return false;
   }
 
+  [[noreturn]] void throwSectionTooShort(const size_t rowsRead,
+                                         const int count,
+                                         const char* const sectionName)
+  {
+    if (rowsRead == 0) {
+      throw std::runtime_error(
+        std::string("Data file ended too early. Not able to read any ") +
+        sectionName + ".");
+    }
+    throw std::runtime_error(
+      std::string("Data file ended too early. Not enough ") + sectionName +
+      " read. Read " + std::to_string(rowsRead) + " of " +
+      std::to_string(count) + " expected " + sectionName + ".");
+  }
+
   std::pair<const char*, const char*> findSectionByteRange(
     const char*& cursor,
     const char* const end,
@@ -176,15 +194,7 @@ namespace {
     std::string_view cleanedLine;
     for (int i = 0; i < count; ++i) {
       if (!nextNonEmptyDataLineView(cursor, end, cleanedLine)) {
-        if (i == 0) {
-          throw std::runtime_error(
-            std::string("Data file ended too early. Not able to read any ") +
-            sectionName + ".");
-        }
-        throw std::runtime_error(
-          std::string("Data file ended too early. Not enough ") + sectionName +
-          " read. Read " + std::to_string(i) + " of " + std::to_string(count) +
-          " expected " + sectionName + ".");
+        throwSectionTooShort(static_cast<size_t>(i), count, sectionName);
       }
       if (i == 0) {
         secStart = cleanedLine.data();
@@ -221,15 +231,7 @@ namespace {
     std::string_view cleanedLine;
     for (int i = 0; i < count; ++i) {
       if (!nextNonEmptyDataLineView(cursor, end, cleanedLine)) {
-        if (i == 0) {
-          throw std::runtime_error(
-            std::string("Data file ended too early. Not able to read any ") +
-            sectionName + ".");
-        }
-        throw std::runtime_error(
-          std::string("Data file ended too early. Not enough ") + sectionName +
-          " read. Read " + std::to_string(i) + " of " + std::to_string(count) +
-          " expected " + sectionName + ".");
+        throwSectionTooShort(static_cast<size_t>(i), count, sectionName);
       }
       std::string errMsg;
       if (!parseRow(static_cast<size_t>(i), cleanedLine, errMsg)) {
@@ -261,6 +263,68 @@ namespace {
     return !pylimer_tools::utils::hasRemainingTokens(tail);
   }
 } // namespace
+
+/**
+ * @brief Lines of a data file, either memory-mapped or decompressed in chunks.
+ */
+struct DataFileParser::DataInputSource
+{
+  // Uncompressed files (MappedFileView)
+  const char* cursor = nullptr;
+  const char* end = nullptr;
+  // Compressed files
+  std::optional<CompressedInputStream> stream;
+  std::vector<char> buffer;
+  std::optional<ChunkedLineReader> reader;
+
+  DataInputSource() = default;
+  // the reader refers to the other members
+  DataInputSource(const DataInputSource&) = delete;
+  DataInputSource& operator=(const DataInputSource&) = delete;
+
+  void initMapped(const char* const dataPtr, const size_t size) noexcept
+  {
+    this->cursor = dataPtr;
+    this->end = dataPtr + size;
+  }
+
+  void initCompressed(const std::string& filePath,
+                      const CompressionFormat format)
+  {
+    this->stream.emplace(filePath, format);
+    this->reader.emplace(*this->stream, this->buffer);
+  }
+
+  bool nextRawLine(std::string_view& lineOut)
+  {
+    return this->reader.has_value() ? this->reader->nextRawLine(lineOut)
+                                    : pylimer_tools::utils::nextLineView(
+                                        this->cursor, this->end, lineOut);
+  }
+
+  template<typename RowParserFn>
+  void executeSectionParsing(const int count,
+                             const char* const sectionName,
+                             RowParserFn&& parseRow)
+  {
+    if (!this->reader.has_value()) {
+      pylimer_tools::utils::executeSectionParsing(
+        this->cursor, this->end, count, sectionName, parseRow);
+      return;
+    }
+    if (count <= 0) {
+      return;
+    }
+    const size_t rowsRead =
+      this->reader->parseRows(static_cast<size_t>(count),
+                              PARALLEL_DATA_SECTION_THRESHOLD,
+                              nextNonEmptyDataLineView,
+                              parseRow);
+    if (rowsRead < static_cast<size_t>(count)) {
+      throwSectionTooShort(rowsRead, count, sectionName);
+    }
+  }
+};
 
 void
 DataFileParser::reset()
@@ -351,25 +415,34 @@ DataFileParser::read(const std::string& filePath,
                                 ") does not exist.");
   }
 
-  const MappedFileView fileView(filePath);
-  const char* cursor = fileView.data();
-  const char* const end = cursor + fileView.size();
+  const CompressionFormat compressionFormat =
+    detectCompressionForReading(filePath);
+  MappedFileView fileView;
+  DataInputSource source;
+  if (compressionFormat == CompressionFormat::NONE) {
+    fileView.open(filePath);
+    source.initMapped(fileView.data(), fileView.size());
+  } else {
+    source.initCompressed(filePath, compressionFormat);
+  }
 
   this->reset();
 
   std::string_view rawLine;
+  std::string pendingHeaderLine;
   // First line of a LAMMPS data file is always a title/comment line
-  if (!pylimer_tools::utils::nextLineView(cursor, end, rawLine)) {
+  if (!source.nextRawLine(rawLine)) {
     return;
   }
 
   bool hasPendingSection = false;
-  while (pylimer_tools::utils::nextLineView(cursor, end, rawLine)) {
+  while (source.nextRawLine(rawLine)) {
     const std::string_view cleaned = cleanDataFileLine(rawLine);
     if (cleaned.empty()) {
       continue;
     }
     if (isDataFileSectionHeader(cleaned)) {
+      pendingHeaderLine.assign(rawLine.data(), rawLine.size());
       hasPendingSection = true;
       break;
     }
@@ -390,16 +463,19 @@ DataFileParser::read(const std::string& filePath,
   int pendingExtraVelCols = -1;
 
   while (hasPendingSection) {
-    const std::string_view sectionName = cleanDataFileLine(rawLine);
+    const std::string currentHeaderLine = std::move(pendingHeaderLine);
+    const std::string_view currentHeaderView = currentHeaderLine;
+    const std::string_view sectionName = cleanDataFileLine(currentHeaderView);
     hasPendingSection = false;
 
     if (sectionName == "Masses") {
-      while (pylimer_tools::utils::nextLineView(cursor, end, rawLine)) {
+      while (source.nextRawLine(rawLine)) {
         const std::string_view cleaned = cleanDataFileLine(rawLine);
         if (cleaned.empty()) {
           continue;
         }
         if (isDataFileSectionHeader(cleaned)) {
+          pendingHeaderLine.assign(rawLine.data(), rawLine.size());
           hasPendingSection = true;
           break;
         }
@@ -408,9 +484,9 @@ DataFileParser::read(const std::string& filePath,
     } else if (sectionName == "Atoms") {
       std::vector<AtomStyle> effStyles = effectiveAtomStyles;
       int tdpdSpeciesCount = defaultTdpdSpeciesCount;
-      const size_t hashPos = rawLine.find('#');
+      const size_t hashPos = currentHeaderView.find('#');
       if (hashPos != std::string_view::npos) {
-        std::string_view commentView = rawLine.substr(hashPos + 1);
+        std::string_view commentView = currentHeaderView.substr(hashPos + 1);
         const size_t secondHashPos = commentView.find('#');
         if (secondHashPos != std::string_view::npos) {
           commentView = commentView.substr(0, secondHashPos);
@@ -469,16 +545,15 @@ DataFileParser::read(const std::string& filePath,
         }
       }
       effectiveAtomStyles = effStyles;
-      this->readAtomsSection(cursor, end, effStyles, tdpdSpeciesCount);
+      this->readAtomsSection(source, effStyles, tdpdSpeciesCount);
     } else if (sectionName == "Bonds") {
-      this->readBonds(cursor, end);
+      this->readBonds(source);
     } else if (sectionName == "Angles") {
-      this->readAngles(cursor, end);
+      this->readAngles(source);
     } else if (sectionName == "Dihedrals") {
-      this->readDihedralAngles(cursor, end);
+      this->readDihedralAngles(source);
     } else if (sectionName == "Velocities") {
-      this->readVelocities(cursor,
-                           end,
+      this->readVelocities(source,
                            getExtraVelocityCols(effectiveAtomStyles),
                            pendingVelAtomIds,
                            pendingVx,
@@ -488,9 +563,10 @@ DataFileParser::read(const std::string& filePath,
     }
 
     if (!hasPendingSection) {
-      while (pylimer_tools::utils::nextLineView(cursor, end, rawLine)) {
+      while (source.nextRawLine(rawLine)) {
         const std::string_view cleaned = cleanDataFileLine(rawLine);
         if (isDataFileSectionHeader(cleaned)) {
+          pendingHeaderLine.assign(rawLine.data(), rawLine.size());
           hasPendingSection = true;
           break;
         }
@@ -605,8 +681,7 @@ DataFileParser::readMass(const std::string_view line)
 }
 
 void
-DataFileParser::readAtomsSection(const char*& cursor,
-                                 const char* const end,
+DataFileParser::readAtomsSection(DataInputSource& source,
                                  const std::vector<AtomStyle>& atomStyles,
                                  const int tdpdSpeciesCount)
 {
@@ -642,9 +717,7 @@ DataFileParser::readAtomsSection(const char*& cursor,
   if (primaryStyle == AtomStyle::FULL) {
     std::vector<double>& chargeVec = this->additionalAtomData["charge"];
     chargeVec.resize(nAtomsSz);
-    executeSectionParsing(
-      cursor,
-      end,
+    source.executeSectionParsing(
       this->nAtoms,
       "atoms",
       [this, &chargeVec](const size_t idx,
@@ -694,9 +767,7 @@ DataFileParser::readAtomsSection(const char*& cursor,
 
   if (primaryStyle == AtomStyle::ANGLE || primaryStyle == AtomStyle::BOND ||
       primaryStyle == AtomStyle::MOLECULAR) {
-    executeSectionParsing(
-      cursor,
-      end,
+    source.executeSectionParsing(
       this->nAtoms,
       "atoms",
       [this](const size_t idx,
@@ -738,9 +809,7 @@ DataFileParser::readAtomsSection(const char*& cursor,
   }
 
   if (primaryStyle == AtomStyle::ATOMIC) {
-    executeSectionParsing(
-      cursor,
-      end,
+    source.executeSectionParsing(
       this->nAtoms,
       "atoms",
       [this](const size_t idx,
@@ -808,9 +877,7 @@ DataFileParser::readAtomsSection(const char*& cursor,
   const int minRequiredFields = static_cast<int>(numFields) - 3;
   const int fullRequiredFields = static_cast<int>(numFields);
 
-  executeSectionParsing(
-    cursor,
-    end,
+  source.executeSectionParsing(
     this->nAtoms,
     "atoms",
     [this, &columns, numFields, minRequiredFields, fullRequiredFields](
@@ -931,7 +998,7 @@ DataFileParser::readAtomsSection(const char*& cursor,
 }
 
 void
-DataFileParser::readBonds(const char*& cursor, const char* const end)
+DataFileParser::readBonds(DataInputSource& source)
 {
   if (this->nBonds <= 0) {
     return;
@@ -942,9 +1009,7 @@ DataFileParser::readBonds(const char*& cursor, const char* const end)
   this->bondFrom.resize(nBondsSz);
   this->bondTo.resize(nBondsSz);
 
-  executeSectionParsing(
-    cursor,
-    end,
+  source.executeSectionParsing(
     this->nBonds,
     "bonds",
     [this](const size_t idx,
@@ -976,7 +1041,7 @@ DataFileParser::readBonds(const char*& cursor, const char* const end)
 }
 
 void
-DataFileParser::readAngles(const char*& cursor, const char* const end)
+DataFileParser::readAngles(DataInputSource& source)
 {
   if (this->nAngles <= 0) {
     return;
@@ -988,9 +1053,7 @@ DataFileParser::readAngles(const char*& cursor, const char* const end)
   this->angleVia.resize(nAnglesSz);
   this->angleTo.resize(nAnglesSz);
 
-  executeSectionParsing(
-    cursor,
-    end,
+  source.executeSectionParsing(
     this->nAngles,
     "angles",
     [this](const size_t idx,
@@ -1025,7 +1088,7 @@ DataFileParser::readAngles(const char*& cursor, const char* const end)
 }
 
 void
-DataFileParser::readDihedralAngles(const char*& cursor, const char* const end)
+DataFileParser::readDihedralAngles(DataInputSource& source)
 {
   if (this->nDihedralAngles <= 0) {
     return;
@@ -1038,9 +1101,7 @@ DataFileParser::readDihedralAngles(const char*& cursor, const char* const end)
   this->dihedralAngleVia2.resize(nDihedralsSz);
   this->dihedralAngleTo.resize(nDihedralsSz);
 
-  executeSectionParsing(
-    cursor,
-    end,
+  source.executeSectionParsing(
     this->nDihedralAngles,
     "dihedral angles",
     [this](const size_t idx,
@@ -1078,8 +1139,7 @@ DataFileParser::readDihedralAngles(const char*& cursor, const char* const end)
 }
 
 void
-DataFileParser::readVelocities(const char*& cursor,
-                               const char* const end,
+DataFileParser::readVelocities(DataInputSource& source,
                                const int extraVelocityCols,
                                std::vector<long int>& pendingVelAtomIds,
                                std::vector<double>& pendingVx,
@@ -1152,26 +1212,25 @@ DataFileParser::readVelocities(const char*& cursor,
     pendingVz.resize(nAtomsSz);
     std::vector<int> lineExtraColsVec(nAtomsSz, 0);
 
-    executeSectionParsing(cursor,
-                          end,
-                          this->nAtoms,
-                          "velocities",
-                          [&parseVelocityLine,
-                           &pendingVelAtomIds,
-                           &pendingVx,
-                           &pendingVy,
-                           &pendingVz,
-                           &lineExtraColsVec](const size_t idx,
-                                              const std::string_view line,
-                                              std::string& errMsg) -> bool {
-                            return parseVelocityLine(line,
-                                                     pendingVelAtomIds[idx],
-                                                     pendingVx[idx],
-                                                     pendingVy[idx],
-                                                     pendingVz[idx],
-                                                     lineExtraColsVec[idx],
-                                                     errMsg);
-                          });
+    source.executeSectionParsing(
+      this->nAtoms,
+      "velocities",
+      [&parseVelocityLine,
+       &pendingVelAtomIds,
+       &pendingVx,
+       &pendingVy,
+       &pendingVz,
+       &lineExtraColsVec](const size_t idx,
+                          const std::string_view line,
+                          std::string& errMsg) -> bool {
+        return parseVelocityLine(line,
+                                 pendingVelAtomIds[idx],
+                                 pendingVx[idx],
+                                 pendingVy[idx],
+                                 pendingVz[idx],
+                                 lineExtraColsVec[idx],
+                                 errMsg);
+      });
 
     pendingExtraVelCols = lineExtraColsVec[0];
     for (size_t k = 1; k < nAtomsSz; ++k) {
@@ -1187,9 +1246,7 @@ DataFileParser::readVelocities(const char*& cursor,
   std::vector<double> parsedVy(nAtomsSz);
   std::vector<double> parsedVz(nAtomsSz);
 
-  executeSectionParsing(
-    cursor,
-    end,
+  source.executeSectionParsing(
     this->nAtoms,
     "velocities",
     [&parseVelocityLine, &parsedAtomIds, &parsedVx, &parsedVy, &parsedVz](

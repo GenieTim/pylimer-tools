@@ -312,22 +312,22 @@ public:
   }
 
 private:
+  struct DataInputSource;
+
   void reset();
   void readNs(std::string_view line);
   void readMass(std::string_view line);
   // atom styles
-  void readAtomsSection(const char*& cursor,
-                        const char* end,
+  void readAtomsSection(DataInputSource& source,
                         const std::vector<AtomStyle>& atomStyles,
                         int tdpdSpeciesCount = 2);
 
   // bonds, angles, etc.
-  void readBonds(const char*& cursor, const char* end);
-  void readAngles(const char*& cursor, const char* end);
-  void readDihedralAngles(const char*& cursor, const char* end);
+  void readBonds(DataInputSource& source);
+  void readAngles(DataInputSource& source);
+  void readDihedralAngles(DataInputSource& source);
   // additional atom data
-  void readVelocities(const char*& cursor,
-                      const char* end,
+  void readVelocities(DataInputSource& source,
                       int extraVelocityCols,
                       std::vector<long int>& pendingVelAtomIds,
                       std::vector<double>& pendingVx,

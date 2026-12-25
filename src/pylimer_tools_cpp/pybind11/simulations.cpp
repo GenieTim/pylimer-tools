@@ -2527,6 +2527,27 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::getMetalHostSyncMs,
          R"pbdoc(
           Get accumulated Metal host synchronization time in milliseconds.
+         )pbdoc")
+    .def("config_verlet_skin",
+         &dpd::DPDSimulator::configVerletSkin,
+         R"pbdoc(
+          Configure the Verlet skin distance added to the pair cutoff.
+
+          Set to ``0.0`` to disable Verlet pair caching and evaluate the
+          half-shell directly every step.
+
+          :param skin: Non-negative finite skin distance (default: ``0.4``)
+         )pbdoc",
+         py::arg("skin") = 0.4)
+    .def("get_verlet_skin",
+         &dpd::DPDSimulator::getVerletSkin,
+         R"pbdoc(
+          Get the configured Verlet skin distance.
+         )pbdoc")
+    .def("get_verlet_rebuild_count",
+         &dpd::DPDSimulator::getVerletRebuildCount,
+         R"pbdoc(
+          Get the number of Verlet neighbour list rebuilds performed so far.
          )pbdoc");
 
   py::native_enum<RouseSolverType>(

@@ -26,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -82,6 +83,19 @@ namespace dpd {
     RELOCATE_RANDOMLY = 0,
     /** Reject (discard) the move, as described by Schneider et al. (2021). */
     REJECT = 1
+  };
+
+  /**
+   * @brief How the Verlet neighbour-list skin distance is chosen.
+   */
+  enum class VerletSkinMode : int
+  {
+    /** Automatically choose a Verlet skin when the timestep is small enough
+     * that pair caching pays off, and use direct half-shell traversal
+     * otherwise. */
+    AUTO = 0,
+    /** Use the explicit skin distance supplied via configVerletSkin(). */
+    FIXED = 1
   };
 
   /**
@@ -226,15 +240,52 @@ namespace dpd {
     Eigen::ArrayXd bondDuplicationPenalty;
     Eigen::VectorXd bondBoxOffsets;
     // mapping between atoms and bonds
-    std::vector<std::vector<size_t>> bondsOfIndex;
+    // Covalent bonds CSR (sorted ascending per atom)
+    std::vector<uint32_t> covalentBondOffsets; // size numAtoms + 1
+    std::vector<uint32_t> covalentBondIndices; // size 2 * numBonds
+    // Slip-spring flat intrusive doubly-linked half-edge lists (sorted
+    // ascending by half-edge index he, where s = he / 2 is the 0-based
+    // slip-spring index and bondIdx = numBonds + s)
+    std::vector<int32_t> slipHead; // size numAtoms, -1 = empty
+    std::vector<int32_t> slipNext; // size 2 * numSlipSprings, -1 = end
+    std::vector<int32_t> slipPrev; // size 2 * numSlipSprings, -1 = start
 
     pylimer_tools::entities::EigenNeighbourList neighbourlist;
 
-    // persistent OpenMP scratch buffers (not serialized)
-    std::vector<Eigen::VectorXd> threadLocalForces;
-    std::vector<Eigen::ArrayXi> threadLocalNeighbors;
-    std::vector<Eigen::Matrix3Xd> threadLocalPairDistances;
-    std::vector<Eigen::ArrayXd> threadLocalPairDistancesSq;
+    // Verlet skin list & 3D block-colouring state (derived, except
+    // verletSkin/verletSkinMode)
+    struct CellBlock
+    {
+      size_t x0 = 0;
+      size_t x1 = 0;
+      size_t y0 = 0;
+      size_t y1 = 0;
+      size_t z0 = 0;
+      size_t z1 = 0;
+    };
+
+    double verletSkin = 0.0;
+    VerletSkinMode verletSkinMode = VerletSkinMode::AUTO;
+    bool verletValid = false;
+    bool neighbourlistDirty = false;
+    double verletCutoff = 0.0;
+    double verletSkinBuilt = 0.0;
+    int verletColorThreads = 0;
+    pylimer_tools::entities::Box verletBox;
+    Eigen::VectorXd verletRefCoords;
+    size_t verletRebuildCount = 0;
+    std::vector<int> sortedToOrig;
+    std::vector<size_t> verletCellOffsets;
+    std::vector<uint64_t> verletPairOffsets;
+    std::vector<int32_t> verletPairPartners;
+    Eigen::Array3li verletGridDims = Eigen::Array3li::Zero();
+    Eigen::Array3li verletHalfSpan = Eigen::Array3li::Zero();
+    std::vector<std::array<int32_t, 3>> forwardHalfShellOffsets;
+    std::vector<std::vector<CellBlock>> colorGroupBlocks;
+    Eigen::VectorXd sortedCoords;
+    Eigen::VectorXd sortedVels;
+    Eigen::VectorXd sortedForces;
+    std::vector<int> sortedCompactTypeIdx;
 
     ////////////////////////////////////////////////////////////////
     // compute backend
@@ -273,6 +324,37 @@ namespace dpd {
     void syncStateFromMetalToCpu();
     /** Download what the outputs due at @p outputStep need from Metal. */
     void syncMetalForOutput(const long int outputStep);
+    void rebuildBondAdjacency();
+    void rebuildCovalentCSR();
+    void linkSlipHalfEdge(const size_t atomIdx, const int32_t halfEdge);
+    void unlinkSlipHalfEdge(const size_t atomIdx, const int32_t halfEdge);
+    [[nodiscard]] std::span<const uint32_t> covalentBondsOf(
+      const size_t atomIdx) const noexcept
+    {
+      const uint32_t start = this->covalentBondOffsets[atomIdx];
+      const uint32_t end = this->covalentBondOffsets[atomIdx + 1];
+      return std::span<const uint32_t>(this->covalentBondIndices.data() + start,
+                                       static_cast<size_t>(end - start));
+    }
+    void ensureNeighbourListCurrent();
+    [[nodiscard]] double resolveEffectiveVerletSkin(
+      const double timeStep,
+      const double cutoff) const noexcept;
+    void buildCellColorGroups(const int maxThreads);
+    void gatherSortedCoords(const Eigen::VectorXd& coords,
+                            const int maxThreads);
+    /** The non-empty neighbour cells in the forward half-shell of a cell. */
+    void collectForwardCells(const size_t cx,
+                             const size_t cy,
+                             const size_t cz,
+                             std::vector<size_t>& cells) const;
+    [[nodiscard]] bool needsVerletRebuild(const Eigen::VectorXd& coords,
+                                          const double cutoff,
+                                          const double effectiveSkin) const;
+    void rebuildVerletList(const Eigen::VectorXd& coords,
+                           const double cutoff,
+                           const double effectiveSkin);
+
     void resetMetalBackendOnLoad();
     void runMCPhase(DPDPerformanceTimer& timer);
     /** Rebuild compactAtomTypeIdx and pairATable from pairAOverrides. */
@@ -583,6 +665,41 @@ namespace dpd {
       INVALIDARG_EXP_IFN(std::isfinite(newDt) && newDt > 0.0,
                          "Time step must be finite and positive.");
       this->dt = newDt;
+    }
+
+    /**
+     * @brief Configure the Verlet skin distance added to the pair cutoff.
+     *
+     * Calling this switches the simulator from VerletSkinMode::AUTO to
+     * VerletSkinMode::FIXED. Set to 0.0 to disable Verlet pair caching and
+     * iterate the half-shell directly on every step.
+     *
+     * @param skin Non-negative finite skin distance
+     */
+    void configVerletSkin(const double skin)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(skin) && skin >= 0.0,
+                         "Verlet skin must be finite and non-negative.");
+      this->verletSkinMode = VerletSkinMode::FIXED;
+      this->verletSkin = skin;
+      this->verletValid = false;
+    }
+
+    /**
+     * @brief Get the effective Verlet skin distance for the configured
+     * timestep and default cutoff (1.0).
+     */
+    [[nodiscard]] double getVerletSkin() const noexcept
+    {
+      return this->resolveEffectiveVerletSkin(this->dt, 1.0);
+    }
+
+    /**
+     * @brief Get the number of Verlet list rebuilds performed.
+     */
+    [[nodiscard]] size_t getVerletRebuildCount() const noexcept
+    {
+      return this->verletRebuildCount;
     }
 
     /**
@@ -1246,8 +1363,11 @@ namespace dpd {
          bondPartnerCoordinatesB,
          bondPartnersA,
          bondPartnersB,
-         bondTypes,
-         bondsOfIndex);
+         bondTypes);
+      if (version <= 10) {
+        std::vector<std::vector<size_t>> legacyBondsOfIndex;
+        ar(legacyBondsOfIndex);
+      }
       if (version > 1) {
         ar(isRelocationTarget);
       }
@@ -1272,13 +1392,27 @@ namespace dpd {
            pairVirialContribution,
            initialMoleculeIdx);
       }
+      if (version > 10) {
+        ar(verletSkin, verletSkinMode);
+      } else {
+        verletSkin = 0.0;
+        verletSkinMode = VerletSkinMode::AUTO;
+      }
       if constexpr (Archive::is_loading::value) {
+        // the relocation targets below depend on the bond adjacency
+        this->rebuildBondAdjacency();
         if (version <= 9) {
           // the relocation target rules changed in version 10; newer files
           // keep their stored order of chainEndIndices, so that a restarted
           // run draws the same relocation candidates as an uninterrupted one
           this->computeInitialMoleculeIdx();
           this->rebuildRelocationTargets();
+        }
+        this->verletValid = false;
+        // files written during a run may contain an outdated neighbour list
+        if (this->numAtoms > 0) {
+          this->neighbourlistDirty = true;
+          this->ensureNeighbourListCurrent();
         }
         this->rebuildPairATable();
         this->resetMetalBackendOnLoad();
@@ -1367,7 +1501,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 10);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 11);
 #endif
 
 #endif

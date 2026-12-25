@@ -13,6 +13,8 @@
 #include <filesystem>
 #include <limits>
 #include <numbers>
+#include <random>
+#include <span>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -648,6 +650,127 @@ TEST_CASE(
       Eigen::Vector3d diff = query - coords.segment<3>(3 * j);
       testBox.handlePBC(diff);
       if (diff.norm() < cutoff) {
+        expected.push_back(j);
+      }
+    }
+    CHECK_THAT(actual, Catch::Matchers::RangeEquals(expected));
+  }
+}
+
+TEST_CASE("EigenNeighbourList parallel binning preserves sorted buckets and "
+          "exact recall",
+          "[EigenNeighbourList][entity]")
+{
+  const int numAtoms = 12000;
+  Eigen::VectorXd coords(3 * numAtoms);
+  std::mt19937 rng(424242);
+  std::uniform_real_distribution<double> dist(-2.0, 22.0);
+  for (int i = 0; i < numAtoms; ++i) {
+    coords[3 * i + 0] = dist(rng);
+    coords[3 * i + 1] = dist(rng);
+    coords[3 * i + 2] = dist(rng);
+  }
+
+  const pe::Box orthoBox(0.0, 18.0, 0.0, 18.0, 0.0, 18.0);
+  const pe::Box shearedBox = pe::Box(0.0, 18.0, 0.0, 18.0, 0.0, 18.0)
+                               .withSimpleShear(0.65, pe::ShearPlane::XY);
+  const pe::Box triclinicBox(0.0, 16.0, 0.0, 17.0, 0.0, 15.0, 3.2, -2.1, 1.8);
+
+  const std::array<pe::Box, 3> boxes = { orthoBox, shearedBox, triclinicBox };
+  const int boxIdx = GENERATE(0, 1, 2);
+  CAPTURE(boxIdx);
+  const pe::Box& testBox = boxes[static_cast<size_t>(boxIdx)];
+  const double cutoff = 1.2;
+
+  pe::EigenNeighbourList nl(coords, testBox, cutoff, 1.0);
+  CHECK(nl.checkIfCoordinatesAreCurrent(coords));
+  CHECK(nl.getNumBinnedCoordinates() == numAtoms);
+
+  // Check read-only CSR accessors and strictly increasing order in every bucket
+  const std::span<const int> flat = nl.getFlatBuckets();
+  const std::span<const size_t> offsets = nl.getBucketOffsets();
+  const Eigen::Array3li nB = nl.getNrOfBuckets();
+  const size_t totalBuckets = nl.getTotalNrOfBuckets();
+  REQUIRE(totalBuckets == static_cast<size_t>(nB[0] * nB[1] * nB[2]));
+  REQUIRE(offsets.size() == totalBuckets + 1);
+  REQUIRE(offsets[0] == 0);
+  REQUIRE(offsets[totalBuckets] == static_cast<size_t>(numAtoms));
+  REQUIRE(flat.size() == static_cast<size_t>(numAtoms));
+
+  for (size_t b = 0; b < totalBuckets; ++b) {
+    const std::span<const int> contents = nl.getBucketContents(b);
+    for (size_t k = 1; k < contents.size(); ++k) {
+      REQUIRE(contents[k] > contents[k - 1]);
+    }
+  }
+
+  // Sampled exact neighbour recall verification
+  Eigen::ArrayXi buf(64);
+  for (int i = 0; i < numAtoms; i += 250) {
+    const int nHigher = nl.getHigherIndicesWithinCutoff(buf, coords, i, cutoff);
+    std::vector<int> actual(buf.data(), buf.data() + nHigher);
+    std::sort(actual.begin(), actual.end());
+
+    const Eigen::Vector3d posI = coords.segment<3>(3 * i);
+    std::vector<int> expected;
+    for (int j = i + 1; j < numAtoms; ++j) {
+      Eigen::Vector3d diff = posI - coords.segment<3>(3 * j);
+      testBox.handlePBC(diff);
+      if (diff.squaredNorm() < cutoff * cutoff) {
+        expected.push_back(j);
+      }
+    }
+    CHECK_THAT(actual, Catch::Matchers::RangeEquals(expected));
+  }
+
+  // Re-bin with shifted coordinates to verify resetCoordinates parallel path
+  coords.array() += 0.37;
+  nl.resetCoordinates(coords);
+  CHECK(nl.checkIfCoordinatesAreCurrent(coords));
+}
+
+TEST_CASE(
+  "EigenNeighbourList scales bucket limit and handles high-bucket-count "
+  "parallel binning",
+  "[EigenNeighbourList][entity]")
+{
+  const int numAtoms = 9000;
+  Eigen::VectorXd coords(3 * numAtoms);
+  std::mt19937 rng(98765);
+  std::uniform_real_distribution<double> dist(0.0, 100.0);
+  for (int i = 0; i < numAtoms * 3; ++i) {
+    coords[i] = dist(rng);
+  }
+
+  // 125^3 = 1,953,125 buckets -> exercises Tier 2 when OpenMP threads >= 3
+  const pe::Box largeBox(0.0, 100.0, 0.0, 100.0, 0.0, 100.0);
+  const double cutoff = 1.0;
+  const double scalingFactor = 1.25;
+  pe::EigenNeighbourList nl(coords, largeBox, cutoff, scalingFactor);
+  CHECK(nl.isInitialized());
+  CHECK(nl.getTotalNrOfBuckets() <= 2000000);
+  CHECK(nl.checkIfCoordinatesAreCurrent(coords));
+
+  const size_t totalBuckets = nl.getTotalNrOfBuckets();
+  for (size_t b = 0; b < totalBuckets; ++b) {
+    const std::span<const int> contents = nl.getBucketContents(b);
+    for (size_t k = 1; k < contents.size(); ++k) {
+      REQUIRE(contents[k] > contents[k - 1]);
+    }
+  }
+
+  Eigen::ArrayXi buf(64);
+  for (int i = 0; i < numAtoms; i += 900) {
+    const int nHigher = nl.getHigherIndicesWithinCutoff(buf, coords, i, cutoff);
+    std::vector<int> actual(buf.data(), buf.data() + nHigher);
+    std::sort(actual.begin(), actual.end());
+
+    const Eigen::Vector3d posI = coords.segment<3>(3 * i);
+    std::vector<int> expected;
+    for (int j = i + 1; j < numAtoms; ++j) {
+      Eigen::Vector3d diff = posI - coords.segment<3>(3 * j);
+      largeBox.handlePBC(diff);
+      if (diff.squaredNorm() < cutoff * cutoff) {
         expected.push_back(j);
       }
     }

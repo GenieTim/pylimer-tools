@@ -2,6 +2,7 @@
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/io/AveFileReader.h"
 #include "../../src/pylimer_tools_cpp/io/CSVSplitter.h"
+#include "../../src/pylimer_tools_cpp/io/CompressedStream.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileParser.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include "../../src/pylimer_tools_cpp/io/DumpFileParser.h"
@@ -20,8 +21,10 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <tuple>
 
@@ -2643,5 +2646,399 @@ TEST_CASE("parseLinesInParallelChunks copes with a smaller OpenMP team",
                       throw std::out_of_range("bad row");
                     }),
                   std::out_of_range);
+}
+#endif
+
+namespace {
+struct ScopedTempDir
+{
+  std::filesystem::path dir;
+  explicit ScopedTempDir(const std::string& name)
+    : dir(std::filesystem::temp_directory_path() / name)
+  {
+    std::filesystem::remove_all(this->dir);
+    std::filesystem::create_directories(this->dir);
+  }
+  ~ScopedTempDir()
+  {
+    std::error_code ec;
+    std::filesystem::remove_all(this->dir, ec);
+  }
+};
+
+void
+writeCompressedBytes(const std::string& path,
+                     const std::string& content,
+                     const pu::CompressionFormat fmt)
+{
+  pu::CompressedOutputStream out(path, fmt);
+  out.write(content.data(), content.size());
+  out.close();
+}
+
+std::string
+readAllRawBytes(const std::string& path)
+{
+  std::ifstream in(path, std::ios::binary);
+  return std::string((std::istreambuf_iterator<char>(in)),
+                     std::istreambuf_iterator<char>());
+}
+
+std::string
+buildBinaryDumpBytes(const bool withMagic, const long int timestep)
+{
+  std::string buf;
+  auto appendPod = [&buf](const auto& val) {
+    buf.append(reinterpret_cast<const char*>(&val), sizeof(val));
+  };
+  if (withMagic) {
+    const int64_t magicLen = -9;
+    appendPod(magicLen);
+    buf.append("DUMPMAGIC", 9);
+    const int32_t endian = 1;
+    appendPod(endian);
+    const int32_t revision = 2;
+    appendPod(revision);
+  }
+  const int64_t ts = static_cast<int64_t>(timestep);
+  appendPod(ts);
+  const int64_t nAtoms = 3;
+  appendPod(nAtoms);
+  const int32_t triclinic = 0;
+  appendPod(triclinic);
+  for (int i = 0; i < 6; ++i) {
+    const int32_t b = 0;
+    appendPod(b);
+  }
+  const double xlo = 0.0, xhi = 10.0, ylo = -1.0, yhi = 11.0, zlo = 2.0,
+               zhi = 14.0;
+  appendPod(xlo);
+  appendPod(xhi);
+  appendPod(ylo);
+  appendPod(yhi);
+  appendPod(zlo);
+  appendPod(zhi);
+  const int32_t sizeOne = 8;
+  appendPod(sizeOne);
+  if (withMagic) {
+    const std::string unitStyle = "lj";
+    const int32_t unitLen = static_cast<int32_t>(unitStyle.size());
+    appendPod(unitLen);
+    buf.append(unitStyle);
+    const char timeFlag = 1;
+    appendPod(timeFlag);
+    const double timeVal = 1.5;
+    appendPod(timeVal);
+    const std::string cols = "id type x y z ix iy iz";
+    const int32_t colLen = static_cast<int32_t>(cols.size());
+    appendPod(colLen);
+    buf.append(cols);
+  }
+  const int32_t nChunk = 1;
+  appendPod(nChunk);
+  const int32_t nDoubles = 3 * 8;
+  appendPod(nDoubles);
+  const double rows[3][8] = { { 1.0, 1.0, 1.25, 2.5, 3.75, 1.0, 0.0, -1.0 },
+                              { 2.0, 2.0, 4.5, 5.25, 6.0, 0.0, 2.0, 0.0 },
+                              { 3.0, 1.0, 7.75, 8.0, 9.5, -1.0, 1.0, 2.0 } };
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < 8; ++c) {
+      appendPod(rows[r][c]);
+    }
+  }
+  return buf;
+}
+
+void
+runCompressedDataAndDumpTests(const std::string& ext,
+                              const pu::CompressionFormat fmt)
+{
+  const ScopedTempDir tmp("pylimer_compressed_io_" + ext);
+
+  // 1. Compressed DataFileWriter -> DataFileParser round-trip (triclinic,
+  // masses, bonds, angles, dihedrals, velocities, extra property)
+  pe::Box triBox(0.0, 10.0, 0.0, 12.0, 0.0, 14.0, 1.5, -0.5, 0.75);
+  pe::Universe u(triBox);
+  const std::unordered_map<std::string, std::vector<double>> extraAtomData = {
+    { "vx", { 0.1, -0.2, 0.3, -0.4 } },
+    { "vy", { 1.1, -1.2, 1.3, -1.4 } },
+    { "vz", { 2.1, -2.2, 2.3, -2.4 } },
+    { "charge", { -0.5, 0.5, 0.25, -0.25 } }
+  };
+  u.addAtoms({ 1, 2, 3, 4 },
+             { 1, 1, 2, 1 },
+             { 1.0, 2.5, 4.0, 6.2 },
+             { 0.5, 1.5, 2.5, 3.5 },
+             { 2.0, 3.0, 4.0, 5.0 },
+             { 0, 1, 0, -1 },
+             { 0, 0, 1, 0 },
+             { 1, -1, 0, 0 },
+             extraAtomData);
+  u.setMasses({ { 1, 1.0 }, { 2, 2.5 } });
+  u.addBonds({ 1, 2, 3 }, { 2, 3, 4 }, { 1, 2, 1 });
+  u.addAngles({ 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 });
+  u.addDihedralAngles({ 1 }, { 2 }, { 3 }, { 4 }, { 1 });
+
+  const std::string plainDataPath = (tmp.dir / "sample.data").string();
+  const std::string autoCompDataPath =
+    (tmp.dir / ("sample.data." + ext)).string();
+  const std::string explicitCompDataPath =
+    (tmp.dir / "sample_explicit.dat").string();
+
+  pu::DataFileWriter writer(u);
+  writer.configAtomStyle(pu::AtomStyle::FULL);
+  writer.configIncludeAngles(true);
+  writer.configIncludeDihedralAngles(true);
+  writer.configIncludeVelocities(true);
+  writer.writeToFile(plainDataPath);
+  writer.configCompression(pu::CompressionFormat::AUTO);
+  writer.configCompressionLevel(3);
+  writer.writeToFile(autoCompDataPath);
+  writer.configCompression(fmt);
+  writer.writeToFile(explicitCompDataPath);
+
+  pu::DataFileParser plainParser;
+  plainParser.read(plainDataPath, pu::AtomStyle::FULL);
+  pu::DataFileParser autoParser;
+  autoParser.read(autoCompDataPath, pu::AtomStyle::FULL);
+  pu::DataFileParser explicitParser;
+  explicitParser.read(explicitCompDataPath, pu::AtomStyle::FULL);
+
+  for (const pu::DataFileParser* const cp : { &autoParser, &explicitParser }) {
+    REQUIRE(cp->getNrOfAtoms() == plainParser.getNrOfAtoms());
+    REQUIRE(cp->getNrOfBonds() == plainParser.getNrOfBonds());
+    REQUIRE(cp->getNrOfAngles() == plainParser.getNrOfAngles());
+    REQUIRE(cp->getNrOfDihedralAngles() == plainParser.getNrOfDihedralAngles());
+    CHECK(cp->isTriclinic());
+    CHECK(cp->getTiltXY() == Catch::Approx(plainParser.getTiltXY()));
+    CHECK(cp->getTiltXZ() == Catch::Approx(plainParser.getTiltXZ()));
+    CHECK(cp->getTiltYZ() == Catch::Approx(plainParser.getTiltYZ()));
+    CHECK(cp->getMasses() == plainParser.getMasses());
+    CHECK(cp->getAtomIds() == plainParser.getAtomIds());
+    CHECK(cp->getAtomTypes() == plainParser.getAtomTypes());
+    CHECK(cp->getAtomNx() == plainParser.getAtomNx());
+    CHECK(cp->getAtomNy() == plainParser.getAtomNy());
+    CHECK(cp->getAtomNz() == plainParser.getAtomNz());
+    CHECK(cp->getBondFrom() == plainParser.getBondFrom());
+    CHECK(cp->getBondTo() == plainParser.getBondTo());
+    CHECK(cp->getAngleVia() == plainParser.getAngleVia());
+    CHECK(cp->getDihedralAngleTo() == plainParser.getDihedralAngleTo());
+    for (size_t i = 0; i < plainParser.getAtomX().size(); ++i) {
+      CHECK(cp->getAtomX()[i] == Catch::Approx(plainParser.getAtomX()[i]));
+      CHECK(cp->getAtomY()[i] == Catch::Approx(plainParser.getAtomY()[i]));
+      CHECK(cp->getAtomZ()[i] == Catch::Approx(plainParser.getAtomZ()[i]));
+      CHECK(cp->getAdditionalAtomData().at("charge")[i] ==
+            Catch::Approx(plainParser.getAdditionalAtomData().at("charge")[i]));
+      CHECK(cp->getAdditionalAtomData().at("vx")[i] ==
+            Catch::Approx(plainParser.getAdditionalAtomData().at("vx")[i]));
+      CHECK(cp->getAdditionalAtomData().at("vy")[i] ==
+            Catch::Approx(plainParser.getAdditionalAtomData().at("vy")[i]));
+      CHECK(cp->getAdditionalAtomData().at("vz")[i] ==
+            Catch::Approx(plainParser.getAdditionalAtomData().at("vz")[i]));
+    }
+  }
+
+  // 2. Large (> 12,000 atoms) data file exercising chunked parallel parsing
+  constexpr size_t nLarge = 12500;
+  pe::Universe largeU(100.0, 100.0, 100.0);
+  std::vector<pe::AtomId> lIds(nLarge);
+  std::vector<int> lTypes(nLarge, 1);
+  std::vector<double> lx(nLarge), ly(nLarge), lz(nLarge);
+  std::vector<int> lnx(nLarge, 0), lny(nLarge, 0), lnz(nLarge, 0);
+  for (size_t i = 0; i < nLarge; ++i) {
+    lIds[i] = static_cast<pe::AtomId>(i + 1);
+    lx[i] = static_cast<double>(i % 100) * 0.5;
+    ly[i] = static_cast<double>((i / 100) % 100) * 0.5;
+    lz[i] = static_cast<double>(i / 10000) * 0.5;
+  }
+  largeU.addAtoms(lIds, lTypes, lx, ly, lz, lnx, lny, lnz);
+  const std::string largeDataPath = (tmp.dir / ("large.data." + ext)).string();
+  pu::DataFileWriter largeWriter(largeU);
+  largeWriter.writeToFile(largeDataPath);
+  pu::DataFileParser largeParser;
+  largeParser.read(largeDataPath, pu::AtomStyle::ANGLE);
+  REQUIRE(largeParser.getNrOfAtoms() == static_cast<int>(nLarge));
+  CHECK(largeParser.getAtomIds().front() == 1);
+  CHECK(largeParser.getAtomIds().back() == static_cast<long int>(nLarge));
+  CHECK(largeParser.getAtomX()[12345] == Catch::Approx(lx[12345]));
+
+  // 3. Multi-frame ASCII dump (including random access, copy ctor, readNGroups,
+  // and > 12,000-atom frame)
+  std::string asciiDump;
+  for (int f = 0; f < 3; ++f) {
+    asciiDump += "ITEM: TIMESTEP\n" + std::to_string(f * 100) + "\n";
+    asciiDump += "ITEM: NUMBER OF ATOMS\n4\n";
+    asciiDump += "ITEM: BOX BOUNDS pp pp pp\n";
+    asciiDump += "0.0 10.0\n0.0 12.0\n0.0 14.0\n";
+    asciiDump += "ITEM: ATOMS id type x y z ix iy iz\n";
+    for (int a = 1; a <= 4; ++a) {
+      asciiDump += std::to_string(a) + " " + std::to_string((a % 2) + 1) + " " +
+                   std::to_string(static_cast<double>(a) + 0.1 * f) + " " +
+                   std::to_string(static_cast<double>(a) * 0.5) + " 1.0 " +
+                   std::to_string(f) + " 0 0\n";
+    }
+  }
+  const std::string compDumpPath =
+    (tmp.dir / ("traj.lammpstrj." + ext)).string();
+  writeCompressedBytes(compDumpPath, asciiDump, fmt);
+
+  pu::DumpFileParser dumpParser(compDumpPath);
+  CHECK(dumpParser.isCompressedFile());
+  CHECK_FALSE(dumpParser.isBinaryFile());
+  REQUIRE(dumpParser.getLength() == 3);
+  CHECK(dumpParser.readTimeSteps() == std::vector<long int>{ 0, 100, 200 });
+  const std::vector<pe::Box> boxes = dumpParser.readBoxes();
+  REQUIRE(boxes.size() == 3);
+  CHECK(boxes[0].getLx() == Catch::Approx(10.0));
+  const std::vector<std::vector<pe::Atom>> atoms = dumpParser.readAtoms();
+  REQUIRE(atoms.size() == 3);
+  REQUIRE(atoms[2].size() == 4);
+  CHECK(atoms[2][0].getX() == Catch::Approx(1.2));
+  CHECK(atoms[2][0].getNX() == 2);
+
+  // Backward random access via readDumpFrameSoA
+  const pu::DumpFrameSoA f2 = dumpParser.readDumpFrameSoA(2);
+  const pu::DumpFrameSoA f0 = dumpParser.readDumpFrameSoA(0);
+  CHECK(f2.timestep == 200);
+  CHECK(f0.timestep == 0);
+  CHECK(f0.coords[0] == Catch::Approx(1.0));
+  CHECK(f2.coords[0] == Catch::Approx(1.2));
+
+  // Copy constructor independence
+  pu::DumpFileParser dumpCopy = dumpParser;
+  CHECK(dumpCopy.isCompressedFile());
+  CHECK(dumpCopy.readDumpFrameSoA(1).timestep == 100);
+  CHECK(dumpParser.readDumpFrameSoA(2).timestep == 200);
+
+  // readNGroups + getValuesForAt
+  dumpParser.readNGroups(1, 2);
+  CHECK(dumpParser.getValuesForAt<long int>(1, "TIMESTEP", 0) ==
+        std::vector<long int>{ 100 });
+  CHECK(dumpParser.getValuesForAt<double>(2, "ATOMS", "x")[0] ==
+        Catch::Approx(1.2));
+
+  // Large ASCII dump frame (> 12,000 atoms)
+  std::string largeDump = "ITEM: TIMESTEP\n42\nITEM: NUMBER OF ATOMS\n" +
+                          std::to_string(nLarge) +
+                          "\nITEM: BOX BOUNDS pp pp pp\n0 50\n0 50\n0 50\n"
+                          "ITEM: ATOMS id type x y z ix iy iz\n";
+  for (size_t i = 0; i < nLarge; ++i) {
+    largeDump += std::to_string(i + 1) + " 1 " +
+                 std::to_string(static_cast<double>(i) * 0.001) +
+                 " 2.0 3.0 0 1 0\n";
+  }
+  const std::string largeDumpPath =
+    (tmp.dir / ("large.lammpstrj." + ext)).string();
+  writeCompressedBytes(largeDumpPath, largeDump, fmt);
+  pu::DumpFileParser largeDumpParser(largeDumpPath);
+  REQUIRE(largeDumpParser.getLength() == 1);
+  const pu::DumpFrameSoA largeFrame = largeDumpParser.readDumpFrameSoA(0);
+  REQUIRE(largeFrame.ids.size() == nLarge);
+  CHECK(largeFrame.ids[12345] == 12346);
+  CHECK(largeFrame.coords[12345 * 3] == Catch::Approx(12.345));
+  CHECK(largeFrame.ny[12345] == 1);
+
+  // 4. Multi-member / multi-frame concatenated stream
+  const std::string partAPath = (tmp.dir / ("partA." + ext)).string();
+  const std::string partBPath = (tmp.dir / ("partB." + ext)).string();
+  writeCompressedBytes(partAPath,
+                       "ITEM: TIMESTEP\n10\nITEM: NUMBER OF ATOMS\n1\n"
+                       "ITEM: BOX BOUNDS pp pp pp\n0 5\n0 5\n0 5\n"
+                       "ITEM: ATOMS id type x y z\n1 1 1.0 2.0 3.0\n",
+                       fmt);
+  writeCompressedBytes(partBPath,
+                       "ITEM: TIMESTEP\n20\nITEM: NUMBER OF ATOMS\n1\n"
+                       "ITEM: BOX BOUNDS pp pp pp\n0 5\n0 5\n0 5\n"
+                       "ITEM: ATOMS id type x y z\n1 1 4.0 5.0 6.0\n",
+                       fmt);
+  const std::string multiPath = (tmp.dir / ("multi.lammpstrj." + ext)).string();
+  {
+    std::ofstream out(multiPath, std::ios::binary | std::ios::trunc);
+    out << readAllRawBytes(partAPath) << readAllRawBytes(partBPath);
+  }
+  pu::DumpFileParser multiParser(multiPath);
+  REQUIRE(multiParser.getLength() == 2);
+  CHECK(multiParser.readTimeSteps() == std::vector<long int>{ 10, 20 });
+  const std::vector<std::vector<pe::Atom>> multiAtoms = multiParser.readAtoms();
+  CHECK(multiAtoms[0][0].getX() == Catch::Approx(1.0));
+  CHECK(multiAtoms[1][0].getX() == Catch::Approx(4.0));
+
+  // 5. Binary compressed dumps (magic header + classic binary)
+  for (const bool withMagic : { true, false }) {
+    const std::string binBytes =
+      buildBinaryDumpBytes(withMagic, 50) + buildBinaryDumpBytes(withMagic, 60);
+    const std::string binPath =
+      (tmp.dir / ((withMagic ? "magic.bin." : "classic.bin.") + ext)).string();
+    writeCompressedBytes(binPath, binBytes, fmt);
+
+    pu::DumpFileParser binParser(binPath);
+    CHECK(binParser.isCompressedFile());
+    CHECK(binParser.isBinaryFile());
+    REQUIRE(binParser.getLength() == 2);
+    CHECK(binParser.readTimeSteps() == std::vector<long int>{ 50, 60 });
+    const pu::DumpFrameSoA bFrame1 = binParser.readDumpFrameSoA(1);
+    REQUIRE(bFrame1.ids.size() == 3);
+    CHECK(bFrame1.coords[0] == Catch::Approx(1.25));
+    CHECK(bFrame1.ny[1] == 2);
+    CHECK(bFrame1.box.getLz() == Catch::Approx(12.0));
+    binParser.readNGroups(0, 1);
+    CHECK(binParser.getValuesForAt<long int>(0, "TIMESTEP", 0) ==
+          std::vector<long int>{ 50 });
+  }
+
+  // 6. Error handling: truncated & corrupt compressed files
+  const std::string goodRaw = readAllRawBytes(compDumpPath);
+  REQUIRE(goodRaw.size() > 6);
+  const std::string truncPath = (tmp.dir / ("truncated." + ext)).string();
+  {
+    std::ofstream out(truncPath, std::ios::binary | std::ios::trunc);
+    out.write(goodRaw.data(), static_cast<std::streamsize>(goodRaw.size() - 4));
+  }
+  CHECK_THROWS_AS(pu::DumpFileParser(truncPath), std::runtime_error);
+
+  const std::string corruptPath = (tmp.dir / ("corrupt." + ext)).string();
+  {
+    std::ofstream out(corruptPath, std::ios::binary | std::ios::trunc);
+    out << "definitely not valid compressed bytes";
+  }
+  CHECK_THROWS_AS(pu::DumpFileParser(corruptPath), std::runtime_error);
+}
+} // namespace
+
+#ifdef PYLIMER_HAS_ZLIB
+TEST_CASE("Compressed gzip (.gz) data and dump I/O works",
+          "[utils][io][compression][gzip]")
+{
+  runCompressedDataAndDumpTests("gz", pu::CompressionFormat::GZIP);
+}
+
+TEST_CASE("Zero padding after a gzip member is ignored",
+          "[utils][io][compression][gzip]")
+{
+  const ScopedTempDir tmp("pylimer_gzip_padding");
+  const std::string path = (tmp.dir / "padded.gz").string();
+  const std::string content = "some content\n";
+  writeCompressedBytes(path, content, pu::CompressionFormat::GZIP);
+  {
+    std::ofstream out(path, std::ios::binary | std::ios::app);
+    out << std::string(300 * 1024, '\0');
+  }
+  pu::CompressedInputStream in(path, pu::CompressionFormat::AUTO);
+  std::string result(64, '\0');
+  // twice, to cover rewinding
+  for (int i = 0; i < 2; ++i) {
+    const size_t nRead = in.read(result.data(), result.size());
+    CHECK(result.substr(0, nRead) == content);
+    CHECK(in.read(result.data(), result.size()) == 0);
+    in.rewind();
+  }
+}
+#endif
+
+#ifdef PYLIMER_HAS_ZSTD
+TEST_CASE("Compressed zstd (.zst) data and dump I/O works",
+          "[utils][io][compression][zstd]")
+{
+  runCompressedDataAndDumpTests("zst", pu::CompressionFormat::ZSTD);
 }
 #endif

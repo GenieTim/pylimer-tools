@@ -752,7 +752,8 @@ UniverseSequence::computeDistanceFromToAtoms(
   };
 
 #ifdef OPENMP_FOUND
-  if (!reduceMemory && numFrames > 4) {
+  if (!reduceMemory && numFrames > 4 &&
+      !this->dumpFileParser.isCompressedFile()) {
     parallelFrameLoop<std::vector<AtomId>,
                       std::vector<size_t>,
                       std::vector<size_t>>(numFrames, processFrame);
@@ -817,7 +818,8 @@ UniverseSequence::computeVectorFromToAtoms(
   };
 
 #ifdef OPENMP_FOUND
-  if (!reduceMemory && numFrames > 4) {
+  if (!reduceMemory && numFrames > 4 &&
+      !this->dumpFileParser.isCompressedFile()) {
     parallelFrameLoop<std::vector<AtomId>,
                       std::vector<size_t>,
                       std::vector<size_t>>(numFrames, processFrame);
@@ -883,7 +885,8 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
   };
 
 #ifdef OPENMP_FOUND
-  if (!reduceMemory && numFrames > 4) {
+  if (!reduceMemory && numFrames > 4 &&
+      !this->dumpFileParser.isCompressedFile()) {
     parallelFrameLoop<std::vector<AtomId>,
                       std::vector<size_t>,
                       std::vector<size_t>>(numFrames, processFrame);
@@ -1025,7 +1028,8 @@ UniverseSequence::computeMsdForAtomProperties(
   };
 
 #ifdef OPENMP_FOUND
-  if (!reduceMemory && numFrames > 4) {
+  if (!reduceMemory && numFrames > 4 &&
+      !this->dumpFileParser.isCompressedFile()) {
     parallelFrameLoop<std::vector<AtomId>, std::vector<size_t>>(numFrames,
                                                                 processFrame);
   } else
@@ -1094,7 +1098,8 @@ UniverseSequence::computeMsdForAtomsFromDumpFile(
   };
 
 #ifdef OPENMP_FOUND
-  if (!reduceMemory && numFrames > 4) {
+  if (!reduceMemory && numFrames > 4 &&
+      !this->dumpFileParser.isCompressedFile()) {
     parallelFrameLoop<std::vector<AtomId>, std::vector<size_t>>(numFrames,
                                                                 processFrame);
   } else

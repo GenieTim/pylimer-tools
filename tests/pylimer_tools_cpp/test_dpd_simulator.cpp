@@ -2115,3 +2115,377 @@ TEST_CASE("DPD Simulator supports the procedures of the reference papers",
     }
   }
 }
+
+namespace {
+pe::Universe
+buildDeterministicDPDTestUniverse(const pe::Box& box, const int numAtoms)
+{
+  pe::Universe u(box);
+  std::vector<pe::AtomId> ids;
+  std::vector<int> types;
+  std::vector<double> xs;
+  std::vector<double> ys;
+  std::vector<double> zs;
+  std::vector<int> zeros(static_cast<size_t>(numAtoms), 0);
+  std::vector<double> vxs;
+  std::vector<double> vys;
+  std::vector<double> vzs;
+  ids.reserve(static_cast<size_t>(numAtoms));
+  types.reserve(static_cast<size_t>(numAtoms));
+  xs.reserve(static_cast<size_t>(numAtoms));
+  ys.reserve(static_cast<size_t>(numAtoms));
+  zs.reserve(static_cast<size_t>(numAtoms));
+  vxs.reserve(static_cast<size_t>(numAtoms));
+  vys.reserve(static_cast<size_t>(numAtoms));
+  vzs.reserve(static_cast<size_t>(numAtoms));
+
+  std::mt19937 rng(20260101);
+  std::uniform_real_distribution<double> fracDist(0.0, 1.0);
+  std::uniform_real_distribution<double> velDist(-1.0, 1.0);
+  const Eigen::Matrix3d H = box.getCellMatrix();
+  const Eigen::Vector3d origin = box.getOrigin();
+
+  for (int i = 0; i < numAtoms; ++i) {
+    const Eigen::Vector3d frac(fracDist(rng), fracDist(rng), fracDist(rng));
+    const Eigen::Vector3d pos = origin + H * frac;
+    ids.push_back(static_cast<pe::AtomId>(i + 1));
+    types.push_back((i % 7 == 0) ? 2 : 1);
+    xs.push_back(pos[0]);
+    ys.push_back(pos[1]);
+    zs.push_back(pos[2]);
+    vxs.push_back(velDist(rng));
+    vys.push_back(velDist(rng));
+    vzs.push_back(velDist(rng));
+  }
+  const std::unordered_map<std::string, std::vector<double>> vels = {
+    { "vx", std::move(vxs) }, { "vy", std::move(vys) }, { "vz", std::move(vzs) }
+  };
+  u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros, vels);
+  return u;
+}
+} // namespace
+
+TEST_CASE("DPD Simulator Verlet skin caches pairs and matches zero-skin forces",
+          "[analysis][DPDSimulator][verlet]")
+{
+  const pe::Box box(0.0, 8.0, 0.0, 8.0, 0.0, 8.0);
+  const pe::Universe u = buildDeterministicDPDTestUniverse(box, 600);
+
+  pcd::DPDSimulator simVerlet(u, 2, 9, false, "verlet_seed");
+  pcd::DPDSimulator simDirect(u, 2, 9, false, "verlet_seed");
+
+  for (pcd::DPDSimulator* sim : { &simVerlet, &simDirect }) {
+    sim->setNumOmpThreads(1);
+    sim->configA(25.0);
+    sim->configSigma(0.0);
+    sim->configGamma(4.5);
+    sim->configSpringConstant(0.0);
+    sim->configTimeStep(0.005);
+  }
+  simVerlet.configVerletSkin(0.4);
+  simDirect.configVerletSkin(0.0);
+  CHECK(simVerlet.getVerletSkin() == Catch::Approx(0.4));
+  CHECK(simDirect.getVerletSkin() == Catch::Approx(0.0));
+  CHECK_THROWS_AS(simVerlet.configVerletSkin(-0.1), std::invalid_argument);
+  CHECK_THROWS_AS(
+    simVerlet.configVerletSkin(std::numeric_limits<double>::quiet_NaN()),
+    std::invalid_argument);
+
+  simVerlet.refreshCurrentState();
+  simDirect.refreshCurrentState();
+
+  const size_t rebuildsBefore = simVerlet.getVerletRebuildCount();
+  Eigen::VectorXd fVerlet = Eigen::VectorXd::Zero(3 * 600);
+  Eigen::VectorXd fDirect = Eigen::VectorXd::Zero(3 * 600);
+  Eigen::Matrix3d sVerlet = Eigen::Matrix3d::Zero();
+  Eigen::Matrix3d sDirect = Eigen::Matrix3d::Zero();
+  pcd::DPDPerformanceTimer timer;
+
+  const int nSteps = 60;
+  for (int step = 0; step < nSteps; ++step) {
+    simVerlet.runSimulation(1, false);
+    simDirect.runSimulation(1, false);
+    REQUIRE(
+      simVerlet.getCoordinates().isApprox(simDirect.getCoordinates(), 1e-11));
+    REQUIRE(
+      simVerlet.getVelocities().isApprox(simDirect.getVelocities(), 1e-11));
+    REQUIRE(
+      simVerlet.getStressTensor().isApprox(simDirect.getStressTensor(), 1e-11));
+
+    const double pVerlet = simVerlet.computeForces(fVerlet,
+                                                   sVerlet,
+                                                   simVerlet.getCoordinates(),
+                                                   simVerlet.getVelocities(),
+                                                   timer,
+                                                   0.005,
+                                                   1.0);
+    const double pDirect = simDirect.computeForces(fDirect,
+                                                   sDirect,
+                                                   simDirect.getCoordinates(),
+                                                   simDirect.getVelocities(),
+                                                   timer,
+                                                   0.005,
+                                                   1.0);
+    CHECK(fVerlet.isApprox(fDirect, 1e-12));
+    CHECK(sVerlet.isApprox(sDirect, 1e-12));
+    CHECK(pVerlet == Catch::Approx(pDirect).margin(1e-12));
+  }
+
+  const size_t rebuildsDuring =
+    simVerlet.getVerletRebuildCount() - rebuildsBefore;
+  // With skin=0.4 and dt=0.005, list should be rebuilt far fewer times than
+  // once per step
+  CHECK(rebuildsDuring < static_cast<size_t>(nSteps));
+  CHECK_NOTHROW(simVerlet.validateNeighbourlist(1.0));
+
+  // AUTO mode selects 0.0 at default dt=0.06 and enables skin at fine dt=0.01
+  pcd::DPDSimulator simAuto(u, 2, 9, false, "verlet_auto_seed");
+  simAuto.setNumOmpThreads(1);
+  CHECK(simAuto.getVerletSkin() == Catch::Approx(0.0));
+  simAuto.configTimeStep(0.01);
+  CHECK(simAuto.getVerletSkin() > 0.0);
+  simAuto.refreshCurrentState();
+  const size_t autoRebuildsBefore = simAuto.getVerletRebuildCount();
+  simAuto.runSimulation(20, false);
+  CHECK((simAuto.getVerletRebuildCount() - autoRebuildsBefore) < 20);
+}
+
+TEST_CASE("DPD Simulator 3D cell colouring matches single-thread forces and "
+          "conserves momentum",
+          "[analysis][DPDSimulator][cellcolouring]")
+{
+  // Boxes covering odd, even, and prime cell counts (nx, ny, nz in 3..9) plus
+  // sheared/triclinic geometries
+  const std::vector<pe::Box> boxes = {
+    pe::Box(0.0, 4.5, 0.0, 6.0, 0.0, 7.5),   // ~3, 4, 5 cells at rList=1.4
+    pe::Box(0.0, 8.6, 0.0, 10.0, 0.0, 11.4), // ~6, 7, 8 cells
+    pe::Box(0.0, 12.8, 0.0, 7.2, 0.0, 9.9),  // ~9, 5, 7 cells
+    pe::Box(0.0, 8.0, 0.0, 8.0, 0.0, 8.0)
+      .withSimpleShear(0.45, pe::ShearPlane::XY),
+    pe::Box(0.0, 8.5, 0.0, 9.2, 0.0, 7.8, 1.5, -1.1, 0.9),
+  };
+
+  const size_t boxIdx =
+    GENERATE(size_t{ 0 }, size_t{ 1 }, size_t{ 2 }, size_t{ 3 }, size_t{ 4 });
+  const double skin = GENERATE(0.0, 0.4);
+  CAPTURE(boxIdx, skin);
+
+  const pe::Box& box = boxes[boxIdx];
+  const int numAtoms = 450;
+  const pe::Universe u = buildDeterministicDPDTestUniverse(box, numAtoms);
+
+  pcd::DPDSimulator sim1(u, 2, 9, false, "color_seed");
+  pcd::DPDSimulator sim4(u, 2, 9, false, "color_seed");
+  sim1.configA(25.0);
+  sim1.configPairA(1, 2, 40.0);
+  sim1.configSigma(0.0);
+  sim1.configGamma(4.5);
+  sim1.configVerletSkin(skin);
+  sim1.setNumOmpThreads(1);
+
+  sim4.configA(25.0);
+  sim4.configPairA(1, 2, 40.0);
+  sim4.configSigma(0.0);
+  sim4.configGamma(4.5);
+  sim4.configVerletSkin(skin);
+#ifdef OPENMP_FOUND
+  sim4.setNumOmpThreads(4);
+#else
+  sim4.setNumOmpThreads(1);
+#endif
+
+  Eigen::VectorXd f1 = Eigen::VectorXd::Zero(3 * numAtoms);
+  Eigen::VectorXd f4 = Eigen::VectorXd::Zero(3 * numAtoms);
+  Eigen::Matrix3d s1 = Eigen::Matrix3d::Zero();
+  Eigen::Matrix3d s4 = Eigen::Matrix3d::Zero();
+  pcd::DPDPerformanceTimer timer;
+
+  const double p1 = sim1.computeForces(
+    f1, s1, sim1.getCoordinates(), sim1.getVelocities(), timer, 0.04, 1.0);
+  const double p4 = sim4.computeForces(
+    f4, s4, sim4.getCoordinates(), sim4.getVelocities(), timer, 0.04, 1.0);
+
+  CHECK(f1.isApprox(f4, 1e-12));
+  CHECK(s1.isApprox(s4, 1e-12));
+  CHECK(p1 == Catch::Approx(p4).margin(1e-12));
+
+  // Total force must vanish by Newton's third law
+  const Eigen::Vector3d totalF = f4.reshaped(3, numAtoms).rowwise().sum();
+  CHECK(totalF.norm() < 1e-10);
+}
+
+TEST_CASE("DPD Simulator flat bond layout handles formation, slip-springs, "
+          "shifts, relocations, and restart round-trip",
+          "[analysis][DPDSimulator][flatbonds]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  std::vector<pe::AtomId> ids;
+  std::vector<int> types;
+  std::vector<double> xs;
+  std::vector<double> ys;
+  std::vector<double> zs;
+  std::vector<int> zeros;
+  for (int c = 0; c < 6; ++c) {
+    for (int b = 0; b < 6; ++b) {
+      ids.push_back(static_cast<pe::AtomId>(ids.size() + 1));
+      types.push_back((b == 0 && c % 2 == 0) ? 2 : 1);
+      xs.push_back(1.0 + 0.9 * static_cast<double>(b));
+      ys.push_back(1.0 + 1.1 * static_cast<double>(c));
+      zs.push_back(2.0 + 0.2 * static_cast<double>(c % 3));
+    }
+  }
+  zeros.assign(ids.size(), 0);
+  u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  std::vector<pe::AtomId> from;
+  std::vector<pe::AtomId> to;
+  for (int c = 0; c < 6; ++c) {
+    const pe::AtomId base = static_cast<pe::AtomId>(c * 6 + 1);
+    for (int b = 0; b < 5; ++b) {
+      from.push_back(base + static_cast<pe::AtomId>(b));
+      to.push_back(base + static_cast<pe::AtomId>(b + 1));
+    }
+  }
+  u.addBonds(from, to);
+
+  pcd::DPDSimulator sim(u, 2, 9, false, "flat_bonds_seed");
+  sim.configSlipspringLowCutoff(0.3);
+  sim.configSlipspringHighCutoff(2.5);
+  sim.configAllowRelocationInNetwork(true);
+  REQUIRE_NOTHROW(sim.validateState());
+
+  // Create slip-springs before AND after covalent bond formation
+  const int createdInitial = sim.createSlipSprings(12, 9);
+  REQUIRE(createdInitial > 0);
+  REQUIRE_NOTHROW(sim.validateState());
+
+  // Covalent bond formation shifts slip-spring slot indices in bond arrays
+  const std::unordered_map<int, int> maxBonds = { { 1, 2 }, { 2, 4 } };
+  sim.configBondFormation(4, maxBonds, 2.0, 1, 2, 1, false);
+  sim.attemptBondFormation();
+  REQUIRE_NOTHROW(sim.validateState());
+
+  // Exercise both shiftOneAtATime modes and both collapse handling modes
+  for (const bool oneAtATime : { false, true }) {
+    for (const pcd::SlipSpringCollapseHandling handling :
+         { pcd::SlipSpringCollapseHandling::RELOCATE_RANDOMLY,
+           pcd::SlipSpringCollapseHandling::REJECT }) {
+      sim.configShiftOneAtATime(oneAtATime);
+      sim.configSlipSpringCollapseHandling(handling);
+      for (int iter = 0; iter < 10; ++iter) {
+        REQUIRE_NOTHROW(sim.shiftSlipSprings(1.5));
+        REQUIRE_NOTHROW(sim.relocateSlipSprings(1.5));
+        REQUIRE_NOTHROW(sim.validateState());
+      }
+    }
+  }
+
+  sim.configNumStepsDPD(5);
+  sim.configNumStepsMC(5);
+  REQUIRE_NOTHROW(sim.runSimulation(10, true));
+  REQUIRE_NOTHROW(sim.validateState());
+  REQUIRE_NOTHROW(sim.validateNeighbourlist(1.0));
+
+#ifdef CEREALIZABLE
+  const std::string restartPath =
+    (std::filesystem::temp_directory_path() / "pylimer_flat_bonds_restart.bin")
+      .string();
+  std::remove(restartPath.c_str());
+  sim.writeRestartFile(restartPath);
+  REQUIRE(std::filesystem::exists(restartPath));
+  pcd::DPDSimulator loaded = pcd::DPDSimulator::readRestartFile(restartPath);
+  std::remove(restartPath.c_str());
+
+  REQUIRE_NOTHROW(loaded.validateState());
+  REQUIRE_NOTHROW(loaded.validateNeighbourlist(1.0));
+  CHECK(loaded.getVerletSkin() == Catch::Approx(sim.getVerletSkin()));
+  CHECK(loaded.getNumBonds() == sim.getNumBonds());
+  CHECK(loaded.getNumSlipSprings() == sim.getNumSlipSprings());
+  CHECK(loaded.getCoordinates().isApprox(sim.getCoordinates(), 1e-12));
+  CHECK(loaded.getBondLengths().isApprox(sim.getBondLengths(), 1e-12));
+  REQUIRE_NOTHROW(loaded.runSimulation(5, true));
+  REQUIRE_NOTHROW(loaded.validateState());
+#endif
+}
+
+TEST_CASE("DPD Simulator finds all pairs in thin boxes",
+          "[analysis][DPDSimulator][verlet]")
+{
+  const std::vector<pe::Box> boxes = {
+    pe::Box(0.0, 2.5, 0.0, 12.0, 0.0, 13.0),
+    pe::Box(0.0, 14.0, 0.0, 2.9, 0.0, 9.0),
+    pe::Box(0.0, 2.5, 0.0, 2.5, 0.0, 30.0),
+    pe::Box(0.0, 2.4, 0.0, 2.4, 0.0, 2.4),
+    pe::Box(0.0, 2.8, 0.0, 9.0, 0.0, 9.0, 0.9, 0.4, -0.7),
+  };
+  const size_t boxIdx =
+    GENERATE(size_t{ 0 }, size_t{ 1 }, size_t{ 2 }, size_t{ 3 }, size_t{ 4 });
+  const double skin = GENERATE(0.0, 0.3);
+  CAPTURE(boxIdx, skin);
+  const pe::Box& box = boxes[boxIdx];
+  const int numAtoms = 600;
+
+  pcd::DPDSimulator sim(
+    buildDeterministicDPDTestUniverse(box, numAtoms), 2, 9, false, "thin");
+#ifdef OPENMP_FOUND
+  sim.setNumOmpThreads(GENERATE(1, 4));
+#endif
+  sim.configA(25.0);
+  sim.configSigma(0.0);
+  sim.configGamma(4.5);
+  sim.configVerletSkin(skin);
+
+  const Eigen::VectorXd coords = sim.getCoordinates();
+  const Eigen::VectorXd velocities = Eigen::VectorXd::Zero(coords.size());
+  Eigen::VectorXd expected = Eigen::VectorXd::Zero(coords.size());
+  for (Eigen::Index i = 0; i < numAtoms; ++i) {
+    for (Eigen::Index j = i + 1; j < numAtoms; ++j) {
+      Eigen::Vector3d dist =
+        coords.segment<3>(3 * i) - coords.segment<3>(3 * j);
+      box.handlePBC(dist);
+      const double r = dist.norm();
+      if (r < 1.0) {
+        const Eigen::Vector3d force = 25.0 * (1.0 - r) / r * dist;
+        expected.segment<3>(3 * i) += force;
+        expected.segment<3>(3 * j) -= force;
+      }
+    }
+  }
+
+  Eigen::VectorXd forces = Eigen::VectorXd::Zero(coords.size());
+  Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+  pcd::DPDPerformanceTimer timer;
+  sim.computeForces(forces, stress, coords, velocities, timer, 0.04, 1.0);
+  CHECK(forces.isApprox(expected, 1e-10));
+
+  // NaN coordinates must be rejected, even with a valid cached pair list
+  Eigen::VectorXd invalidCoords = coords;
+  invalidCoords[4] = std::numeric_limits<double>::quiet_NaN();
+  CHECK_THROWS_AS(
+    sim.computeForces(
+      forces, stress, invalidCoords, velocities, timer, 0.04, 1.0),
+    std::invalid_argument);
+}
+
+#ifdef CEREALIZABLE
+TEST_CASE("DPD Simulator restart files written during a run are current",
+          "[analysis][DPDSimulator][verlet]")
+{
+  const pe::Box box(0.0, 8.0, 0.0, 8.0, 0.0, 8.0);
+  pcd::DPDSimulator sim(
+    buildDeterministicDPDTestUniverse(box, 600), 2, 9, false, "mid_run");
+  sim.configTimeStep(0.005);
+  sim.configVerletSkin(1.0);
+  const std::string restartPath =
+    (std::filesystem::temp_directory_path() / "pylimer_mid_run_restart.bin")
+      .string();
+  std::remove(restartPath.c_str());
+  sim.configRestartOutput(restartPath, 15);
+  sim.runSimulation(20, false);
+  REQUIRE(std::filesystem::exists(restartPath));
+  const pcd::DPDSimulator loaded =
+    pcd::DPDSimulator::readRestartFile(restartPath);
+  std::remove(restartPath.c_str());
+  CHECK_NOTHROW(loaded.validateState());
+  CHECK_NOTHROW(loaded.validateNeighbourlist(1.0));
+}
+#endif

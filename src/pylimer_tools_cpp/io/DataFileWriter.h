@@ -4,7 +4,10 @@
 #include "../entities/Atom.h"
 #include "../entities/Universe.h"
 #include "../utils/LammpsAtomStyle.h"
+#include "CompressedStream.h"
 #include <fstream>
+#include <ostream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -78,6 +81,22 @@ public:
     this->reindexAtoms = reindex;
   }
 
+  void configCompression(
+    const CompressionFormat format = CompressionFormat::AUTO)
+  {
+    this->compressionFormat = format;
+  }
+
+  void configCompressionLevel(const int level = 0)
+  {
+    if (level < 0) {
+      throw std::invalid_argument(
+        "Compression level must be >= 0 (0 selects default), got " +
+        std::to_string(level) + ".");
+    }
+    this->compressionLevel = level;
+  }
+
   void writeToFile(const std::string& filePath);
 
 private:
@@ -132,15 +151,16 @@ private:
   int tdpdSpeciesCount = 0; // <= 0 means auto-detect cc1, cc2, ...
   std::string customAtomFormat;
   std::vector<CustomFormatPart> customFormatParts;
+  CompressionFormat compressionFormat = CompressionFormat::AUTO;
+  int compressionLevel = 0;
 
   // helpers
   [[nodiscard]] long int mapAtomId(long int originalId) const;
   [[nodiscard]] int resolveTdpdSpeciesCount() const;
   [[nodiscard]] std::vector<WriteColumn> buildWriteColumns(
     int resolvedTdpdSpeciesCount) const;
-  void writeAtomsHeader(std::ofstream& file,
-                        int resolvedTdpdSpeciesCount) const;
-  void writeAtoms(std::ofstream& file);
+  void writeAtomsHeader(std::ostream& file, int resolvedTdpdSpeciesCount) const;
+  void writeAtoms(std::ostream& file);
 };
 
 } // namespace pylimer_tools::utils

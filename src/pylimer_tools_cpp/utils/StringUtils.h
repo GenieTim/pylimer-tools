@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Eigen/Dense>
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -169,6 +170,19 @@ static inline bool
 startsWith(const std::string_view haystack, const std::string_view needle)
 {
   return haystack.starts_with(needle);
+}
+
+inline bool
+endsWithCaseInsensitive(const std::string_view text,
+                        const std::string_view suffix) noexcept
+{
+  return text.size() >= suffix.size() &&
+         std::equal(suffix.rbegin(),
+                    suffix.rend(),
+                    text.rbegin(),
+                    [](const unsigned char a, const unsigned char b) {
+                      return std::tolower(a) == std::tolower(b);
+                    });
 }
 
 static inline std::string_view

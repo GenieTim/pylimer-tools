@@ -11,6 +11,9 @@
 #include <limits>
 #include <numeric>
 #include <vector>
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 
 namespace pylimer_tools {
 namespace entities {
@@ -56,7 +59,10 @@ namespace entities {
     INVALIDARG_EXP_IFN(coordinates.size() % 3 == 0,
                        "Coordinates must be in three");
 
-    constexpr size_t maxAllowedBuckets = 2000000;
+    const size_t numAtoms = static_cast<size_t>(coordinates.size() / 3);
+    constexpr size_t kMinMaxAllowedBuckets = 2000000;
+    const size_t maxAllowedBuckets =
+      std::max<size_t>(kMinMaxAllowedBuckets, numAtoms);
 
     this->actualCutoff = newCutoff / newScalingFactor;
     this->cutoff = newCutoff;
@@ -74,8 +80,9 @@ namespace entities {
     }
 
     this->totalNrOfBuckets = dims[0] * dims[1] * dims[2];
-
-    this->bucketWidths = perpL / this->nrOfBuckets.cast<double>();
+    this->gridGeom =
+      pylimer_tools::utils::PeriodicGridGeometry(this->box, dims);
+    this->bucketWidths = this->gridGeom.cellWidth;
 
     const pylimer_tools::utils::PeriodicStencilSpan stencilSpan =
       pylimer_tools::utils::computePeriodicStencilSpan(
@@ -104,34 +111,222 @@ namespace entities {
                        "Coordinates must have finite entries.");
 
     const size_t nAtomsSz = static_cast<size_t>(numAtoms);
+    const size_t numBuckets = this->totalNrOfBuckets;
+    const bool isOrtho = this->gridGeom.isOrthogonal;
+    const double* const coordData = newCoordinates.data();
+
     this->atomBucketsScratch.resize(nAtomsSz);
-    this->bucketOffsets.assign(this->totalNrOfBuckets + 1, 0);
-
-    for (Eigen::Index i = 0; i < numAtoms; ++i) {
-      const bucket_idx_t bucketIndex = this->getBucketIndexForTriplet(
-        this->getBucketTripletForCoordinates(newCoordinates.segment<3>(3 * i)));
-      assert(bucketIndex >= 0 &&
-             static_cast<size_t>(bucketIndex) < this->totalNrOfBuckets);
-      const size_t bucketU = static_cast<size_t>(bucketIndex);
-      this->atomBucketsScratch[static_cast<size_t>(i)] = bucketIndex;
-      this->bucketOffsets[bucketU + 1] += 1;
-    }
-
-    std::partial_sum(this->bucketOffsets.begin(),
-                     this->bucketOffsets.end(),
-                     this->bucketOffsets.begin());
-
-    this->bucketCursorScratch.assign(
-      this->bucketOffsets.begin(),
-      this->bucketOffsets.begin() +
-        static_cast<std::ptrdiff_t>(this->totalNrOfBuckets));
     this->flatBuckets.resize(nAtomsSz);
-    for (Eigen::Index i = 0; i < numAtoms; ++i) {
-      const size_t bucketU =
-        static_cast<size_t>(this->atomBucketsScratch[static_cast<size_t>(i)]);
-      const size_t pos = this->bucketCursorScratch[bucketU]++;
-      this->flatBuckets[pos] = static_cast<int>(i);
+
+#ifdef OPENMP_FOUND
+    const int maxThreads = omp_get_max_threads();
+    const bool useParallel =
+      (nAtomsSz >= 8192) && !omp_in_parallel() && (maxThreads > 1);
+#else
+    const bool useParallel = false;
+#endif
+
+    if (!useParallel) {
+      this->bucketOffsets.assign(numBuckets + 1, 0);
+      for (size_t i = 0; i < nAtomsSz; ++i) {
+        const size_t base = 3 * i;
+        const size_t bucketU =
+          isOrtho
+            ? this->gridGeom.cellIndexOrthogonal(
+                coordData[base], coordData[base + 1], coordData[base + 2])
+            : this->gridGeom.cellIndexTriclinic(Eigen::Vector3d(
+                coordData[base], coordData[base + 1], coordData[base + 2]));
+        assert(bucketU < numBuckets);
+        this->atomBucketsScratch[i] = static_cast<bucket_idx_t>(bucketU);
+        this->bucketOffsets[bucketU + 1] += 1;
+      }
+
+      std::partial_sum(this->bucketOffsets.begin(),
+                       this->bucketOffsets.end(),
+                       this->bucketOffsets.begin());
+
+      this->bucketCursorScratch.assign(
+        this->bucketOffsets.begin(),
+        this->bucketOffsets.begin() + static_cast<std::ptrdiff_t>(numBuckets));
+      for (size_t i = 0; i < nAtomsSz; ++i) {
+        const size_t bucketU = static_cast<size_t>(this->atomBucketsScratch[i]);
+        const size_t pos = this->bucketCursorScratch[bucketU]++;
+        this->flatBuckets[pos] = static_cast<int>(i);
+      }
+      return;
     }
+
+#ifdef OPENMP_FOUND
+    this->bucketOffsets.resize(numBuckets + 1);
+    const size_t maxThreadsU = static_cast<size_t>(maxThreads);
+    const bool useTier1 =
+      (numBuckets > 0) && (maxThreadsU <= 4000000ULL / numBuckets);
+    bucket_idx_t* const atomBucketsPtr = this->atomBucketsScratch.data();
+    size_t* const offsetsPtr = this->bucketOffsets.data();
+    int* const flatPtr = this->flatBuckets.data();
+
+    if (useTier1) {
+      this->threadBucketCountsScratch.resize(maxThreadsU * numBuckets);
+      uint32_t* const countsPtr = this->threadBucketCountsScratch.data();
+      size_t actualThreads = maxThreadsU;
+
+#pragma omp parallel num_threads(maxThreads)
+      {
+        const size_t tid = static_cast<size_t>(omp_get_thread_num());
+        const size_t nThreads = static_cast<size_t>(omp_get_num_threads());
+#pragma omp single
+        {
+          actualThreads = nThreads;
+        }
+        const size_t cStart = (tid * nAtomsSz) / nThreads;
+        const size_t cEnd = ((tid + 1) * nAtomsSz) / nThreads;
+        uint32_t* const myCounts = countsPtr + tid * numBuckets;
+        std::fill_n(myCounts, numBuckets, uint32_t{ 0 });
+
+        for (size_t i = cStart; i < cEnd; ++i) {
+          const size_t base = 3 * i;
+          const size_t bucketU =
+            isOrtho
+              ? this->gridGeom.cellIndexOrthogonal(
+                  coordData[base], coordData[base + 1], coordData[base + 2])
+              : this->gridGeom.cellIndexTriclinic(Eigen::Vector3d(
+                  coordData[base], coordData[base + 1], coordData[base + 2]));
+          assert(bucketU < numBuckets);
+          atomBucketsPtr[i] = static_cast<bucket_idx_t>(bucketU);
+          myCounts[bucketU] += 1;
+        }
+#pragma omp barrier
+
+#pragma omp for schedule(static)
+        for (size_t b = 0; b < numBuckets; ++b) {
+          size_t sum = 0;
+          for (size_t t = 0; t < actualThreads; ++t) {
+            sum += static_cast<size_t>(countsPtr[t * numBuckets + b]);
+          }
+          offsetsPtr[b + 1] = sum;
+        }
+
+#pragma omp single
+        {
+          offsetsPtr[0] = 0;
+          for (size_t b = 0; b < numBuckets; ++b) {
+            offsetsPtr[b + 1] += offsetsPtr[b];
+          }
+        }
+
+#pragma omp for schedule(static)
+        for (size_t b = 0; b < numBuckets; ++b) {
+          size_t running = offsetsPtr[b];
+          for (size_t t = 0; t < actualThreads; ++t) {
+            const uint32_t c = countsPtr[t * numBuckets + b];
+            countsPtr[t * numBuckets + b] = static_cast<uint32_t>(running);
+            running += static_cast<size_t>(c);
+          }
+        }
+
+        for (size_t i = cStart; i < cEnd; ++i) {
+          const size_t bucketU = static_cast<size_t>(atomBucketsPtr[i]);
+          const uint32_t pos = myCounts[bucketU]++;
+          flatPtr[pos] = static_cast<int>(i);
+        }
+      }
+    } else {
+      // Tier 2: O(N + B) memory when T * B > 4,000,000
+      this->bucketCursorScratch.resize(numBuckets);
+      size_t* const cursorPtr = this->bucketCursorScratch.data();
+      std::vector<size_t> blockTotals(maxThreadsU, 0);
+      std::vector<size_t> blockOffsets(maxThreadsU + 1, 0);
+
+#pragma omp parallel num_threads(maxThreads)
+      {
+        const size_t tid = static_cast<size_t>(omp_get_thread_num());
+        const size_t nThreads = static_cast<size_t>(omp_get_num_threads());
+
+#pragma omp for schedule(static)
+        for (size_t b = 0; b <= numBuckets; ++b) {
+          offsetsPtr[b] = 0;
+        }
+
+#pragma omp for schedule(static)
+        for (size_t i = 0; i < nAtomsSz; ++i) {
+          const size_t base = 3 * i;
+          const size_t bucketU =
+            isOrtho
+              ? this->gridGeom.cellIndexOrthogonal(
+                  coordData[base], coordData[base + 1], coordData[base + 2])
+              : this->gridGeom.cellIndexTriclinic(Eigen::Vector3d(
+                  coordData[base], coordData[base + 1], coordData[base + 2]));
+          assert(bucketU < numBuckets);
+          atomBucketsPtr[i] = static_cast<bucket_idx_t>(bucketU);
+#pragma omp atomic update
+          offsetsPtr[bucketU + 1] += 1;
+        }
+
+        // 2-pass parallel prefix sum over offsetsPtr[1..numBuckets]
+        const size_t bStart = (tid * numBuckets) / nThreads;
+        const size_t bEnd = ((tid + 1) * numBuckets) / nThreads;
+        size_t localSum = 0;
+        for (size_t b = bStart; b < bEnd; ++b) {
+          localSum += offsetsPtr[b + 1];
+          offsetsPtr[b + 1] = localSum;
+        }
+        blockTotals[tid] = localSum;
+#pragma omp barrier
+
+#pragma omp single
+        {
+          blockOffsets[0] = 0;
+          for (size_t t = 0; t < nThreads; ++t) {
+            blockOffsets[t + 1] = blockOffsets[t] + blockTotals[t];
+          }
+          offsetsPtr[0] = 0;
+        }
+
+        const size_t addVal = blockOffsets[tid];
+        for (size_t b = bStart; b < bEnd; ++b) {
+          const size_t off = offsetsPtr[b + 1] + addVal;
+          offsetsPtr[b + 1] = off;
+          if (b > bStart) {
+            cursorPtr[b] = offsetsPtr[b];
+          } else {
+            cursorPtr[b] = addVal;
+          }
+        }
+#pragma omp barrier
+
+#pragma omp for schedule(static)
+        for (size_t i = 0; i < nAtomsSz; ++i) {
+          const size_t bucketU = static_cast<size_t>(atomBucketsPtr[i]);
+          size_t pos = 0;
+#pragma omp atomic capture
+          pos = cursorPtr[bucketU]++;
+          flatPtr[pos] = static_cast<int>(i);
+        }
+
+#pragma omp for schedule(static)
+        for (size_t b = 0; b < numBuckets; ++b) {
+          const size_t start = offsetsPtr[b];
+          const size_t end = offsetsPtr[b + 1];
+          const size_t count = end - start;
+          if (count > 1) {
+            if (count <= 16) {
+              for (size_t k = start + 1; k < end; ++k) {
+                const int key = flatPtr[k];
+                size_t j = k;
+                while (j > start && flatPtr[j - 1] > key) {
+                  flatPtr[j] = flatPtr[j - 1];
+                  --j;
+                }
+                flatPtr[j] = key;
+              }
+            } else {
+              std::sort(flatPtr + start, flatPtr + end);
+            }
+          }
+        }
+      }
+    }
+#endif
   }
 
   bool EigenNeighbourList::checkIfCoordinatesAreCurrent(
@@ -801,12 +996,17 @@ namespace entities {
   Eigen::Array3d EigenNeighbourList::getWrappedFractional(
     const Eigen::Ref<const Eigen::Vector3d>& coordinates) const
   {
-    const Eigen::Array3d frac = (this->box.getReducedInverseCellMatrix() *
-                                 (coordinates - this->box.getOrigin()))
-                                  .array();
-    return Eigen::Array3d(pylimer_tools::utils::wrapUnitInterval(frac[0]),
-                          pylimer_tools::utils::wrapUnitInterval(frac[1]),
-                          pylimer_tools::utils::wrapUnitInterval(frac[2]));
+    if (this->gridGeom.isOrthogonal) {
+      return Eigen::Array3d(
+        pylimer_tools::utils::wrapUnitInterval(
+          (coordinates[0] - this->gridGeom.origin[0]) * this->gridGeom.invL[0]),
+        pylimer_tools::utils::wrapUnitInterval(
+          (coordinates[1] - this->gridGeom.origin[1]) * this->gridGeom.invL[1]),
+        pylimer_tools::utils::wrapUnitInterval(
+          (coordinates[2] - this->gridGeom.origin[2]) *
+          this->gridGeom.invL[2]));
+    }
+    return this->gridGeom.wrappedFractional(coordinates);
   }
 
   Eigen::Array3li EigenNeighbourList::getBucketTripletForCoordinates(

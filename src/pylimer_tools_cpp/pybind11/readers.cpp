@@ -3,6 +3,7 @@
 
 #include "../io/AveFileReader.h"
 #include "../io/CSVSplitter.h"
+#include "../io/CompressedStream.h"
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
 
@@ -37,6 +38,21 @@ using namespace pylimer_tools::utils;
 void
 init_pylimer_bound_readers(py::module_& m)
 {
+  py::native_enum<CompressionFormat>(m,
+                                     "CompressionFormat",
+                                     "enum.Enum",
+                                     "Compression format for LAMMPS data and "
+                                     "dump file I/O.")
+    .value("AUTO",
+           CompressionFormat::AUTO,
+           "Auto-detect compression format from file extension or magic bytes.")
+    .value("NONE", CompressionFormat::NONE, "Uncompressed plain file.")
+    .value("GZIP", CompressionFormat::GZIP, "Gzip (.gz) compression via zlib.")
+    .value("ZSTD",
+           CompressionFormat::ZSTD,
+           "Zstandard (.zst) compression via libzstd.")
+    .finalize();
+
   py::class_<AveFileReader, py::smart_holder>(m, "AveFileReader", R"pbdoc(
           Alternative implementation of the data file reader implemented in 
           :func:`pylimer_tools.io.read_lammps_output_file.read_averages_file`.
@@ -199,6 +215,13 @@ init_pylimer_bound_readers(py::module_& m)
          py::arg("frame_index"),
          py::arg("header_key"),
          py::arg("column_index"))
+    .def("is_compressed_file",
+         &DumpFileParser::isCompressedFile,
+         R"pbdoc(
+         Check whether the opened dump file is compressed (.gz or .zst).
+
+         :return: True if the dump file uses gzip or zstd compression
+         )pbdoc")
     .def("has_key",
          &DumpFileParser::hasKey,
          R"pbdoc(

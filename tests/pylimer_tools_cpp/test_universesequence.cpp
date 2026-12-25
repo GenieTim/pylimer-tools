@@ -4,6 +4,7 @@
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
+#include "../../src/pylimer_tools_cpp/io/CompressedStream.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -531,3 +532,100 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
     }
   }
 }
+
+#if defined(PYLIMER_HAS_ZLIB) || defined(PYLIMER_HAS_ZSTD)
+namespace {
+void
+checkCompressedUniverseSequence(const std::string& ext,
+                                const pu::CompressionFormat fmt)
+{
+  const std::filesystem::path tmpDir =
+    std::filesystem::temp_directory_path() / ("pylimer_seq_compressed_" + ext);
+  std::filesystem::remove_all(tmpDir);
+  std::filesystem::create_directories(tmpDir);
+
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2, 3, 4 },
+             { 1, 1, 1, 1 },
+             { 0.0, 1.0, 2.0, 3.0 },
+             { 0.0, 0.0, 0.0, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0 },
+             { 0, 0, 0, 0 },
+             { 0, 0, 0, 0 },
+             { 0, 0, 0, 0 });
+  u.addBonds({ 1, 2, 3 }, { 2, 3, 4 });
+
+  const std::filesystem::path dataPath = tmpDir / ("init.data." + ext);
+  pu::DataFileWriter writer(u);
+  writer.writeToFile(dataPath.string());
+
+  std::string dumpContent;
+  for (int f = 0; f < 6; ++f) {
+    dumpContent += "ITEM: TIMESTEP\n" + std::to_string(f * 10) +
+                   "\nITEM: NUMBER OF ATOMS\n4\n"
+                   "ITEM: BOX BOUNDS pp pp pp\n0.0 10.0\n0.0 10.0\n0.0 10.0\n"
+                   "ITEM: ATOMS id type x y z ix iy iz\n";
+    for (int a = 1; a <= 4; ++a) {
+      const double xVal =
+        static_cast<double>(a - 1) + static_cast<double>(f) * 0.5;
+      dumpContent +=
+        std::to_string(a) + " 1 " + std::to_string(xVal) + " 0.0 0.0 0 0 0\n";
+    }
+  }
+  const std::filesystem::path dumpPath = tmpDir / ("traj.lammpstrj." + ext);
+  {
+    pu::CompressedOutputStream out(dumpPath.string(), fmt);
+    out.write(dumpContent.data(), dumpContent.size());
+    out.close();
+  }
+
+  // Data sequence with compressed data files
+  pe::UniverseSequence dataSeq;
+  dataSeq.initializeFromDataSequence({ dataPath.string(), dataPath.string() });
+  REQUIRE(dataSeq.getLength() == 2);
+  CHECK(dataSeq.atIndex(0).getNrOfAtoms() == 4);
+  CHECK(dataSeq.next().getNrOfBonds() == 3);
+  CHECK(dataSeq.next().getNrOfAtoms() == 4);
+
+  // Dump sequence with compressed dump + data file
+  pe::UniverseSequence dumpSeq;
+  dumpSeq.initializeFromDumpFile(dataPath.string(), dumpPath.string());
+  REQUIRE(dumpSeq.getLength() == 6);
+  CHECK(dumpSeq.atIndex(0).getTimestep() == 0);
+  CHECK(dumpSeq.next().getNrOfAtoms() == 4);
+  CHECK(dumpSeq.atIndex(5).getTimestep() == 50);
+
+  const std::vector<double> dists =
+    dumpSeq.computeDistanceFromToAtoms({ 1 }, { 4 }, false);
+  REQUIRE(dists.size() == 6);
+  for (const double d : dists) {
+    CHECK(d == Catch::Approx(3.0));
+  }
+
+  const std::unordered_map<long int, double> msd =
+    dumpSeq.computeMsdForAtoms({ 1, 4 }, 3, false, -1);
+  REQUIRE(msd.contains(10));
+  CHECK(msd.at(10) == Catch::Approx(0.25));
+
+  std::error_code ec;
+  std::filesystem::remove_all(tmpDir, ec);
+}
+} // namespace
+
+TEST_CASE("UniverseSequence reads compressed data and dump files",
+          "[entity][UniverseSequence][compression]")
+{
+#ifdef PYLIMER_HAS_ZLIB
+  SECTION("gzip (.gz)")
+  {
+    checkCompressedUniverseSequence("gz", pu::CompressionFormat::GZIP);
+  }
+#endif
+#ifdef PYLIMER_HAS_ZSTD
+  SECTION("zstd (.zst)")
+  {
+    checkCompressedUniverseSequence("zst", pu::CompressionFormat::ZSTD);
+  }
+#endif
+}
+#endif

@@ -20,6 +20,7 @@ add_library(pylimer_tools
     entities/UniverseState.cpp
     entities/EigenNeighbourList.cpp
     io/AveFileReader.cpp
+    io/CompressedStream.cpp
     io/DataFileParser.cpp
     io/DataFileWriter.cpp
     io/DumpFileParser.cpp
@@ -240,6 +241,18 @@ if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)
     target_link_libraries(pylimer_tools PUBLIC OpenMP::OpenMP_CXX)
     target_compile_definitions(pylimer_tools PUBLIC OPENMP_FOUND=1)
     message(STATUS "OpenMP enabled for pylimer_tools")
+endif ()
+
+# Optional compression support (gzip via zlib, zstd via libzstd)
+if (PYLIMER_HAS_ZLIB)
+    target_link_libraries(pylimer_tools PUBLIC ZLIB::ZLIB)
+    target_compile_definitions(pylimer_tools PUBLIC PYLIMER_HAS_ZLIB=1)
+    message(STATUS "Gzip (.gz) compression enabled for pylimer_tools")
+endif ()
+if (PYLIMER_HAS_ZSTD)
+    target_link_libraries(pylimer_tools PUBLIC pylimer_zstd)
+    target_compile_definitions(pylimer_tools PUBLIC PYLIMER_HAS_ZSTD=1)
+    message(STATUS "Zstd (.zst) compression enabled for pylimer_tools")
 endif ()
 
 # ==============================================================================
