@@ -13,6 +13,14 @@ on:
       - ".gitignore"
       - ".github/workflows/publish-documentation-html.yml"
       - ".github/workflows/check-*.yml"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - "*.rst"
+      - ".gitignore"
+      - ".github/workflows/publish-documentation-html.yml"
+      - ".github/workflows/check-*.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -113,6 +121,7 @@ jobs:
 
       # Commit Coverage Badge if applicable
       - name: Verify Changed files
+        if: github.event_name != 'pull_request'
         uses: tj-actions/verify-changed-files@v20
         id: changed_files
         with:
