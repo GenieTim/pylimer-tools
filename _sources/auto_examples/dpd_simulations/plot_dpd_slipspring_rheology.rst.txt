@@ -28,7 +28,7 @@ the shear stress relaxation modulus :math:`G(t)` across three methods in
 ``pylimer-tools``:
 
 1. **Equilibrium Green–Kubo via** :class:`~pylimer_tools_cpp.DPDSimulator` **+**
-   :class:`~pylimer_tools_cpp.Correlator` (:cite:t:`ramirez_efficient_2010`):
+   :class:`~pylimer_tools_cpp.BatchedCorrelator` (:cite:t:`ramirez_efficient_2010`):
    sampling the five independent traceless stress tensor components in NVT,
 
    .. math::
@@ -111,9 +111,9 @@ Minimal End-to-End API Workflow
 Before loading the full 6-seed production ensemble, we demonstrate the workflow
 on a compact melt (45 chains of length 25 at :math:`\rho = 3.0`), logging shear
 stress into a ``tempfile.TemporaryDirectory`` and evaluating the autocorrelation
-via :class:`~pylimer_tools_cpp.Correlator`.
+via :class:`~pylimer_tools_cpp.BatchedCorrelator`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 85-144
+.. GENERATED FROM PYTHON SOURCE LINES 85-145
 
 .. code-block:: Python
 
@@ -158,11 +158,12 @@ via :class:`~pylimer_tools_cpp.Correlator`.
         _dpd_demo.run_simulation(n_steps=300, dt=0.05, with_MC=True)
         _stress_arr = np.loadtxt(_stress_file, skiprows=1)
 
-    _corrs_demo = [pt.Correlator(16, 8, 2) for _ in range(3)]
-    for _idx, _corr in enumerate(_corrs_demo):
-        _corr.add_batch(_stress_arr[:, _idx + 1])
+    # Correlate the three shear components (xy, xz, yz) at once, and average them
+    _corr_demo = pt.BatchedCorrelator(num_signals=3, num_correlators=16, p=8, m=2)
+    _corr_demo.add_batch(np.ascontiguousarray(_stress_arr[:, 1:4]))
+    _, _acf_demo = _corr_demo.evaluate_mean()
 
-    _g0_demo = _vol_demo * float(np.mean([c.correlation[0] for c in _corrs_demo]))
+    _g0_demo = _vol_demo * float(_acf_demo[0])
 
     _u_snap_demo = _dpd_demo.get_universe(with_slipsprings=True)
     _spec_demo = pt.NormalModeAnalyzer.from_universe(_u_snap_demo).solve_exact()
@@ -184,12 +185,12 @@ via :class:`~pylimer_tools_cpp.Correlator`.
 
  .. code-block:: none
 
-    Demo melt (N_atoms=1125, SS=225): G_GK(0)=13.159, NMA modes=1125, static MEHP plateau=0.4936
+    Demo melt (N_atoms=1125, SS=225): G_GK(0)=19.101, NMA modes=1125, static MEHP plateau=0.5379
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 145-150
+.. GENERATED FROM PYTHON SOURCE LINES 146-151
 
 Load Cached 6-Seed Production Ensemble
 --------------------------------------
@@ -197,7 +198,7 @@ All production trajectories (6 seeds, :math:`\rho_{\text{bead}} = 3.0`,
 :math:`A = 25.0`, :math:`\sigma = 3.0`, :math:`k = 2.0`, :math:`\Delta t = 0.05`)
 are loaded from cache (pass ``--recompute`` to regenerate).
 
-.. GENERATED FROM PYTHON SOURCE LINES 150-161
+.. GENERATED FROM PYTHON SOURCE LINES 151-162
 
 .. code-block:: Python
 
@@ -225,12 +226,12 @@ are loaded from cache (pass ``--recompute`` to regenerate).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 162-164
+.. GENERATED FROM PYTHON SOURCE LINES 163-165
 
 Summary Table of Thermodynamic & Mechanical Observables
 -------------------------------------------------------
 
-.. GENERATED FROM PYTHON SOURCE LINES 164-247
+.. GENERATED FROM PYTHON SOURCE LINES 165-248
 
 .. code-block:: Python
 
@@ -337,11 +338,11 @@ Summary Table of Thermodynamic & Mechanical Observables
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 248-261
+.. GENERATED FROM PYTHON SOURCE LINES 249-262
 
 1. Equilibrium Green–Kubo Stress Autocorrelation :math:`G_{\text{GK}}(t)`
 -------------------------------------------------------------------------
-Using :class:`~pylimer_tools_cpp.Correlator` on the five traceless stress
+Using :class:`~pylimer_tools_cpp.BatchedCorrelator` on the five traceless stress
 tensor components in NVT:
 
 - At very short times (:math:`t < 0.8`), fast pairwise DPD fluid collisions
@@ -353,7 +354,7 @@ tensor components in NVT:
   quenched equilibrium state measure only internal strand relaxation
   :math:`\Delta G(t) = G(t) - G_{\text{eq}}` (not the static plateau).
 
-.. GENERATED FROM PYTHON SOURCE LINES 261-306
+.. GENERATED FROM PYTHON SOURCE LINES 262-307
 
 .. code-block:: Python
 
@@ -414,7 +415,7 @@ tensor components in NVT:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 307-319
+.. GENERATED FROM PYTHON SOURCE LINES 308-320
 
 2. Uniaxial Step/Ramp Deformation Relaxation :math:`G_{\text{deform}}(t)`
 -------------------------------------------------------------------------
@@ -429,7 +430,7 @@ exposes both the relaxing stress and the permanent elastic plateau:
   **reloc=True** allows slip-springs to escape across crosslinks and softens
   the network toward the phantom plateau (**Network, no SS**).
 
-.. GENERATED FROM PYTHON SOURCE LINES 319-375
+.. GENERATED FROM PYTHON SOURCE LINES 320-376
 
 .. code-block:: Python
 
@@ -501,7 +502,7 @@ exposes both the relaxing stress and the permanent elastic plateau:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 376-388
+.. GENERATED FROM PYTHON SOURCE LINES 377-389
 
 3. Cross-Scale Comparison: DPD vs. Static-Graph NMA + MEHP
 ----------------------------------------------------------
@@ -516,7 +517,7 @@ units per Rouse bond relaxation time):
 - **(b) Crosslinked Network**: permanent chemical crosslinks and trapped
   slip-springs yield consistent long-time elastic plateaus across scales.
 
-.. GENERATED FROM PYTHON SOURCE LINES 388-481
+.. GENERATED FROM PYTHON SOURCE LINES 389-482
 
 .. code-block:: Python
 
@@ -625,7 +626,7 @@ units per Rouse bond relaxation time):
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 482-487
+.. GENERATED FROM PYTHON SOURCE LINES 483-488
 
 4. Late-Time DPD Modulus vs. Static MEHP Plateau Summary
 --------------------------------------------------------
@@ -633,7 +634,7 @@ Quantitative comparison of the late-time DPD deformation modulus
 :math:`G_{\text{deform}}(t > 250)` against the equilibrium force-balance
 modulus :math:`G_{\text{MEHP}}` across all conditions.
 
-.. GENERATED FROM PYTHON SOURCE LINES 487-542
+.. GENERATED FROM PYTHON SOURCE LINES 488-543
 
 .. code-block:: Python
 
@@ -707,7 +708,7 @@ modulus :math:`G_{\text{MEHP}}` across all conditions.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.377 seconds)
+   **Total running time of the script:** (0 minutes 2.061 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py:

@@ -10,7 +10,7 @@ the shear stress relaxation modulus :math:`G(t)` across three methods in
 ``pylimer-tools``:
 
 1. **Equilibrium Green–Kubo via** :class:`~pylimer_tools_cpp.DPDSimulator` **+**
-   :class:`~pylimer_tools_cpp.Correlator` (:cite:t:`ramirez_efficient_2010`):
+   :class:`~pylimer_tools_cpp.BatchedCorrelator` (:cite:t:`ramirez_efficient_2010`):
    sampling the five independent traceless stress tensor components in NVT,
 
    .. math::
@@ -81,7 +81,7 @@ import pylimer_tools_cpp as pt  # noqa: E402
 # Before loading the full 6-seed production ensemble, we demonstrate the workflow
 # on a compact melt (45 chains of length 25 at :math:`\rho = 3.0`), logging shear
 # stress into a ``tempfile.TemporaryDirectory`` and evaluating the autocorrelation
-# via :class:`~pylimer_tools_cpp.Correlator`.
+# via :class:`~pylimer_tools_cpp.BatchedCorrelator`.
 
 _rho_demo = 3.0
 _k_demo = 2.0
@@ -123,11 +123,12 @@ with tempfile.TemporaryDirectory() as _tmpdir:
     _dpd_demo.run_simulation(n_steps=300, dt=0.05, with_MC=True)
     _stress_arr = np.loadtxt(_stress_file, skiprows=1)
 
-_corrs_demo = [pt.Correlator(16, 8, 2) for _ in range(3)]
-for _idx, _corr in enumerate(_corrs_demo):
-    _corr.add_batch(_stress_arr[:, _idx + 1])
+# Correlate the three shear components (xy, xz, yz) at once, and average them
+_corr_demo = pt.BatchedCorrelator(num_signals=3, num_correlators=16, p=8, m=2)
+_corr_demo.add_batch(np.ascontiguousarray(_stress_arr[:, 1:4]))
+_, _acf_demo = _corr_demo.evaluate_mean()
 
-_g0_demo = _vol_demo * float(np.mean([c.correlation[0] for c in _corrs_demo]))
+_g0_demo = _vol_demo * float(_acf_demo[0])
 
 _u_snap_demo = _dpd_demo.get_universe(with_slipsprings=True)
 _spec_demo = pt.NormalModeAnalyzer.from_universe(_u_snap_demo).solve_exact()
@@ -247,7 +248,7 @@ def _plot_band(
 # %%
 # 1. Equilibrium Green–Kubo Stress Autocorrelation :math:`G_{\text{GK}}(t)`
 # -------------------------------------------------------------------------
-# Using :class:`~pylimer_tools_cpp.Correlator` on the five traceless stress
+# Using :class:`~pylimer_tools_cpp.BatchedCorrelator` on the five traceless stress
 # tensor components in NVT:
 #
 # - At very short times (:math:`t < 0.8`), fast pairwise DPD fluid collisions

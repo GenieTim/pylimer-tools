@@ -49,6 +49,23 @@ crosslinker-less rings (even PBC-spanning ones). See
 [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md) for an
 example comparing topological leaf pruning with PBC-aware MEHP force balance.
 
+## Network Generation with MCUniverseGenerator
+
+**Beads between cross-linkers**: the strands are ideal (phantom) chains, so beads can overlap.
+[`config_chain_equilibration_mode()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode) selects how the
+beads are sampled. By default (`METROPOLIS_MC` with 0 steps), the size of the strands is right,
+but the bond lengths are not distributed as in a Gaussian chain. `EXACT_GAUSSIAN` samples
+Gaussian chains directly, but uses $\langle b^2 \rangle$ only, so it does not suit bonds of
+(nearly) fixed length. See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for a comparison.
+
+**Linking to a soluble fraction**:
+[`link_strands_to_soluble_fraction()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction) narrows down the
+number of links with a fast estimate from the connectivity and the periodic offsets. The decision
+to stop is always based on a force relaxation of the phantom network, i.e., without
+entanglements. The soluble fraction changes in steps, by whole strands or clusters, so the
+result is at or below the target rather than exactly on it, in particular in small systems. It stays
+above the target only if there are no more strand ends to link.
+
 ## RouseBrownianSimulator (Free-Space Dynamics)
 
 Unlike [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator),

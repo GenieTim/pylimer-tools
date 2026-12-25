@@ -60,6 +60,23 @@ Examples in This Section
     </div>
 
 
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates the pair-vector trajectory methods of UniverseSequence:">
+
+.. only:: html
+
+  .. image:: /auto_examples/trajectory_analysis/images/thumb/sphx_glr_plot_bond_vector_autocorrelation_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Strand Vector Autocorrelation & Pair Distances</div>
+    </div>
+
+
 .. thumbnail-parent-div-close
 
 .. raw:: html
@@ -72,4 +89,5 @@ Examples in This Section
 
    /auto_examples/trajectory_analysis/plot_multi_tau_correlator
    /auto_examples/trajectory_analysis/plot_trajectory_analysis
+   /auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation
 

@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:03.105** total execution time for 9 files **from auto_examples/network_generator**:
+**00:07.026** total execution time for 10 files **from auto_examples/network_generator**:
 
 .. container::
 
@@ -32,14 +32,17 @@ Computation times
    * - Example
      - Time
      - Mem (MB)
+   * - :ref:`sphx_glr_auto_examples_network_generator_plot_chain_equilibration_modes.py` (``plot_chain_equilibration_modes.py``)
+     - 00:03.714
+     - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py` (``plot_mc_cutoff_and_pbc_artifacts.py``)
      - 00:01.495
      - 0.0
+   * - :ref:`sphx_glr_auto_examples_network_generator_plot_monte_carlo_configuration.py` (``plot_monte_carlo_configuration.py``)
+     - 00:00.565
+     - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_vulcanized_network.py` (``plot_vulcanized_network.py``)
      - 00:00.384
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_network_generator_plot_monte_carlo_configuration.py` (``plot_monte_carlo_configuration.py``)
-     - 00:00.358
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_custom_crosslinking_callback.py` (``plot_custom_crosslinking_callback.py``)
      - 00:00.344

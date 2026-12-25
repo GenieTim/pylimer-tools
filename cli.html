@@ -263,6 +263,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_multi_component_system.html">Multi-Component System</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_chain_equilibration_modes.html">Sampling Beads: Metropolis vs. Exact Gaussian Chains</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
@@ -310,6 +311,7 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Vector Autocorrelation &amp; Pair Distances</a></li>
 </ul>
 </li>
 </ul>
@@ -494,7 +496,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to generate the network for</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ips | app413 | apea | apma | pc | pe | pi50 | pi20 | app463 | pbd98 | ptfe | peo | pbd20 | app348 | spp | app | cispbd | pom | sbr | aphma | pib413 | apams | p6n | apmma | aps | pet | pi7 | pib | cispi | pi75 | pe413 | apoa | apva | pdms | ipp | pi34</p>
+<dd class="field-odd"><p>ipp | sbr | pom | apams | pbd98 | aps | pet | p6n | cispbd | app463 | app348 | cispi | pi34 | app413 | pc | peo | apva | ips | pi75 | apoa | aphma | apma | pi20 | pi50 | pib413 | apea | pe413 | pe | app | pi7 | pdms | apmma | spp | ptfe | pbd20 | pib</p>
 </dd>
 </dl>
 </dd></dl>
@@ -666,7 +668,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to use for parameter retrieval.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ips | app413 | apea | apma | pc | pe | pi50 | pi20 | app463 | pbd98 | ptfe | peo | pbd20 | app348 | spp | app | cispbd | pom | sbr | aphma | pib413 | apams | p6n | apmma | aps | pet | pi7 | pib | cispi | pi75 | pe413 | apoa | apva | pdms | ipp | pi34</p>
+<dd class="field-odd"><p>ipp | sbr | pom | apams | pbd98 | aps | pet | p6n | cispbd | app463 | app348 | cispi | pi34 | app413 | pc | peo | apva | ips | pi75 | apoa | aphma | apma | pi20 | pi50 | pib413 | apea | pe413 | pe | app | pi7 | pdms | apmma | spp | ptfe | pbd20 | pib</p>
 </dd>
 </dl>
 </dd></dl>

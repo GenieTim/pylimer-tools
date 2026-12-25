@@ -263,6 +263,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_multi_component_system.html">Multi-Component System</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_chain_equilibration_modes.html">Sampling Beads: Metropolis vs. Exact Gaussian Chains</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
@@ -310,6 +311,7 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Vector Autocorrelation &amp; Pair Distances</a></li>
 </ul>
 </li>
 </ul>
@@ -511,6 +513,22 @@ crosslinker-less rings (even PBC-spanning ones). See
 example comparing topological leaf pruning with PBC-aware MEHP force balance.</p>
 </div>
 </section>
+<section id="network-generation-with-mcuniversegenerator">
+<h2>Network Generation with MCUniverseGenerator<a class="headerlink" href="#network-generation-with-mcuniversegenerator" title="Link to this heading">¶</a></h2>
+<p><strong>Beads between cross-linkers</strong>: the strands are ideal (phantom) chains, so beads can overlap.
+<a class="reference internal" href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode" title="pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_chain_equilibration_mode()</span></code></a> selects how the
+beads are sampled. By default (<code class="docutils literal notranslate"><span class="pre">METROPOLIS_MC</span></code> with 0 steps), the size of the strands is right,
+but the bond lengths are not distributed as in a Gaussian chain. <code class="docutils literal notranslate"><span class="pre">EXACT_GAUSSIAN</span></code> samples
+Gaussian chains directly, but uses <span class="math notranslate nohighlight">\(\langle b^2 \rangle\)</span> only, so it does not suit bonds of
+(nearly) fixed length. See <a class="reference internal" href="auto_examples/network_generator/plot_chain_equilibration_modes.html"><span class="doc">Sampling Beads: Metropolis vs. Exact Gaussian Chains</span></a> for a comparison.</p>
+<p><strong>Linking to a soluble fraction</strong>:
+<a class="reference internal" href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction" title="pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">link_strands_to_soluble_fraction()</span></code></a> narrows down the
+number of links with a fast estimate from the connectivity and the periodic offsets. The decision
+to stop is always based on a force relaxation of the phantom network, i.e., without
+entanglements. The soluble fraction changes in steps, by whole strands or clusters, so the
+result is at or below the target rather than exactly on it, in particular in small systems. It stays
+above the target only if there are no more strand ends to link.</p>
+</section>
 <section id="rousebrowniansimulator-free-space-dynamics">
 <h2>RouseBrownianSimulator (Free-Space Dynamics)<a class="headerlink" href="#rousebrowniansimulator-free-space-dynamics" title="Link to this heading">¶</a></h2>
 <p>Unlike <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDSimulator</span></code></a> and <a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>,
@@ -627,6 +645,7 @@ components have no zero mode.</p>
             <ul>
 <li><a class="reference internal" href="#">Assumptions</a><ul>
 <li><a class="reference internal" href="#periodic-boundary-conditions">Periodic Boundary Conditions</a></li>
+<li><a class="reference internal" href="#network-generation-with-mcuniversegenerator">Network Generation with MCUniverseGenerator</a></li>
 <li><a class="reference internal" href="#rousebrowniansimulator-free-space-dynamics">RouseBrownianSimulator (Free-Space Dynamics)</a></li>
 <li><a class="reference internal" href="#normal-mode-analysis-units-and-missing-contributions">Normal Mode Analysis: Units and Missing Contributions</a></li>
 </ul>

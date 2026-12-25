@@ -263,6 +263,7 @@
 <li class="toctree-l3"><a class="reference internal" href="plot_multi_component_system.html">Multi-Component System</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_chain_equilibration_modes.html">Sampling Beads: Metropolis vs. Exact Gaussian Chains</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
@@ -310,6 +311,7 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Vector Autocorrelation &amp; Pair Distances</a></li>
 </ul>
 </li>
 </ul>
@@ -491,6 +493,7 @@ the current implementation is more powerful, as needed for <span class="bibtex-c
 <li><p><strong>Generate Vulcanized Networks</strong> (<code class="docutils literal notranslate"><span class="pre">plot_vulcanized_network.py</span></code>): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.</p></li>
 <li><p><strong>Custom Crosslinking Callbacks</strong> (<code class="docutils literal notranslate"><span class="pre">plot_custom_crosslinking_callback.py</span></code>): Using <code class="docutils literal notranslate"><span class="pre">link_strands_callback</span></code> to stop crosslinking dynamically based on conversion or soluble fraction.</p></li>
 <li><p><strong>Monte Carlo Configuration</strong> (<code class="docutils literal notranslate"><span class="pre">plot_monte_carlo_configuration.py</span></code>): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.</p></li>
+<li><p><strong>Sampling Beads</strong> (<code class="docutils literal notranslate"><span class="pre">plot_chain_equilibration_modes.py</span></code>): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.</p></li>
 <li><p><strong>Algorithmic &amp; PBC Failure Modes</strong> (<code class="docutils literal notranslate"><span class="pre">plot_mc_cutoff_and_pbc_artifacts.py</span></code>): Multi-seed ensemble study quantifying <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> tail truncation and <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code> minimum-image collapse.</p></li>
 </ul>
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the MCUniverseGenerator to create a polydisperse end-linked polymer network with varying strand lengths."><img alt="" src="../../_images/sphx_glr_plot_polydisperse_system_thumb.png" />
@@ -511,6 +514,9 @@ the current implementation is more powerful, as needed for <span class="bibtex-c
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to use the link_strands_callback method to create custom crosslinking procedures as an alternative to the built-in linking methods, link_strands_to_conversion and link_strands_to_soluble_fraction. The callback function allows users to control when the crosslinking process should stop based on any criteria they can implement."><img alt="" src="../../_images/sphx_glr_plot_custom_crosslinking_callback_thumb.png" />
 <p><a class="reference internal" href="plot_custom_crosslinking_callback.html"><span class="doc">Custom Crosslinking Callbacks</span></a></p>
   <div class="sphx-glr-thumbnail-title">Custom Crosslinking Callbacks</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="MCUniverseGenerator places the cross-linkers and links the strands first. The beads in between are only sampled when they are needed, e.g., in get_universe. config_chain_equilibration_mode selects how:"><img alt="" src="../../_images/sphx_glr_plot_chain_equilibration_modes_thumb.png" />
+<p><a class="reference internal" href="plot_chain_equilibration_modes.html"><span class="doc">Sampling Beads: Metropolis vs. Exact Gaussian Chains</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Sampling Beads: Metropolis vs. Exact Gaussian Chains</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Fine-tune the Monte Carlo network generation process in MCUniverseGenerator:"><img alt="" src="../../_images/sphx_glr_plot_monte_carlo_configuration_thumb.png" />
 <p><a class="reference internal" href="plot_monte_carlo_configuration.html"><span class="doc">Monte Carlo Configuration</span></a></p>
   <div class="sphx-glr-thumbnail-title">Monte Carlo Configuration</div>

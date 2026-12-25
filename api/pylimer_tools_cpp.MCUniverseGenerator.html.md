@@ -18,6 +18,8 @@ already incorporates the characteristic ratio.
 
 This is the recommended way to use the MCUniverseGenerator, since using e.g.
 Kuhn segment parameters conflicts with the generator producing Gaussian bond statistics.
+How closely the bond lengths follow them depends on
+[`config_chain_equilibration_mode()`](#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode).
 
 Please cite Gusev and Bernhard [[GB24](../acknowledgements.html.md#id7)] and/or Bernhard and Gusev [[BG25](../acknowledgements.html.md#id12)] if you use this method in your work.
 
@@ -270,7 +272,7 @@ Return the number of bonds for each strand matching category.
 Set the algorithm used to sample or equilibrate internal bead positions of chains.
 
 * **Parameters:**
-  **mode** – ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+  **mode** – How to sample the beads, see [`ChainEquilibrationMode`](pylimer_tools_cpp.ChainEquilibrationMode.html.md#pylimer_tools_cpp.ChainEquilibrationMode).
 
 #### config_max_distance_provider(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), provider: [pylimer_tools_cpp.MaxDistanceProvider](pylimer_tools_cpp.MaxDistanceProvider.html.md#pylimer_tools_cpp.MaxDistanceProvider)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -287,6 +289,9 @@ quadratic scaling of the linking.
 #### config_nr_of_mc_steps(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), n_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Set the number of Monte-Carlo steps during bond length equilibration.
+With 0 steps, the strands have the right size, but their bond lengths are not
+distributed as in a Gaussian chain.
+Not used with [`EXACT_GAUSSIAN`](pylimer_tools_cpp.ChainEquilibrationMode.html.md#pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN).
 
 * **Parameters:**
   **n_steps** – Number of MC steps to perform (default: 0)
@@ -552,8 +557,12 @@ until a certain crosslink conversion is reached.
 Actually link the previously added strands to the previously added crosslinkers,
 until a certain soluble fraction is reached.
 
+The decision to stop is based on a force relaxation of the phantom network,
+i.e., without entanglements. The result is at or below the target, unless
+there are no more strand ends to link.
+
 * **Parameters:**
-  * **soluble_fraction** – Target soluble fraction (0: all material is soluble; 1: no material is soluble).
+  * **soluble_fraction** – Target soluble weight fraction (0: no material is soluble; 1: all material is soluble).
   * **c_infinity** – As needed for the end-to-end distribution, given by $\langle R^2\rangle_0 = C_{\infty} N b^2$ (default: 1.0).
 
 #### link_strands_to_strands_to_conversion(self: [pylimer_tools_cpp.MCUniverseGenerator](#pylimer_tools_cpp.MCUniverseGenerator), target_strand_conversion: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), c_infinity: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0) → [None](https://docs.python.org/3/builtins/constants.html#None)

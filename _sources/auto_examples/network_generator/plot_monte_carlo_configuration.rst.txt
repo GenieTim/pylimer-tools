@@ -36,8 +36,9 @@ Fine-tune the Monte Carlo network generation process in
   retains :math:`\approx 99.9994\%` of equilibrium conformations).
 - **Bead equilibration**: :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps`
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
+  See :doc:`plot_chain_equilibration_modes` for how to sample Gaussian chains without them.
 
-.. GENERATED FROM PYTHON SOURCE LINES 22-88
+.. GENERATED FROM PYTHON SOURCE LINES 23-89
 
 .. code-block:: Python
 
@@ -114,7 +115,7 @@ Fine-tune the Monte Carlo network generation process in
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 89-95
+.. GENERATED FROM PYTHON SOURCE LINES 90-96
 
 Runtime & Loop Fraction Comparison on a Melt PDMS Network
 ---------------------------------------------------------
@@ -123,7 +124,7 @@ and loop-probability weighting across 1,500 short PDMS strands (:math:`N = 15`).
 For a full multi-seed study on large networks, see
 :doc:`plot_mc_cutoff_and_pbc_artifacts`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 95-206
+.. GENERATED FROM PYTHON SOURCE LINES 96-207
 
 .. code-block:: Python
 
@@ -251,10 +252,10 @@ For a full multi-seed study on large networks, see
 
  .. code-block:: none
 
-    No cutoff (loops=1.0) : time =  24.41 ms | primary loops =  3.80% | secondary loops =  4.40%
-    z=3.0 (loops=1.0)     : time =   1.71 ms | primary loops =  3.53% | secondary loops =  3.60%
-    z=3.0 (loops=0.2)     : time =   1.75 ms | primary loops =  0.53% | secondary loops =  1.00%
-    z=3.0 (loops=0.0)     : time =   1.73 ms | primary loops =  0.00% | secondary loops =  0.00%
+    No cutoff (loops=1.0) : time =  31.37 ms | primary loops =  3.80% | secondary loops =  4.40%
+    z=3.0 (loops=1.0)     : time =   2.31 ms | primary loops =  3.53% | secondary loops =  3.60%
+    z=3.0 (loops=0.2)     : time =   2.44 ms | primary loops =  0.53% | secondary loops =  1.00%
+    z=3.0 (loops=0.0)     : time =   2.43 ms | primary loops =  0.00% | secondary loops =  0.00%
 
 
 
@@ -262,7 +263,7 @@ For a full multi-seed study on large networks, see
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.358 seconds)
+   **Total running time of the script:** (0 minutes 0.565 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_monte_carlo_configuration.py:

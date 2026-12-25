@@ -2,13 +2,14 @@
 
 # Computation times
 
-**00:03.105** total execution time for 9 files **from auto_examples/network_generator**:
+**00:07.026** total execution time for 10 files **from auto_examples/network_generator**:
 
 | Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Sampling Beads: Metropolis vs. Exact Gaussian Chains](plot_chain_equilibration_modes.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                                    | 00:03.714 |          0 |
 | [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](plot_mc_cutoff_and_pbc_artifacts.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.495 |          0 |
+| [Monte Carlo Configuration](plot_monte_carlo_configuration.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.565 |          0 |
 | [Generate Vulcanized Networks](plot_vulcanized_network.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:00.384 |          0 |
-| [Monte Carlo Configuration](plot_monte_carlo_configuration.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.358 |          0 |
 | [Custom Crosslinking Callbacks](plot_custom_crosslinking_callback.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.344 |          0 |
 | [Polydisperse Network](plot_polydisperse_system.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.201 |          0 |
 | [Adding Topology Information](plot_add_angles.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.085 |          0 |

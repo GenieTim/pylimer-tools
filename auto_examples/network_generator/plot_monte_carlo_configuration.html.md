@@ -23,8 +23,9 @@ Fine-tune the Monte Carlo network generation process in
   retains $\approx 99.9994\%$ of equilibrium conformations).
 - **Bead equilibration**: [`config_nr_of_mc_steps()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
+  See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 22-88 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-89 -->
 ```Python
 from collections import Counter
 import time
@@ -91,7 +92,7 @@ def _measure_mc_configuration(
     return elapsed_ms, 100.0 * n_prim / n_strands, 100.0 * n_sec_strands / n_strands
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 89-95 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 90-96 -->
 
 ## Runtime & Loop Fraction Comparison on a Melt PDMS Network
 
@@ -100,7 +101,7 @@ and loop-probability weighting across 1,500 short PDMS strands ($N = 15$).
 For a full multi-seed study on large networks, see
 [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](plot_mc_cutoff_and_pbc_artifacts.html.md).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 95-206 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 96-207 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 distance_units = params.get("distance_units")
@@ -218,12 +219,12 @@ plt.show()
 ```
 
 ```none
-No cutoff (loops=1.0) : time =  24.41 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   1.71 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   1.75 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   1.73 ms | primary loops =  0.00% | secondary loops =  0.00%
+No cutoff (loops=1.0) : time =  31.37 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   2.31 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   2.44 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   2.43 ms | primary loops =  0.00% | secondary loops =  0.00%
 ```
 
-**Total running time of the script:** (0 minutes 0.358 seconds)
+**Total running time of the script:** (0 minutes 0.565 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>

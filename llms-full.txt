@@ -568,6 +568,23 @@ crosslinker-less rings (even PBC-spanning ones). See
 [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md) for an
 example comparing topological leaf pruning with PBC-aware MEHP force balance.
 
+## Network Generation with MCUniverseGenerator
+
+**Beads between cross-linkers**: the strands are ideal (phantom) chains, so beads can overlap.
+[`config_chain_equilibration_mode()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode) selects how the
+beads are sampled. By default (`METROPOLIS_MC` with 0 steps), the size of the strands is right,
+but the bond lengths are not distributed as in a Gaussian chain. `EXACT_GAUSSIAN` samples
+Gaussian chains directly, but uses $\langle b^2 \rangle$ only, so it does not suit bonds of
+(nearly) fixed length. See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for a comparison.
+
+**Linking to a soluble fraction**:
+[`link_strands_to_soluble_fraction()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction) narrows down the
+number of links with a fast estimate from the connectivity and the periodic offsets. The decision
+to stop is always based on a force relaxation of the phantom network, i.e., without
+entanglements. The soluble fraction changes in steps, by whole strands or clusters, so the
+result is at or below the target rather than exactly on it, in particular in small systems. It stays
+above the target only if there are no more strand ends to link.
+
 ## RouseBrownianSimulator (Free-Space Dynamics)
 
 Unlike [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator),
@@ -868,7 +885,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pi20 | p6n | apoa | apams | pet | apva | pi7 | pbd98 | pi34 | pi50 | ips | app | spp | cispi | app413 | cispbd | app463 | ptfe | pdms | ipp | pc | apea | sbr | peo | pe413 | pbd20 | apma | aphma | pe | pom | pib | apmma | pi75 | aps | app348 | pib413
+  app413 | pom | pi20 | pbd20 | pc | pi7 | cispbd | pib | sbr | apma | p6n | app | ips | aphma | pi50 | pi75 | spp | pdms | pib413 | pbd98 | app348 | peo | pe | pe413 | aps | ptfe | apea | apmma | cispi | pi34 | app463 | apoa | pet | apva | apams | ipp
 
 ### --parameter-type <parameter_type>
 
@@ -987,7 +1004,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pi20 | p6n | apoa | apams | pet | apva | pi7 | pbd98 | pi34 | pi50 | ips | app | spp | cispi | app413 | cispbd | app463 | ptfe | pdms | ipp | pc | apea | sbr | peo | pe413 | pbd20 | apma | aphma | pe | pom | pib | apmma | pi75 | aps | app348 | pib413
+  app413 | pom | pi20 | pbd20 | pc | pi7 | cispbd | pib | sbr | apma | p6n | app | ips | aphma | pi50 | pi75 | spp | pdms | pib413 | pbd98 | app348 | peo | pe | pe413 | aps | ptfe | apea | apmma | cispi | pi34 | app463 | apoa | pet | apva | apams | ipp
 
 ### --parameter-type <parameter_type>
 
@@ -1220,6 +1237,7 @@ the current implementation is more powerful, as needed for Bernhard and Gusev [[
 - **Generate Vulcanized Networks** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
 - **Custom Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (`plot_monte_carlo_configuration.py`): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
+- **Sampling Beads** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
 - **Algorithmic & PBC Failure Modes** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
 
 <!-- thumbnail-parent-div-open -->
@@ -2324,7 +2342,7 @@ the shear stress relaxation modulus $G(t)$ across three methods in
 `pylimer-tools`:
 
 1. **Equilibrium Green–Kubo via** [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) **+**
-   [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator) (Ramírez *et al.* [[RamirezSVL10](acknowledgements.html.md#id4)]):
+   [`BatchedCorrelator`](api/pylimer_tools_cpp.BatchedCorrelator.html.md#pylimer_tools_cpp.BatchedCorrelator) (Ramírez *et al.* [[RamirezSVL10](acknowledgements.html.md#id4)]):
    sampling the five independent traceless stress tensor components in NVT,
    $$
    G_{\text{GK}}(t) = \frac{V}{5 k_B T} \left[
@@ -2396,9 +2414,9 @@ import pylimer_tools_cpp as pt  # noqa: E402
 Before loading the full 6-seed production ensemble, we demonstrate the workflow
 on a compact melt (45 chains of length 25 at $\rho = 3.0$), logging shear
 stress into a `tempfile.TemporaryDirectory` and evaluating the autocorrelation
-via [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator).
+via [`BatchedCorrelator`](api/pylimer_tools_cpp.BatchedCorrelator.html.md#pylimer_tools_cpp.BatchedCorrelator).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 85-144 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 85-145 -->
 ```Python
 _rho_demo = 3.0
 _k_demo = 2.0
@@ -2440,11 +2458,12 @@ with tempfile.TemporaryDirectory() as _tmpdir:
     _dpd_demo.run_simulation(n_steps=300, dt=0.05, with_MC=True)
     _stress_arr = np.loadtxt(_stress_file, skiprows=1)
 
-_corrs_demo = [pt.Correlator(16, 8, 2) for _ in range(3)]
-for _idx, _corr in enumerate(_corrs_demo):
-    _corr.add_batch(_stress_arr[:, _idx + 1])
+# Correlate the three shear components (xy, xz, yz) at once, and average them
+_corr_demo = pt.BatchedCorrelator(num_signals=3, num_correlators=16, p=8, m=2)
+_corr_demo.add_batch(np.ascontiguousarray(_stress_arr[:, 1:4]))
+_, _acf_demo = _corr_demo.evaluate_mean()
 
-_g0_demo = _vol_demo * float(np.mean([c.correlation[0] for c in _corrs_demo]))
+_g0_demo = _vol_demo * float(_acf_demo[0])
 
 _u_snap_demo = _dpd_demo.get_universe(with_slipsprings=True)
 _spec_demo = pt.NormalModeAnalyzer.from_universe(_u_snap_demo).solve_exact()
@@ -2460,10 +2479,10 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=13.159, NMA modes=1125, static MEHP plateau=0.4936
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=19.101, NMA modes=1125, static MEHP plateau=0.5379
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 145-150 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 146-151 -->
 
 ## Load Cached 6-Seed Production Ensemble
 
@@ -2471,7 +2490,7 @@ All production trajectories (6 seeds, $\rho_{\text{bead}} = 3.0$,
 $A = 25.0$, $\sigma = 3.0$, $k = 2.0$, $\Delta t = 0.05$)
 are loaded from cache (pass `--recompute` to regenerate).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 150-161 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 151-162 -->
 ```Python
 cache_path = get_example_cache_path(
     "dpd_slipspring_rheology_cache.npz", "dpd_simulations"
@@ -2488,11 +2507,11 @@ footnote = format_benchmark_footnote(data)
 Loading cached example data from dpd_slipspring_rheology_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 162-164 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 163-165 -->
 
 ## Summary Table of Thermodynamic & Mechanical Observables
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 164-247 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 165-248 -->
 ```Python
 _COND_LABELS: Dict[SystemCondition, str] = {
     SystemCondition.MELT_NO_SS: "Melt (no SS, Rouse)",
@@ -2587,11 +2606,11 @@ Melt + SS (MC=False, frozen)      — 1.6518                    —             
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 248-261 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 249-262 -->
 
 ## 1. Equilibrium Green–Kubo Stress Autocorrelation $G_{\text{GK}}(t)$
 
-Using [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator) on the five traceless stress
+Using [`BatchedCorrelator`](api/pylimer_tools_cpp.BatchedCorrelator.html.md#pylimer_tools_cpp.BatchedCorrelator) on the five traceless stress
 tensor components in NVT:
 
 - At very short times ($t < 0.8$), fast pairwise DPD fluid collisions
@@ -2603,7 +2622,7 @@ tensor components in NVT:
   quenched equilibrium state measure only internal strand relaxation
   $\Delta G(t) = G(t) - G_{\text{eq}}$ (not the static plateau).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 261-306 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 262-307 -->
 ```Python
 t_gk = np.asarray(data["t_gk"], dtype=float)
 
@@ -2653,7 +2672,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 307-319 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 308-320 -->
 
 ## 2. Uniaxial Step/Ramp Deformation Relaxation $G_{\text{deform}}(t)$
 
@@ -2668,7 +2687,7 @@ exposes both the relaxing stress and the permanent elastic plateau:
   **reloc=True** allows slip-springs to escape across crosslinks and softens
   the network toward the phantom plateau (**Network, no SS**).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 319-375 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 320-376 -->
 ```Python
 t_def = np.asarray(data["t_def"], dtype=float)
 
@@ -2729,7 +2748,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 376-388 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 377-389 -->
 
 ## 3. Cross-Scale Comparison: DPD vs. Static-Graph NMA + MEHP
 
@@ -2744,7 +2763,7 @@ units per Rouse bond relaxation time):
 - **(b) Crosslinked Network**: permanent chemical crosslinks and trapped
   slip-springs yield consistent long-time elastic plateaus across scales.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 388-481 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 389-482 -->
 ```Python
 t_nma = np.asarray(data["t_nma"], dtype=float)
 
@@ -2842,7 +2861,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 482-487 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 483-488 -->
 
 ## 4. Late-Time DPD Modulus vs. Static MEHP Plateau Summary
 
@@ -2850,7 +2869,7 @@ Quantitative comparison of the late-time DPD deformation modulus
 $G_{\text{deform}}(t > 250)$ against the equilibrium force-balance
 modulus $G_{\text{MEHP}}$ across all conditions.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 487-542 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 488-543 -->
 ```Python
 categories: List[Tuple[str, SystemCondition, str | None]] = [
     ("Melt\n(no SS)", SystemCondition.MELT_NO_SS, "melt_no_ss"),
@@ -2911,7 +2930,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.377 seconds)
+**Total running time of the script:** (0 minutes 2.061 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
@@ -8046,6 +8065,7 @@ the current implementation is more powerful, as needed for Bernhard and Gusev [[
 - **Generate Vulcanized Networks** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
 - **Custom Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (`plot_monte_carlo_configuration.py`): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
+- **Sampling Beads** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
 - **Algorithmic & PBC Failure Modes** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
 
 <!-- thumbnail-parent-div-open -->
@@ -8890,6 +8910,221 @@ plt.show()
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
 
+# auto_examples/network_generator/plot_chain_equilibration_modes.html.md
+
+<!-- DO NOT EDIT. -->
+<!-- THIS FILE WAS AUTOMATICALLY GENERATED BY SPHINX-GALLERY. -->
+<!-- TO MAKE CHANGES, EDIT THE SOURCE PYTHON FILE: -->
+<!-- "auto_examples/network_generator/plot_chain_equilibration_modes.py" -->
+<!-- LINE NUMBERS ARE GIVEN BELOW. -->
+
+<a id="sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
+
+# Sampling Beads: Metropolis vs. Exact Gaussian Chains
+
+[`MCUniverseGenerator`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator) places the cross-linkers and
+links the strands first. The beads in between are only sampled when they are
+needed, e.g., in [`get_universe()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.get_universe).
+[`config_chain_equilibration_mode()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode)
+selects how:
+
+- `ChainEquilibrationMode.METROPOLIS_MC` (default): a random walk between the
+  cross-linkers, followed by as many Metropolis Monte Carlo steps as set with
+  [`config_nr_of_mc_steps()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
+  (default: 0). In one step, a move is attempted for every bead.
+- `ChainEquilibrationMode.EXACT_GAUSSIAN`: every bond vector is drawn from the
+  normal distribution of a Gaussian chain, under the constraint that the strand
+  ends at its cross-linkers (a Brownian bridge). There is nothing left to
+  equilibrate, so the number of Monte Carlo steps is not used.
+
+The random walk has the requested $\langle b \rangle$ and
+$\langle b^2 \rangle$, but its bond *lengths* are normally distributed.
+In a Gaussian chain, the *components* of the bond vectors are, and the lengths
+follow the Maxwell–Boltzmann distribution. This example shows how many Metropolis
+steps it takes to get from one to the other.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 27-36 -->
+```Python
+import time
+from typing import Dict, List, Tuple
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+from pylimer_tools_cpp import ChainEquilibrationMode, MCUniverseGenerator
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 37-41 -->
+
+## One Network, Different Bead Positions
+
+We link the network once, and then only change how the beads are sampled.
+Connectivity and cross-linker positions stay the same throughout.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 41-74 -->
+```Python
+n_strands = 4000
+n_beads_per_strand = 100
+b2 = 1.0
+bead_density = 0.85
+box_l = (n_strands * n_beads_per_strand / bead_density) ** (1.0 / 3.0)
+
+generator = MCUniverseGenerator(box_l, box_l, box_l)
+generator.set_seed(5)
+generator.set_mean_squared_bead_distance(b2)
+generator.use_zscore_max_distance(3.0, b2)
+generator.add_crosslinkers(n_strands // 2, 4)
+generator.add_strands(n_strands, [n_beads_per_strand] * n_strands)
+generator.link_strands_to_conversion(crosslinker_conversion=0.95)
+
+
+def sample_bond_lengths(
+    mode: ChainEquilibrationMode, n_mc_steps: int = 0
+) -> Tuple[np.ndarray, float]:
+    """Sample all beads and return (bond lengths, wall time in ms)."""
+    generator.config_chain_equilibration_mode(mode)
+    generator.config_nr_of_mc_steps(n_mc_steps)
+    t0 = time.perf_counter()
+    universe = generator.get_universe()
+    elapsed_ms = (time.perf_counter() - t0) * 1e3
+    return np.asarray(universe.compute_bond_lengths()), elapsed_ms
+
+
+def compute_moment_ratio(bond_lengths: np.ndarray) -> float:
+    """Return <b^4> / <b^2>^2, which is 5/3 for a Gaussian chain."""
+    return float(np.mean(bond_lengths**4) / np.mean(bond_lengths**2) ** 2)
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 75-79 -->
+
+The second moment $\langle b^2 \rangle$, and with it the size of the
+strands, is right in all cases. The ratio
+$\langle b^4 \rangle / \langle b^2 \rangle^2$ tells the distributions
+apart: it is $5/3$ for a Gaussian chain.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 79-100 -->
+```Python
+mc_steps: List[int] = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500]
+settings: List[Tuple[str, ChainEquilibrationMode, int]] = [
+    (f"Metropolis, {n} steps", ChainEquilibrationMode.METROPOLIS_MC, n)
+    for n in mc_steps
+] + [("Exact Gaussian", ChainEquilibrationMode.EXACT_GAUSSIAN, 0)]
+
+bond_lengths: Dict[str, np.ndarray] = {}
+ratios: List[float] = []
+times_ms: List[float] = []
+
+print(f"{'mode':>21s} {'<b^2>':>8s} {'<b^4>/<b^2>^2':>14s} {'time [ms]':>10s}")
+for label, mode, n_steps in settings:
+    lengths, elapsed_ms = sample_bond_lengths(mode, n_steps)
+    bond_lengths[label] = lengths
+    ratios.append(compute_moment_ratio(lengths))
+    times_ms.append(elapsed_ms)
+    print(
+        f"{label:>21s} {np.mean(lengths**2):8.4f} {ratios[-1]:14.4f} {elapsed_ms:10.1f}"
+    )
+```
+
+```none
+                 mode    <b^2>  <b^4>/<b^2>^2  time [ms]
+  Metropolis, 0 steps   0.9998         1.5615       62.1
+  Metropolis, 1 steps   0.9995         1.5767       48.8
+  Metropolis, 2 steps   0.9993         1.5895       52.8
+  Metropolis, 5 steps   0.9992         1.6178       61.4
+ Metropolis, 10 steps   0.9971         1.6445       78.4
+ Metropolis, 20 steps   0.9989         1.6608      108.2
+ Metropolis, 50 steps   1.0000         1.6657      202.3
+Metropolis, 100 steps   0.9989         1.6675      353.1
+Metropolis, 200 steps   0.9988         1.6689      647.7
+Metropolis, 500 steps   0.9978         1.6653     1539.2
+       Exact Gaussian   0.9991         1.6676       47.0
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
+
+## Results
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 103-160 -->
+```Python
+fig, (ax_dist, ax_ratio, ax_time) = plt.subplots(1, 3, figsize=(14.0, 4.4))
+
+# Panel (a): bond length distributions
+bins = np.linspace(0.0, 2.5, 60)
+b_grid = np.linspace(0.0, 2.5, 300)
+maxwell = (
+    4.0
+    * np.pi
+    * b_grid**2
+    * (3.0 / (2.0 * np.pi * b2)) ** 1.5
+    * np.exp(-3.0 * b_grid**2 / (2.0 * b2))
+)
+color_mc, color_exact = "#4C72B0", "#55A868"
+for label, color in [
+    ("Metropolis, 0 steps", "#DD8452"),
+    ("Metropolis, 100 steps", color_mc),
+    ("Exact Gaussian", color_exact),
+]:
+    ax_dist.hist(
+        bond_lengths[label],
+        bins=bins,
+        density=True,
+        histtype="step",
+        lw=1.6,
+        color=color,
+        label=label,
+    )
+ax_dist.plot(b_grid, maxwell, "k--", lw=1.0, label="Maxwell-Boltzmann")
+ax_dist.set_xlabel(r"Bond length $b$")
+ax_dist.set_ylabel(r"$P(b)$")
+ax_dist.set_title("(a) Bond Length Distribution")
+ax_dist.legend(fontsize=8)
+
+# Panels (b) and (c): convergence of the moment ratio, and run time.
+# The last entry is the exact mode, which has no number of steps.
+for ax, values in [(ax_ratio, ratios), (ax_time, times_ms)]:
+    ax.plot(mc_steps, values[:-1], "o-", color=color_mc, label="Metropolis")
+    ax.axhline(values[-1], color=color_exact, label="Exact Gaussian")
+ax_ratio.axhline(5.0 / 3.0, color="black", ls="--", lw=1.0, label="Theory (5/3)")
+ax_ratio.set_ylabel(r"$\langle b^4 \rangle / \langle b^2 \rangle^2$")
+ax_ratio.set_title("(b) Convergence")
+ax_time.set_yscale("log")
+ax_time.set_ylabel("Wall time of get_universe() [ms]")
+ax_time.set_title("(c) Run Time")
+
+for ax in (ax_ratio, ax_time):
+    ax.set_xscale("symlog", linthresh=1.0)
+    ax.set_xlim(left=0.0)
+    ax.set_xlabel("Metropolis steps")
+    ax.legend(fontsize=8)
+for ax in (ax_dist, ax_ratio, ax_time):
+    ax.grid(True, linestyle=":", alpha=0.6)
+
+fig.tight_layout()
+plt.show()
+```
+
+```rst
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 161-172 -->
+
+## Which Mode to Use
+
+- `EXACT_GAUSSIAN` is the better choice if you want Gaussian chains: it takes
+  about as long as the random walk alone, and needs no number of steps to be chosen.
+- It uses $\langle b^2 \rangle$ only. If the bond lengths have to stay close
+  to a certain $\langle b \rangle$, for example to start a simulation with
+  stiff bonds, keep the default random walk with 0 steps. The Metropolis steps
+  lead to Gaussian bonds, too.
+- Neither mode knows about excluded volume: beads can overlap in both.
+- Quantities that depend on the cross-linkers and the connectivity only,
+  such as the phantom modulus, do not depend on this choice.
+
+**Total running time of the script:** (0 minutes 3.714 seconds)
+
+<a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
+
+
 # auto_examples/network_generator/plot_monte_carlo_configuration.html.md
 
 <!-- DO NOT EDIT. -->
@@ -8917,8 +9152,9 @@ Fine-tune the Monte Carlo network generation process in
   retains $\approx 99.9994\%$ of equilibrium conformations).
 - **Bead equilibration**: [`config_nr_of_mc_steps()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
+  See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 22-88 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-89 -->
 ```Python
 from collections import Counter
 import time
@@ -8985,7 +9221,7 @@ def _measure_mc_configuration(
     return elapsed_ms, 100.0 * n_prim / n_strands, 100.0 * n_sec_strands / n_strands
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 89-95 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 90-96 -->
 
 ## Runtime & Loop Fraction Comparison on a Melt PDMS Network
 
@@ -8994,7 +9230,7 @@ and loop-probability weighting across 1,500 short PDMS strands ($N = 15$).
 For a full multi-seed study on large networks, see
 [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 95-206 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 96-207 -->
 ```Python
 params = get_parameters_for_polymer("PDMS", parameter_type=ParameterType.GAUSSIAN)
 distance_units = params.get("distance_units")
@@ -9112,13 +9348,13 @@ plt.show()
 ```
 
 ```none
-No cutoff (loops=1.0) : time =  24.41 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   1.71 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   1.75 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   1.73 ms | primary loops =  0.00% | secondary loops =  0.00%
+No cutoff (loops=1.0) : time =  31.37 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   2.31 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   2.44 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   2.43 ms | primary loops =  0.00% | secondary loops =  0.00%
 ```
 
-**Total running time of the script:** (0 minutes 0.358 seconds)
+**Total running time of the script:** (0 minutes 0.565 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 
@@ -25141,6 +25377,283 @@ msd_result = np.mean(
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>
 
 
+# auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md
+
+<!-- DO NOT EDIT. -->
+<!-- THIS FILE WAS AUTOMATICALLY GENERATED BY SPHINX-GALLERY. -->
+<!-- TO MAKE CHANGES, EDIT THE SOURCE PYTHON FILE: -->
+<!-- "auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.py" -->
+<!-- LINE NUMBERS ARE GIVEN BELOW. -->
+
+<a id="sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
+
+# Strand Vector Autocorrelation & Pair Distances
+
+This example demonstrates the pair-vector trajectory methods of
+[`UniverseSequence`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence):
+
+- [`compute_distance_from_to_atoms()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.compute_distance_from_to_atoms)
+- [`compute_vector_from_to_atoms()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.compute_vector_from_to_atoms)
+- [`compute_distance_autocorrelation_from_to()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.compute_distance_autocorrelation_from_to)
+
+In a crosslinked polymer network, each strand vector $\mathbf{R}_s(t)$
+fluctuates around a non-zero time-averaged equilibrium vector
+$\langle \mathbf{R}_s \rangle$, so the vector autocorrelation
+$C(\tau) = \langle \mathbf{R}_s(t_0) \cdot \mathbf{R}_s(t_0 + \tau) \rangle$
+decays toward a finite elastic plateau $\langle |\langle \mathbf{R}_s \rangle|^2 \rangle > 0$
+rather than zero.
+
+We also show why separating interior atom pairs from periodic-boundary-crossing
+pairs is essential when a trajectory stores wrapped coordinates without complete
+image flags.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 24-39 -->
+```Python
+from pathlib import Path
+import sys
+from typing import List
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+if "__file__" in globals():
+    _examples_dir = str(Path(__file__).resolve().parents[1])
+    if _examples_dir not in sys.path:
+        sys.path.insert(0, _examples_dir)
+from _example_cache import find_fixtures_dir  # noqa: E402
+from pylimer_tools_cpp import UniverseSequence  # noqa: E402
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 40-49 -->
+
+## Load Trajectory & Separate Interior vs. PBC-Wrapping Pairs
+
+We load the coarse-grained network trajectory (32 crosslinkers connected by
+48 phantom strands) and classify every bonded pair on frame 0 by comparing its
+minimum-image distance (`distance_to`) with its unwrapped coordinate
+distance (`distance_to_unwrapped`). Because `UniverseSequence` pair-vector
+methods evaluate unwrapped coordinates `r_w + H n`, pairs that wrap across
+the periodic box without matching image flags must be excluded from raw
+unwrapped statistics.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 49-84 -->
+```Python
+fixtures_dir = find_fixtures_dir()
+sequence = UniverseSequence()
+sequence.initialize_from_dump_file(
+    initial_data_file=str(fixtures_dir / "big_dump_file_data.out"),
+    dump_file=str(fixtures_dir / "big_dump_file.lammpstrj"),
+)
+
+frame0 = sequence[0]
+box0 = frame0.get_box()
+bonds = frame0.get_bonds()
+
+interior_from: List[int] = []
+interior_to: List[int] = []
+pbc_from: List[int] = []
+pbc_to: List[int] = []
+
+for a_from, a_to in zip(bonds["bond_from"], bonds["bond_to"]):
+    atom_from = frame0.get_atom(a_from)
+    atom_to = frame0.get_atom(a_to)
+    d_unwrapped = atom_from.distance_to_unwrapped(atom_to, box0)
+    d_mic = atom_from.distance_to(atom_to, box0)
+    if abs(d_unwrapped - d_mic) < 1e-6:
+        interior_from.append(a_from)
+        interior_to.append(a_to)
+    else:
+        pbc_from.append(a_from)
+        pbc_to.append(a_to)
+
+print(
+    f"Loaded {len(sequence):,} frames ({frame0.get_nr_of_atoms()} crosslinkers, "
+    f"{len(bonds['bond_from'])} bonded pairs): "
+    f"{len(interior_from)} interior pairs, {len(pbc_from)} PBC-wrapping pairs on frame 0"
+)
+```
+
+```none
+Loaded 74,322 frames (32 crosslinkers, 48 bonded pairs): 40 interior pairs, 8 PBC-wrapping pairs on frame 0
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 85-89 -->
+
+## Compute Vector Autocorrelation, Vectors, and Pair Distances
+
+We use `reduce_memory=True` to stream through the trajectory without retaining
+every frame in RAM.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 89-136 -->
+```Python
+acf_raw = sequence.compute_distance_autocorrelation_from_to(
+    interior_from,
+    interior_to,
+    nr_of_origins=10,
+    reduce_memory=True,
+)
+taus = np.array(sorted(acf_raw.keys()), dtype=float)
+c_tau = np.array([acf_raw[int(t)] for t in taus], dtype=float)
+
+# Compute unwrapped vectors (frame-major order: n_frames * n_pairs entries)
+# to obtain the time-averaged equilibrium plateau <|⟨R⟩|^2>.
+interior_vecs = np.asarray(
+    sequence.compute_vector_from_to_atoms(
+        interior_from, interior_to, reduce_memory=True
+    ),
+    dtype=float,
+).reshape(len(sequence), len(interior_from), 3)
+mean_vec_per_pair = np.mean(interior_vecs, axis=0)
+plateau_sq = float(np.mean(np.sum(mean_vec_per_pair**2, axis=1)))
+
+# Normalized fluctuation autocorrelation phi(tau) = (C(tau) - plateau) / (C(0) - plateau)
+denom = max(c_tau[0] - plateau_sq, 1e-12)
+phi_tau = (c_tau - plateau_sq) / denom
+
+# Pair distances across the entire trajectory for both subsets
+interior_dists = np.asarray(
+    sequence.compute_distance_from_to_atoms(
+        interior_from, interior_to, reduce_memory=True
+    ),
+    dtype=float,
+)
+pbc_dists = np.asarray(
+    sequence.compute_distance_from_to_atoms(pbc_from, pbc_to, reduce_memory=True),
+    dtype=float,
+)
+
+print(
+    f"C(0) = {c_tau[0]:.2f}, plateau <|<R>|^2> = {plateau_sq:.2f}, "
+    f"tail mean C(tau >= 1e5) = {np.mean(c_tau[taus >= 1e5]):.2f}"
+)
+print(
+    f"Interior bond length: mean = {np.mean(interior_dists):.3f}, "
+    f"std = {np.std(interior_dists):.3f} | "
+    f"PBC-wrapping unwrapped mean = {np.mean(pbc_dists):.3f}"
+)
+```
+
+```none
+C(0) = 41.18, plateau <|<R>|^2> = 24.96, tail mean C(tau >= 1e5) = 24.83
+Interior bond length: mean = 5.889, std = 2.525 | PBC-wrapping unwrapped mean = 27.832
+```
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 137-144 -->
+
+## Visualize Autocorrelation Decay & Bond Length Distribution
+
+Panel (a) shows $C(\tau)$ decaying from $\langle |\mathbf{R}|^2 \rangle$
+toward the network plateau $\langle |\langle \mathbf{R} \rangle|^2 \rangle$,
+together with the normalized fluctuation decay $\phi(\tau)$ on the secondary axis.
+Panel (b) compares the true interior strand length distribution against the
+artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 144-239 -->
+```Python
+fig, (ax_acf, ax_hist) = plt.subplots(1, 2, figsize=(12.2, 4.6))
+
+# Panel (a): Vector autocorrelation vs lag time (skip tau=0 on log-x axis)
+pos_mask = taus > 0
+ax_acf.plot(
+    taus[pos_mask],
+    c_tau[pos_mask],
+    color="#4C72B0",
+    linewidth=1.5,
+    label=r"$C(\tau) = \langle \mathbf{R}(t_0)\cdot\mathbf{R}(t_0+\tau)\rangle$",
+)
+ax_acf.axhline(
+    c_tau[0],
+    color="0.45",
+    linestyle=":",
+    linewidth=1.2,
+    label=rf"$C(0) = {c_tau[0]:.2f}$",
+)
+ax_acf.axhline(
+    plateau_sq,
+    color="#DD8452",
+    linestyle="--",
+    linewidth=1.5,
+    label=rf"Plateau $\langle |\langle \mathbf{{R}} \rangle|^2 \rangle = {plateau_sq:.2f}$",
+)
+ax_acf.set_xscale("log")
+ax_acf.set_xlabel(r"Lag Time $\tau$ [timesteps]")
+ax_acf.set_ylabel(r"Vector Autocorrelation $C(\tau)$ [$\sigma^2$]", color="#4C72B0")
+ax_acf.tick_params(axis="y", labelcolor="#4C72B0")
+ax_acf.set_title("(a) Strand Vector Autocorrelation & Plateau")
+ax_acf.grid(True, which="both", linestyle=":", alpha=0.4)
+
+ax_phi = ax_acf.twinx()
+ax_phi.plot(
+    taus[pos_mask],
+    phi_tau[pos_mask],
+    color="#55A868",
+    linewidth=1.2,
+    alpha=0.75,
+    linestyle="-.",
+    label=r"Normalized $\phi(\tau)$",
+)
+ax_phi.axhline(0.0, color="#55A868", linestyle=":", linewidth=0.9, alpha=0.5)
+ax_phi.set_ylabel(r"Normalized Fluctuation $\phi(\tau)$", color="#55A868")
+ax_phi.tick_params(axis="y", labelcolor="#55A868")
+ax_phi.set_ylim(-0.3, 1.05)
+
+lines_1, labels_1 = ax_acf.get_legend_handles_labels()
+lines_2, labels_2 = ax_phi.get_legend_handles_labels()
+ax_acf.legend(
+    lines_1 + lines_2,
+    labels_1 + labels_2,
+    fontsize=8.2,
+    loc="upper right",
+)
+
+# Panel (b): Bond length distribution across the trajectory
+ax_hist.hist(
+    interior_dists,
+    bins=45,
+    density=True,
+    color="#4C72B0",
+    alpha=0.75,
+    edgecolor="white",
+    label=f"Interior pairs (n={len(interior_from)}, mean={np.mean(interior_dists):.2f})",
+)
+ax_hist.hist(
+    pbc_dists,
+    bins=35,
+    density=True,
+    color="#C44E52",
+    alpha=0.45,
+    edgecolor="white",
+    label=f"PBC-wrapping unwrapped (n={len(pbc_from)})",
+)
+ax_hist.axvline(
+    float(np.mean(interior_dists)),
+    color="#1f3b6f",
+    linestyle="--",
+    linewidth=1.4,
+)
+ax_hist.set_xlabel(r"Pair Distance $|\mathbf{R}|$ [$\sigma$]")
+ax_hist.set_ylabel("Probability Density")
+ax_hist.set_title("(b) Trajectory Pair Distance Distribution")
+ax_hist.legend(fontsize=8.5, loc="upper right")
+ax_hist.grid(True, linestyle=":", alpha=0.4)
+
+fig.suptitle(
+    f"Pair-Vector Analysis ({len(sequence):,} Frames, {len(interior_from)} Interior Strands)",
+    fontsize=12.5,
+    fontweight="bold",
+)
+fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
+plt.show()
+```
+
+```rst
+```
+
+**Total running time of the script:** (0 minutes 4.818 seconds)
+
+<a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
+
+
 # acknowledgements.html.md
 
 # Acknowledgements
@@ -29030,6 +29543,10 @@ Bases: [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
 Algorithm used to sample or equilibrate internal bead positions of chains.
 
+`METROPOLIS_MC` equilibrates a random walk with the configured number of Monte Carlo steps.
+`EXACT_GAUSSIAN` samples a Gaussian chain directly. It uses the mean squared bead
+distance only: the mean bead distance and the number of steps are ignored.
+
 ### Attributes Summary
 
 | [`EXACT_GAUSSIAN`](api/pylimer_tools_cpp.ChainEquilibrationMode.html.md#pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN)   |    |
@@ -31997,6 +32514,8 @@ already incorporates the characteristic ratio.
 
 This is the recommended way to use the MCUniverseGenerator, since using e.g.
 Kuhn segment parameters conflicts with the generator producing Gaussian bond statistics.
+How closely the bond lengths follow them depends on
+[`config_chain_equilibration_mode()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode).
 
 Please cite Gusev and Bernhard [[GB24](acknowledgements.html.md#id7)] and/or Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)] if you use this method in your work.
 
@@ -32249,7 +32768,7 @@ Return the number of bonds for each strand matching category.
 Set the algorithm used to sample or equilibrate internal bead positions of chains.
 
 * **Parameters:**
-  **mode** – ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+  **mode** – How to sample the beads, see [`ChainEquilibrationMode`](api/pylimer_tools_cpp.ChainEquilibrationMode.html.md#pylimer_tools_cpp.ChainEquilibrationMode).
 
 #### config_max_distance_provider(self: [pylimer_tools_cpp.MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator), provider: [pylimer_tools_cpp.MaxDistanceProvider](api/pylimer_tools_cpp.MaxDistanceProvider.html.md#pylimer_tools_cpp.MaxDistanceProvider)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -32266,6 +32785,9 @@ quadratic scaling of the linking.
 #### config_nr_of_mc_steps(self: [pylimer_tools_cpp.MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator), n_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Set the number of Monte-Carlo steps during bond length equilibration.
+With 0 steps, the strands have the right size, but their bond lengths are not
+distributed as in a Gaussian chain.
+Not used with [`EXACT_GAUSSIAN`](api/pylimer_tools_cpp.ChainEquilibrationMode.html.md#pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN).
 
 * **Parameters:**
   **n_steps** – Number of MC steps to perform (default: 0)
@@ -32531,8 +33053,12 @@ until a certain crosslink conversion is reached.
 Actually link the previously added strands to the previously added crosslinkers,
 until a certain soluble fraction is reached.
 
+The decision to stop is based on a force relaxation of the phantom network,
+i.e., without entanglements. The result is at or below the target, unless
+there are no more strand ends to link.
+
 * **Parameters:**
-  * **soluble_fraction** – Target soluble fraction (0: all material is soluble; 1: no material is soluble).
+  * **soluble_fraction** – Target soluble weight fraction (0: no material is soluble; 1: all material is soluble).
   * **c_infinity** – As needed for the end-to-end distribution, given by $\langle R^2\rangle_0 = C_{\infty} N b^2$ (default: 1.0).
 
 #### link_strands_to_strands_to_conversion(self: [pylimer_tools_cpp.MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator), target_strand_conversion: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), c_infinity: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0) → [None](https://docs.python.org/3/builtins/constants.html#None)
@@ -37360,14 +37886,14 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:18.914** total execution time for 6 files **from auto_examples/dpd_simulations**:
+**00:19.598** total execution time for 6 files **from auto_examples/dpd_simulations**:
 
 | Example                                                                                                                                                                                                                             | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
 | [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)               | 00:08.809 |          0 |
 | [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`)       | 00:04.257 |          0 |
 | [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:03.040 |          0 |
-| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:01.377 |          0 |
+| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:02.061 |          0 |
 | [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:00.807 |          0 |
 | [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.623 |          0 |
 
@@ -37789,13 +38315,14 @@ plt.show()
 
 # Computation times
 
-**00:03.105** total execution time for 9 files **from auto_examples/network_generator**:
+**00:07.026** total execution time for 10 files **from auto_examples/network_generator**:
 
 | Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                                    | 00:03.714 |          0 |
 | [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.495 |          0 |
+| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.565 |          0 |
 | [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:00.384 |          0 |
-| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.358 |          0 |
 | [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.344 |          0 |
 | [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.201 |          0 |
 | [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.085 |          0 |
@@ -37898,11 +38425,12 @@ plt.show()
 
 # Computation times
 
-**00:02.606** total execution time for 2 files **from auto_examples/trajectory_analysis**:
+**00:07.424** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
-| Example                                                                                                                                                                           | Time      |   Mem (MB) |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)         | 00:02.380 |          0 |
-| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`) | 00:00.227 |          0 |
+| Example                                                                                                                                                                                                              | Time      |   Mem (MB) |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Strand Vector Autocorrelation & Pair Distances](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:04.818 |          0 |
+| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:02.380 |          0 |
+| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.227 |          0 |
 
 

@@ -55,6 +55,25 @@ Only enable the large-box assumption if you are confident that your simulation b
    example comparing topological leaf pruning with PBC-aware MEHP force balance.
 
 
+Network Generation with MCUniverseGenerator
+-------------------------------------------
+
+**Beads between cross-linkers**: the strands are ideal (phantom) chains, so beads can overlap.
+:meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode` selects how the
+beads are sampled. By default (``METROPOLIS_MC`` with 0 steps), the size of the strands is right,
+but the bond lengths are not distributed as in a Gaussian chain. ``EXACT_GAUSSIAN`` samples
+Gaussian chains directly, but uses :math:`\langle b^2 \rangle` only, so it does not suit bonds of
+(nearly) fixed length. See :doc:`/auto_examples/network_generator/plot_chain_equilibration_modes` for a comparison.
+
+**Linking to a soluble fraction**:
+:meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction` narrows down the
+number of links with a fast estimate from the connectivity and the periodic offsets. The decision
+to stop is always based on a force relaxation of the phantom network, i.e., without
+entanglements. The soluble fraction changes in steps, by whole strands or clusters, so the
+result is at or below the target rather than exactly on it, in particular in small systems. It stays
+above the target only if there are no more strand ends to link.
+
+
 RouseBrownianSimulator (Free-Space Dynamics)
 --------------------------------------------
 

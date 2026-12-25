@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**01:21.535** total execution time for 58 files **from all galleries**:
+**01:30.958** total execution time for 60 files **from all galleries**:
 
 .. container::
 
@@ -41,8 +41,14 @@ Computation times
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_groot_warren_validation.py` (``../examples/dpd_simulations/plot_dpd_groot_warren_validation.py``)
      - 00:08.809
      - 0.0
+   * - :ref:`sphx_glr_auto_examples_trajectory_analysis_plot_bond_vector_autocorrelation.py` (``../examples/trajectory_analysis/plot_bond_vector_autocorrelation.py``)
+     - 00:04.818
+     - 0.0
    * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_nikunen_bond_rest_length.py` (``../examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.py``)
      - 00:04.257
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_network_generator_plot_chain_equilibration_modes.py` (``../examples/network_generator/plot_chain_equilibration_modes.py``)
+     - 00:03.714
      - 0.0
    * - :ref:`sphx_glr_auto_examples_normal_mode_analysis_plot_kpm_limitations_and_hybrid.py` (``../examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.py``)
      - 00:03.513
@@ -62,14 +68,14 @@ Computation times
    * - :ref:`sphx_glr_auto_examples_rouse_simulations_plot_rouse_topologies_and_resistance.py` (``../examples/rouse_simulations/plot_rouse_topologies_and_resistance.py``)
      - 00:02.075
      - 0.0
+   * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py` (``../examples/dpd_simulations/plot_dpd_slipspring_rheology.py``)
+     - 00:02.061
+     - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_representative_volume_pdms.py` (``../examples/force_balance/plot_representative_volume_pdms.py``)
      - 00:01.890
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py` (``../examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.py``)
      - 00:01.495
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py` (``../examples/dpd_simulations/plot_dpd_slipspring_rheology.py``)
-     - 00:01.377
      - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_finite_extensibility_deformation.py` (``../examples/force_balance/plot_finite_extensibility_deformation.py``)
      - 00:01.348
@@ -104,14 +110,14 @@ Computation times
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_sampling_cutoff_effect.py` (``../examples/force_balance/plot_sampling_cutoff_effect.py``)
      - 00:00.596
      - 0.0
+   * - :ref:`sphx_glr_auto_examples_network_generator_plot_monte_carlo_configuration.py` (``../examples/network_generator/plot_monte_carlo_configuration.py``)
+     - 00:00.565
+     - 0.0
    * - :ref:`sphx_glr_auto_examples_force_balance_plot_inactive_removal_and_sampling.py` (``../examples/force_balance/plot_inactive_removal_and_sampling.py``)
      - 00:00.555
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_vulcanized_network.py` (``../examples/network_generator/plot_vulcanized_network.py``)
      - 00:00.384
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_network_generator_plot_monte_carlo_configuration.py` (``../examples/network_generator/plot_monte_carlo_configuration.py``)
-     - 00:00.358
      - 0.0
    * - :ref:`sphx_glr_auto_examples_network_generator_plot_custom_crosslinking_callback.py` (``../examples/network_generator/plot_custom_crosslinking_callback.py``)
      - 00:00.344

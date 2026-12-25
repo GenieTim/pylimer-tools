@@ -35,6 +35,7 @@ Examples in This Section
 - **Generate Vulcanized Networks** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
 - **Custom Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (``plot_monte_carlo_configuration.py``): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
+- **Sampling Beads** (``plot_chain_equilibration_modes.py``): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
 - **Algorithmic & PBC Failure Modes** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.
 
 
@@ -153,6 +154,23 @@ Examples in This Section
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="MCUniverseGenerator places the cross-linkers and links the strands first. The beads in between are only sampled when they are needed, e.g., in get_universe. config_chain_equilibration_mode selects how:">
+
+.. only:: html
+
+  .. image:: /auto_examples/network_generator/images/thumb/sphx_glr_plot_chain_equilibration_modes_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/network_generator/plot_chain_equilibration_modes`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Sampling Beads: Metropolis vs. Exact Gaussian Chains</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="Fine-tune the Monte Carlo network generation process in MCUniverseGenerator:">
 
 .. only:: html
@@ -218,6 +236,7 @@ Examples in This Section
    /auto_examples/network_generator/plot_multi_component_system
    /auto_examples/network_generator/plot_vulcanized_network
    /auto_examples/network_generator/plot_custom_crosslinking_callback
+   /auto_examples/network_generator/plot_chain_equilibration_modes
    /auto_examples/network_generator/plot_monte_carlo_configuration
    /auto_examples/network_generator/plot_tetra_peg_network
    /auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts
