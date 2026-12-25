@@ -829,6 +829,10 @@ class ChainEquilibrationMode(enum.Enum):
     """
     
          Algorithm used to sample or equilibrate internal bead positions of chains.
+    
+         ``METROPOLIS_MC`` equilibrates a random walk with the configured number of Monte Carlo steps.
+         ``EXACT_GAUSSIAN`` samples a Gaussian chain directly. It uses the mean squared bead
+         distance only: the mean bead distance and the number of steps are ignored.
          
     """
     EXACT_GAUSSIAN: typing.ClassVar[ChainEquilibrationMode]  # value = <ChainEquilibrationMode.EXACT_GAUSSIAN: 1>
@@ -2510,6 +2514,8 @@ class MCUniverseGenerator:
     
               This is the recommended way to use the MCUniverseGenerator, since using e.g.
               Kuhn segment parameters conflicts with the generator producing Gaussian bond statistics.
+              How closely the bond lengths follow them depends on
+              :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode`.
     
            Please cite :cite:t:`gusev_molecular_2024` and/or :cite:t:`bernhard_phantom_2025` if you use this method in your work.
       
@@ -2698,7 +2704,7 @@ class MCUniverseGenerator:
         """
                Set the algorithm used to sample or equilibrate internal bead positions of chains.
         
-               :param mode: ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+               :param mode: How to sample the beads, see :class:`~pylimer_tools_cpp.ChainEquilibrationMode`.
         """
     def config_max_distance_provider(self, provider: MaxDistanceProvider) -> None:
         """
@@ -2714,6 +2720,9 @@ class MCUniverseGenerator:
     def config_nr_of_mc_steps(self, n_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> None:
         """
                Set the number of Monte-Carlo steps during bond length equilibration.
+               With 0 steps, the strands have the right size, but their bond lengths are not
+               distributed as in a Gaussian chain.
+               Not used with :attr:`~pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN`.
         
                :param n_steps: Number of MC steps to perform (default: 0)
         """
@@ -2942,7 +2951,11 @@ class MCUniverseGenerator:
                     Actually link the previously added strands to the previously added crosslinkers,
                     until a certain soluble fraction is reached.
         
-                    :param soluble_fraction: Target soluble fraction (0: all material is soluble; 1: no material is soluble).
+                    The decision to stop is based on a force relaxation of the phantom network,
+                    i.e., without entanglements. The result is at or below the target, unless
+                    there are no more strand ends to link.
+        
+                    :param soluble_fraction: Target soluble weight fraction (0: no material is soluble; 1: all material is soluble).
                     :param c_infinity: As needed for the end-to-end distribution, given by :math:`\\langle R^2\\rangle_0 = C_{\\infty} N b^2` (default: 1.0).
         """
     def link_strands_to_strands_to_conversion(self, target_strand_conversion: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:

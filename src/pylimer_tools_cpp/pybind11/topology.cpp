@@ -132,6 +132,10 @@ init_pylimer_bound_topo(py::module_& m)
   py::native_enum<pylimer_tools::sim::ChainEquilibrationMode>(
     m, "ChainEquilibrationMode", "enum.Enum", R"pbdoc(
      Algorithm used to sample or equilibrate internal bead positions of chains.
+
+     ``METROPOLIS_MC`` equilibrates a random walk with the configured number of Monte Carlo steps.
+     ``EXACT_GAUSSIAN`` samples a Gaussian chain directly. It uses the mean squared bead
+     distance only: the mean bead distance and the number of steps are ignored.
      )pbdoc")
     .value("METROPOLIS_MC",
            pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,

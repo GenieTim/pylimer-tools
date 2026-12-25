@@ -18,6 +18,7 @@ Fine-tune the Monte Carlo network generation process in
   retains :math:`\\approx 99.9994\\%` of equilibrium conformations).
 - **Bead equilibration**: :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps`
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
+  See :doc:`plot_chain_equilibration_modes` for how to sample Gaussian chains without them.
 """
 
 from collections import Counter

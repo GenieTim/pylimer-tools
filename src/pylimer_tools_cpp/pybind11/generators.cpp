@@ -176,6 +176,8 @@ init_pylimer_bound_generators(py::module_& m)
 
           This is the recommended way to use the MCUniverseGenerator, since using e.g.
           Kuhn segment parameters conflicts with the generator producing Gaussian bond statistics.
+          How closely the bond lengths follow them depends on
+          :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_chain_equilibration_mode`.
 
        Please cite :cite:t:`gusev_molecular_2024` and/or :cite:t:`bernhard_phantom_2025` if you use this method in your work.
   )pbdoc")
@@ -260,6 +262,9 @@ init_pylimer_bound_generators(py::module_& m)
          &MCUniverseGenerator::configNrOfMCSteps,
          R"pbdoc(
        Set the number of Monte-Carlo steps during bond length equilibration.
+       With 0 steps, the strands have the right size, but their bond lengths are not
+       distributed as in a Gaussian chain.
+       Not used with :attr:`~pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN`.
 
        :param n_steps: Number of MC steps to perform (default: 0)
       )pbdoc",
@@ -269,7 +274,7 @@ init_pylimer_bound_generators(py::module_& m)
          R"pbdoc(
        Set the algorithm used to sample or equilibrate internal bead positions of chains.
 
-       :param mode: ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+       :param mode: How to sample the beads, see :class:`~pylimer_tools_cpp.ChainEquilibrationMode`.
       )pbdoc",
          py::arg("mode"))
     .def("get_chain_equilibration_mode",
@@ -605,7 +610,11 @@ init_pylimer_bound_generators(py::module_& m)
             Actually link the previously added strands to the previously added crosslinkers,
             until a certain soluble fraction is reached.
 
-            :param soluble_fraction: Target soluble fraction (0: all material is soluble; 1: no material is soluble).
+            The decision to stop is based on a force relaxation of the phantom network,
+            i.e., without entanglements. The result is at or below the target, unless
+            there are no more strand ends to link.
+
+            :param soluble_fraction: Target soluble weight fraction (0: no material is soluble; 1: all material is soluble).
             :param c_infinity: As needed for the end-to-end distribution, given by :math:`\langle R^2\rangle_0 = C_{\infty} N b^2` (default: 1.0).
             )pbdoc",
          py::arg("soluble_fraction"),

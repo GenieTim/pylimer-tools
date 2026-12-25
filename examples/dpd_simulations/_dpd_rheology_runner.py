@@ -2,7 +2,8 @@
 Simulation runner for multi-scale DPD slip-spring rheology vs. NMA and MEHP.
 
 Provides parallelized, cache-friendly study functions comparing:
-1. Equilibrium Green-Kubo shear stress autocorrelation G_GK(t) via multi-tau Correlator
+1. Equilibrium Green-Kubo shear stress autocorrelation G_GK(t) via the multi-tau
+   BatchedCorrelator
 2. Uniaxial step/ramp box deformation stress relaxation G_deform(t)
 3. Static-graph NormalModeAnalyzer (NMA) and MEHPSimulator equilibrium moduli
 
@@ -242,7 +243,7 @@ def _compute_green_kubo_modulus(
     with_mc: bool,
     norm_correlator: bool,
 ) -> Tuple[np.ndarray, np.ndarray, float, float]:
-    """Run NVT production trajectory and compute Green-Kubo G(t) via Correlator.
+    """Run NVT production trajectory and compute Green-Kubo G(t) via BatchedCorrelator.
 
     Uses the 5-component traceless symmetric stress tensor estimator (3 shear
     components plus 3 normal stress differences weighted by 1/6, divided by 5).
@@ -272,17 +273,16 @@ def _compute_green_kubo_modulus(
     mean_temp = float(np.mean(data[:, 1]))
     mean_press = float(np.mean(data[:, 2]))
 
-    corrs: List[pt.Correlator] = []
-    for col_idx in range(3, 9):
-        corr = pt.Correlator(24, 16, 2)
-        corr.add_batch(data[:, col_idx])
-        corrs.append(corr)
-
-    results = [c.evaluate(subtract_squared_mean=norm_correlator) for c in corrs]
-    n_pts = min(len(times) for times, _ in results)
-    t_lags = results[0][0][:n_pts] * (_GK_OUTPUT_EVERY * _DT)
-    shear_sum = np.sum([values[:n_pts] for _, values in results[:3]], axis=0)
-    normal_sum = np.sum([values[:n_pts] for _, values in results[3:]], axis=0)
+    # One signal per stress component: xy, xz, yz, Nxy, Nxz, Nyz
+    stress = np.ascontiguousarray(data[:, 3:9])
+    correlator = pt.BatchedCorrelator(
+        num_signals=stress.shape[1], num_correlators=24, p=16, m=2
+    )
+    correlator.add_batch(stress)
+    lags, acf = correlator.evaluate(subtract_squared_mean=norm_correlator)
+    t_lags = lags * (_GK_OUTPUT_EVERY * _DT)
+    shear_sum = np.sum(acf[:, :3], axis=1)
+    normal_sum = np.sum(acf[:, 3:], axis=1)
     g_gk = (vol / (5.0 * _KBT)) * (shear_sum + normal_sum / 6.0)
     return t_lags, g_gk, mean_temp, mean_press
 
