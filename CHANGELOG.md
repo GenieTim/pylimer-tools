@@ -12,6 +12,8 @@
 - `MCUniverseGenerator`: the same seed can give a different network than before, e.g. with strand-to-strand linking or star cross-linkers. `white_noise` is replaced by the `PositionDistribution` enum, and `get_current_nr_of_atoms`/`get_current_nr_of_bonds` are removed. Linking strands to strands respects the maximum distance strictly, and warns if the target conversion is out of reach.
 - `NormalModeAnalyzer`: the constructor takes `(spring_from, spring_to, weights, num_nodes)`; `num_soluble_clusters` is renamed to `num_connected_components`; `ComputeBackend.CUDA` is removed. Backends, solvers and mode counts that cannot be honoured raise an error instead of silently falling back.
 - A `Correlator` serialized by an earlier version cannot be loaded anymore (its matrices are stored row-major now).
+- An `MCUniverseGenerator` serialized by an earlier version cannot be loaded anymore (it stores the chain equilibration mode now).
+- `count_atoms_in_skin_distance` raises a `ValueError` for bin edges that are not finite.
 - `DPDSimulator` (results change for the same seed):
   - With `with_MC=True`, the MC sequences run when the *global* step is a multiple of `config_num_steps_dpd`, instead of at the start of every `run_simulation` call. Chunked runs now keep the configured DPD:MC ratio.
   - The slip-spring MC moves use the thermostat temperature $\sigma^2 / (2\gamma)$ instead of the instantaneous kinetic temperature.
@@ -28,6 +30,9 @@
   - `config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)` to discard shift moves that put both slip-spring ends on one bead (Schneider et al., 2021); the default keeps re-creating the slip-spring at random (Langeloth et al., 2013).
   - `config_bond_formation(..., allow_intramolecular=False)` forms bonds only between different original molecules (Schneider et al., 2021).
 - `Universe.displace_atoms()` displaces all atoms at once; `Universe.compute_end_to_end_vectors_by_key()` returns the strand end-to-end vectors by molecule key (used by `compute_end_to_end_vectors` and `pylimer-displace-randomly`).
+- `BatchedCorrelator` correlates many synchronized signals at once, with the same results as one `Correlator` per signal (#14).
+- `Universe.compute_dangling_chain_weight_fraction()` and `Universe.compute_lower_bound_soluble_weight_fraction()`, used by the corresponding functions in `structure_analysis` (#14).
+- `MCUniverseGenerator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)` samples Gaussian chains exactly instead of equilibrating them with Metropolis steps. The functions `sample_strand_beads_on_demand`, `randomly_sample_entanglements` and `randomly_sample_entanglements_on_demand` offer it as `equilibration_mode` (#13).
 
 ### Bug Fixes
 - `compute_bond_vectors` ignored the periodic boundary conditions.
@@ -44,6 +49,9 @@
 - Loop search (`find_loops`, `count_loop_lengths`) runs on the network with contracted chains and computes biconnected components only once. The order of the returned loops can differ from before (#12).
 - Time-averaged MSD and end-to-end autocorrelation of `RouseBrownianSimulator` use FFTs, i.e., scale as $O(M \log M)$ instead of $O(M^2)$ with the number of frames $M$ (#12).
 - Faster `Correlator` (vectorizable, row-major), and resistance-distance factorization via Accelerate's sparse LDL^T on macOS (`SparseLDLTSolver`; Eigen's BLAS is routed to Accelerate there as well).
+- Blue-noise placement of cross-linkers searches the nearest sample on a periodic grid instead of comparing with all previous samples (#13).
+- `link_strands_to_soluble_fraction` narrows down the number of links with a topological estimate, so that only few force relaxations are needed. The last one still decides, but the same seed can give a different network than before (#13).
+- `count_atoms_in_skin_distance` visits every pair once and looks up its bin directly; the counts are unchanged. Autocorrelations of `AveFileReader` use an FFT if many lags are requested (#14).
 
 ## v0.9.0
 

@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 from pylimer_tools_cpp import (
     Axis,
+    BatchedCorrelator,
     Correlator,
     ResistanceDistanceAnalysis,
     RouseBrownianSimulator,
@@ -252,6 +253,97 @@ class TestCorrelator(unittest.TestCase):
         with self.assertRaises(ValueError):
             corr.add_batch(np.array([1.0, float("nan"), 2.0]))
         self.assertEqual(corr.num_samples, 0)
+
+
+class TestBatchedCorrelator(unittest.TestCase):
+    def test_batched_correlator_matches_scalar_and_pickle(self) -> None:
+        num_signals = 5
+        num_correlators = 4
+        p = 8
+        m = 2
+        n_steps = 128
+
+        bc = BatchedCorrelator(
+            num_signals=num_signals,
+            num_correlators=num_correlators,
+            p=p,
+            m=m,
+        )
+        self.assertEqual(bc.num_signals, num_signals)
+        self.assertEqual(bc.num_correlators, num_correlators)
+        self.assertEqual(bc.p, p)
+        self.assertEqual(bc.m, m)
+        self.assertEqual(bc.num_samples, 0)
+
+        times_empty, corr_empty = bc.evaluate(subtract_squared_mean=True)
+        self.assertEqual(times_empty.shape, (0,))
+        self.assertEqual(corr_empty.shape, (0, num_signals))
+
+        rng = np.random.default_rng(42)
+        data = np.ascontiguousarray(
+            rng.normal(loc=1.5, scale=0.8, size=(n_steps, num_signals)),
+            dtype=np.float64,
+        )
+        bc.add_batch(data[:64])
+        for row in data[64:]:
+            bc.add(row)
+
+        self.assertEqual(bc.num_samples, n_steps)
+
+        scalars = [
+            Correlator(num_correlators=num_correlators, p=p, m=m)
+            for _ in range(num_signals)
+        ]
+        for s, c in enumerate(scalars):
+            c.add_batch(data[:, s])
+
+        for subtract_mean in (False, True):
+            t_b, c_b = bc.evaluate(subtract_squared_mean=subtract_mean)
+            t_m, c_m = bc.evaluate_mean(subtract_squared_mean=subtract_mean)
+            np.testing.assert_allclose(t_b, t_m)
+            expected = np.column_stack(
+                [c.evaluate(subtract_squared_mean=subtract_mean)[1] for c in scalars]
+            )
+            np.testing.assert_allclose(c_b, expected, rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(
+                c_m, expected.mean(axis=1), rtol=1e-12, atol=1e-12
+            )
+
+        np.testing.assert_allclose(
+            bc.means, np.array([c.mean for c in scalars]), rtol=1e-12
+        )
+
+        # Pickle round-trip preserves state and supports further adds
+        restored = pickle.loads(pickle.dumps(bc))
+        self.assertEqual(restored.num_signals, bc.num_signals)
+        self.assertEqual(restored.num_samples, bc.num_samples)
+        np.testing.assert_allclose(restored.times, bc.times)
+        np.testing.assert_allclose(restored.correlation, bc.correlation)
+
+        extra = np.ascontiguousarray(
+            rng.normal(size=(16, num_signals)), dtype=np.float64
+        )
+        bc.add_batch(extra)
+        restored.add_batch(extra)
+        np.testing.assert_allclose(restored.correlation, bc.correlation, rtol=1e-12)
+
+        # Reset and set_size
+        bc.reset()
+        self.assertEqual(bc.num_samples, 0)
+        bc.set_size(num_signals=2, num_correlators=3, p=4, m=2)
+        self.assertEqual(bc.num_signals, 2)
+        self.assertEqual(bc.num_correlators, 3)
+
+        with self.assertRaises(ValueError):
+            BatchedCorrelator(0, 4, 8, 2)
+        with self.assertRaises(ValueError):
+            bc.add(np.zeros(3))
+        with self.assertRaises(ValueError):
+            bc.add_batch(np.zeros((2, 3)))
+        with self.assertRaises(ValueError):
+            bc.add(np.array([1.0, float("nan")]))
+        with self.assertRaises(ValueError):
+            bc.add_batch(np.array([[1.0, 2.0], [float("inf"), 0.0]]))
 
 
 if __name__ == "__main__":

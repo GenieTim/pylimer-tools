@@ -11,8 +11,6 @@ from typing import TYPE_CHECKING, Tuple, Union
 
 import numpy as np
 
-from pylimer_tools_cpp import MoleculeType
-
 if TYPE_CHECKING:
     from pylimer_tools_cpp import Molecule, Universe
 
@@ -614,33 +612,7 @@ def measure_weight_fraction_of_dangling_chains(
     :return: A tuple containing (weightDangling/weightTotal, numDangling/numTotal)
     :rtype: Tuple[float, float]
     """
-    if network.get_nr_of_atoms() < 1:
-        return 0.0, 0.0
-
-    weights = network.get_masses()
-    has_all_masses = all(t in weights for t in network.count_atom_types())
-
-    def get_weight_of_graph(graph: Union[Universe, Molecule]) -> float:
-        if has_all_masses:
-            return graph.compute_total_mass()
-        return sum(weights.get(t, 1.0) for t in graph.get_atom_types())
-
-    all_chains = network.get_chains_with_crosslinker(crosslinker_type)
-    num_total = network.get_nr_of_atoms()
-    weight_total = get_weight_of_graph(network)
-
-    num_dangling = 0
-    weight_dangling = 0
-    for chain in all_chains:
-        if chain.get_strand_type() == MoleculeType.DANGLING_CHAIN:
-            num_dangling += chain.get_nr_of_atoms()
-            weight_dangling += get_weight_of_graph(chain)
-
-    if weight_total == 0:
-        # warnings.warn("Total weight of network is = 0.")
-        return 0.0, num_dangling / num_total
-
-    return weight_dangling / weight_total, num_dangling / num_total
+    return network.compute_dangling_chain_weight_fraction(crosslinker_type)
 
 
 def measure_weight_fraction_of_soluble_material(
@@ -681,34 +653,13 @@ def measure_lower_bound_weight_fraction_of_soluble_material(
     are counted as soluble
 
     :param network: The polymer network to do the computation for
-    :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network
+    :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network (kept for backward compatibility)
     :param rel_tol: The fraction of the maximum weight that counts as soluble. Ignored if abs_tol is specified
     :param abs_tol: The weight from which on a component is not soluble anymore
     :return: The weight fraction of soluble material as counted. 0 for an empty network
     :rtype: float
     """
-    if network.get_nr_of_atoms() == 0:
-        return 0.0
-
-    def is_soluble_cluster(cluster):
-        chains = cluster.get_chains_with_crosslinker(crosslinker_type)
-        if any(c.get_strand_type() == MoleculeType.PRIMARY_LOOP for c in chains):
-            return False
-        loops = cluster.find_loops(crosslinker_type)
-        return len(loops) == 0
-
-    fractions = network.get_clusters()
-    weights = [f.compute_total_mass() for f in fractions]
-    total_weight = sum(weights)
-    soluble_weight = 0
-    max_weight = max(weights) if weights else 0
-    for i in range(len(fractions)):
-        w = weights[i]
-        if abs_tol is not None:
-            if w < abs_tol and is_soluble_cluster(fractions[i]):
-                soluble_weight += w
-        else:
-            if w < rel_tol * max_weight and is_soluble_cluster(fractions[i]):
-                soluble_weight += w
-
-    return soluble_weight / total_weight
+    _ = crosslinker_type
+    return network.compute_lower_bound_soluble_weight_fraction(
+        rel_tol=rel_tol, abs_tol=abs_tol
+    )

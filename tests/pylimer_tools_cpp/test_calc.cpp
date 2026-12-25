@@ -10,6 +10,9 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <random>
+#include <stdexcept>
+#include <vector>
 
 TEST_CASE("Radius intersection is found", "[TopologyCalc]")
 {
@@ -532,6 +535,200 @@ TEST_CASE("Correlator multi-tau evaluation and helper API",
     CHECK(restored.getNumSamples() == corr.getNumSamples());
     CHECK(restored.getTimes().isApprox(corr.getTimes()));
     CHECK(restored.getCorrelation().isApprox(corr.getCorrelation()));
+  }
+#endif
+}
+
+TEST_CASE("BatchedCorrelator matches independent Correlators exactly",
+          "[calc][BatchedCorrelator]")
+{
+  SECTION("Validation rejects invalid dimensions and non-finite inputs")
+  {
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(0, 4, 8, 2),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(3, 0, 8, 2),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(3, 4, 0, 2),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(3, 4, 8, 0),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(3, 4, 6, 4),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pylimer_tools::calc::BatchedCorrelator(3, 4, 2, 4),
+                    std::invalid_argument);
+
+    pylimer_tools::calc::BatchedCorrelator bc(3, 4, 8, 2);
+    CHECK_THROWS_AS(bc.add(Eigen::VectorXd::Zero(2)), std::invalid_argument);
+    CHECK_THROWS_AS(
+      bc.addBatch(pylimer_tools::calc::MatrixXdRowMajor::Zero(4, 2)),
+      std::invalid_argument);
+
+    Eigen::VectorXd badVec(3);
+    badVec << 1.0, std::numeric_limits<double>::quiet_NaN(), 2.0;
+    CHECK_THROWS_AS(bc.add(badVec), std::invalid_argument);
+
+    pylimer_tools::calc::MatrixXdRowMajor badMat =
+      pylimer_tools::calc::MatrixXdRowMajor::Ones(2, 3);
+    badMat(1, 2) = std::numeric_limits<double>::infinity();
+    CHECK_THROWS_AS(bc.addBatch(badMat), std::invalid_argument);
+    CHECK(bc.getNumSamples() == 0);
+  }
+
+  SECTION("Empty BatchedCorrelator evaluate and evaluateMean")
+  {
+    pylimer_tools::calc::BatchedCorrelator bc(5, 4, 8, 2);
+    CHECK(bc.getNumSignals() == 5);
+    CHECK(bc.getNumCorrelators() == 4);
+    CHECK(bc.getNumSamples() == 0);
+    CHECK(bc.getMeans().size() == 5);
+    CHECK(bc.getMeans().isZero());
+
+    const pylimer_tools::calc::BatchedCorrelator::Result r = bc.evaluate(true);
+    CHECK(r.times.size() == 0);
+    CHECK(r.correlation.rows() == 0);
+    CHECK(r.correlation.cols() == 5);
+
+    const pylimer_tools::calc::Correlator::Result rm = bc.evaluateMean(true);
+    CHECK(rm.times.size() == 0);
+    CHECK(rm.correlation.size() == 0);
+  }
+
+  SECTION("Single-step add and addBatch match S independent Correlators")
+  {
+    constexpr size_t numSignals = 7;
+    constexpr unsigned int numCorr = 4;
+    constexpr unsigned int p = 8;
+    constexpr unsigned int m = 2;
+    constexpr Eigen::Index nSteps = 250;
+
+    std::mt19937 rng(12345);
+    std::normal_distribution<double> dist(2.5, 1.3);
+    pylimer_tools::calc::MatrixXdRowMajor data(nSteps, numSignals);
+    for (Eigen::Index t = 0; t < nSteps; ++t) {
+      for (size_t s = 0; s < numSignals; ++s) {
+        data(t, static_cast<Eigen::Index>(s)) =
+          dist(rng) + 0.5 * static_cast<double>(s);
+      }
+    }
+
+    std::vector<pylimer_tools::calc::Correlator> scalars;
+    scalars.reserve(numSignals);
+    for (size_t s = 0; s < numSignals; ++s) {
+      scalars.emplace_back(numCorr, p, m);
+      for (Eigen::Index t = 0; t < nSteps; ++t) {
+        scalars[s].add(data(t, static_cast<Eigen::Index>(s)));
+      }
+    }
+
+    pylimer_tools::calc::BatchedCorrelator batchedStep(
+      numSignals, numCorr, p, m);
+    for (Eigen::Index t = 0; t < nSteps; ++t) {
+      batchedStep.add(data.row(t).transpose());
+    }
+
+    pylimer_tools::calc::BatchedCorrelator batchedAll(
+      numSignals, numCorr, p, m);
+    batchedAll.addBatch(data);
+
+    CHECK(batchedStep.getNumSamples() ==
+          static_cast<unsigned long int>(nSteps));
+    CHECK(batchedAll.getNumSamples() == static_cast<unsigned long int>(nSteps));
+
+    for (const bool subtractMean : { false, true }) {
+      const pylimer_tools::calc::BatchedCorrelator::Result rStep =
+        batchedStep.evaluate(subtractMean);
+      const pylimer_tools::calc::BatchedCorrelator::Result rAll =
+        batchedAll.evaluate(subtractMean);
+      const pylimer_tools::calc::Correlator::Result rMean =
+        batchedAll.evaluateMean(subtractMean);
+
+      REQUIRE(rStep.times.size() == rAll.times.size());
+      REQUIRE(rMean.times.size() == rAll.times.size());
+      CHECK(rStep.times.isApprox(rAll.times, 1e-15));
+      CHECK(rStep.correlation.isApprox(rAll.correlation, 1e-13));
+
+      Eigen::VectorXd expectedMean = Eigen::VectorXd::Zero(rAll.times.size());
+      for (size_t s = 0; s < numSignals; ++s) {
+        const pylimer_tools::calc::Correlator::Result rs =
+          scalars[s].evaluate(subtractMean);
+        REQUIRE(rs.times.size() == rAll.times.size());
+        CHECK(rs.times.isApprox(rAll.times, 1e-15));
+        CHECK_THAT(batchedAll.getMeans()(static_cast<Eigen::Index>(s)),
+                   Catch::Matchers::WithinAbs(scalars[s].getMean(), 1e-12));
+        for (Eigen::Index i = 0; i < rs.times.size(); ++i) {
+          CHECK_THAT(rAll.correlation(i, static_cast<Eigen::Index>(s)),
+                     Catch::Matchers::WithinRel(rs.correlation(i), 1e-12));
+          expectedMean(i) +=
+            rs.correlation(i) / static_cast<double>(numSignals);
+        }
+      }
+      CHECK(rMean.correlation.isApprox(expectedMean, 1e-12));
+    }
+
+    batchedAll.reset();
+    CHECK(batchedAll.getNumSamples() == 0);
+    CHECK(batchedAll.getTimes().size() == 0);
+
+    batchedAll.setsize(3, 2, 4, 2);
+    CHECK(batchedAll.getNumSignals() == 3);
+    CHECK(batchedAll.getNumCorrelators() == 2);
+    CHECK(batchedAll.p == 4);
+    CHECK(batchedAll.m == 2);
+  }
+
+  SECTION("Large negative values match without NaN sentinels")
+  {
+    pylimer_tools::calc::BatchedCorrelator bc(4, 2, 4, 2);
+    const double val = -5.0e10;
+    const Eigen::VectorXd sample = Eigen::VectorXd::Constant(4, val);
+    for (int i = 0; i < 6; ++i) {
+      bc.add(sample);
+    }
+    const pylimer_tools::calc::BatchedCorrelator::Result raw =
+      bc.evaluate(false);
+    REQUIRE(raw.times.size() > 0);
+    for (Eigen::Index r = 0; r < raw.correlation.rows(); ++r) {
+      for (Eigen::Index c = 0; c < raw.correlation.cols(); ++c) {
+        CHECK_THAT(raw.correlation(r, c),
+                   Catch::Matchers::WithinRel(val * val, 1e-12));
+      }
+    }
+    const pylimer_tools::calc::BatchedCorrelator::Result centered =
+      bc.evaluate(true);
+    CHECK(centered.correlation.norm() < 1e-12 * val * val);
+  }
+
+#ifdef CEREALIZABLE
+  SECTION("Cereal serialization round-trip preserves BatchedCorrelator and "
+          "allows further adds")
+  {
+    pylimer_tools::calc::BatchedCorrelator bc(4, 3, 8, 2);
+    pylimer_tools::calc::MatrixXdRowMajor first(12, 4);
+    pylimer_tools::calc::MatrixXdRowMajor second(12, 4);
+    for (Eigen::Index t = 0; t < 12; ++t) {
+      for (Eigen::Index s = 0; s < 4; ++s) {
+        first(t, s) =
+          std::sin(0.2 * static_cast<double>(t) + 0.5 * static_cast<double>(s));
+        second(t, s) =
+          std::cos(0.3 * static_cast<double>(t) - 0.4 * static_cast<double>(s));
+      }
+    }
+    bc.addBatch(first);
+
+    const std::string bytes = pylimer_tools::utils::serializeToString(bc);
+    pylimer_tools::calc::BatchedCorrelator restored =
+      pylimer_tools::calc::BatchedCorrelator::fromString(bytes);
+    CHECK(restored.getNumSignals() == bc.getNumSignals());
+    CHECK(restored.getNumSamples() == bc.getNumSamples());
+    CHECK(restored.getTimes().isApprox(bc.getTimes()));
+    CHECK(restored.getCorrelation().isApprox(bc.getCorrelation()));
+
+    // Verify lazy scratch reallocation after deserialization
+    bc.addBatch(second);
+    restored.addBatch(second);
+    CHECK(restored.getNumSamples() == bc.getNumSamples());
+    CHECK(restored.getTimes().isApprox(bc.getTimes(), 1e-15));
+    CHECK(restored.getCorrelation().isApprox(bc.getCorrelation(), 1e-13));
   }
 #endif
 }

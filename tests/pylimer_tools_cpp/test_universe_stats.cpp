@@ -12,8 +12,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <numbers>
+#include <random>
 #include <set>
 #include <stdexcept>
 #include <tuple>
@@ -940,4 +942,257 @@ TEST_CASE("Missing masses are reported as invalid arguments",
 
   u.setMasses({ { 1, 1.0 }, { 2, 3.0 } });
   CHECK(pc::computeClusterMasses(u) == std::vector<double>{ 1.0, 3.0 });
+}
+
+TEST_CASE("computeDanglingChainWeightFraction handles empty, zero, unset, "
+          "partial, and full masses",
+          "[calc][UniverseStats]")
+{
+  SECTION("Empty universe")
+  {
+    const pe::Universe empty(10.0, 10.0, 10.0);
+    const std::pair<double, double> wf =
+      pc::computeDanglingChainWeightFraction(empty, 2);
+    CHECK(wf.first == 0.0);
+    CHECK(wf.second == 0.0);
+  }
+
+  SECTION("Network with dangling chain, network strand, and loop")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    // Network strand: 1(xl) - 2(1) - 3(xl)
+    // Dangling chain: 1(xl) - 4(1) - 5(1)  (3 atoms: ids 1, 4, 5)
+    // Primary loop:   3(xl) - 6(1) - 3(xl)
+    u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+               { 2, 1, 2, 1, 1, 1 },
+               { 0.0, 1.0, 2.0, 0.0, 0.0, 3.0 },
+               { 0.0, 0.0, 0.0, 1.0, 2.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 },
+               { 0, 0, 0, 0, 0, 0 });
+    u.addBonds({ 1, 2, 1, 4, 3, 6 }, { 2, 3, 4, 5, 6, 3 });
+
+    // Unset masses: default 1.0 per atom => dangling = 3/6 = 0.5
+    const std::pair<double, double> wfUnset =
+      pc::computeDanglingChainWeightFraction(u, 2);
+    CHECK_THAT(wfUnset.first, Catch::Matchers::WithinAbs(0.5, 1e-12));
+    CHECK_THAT(wfUnset.second, Catch::Matchers::WithinAbs(0.5, 1e-12));
+
+    // Partial masses: type 2 = 3.0, type 1 defaults to 1.0
+    // total = 2*3.0 + 4*1.0 = 10.0, dangling = 3.0 + 2*1.0 = 5.0
+    u.setMasses({ { 2, 3.0 } });
+    const std::pair<double, double> wfPartial =
+      pc::computeDanglingChainWeightFraction(u, 2);
+    CHECK_THAT(wfPartial.first, Catch::Matchers::WithinAbs(0.5, 1e-12));
+    CHECK_THAT(wfPartial.second, Catch::Matchers::WithinAbs(0.5, 1e-12));
+
+    // Full masses: type 1 = 2.0, type 2 = 0.0
+    // total = 4*2.0 = 8.0, dangling = 2*2.0 = 4.0
+    u.setMasses({ { 1, 2.0 }, { 2, 0.0 } });
+    const std::pair<double, double> wfFull =
+      pc::computeDanglingChainWeightFraction(u, 2);
+    CHECK_THAT(wfFull.first, Catch::Matchers::WithinAbs(0.5, 1e-12));
+    CHECK_THAT(wfFull.second, Catch::Matchers::WithinAbs(0.5, 1e-12));
+
+    // All zero masses: weight fraction = 0.0, number fraction still 0.5
+    u.setMasses({ { 1, 0.0 }, { 2, 0.0 } });
+    const std::pair<double, double> wfZero =
+      pc::computeDanglingChainWeightFraction(u, 2);
+    CHECK(wfZero.first == 0.0);
+    CHECK_THAT(wfZero.second, Catch::Matchers::WithinAbs(0.5, 1e-12));
+  }
+}
+
+TEST_CASE("computeLowerBoundSolubleWeightFraction matches exact cycle-free "
+          "cluster criterion",
+          "[calc][UniverseStats]")
+{
+  SECTION("Empty and zero-mass universes")
+  {
+    const pe::Universe empty(10.0, 10.0, 10.0);
+    CHECK(pc::computeLowerBoundSolubleWeightFraction(empty) == 0.0);
+
+    pe::Universe zeroMass(10.0, 10.0, 10.0);
+    zeroMass.addAtoms({ 1, 2 },
+                      { 1, 1 },
+                      { 0.0, 1.0 },
+                      { 0.0, 0.0 },
+                      { 0.0, 0.0 },
+                      { 0, 0 },
+                      { 0, 0 },
+                      { 0, 0 });
+    zeroMass.setMasses({ { 1, 0.0 } });
+    CHECK(pc::computeLowerBoundSolubleWeightFraction(zeroMass) == 0.0);
+  }
+
+  SECTION("Trees, self-loops, parallel edges, rings, and thresholds")
+  {
+    pe::Universe u(20.0, 20.0, 20.0);
+    // Component 0 (backbone, mass 5): 1 - 2 - 3 - 4 - 5 (linear tree of 5)
+    // Component 1 (tree, mass 2): 6 - 7 -> soluble
+    // Component 2 (isolated bead, mass 1): 8 -> soluble
+    // Component 3 (self-loop, mass 1): 9 - 9 -> NOT soluble (E=1 != V-1=0)
+    // Component 4 (parallel edge, mass 2): 10 == 11 -> NOT soluble (E=2 != 1)
+    // Component 5 (3-ring, mass 3): 12 - 13 - 14 - 12 -> NOT soluble (E=3 != 2)
+    // Total mass = 5 + 2 + 1 + 1 + 2 + 3 = 14, maxMass = 5
+    const std::vector<pe::AtomId> ids = { 1, 2, 3,  4,  5,  6,  7,
+                                          8, 9, 10, 11, 12, 13, 14 };
+    const std::vector<int> types(ids.size(), 1);
+    const std::vector<double> xs(ids.size(), 0.0);
+    const std::vector<double> zeros(ids.size(), 0.0);
+    const std::vector<int> zerosI(ids.size(), 0);
+    u.addAtoms(ids, types, xs, zeros, zeros, zerosI, zerosI, zerosI);
+    u.setMasses({ { 1, 1.0 } });
+
+    // Use addBonds(..., ignoreNonExistent=false, simplifyUniverse=false) to
+    // preserve the self-loop and parallel edge.
+    const std::vector<pe::AtomId> bf = { 1, 2, 3, 4, 6, 9, 10, 10, 12, 13, 14 };
+    const std::vector<pe::AtomId> bt = { 2, 3, 4, 5, 7, 9, 11, 11, 13, 14, 12 };
+    const std::vector<int> btype(bf.size(), 1);
+    u.addBonds(bf.size(), bf, bt, btype, false, false);
+
+    // relTol = 0.75 => threshold = 3.75 => soluble: comp 1 (2) + comp 2 (1) = 3
+    CHECK_THAT(pc::computeLowerBoundSolubleWeightFraction(u, 0.75),
+               Catch::Matchers::WithinAbs(3.0 / 14.0, 1e-12));
+
+    // absTol = 1.5 => soluble: only comp 2 (1)
+    CHECK_THAT(pc::computeLowerBoundSolubleWeightFraction(u, 0.75, 1.5),
+               Catch::Matchers::WithinAbs(1.0 / 14.0, 1e-12));
+
+    // absTol = 20.0 => all tree components soluble: comp 0 (5) + 1 (2) + 2 (1)
+    CHECK_THAT(pc::computeLowerBoundSolubleWeightFraction(u, 0.75, 20.0),
+               Catch::Matchers::WithinAbs(8.0 / 14.0, 1e-12));
+  }
+}
+
+TEST_CASE("countAtomsInSkinDistance matches brute-force reference across bins, "
+          "edges, and box geometries",
+          "[calc][UniverseStats]")
+{
+  auto bruteForceCount = [](const pe::Universe& u,
+                            const std::vector<double>& distances,
+                            const bool unwrapped) -> std::vector<size_t> {
+    const size_t nBins = distances.size() - 1;
+    std::vector<size_t> counts(nBins, 0);
+    const size_t nAtoms = u.getNrOfAtoms();
+    const pe::Box& box = u.getBox();
+    const Eigen::VectorXd coords = unwrapped
+                                     ? u.getUnwrappedVertexCoordinates(box)
+                                     : u.getVertexCoordinates();
+    for (size_t a = 0; a < nAtoms; ++a) {
+      for (size_t b = 0; b < nAtoms; ++b) {
+        if (a == b) {
+          continue;
+        }
+        Eigen::Vector3d d =
+          coords.segment<3>(static_cast<Eigen::Index>(3 * b)) -
+          coords.segment<3>(static_cast<Eigen::Index>(3 * a));
+        if (!unwrapped) {
+          box.handlePBC(d);
+        }
+        const double d2 = d.squaredNorm();
+        for (size_t i = 0; i < nBins; ++i) {
+          const double lo2 = distances[i] * distances[i];
+          const double hi2 = distances[i + 1] * distances[i + 1];
+          if (d2 >= lo2 && d2 <= hi2) {
+            counts[i] += 1;
+          }
+        }
+      }
+    }
+    return counts;
+  };
+
+  SECTION("Validation rejects non-finite, negative, or non-increasing bounds")
+  {
+    const pe::Universe empty(10.0, 10.0, 10.0);
+    CHECK_THROWS_AS(pc::countAtomsInSkinDistance(
+                      empty, { std::numeric_limits<double>::quiet_NaN(), 1.0 }),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pc::countAtomsInSkinDistance(
+                      empty, { 0.0, std::numeric_limits<double>::infinity() }),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pc::countAtomsInSkinDistance(empty, { -1.0, 1.0 }),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(pc::countAtomsInSkinDistance(empty, { 0.0, 1.0, 1.0 }),
+                    std::invalid_argument);
+    CHECK(pc::countAtomsInSkinDistance(empty, { 1.0 }).empty());
+  }
+
+  SECTION("Exact inner and outer bin edges count ordered pairs properly")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    // Pairs from atom 1 at (0,0,0):
+    //   atom 2 at (0,0,0) -> d = 0.0 (outer edge distances[0])
+    //   atom 3 at (1,0,0) -> d = 1.0 (inner edge distances[1])
+    //   atom 4 at (2,0,0) -> d = 2.0 (outer edge distances[2])
+    u.addAtoms({ 1, 2, 3, 4 },
+               { 1, 1, 1, 1 },
+               { 0.0, 0.0, 1.0, 2.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0.0, 0.0, 0.0, 0.0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 },
+               { 0, 0, 0, 0 });
+
+    const std::vector<double> bins = { 0.0, 1.0, 2.0 };
+    CHECK(pc::countAtomsInSkinDistance(u, bins, false) ==
+          bruteForceCount(u, bins, false));
+
+    // Also test single bin
+    const std::vector<double> singleBin = { 0.0, 2.0 };
+    CHECK(pc::countAtomsInSkinDistance(u, singleBin, false) ==
+          bruteForceCount(u, singleBin, false));
+  }
+
+  SECTION("Uniform (>8 bins) and non-uniform bins on orthorhombic & triclinic "
+          "boxes")
+  {
+    std::mt19937 rng(2026);
+    std::uniform_real_distribution<double> coordDist(0.0, 10.0);
+    std::uniform_int_distribution<int> imgDist(-1, 1);
+
+    constexpr size_t nAtoms = 80;
+    std::vector<pe::AtomId> ids(nAtoms);
+    std::vector<int> types(nAtoms, 1);
+    std::vector<double> xs(nAtoms), ys(nAtoms), zs(nAtoms);
+    std::vector<int> nxs(nAtoms), nys(nAtoms), nzs(nAtoms);
+    for (size_t i = 0; i < nAtoms; ++i) {
+      ids[i] = static_cast<pe::AtomId>(i + 1);
+      xs[i] = coordDist(rng);
+      ys[i] = coordDist(rng);
+      zs[i] = coordDist(rng);
+      nxs[i] = imgDist(rng);
+      nys[i] = imgDist(rng);
+      nzs[i] = imgDist(rng);
+    }
+
+    pe::Universe ortho(10.0, 10.0, 10.0);
+    ortho.addAtoms(ids, types, xs, ys, zs, nxs, nys, nzs);
+
+    pe::Universe triclinic(
+      pe::Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 1.5, 0.8, -0.5));
+    triclinic.addAtoms(ids, types, xs, ys, zs, nxs, nys, nzs);
+
+    // Uniform > 8 bins (12 bins from 0.0 to 4.8)
+    std::vector<double> uniformBins;
+    for (int i = 0; i <= 12; ++i) {
+      uniformBins.push_back(0.4 * static_cast<double>(i));
+    }
+    const std::vector<double> nonUniformBins = { 0.0, 0.5, 1.1, 1.8,
+                                                 2.7, 3.5, 4.9 };
+
+    for (const bool unwrapped : { false, true }) {
+      CHECK(pc::countAtomsInSkinDistance(ortho, uniformBins, unwrapped) ==
+            bruteForceCount(ortho, uniformBins, unwrapped));
+      CHECK(pc::countAtomsInSkinDistance(ortho, nonUniformBins, unwrapped) ==
+            bruteForceCount(ortho, nonUniformBins, unwrapped));
+      CHECK(pc::countAtomsInSkinDistance(triclinic, uniformBins, unwrapped) ==
+            bruteForceCount(triclinic, uniformBins, unwrapped));
+      CHECK(
+        pc::countAtomsInSkinDistance(triclinic, nonUniformBins, unwrapped) ==
+        bruteForceCount(triclinic, nonUniformBins, unwrapped));
+    }
+  }
 }

@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BondLengthStats', 'Box', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -353,6 +353,116 @@ class BackTrackStatus(enum.Enum):
     STOP: typing.ClassVar[BackTrackStatus]  # value = <BackTrackStatus.STOP: 0>
     TRACK_BACKWARD: typing.ClassVar[BackTrackStatus]  # value = <BackTrackStatus.TRACK_BACKWARD: 2>
     TRACK_FORWARD: typing.ClassVar[BackTrackStatus]  # value = <BackTrackStatus.TRACK_FORWARD: 1>
+class BatchedCorrelator:
+    """
+    
+        Batched multi-tau scalar autocorrelator operating on ``num_signals``
+        synchronized signals simultaneously.
+    
+        Shares the exact same Ramirez/Likhtman multi-tau algorithm as
+        :class:`Correlator`, storing the signal index contiguously in memory for
+        SIMD vectorization and cache locality.
+        
+    """
+    def __getstate__(self) -> tuple[bytes]:
+        ...
+    def __init__(self, num_signals: typing.SupportsInt | typing.SupportsIndex = 1, num_correlators: typing.SupportsInt | typing.SupportsIndex = 32, p: typing.SupportsInt | typing.SupportsIndex = 16, m: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
+        """
+                 Construct a BatchedCorrelator for ``num_signals`` synchronized signals.
+        
+                 :param num_signals: Number of synchronized scalar signals (default: 1)
+                 :param num_correlators: Number of hierarchical correlator levels (default: 32)
+                 :param p: Number of lag points per correlator level (default: 16)
+                 :param m: Averaging factor between consecutive levels; ``p`` must be a
+                           multiple of ``m`` if ``num_correlators > 1`` (default: 2)
+        """
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
+    def add(self, values: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> None:
+        """
+                 Add a single synchronized observation vector of length ``num_signals``.
+        
+                 :param values: 1D array of finite scalar observations
+        """
+    def add_batch(self, values: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]", "flags.c_contiguous"]) -> None:
+        """
+                 Add a batch of observations of shape ``(n_steps, num_signals)``.
+        
+                 C-contiguous float64 NumPy arrays are accepted without copying.
+        
+                 :param values: 2D array of finite observations
+        """
+    def evaluate(self, subtract_squared_mean: bool = False) -> tuple[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]]:
+        """
+                 Evaluate per-signal correlation functions from all data added so far.
+        
+                 :param subtract_squared_mean: If True, subtract each signal's squared
+                     sample mean :math:`\\langle A_s \\rangle^2` from its curve.
+                 :return: Tuple ``(times, correlation)`` where ``correlation`` has shape
+                     ``(n_lags, num_signals)``
+        """
+    def evaluate_mean(self, subtract_squared_mean: bool = False) -> tuple[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]]:
+        """
+                 Evaluate the ensemble mean correlation across all signals at each lag.
+        
+                 :param subtract_squared_mean: If True, subtract each signal's squared
+                     sample mean :math:`\\langle A_s \\rangle^2` before averaging across
+                     signals.
+                 :return: Tuple ``(times, correlation)`` of 1D arrays
+        """
+    def reset(self) -> None:
+        """
+        Reset accumulated state while keeping the current correlator dimensions.
+        """
+    def set_size(self, num_signals: typing.SupportsInt | typing.SupportsIndex, num_correlators: typing.SupportsInt | typing.SupportsIndex = 32, p: typing.SupportsInt | typing.SupportsIndex = 16, m: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
+        """
+                 Reconfigure correlator dimensions and reset accumulated state.
+        
+                 :param num_signals: Number of synchronized scalar signals
+                 :param num_correlators: Number of hierarchical correlator levels (default: 32)
+                 :param p: Number of lag points per correlator level (default: 16)
+                 :param m: Averaging factor between consecutive levels (default: 2)
+        """
+    @property
+    def correlation(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
+        """
+        Correlation matrix of shape ``(n_lags, num_signals)`` at the lags in :attr:`times`.
+        """
+    @property
+    def m(self) -> int:
+        """
+        Averaging factor between consecutive levels.
+        """
+    @property
+    def means(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+        Running sample mean per signal.
+        """
+    @property
+    def num_correlators(self) -> int:
+        """
+        Number of correlator levels configured.
+        """
+    @property
+    def num_samples(self) -> int:
+        """
+        Total number of samples added.
+        """
+    @property
+    def num_signals(self) -> int:
+        """
+        Number of synchronized signals configured.
+        """
+    @property
+    def p(self) -> int:
+        """
+        Number of lag points per correlator level.
+        """
+    @property
+    def times(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+        Lag times (in samples) populated so far.
+        """
 class BondLengthStats:
     """
     
@@ -715,6 +825,14 @@ class Box:
                   :param plane: Shear plane (default: ShearPlane.XY)
                   :return: Sheared Box
         """
+class ChainEquilibrationMode(enum.Enum):
+    """
+    
+         Algorithm used to sample or equilibrate internal bead positions of chains.
+         
+    """
+    EXACT_GAUSSIAN: typing.ClassVar[ChainEquilibrationMode]  # value = <ChainEquilibrationMode.EXACT_GAUSSIAN: 1>
+    METROPOLIS_MC: typing.ClassVar[ChainEquilibrationMode]  # value = <ChainEquilibrationMode.METROPOLIS_MC: 0>
 class ComputeBackend(enum.Enum):
     """
     
@@ -2398,7 +2516,7 @@ class MCUniverseGenerator:
     """
     def __copy__(self) -> MCUniverseGenerator:
         ...
-    def __getstate__(self) -> tuple[str]:
+    def __getstate__(self) -> tuple[bytes]:
         ...
     @typing.overload
     def __init__(self, lx: typing.SupportsFloat | typing.SupportsIndex = 10.0, ly: typing.SupportsFloat | typing.SupportsIndex = 10.0, lz: typing.SupportsFloat | typing.SupportsIndex = 10.0) -> None:
@@ -2576,6 +2694,12 @@ class MCUniverseGenerator:
                     :param category: StrandCategory filter (default: ALL).
                     :return: List of bond counts per matching strand.
         """
+    def config_chain_equilibration_mode(self, mode: ChainEquilibrationMode) -> None:
+        """
+               Set the algorithm used to sample or equilibrate internal bead positions of chains.
+        
+               :param mode: ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+        """
     def config_max_distance_provider(self, provider: MaxDistanceProvider) -> None:
         """
                  Set the provider of the maximum distance within which partners are searched.
@@ -2639,6 +2763,12 @@ class MCUniverseGenerator:
                     Get the simulation box of the generator.
         
                     :return: The Box object.
+        """
+    def get_chain_equilibration_mode(self) -> ChainEquilibrationMode:
+        """
+               Get the configured chain equilibration mode.
+        
+               :return: Current ChainEquilibrationMode.
         """
     def get_crosslinker_universe(self) -> CrosslinkerUniverse:
         """
@@ -5604,6 +5734,16 @@ class Universe:
         
                  :return: Array of shape (number of bonds, 3), in the order of :meth:`get_edges`
         """
+    def compute_dangling_chain_weight_fraction(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> tuple[float, float]:
+        """
+                    Compute the weight fraction and number fraction of primary dangling
+                    chains in the network.
+        
+                    Missing atom-type masses default to ``1.0``.
+        
+                    :param crosslinker_type: Atom type used to split strands (default: 2)
+                    :return: Tuple ``(weight_fraction, number_fraction)``
+        """
     def compute_dihedral_angles(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
                  Compute the value of each dihedral angle returned by
@@ -5693,6 +5833,17 @@ class Universe:
         
                   :param crosslinker_type: The type of crosslinker atoms
                   :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
+        """
+    def compute_lower_bound_soluble_weight_fraction(self, rel_tol: typing.SupportsFloat | typing.SupportsIndex = 0.75, abs_tol: typing.SupportsFloat | typing.SupportsIndex | None = None) -> float:
+        """
+                    Compute a lower bound on the weight fraction of soluble material by
+                    summing the masses of cycle-free connected components below the mass
+                    threshold.
+        
+                    :param rel_tol: Fraction of the largest component mass used as
+                        threshold when ``abs_tol`` is None (default: 0.75)
+                    :param abs_tol: Optional absolute mass threshold overriding ``rel_tol``
+                    :return: Lower-bound soluble weight fraction (0.0 if empty or zero mass)
         """
     def compute_mean_end_to_end_distance(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> float:
         """
@@ -6675,13 +6826,13 @@ def randomly_sample_entanglements(universe: Universe, nr_of_samples: typing.Supp
         :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.NONE).
     """
 @typing.overload
-def randomly_sample_entanglements(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> StrandPairEntanglements:
+def randomly_sample_entanglements(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
 @typing.overload
-def randomly_sample_entanglements(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> StrandPairEntanglements:
+def randomly_sample_entanglements(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
 @typing.overload
-def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> StrandPairEntanglements:
+def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     """
         Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
         using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
@@ -6698,15 +6849,16 @@ def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: Cros
         :param seed: A seed for the random number generator.
         :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
         :param n_mc_steps: Number of MC equilibration steps per chain (default: 0).
+        :param equilibration_mode: Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use `n_mc_steps`.
     """
 @typing.overload
-def randomly_sample_entanglements_on_demand(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> StrandPairEntanglements:
+def randomly_sample_entanglements_on_demand(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
 def randomly_sample_entanglements_v2(universe: Universe, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ...) -> AtomPairEntanglements:
     """
     Alias for randomly_sample_entanglements (v2 has been unified into standard method).
     """
-def sample_strand_beads_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, strand_idx: typing.SupportsInt | typing.SupportsIndex, strand_seed: typing.SupportsInt | typing.SupportsIndex, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+def sample_strand_beads_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, strand_idx: typing.SupportsInt | typing.SupportsIndex, strand_seed: typing.SupportsInt | typing.SupportsIndex, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
     """
         Deterministically realize the internal bead coordinates of a single strand
         in a CrosslinkerUniverse using a per-strand PRNG seed.
@@ -6716,6 +6868,7 @@ def sample_strand_beads_on_demand(box: Box, crosslinker_universe: CrosslinkerUni
         :param strand_idx: Index of the strand in `crosslinker_universe`.
         :param strand_seed: Deterministic per-strand PRNG seed.
         :param n_mc_steps: Number of Monte Carlo equilibration steps (default: 0).
+        :param equilibration_mode: Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use `n_mc_steps`.
         :return: Vector of length `3 * beads_in_strand[strand_idx]` with bead coordinates.
     """
 def split_csv(file_path: str, delimiter: str = ',') -> list[str]:

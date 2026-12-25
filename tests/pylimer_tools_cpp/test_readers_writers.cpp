@@ -17,8 +17,10 @@
 #include <catch2/generators/catch_generators_adapters.hpp>
 #include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <string>
 #include <tuple>
@@ -810,6 +812,58 @@ TEST_CASE("AveFileReader works", "[AveFileReader][io][utils]")
       CHECK(zeroReader.getData()[0].empty());
     }
     std::filesystem::remove(zeroRowAvePath);
+  }
+
+  SECTION("AveFileReader FFT autocorrelation path matches direct calculation")
+  {
+    constexpr size_t nRows = 2048;
+    constexpr size_t nLags = 512;
+    const std::filesystem::path fftAvePath =
+      std::filesystem::temp_directory_path() / "pylimer_test_ave_fft.txt";
+
+    std::vector<double> col1(nRows);
+    std::vector<double> col2(nRows);
+    std::vector<double> diff(nRows);
+    {
+      std::ofstream out(fftAvePath, std::ios::binary | std::ios::trunc);
+      out << std::setprecision(17);
+      out << "# Step c1 c2\n";
+      for (size_t i = 0; i < nRows; ++i) {
+        const double x = static_cast<double>(i);
+        col1[i] = std::sin(0.07 * x) + 0.3 * std::cos(0.21 * x) - 0.1;
+        col2[i] = 0.5 * std::cos(0.05 * x) - 0.2 * std::sin(0.13 * x) + 0.4;
+        diff[i] = col1[i] - col2[i];
+        out << i << " " << col1[i] << " " << col2[i] << "\n";
+      }
+    }
+
+    std::vector<size_t> dts;
+    dts.reserve(nLags);
+    for (size_t dt = 0; dt < nLags; ++dt) {
+      dts.push_back(dt);
+    }
+
+    pu::AveFileReader fftReader(fftAvePath.string());
+    const std::vector<double> ac1 = fftReader.autocorrelateColumn(1, dts);
+    const std::vector<double> acDiff =
+      fftReader.autocorrelateColumnDifference(1, 2, dts);
+    REQUIRE(ac1.size() == nLags);
+    REQUIRE(acDiff.size() == nLags);
+
+    for (size_t i = 0; i < nLags; ++i) {
+      const size_t dt = dts[i];
+      double sum1 = 0.0;
+      double sumDiff = 0.0;
+      for (size_t t = 0; t + dt < nRows; ++t) {
+        sum1 += col1[t] * col1[t + dt];
+        sumDiff += diff[t] * diff[t + dt];
+      }
+      const double denom = static_cast<double>(nRows - dt);
+      CHECK_THAT(ac1[i], Catch::Matchers::WithinAbs(sum1 / denom, 1e-10));
+      CHECK_THAT(acDiff[i], Catch::Matchers::WithinAbs(sumDiff / denom, 1e-10));
+    }
+
+    std::filesystem::remove(fftAvePath);
   }
 }
 

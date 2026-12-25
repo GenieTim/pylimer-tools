@@ -5,9 +5,12 @@
 #include "../utils/VectorUtils.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Dense>
+#include <bit>
+#include <complex>
 #include <cstring>
 #include <filesystem>
 #include <fstream> // std::ifstream
+#include <unsupported/Eigen/FFT>
 
 namespace pylimer_tools::utils {
 
@@ -235,6 +238,39 @@ namespace {
 
     std::vector<double> results;
     results.reserve(dts.size());
+
+    const size_t nRowsU = static_cast<size_t>(nRows);
+    if (dts.size() >= 64 && nRows >= 128 && nRowsU <= (size_t{ 1 } << 29)) {
+      // enough padding to keep the requested lags free of wrap-around
+      const size_t fftLen = std::bit_ceil(nRowsU + dts.back() + 1);
+      size_t directWork = 0;
+      for (const size_t dt : dts) {
+        directWork += nRowsU - dt;
+      }
+      const size_t fftWork =
+        16 * fftLen * static_cast<size_t>(std::bit_width(fftLen));
+      if (directWork > fftWork) {
+        Eigen::VectorXcd timeBuf =
+          Eigen::VectorXcd::Zero(static_cast<Eigen::Index>(fftLen));
+        for (Eigen::Index i = 0; i < nRows; ++i) {
+          timeBuf[i] = std::complex<double>(colData[i], 0.0);
+        }
+        Eigen::FFT<double> fft;
+        Eigen::VectorXcd freqBuf(static_cast<Eigen::Index>(fftLen));
+        fft.fwd(freqBuf, timeBuf);
+        freqBuf = freqBuf.cwiseAbs2().cast<std::complex<double>>();
+        Eigen::VectorXcd rawCorr(static_cast<Eigen::Index>(fftLen));
+        fft.inv(rawCorr, freqBuf);
+
+        for (const size_t dt : dts) {
+          const Eigen::Index dtIdx = static_cast<Eigen::Index>(dt);
+          results.push_back(rawCorr[dtIdx].real() /
+                            static_cast<double>(nRows - dtIdx));
+        }
+        return results;
+      }
+    }
+
     for (const size_t dt : dts) {
       const Eigen::Index dtIdx = static_cast<Eigen::Index>(dt);
       results.push_back((colData.segment(0, nRows - dtIdx) *

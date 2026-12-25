@@ -264,6 +264,21 @@ init_pylimer_bound_generators(py::module_& m)
        :param n_steps: Number of MC steps to perform (default: 0)
       )pbdoc",
          py::arg("n_steps") = 0)
+    .def("config_chain_equilibration_mode",
+         &MCUniverseGenerator::configChainEquilibrationMode,
+         R"pbdoc(
+       Set the algorithm used to sample or equilibrate internal bead positions of chains.
+
+       :param mode: ChainEquilibrationMode value (METROPOLIS_MC or EXACT_GAUSSIAN).
+      )pbdoc",
+         py::arg("mode"))
+    .def("get_chain_equilibration_mode",
+         &MCUniverseGenerator::getChainEquilibrationMode,
+         R"pbdoc(
+       Get the configured chain equilibration mode.
+
+       :return: Current ChainEquilibrationMode.
+      )pbdoc")
     .def("config_primary_loop_probability",
          &MCUniverseGenerator::configPrimaryLoopProbability,
          R"pbdoc(
@@ -927,10 +942,11 @@ init_pylimer_bound_generators(py::module_& m)
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const MCUniverseGenerator& gen) {
-        return py::make_tuple(pylimer_tools::utils::serializeToString(gen));
+        return py::make_tuple(
+          py::bytes(pylimer_tools::utils::serializeToString(gen)));
       },
       [](py::tuple t) {
-        std::string in = t[0].cast<std::string>();
+        const std::string in = t[0].cast<std::string>();
         MCUniverseGenerator gen;
         pylimer_tools::utils::deserializeFromString(gen, in);
         return gen;

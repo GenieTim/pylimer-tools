@@ -7,6 +7,7 @@
 #include <Eigen/Core>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -201,6 +202,44 @@ computePolydispersityIndex(const entities::Universe& u, int crossLinkerType);
  */
 [[nodiscard]] std::map<int, double>
 computeWeightFractions(const entities::Universe& u);
+
+/**
+ * @brief Compute the weight fraction and number fraction of primary dangling
+ * chains in a Universe.
+ *
+ * Uses per-type masses from @c u.getMasses(), defaulting to @c 1.0 for any
+ * atom type without an explicitly configured mass.
+ *
+ * @param u The Universe to inspect
+ * @param crossLinkerType Atom type treated as crosslinker
+ * @return std::pair<double, double> { weightDangling / weightTotal,
+ *         numDangling / numTotal } ({ 0.0, 0.0 } if empty; weight fraction is
+ *         0.0 if total mass is 0.0)
+ */
+[[nodiscard]] std::pair<double, double>
+computeDanglingChainWeightFraction(const entities::Universe& u,
+                                   int crossLinkerType = 2);
+
+/**
+ * @brief Compute a lower bound on the soluble weight fraction by summing the
+ * masses of cycle-free connected components below the mass threshold.
+ *
+ * A connected multigraph component is cycle-free (no self-loops, parallel
+ * edges, primary loops, or higher cycles) if and only if
+ * @c nEdges == nVertices - 1.
+ *
+ * @param u The Universe to inspect
+ * @param relTol Fraction of the largest component mass used as threshold when
+ *        @p absTol is not provided
+ * @param absTol Optional absolute mass threshold overriding @p relTol
+ * @return double Lower-bound soluble weight fraction (0.0 if empty or total
+ *         mass is 0.0)
+ */
+[[nodiscard]] double
+computeLowerBoundSolubleWeightFraction(
+  const entities::Universe& u,
+  double relTol = 0.75,
+  std::optional<double> absTol = std::nullopt);
 
 /**
  * @brief Compute the weight fraction of connected clusters associated with

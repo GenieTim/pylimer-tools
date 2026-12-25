@@ -581,7 +581,8 @@ namespace {
     const size_t strandIdx,
     const uint64_t strandSeed,
     const int nMcSteps,
-    Eigen::VectorXd& scratch)
+    Eigen::VectorXd& scratch,
+    const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode)
   {
     const int nBeads = cu.beadsInStrand[strandIdx];
     if (nBeads <= 0) {
@@ -598,6 +599,48 @@ namespace {
     pylimer_tools::utils::Xoshiro256StarStar strandRng(strandSeed);
     const long int from = cu.strandFrom[strandIdx];
     const long int to = cu.strandTo[strandIdx];
+
+    if (equilibrationMode ==
+        pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN) {
+      const bool isAnchored = from >= 0 || to >= 0;
+      const bool isBridge = from >= 0 && to >= 0;
+      Eigen::Vector3d rStart;
+      if (isAnchored) {
+        const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
+        rStart = Eigen::Vector3d(
+          cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+      } else {
+        const double fx = strandRng.uniform01();
+        const double fy = strandRng.uniform01();
+        const double fz = strandRng.uniform01();
+        rStart = box.fromFractional(Eigen::Vector3d(fx, fy, fz));
+      }
+
+      // the cross-links at the ends are part of the sampled chain
+      const int firstBead = isAnchored ? 1 : 0;
+      const int nPoints = nBeads + firstBead + (isBridge ? 1 : 0);
+      const Eigen::Index needed = static_cast<Eigen::Index>(3 * nPoints);
+      if (scratch.size() < needed) {
+        scratch.resize(needed);
+      }
+      scratch.segment<3>(0) = rStart;
+      if (isBridge) {
+        const size_t toIdx = static_cast<size_t>(to);
+        Eigen::Vector3d delta = Eigen::Vector3d(cu.xlinkX[toIdx],
+                                                cu.xlinkY[toIdx],
+                                                cu.xlinkZ[toIdx]) -
+                                rStart;
+        box.handlePBC(delta);
+        scratch.segment<3>(needed - 3) = rStart + delta;
+      }
+      pylimer_tools::sim::sampleExactGaussianChain(scratch.data(),
+                                                   static_cast<size_t>(nPoints),
+                                                   meanSqDist,
+                                                   strandRng,
+                                                   true,
+                                                   isBridge);
+      return scratch.data() + 3 * firstBead;
+    }
 
     if (from >= 0 && to >= 0) {
       const size_t fromIdx = static_cast<size_t>(from);
@@ -1095,15 +1138,16 @@ sampleStrandBeadsOnDemand(
   const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
   const size_t strandIdx,
   const uint64_t strandSeed,
-  const int nMcSteps)
+  const int nMcSteps,
+  const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode)
 {
   const int nBeads = cu.beadsInStrand[strandIdx];
   if (nBeads <= 0) {
     return Eigen::VectorXd(0);
   }
   Eigen::VectorXd scratch;
-  const double* const ptr =
-    sampleStrandBeadsInto(box, cu, strandIdx, strandSeed, nMcSteps, scratch);
+  const double* const ptr = sampleStrandBeadsInto(
+    box, cu, strandIdx, strandSeed, nMcSteps, scratch, equilibrationMode);
   if (ptr == nullptr) {
     return Eigen::VectorXd(0);
   }
@@ -1125,7 +1169,8 @@ randomlyFindEntanglementsOnDemand(
   const double sameStrandCutoff,
   const std::string& seed,
   const EntanglementFilteringMode filteringMode,
-  const int nMcSteps)
+  const int nMcSteps,
+  const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode)
 {
   const size_t nCrosslinks = crosslinkerUniverse.xlinkX.size();
   const size_t nStrands = crosslinkerUniverse.beadsInStrand.size();
@@ -1472,8 +1517,14 @@ randomlyFindEntanglementsOnDemand(
         exceptionGuard.run([&]() {
           const QueryStrandGroup& grp = uniqueQueryStrands[gIdx];
           const size_t s1 = grp.strandIdx;
-          const double* const coords = sampleStrandBeadsInto(
-            box, crosslinkerUniverse, s1, strandSeeds[s1], nMcSteps, scratch);
+          const double* const coords =
+            sampleStrandBeadsInto(box,
+                                  crosslinkerUniverse,
+                                  s1,
+                                  strandSeeds[s1],
+                                  nMcSteps,
+                                  scratch,
+                                  equilibrationMode);
           const size_t firstOff =
             static_cast<size_t>(strandMeta[s1].firstBeadOffset);
           for (uint32_t i = 0; i < grp.count; ++i) {
@@ -1536,8 +1587,13 @@ randomlyFindEntanglementsOnDemand(
         return;
       }
 
-      const double* const coords2 = sampleStrandBeadsInto(
-        box, crosslinkerUniverse, s2, strandSeeds[s2], nMcSteps, scratch);
+      const double* const coords2 = sampleStrandBeadsInto(box,
+                                                          crosslinkerUniverse,
+                                                          s2,
+                                                          strandSeeds[s2],
+                                                          nMcSteps,
+                                                          scratch,
+                                                          equilibrationMode);
       const size_t firstOffset2 = static_cast<size_t>(meta.firstBeadOffset);
 
       const uint64_t strandKey =

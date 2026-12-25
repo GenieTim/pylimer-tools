@@ -129,6 +129,18 @@ init_pylimer_bound_topo(py::module_& m)
       Convert the strand pair entanglements to AtomPairEntanglements using the deterministic atom indexing of CrosslinkerUniverse.
     )pbdoc");
 
+  py::native_enum<pylimer_tools::sim::ChainEquilibrationMode>(
+    m, "ChainEquilibrationMode", "enum.Enum", R"pbdoc(
+     Algorithm used to sample or equilibrate internal bead positions of chains.
+     )pbdoc")
+    .value("METROPOLIS_MC",
+           pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+           "Equilibrate chains with Metropolis Monte Carlo sweeps")
+    .value("EXACT_GAUSSIAN",
+           pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN,
+           "Sample exact discrete Gaussian chains / Brownian bridges directly")
+    .finalize();
+
   m.def("sample_strand_beads_on_demand",
         &sampleStrandBeadsOnDemand,
         R"pbdoc(
@@ -140,13 +152,17 @@ init_pylimer_bound_topo(py::module_& m)
     :param strand_idx: Index of the strand in `crosslinker_universe`.
     :param strand_seed: Deterministic per-strand PRNG seed.
     :param n_mc_steps: Number of Monte Carlo equilibration steps (default: 0).
+    :param equilibration_mode: Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use `n_mc_steps`.
     :return: Vector of length `3 * beads_in_strand[strand_idx]` with bead coordinates.
   )pbdoc",
         py::arg("box"),
         py::arg("crosslinker_universe"),
         py::arg("strand_idx"),
         py::arg("strand_seed"),
-        py::arg("n_mc_steps") = 0);
+        py::arg("n_mc_steps") = 0,
+        py::arg_v("equilibration_mode",
+                  pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+                  "ChainEquilibrationMode.METROPOLIS_MC"));
 
   m.def("randomly_sample_entanglements_on_demand",
         py::overload_cast<const pe::Box&,
@@ -158,7 +174,9 @@ init_pylimer_bound_topo(py::module_& m)
                           const double,
                           const std::string&,
                           EntanglementFilteringMode,
-                          int>(&randomlyFindEntanglementsOnDemand),
+                          int,
+                          pylimer_tools::sim::ChainEquilibrationMode>(
+          &randomlyFindEntanglementsOnDemand),
         R"pbdoc(
     Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
     using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
@@ -175,6 +193,7 @@ init_pylimer_bound_topo(py::module_& m)
     :param seed: A seed for the random number generator.
     :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
     :param n_mc_steps: Number of MC equilibration steps per chain (default: 0).
+    :param equilibration_mode: Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use `n_mc_steps`.
   )pbdoc",
         py::arg("box"),
         py::arg("crosslinker_universe"),
@@ -187,7 +206,10 @@ init_pylimer_bound_topo(py::module_& m)
         py::arg_v("filtering_mode",
                   EntanglementFilteringMode::OMIT_INACTIVE,
                   "EntanglementFilteringMode.OMIT_INACTIVE"),
-        py::arg("n_mc_steps") = 0);
+        py::arg("n_mc_steps") = 0,
+        py::arg_v("equilibration_mode",
+                  pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+                  "ChainEquilibrationMode.METROPOLIS_MC"));
 
   m.def(
     "randomly_sample_entanglements_on_demand",
@@ -200,7 +222,8 @@ init_pylimer_bound_topo(py::module_& m)
        const double sameStrandCutoff,
        const std::string& seed,
        const EntanglementFilteringMode filteringMode,
-       const int nMcSteps) {
+       const int nMcSteps,
+       const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode) {
       return randomlyFindEntanglementsOnDemand(box,
                                                crosslinkerUniverse,
                                                nrOfSamples,
@@ -210,7 +233,8 @@ init_pylimer_bound_topo(py::module_& m)
                                                sameStrandCutoff,
                                                seed,
                                                filteringMode,
-                                               nMcSteps);
+                                               nMcSteps,
+                                               equilibrationMode);
     },
     py::arg("crosslinker_universe"),
     py::arg("box"),
@@ -223,7 +247,10 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg_v("filtering_mode",
               EntanglementFilteringMode::OMIT_INACTIVE,
               "EntanglementFilteringMode.OMIT_INACTIVE"),
-    py::arg("n_mc_steps") = 0);
+    py::arg("n_mc_steps") = 0,
+    py::arg_v("equilibration_mode",
+              pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+              "ChainEquilibrationMode.METROPOLIS_MC"));
 
   m.def(
     "randomly_sample_entanglements",
@@ -274,7 +301,9 @@ init_pylimer_bound_topo(py::module_& m)
                           const double,
                           const std::string&,
                           EntanglementFilteringMode,
-                          int>(&randomlyFindEntanglementsOnDemand),
+                          int,
+                          pylimer_tools::sim::ChainEquilibrationMode>(
+          &randomlyFindEntanglementsOnDemand),
         py::arg("box"),
         py::arg("crosslinker_universe"),
         py::arg("nr_of_samples"),
@@ -286,7 +315,10 @@ init_pylimer_bound_topo(py::module_& m)
         py::arg_v("filtering_mode",
                   EntanglementFilteringMode::OMIT_INACTIVE,
                   "EntanglementFilteringMode.OMIT_INACTIVE"),
-        py::arg("n_mc_steps") = 0);
+        py::arg("n_mc_steps") = 0,
+        py::arg_v("equilibration_mode",
+                  pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+                  "ChainEquilibrationMode.METROPOLIS_MC"));
 
   m.def(
     "randomly_sample_entanglements",
@@ -299,7 +331,8 @@ init_pylimer_bound_topo(py::module_& m)
        const double sameStrandCutoff,
        const std::string& seed,
        const EntanglementFilteringMode filteringMode,
-       const int nMcSteps) {
+       const int nMcSteps,
+       const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode) {
       return randomlyFindEntanglementsOnDemand(box,
                                                crosslinkerUniverse,
                                                nrOfSamples,
@@ -309,7 +342,8 @@ init_pylimer_bound_topo(py::module_& m)
                                                sameStrandCutoff,
                                                seed,
                                                filteringMode,
-                                               nMcSteps);
+                                               nMcSteps,
+                                               equilibrationMode);
     },
     py::arg("crosslinker_universe"),
     py::arg("box"),
@@ -322,7 +356,10 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg_v("filtering_mode",
               EntanglementFilteringMode::OMIT_INACTIVE,
               "EntanglementFilteringMode.OMIT_INACTIVE"),
-    py::arg("n_mc_steps") = 0);
+    py::arg("n_mc_steps") = 0,
+    py::arg_v("equilibration_mode",
+              pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC,
+              "ChainEquilibrationMode.METROPOLIS_MC"));
 
   m.def(
     "randomly_sample_entanglements_v2",

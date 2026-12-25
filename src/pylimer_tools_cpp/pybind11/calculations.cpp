@@ -604,6 +604,140 @@ init_pylimer_bound_calc(py::module_& m)
 #else
     ;
 #endif
+
+  py::class_<BatchedCorrelator, py::smart_holder>(m,
+                                                  "BatchedCorrelator",
+                                                  py::module_local(),
+                                                  R"pbdoc(
+    Batched multi-tau scalar autocorrelator operating on ``num_signals``
+    synchronized signals simultaneously.
+
+    Shares the exact same Ramirez/Likhtman multi-tau algorithm as
+    :class:`Correlator`, storing the signal index contiguously in memory for
+    SIMD vectorization and cache locality.
+    )pbdoc")
+    .def(py::init<size_t, unsigned int, unsigned int, unsigned int>(),
+         R"pbdoc(
+         Construct a BatchedCorrelator for ``num_signals`` synchronized signals.
+
+         :param num_signals: Number of synchronized scalar signals (default: 1)
+         :param num_correlators: Number of hierarchical correlator levels (default: 32)
+         :param p: Number of lag points per correlator level (default: 16)
+         :param m: Averaging factor between consecutive levels; ``p`` must be a
+                   multiple of ``m`` if ``num_correlators > 1`` (default: 2)
+         )pbdoc",
+         py::arg("num_signals") = 1,
+         py::arg("num_correlators") = 32,
+         py::arg("p") = 16,
+         py::arg("m") = 2)
+    .def("set_size",
+         &BatchedCorrelator::setsize,
+         R"pbdoc(
+         Reconfigure correlator dimensions and reset accumulated state.
+
+         :param num_signals: Number of synchronized scalar signals
+         :param num_correlators: Number of hierarchical correlator levels (default: 32)
+         :param p: Number of lag points per correlator level (default: 16)
+         :param m: Averaging factor between consecutive levels (default: 2)
+         )pbdoc",
+         py::arg("num_signals"),
+         py::arg("num_correlators") = 32,
+         py::arg("p") = 16,
+         py::arg("m") = 2)
+    .def("reset",
+         &BatchedCorrelator::reset,
+         "Reset accumulated state while keeping the current correlator "
+         "dimensions.")
+    .def("add",
+         &BatchedCorrelator::add,
+         R"pbdoc(
+         Add a single synchronized observation vector of length ``num_signals``.
+
+         :param values: 1D array of finite scalar observations
+         )pbdoc",
+         py::arg("values"))
+    .def("add_batch",
+         &BatchedCorrelator::addBatch,
+         R"pbdoc(
+         Add a batch of observations of shape ``(n_steps, num_signals)``.
+
+         C-contiguous float64 NumPy arrays are accepted without copying.
+
+         :param values: 2D array of finite observations
+         )pbdoc",
+         py::arg("values"))
+    .def(
+      "evaluate",
+      [](const BatchedCorrelator& c, const bool subtractSquaredMean) {
+        BatchedCorrelator::Result result = c.evaluate(subtractSquaredMean);
+        return py::make_tuple(std::move(result.times),
+                              std::move(result.correlation));
+      },
+      R"pbdoc(
+         Evaluate per-signal correlation functions from all data added so far.
+
+         :param subtract_squared_mean: If True, subtract each signal's squared
+             sample mean :math:`\langle A_s \rangle^2` from its curve.
+         :return: Tuple ``(times, correlation)`` where ``correlation`` has shape
+             ``(n_lags, num_signals)``
+         )pbdoc",
+      py::arg("subtract_squared_mean") = false)
+    .def(
+      "evaluate_mean",
+      [](const BatchedCorrelator& c, const bool subtractSquaredMean) {
+        Correlator::Result result = c.evaluateMean(subtractSquaredMean);
+        return py::make_tuple(std::move(result.times),
+                              std::move(result.correlation));
+      },
+      R"pbdoc(
+         Evaluate the ensemble mean correlation across all signals at each lag.
+
+         :param subtract_squared_mean: If True, subtract each signal's squared
+             sample mean :math:`\langle A_s \rangle^2` before averaging across
+             signals.
+         :return: Tuple ``(times, correlation)`` of 1D arrays
+         )pbdoc",
+      py::arg("subtract_squared_mean") = false)
+    .def_property_readonly("times",
+                           &BatchedCorrelator::getTimes,
+                           "Lag times (in samples) populated so far.")
+    .def_property_readonly(
+      "correlation",
+      &BatchedCorrelator::getCorrelation,
+      "Correlation matrix of shape ``(n_lags, num_signals)`` at the lags "
+      "in :attr:`times`.")
+    .def_property_readonly("num_signals",
+                           &BatchedCorrelator::getNumSignals,
+                           "Number of synchronized signals configured.")
+    .def_property_readonly("num_correlators",
+                           &BatchedCorrelator::getNumCorrelators,
+                           "Number of correlator levels configured.")
+    .def_property_readonly("num_samples",
+                           &BatchedCorrelator::getNumSamples,
+                           "Total number of samples added.")
+    .def_property_readonly(
+      "means", &BatchedCorrelator::getMeans, "Running sample mean per signal.")
+    .def_readonly(
+      "p", &BatchedCorrelator::p, "Number of lag points per correlator level.")
+    .def_readonly("m",
+                  &BatchedCorrelator::m,
+                  "Averaging factor between consecutive levels.")
+#ifdef CEREALIZABLE
+    .def(py::pickle(
+      [](const BatchedCorrelator& c) {
+        return py::make_tuple(
+          py::bytes(pylimer_tools::utils::serializeToString(c)));
+      },
+      [](py::tuple t) {
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid BatchedCorrelator pickle state");
+        }
+        const std::string in = t[0].cast<std::string>();
+        return BatchedCorrelator::fromString(in);
+      }));
+#else
+    ;
+#endif
 }
 
 #endif /* PYBIND_CALC_H */

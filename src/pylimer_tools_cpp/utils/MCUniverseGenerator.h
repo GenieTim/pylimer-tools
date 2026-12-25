@@ -4,6 +4,7 @@
 #include "../entities/Box.h"
 #include "../entities/EigenNeighbourList.h"
 #include "../entities/Universe.h"
+#include "../sim/MCSimulator.h"
 #include "../sim/MEHPSimulator.h"
 #include "../sim/MEHPUtilityStructures.h"
 #include "../topo/EntanglementDetector.h"
@@ -216,6 +217,7 @@ public:
     , primaryLoopProbability(other.primaryLoopProbability)
     , secondaryLoopProbability(other.secondaryLoopProbability)
     , nMcSteps(other.nMcSteps)
+    , chainEquilibrationMode(other.chainEquilibrationMode)
     , rng(other.rng)
     , strandSeedRng(other.strandSeedRng)
     , distX(other.distX)
@@ -260,6 +262,18 @@ public:
     this->nMcSteps = newNrOfMCSteps;
   }
 
+  void configChainEquilibrationMode(
+    const pylimer_tools::sim::ChainEquilibrationMode mode)
+  {
+    this->chainEquilibrationMode = mode;
+  }
+
+  [[nodiscard]] pylimer_tools::sim::ChainEquilibrationMode
+  getChainEquilibrationMode() const
+  {
+    return this->chainEquilibrationMode;
+  }
+
   void configPrimaryLoopProbability(double newPrimaryLoopProbability);
 
   void configSecondaryLoopProbability(double newSecondaryLoopProbability);
@@ -301,7 +315,10 @@ public:
   BondLengthStats computeBondLengthStats() const
   {
     return pylimer_tools::utils::computeBondLengthStats(
-      this->box, this->simplifiedUniverse, static_cast<int>(this->nMcSteps));
+      this->box,
+      this->simplifiedUniverse,
+      static_cast<int>(this->nMcSteps),
+      this->chainEquilibrationMode);
   }
 
   /**
@@ -315,7 +332,8 @@ public:
       this->box,
       this->simplifiedUniverse,
       category,
-      static_cast<int>(this->nMcSteps));
+      static_cast<int>(this->nMcSteps),
+      this->chainEquilibrationMode);
   }
 
   /**
@@ -891,6 +909,7 @@ public:
             secondaryLoopProbability,
             maxDistanceProvider,
             nMcSteps,
+            chainEquilibrationMode,
             rng,
             strandSeedRng,
             distX,
@@ -913,6 +932,8 @@ private:
   double secondaryLoopProbability = 1.0;
   std::unique_ptr<MaxDistanceProvider> maxDistanceProvider;
   size_t nMcSteps = 0;
+  pylimer_tools::sim::ChainEquilibrationMode chainEquilibrationMode =
+    pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC;
   /// random distributions
   std::mt19937 rng;
   std::mt19937 strandSeedRng;
@@ -933,6 +954,17 @@ private:
   std::vector<std::pair<size_t, double>> nearbyBuckets;
   std::vector<double> cumulativeBucketWeights;
   pylimer_tools::entities::Box box;
+
+  /**
+   * @brief Fast topological lower-bound estimate of the soluble weight fraction
+   *        for an entanglement-free phantom network under tracked PBC offsets.
+   *
+   * Marks every connected component of crosslinks containing a cycle with
+   * non-zero periodic winding as active and counts atoms in those components
+   * (crosslinks plus beads of incident strands). Mathematically guarantees
+   * `w_sol_MEHP >= estimateSolubleWeightFraction()`.
+   */
+  [[nodiscard]] double estimateSolubleWeightFraction() const;
 
   /**
    * @brief Get the Current random seed for reproducibility

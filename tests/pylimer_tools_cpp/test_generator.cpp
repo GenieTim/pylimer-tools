@@ -6,6 +6,7 @@
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/io/DataFileWriter.h"
+#include "../../src/pylimer_tools_cpp/sim/MCSimulator.h"
 #include "../../src/pylimer_tools_cpp/sim/MEHPSimulator.h"
 #include "../../src/pylimer_tools_cpp/topo/ActiveNetwork.h"
 #include "../../src/pylimer_tools_cpp/topo/Decomposition.h"
@@ -3532,4 +3533,299 @@ TEST_CASE("linkStrandToStrand skips strand ends without a partner in reach",
   generator.useLinearMaxDistance(1.);
   CHECK(generator.linkStrandToStrand());
   CHECK_FALSE(generator.linkStrandToStrand());
+}
+
+TEST_CASE("Blue-noise spatial grid matches brute-force Mitchell sampling",
+          "[generator][MCUniverseGenerator][Box]")
+{
+  const int caseIdx = GENERATE(0, 1, 2, 3);
+  CAPTURE(caseIdx);
+  pe::Box box(10.0, 10.0, 10.0);
+  if (caseIdx == 1) {
+    box = pe::Box(-4.0, 6.0, -3.0, 7.0, 2.0, 12.0);
+  } else if (caseIdx == 2) {
+    box = pe::Box(0.0, 10.0, 0.0, 9.5, 0.0, 11.0, 1.8, -1.1, 1.3);
+  } else if (caseIdx == 3) {
+    Eigen::Matrix3d cell;
+    cell << 10.0, 1.5, -0.7, 0.4, 9.2, 1.1, -0.6, 0.3, 10.5;
+    box = pe::Box::fromCellMatrix(cell, Eigen::Vector3d(-1.0, 2.0, -0.5));
+  }
+
+  constexpr int nSamples = 140;
+  constexpr unsigned int seed = 4242U;
+
+  pu::MCUniverseGenerator gen(box);
+  gen.setSeed(seed);
+  gen.addCrosslinkers(nSamples, 4, 2, pu::PositionDistribution::BLUE_NOISE);
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+    gen.getCrosslinkerUniverse();
+
+  // Independent brute-force replay with identical RNG stream
+  std::mt19937 rng(seed);
+  const bool useBoxFractional =
+    !box.isOrthogonal() || !box.getOrigin().isZero();
+  std::uniform_real_distribution<double> unitDist(0.0, 1.0);
+  std::uniform_real_distribution<double> distX(0.0, box.getLx());
+  std::uniform_real_distribution<double> distY(0.0, box.getLy());
+  std::uniform_real_distribution<double> distZ(0.0, box.getLz());
+  auto drawSample = [&]() -> Eigen::Vector3d {
+    if (useBoxFractional) {
+      return box.fromFractional(
+        Eigen::Vector3d(unitDist(rng), unitDist(rng), unitDist(rng)));
+    }
+    return Eigen::Vector3d(distX(rng), distY(rng), distZ(rng));
+  };
+
+  std::vector<Eigen::Vector3d> ref(static_cast<size_t>(nSamples));
+  for (int i = 0; i < nSamples; ++i) {
+    if (i == 0) {
+      ref[0] = drawSample();
+      continue;
+    }
+    const size_t numCandidates =
+      std::min<size_t>(static_cast<size_t>(i) + 1, 500);
+    std::vector<Eigen::Vector3d> candidates(numCandidates);
+    for (size_t j = 0; j < numCandidates; ++j) {
+      candidates[j] = drawSample();
+    }
+    double bestDistSq = -1.0;
+    size_t bestIdx = 0;
+    for (size_t j = 0; j < numCandidates; ++j) {
+      double minDistSq = std::numeric_limits<double>::infinity();
+      for (int k = 0; k < i; ++k) {
+        Eigen::Vector3d diff = ref[static_cast<size_t>(k)] - candidates[j];
+        box.handlePBC(diff);
+        const double d2 = diff.squaredNorm();
+        if (d2 < minDistSq) {
+          minDistSq = d2;
+        }
+      }
+      if (minDistSq > bestDistSq) {
+        bestDistSq = minDistSq;
+        bestIdx = j;
+      }
+    }
+    ref[static_cast<size_t>(i)] = candidates[bestIdx];
+  }
+
+  double blueMinDistSq = std::numeric_limits<double>::infinity();
+  for (size_t i = 0; i < static_cast<size_t>(nSamples); ++i) {
+    const Eigen::Vector3d actual(cu.xlinkX[i], cu.xlinkY[i], cu.xlinkZ[i]);
+    REQUIRE((actual - ref[i]).norm() < 1e-12);
+    for (size_t k = i + 1; k < static_cast<size_t>(nSamples); ++k) {
+      Eigen::Vector3d diff(cu.xlinkX[k] - cu.xlinkX[i],
+                           cu.xlinkY[k] - cu.xlinkY[i],
+                           cu.xlinkZ[k] - cu.xlinkZ[i]);
+      box.handlePBC(diff);
+      blueMinDistSq = std::min(blueMinDistSq, diff.squaredNorm());
+    }
+  }
+
+  // Verify blue-noise achieves larger minimum pairwise spacing than white noise
+  pu::MCUniverseGenerator whiteGen(box);
+  whiteGen.setSeed(seed);
+  whiteGen.addCrosslinkers(
+    nSamples, 4, 2, pu::PositionDistribution::WHITE_NOISE);
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& whiteCu =
+    whiteGen.getCrosslinkerUniverse();
+  double whiteMinDistSq = std::numeric_limits<double>::infinity();
+  for (size_t i = 0; i < static_cast<size_t>(nSamples); ++i) {
+    for (size_t k = i + 1; k < static_cast<size_t>(nSamples); ++k) {
+      Eigen::Vector3d diff(whiteCu.xlinkX[k] - whiteCu.xlinkX[i],
+                           whiteCu.xlinkY[k] - whiteCu.xlinkY[i],
+                           whiteCu.xlinkZ[k] - whiteCu.xlinkZ[i]);
+      box.handlePBC(diff);
+      whiteMinDistSq = std::min(whiteMinDistSq, diff.squaredNorm());
+    }
+  }
+  CHECK(blueMinDistSq > whiteMinDistSq);
+}
+
+TEST_CASE("linkStrandsToSolubleFraction reaches target across edge cases",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  const double target = GENERATE(0.0, 0.2, 0.31, 0.5, 1.0);
+  CAPTURE(target);
+  pu::MCUniverseGenerator gen(10.0, 10.0, 10.0);
+  gen.setSeed(12345);
+  gen.setBeadDistance(0.965);
+  gen.addCrosslinkers(40, 4, 2);
+  gen.addStrands(80, 10, 1);
+  gen.linkStrandsToSolubleFraction(target, 1.0);
+  CHECK_NOTHROW(gen.validateInternalState());
+
+  pylimer_tools::sim::mehp::MEHPSimulator sim =
+    gen.getMEHPSimulator({}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+  (void)sim.run();
+  const double actual = sim.getSolubleWeightFraction();
+  if (target == 1.0) {
+    CHECK(actual == Catch::Approx(1.0).margin(1e-12));
+  } else if (target == 0.0) {
+    CHECK(actual >= 0.0);
+    CHECK(actual <= 1.0);
+  } else {
+    CHECK(actual <= target + 0.05);
+  }
+}
+
+TEST_CASE("linkStrandsToSolubleFraction does not stop above the target",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  for (unsigned int seed = 1; seed <= 60; ++seed) {
+    CAPTURE(seed);
+    pu::MCUniverseGenerator gen(10.0, 10.0, 10.0);
+    gen.setSeed(seed);
+    gen.setBeadDistance(0.965);
+    gen.addCrosslinkers(40, 4, 2);
+    gen.addStrands(80, 10, 1);
+    gen.linkStrandsToSolubleFraction(0.4, 1.0);
+
+    pylimer_tools::sim::mehp::MEHPSimulator sim = gen.getMEHPSimulator(
+      {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+    (void)sim.run();
+    CHECK(sim.getSolubleWeightFraction() <= 0.4 + 1e-9);
+  }
+}
+
+TEST_CASE("linkStrandsToSolubleFraction handles zero crosslinks and already "
+          "below target",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  SECTION("Zero crosslinks")
+  {
+    pu::MCUniverseGenerator gen(10.0, 10.0, 10.0);
+    gen.setSeed(7);
+    gen.addStrands(10, 5, 1);
+    CHECK_NOTHROW(gen.linkStrandsToSolubleFraction(0.5, 1.0));
+    CHECK(gen.getCurrentStrandsConversion() == 0.0);
+  }
+
+  SECTION("Already below target")
+  {
+    pu::MCUniverseGenerator gen(10.0, 10.0, 10.0);
+    gen.setSeed(12345);
+    gen.setBeadDistance(0.965);
+    gen.addCrosslinkers(40, 4, 2);
+    gen.addStrands(80, 10, 1);
+    gen.linkStrandsToSolubleFraction(0.2, 1.0);
+    const double convBefore = gen.getCurrentCrosslinkerConversion();
+    gen.linkStrandsToSolubleFraction(0.8, 1.0);
+    CHECK(gen.getCurrentCrosslinkerConversion() ==
+          Catch::Approx(convBefore).margin(1e-12));
+  }
+}
+
+TEST_CASE("sampleExactGaussianChain preserves constraints and statistics",
+          "[sim][MCSimulator]")
+{
+  std::mt19937 rng(9876);
+  constexpr double targetB2 = 1.44;
+  constexpr size_t nBeads = 25;
+  constexpr size_t nChains = 4000;
+
+  // Invalid variance throws
+  Eigen::VectorXd dummy = Eigen::VectorXd::Zero(9);
+  CHECK_THROWS_AS(pylimer_tools::sim::sampleExactGaussianChain(dummy, 0.0, rng),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(
+    pylimer_tools::sim::sampleExactGaussianChain(dummy, -1.0, rng),
+    std::invalid_argument);
+  CHECK_THROWS_AS(pylimer_tools::sim::sampleExactGaussianChain(
+                    dummy, std::numeric_limits<double>::infinity(), rng),
+                  std::invalid_argument);
+
+  // (true, true): exact Brownian bridge preserves both endpoints
+  Eigen::VectorXd bridge(3 * nBeads);
+  bridge.setZero();
+  const Eigen::Vector3d r0(1.2, -2.3, 0.7);
+  const Eigen::Vector3d rM(4.5, 1.1, -3.2);
+  bridge.segment<3>(0) = r0;
+  bridge.segment<3>(3 * (nBeads - 1)) = rM;
+  pylimer_tools::sim::sampleExactGaussianChain(
+    bridge, targetB2, rng, true, true);
+  CHECK((bridge.segment<3>(0) - r0).norm() == 0.0);
+  CHECK((bridge.segment<3>(3 * (nBeads - 1)) - rM).norm() == 0.0);
+
+  // (true, false): forward random walk preserves first bead & <b^2>, <R_ee^2>
+  double sumB2 = 0.0;
+  double sumRee2 = 0.0;
+  Eigen::VectorXd chain(3 * nBeads);
+  for (size_t c = 0; c < nChains; ++c) {
+    chain.segment<3>(0) = r0;
+    pylimer_tools::sim::sampleExactGaussianChain(
+      chain, targetB2, rng, true, false);
+    REQUIRE((chain.segment<3>(0) - r0).norm() == 0.0);
+    for (size_t k = 1; k < nBeads; ++k) {
+      sumB2 +=
+        (chain.segment<3>(3 * k) - chain.segment<3>(3 * (k - 1))).squaredNorm();
+    }
+    sumRee2 +=
+      (chain.segment<3>(3 * (nBeads - 1)) - chain.segment<3>(0)).squaredNorm();
+  }
+  CHECK_THAT(sumB2 / static_cast<double>(nChains * (nBeads - 1)),
+             Catch::Matchers::WithinRel(targetB2, 0.02));
+  CHECK_THAT(sumRee2 / static_cast<double>(nChains),
+             Catch::Matchers::WithinRel(
+               static_cast<double>(nBeads - 1) * targetB2, 0.05));
+
+  // (false, true): backward random walk preserves last bead
+  chain.segment<3>(3 * (nBeads - 1)) = rM;
+  pylimer_tools::sim::sampleExactGaussianChain(
+    chain, targetB2, rng, false, true);
+  CHECK((chain.segment<3>(3 * (nBeads - 1)) - rM).norm() == 0.0);
+
+  // (false, false): preserves center of mass
+  chain.setLinSpaced(3 * nBeads, -1.0, 5.0);
+  Eigen::Vector3d comBefore = Eigen::Vector3d::Zero();
+  for (size_t k = 0; k < nBeads; ++k) {
+    comBefore += chain.segment<3>(3 * k);
+  }
+  comBefore /= static_cast<double>(nBeads);
+  pylimer_tools::sim::sampleExactGaussianChain(
+    chain, targetB2, rng, false, false);
+  Eigen::Vector3d comAfter = Eigen::Vector3d::Zero();
+  for (size_t k = 0; k < nBeads; ++k) {
+    comAfter += chain.segment<3>(3 * k);
+  }
+  comAfter /= static_cast<double>(nBeads);
+  CHECK((comAfter - comBefore).norm() < 1e-12);
+}
+
+TEST_CASE("MCUniverseGenerator supports EXACT_GAUSSIAN equilibration mode",
+          "[generator][MCUniverseGenerator][MCSimulator]")
+{
+  pu::MCUniverseGenerator gen(18.0, 18.0, 18.0);
+  gen.setSeed(31415);
+  gen.setMeanSquaredBeadDistance(1.2);
+  gen.configChainEquilibrationMode(
+    pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN);
+  REQUIRE(gen.getChainEquilibrationMode() ==
+          pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN);
+
+  gen.addCrosslinkers(30, 4, 2);
+  gen.addStrands(60, 20, 1);
+  gen.addSolventChains(10, 15, 3);
+  gen.linkStrandsToConversion(0.8);
+
+  const pe::Universe universe = gen.getUniverse();
+  const pu::BondLengthStats streamBondStats = gen.computeBondLengthStats();
+  const pu::BondLengthStats univBondStats =
+    pc::computeBondLengthStats(universe);
+  CHECK(streamBondStats.nrOfBonds == univBondStats.nrOfBonds);
+  CHECK(streamBondStats.meanBondLength ==
+        Catch::Approx(univBondStats.meanBondLength).margin(1e-10));
+  CHECK(streamBondStats.meanSquaredBondLength ==
+        Catch::Approx(univBondStats.meanSquaredBondLength).margin(1e-10));
+
+  const pu::EndToEndStats streamFreeRee =
+    gen.computeEndToEndStats(pu::StrandCategory::FREE_CHAIN);
+  const pu::EndToEndStats univFreeRee =
+    pc::computeEndToEndStats(universe, 2, pu::StrandCategory::FREE_CHAIN);
+  CHECK(streamFreeRee.nrOfStrands == univFreeRee.nrOfStrands);
+  CHECK(streamFreeRee.nrOfStrands >= 10);
+
+  // Copy preserves mode
+  pu::MCUniverseGenerator copy(gen);
+  CHECK(copy.getChainEquilibrationMode() ==
+        pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN);
 }

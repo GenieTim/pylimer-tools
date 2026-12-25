@@ -26,6 +26,7 @@ from pylimer_tools.calc.structure_analysis import (
     compute_mean_end_to_end_vectors,
     compute_stoichiometric_imbalance,
     determine_chain_functionality_per_type,
+    measure_lower_bound_weight_fraction_of_soluble_material,
     measure_weight_fraction_of_backbone,
     measure_weight_fraction_of_dangling_chains,
     measure_weight_fraction_of_soluble_material,
@@ -160,7 +161,7 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         self.assertEqual([3], ignore)
 
     def test_measure_weight_fraction_of_dangling_chains_unset_masses(self):
-        """Test measure_weight_fraction_of_dangling_chains with unset masses."""
+        """Test measure_weight_fraction_of_dangling_chains with unset and partial masses."""
         universe = Universe(10, 10, 10)
         universe.add_atoms(
             [1, 2, 3, 4, 5],
@@ -177,6 +178,60 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         w_dang, n_dang = measure_weight_fraction_of_dangling_chains(universe, 2)
         self.assertAlmostEqual(3.0 / 5.0, w_dang)
         self.assertAlmostEqual(3.0 / 5.0, n_dang)
+
+        # Partial masses: type 2 = 3.0, type 1 defaults to 1.0
+        # total = 2*3.0 + 3*1.0 = 9.0, dangling = 3.0 + 2*1.0 = 5.0
+        universe.set_masses({2: 3.0})
+        w_dang_p, n_dang_p = measure_weight_fraction_of_dangling_chains(universe, 2)
+        self.assertAlmostEqual(5.0 / 9.0, w_dang_p)
+        self.assertAlmostEqual(3.0 / 5.0, n_dang_p)
+
+    def test_lower_bound_weight_fraction_of_soluble_material(self):
+        """Test C++-backed lower-bound soluble weight fraction across edge cases."""
+        self.assertEqual(
+            0.0,
+            measure_lower_bound_weight_fraction_of_soluble_material(self.emptyUniverse),
+        )
+
+        # Backbone tree (mass 5), small tree (mass 2), self-loop (mass 1),
+        # parallel bond (mass 2), 3-ring (mass 3) => total 13, max 5
+        net = Universe(20, 20, 20)
+        ids = list(range(1, 14))
+        n = len(ids)
+        net.add_atoms(
+            ids, [1] * n, [0.0] * n, [0.0] * n, [0.0] * n, [0] * n, [0] * n, [0] * n
+        )
+        net.set_masses({1: 1.0})
+        bf = [1, 2, 3, 4, 6, 8, 9, 9, 11, 12, 13]
+        bt = [2, 3, 4, 5, 7, 8, 10, 10, 12, 13, 11]
+        net.add_bonds(len(bf), bf, bt, [1] * len(bf), False, False)
+
+        # rel_tol=0.75 => threshold=3.75 => only small tree (mass 2) is acyclic and < threshold
+        self.assertAlmostEqual(
+            2.0 / 13.0,
+            measure_lower_bound_weight_fraction_of_soluble_material(
+                net, crosslinker_type=2, rel_tol=0.75
+            ),
+        )
+        # abs_tol=1.5 => none (small tree mass is 2 >= 1.5)
+        self.assertAlmostEqual(
+            0.0,
+            measure_lower_bound_weight_fraction_of_soluble_material(
+                net, crosslinker_type=2, abs_tol=1.5
+            ),
+        )
+        # abs_tol=10.0 => backbone (5) + small tree (2) = 7
+        self.assertAlmostEqual(
+            7.0 / 13.0,
+            measure_lower_bound_weight_fraction_of_soluble_material(
+                net, crosslinker_type=2, abs_tol=10.0
+            ),
+        )
+        # Also verify direct Universe method matches
+        self.assertAlmostEqual(
+            2.0 / 13.0,
+            net.compute_lower_bound_soluble_weight_fraction(rel_tol=0.75),
+        )
 
     def test_compute_mean_end_to_end_vectors_missing_keys(self):
         """Test that missing molecules in a subset of networks raises ValueError."""

@@ -2,6 +2,7 @@
 
 #include "BoolUtils.h"
 #include "ParallelExceptionGuard.h"
+#include "PeriodicGridUtils.h"
 #include <limits>
 #include <numbers>
 #include <numeric>
@@ -248,7 +249,8 @@ MCUniverseGenerator::getUniverse() const
           this->simplifiedUniverse,
           strandI,
           this->simplifiedUniverse.strandSeeds[strandI],
-          static_cast<int>(this->nMcSteps));
+          static_cast<int>(this->nMcSteps),
+          this->chainEquilibrationMode);
       RUNTIME_EXP_IFN(coordinates.size() == 3 * nBeadsInStrand,
                       "Inconsistent coordinate size");
       RUNTIME_EXP_IFN(!coordinates.array().isNaN().any(),
@@ -1039,6 +1041,116 @@ MCUniverseGenerator::linkStrandsToConversion(
   }
 }
 
+double
+MCUniverseGenerator::estimateSolubleWeightFraction() const
+{
+  const CrosslinkerUniverse& cu = this->simplifiedUniverse;
+  const size_t nCrosslinks = cu.xlinkTypes.size();
+  const size_t nStrands = cu.strandFrom.size();
+
+  double nTotal = static_cast<double>(nCrosslinks);
+  for (size_t s = 0; s < nStrands; ++s) {
+    nTotal += static_cast<double>(cu.beadsInStrand[s]);
+  }
+  if (nTotal <= 0.0 || nCrosslinks == 0) {
+    return 1.0;
+  }
+
+  std::vector<Eigen::Vector3d> positions(nCrosslinks);
+  for (size_t i = 0; i < nCrosslinks; ++i) {
+    Eigen::Vector3d pos(cu.xlinkX[i], cu.xlinkY[i], cu.xlinkZ[i]);
+    this->box.handlePBC(pos);
+    positions[i] = pos;
+  }
+
+  struct AdjacencyEdge
+  {
+    size_t to;
+    Eigen::Vector3d boxOffset;
+  };
+  std::vector<std::vector<AdjacencyEdge>> adj(nCrosslinks);
+  for (size_t s = 0; s < nStrands; ++s) {
+    const long int from = cu.strandFrom[s];
+    const long int to = cu.strandTo[s];
+    if (from < 0 || to < 0 || from == to) {
+      continue;
+    }
+    const size_t u = static_cast<size_t>(from);
+    const size_t v = static_cast<size_t>(to);
+    const Eigen::Vector3d isDist = positions[v] - positions[u];
+    Eigen::Vector3d shouldBeDist = isDist;
+    this->box.handlePBC(shouldBeDist);
+    const Eigen::Vector3d boxOffset = shouldBeDist - isDist;
+    adj[u].push_back(AdjacencyEdge{ v, boxOffset });
+    adj[v].push_back(AdjacencyEdge{ u, -boxOffset });
+  }
+
+  std::vector<uint8_t> visited(nCrosslinks, 0);
+  std::vector<uint8_t> nodeActive(nCrosslinks, 0);
+  std::vector<Eigen::Vector3d> pot(nCrosslinks, Eigen::Vector3d::Zero());
+  std::vector<size_t> queue;
+  std::vector<size_t> component;
+  queue.reserve(nCrosslinks);
+  component.reserve(nCrosslinks);
+
+  constexpr double kWindingTolSq = 1e-12;
+  for (size_t start = 0; start < nCrosslinks; ++start) {
+    if (visited[start] != 0 || adj[start].empty()) {
+      continue;
+    }
+    visited[start] = 1;
+    pot[start].setZero();
+    queue.clear();
+    component.clear();
+    queue.push_back(start);
+    component.push_back(start);
+
+    bool componentActive = false;
+    size_t head = 0;
+    while (head < queue.size()) {
+      const size_t u = queue[head++];
+      for (const AdjacencyEdge& edge : adj[u]) {
+        const Eigen::Vector3d expectedPot = pot[u] - edge.boxOffset;
+        if (visited[edge.to] == 0) {
+          visited[edge.to] = 1;
+          pot[edge.to] = expectedPot;
+          queue.push_back(edge.to);
+          component.push_back(edge.to);
+        } else if (!componentActive &&
+                   (expectedPot - pot[edge.to]).squaredNorm() > kWindingTolSq) {
+          componentActive = true;
+        }
+      }
+    }
+
+    if (componentActive) {
+      for (const size_t node : component) {
+        nodeActive[node] = 1;
+      }
+    }
+  }
+
+  double activeAtoms = 0.0;
+  for (size_t i = 0; i < nCrosslinks; ++i) {
+    if (nodeActive[i] != 0) {
+      activeAtoms += 1.0;
+    }
+  }
+  for (size_t s = 0; s < nStrands; ++s) {
+    const long int from = cu.strandFrom[s];
+    const long int to = cu.strandTo[s];
+    const bool fromActive =
+      (from >= 0) && (nodeActive[static_cast<size_t>(from)] != 0);
+    const bool toActive =
+      (to >= 0) && (nodeActive[static_cast<size_t>(to)] != 0);
+    if (fromActive || toActive) {
+      activeAtoms += static_cast<double>(cu.beadsInStrand[s]);
+    }
+  }
+
+  return 1.0 - (activeAtoms / nTotal);
+}
+
 void
 MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
                                                   const double cInfinity)
@@ -1047,63 +1159,223 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
                      "Soluble fraction must be between 0 and 1, got " +
                        std::to_string(targetSolubleFraction) + ".");
 
-  BackTrackStatus status = BackTrackStatus::TRACK_FORWARD;
-  long int nSteps = 0;
-  long int lastStep = 0;
-  long int currentStep = 0;
+  enum class Phase
+  {
+    EST_INIT,
+    EST_STRIDE,
+    EST_BISECT,
+    MEHP_EVAL_EST,
+    MEHP_BACKTRACK_EXP,
+    MEHP_FORWARD_EXP,
+    MEHP_BISECT,
+  };
+
+  bool initialized = false;
+  Phase phase = Phase::EST_INIT;
   long int totalNrOfSteps = 0;
+  long int lastStepIdx = 0;
+  long int stride = 1;
+  long int targetStep = 0;
+  long int estLo = 0;
+  long int estHi = 0;
+  long int kEst = 0;
+  bool hasProvenEstLo = false;
+  long int mehpLo = 0;
+  long int mehpHi = 0;
+  long int mehpStep = 1;
+
+  auto evaluateMehp = [](const MCUniverseGenerator& gen) -> double {
+    pylimer_tools::sim::mehp::MEHPSimulator forceBalance = gen.getMEHPSimulator(
+      {}, pylimer_tools::sim::mehp::EntanglementMode::NONE);
+    (void)forceBalance.run();
+    return forceBalance.getSolubleWeightFraction();
+  };
 
   this->linkStrandsCallback(
     [targetSolubleFraction,
-     &status,
-     &nSteps,
-     &lastStep,
-     &currentStep,
-     &totalNrOfSteps](const MCUniverseGenerator& gen,
-                      const long int nStrandsRemaining) {
-      if (currentStep == 0) {
-        // go all in, we want to jump to end to know when to stop
-        nSteps = nStrandsRemaining;
+     &initialized,
+     &phase,
+     &totalNrOfSteps,
+     &lastStepIdx,
+     &stride,
+     &targetStep,
+     &estLo,
+     &estHi,
+     &kEst,
+     &hasProvenEstLo,
+     &mehpLo,
+     &mehpHi,
+     &mehpStep,
+     &evaluateMehp](const MCUniverseGenerator& gen,
+                    const long int nStrandsRemaining) -> BackTrackStatus {
+      if (!initialized) {
+        initialized = true;
         totalNrOfSteps = nStrandsRemaining;
-      }
-      // nothing left to undo: the target cannot be approached any further
-      if (status == BackTrackStatus::TRACK_BACKWARD &&
-          nStrandsRemaining == totalNrOfSteps) {
-        return BackTrackStatus::STOP;
-      }
-      currentStep += 1;
-      nSteps = std::max<long int>(nSteps, 1L);
-      // make large step without force relaxation
-      if ((currentStep < lastStep + nSteps) &&
-          // but only if the last strand will not be reached with this large
-          // step
-          (nStrandsRemaining > 2)) {
-        return status;
+        lastStepIdx = totalNrOfSteps - 1;
+        stride = std::max<long int>(1L, totalNrOfSteps / 64L);
+        targetStep = 0;
+        phase = Phase::EST_INIT;
       }
 
-      lastStep = currentStep;
-      // actually start force relaxation
-      pylimer_tools::sim::mehp::MEHPSimulator forceBalance =
-        gen.getMEHPSimulator({},
-                             pylimer_tools::sim::mehp::EntanglementMode::NONE);
-      (void)forceBalance.run();
+      const long int done = totalNrOfSteps - nStrandsRemaining;
+      if (done < targetStep) {
+        return BackTrackStatus::TRACK_FORWARD;
+      }
+      if (done > targetStep) {
+        return BackTrackStatus::TRACK_BACKWARD;
+      }
 
-      // finally, calculate the soluble fraction
-      const double solubleFraction = forceBalance.getSolubleWeightFraction();
-      if (solubleFraction > targetSolubleFraction) {
-        nSteps /= 2;
-        status = BackTrackStatus::TRACK_FORWARD;
-        return status;
-      } else if (APPROX_EQUAL(solubleFraction, targetSolubleFraction, 1e-12)) {
+      // Phase 1: fast topological/PBC-winding estimate (0 MEHP calls)
+      if (phase == Phase::EST_INIT) {
+        const double est = gen.estimateSolubleWeightFraction();
+        if (est <= targetSolubleFraction || lastStepIdx == 0) {
+          kEst = 0;
+          hasProvenEstLo = false;
+          targetStep = 0;
+          phase = Phase::MEHP_EVAL_EST;
+        } else {
+          estLo = 0;
+          targetStep = std::min(lastStepIdx, estLo + stride);
+          phase = Phase::EST_STRIDE;
+          return BackTrackStatus::TRACK_FORWARD;
+        }
+      } else if (phase == Phase::EST_STRIDE) {
+        const double est = gen.estimateSolubleWeightFraction();
+        if (est <= targetSolubleFraction) {
+          estHi = done;
+          if (estHi - estLo <= 1) {
+            kEst = estHi;
+            hasProvenEstLo = true;
+            targetStep = kEst;
+            phase = Phase::MEHP_EVAL_EST;
+          } else {
+            targetStep = estLo + (estHi - estLo) / 2;
+            phase = Phase::EST_BISECT;
+            return BackTrackStatus::TRACK_BACKWARD;
+          }
+        } else if (done >= lastStepIdx) {
+          kEst = lastStepIdx;
+          hasProvenEstLo = false;
+          targetStep = lastStepIdx;
+          phase = Phase::MEHP_EVAL_EST;
+        } else {
+          estLo = done;
+          targetStep = std::min(lastStepIdx, estLo + stride);
+          return BackTrackStatus::TRACK_FORWARD;
+        }
+      } else if (phase == Phase::EST_BISECT) {
+        const double est = gen.estimateSolubleWeightFraction();
+        if (est <= targetSolubleFraction) {
+          estHi = done;
+        } else {
+          estLo = done;
+        }
+        if (estHi - estLo <= 1) {
+          kEst = estHi;
+          hasProvenEstLo = true;
+          targetStep = kEst;
+          phase = Phase::MEHP_EVAL_EST;
+          if (done < kEst) {
+            return BackTrackStatus::TRACK_FORWARD;
+          }
+        } else {
+          targetStep = estLo + (estHi - estLo) / 2;
+          return (done < targetStep) ? BackTrackStatus::TRACK_FORWARD
+                                     : BackTrackStatus::TRACK_BACKWARD;
+        }
+      }
+
+      // Phase 2: exact MEHP verification & refinement
+      const double wMehp = evaluateMehp(gen);
+      if (APPROX_EQUAL(wMehp, targetSolubleFraction, 1e-12)) {
         return BackTrackStatus::STOP;
-      } else {
-        if (nSteps == 1 || nStrandsRemaining == totalNrOfSteps) {
+      }
+
+      if (phase == Phase::MEHP_EVAL_EST) {
+        if (wMehp < targetSolubleFraction) {
+          if (kEst == 0 || hasProvenEstLo) {
+            return BackTrackStatus::STOP;
+          }
+          mehpHi = done;
+          mehpStep = 1;
+          targetStep = std::max<long int>(0L, done - mehpStep);
+          phase = Phase::MEHP_BACKTRACK_EXP;
+          return BackTrackStatus::TRACK_BACKWARD;
+        }
+        if (done == lastStepIdx) {
+          return BackTrackStatus::TRACK_FORWARD;
+        }
+        mehpLo = done;
+        mehpStep = 1;
+        targetStep = std::min(lastStepIdx, done + mehpStep);
+        phase = Phase::MEHP_FORWARD_EXP;
+        return BackTrackStatus::TRACK_FORWARD;
+      }
+
+      if (phase == Phase::MEHP_BACKTRACK_EXP) {
+        if (wMehp > targetSolubleFraction) {
+          mehpLo = done;
+          if (mehpHi - mehpLo <= 1) {
+            // re-linking draws new partners, so mehpHi has to be evaluated
+            // again
+            targetStep = mehpHi;
+            mehpStep = 1;
+            phase = Phase::MEHP_FORWARD_EXP;
+            return BackTrackStatus::TRACK_FORWARD;
+          }
+          targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+          phase = Phase::MEHP_BISECT;
+          return BackTrackStatus::TRACK_FORWARD;
+        }
+        if (done == 0) {
           return BackTrackStatus::STOP;
         }
-        status = BackTrackStatus::TRACK_BACKWARD;
-        nSteps /= 2;
+        mehpHi = done;
+        mehpStep = (mehpStep > done / 2) ? done : (mehpStep * 2);
+        targetStep = done - mehpStep;
         return BackTrackStatus::TRACK_BACKWARD;
-      };
+      }
+
+      if (phase == Phase::MEHP_FORWARD_EXP) {
+        if (wMehp < targetSolubleFraction) {
+          mehpHi = done;
+          if (mehpHi - mehpLo <= 1) {
+            return BackTrackStatus::STOP;
+          }
+          targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+          phase = Phase::MEHP_BISECT;
+          return BackTrackStatus::TRACK_BACKWARD;
+        }
+        if (done == lastStepIdx) {
+          return BackTrackStatus::TRACK_FORWARD;
+        }
+        mehpLo = done;
+        const long int maxStepForward = lastStepIdx - done;
+        mehpStep =
+          (mehpStep > maxStepForward / 2) ? maxStepForward : (mehpStep * 2);
+        targetStep = done + mehpStep;
+        return BackTrackStatus::TRACK_FORWARD;
+      }
+
+      // Phase::MEHP_BISECT
+      if (wMehp > targetSolubleFraction) {
+        mehpLo = done;
+      } else {
+        mehpHi = done;
+      }
+      if (mehpHi - mehpLo <= 1) {
+        if (done == mehpHi) {
+          return BackTrackStatus::STOP;
+        }
+        // re-linking draws new partners, so mehpHi has to be evaluated again
+        targetStep = mehpHi;
+        mehpStep = 1;
+        phase = Phase::MEHP_FORWARD_EXP;
+        return BackTrackStatus::TRACK_FORWARD;
+      }
+      targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+      return (done < targetStep) ? BackTrackStatus::TRACK_FORWARD
+                                 : BackTrackStatus::TRACK_BACKWARD;
     },
     cInfinity);
 }
@@ -1385,7 +1657,8 @@ MCUniverseGenerator::sampleEntanglements(
                                       sameStrandCutoff,
                                       effectiveSeed,
                                       filteringMode,
-                                      static_cast<int>(this->nMcSteps));
+                                      static_cast<int>(this->nMcSteps),
+                                      this->chainEquilibrationMode);
 }
 
 pylimer_tools::sim::mehp::MEHPSimulator
@@ -1708,9 +1981,13 @@ MCUniverseGenerator::generateRandomWhitePositions(const int nSamples)
 Eigen::VectorXd
 MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
 {
+  if (nSamples <= 0) {
+    return Eigen::VectorXd(0);
+  }
   Eigen::VectorXd coordinates = Eigen::VectorXd::Zero(3 * nSamples);
+  const bool boxIsOrthogonal = this->box.isOrthogonal();
   const bool useBoxFractional =
-    !this->box.isOrthogonal() || !this->box.getOrigin().isZero();
+    !boxIsOrthogonal || !this->box.getOrigin().isZero();
   std::uniform_real_distribution<double> unitDist(0.0, 1.0);
 
   auto drawSample = [&]() -> Eigen::Vector3d {
@@ -1722,13 +1999,89 @@ MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
       this->distX(this->rng), this->distY(this->rng), this->distZ(this->rng));
   };
 
-  // blue noise
+  const Eigen::Vector3d boxL = this->box.getL();
+  const double Lx = boxL[0];
+  const double Ly = boxL[1];
+  const double Lz = boxL[2];
+  const double invLx = 1.0 / Lx;
+  const double invLy = 1.0 / Ly;
+  const double invLz = 1.0 / Lz;
+  const double volume = this->box.getVolume();
+  const bool canUseGrid = std::isfinite(volume) && volume > 0.0;
+
+  auto distSqFunc = [&](const Eigen::Vector3d& a,
+                        const Eigen::Index k) -> double {
+    if (boxIsOrthogonal) {
+      double dx = coordinates(3 * k) - a[0];
+      double dy = coordinates(3 * k + 1) - a[1];
+      double dz = coordinates(3 * k + 2) - a[2];
+      dx -= Lx * std::rint(dx * invLx);
+      dy -= Ly * std::rint(dy * invLy);
+      dz -= Lz * std::rint(dz * invLz);
+      return dx * dx + dy * dy + dz * dz;
+    }
+    Eigen::Vector3d diff(coordinates(3 * k) - a[0],
+                         coordinates(3 * k + 1) - a[1],
+                         coordinates(3 * k + 2) - a[2]);
+    this->box.handlePBC(diff);
+    return diff.squaredNorm();
+  };
+
+  constexpr Eigen::Index kGridStart = 64;
+  constexpr size_t kMaxGridCells = 4000000;
+  PeriodicGridGeometry grid;
+  std::vector<int> cellHead;
+  std::vector<int> nextSample(static_cast<size_t>(nSamples), -1);
+  Eigen::Index gridRebuildAt = kGridStart;
+  bool gridActive = false;
+
+  auto cellIndexOf = [&](const Eigen::Vector3d& pos) -> size_t {
+    if (grid.isOrthogonal) {
+      return grid.cellIndexOrthogonal(pos[0], pos[1], pos[2]);
+    }
+    return grid.cellIndexTriclinic(pos);
+  };
+
+  auto rebuildGrid = [&](const Eigen::Index count) -> void {
+    const size_t targetCount = static_cast<size_t>(count);
+    const double targetCellSize =
+      std::cbrt(volume / static_cast<double>(targetCount));
+    const size_t maxCells =
+      std::clamp<size_t>(targetCount * 2, 1, kMaxGridCells);
+    const std::array<size_t, 3> dims = computePeriodicGridDims(
+      this->box.getReducedPerpendicularThicknesses(), targetCellSize, maxCells);
+    grid = PeriodicGridGeometry(this->box, dims);
+    cellHead.assign(grid.totalCells, -1);
+    for (Eigen::Index k = 0; k < count; ++k) {
+      const size_t c = cellIndexOf(coordinates.segment<3>(3 * k));
+      nextSample[static_cast<size_t>(k)] = cellHead[c];
+      cellHead[c] = static_cast<int>(k);
+    }
+    gridActive = true;
+    const size_t nSamplesU = static_cast<size_t>(nSamples);
+    gridRebuildAt = (targetCount > nSamplesU / 8)
+                      ? static_cast<Eigen::Index>(nSamplesU) + 1
+                      : static_cast<Eigen::Index>(targetCount * 8);
+  };
+
+  auto periodicCellDist = [](const long int w,
+                             const long int c,
+                             const long int n) noexcept -> long int {
+    const long int d = std::abs(w - c);
+    return std::min(d, n - d);
+  };
+
+  // blue noise (Mitchell's best-candidate algorithm)
   // inspiration:
   // https://github.com/Atrix256/RandomCode/blob/master/Mitchell/Source.cpp
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(nSamples); ++i) {
     if (i == 0) {
       coordinates.segment<3>(0) = drawSample();
       continue;
+    }
+
+    if (canUseGrid && i == gridRebuildAt) {
+      rebuildGrid(i);
     }
 
     const size_t numCandidates =
@@ -1740,42 +2093,202 @@ MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
       candidates[j] = drawSample();
     }
 
-    // Pick the candidate with the largest distance to its closest sample;
-    // on ties, the first one. Evaluating a candidate stops as soon as it
-    // cannot beat the best so far in its thread, which does not change the
+    // Pick the candidate with the largest squared distance to its closest
+    // sample; on ties, the first one. Evaluating a candidate stops as soon as
+    // it cannot beat the best so far in its thread, which does not change the
     // result.
-    double bestDistance = -1.0;
+    double bestDistSq = -1.0;
     size_t bestIdx = 0;
 #ifdef OPENMP_FOUND
-#pragma omp parallel if (numCandidates * static_cast<size_t>(i) >= 50000)
+#pragma omp parallel if (numCandidates >= 256 && static_cast<size_t>(i) >= 256)
 #endif
     {
-      double localBestDistance = -1.0;
+      double localBestDistSq = -1.0;
       size_t localBestIdx = 0;
 #ifdef OPENMP_FOUND
 #pragma omp for schedule(static) nowait
 #endif
       for (size_t j = 0; j < numCandidates; ++j) {
         const Eigen::Vector3d& candidate = candidates[j];
-        double minDistance = std::numeric_limits<double>::max();
+        double minDistSq = std::numeric_limits<double>::infinity();
         bool pruned = false;
-        for (Eigen::Index k = 0; k < i; ++k) {
-          const double dist = this->getDistance(candidate[0],
-                                                candidate[1],
-                                                candidate[2],
-                                                coordinates(3 * k),
-                                                coordinates(3 * k + 1),
-                                                coordinates(3 * k + 2));
-          if (dist <= localBestDistance) {
-            pruned = true;
-            break;
+
+        if (!gridActive) {
+          for (Eigen::Index k = 0; k < i; ++k) {
+            const double d2 = distSqFunc(candidate, k);
+            if (d2 <= localBestDistSq) {
+              pruned = true;
+              break;
+            }
+            if (d2 < minDistSq) {
+              minDistSq = d2;
+            }
           }
-          if (dist < minDistance) {
-            minDistance = dist;
+        } else {
+          const Eigen::Array3d frac = grid.wrappedFractional(candidate);
+          const Eigen::Vector3d rel = (frac * grid.perpL).matrix();
+          const long int nx = static_cast<long int>(grid.nCells[0]);
+          const long int ny = static_cast<long int>(grid.nCells[1]);
+          const long int nz = static_cast<long int>(grid.nCells[2]);
+          const size_t candFlat = cellIndexOf(candidate);
+          const size_t cxU = candFlat % grid.nCells[0];
+          const size_t remFlat = candFlat / grid.nCells[0];
+          const size_t cyU = remFlat % grid.nCells[1];
+          const size_t czU = remFlat / grid.nCells[1];
+          const long int cx = static_cast<long int>(cxU);
+          const long int cy = static_cast<long int>(cyU);
+          const long int cz = static_cast<long int>(czU);
+
+          auto scanCell = [&](const size_t cellIdx) -> void {
+            for (int k = cellHead[cellIdx]; k >= 0;
+                 k = nextSample[static_cast<size_t>(k)]) {
+              const double d2 =
+                distSqFunc(candidate, static_cast<Eigen::Index>(k));
+              if (d2 <= localBestDistSq) {
+                pruned = true;
+                return;
+              }
+              if (d2 < minDistSq) {
+                minDistSq = d2;
+              }
+            }
+          };
+
+          auto minCellGap = [&](const size_t ic,
+                                const size_t d) noexcept -> double {
+            const Eigen::Index dIdx = static_cast<Eigen::Index>(d);
+            const double r = rel[dIdx];
+            const double cw = grid.cellWidth[dIdx];
+            const double L = grid.perpL[dIdx];
+            const double lo = static_cast<double>(ic) * cw;
+            const double hi = static_cast<double>(ic + 1) * cw;
+            if (r >= lo && r <= hi) {
+              return 0.0;
+            }
+            const double gapDirect = (r < lo) ? (lo - r) : (r - hi);
+            const double gapWrapped = (r < lo) ? (r + L - hi) : (lo + L - r);
+            const double margin = 1e-12 * L + 1e-14;
+            return std::max(0.0, std::min(gapDirect, gapWrapped) - margin);
+          };
+
+          // 1. Scan initial 3x3x3 neighborhood (no duplicate cell visits)
+          const long int loZ0 = (nz <= 3) ? 0 : (cz - 1);
+          const long int hiZ0 = (nz <= 3) ? (nz - 1) : (cz + 1);
+          const long int loY0 = (ny <= 3) ? 0 : (cy - 1);
+          const long int hiY0 = (ny <= 3) ? (ny - 1) : (cy + 1);
+          const long int loX0 = (nx <= 3) ? 0 : (cx - 1);
+          const long int hiX0 = (nx <= 3) ? (nx - 1) : (cx + 1);
+          for (long int iz = loZ0; iz <= hiZ0 && !pruned; ++iz) {
+            const size_t wz = wrapCellIndex(iz, grid.nCells[2]);
+            for (long int iy = loY0; iy <= hiY0 && !pruned; ++iy) {
+              const size_t wy = wrapCellIndex(iy, grid.nCells[1]);
+              for (long int ix = loX0; ix <= hiX0 && !pruned; ++ix) {
+                const size_t wx = wrapCellIndex(ix, grid.nCells[0]);
+                scanCell(grid.flatIndex(wx, wy, wz));
+              }
+            }
+          }
+
+          // 2. If 3x3x3 was empty, expand shell-by-shell until a sample is
+          // found or the whole grid is covered.
+          long int visitedShell = 1;
+          while (!pruned && !std::isfinite(minDistSq)) {
+            if (isFullStencilAxis(visitedShell, nx) &&
+                isFullStencilAxis(visitedShell, ny) &&
+                isFullStencilAxis(visitedShell, nz)) {
+              break;
+            }
+            const long int shell = visitedShell + 1;
+            const bool fullZ = isFullStencilAxis(shell, nz);
+            const bool fullY = isFullStencilAxis(shell, ny);
+            const bool fullX = isFullStencilAxis(shell, nx);
+            const long int loZ = fullZ ? 0 : (cz - shell);
+            const long int hiZ = fullZ ? (nz - 1) : (cz + shell);
+            const long int loY = fullY ? 0 : (cy - shell);
+            const long int hiY = fullY ? (ny - 1) : (cy + shell);
+            const long int loX = fullX ? 0 : (cx - shell);
+            const long int hiX = fullX ? (nx - 1) : (cx + shell);
+            for (long int iz = loZ; iz <= hiZ && !pruned; ++iz) {
+              const size_t wz = wrapCellIndex(iz, grid.nCells[2]);
+              const bool zInPrev =
+                periodicCellDist(static_cast<long int>(wz), cz, nz) <=
+                visitedShell;
+              for (long int iy = loY; iy <= hiY && !pruned; ++iy) {
+                const size_t wy = wrapCellIndex(iy, grid.nCells[1]);
+                const bool yzInPrev =
+                  zInPrev &&
+                  periodicCellDist(static_cast<long int>(wy), cy, ny) <=
+                    visitedShell;
+                for (long int ix = loX; ix <= hiX && !pruned; ++ix) {
+                  const size_t wx = wrapCellIndex(ix, grid.nCells[0]);
+                  if (yzInPrev &&
+                      periodicCellDist(static_cast<long int>(wx), cx, nx) <=
+                        visitedShell) {
+                    continue;
+                  }
+                  scanCell(grid.flatIndex(wx, wy, wz));
+                }
+              }
+            }
+            visitedShell = shell;
+          }
+
+          // 3. Scan any remaining cells within normalExtentCellRange that were
+          // not already covered by visitedShell.
+          const bool gridCovered = isFullStencilAxis(visitedShell, nx) &&
+                                   isFullStencilAxis(visitedShell, ny) &&
+                                   isFullStencilAxis(visitedShell, nz);
+          if (!pruned && !gridCovered && std::isfinite(minDistSq)) {
+            const double searchRadius = std::sqrt(minDistSq);
+            const AxisCellRange range = grid.normalExtentCellRange(
+              rel, Eigen::Vector3d::Constant(searchRadius), true, true);
+            for (long int iz = range.lo[2]; iz <= range.hi[2] && !pruned;
+                 ++iz) {
+              const size_t wz = wrapCellIndex(iz, grid.nCells[2]);
+              const double gz = minCellGap(wz, 2);
+              const double gz2 = gz * gz;
+              if (gz2 >= minDistSq) {
+                continue;
+              }
+              const bool zInPrev =
+                periodicCellDist(static_cast<long int>(wz), cz, nz) <=
+                visitedShell;
+              for (long int iy = range.lo[1]; iy <= range.hi[1] && !pruned;
+                   ++iy) {
+                const size_t wy = wrapCellIndex(iy, grid.nCells[1]);
+                const double gy = minCellGap(wy, 1);
+                const double gzy2 =
+                  grid.isOrthogonal ? (gz2 + gy * gy) : (gy * gy);
+                if (gzy2 >= minDistSq) {
+                  continue;
+                }
+                const bool yzInPrev =
+                  zInPrev &&
+                  periodicCellDist(static_cast<long int>(wy), cy, ny) <=
+                    visitedShell;
+                for (long int ix = range.lo[0]; ix <= range.hi[0] && !pruned;
+                     ++ix) {
+                  const size_t wx = wrapCellIndex(ix, grid.nCells[0]);
+                  if (yzInPrev &&
+                      periodicCellDist(static_cast<long int>(wx), cx, nx) <=
+                        visitedShell) {
+                    continue;
+                  }
+                  const double gx = minCellGap(wx, 0);
+                  const double gapLbSq =
+                    grid.isOrthogonal ? (gzy2 + gx * gx) : (gx * gx);
+                  if (gapLbSq >= minDistSq) {
+                    continue;
+                  }
+                  scanCell(grid.flatIndex(wx, wy, wz));
+                }
+              }
+            }
           }
         }
-        if (!pruned && minDistance > localBestDistance) {
-          localBestDistance = minDistance;
+
+        if (!pruned && minDistSq > localBestDistSq) {
+          localBestDistSq = minDistSq;
           localBestIdx = j;
         }
       }
@@ -1783,16 +2296,20 @@ MCUniverseGenerator::generateRandomBluePositions(const int nSamples)
 #pragma omp critical(mcBlueNoiseBest)
 #endif
       {
-        if (localBestDistance > bestDistance ||
-            (localBestDistance == bestDistance && localBestIdx < bestIdx)) {
-          bestDistance = localBestDistance;
+        if (localBestDistSq > bestDistSq ||
+            (localBestDistSq == bestDistSq && localBestIdx < bestIdx)) {
+          bestDistSq = localBestDistSq;
           bestIdx = localBestIdx;
         }
       }
     }
     const Eigen::Vector3d bestCandidate = candidates[bestIdx];
-
     coordinates.segment<3>(3 * i) = bestCandidate;
+    if (gridActive) {
+      const size_t c = cellIndexOf(bestCandidate);
+      nextSample[static_cast<size_t>(i)] = cellHead[c];
+      cellHead[c] = static_cast<int>(i);
+    }
   }
 
   return coordinates;

@@ -1,12 +1,16 @@
 #!/usr/bin/env python
+import pickle
 import unittest
 
 from pylimer_tools_cpp import (
     BackTrackStatus,
     Box,
+    ChainEquilibrationMode,
+    EntanglementMode,
     LinearMaxDistanceProvider,
     MCUniverseGenerator,
     PositionDistribution,
+    StrandCategory,
     do_random_walk,
 )
 
@@ -47,6 +51,54 @@ class TestMCUniverseGeneratorBindings(unittest.TestCase):
     def test_random_walk_validates_bead_distances(self) -> None:
         with self.assertRaises(ValueError):
             do_random_walk(5, bead_distance=2.0, mean_squared_bead_distance=1.0)
+
+    def test_chain_equilibration_mode_and_pickle(self) -> None:
+        generator = MCUniverseGenerator(16.0, 16.0, 16.0)
+        generator.set_seed(77)
+        self.assertEqual(
+            generator.get_chain_equilibration_mode(),
+            ChainEquilibrationMode.METROPOLIS_MC,
+        )
+        generator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)
+        self.assertEqual(
+            generator.get_chain_equilibration_mode(),
+            ChainEquilibrationMode.EXACT_GAUSSIAN,
+        )
+        generator.add_crosslinkers(
+            20, position_distribution=PositionDistribution.BLUE_NOISE
+        )
+        generator.add_strands(40, [12] * 40)
+        generator.add_solvent_chains(5, 10)
+        generator.link_strands_to_conversion(0.8)
+
+        restored = pickle.loads(pickle.dumps(generator))
+        self.assertEqual(
+            restored.get_chain_equilibration_mode(),
+            ChainEquilibrationMode.EXACT_GAUSSIAN,
+        )
+        univ = restored.get_universe()
+        stream_stats = restored.compute_bond_length_stats()
+        univ_stats = univ.compute_bond_length_stats()
+        self.assertEqual(stream_stats.nr_of_bonds, univ_stats.nr_of_bonds)
+        self.assertAlmostEqual(
+            stream_stats.mean_squared_bond_length,
+            univ_stats.mean_squared_bond_length,
+            places=10,
+        )
+        self.assertEqual(
+            restored.compute_end_to_end_stats(StrandCategory.FREE_CHAIN).nr_of_strands,
+            5,
+        )
+
+    def test_link_strands_to_soluble_fraction(self) -> None:
+        generator = MCUniverseGenerator(10.0, 10.0, 10.0)
+        generator.set_seed(1234)
+        generator.add_crosslinkers(30, 4, 2)
+        generator.add_strands(60, [10] * 60)
+        generator.link_strands_to_soluble_fraction(0.4)
+        sim = generator.get_mehp_simulator(entanglement_mode=EntanglementMode.NONE)
+        sim.run()
+        self.assertLessEqual(sim.get_soluble_weight_fraction(), 0.45)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,13 @@ namespace {
     return distance.norm();
   }
 
+  double massOfTypeOrDefault(const std::map<int, double>& massPerType,
+                             const int type)
+  {
+    const std::map<int, double>::const_iterator it = massPerType.find(type);
+    return (it != massPerType.end()) ? it->second : 1.0;
+  }
+
   std::vector<double> computeMassPerComponent(
     const entities::Universe& u,
     const topo::ComponentDecomposition& decomp)
@@ -430,6 +437,87 @@ computeWeightFractions(const entities::Universe& u)
   return partialMasses;
 }
 
+std::pair<double, double>
+computeDanglingChainWeightFraction(const entities::Universe& u,
+                                   const int crossLinkerType)
+{
+  const size_t nAtoms = u.getNrOfAtoms();
+  if (nAtoms == 0) {
+    return { 0.0, 0.0 };
+  }
+
+  const std::vector<int32_t>& types = u.atoms().types;
+  const std::map<int, double>& massPerType = u.getMasses();
+
+  double weightTotal = 0.0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    weightTotal += massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
+  }
+
+  const topo::StrandDecomposition decomp =
+    topo::decomposeStrands(u, crossLinkerType);
+  const size_t nStrands = decomp.nrOfStrands();
+  size_t numDangling = 0;
+  double weightDangling = 0.0;
+
+  for (size_t s = 0; s < nStrands; ++s) {
+    if (decomp.strandTypes[s] != entities::MoleculeType::DANGLING_CHAIN) {
+      continue;
+    }
+    const std::span<const entities::VertexIdx> verts = decomp.verticesOf(s);
+    numDangling += verts.size();
+    for (const entities::VertexIdx v : verts) {
+      weightDangling +=
+        massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
+    }
+  }
+
+  const double numFraction =
+    static_cast<double>(numDangling) / static_cast<double>(nAtoms);
+  const double weightFraction =
+    (weightTotal == 0.0) ? 0.0 : (weightDangling / weightTotal);
+  return { weightFraction, numFraction };
+}
+
+double
+computeLowerBoundSolubleWeightFraction(const entities::Universe& u,
+                                       const double relTol,
+                                       const std::optional<double> absTol)
+{
+  if (u.getNrOfAtoms() == 0) {
+    return 0.0;
+  }
+
+  const topo::ComponentDecomposition decomp =
+    topo::computeConnectedComponents(u.graph());
+  const std::vector<double> clusterMass = computeMassPerComponent(u, decomp);
+  const double totalMass =
+    std::accumulate(clusterMass.begin(), clusterMass.end(), 0.0);
+  if (totalMass == 0.0) {
+    return 0.0;
+  }
+
+  const entities::BondGraph& g = u.graph();
+  const size_t nEdges = g.nrOfEdges();
+  std::vector<size_t> compEdges(decomp.nComponents, 0);
+  for (size_t e = 0; e < nEdges; ++e) {
+    compEdges[decomp.compOfVertex[g.edgeFrom[e]]] += 1;
+  }
+
+  const double maxMass =
+    *std::max_element(clusterMass.begin(), clusterMass.end());
+  const double threshold = absTol.has_value() ? *absTol : relTol * maxMass;
+
+  double solubleMass = 0.0;
+  for (size_t c = 0; c < decomp.nComponents; ++c) {
+    if (clusterMass[c] < threshold && compEdges[c] == decomp.compSizes[c] - 1) {
+      solubleMass += clusterMass[c];
+    }
+  }
+
+  return solubleMass / totalMass;
+}
+
 double
 computeWeightFractionOfClustersAssociatedWith(
   const entities::Universe& u,
@@ -608,8 +696,12 @@ countAtomsInSkinDistance(const entities::Universe& u,
   std::vector<size_t> result(nBins, 0);
 
   // Validate input distance shell boundaries.
+  INVALIDARG_EXP_IFN(std::isfinite(distances[0]),
+                     "Distances must all be finite.");
   INVALIDARG_EXP_IFN(distances[0] >= 0.0, "Distances must be positive.");
   for (size_t i = 1; i < distances.size(); ++i) {
+    INVALIDARG_EXP_IFN(std::isfinite(distances[i]),
+                       "Distances must all be finite.");
     if (distances[i] <= distances[i - 1]) {
       throw std::invalid_argument(
         "Distances must be increasing and unique, got " +
@@ -642,6 +734,22 @@ countAtomsInSkinDistance(const entities::Universe& u,
   for (size_t i = 0; i < distances.size(); ++i) {
     distSquared[i] = distances[i] * distances[i];
   }
+  const double minDistSq = distSquared.front();
+  const double maxDistSq = distSquared.back();
+  const double r0 = distances.front();
+  const double dr = (distances.back() - r0) / static_cast<double>(nBins);
+  const double invDr = (dr > 0.0) ? (1.0 / dr) : 0.0;
+  bool isUniform = (nBins > 8 && dr > 0.0 && std::isfinite(invDr));
+  if (isUniform) {
+    const double uniformTol = 1e-12 * dr;
+    for (size_t i = 1; i < nBins; ++i) {
+      const double expected = r0 + static_cast<double>(i) * dr;
+      if (std::abs(distances[i] - expected) > uniformTol) {
+        isUniform = false;
+        break;
+      }
+    }
+  }
 
 #ifdef OPENMP_FOUND
 #pragma omp parallel if (nAtoms > 64)
@@ -651,31 +759,56 @@ countAtomsInSkinDistance(const entities::Universe& u,
     Eigen::ArrayXi neighbours = Eigen::ArrayXi::Zero(32);
 
 #ifdef OPENMP_FOUND
-#pragma omp for schedule(static)
+#pragma omp for schedule(guided)
 #endif
     for (size_t a = 0; a < nAtoms; ++a) {
+      const Eigen::Vector3d posA =
+        coordinates.segment<3>(static_cast<Eigen::Index>(3 * a));
       const size_t nFound =
         static_cast<size_t>(neighbourList.getIndicesCloseToCoordinates(
-          neighbours,
-          coordinates.segment<3>(static_cast<Eigen::Index>(3 * a)),
-          listCutoff,
-          true));
+          neighbours, posA, listCutoff, true));
       for (size_t k = 0; k < nFound; ++k) {
         const size_t b =
           static_cast<size_t>(neighbours[static_cast<Eigen::Index>(k)]);
-        if (a == b) {
+        if (b <= a) {
           continue;
         }
         Eigen::Vector3d d =
-          coordinates.segment<3>(static_cast<Eigen::Index>(3 * b)) -
-          coordinates.segment<3>(static_cast<Eigen::Index>(3 * a));
+          coordinates.segment<3>(static_cast<Eigen::Index>(3 * b)) - posA;
         if (!unwrapped) {
           currentBox.handlePBC(d);
         }
         const double d2 = d.squaredNorm();
-        for (size_t i = 0; i < nBins; ++i) {
-          if (d2 >= distSquared[i] && d2 <= distSquared[i + 1]) {
-            localResult[i] += 1;
+        if (d2 < minDistSq || d2 > maxDistSq) {
+          continue;
+        }
+        if (nBins == 1) {
+          localResult[0] += 2;
+          continue;
+        }
+        size_t idx = 0;
+        if (isUniform) {
+          idx = static_cast<size_t>(std::clamp(
+            (std::sqrt(d2) - r0) * invDr, 0.0, static_cast<double>(nBins)));
+          while (idx > 0 && d2 < distSquared[idx]) {
+            --idx;
+          }
+          while (idx < nBins && d2 >= distSquared[idx + 1]) {
+            ++idx;
+          }
+        } else {
+          idx =
+            static_cast<size_t>(
+              std::upper_bound(distSquared.begin() + 1, distSquared.end(), d2) -
+              distSquared.begin()) -
+            1;
+        }
+        if (idx == nBins) {
+          localResult[nBins - 1] += 2;
+        } else {
+          localResult[idx] += 2;
+          if (idx > 0 && d2 == distSquared[idx]) {
+            localResult[idx - 1] += 2;
           }
         }
       }

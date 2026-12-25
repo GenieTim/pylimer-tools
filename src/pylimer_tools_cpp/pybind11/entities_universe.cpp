@@ -1044,6 +1044,32 @@ init_pylimer_bound_universe(py::module_& m)
 
             :raises ValueError: If masses are set, but not for all atom types present.
             )pbdoc")
+    .def("compute_dangling_chain_weight_fraction",
+         &pylimer_tools::calc::computeDanglingChainWeightFraction,
+         R"pbdoc(
+            Compute the weight fraction and number fraction of primary dangling
+            chains in the network.
+
+            Missing atom-type masses default to ``1.0``.
+
+            :param crosslinker_type: Atom type used to split strands (default: 2)
+            :return: Tuple ``(weight_fraction, number_fraction)``
+            )pbdoc",
+         py::arg("crosslinker_type") = 2)
+    .def("compute_lower_bound_soluble_weight_fraction",
+         &pylimer_tools::calc::computeLowerBoundSolubleWeightFraction,
+         R"pbdoc(
+            Compute a lower bound on the weight fraction of soluble material by
+            summing the masses of cycle-free connected components below the mass
+            threshold.
+
+            :param rel_tol: Fraction of the largest component mass used as
+                threshold when ``abs_tol`` is None (default: 0.75)
+            :param abs_tol: Optional absolute mass threshold overriding ``rel_tol``
+            :return: Lower-bound soluble weight fraction (0.0 if empty or zero mass)
+            )pbdoc",
+         py::arg("rel_tol") = 0.75,
+         py::arg("abs_tol") = std::nullopt)
     .def(
       "get_cluster_masses",
       [](const Universe& u) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../entities/Box.h"
+#include "../sim/MCSimulator.h"
 #include "../sim/MEHPUtilityStructures.h"
 #include <cstddef>
 #include <cstdint>
@@ -81,9 +82,12 @@ classifyStrand(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
  * length statistics matching Universe::computeBondLengths().
  */
 BondLengthStats
-computeBondLengthStats(const pylimer_tools::entities::Box& box,
-                       const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                       int nMcSteps = 0);
+computeBondLengthStats(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  int nMcSteps = 0,
+  pylimer_tools::sim::ChainEquilibrationMode equilibrationMode =
+    pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC);
 
 /**
  * @brief Stream over strands matching @p category in a CrosslinkerUniverse and
@@ -92,10 +96,13 @@ computeBondLengthStats(const pylimer_tools::entities::Box& box,
  * Molecule::computeEndToEndDistanceWithDerivedImageFlags().
  */
 EndToEndStats
-computeEndToEndStats(const pylimer_tools::entities::Box& box,
-                     const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                     StrandCategory category = StrandCategory::NETWORK_STRAND,
-                     int nMcSteps = 0);
+computeEndToEndStats(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  StrandCategory category = StrandCategory::NETWORK_STRAND,
+  int nMcSteps = 0,
+  pylimer_tools::sim::ChainEquilibrationMode equilibrationMode =
+    pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC);
 
 /**
  * @brief Count atoms per atom type in O(N_xlinks + N_strands) without

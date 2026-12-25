@@ -150,9 +150,11 @@ classifyStrand(const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
 }
 
 BondLengthStats
-computeBondLengthStats(const pylimer_tools::entities::Box& box,
-                       const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                       const int nMcSteps)
+computeBondLengthStats(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  const int nMcSteps,
+  const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode)
 {
   validateCrosslinkerUniverse(cu);
   BondLengthStats stats;
@@ -209,9 +211,9 @@ computeBondLengthStats(const pylimer_tools::entities::Box& box,
           return;
         }
 
-        const Eigen::VectorXd coords =
-          pylimer_tools::topo::entanglement_detection::
-            sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+        const Eigen::VectorXd coords = pylimer_tools::topo::
+          entanglement_detection::sampleStrandBeadsOnDemand(
+            box, cu, s, seeds[s], nMcSteps, equilibrationMode);
 
         if (from >= 0 && to >= 0) {
           const size_t fromIdx = static_cast<size_t>(from);
@@ -292,10 +294,12 @@ summarizeEndToEndDistances(const std::vector<double>& distances)
 }
 
 EndToEndStats
-computeEndToEndStats(const pylimer_tools::entities::Box& box,
-                     const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
-                     const StrandCategory category,
-                     const int nMcSteps)
+computeEndToEndStats(
+  const pylimer_tools::entities::Box& box,
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+  const StrandCategory category,
+  const int nMcSteps,
+  const pylimer_tools::sim::ChainEquilibrationMode equilibrationMode)
 {
   validateCrosslinkerUniverse(cu);
   EndToEndStats stats;
@@ -341,9 +345,9 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
           const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
           const Eigen::Vector3d rAnchor(
             cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
-          const Eigen::VectorXd coords =
-            pylimer_tools::topo::entanglement_detection::
-              sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+          const Eigen::VectorXd coords = pylimer_tools::topo::
+            entanglement_detection::sampleStrandBeadsOnDemand(
+              box, cu, s, seeds[s], nMcSteps, equilibrationMode);
           Eigen::Vector3d eeVec = coords.segment<3>(0) - rAnchor;
           box.handlePBC(eeVec);
           for (int i = 0; i < nBeads - 1; ++i) {
@@ -356,9 +360,9 @@ computeEndToEndStats(const pylimer_tools::entities::Box& box,
         }
       } else {
         if (nBeads >= 2) {
-          const Eigen::VectorXd coords =
-            pylimer_tools::topo::entanglement_detection::
-              sampleStrandBeadsOnDemand(box, cu, s, seeds[s], nMcSteps);
+          const Eigen::VectorXd coords = pylimer_tools::topo::
+            entanglement_detection::sampleStrandBeadsOnDemand(
+              box, cu, s, seeds[s], nMcSteps, equilibrationMode);
           Eigen::Vector3d eeVec = Eigen::Vector3d::Zero();
           for (int i = 0; i < nBeads - 1; ++i) {
             Eigen::Vector3d step =

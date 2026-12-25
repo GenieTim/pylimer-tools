@@ -24,7 +24,11 @@ SOFTWARE.
 
 #include "../utils/CerealUtils.h"
 #include <Eigen/Dense>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace pylimer_tools::calc {
 typedef Eigen::
@@ -166,6 +170,178 @@ public:
       p,
       m,
       accval);
+  }
+};
+
+////////////////////////////////////////////////////
+/// Batched multi-tau scalar correlator operating on numSignals synchronized
+/// signals simultaneously with signal index contiguous in memory.
+class BatchedCorrelator
+{
+protected:
+  /** Number of synchronized scalar signals */
+  size_t numSignals = 1;
+  /** Number of correlator levels */
+  unsigned int numcorrelators = 0;
+  /** Minimum distance between points for correlators k > 0; dmin = p / m */
+  unsigned int dmin = 0;
+  /** Total number of lag slots (numcorrelators * p) */
+  unsigned int length = 0;
+  /** Maximum correlator level attained so far */
+  unsigned int kmax = 0;
+
+  /** Ring buffer of past values, shape (numcorrelators * p, numSignals) */
+  MatrixXdRowMajor shift;
+  /** Accumulated products per lag, shape (numcorrelators * p, numSignals) */
+  MatrixXdRowMajor correlation;
+  /** Block-average accumulators, shape (numcorrelators, numSignals) */
+  MatrixXdRowMajor accumulator;
+  /** Preallocated per-level scratch buffer (not serialized) */
+  MatrixXdRowMajor levelScratch;
+  /** Preallocated valid-lag scratch buffer (not serialized) */
+  std::vector<std::pair<unsigned int, unsigned int>> validLagScratch;
+
+  /** Running sum of level-0 observations per signal */
+  Eigen::VectorXd accval;
+  /** Shared sample counter inside current block for each level */
+  VectorXui naccumulator;
+  /** Shared ring-buffer write index for each level */
+  VectorXui insertindex;
+  /** Shared populated sample count, shape (numcorrelators, p) */
+  MatrixXuli ncorrelation;
+  /** Shared slot-populated flags, length numcorrelators * p */
+  std::vector<uint8_t> slotPopulated;
+
+  /** Add one vector of length numSignals to correlator level k */
+  void addToLevel(const double* values, unsigned int k);
+
+  /**
+   * Call fn(lagTime, sampleCount, rowInCorrelation) for all populated lags, in
+   * order of increasing time
+   */
+  template<typename Fn>
+  void forEachPopulatedLag(Fn&& fn) const
+  {
+    double scale = 1.0;
+    for (unsigned int k = 0; k <= kmax && k < numcorrelators; ++k) {
+      for (unsigned int i = (k == 0) ? 0 : dmin; i < p; ++i) {
+        const unsigned long int count = ncorrelation(
+          static_cast<Eigen::Index>(k), static_cast<Eigen::Index>(i));
+        if (count > 0) {
+          fn(static_cast<double>(i) * scale,
+             count,
+             static_cast<Eigen::Index>(k) * static_cast<Eigen::Index>(p) +
+               static_cast<Eigen::Index>(i));
+        }
+      }
+      scale *= static_cast<double>(m);
+    }
+  }
+
+public:
+  /** Points per correlator level */
+  unsigned int p = 0;
+  /** Averaging factor between consecutive levels; p mod m must be 0 */
+  unsigned int m = 0;
+
+  /** Constructor */
+  explicit BatchedCorrelator(size_t numSignals = 1,
+                             unsigned int numcorrin = 32,
+                             unsigned int pin = 16,
+                             unsigned int min = 2);
+
+  /** Set dimensions and reset accumulated state */
+  void setsize(size_t numSignals,
+               unsigned int numcorrin = 32,
+               unsigned int pin = 16,
+               unsigned int min = 2);
+
+  /** Reset accumulated state while keeping current dimensions */
+  void reset();
+
+  /** Add a single synchronized observation vector of length numSignals */
+  void add(const Eigen::Ref<const Eigen::VectorXd>& values);
+
+  /** Add a batch of observations of shape (nSteps, numSignals) */
+  void addBatch(const Eigen::Ref<const MatrixXdRowMajor>& values);
+
+  /** Lag times and correlation matrix of shape (nLags, numSignals) */
+  struct Result
+  {
+    Eigen::VectorXd times;
+    MatrixXdRowMajor correlation;
+  };
+
+  /**
+   * @brief Evaluate per-signal correlation functions for all populated lags.
+   *
+   * @param subtractSquaredMean Subtract each signal's squared sample mean
+   * <A_s>^2 from its correlation curve.
+   */
+  [[nodiscard]] Result evaluate(bool subtractSquaredMean = false) const;
+
+  /**
+   * @brief Evaluate the ensemble mean correlation across all signals at each
+   * populated lag.
+   *
+   * @param subtractSquaredMean Subtract each signal's squared sample mean
+   * <A_s>^2 before averaging across signals.
+   */
+  [[nodiscard]] Correlator::Result evaluateMean(
+    bool subtractSquaredMean = false) const;
+
+  /** Return the lag times of all populated lags */
+  [[nodiscard]] Eigen::VectorXd getTimes() const;
+
+  /** Return correlation matrix of shape (nLags, numSignals) */
+  [[nodiscard]] MatrixXdRowMajor getCorrelation() const
+  {
+    return this->evaluate().correlation;
+  }
+
+  /** Number of synchronized signals configured */
+  [[nodiscard]] size_t getNumSignals() const { return numSignals; }
+
+  /** Number of correlator levels configured */
+  [[nodiscard]] unsigned int getNumCorrelators() const
+  {
+    return numcorrelators;
+  }
+
+  /** Total number of samples added at level 0 */
+  [[nodiscard]] unsigned long int getNumSamples() const;
+
+  /** Running sample mean per signal at level 0 */
+  [[nodiscard]] Eigen::VectorXd getMeans() const;
+
+#ifdef CEREALIZABLE
+  static BatchedCorrelator fromString(const std::string& in)
+  {
+    BatchedCorrelator c;
+    pylimer_tools::utils::deserializeFromString(c, in);
+    return c;
+  }
+#endif
+
+  /** Serialize this object */
+  template<class Archive>
+  void serialize(Archive& ar)
+  {
+    ar(numSignals,
+       numcorrelators,
+       dmin,
+       length,
+       kmax,
+       shift,
+       correlation,
+       accumulator,
+       accval,
+       naccumulator,
+       insertindex,
+       ncorrelation,
+       slotPopulated,
+       p,
+       m);
   }
 };
 

@@ -3,6 +3,7 @@
 
 #include "../entities/Box.h"
 #include "../entities/Universe.h"
+#include "../sim/MCSimulator.h"
 #include "../sim/MEHPUtilityStructures.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Dense>
@@ -214,7 +215,9 @@ struct StrandPairEntanglements
  * @param cu the crosslinker & strand representation
  * @param strandIdx index of the strand in cu
  * @param strandSeed deterministic per-strand PRNG seed
- * @param nMcSteps number of Monte Carlo equilibration steps (default: 0)
+ * @param nMcSteps number of Monte Carlo equilibration steps (default: 0); not
+ * used by EXACT_GAUSSIAN
+ * @param equilibrationMode how to sample the bead positions
  * @return Eigen::VectorXd 3 * cu.beadsInStrand[strandIdx] coordinates
  */
 Eigen::VectorXd
@@ -223,7 +226,9 @@ sampleStrandBeadsOnDemand(
   const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
   size_t strandIdx,
   uint64_t strandSeed,
-  int nMcSteps = 0);
+  int nMcSteps = 0,
+  pylimer_tools::sim::ChainEquilibrationMode equilibrationMode =
+    pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC);
 
 /**
  * @brief Sample spatial entanglements on a CrosslinkerUniverse using
@@ -245,7 +250,8 @@ sampleStrandBeadsOnDemand(
  * @param seed the random seed
  * @param filteringMode filtering mode (NONE, OMIT_INACTIVE, or PRUNE_UPFRONT)
  * @param nMcSteps number of Monte Carlo equilibration steps for chain
- * resampling (default: 0)
+ * resampling (default: 0); not used by EXACT_GAUSSIAN
+ * @param equilibrationMode how to sample the bead positions
  * @return StrandPairEntanglements
  */
 StrandPairEntanglements
@@ -260,7 +266,9 @@ randomlyFindEntanglementsOnDemand(
   const std::string& seed = "",
   EntanglementFilteringMode filteringMode =
     EntanglementFilteringMode::OMIT_INACTIVE,
-  int nMcSteps = 0);
+  int nMcSteps = 0,
+  pylimer_tools::sim::ChainEquilibrationMode equilibrationMode =
+    pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC);
 
 inline StrandPairEntanglements
 randomlyFindEntanglementsOnDemand(

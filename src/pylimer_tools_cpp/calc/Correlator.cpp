@@ -25,6 +25,7 @@ SOFTWARE.
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
@@ -227,6 +228,266 @@ Correlator::getMean() const
 {
   const unsigned long int n = getNumSamples();
   return n > 0 ? accval / static_cast<double>(n) : 0.0;
+}
+
+/////////////////////////////////////////
+// BatchedCorrelator class
+/////////////////////////////////////////
+BatchedCorrelator::BatchedCorrelator(const size_t numSignalsIn,
+                                     const unsigned int numcorrin,
+                                     const unsigned int pin,
+                                     const unsigned int min)
+{
+  setsize(numSignalsIn, numcorrin, pin, min);
+}
+
+void
+BatchedCorrelator::setsize(const size_t numSignalsIn,
+                           const unsigned int numcorrin,
+                           const unsigned int pin,
+                           const unsigned int min)
+{
+  INVALIDARG_EXP_IFN(numSignalsIn > 0, "numSignals must be positive.");
+  INVALIDARG_EXP_IFN(numcorrin > 0 && pin > 0 && min > 0,
+                     "numcorrelators, p, and m must all be positive.");
+  INVALIDARG_EXP_IFN(numcorrin < INT_MAX && pin < INT_MAX && min < INT_MAX,
+                     "Arguments must be able to cast to integers.");
+  INVALIDARG_EXP_IFN(static_cast<uint64_t>(numcorrin) *
+                         static_cast<uint64_t>(pin) <=
+                       static_cast<uint64_t>(INT_MAX),
+                     "numcorrelators * p overflows integer limit.");
+  INVALIDARG_EXP_IFN(
+    numcorrin == 1 || (min >= 2 && pin >= min),
+    "For multi-level correlators (numcorrelators > 1), require m >= 2 and "
+    "p >= m.");
+  INVALIDARG_EXP_IFN(numcorrin == 1 || pin % min == 0,
+                     "For multi-level correlators (numcorrelators > 1), p must "
+                     "be a multiple of m.");
+
+  const size_t totalSlots =
+    static_cast<size_t>(numcorrin) * static_cast<size_t>(pin);
+  const size_t maxElements =
+    std::min<size_t>(
+      std::min<size_t>(
+        std::numeric_limits<size_t>::max(),
+        static_cast<size_t>(std::numeric_limits<Eigen::Index>::max())),
+      static_cast<size_t>(std::numeric_limits<ptrdiff_t>::max())) /
+    sizeof(double);
+  INVALIDARG_EXP_IFN(numSignalsIn <= maxElements / totalSlots,
+                     "numcorrelators * p * numSignals overflows size limits.");
+
+  numSignals = numSignalsIn;
+  numcorrelators = numcorrin;
+  p = pin;
+  m = min;
+  dmin = p / m;
+  length = numcorrelators * p;
+
+  const Eigen::Index nCorrIdx = static_cast<Eigen::Index>(numcorrelators);
+  const Eigen::Index pIdx = static_cast<Eigen::Index>(p);
+  const Eigen::Index lengthIdx = static_cast<Eigen::Index>(length);
+  const Eigen::Index nSigIdx = static_cast<Eigen::Index>(numSignals);
+
+  shift = MatrixXdRowMajor::Zero(lengthIdx, nSigIdx);
+  correlation = MatrixXdRowMajor::Zero(lengthIdx, nSigIdx);
+  accumulator = MatrixXdRowMajor::Zero(nCorrIdx, nSigIdx);
+  levelScratch = MatrixXdRowMajor::Zero(nCorrIdx, nSigIdx);
+  validLagScratch.clear();
+  validLagScratch.reserve(static_cast<size_t>(p));
+
+  accval = Eigen::VectorXd::Zero(nSigIdx);
+  naccumulator = VectorXui::Zero(nCorrIdx);
+  insertindex = VectorXui::Zero(nCorrIdx);
+  ncorrelation = MatrixXuli::Zero(nCorrIdx, pIdx);
+  slotPopulated.assign(totalSlots, 0);
+
+  kmax = 0;
+}
+
+void
+BatchedCorrelator::reset()
+{
+  setsize(numSignals, numcorrelators, p, m);
+}
+
+void
+BatchedCorrelator::add(const Eigen::Ref<const Eigen::VectorXd>& values)
+{
+  INVALIDARG_EXP_IFN(values.size() == static_cast<Eigen::Index>(numSignals),
+                     "BatchedCorrelator input length must match numSignals.");
+  INVALIDARG_EXP_IFN(values.allFinite(),
+                     "BatchedCorrelator input values must all be finite.");
+  this->addToLevel(values.data(), 0);
+}
+
+void
+BatchedCorrelator::addBatch(const Eigen::Ref<const MatrixXdRowMajor>& values)
+{
+  INVALIDARG_EXP_IFN(values.cols() == static_cast<Eigen::Index>(numSignals),
+                     "BatchedCorrelator batch column count must match "
+                     "numSignals.");
+  INVALIDARG_EXP_IFN(values.allFinite(),
+                     "BatchedCorrelator batch values must all be finite.");
+  const Eigen::Index nSteps = values.rows();
+  for (Eigen::Index i = 0; i < nSteps; ++i) {
+    this->addToLevel(values.row(i).data(), 0);
+  }
+}
+
+void
+BatchedCorrelator::addToLevel(const double* values, const unsigned int k)
+{
+  if (k >= numcorrelators) {
+    return;
+  }
+  if (k > kmax) {
+    kmax = k;
+  }
+
+  const Eigen::Index nCorrIdx = static_cast<Eigen::Index>(numcorrelators);
+  const Eigen::Index nSigIdx = static_cast<Eigen::Index>(numSignals);
+  if (levelScratch.rows() != nCorrIdx || levelScratch.cols() != nSigIdx) {
+    levelScratch.resize(nCorrIdx, nSigIdx);
+  }
+  if (validLagScratch.capacity() < static_cast<size_t>(p)) {
+    validLagScratch.reserve(static_cast<size_t>(p));
+  }
+
+  const Eigen::Index kIdx = static_cast<Eigen::Index>(k);
+  const unsigned int ind1 = insertindex[kIdx];
+  const size_t levelBase = static_cast<size_t>(k) * static_cast<size_t>(p);
+  const size_t shiftRowIdx = levelBase + static_cast<size_t>(ind1);
+
+  double* newRow = shift.data() + shiftRowIdx * numSignals;
+  std::copy_n(values, numSignals, newRow);
+  slotPopulated[shiftRowIdx] = 1;
+
+  const Eigen::Map<const Eigen::VectorXd> valuesVec(values, nSigIdx);
+  if (k == 0) {
+    accval += valuesVec;
+  }
+
+  accumulator.row(kIdx) += valuesVec.transpose();
+  ++naccumulator[kIdx];
+  if (naccumulator[kIdx] == m) {
+    const double invM = 1.0 / static_cast<double>(m);
+    levelScratch.row(kIdx) = accumulator.row(kIdx) * invM;
+    accumulator.row(kIdx).setZero();
+    naccumulator[kIdx] = 0;
+    addToLevel(levelScratch.data() + static_cast<size_t>(k) * numSignals,
+               k + 1);
+  }
+
+  // Recursion completes before validLagScratch is populated, so a single
+  // scratch vector of capacity p suffices across all levels.
+  const unsigned int jStart = (k == 0) ? 0 : dmin;
+  validLagScratch.clear();
+  for (unsigned int j = jStart; j < p; ++j) {
+    const unsigned int ind2 = (j <= ind1) ? (ind1 - j) : (ind1 + p - j);
+    if (slotPopulated[levelBase + static_cast<size_t>(ind2)] != 0) {
+      validLagScratch.emplace_back(j, ind2);
+      ncorrelation(kIdx, static_cast<Eigen::Index>(j)) += 1UL;
+    }
+  }
+
+  const size_t nValidLags = validLagScratch.size();
+  constexpr size_t kBlockSize = 1024;
+  const size_t nBlocks = (numSignals + kBlockSize - 1) / kBlockSize;
+  const double* shiftBase = shift.data();
+  double* corrBase = correlation.data();
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (numSignals >= 8192)
+#endif
+  for (size_t block = 0; block < nBlocks; ++block) {
+    const size_t sBegin = block * kBlockSize;
+    const size_t sEnd = std::min(numSignals, sBegin + kBlockSize);
+    for (size_t lagIdx = 0; lagIdx < nValidLags; ++lagIdx) {
+      const std::pair<unsigned int, unsigned int>& pair =
+        validLagScratch[lagIdx];
+      double* corrRow =
+        corrBase + (levelBase + static_cast<size_t>(pair.first)) * numSignals;
+      const double* otherRow =
+        shiftBase + (levelBase + static_cast<size_t>(pair.second)) * numSignals;
+      for (size_t s = sBegin; s < sEnd; ++s) {
+        corrRow[s] += newRow[s] * otherRow[s];
+      }
+    }
+  }
+
+  ++insertindex[kIdx];
+  if (insertindex[kIdx] == p) {
+    insertindex[kIdx] = 0;
+  }
+}
+
+Eigen::VectorXd
+BatchedCorrelator::getTimes() const
+{
+  Eigen::VectorXd times(static_cast<Eigen::Index>(length));
+  Eigen::Index im = 0;
+  this->forEachPopulatedLag([&](const double time,
+                                const unsigned long int,
+                                const Eigen::Index) { times[im++] = time; });
+  times.conservativeResize(im);
+  return times;
+}
+
+BatchedCorrelator::Result
+BatchedCorrelator::evaluate(const bool subtractSquaredMean) const
+{
+  Result result;
+  result.times = this->getTimes();
+  result.correlation.resize(result.times.size(),
+                            static_cast<Eigen::Index>(numSignals));
+
+  Eigen::Index im = 0;
+  this->forEachPopulatedLag(
+    [&](const double, const unsigned long int count, const Eigen::Index row) {
+      result.correlation.row(im++) =
+        correlation.row(row) * (1.0 / static_cast<double>(count));
+    });
+  if (subtractSquaredMean) {
+    const Eigen::RowVectorXd meanSq = this->getMeans().cwiseAbs2().transpose();
+    result.correlation.rowwise() -= meanSq;
+  }
+  return result;
+}
+
+Correlator::Result
+BatchedCorrelator::evaluateMean(const bool subtractSquaredMean) const
+{
+  Correlator::Result result;
+  result.times = this->getTimes();
+  result.correlation.resize(result.times.size());
+
+  const double meanSq =
+    subtractSquaredMean ? this->getMeans().cwiseAbs2().mean() : 0.0;
+  Eigen::Index im = 0;
+  this->forEachPopulatedLag(
+    [&](const double, const unsigned long int count, const Eigen::Index row) {
+      result.correlation[im++] =
+        correlation.row(row).mean() / static_cast<double>(count) - meanSq;
+    });
+  return result;
+}
+
+unsigned long int
+BatchedCorrelator::getNumSamples() const
+{
+  return (ncorrelation.rows() > 0 && ncorrelation.cols() > 0)
+           ? ncorrelation(0, 0)
+           : 0;
+}
+
+Eigen::VectorXd
+BatchedCorrelator::getMeans() const
+{
+  const unsigned long int n = getNumSamples();
+  if (n == 0) {
+    return Eigen::VectorXd::Zero(static_cast<Eigen::Index>(numSignals));
+  }
+  return accval / static_cast<double>(n);
 }
 
 } // namespace pylimer_tools::calc
