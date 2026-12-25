@@ -462,7 +462,7 @@ jobs:
       - name: Upload Release
         id: upload_release
         if: success()
-        uses: csexton/release-asset-action@v2
+        uses: csexton/release-asset-action@v3
         with:
           pattern: "dist/*.*"
           github-token: ${{ secrets.GITHUB_TOKEN }}
