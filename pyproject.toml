@@ -18,7 +18,7 @@ test-command = 'python -c "import pylimer_tools_cpp"'
 
 [build-system]
 requires = [
-    "setuptools>=42",
+    "setuptools>=84.2.1",
     "wheel",
     "cmake>=3.30",
     "ninja; platform_system!='Windows'",
