@@ -267,7 +267,7 @@ First we verify three exact topological benchmarks directly:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 217-233
+.. GENERATED FROM PYTHON SOURCE LINES 217-235
 
 Ensemble PDMS Study: Pipeline Reduction, MCB vs. Per-Strand, & Conversion
 -------------------------------------------------------------------------
@@ -282,11 +282,13 @@ regenerate), we compare each pipeline stage across conversion
   and Langley-trapped :math:`\rho_{\text{ent}} T_e(p)`. Error bars indicate
   95% Student-t confidence intervals (95% Student-t CI) across independent
   seeds.
-- **Right**: Retaining redundant non-basis cycles (``MINIMAL_PER_STRAND``)
-  inflates detected cycle counts and perimeter overcounting while running
-  orders of magnitude slower than ``MINIMUM_CYCLE_BASIS``.
+- **Right**: Keeping the shortest cycles of every strand, also if they are
+  redundant (``MINIMAL_PER_STRAND``), gives the same result as
+  ``MINIMUM_CYCLE_BASIS`` at low conversion, where cycles rarely share strands.
+  Close to full conversion, it finds somewhat more cycles, a higher density,
+  and takes longer.
 
-.. GENERATED FROM PYTHON SOURCE LINES 233-356
+.. GENERATED FROM PYTHON SOURCE LINES 235-358
 
 .. code-block:: Python
 
@@ -431,7 +433,7 @@ regenerate), we compare each pipeline stage across conversion
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 357-369
+.. GENERATED FROM PYTHON SOURCE LINES 359-371
 
 Chain-Length Scaling & Minimum Crossing Distance Distribution
 -------------------------------------------------------------
@@ -446,7 +448,7 @@ spans :math:`0.037\text{–}0.083\,\mathrm{nm}^{-3}` (error bars show 95%
 Student-t CI across 5 independent seeds)—straddling
 :math:`\rho_{\text{ent, PDMS}} \approx 0.0608\,\mathrm{nm}^{-3}`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 369-440
+.. GENERATED FROM PYTHON SOURCE LINES 371-442
 
 .. code-block:: Python
 
@@ -533,7 +535,7 @@ Student-t CI across 5 independent seeds)—straddling
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 441-448
+.. GENERATED FROM PYTHON SOURCE LINES 443-450
 
 Equilibrium Shear Modulus :math:`G(p)` via MEHP Force Balance
 -------------------------------------------------------------
@@ -543,7 +545,7 @@ measures the mechanical stiffness contributed by topologically permanent loop
 catenations alongside the phantom network, calibrated PDMS random sampling,
 and analytical Miller-Macosko + Langley theory (error bars show 95% Student-t CI).
 
-.. GENERATED FROM PYTHON SOURCE LINES 448-516
+.. GENERATED FROM PYTHON SOURCE LINES 450-518
 
 .. code-block:: Python
 
@@ -631,7 +633,7 @@ and analytical Miller-Macosko + Langley theory (error bars show 95% Student-t CI
 
     Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_c) spans 0.037 to 0.083 nm^-3; median d_min = 0.32 nm (N=60), 0.25 nm (N=150).
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-26).
 
 
 
@@ -639,7 +641,7 @@ and analytical Miller-Macosko + Langley theory (error bars show 95% Student-t CI
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.273 seconds)
+   **Total running time of the script:** (0 minutes 1.161 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_loop_entanglement_detection_pdms.py:

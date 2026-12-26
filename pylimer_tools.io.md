@@ -134,7 +134,7 @@ Returns a list of supported polymer names based on the Everaers et al. data.
 
 ## pylimer_tools.io.extract_thermo_data module
 
-### pylimer_tools.io.extract_thermo_data.detect_headers(file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], max_nr_of_lines_to_read: [int](https://docs.python.org/3/builtins/functions.html#int) = 1500, use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
+### pylimer_tools.io.extract_thermo_data.detect_headers(file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], max_nr_of_lines_to_read: [int](https://docs.python.org/3/builtins/functions.html#int) = 1500, use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 Read max_nr_of_lines_to_read lines from the given file and return all possible header lines.
 
@@ -151,7 +151,7 @@ Some assumptions are made regarding the columns, e.g., that 75% of them start wi
 * **Return type:**
   List[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### pylimer_tools.io.extract_thermo_data.extract_thermo_params(file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None) = 'Step Temp E_pair E_mol TotEng Press', texts_to_read: [int](https://docs.python.org/3/builtins/functions.html#int) = 50, min_line_len: [int](https://docs.python.org/3/builtins/functions.html#int) = 5, use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, lines_to_read_to_detect_header: [int](https://docs.python.org/3/builtins/functions.html#int) = 100000, lines_to_read_till_header: [float](https://docs.python.org/3/builtins/functions.html#float) = -1) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+### pylimer_tools.io.extract_thermo_data.extract_thermo_params(file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None) = 'Step Temp E_pair E_mol TotEng Press', texts_to_read: [int](https://docs.python.org/3/builtins/functions.html#int) = 50, min_line_len: [int](https://docs.python.org/3/builtins/functions.html#int) = 5, use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, lines_to_read_to_detect_header: [int](https://docs.python.org/3/builtins/functions.html#int) = 100000, lines_to_read_till_header: [float](https://docs.python.org/3/builtins/functions.html#float) = -1) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Extract the thermodynamic outputs produced for this simulation,
 i.e., in LAMMPS, by the thermo command.
@@ -181,7 +181,7 @@ when reading a file with different header sections in them.
 * **Return type:**
   pd.DataFrame
 
-### pylimer_tools.io.extract_thermo_data.get_thermo_cache_name_suffix(header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None) = 'Step Temp E_pair E_mol TotEng Press', texts_to_read: [float](https://docs.python.org/3/builtins/functions.html#float) = 50, min_line_len: [float](https://docs.python.org/3/builtins/functions.html#float) = 5) → [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+### pylimer_tools.io.extract_thermo_data.get_thermo_cache_name_suffix(header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None) = 'Step Temp E_pair E_mol TotEng Press', texts_to_read: [float](https://docs.python.org/3/builtins/functions.html#float) = 50, min_line_len: [float](https://docs.python.org/3/builtins/functions.html#float) = 5) → [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 Compose a cache file suffix in such a way, that it distinguishes different thermo reader parameters.
 
@@ -216,7 +216,7 @@ It automatically detects the separator if not specified and combines all section
 Particularly useful for reading output files from the DPDSimulator or other
 multi-section files where the structure may change between sections.
 
-### pylimer_tools.io.extract_thermo_data.read_one_group(fp: [IO](https://docs.python.org/3/library/typing.html#typing.IO)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], min_line_len: [int](https://docs.python.org/3/builtins/functions.html#int) = 4, additional_lines_skip: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, lines_to_read_till_header: [float](https://docs.python.org/3/builtins/functions.html#float) = 1000.0) → [StringIO](https://docs.python.org/3/library/io.html#io.StringIO) | [None](https://docs.python.org/3/builtins/constants.html#None)
+### pylimer_tools.io.extract_thermo_data.read_one_group(fp: [IO](https://docs.python.org/3/library/typing.html#typing.IO)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], header: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], min_line_len: [int](https://docs.python.org/3/builtins/functions.html#int) = 4, additional_lines_skip: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, lines_to_read_till_header: [float](https://docs.python.org/3/builtins/functions.html#float) = 1000.0) → [StringIO](https://docs.python.org/3/library/io.html#io.StringIO) | [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Read one group of csv lines from the file.
 
@@ -238,7 +238,7 @@ Lightweight data loader for polymer properties.
 This module provides functionality to load polymer properties data
 without requiring pandas or openpyxl as runtime dependencies.
 
-### *class* pylimer_tools.io.polymer_data.PolymerData(data_dict: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)])
+### *class* pylimer_tools.io.polymer_data.PolymerData(data_dict: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)])
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -259,11 +259,11 @@ Allow dictionary-style access to properties.
 
 Get property value with optional default.
 
-#### to_dict() → [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]
+#### to_dict() → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 Convert to dictionary.
 
-### *class* pylimer_tools.io.polymer_data.PolymerDataFrame(polymers: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]], columns: [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)])
+### *class* pylimer_tools.io.polymer_data.PolymerDataFrame(polymers: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]], columns: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)])
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -272,9 +272,9 @@ needed for polymer properties data.
 
 Initialize with list of polymer dictionaries and column names.
 
-#### \_\_getitem_\_(key: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [List](https://docs.python.org/3/library/typing.html#typing.List)[[Any](https://docs.python.org/3/library/typing.html#typing.Any)]
+#### \_\_getitem_\_(key: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Any](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-#### \_\_getitem_\_(key: [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]) → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
+#### \_\_getitem_\_(key: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]) → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
 
 #### \_\_getitem_\_(key: [slice](https://docs.python.org/3/builtins/functions.html#slice)) → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
 
@@ -290,7 +290,7 @@ Get number of polymers.
 
 String representation similar to pandas DataFrame.
 
-#### *property* columns *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### *property* columns *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
 Get column names.
 
@@ -298,17 +298,17 @@ Get column names.
 
 Get first n rows.
 
-#### *property* index *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[int](https://docs.python.org/3/builtins/functions.html#int)]*
+#### *property* index *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]*
 
 Get index (row numbers).
 
-#### iterrows() → [Iterator](https://docs.python.org/3/library/typing.html#typing.Iterator)[[Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [PolymerData](#pylimer_tools.io.polymer_data.PolymerData)]]
+#### iterrows() → [Iterator](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [PolymerData](#pylimer_tools.io.polymer_data.PolymerData)]]
 
 Iterate over DataFrame rows as (index, Series) pairs.
 
 This mimics pandas.DataFrame.iterrows() behavior.
 
-#### itertuples(index: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, name: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = 'Pandas') → [Iterator](https://docs.python.org/3/library/typing.html#typing.Iterator)[[Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]]
+#### itertuples(index: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, name: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = 'Pandas') → [Iterator](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]]
 
 Iterate over DataFrame rows as named tuples.
 
@@ -327,11 +327,11 @@ Get shape as (rows, columns).
 
 Get last n rows.
 
-#### unique(column: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [List](https://docs.python.org/3/library/typing.html#typing.List)[[Any](https://docs.python.org/3/library/typing.html#typing.Any)]
+#### unique(column: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Any](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 Get unique values from a column.
 
-### pylimer_tools.io.polymer_data.get_available_polymers() → [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
+### pylimer_tools.io.polymer_data.get_available_polymers() → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 List all available polymers for which we have LJ unit conversions.
 
@@ -400,7 +400,7 @@ This module provides a few functions to read LAMMPS’ output files, including:
 - averaged data (from `fix ave/time...` or `fix ave/hist...`)
 - correlation data (from `fix ave/correlate/...`)
 
-### pylimer_tools.io.read_lammps_output_file.read_averages_file(filepath: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, sep: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = ' ') → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+### pylimer_tools.io.read_lammps_output_file.read_averages_file(filepath: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], use_cache: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, sep: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '\\\\s+') → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Read a file written by a fix ave/time command.
 
@@ -414,7 +414,7 @@ Important assumption: The first 2 or 3 lines in the file are:
 * **Parameters:**
   * **filepath** (*PathLike*) – Path to the averages file
   * **use_cache** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to use the cache to speed up reading & writing
-  * **sep** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Delimiter used in the file (default is space)
+  * **sep** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Delimiter used in the file (default is any whitespace)
 * **Returns:**
   DataFrame containing the parsed average data
 * **Return type:**
@@ -513,7 +513,7 @@ to restore the original sections.
 
 ## pylimer_tools.io.unit_styles module
 
-### *class* pylimer_tools.io.unit_styles.UnitStyle(unit_configuration: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry))
+### *class* pylimer_tools.io.unit_styles.UnitStyle(unit_configuration: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry))
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -594,7 +594,7 @@ using the same UnitRegistry, such that they are compatible.
 
 Initialize the UnitStyleFactory with a new UnitRegistry.
 
-#### get_available_polymers() → [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
+#### get_available_polymers() → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 List all available polymers for which we have lj unit conversions.
 

@@ -68,7 +68,7 @@ Overloaded function.
 
 ### Methods Documentation
 
-#### adjust_positions_to(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), positions: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]'], new_box: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+#### adjust_positions_to(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), positions: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], new_box: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Affinely map flattened 3N point positions from this box to new_box.
 
@@ -78,7 +78,7 @@ Affinely map flattened 3N point positions from this box to new_box.
 * **Returns:**
   Affinely transformed positions
 
-#### adjust_vectors_to(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), vectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]'], new_box: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+#### adjust_vectors_to(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), vectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], new_box: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Linearly map flattened 3N displacement/offset vectors from this box to new_box.
 
@@ -97,7 +97,7 @@ Updates H -> F @ H and origin -> F @ origin.
 * **Parameters:**
   **F** – 3x3 deformation gradient matrix with positive determinant
 
-#### apply_pbc(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), distances: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+#### apply_pbc(self: [pylimer_tools_cpp.Box](#pylimer_tools_cpp.Box), distances: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]']) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
 Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.
 

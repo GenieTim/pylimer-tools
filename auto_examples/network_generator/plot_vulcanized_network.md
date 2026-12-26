@@ -126,6 +126,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.432 seconds)
+**Total running time of the script:** (0 minutes 0.428 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>

@@ -180,10 +180,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |   13.230 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.079 |   167.9x |                  1.17 |                10.00
-SLQ      |    0.092 |   144.4x |                  0.75 |                 2.17
-Hybrid   |    0.241 |    54.8x |                  0.39 |                 0.87
+Exact    |    8.547 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.060 |   143.0x |                  1.17 |                10.00
+SLQ      |    0.068 |   125.8x |                  0.75 |                 2.17
+Hybrid   |    0.213 |    40.2x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -375,6 +375,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 16.775 seconds)
+**Total running time of the script:** (0 minutes 11.619 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>

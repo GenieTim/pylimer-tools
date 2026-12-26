@@ -441,7 +441,6 @@
           <h1>Source code for pylimer_tools.io.bead_spring_parameter_provider</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pint</span><span class="w"> </span><span class="kn">import</span> <span class="n">Quantity</span><span class="p">,</span> <span class="n">UnitRegistry</span>
@@ -603,7 +602,7 @@
 
 <div class="viewcode-block" id="Parameters.get_entanglement_density">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.Parameters.get_entanglement_density">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_entanglement_density</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">g_e</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_entanglement_density</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">g_e</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the number of entanglements per unit volume of this particular parameter set.</span>
 
@@ -673,7 +672,7 @@
     <span class="n">density</span><span class="p">:</span> <span class="n">Quantity</span><span class="p">,</span>
     <span class="n">entanglement_modulus</span><span class="p">:</span> <span class="n">Quantity</span><span class="p">,</span>
     <span class="n">characteristic_ratio</span><span class="p">:</span> <span class="n">Quantity</span><span class="p">,</span>
-    <span class="n">temperature</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">Quantity</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">temperature</span><span class="p">:</span> <span class="n">Quantity</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -767,7 +766,7 @@
             <span class="s2">"C_inf"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"C_inf"</span><span class="p">]</span> <span class="o">*</span> <span class="n">ureg</span><span class="p">(</span><span class="s2">""</span><span class="p">),</span>
         <span class="p">},</span>
         <span class="n">ureg</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">"kg-lj-</span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">polymer_name</span><span class="p">),</span>
+        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"kg-lj-</span><span class="si">{</span><span class="n">polymer_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -775,7 +774,7 @@
 <div class="viewcode-block" id="get_kuhn_parameters_for_polymer">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.get_kuhn_parameters_for_polymer">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_kuhn_parameters_for_polymer</span><span class="p">(</span>
-    <span class="n">polymer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ureg</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">UnitRegistry</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">polymer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ureg</span><span class="p">:</span> <span class="n">UnitRegistry</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Returns a Parameters object containing</span>
@@ -808,7 +807,7 @@
             <span class="s2">"distance_units"</span><span class="p">:</span> <span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">nanometer</span><span class="p">,</span>
         <span class="p">},</span>
         <span class="n">ureg</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">"kuhn-si-</span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">polymer_name</span><span class="p">),</span>
+        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"kuhn-si-</span><span class="si">{</span><span class="n">polymer_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -816,7 +815,7 @@
 <div class="viewcode-block" id="get_gaussian_parameters_for_polymer">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.get_gaussian_parameters_for_polymer">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_gaussian_parameters_for_polymer</span><span class="p">(</span>
-    <span class="n">polymer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ureg</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">UnitRegistry</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">polymer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ureg</span><span class="p">:</span> <span class="n">UnitRegistry</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Returns a Parameters object containing</span>
@@ -845,7 +844,7 @@
         <span class="n">entanglement_modulus</span><span class="o">=</span><span class="n">ge_1</span><span class="p">,</span>
         <span class="n">characteristic_ratio</span><span class="o">=</span><span class="n">characteristic_ratio</span><span class="p">,</span>
         <span class="n">temperature</span><span class="o">=</span><span class="n">temperature</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">"si-</span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">polymer_name</span><span class="p">),</span>
+        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"si-</span><span class="si">{</span><span class="n">polymer_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 

@@ -450,7 +450,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">termcolor</span><span class="w"> </span><span class="kn">import</span> <span class="n">colored</span>
@@ -501,8 +501,8 @@
 <a class="viewcode-back" href="../../pylimer_tools.html#pylimer_tools.generate_network.prepare_structure_generation">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">prepare_structure_generation</span><span class="p">(</span>
     <span class="n">params</span><span class="p">:</span> <span class="n">Parameters</span><span class="p">,</span>
-    <span class="n">target_p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">target_wsol</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_wsol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_chains_crosslinkers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">target_f</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
     <span class="n">n_solvent_chains</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
@@ -519,7 +519,7 @@
     <span class="n">disable_primary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">disable_secondary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">z_score_std_mult</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">relax_crosslinks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MCUniverseGenerator</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -576,10 +576,9 @@
         <span class="n">universe_generator</span><span class="o">.</span><span class="n">get_mean_bead_distance</span><span class="p">(),</span> <span class="n">mean_bond_length</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">0.1</span>
     <span class="p">):</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-            <span class="s2">"The generated bonds have Gaussian statistics with &lt;b&gt; = </span><span class="si">{:.4g}</span><span class="s2">, "</span>
-            <span class="s2">"not the &lt;b&gt; = </span><span class="si">{:.4g}</span><span class="s2"> of the parameters."</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                <span class="n">universe_generator</span><span class="o">.</span><span class="n">get_mean_bead_distance</span><span class="p">(),</span> <span class="n">mean_bond_length</span>
-            <span class="p">)</span>
+            <span class="s2">"The generated bonds have Gaussian statistics with &lt;b&gt; = "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">universe_generator</span><span class="o">.</span><span class="n">get_mean_bead_distance</span><span class="p">()</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"not the &lt;b&gt; = </span><span class="si">{</span><span class="n">mean_bond_length</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2"> of the parameters."</span>
         <span class="p">)</span>
     <span class="n">universe_generator</span><span class="o">.</span><span class="n">config_nr_of_mc_steps</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
@@ -691,8 +690,8 @@
 <a class="viewcode-back" href="../../pylimer_tools.html#pylimer_tools.generate_network.is_active_network">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_active_network</span><span class="p">(</span>
     <span class="n">params</span><span class="p">:</span> <span class="n">Parameters</span><span class="p">,</span>
-    <span class="n">target_p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">target_wsol</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_wsol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_chains_crosslinkers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">target_f</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
     <span class="n">n_solvent_chains</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
@@ -709,7 +708,7 @@
     <span class="n">disable_primary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">disable_secondary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">z_score_std_mult</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">relax_crosslinks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -758,8 +757,8 @@
 <a class="viewcode-back" href="../../pylimer_tools.html#pylimer_tools.generate_network.generate_structure">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">generate_structure</span><span class="p">(</span>
     <span class="n">params</span><span class="p">:</span> <span class="n">Parameters</span><span class="p">,</span>
-    <span class="n">target_p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">target_wsol</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_wsol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_chains_crosslinkers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">target_f</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
     <span class="n">n_solvent_chains</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
@@ -776,7 +775,7 @@
     <span class="n">disable_primary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">disable_secondary_loops</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">z_score_std_mult</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">relax_crosslinks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Universe</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -825,9 +824,8 @@
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">target_p</span><span class="p">,</span> <span class="n">comp_p</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Wrong crosslinker conversion computed: expected </span><span class="si">{}</span><span class="s2">, got </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                    <span class="n">target_p</span><span class="p">,</span> <span class="n">comp_p</span>
-                <span class="p">)</span>
+                <span class="sa">f</span><span class="s2">"Wrong crosslinker conversion computed: expected </span><span class="si">{</span><span class="n">target_p</span><span class="si">}</span><span class="s2">, got "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">comp_p</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
     <span class="k">elif</span> <span class="n">target_wsol</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">remove_wsol</span><span class="p">:</span>
         <span class="n">sim</span><span class="p">:</span> <span class="n">MEHPSimulator</span> <span class="o">=</span> <span class="n">_run_mehp_force_balance</span><span class="p">(</span>
@@ -841,19 +839,15 @@
         <span class="n">comp_wsol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">get_soluble_weight_fraction</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">target_wsol</span><span class="p">,</span> <span class="n">comp_wsol</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">abs_tol</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Wrong soluble weight fraction computed: expected </span><span class="si">{}</span><span class="s2">, got </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                    <span class="n">target_wsol</span><span class="p">,</span> <span class="n">comp_wsol</span>
-                <span class="p">)</span>
+                <span class="sa">f</span><span class="s2">"Wrong soluble weight fraction computed: expected </span><span class="si">{</span><span class="n">target_wsol</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">comp_wsol</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
     <span class="n">bond_stats</span> <span class="o">=</span> <span class="n">universe</span><span class="o">.</span><span class="n">compute_bond_length_stats</span><span class="p">()</span>
     <span class="nb">print</span><span class="p">(</span>
-        <span class="s2">"Bond lengths, squared mean: </span><span class="si">{}</span><span class="s2">, mean: </span><span class="si">{}</span><span class="s2"> (max: </span><span class="si">{}</span><span class="s2">, min: </span><span class="si">{}</span><span class="s2">)"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-            <span class="n">bond_stats</span><span class="o">.</span><span class="n">mean_squared_bond_length</span><span class="p">,</span>
-            <span class="n">bond_stats</span><span class="o">.</span><span class="n">mean_bond_length</span><span class="p">,</span>
-            <span class="n">bond_stats</span><span class="o">.</span><span class="n">max_bond_length</span><span class="p">,</span>
-            <span class="n">bond_stats</span><span class="o">.</span><span class="n">min_bond_length</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="sa">f</span><span class="s2">"Bond lengths, squared mean: </span><span class="si">{</span><span class="n">bond_stats</span><span class="o">.</span><span class="n">mean_squared_bond_length</span><span class="si">}</span><span class="s2">, mean: "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bond_stats</span><span class="o">.</span><span class="n">mean_bond_length</span><span class="si">}</span><span class="s2"> (max: </span><span class="si">{</span><span class="n">bond_stats</span><span class="o">.</span><span class="n">max_bond_length</span><span class="si">}</span><span class="s2">, min: "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bond_stats</span><span class="o">.</span><span class="n">min_bond_length</span><span class="si">}</span><span class="s2">)"</span>
     <span class="p">)</span>
 
     <span class="c1"># check if bond vectors are normally distributed</span>
@@ -890,9 +884,7 @@
     <span class="n">density</span> <span class="o">=</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">/</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_volume</span><span class="p">()</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">density</span><span class="p">,</span> <span class="n">params</span><span class="o">.</span><span class="n">get_bead_density</span><span class="p">()):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">"Wrong bead density: expected </span><span class="si">{}</span><span class="s2">, got </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                <span class="n">params</span><span class="o">.</span><span class="n">get_bead_density</span><span class="p">(),</span> <span class="n">density</span>
-            <span class="p">)</span>
+            <span class="sa">f</span><span class="s2">"Wrong bead density: expected </span><span class="si">{</span><span class="n">params</span><span class="o">.</span><span class="n">get_bead_density</span><span class="p">()</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">density</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">universe</span></div>
@@ -1038,8 +1030,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">(</span>
     <span class="n">polymer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">parameter_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">target_p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
-    <span class="n">target_wsol</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">target_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_wsol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_chains_crosslinkers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">target_f</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">n_solvent_chains</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
@@ -1056,7 +1048,7 @@
     <span class="n">disable_primary_loops</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">disable_secondary_loops</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">z_score_std_mult</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">relax_crosslinks</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">target_file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

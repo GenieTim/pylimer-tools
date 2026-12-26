@@ -233,7 +233,7 @@ Reverse poke (Lk=0)    |             4 |            0 |            0
 Live PDMS box (L=15 nm, N=60, p=0.92): 23 MCB cycles, rho_loop(d <= d_c) = 0.0631 nm^-3 (vs rho_ent_PDMS = 0.0608 nm^-3)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 217-233 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 217-235 -->
 
 ## Ensemble PDMS Study: Pipeline Reduction, MCB vs. Per-Strand, & Conversion
 
@@ -248,11 +248,13 @@ $p \in [0.74, 0.97]$:
   and Langley-trapped $\rho_{\text{ent}} T_e(p)$. Error bars indicate
   95% Student-t confidence intervals (95% Student-t CI) across independent
   seeds.
-- **Right**: Retaining redundant non-basis cycles (`MINIMAL_PER_STRAND`)
-  inflates detected cycle counts and perimeter overcounting while running
-  orders of magnitude slower than `MINIMUM_CYCLE_BASIS`.
+- **Right**: Keeping the shortest cycles of every strand, also if they are
+  redundant (`MINIMAL_PER_STRAND`), gives the same result as
+  `MINIMUM_CYCLE_BASIS` at low conversion, where cycles rarely share strands.
+  Close to full conversion, it finds somewhat more cycles, a higher density,
+  and takes longer.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 233-356 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 235-358 -->
 ```Python
 cache_path = get_example_cache_path(
     "loop_entanglement_pdms_cache.npz", "structure_analysis"
@@ -384,7 +386,7 @@ plt.show()
 Loading cached example data from loop_entanglement_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 357-369 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 359-371 -->
 
 ## Chain-Length Scaling & Minimum Crossing Distance Distribution
 
@@ -399,7 +401,7 @@ spans $0.037\text{–}0.083\,\mathrm{nm}^{-3}$ (error bars show 95%
 Student-t CI across 5 independent seeds)—straddling
 $\rho_{\text{ent, PDMS}} \approx 0.0608\,\mathrm{nm}^{-3}$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 369-440 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 371-442 -->
 ```Python
 n_vals = data["chain_lengths"]
 
@@ -475,7 +477,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 441-448 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 443-450 -->
 
 ## Equilibrium Shear Modulus $G(p)$ via MEHP Force Balance
 
@@ -485,7 +487,7 @@ measures the mechanical stiffness contributed by topologically permanent loop
 catenations alongside the phantom network, calibrated PDMS random sampling,
 and analytical Miller-Macosko + Langley theory (error bars show 95% Student-t CI).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 448-516 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 450-518 -->
 ```Python
 fig, ax = plt.subplots(figsize=(7.2, 5.0))
 ax.errorbar(
@@ -562,9 +564,9 @@ print(f"\n{format_benchmark_footnote(data)}")
 ```none
 Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_c) spans 0.037 to 0.083 nm^-3; median d_min = 0.32 nm (N=60), 0.25 nm (N=150).
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-26).
 ```
 
-**Total running time of the script:** (0 minutes 1.273 seconds)
+**Total running time of the script:** (0 minutes 1.161 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>

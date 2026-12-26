@@ -268,6 +268,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.688 seconds)
+**Total running time of the script:** (0 minutes 4.445 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
