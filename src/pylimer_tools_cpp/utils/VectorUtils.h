@@ -1,13 +1,12 @@
 #pragma once
 
-#include <algorithm>
-// #include <iostream>
 #include "ExtraEigenTypes.h"
 #include "utilityMacros.h"
 #include <Eigen/Dense>
-#include <cassert>
+#include <algorithm>
 #include <cmath>
 #include <concepts>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <ranges>
@@ -343,15 +342,16 @@ removeRows(Eigen::PlainObjectBase<Derived>& vec,
            unsigned int nrOfRowsToRemove,
            bool noResize = false)
 {
+  const Eigen::Index firstRemoved = static_cast<Eigen::Index>(rowToStartRemove);
+  const Eigen::Index nrRemoved = static_cast<Eigen::Index>(nrOfRowsToRemove);
   INVALIDINDEX_EXP_IFN(
-    vec.size() >= rowToStartRemove + nrOfRowsToRemove,
+    vec.size() >= firstRemoved + nrRemoved,
     "Cannot remove rows " + std::to_string(nrOfRowsToRemove) + " from " +
       std::to_string(rowToStartRemove) + " from vector with size " +
       std::to_string(vec.size()) + "!");
-  const Eigen::Index numRows =
-    vec.size() - static_cast<Eigen::Index>(nrOfRowsToRemove);
-  vec.segment(rowToStartRemove, numRows - rowToStartRemove) = vec.segment(
-    rowToStartRemove + nrOfRowsToRemove, numRows - rowToStartRemove);
+  const Eigen::Index numRows = vec.size() - nrRemoved;
+  vec.segment(firstRemoved, numRows - firstRemoved) =
+    vec.segment(firstRemoved + nrRemoved, numRows - firstRemoved);
   if (!noResize) {
     vec.conservativeResize(numRows);
   }
@@ -490,13 +490,36 @@ getMappingForRenumbering(const std::vector<size_t>& removedValues,
 }
 
 /**
+ * @brief Look up the new number of `value` in a mapping from
+ * getMappingForRenumbering().
+ *
+ * @throws std::out_of_range if the value is not covered by the mapping, or if
+ * it is one of the removed values
+ */
+template<typename T>
+static inline T
+renumberedValue(const T value, const std::vector<long int>& newMapping)
+{
+  INVALIDINDEX_EXP_IFN(value >= static_cast<T>(0) &&
+                         static_cast<size_t>(value) < newMapping.size(),
+                       "Cannot renumber " + std::to_string(value) +
+                         " with a mapping of size " +
+                         std::to_string(newMapping.size()) + ".");
+  const long int newValue = newMapping[static_cast<size_t>(value)];
+  INVALIDINDEX_EXP_IFN(newValue >= 0,
+                       "Cannot renumber " + std::to_string(value) +
+                         ", as it has been removed.");
+  return static_cast<T>(newValue);
+}
+
+/**
  * In a vector of vectors of indices to another structure,
  * renumber the indices to compensate for indices that have been removed in
  * the other structure.
  *
  * @param v the vector of vectors to renumber
- * @param removedValues the numbers that have been removed
- * @param nRemovableValues the maximum of the numbers
+ * @param newMapping the mapping from getMappingForRenumbering()
+ * @throws std::out_of_range see renumberedValue()
  */
 static inline void
 renumberWithMapping(std::vector<std::vector<size_t>>& v,
@@ -505,9 +528,7 @@ renumberWithMapping(std::vector<std::vector<size_t>>& v,
   // then, apply this mapping to all strands
   for (size_t linkI = 0; linkI < v.size(); ++linkI) {
     for (size_t& strandIdx : v[linkI]) {
-      assert(strandIdx < newMapping.size());
-      assert(newMapping[strandIdx] >= 0);
-      strandIdx = static_cast<size_t>(newMapping[strandIdx]);
+      strandIdx = renumberedValue(strandIdx, newMapping);
     }
   }
 }
@@ -524,12 +545,7 @@ renumberWithMapping(VecType& v, const std::vector<long int>& newMapping)
 {
   for (size_t i = 0; i < static_cast<size_t>(v.size()); ++i) {
     const typename VecType::Index idx = static_cast<typename VecType::Index>(i);
-    assert(v[idx] >= 0 && static_cast<size_t>(v[idx]) < newMapping.size());
-    // the following assertion fails if the mapping is < 0,
-    // which may happen if the value is one that should have been removed
-    assert(newMapping[static_cast<size_t>(v[idx])] >= 0);
-    v[idx] = static_cast<typename VecType::Scalar>(
-      newMapping[static_cast<size_t>(v[idx])]);
+    v[idx] = renumberedValue<typename VecType::Scalar>(v[idx], newMapping);
   }
 }
 
@@ -538,12 +554,8 @@ template<typename T>
 static inline void
 renumberWithMapping(std::vector<T>& v, const std::vector<long int>& newMapping)
 {
-  for (size_t i = 0; i < v.size(); ++i) {
-    assert(v[i] >= 0 && static_cast<size_t>(v[i]) < newMapping.size());
-    // the following assertion fails if the mapping is < 0,
-    // which may happen if the value is one that should have been removed
-    assert(newMapping[static_cast<size_t>(v[i])] >= 0);
-    v[i] = static_cast<T>(newMapping[static_cast<size_t>(v[i])]);
+  for (T& value : v) {
+    value = renumberedValue(value, newMapping);
   }
 }
 
@@ -690,12 +702,15 @@ sort_remove_duplicates(std::vector<T>& v)
  * @param value The value to search for.
  * @param start The starting index for the search (default is 0).
  * @return size_t The index of the first occurrence of the value, or the size
- * of the vector if not found.
+ * of the vector if not found or if start is beyond the end.
  */
 template<typename T>
 static inline size_t
 first_occuring_index(const std::vector<T>& v, const T value, size_t start = 0)
 {
+  if (start >= v.size()) {
+    return v.size();
+  }
   if (v[start] == value) {
     for (long int i = static_cast<long int>(start); i >= 0; i--) {
       if (v[static_cast<size_t>(i)] != value) {
@@ -718,7 +733,10 @@ static inline std::vector<IN>
 interleave(const std::vector<IN>& in1, const std::vector<IN>& in2)
 {
   size_t size = in1.size();
-  assert(size == in2.size());
+  INVALIDARG_EXP_IFN(size == in2.size(),
+                     "Can only interleave vectors of the same size, got " +
+                       std::to_string(size) + " and " +
+                       std::to_string(in2.size()) + ".");
   std::vector<IN> out;
   out.reserve(2 * size);
   // interleave until at least one container is done

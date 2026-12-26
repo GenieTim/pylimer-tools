@@ -1,4 +1,4 @@
-# OutputStep	Step	Temperature	Pressure
+OutputStep	Step	Temperature	Pressure
 10	5.500000	0.586091	23.784062
 20	15.500000	1.463223	25.198112
 30	25.500000	1.460806	24.323527

@@ -2,11 +2,13 @@
 #define ROUSE_BROWNIAN_SIMULATOR_H
 
 #include "../entities/Box.h"
+#include "../utils/SparseLDLTSolver.h"
 #include <Eigen/Dense>
-#include <Eigen/IterativeLinearSolvers>
 #include <Eigen/Sparse>
+#include <Eigen/SparseCholesky>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
@@ -24,9 +26,37 @@ namespace pylimer_tools::sim {
  */
 enum class RouseSolverType
 {
+  /**
+   * DIRECT_LDLT or CONJUGATE_GRADIENT, whichever is estimated to be faster for
+   * the topology and the time step, and fits into memory
+   */
+  AUTO,
   DIRECT_LDLT,
   DIRECT_LLT,
   CONJUGATE_GRADIENT
+};
+
+/**
+ * @brief How to get free-space coordinates from the wrapped ones of a Universe.
+ */
+enum class RouseUnwrapMode
+{
+  /**
+   * IMAGE_FLAGS if any image flag of the Universe is non-zero, else
+   * BOND_CONTOUR
+   */
+  AUTO,
+  /**
+   * Use the image flags. Bonds can have any length, but every bond must be
+   * described correctly by the flags of its atoms.
+   */
+  IMAGE_FLAGS,
+  /**
+   * Ignore the image flags, and walk along the bonds of each molecule, each
+   * bond being the minimum image. Bonds must hence be shorter than half the
+   * box.
+   */
+  BOND_CONTOUR
 };
 
 /**
@@ -116,22 +146,27 @@ public:
    * @brief Construct from a Universe's atom-bond graph and initial coordinates.
    *
    * Extracts 0-based graph vertex indices and edges (ignoring self-loops).
-   * When image flags (\c nx, \c ny, \c nz) are present on \p universe,
-   * unwrapped coordinates are initialized; subsequent dynamics run in free
-   * space without periodic boundary conditions.
+   * The dynamics run in free space, hence the wrapped coordinates of \p
+   * universe have to be unwrapped once, see \c RouseUnwrapMode.
+   *
+   * Structures that are connected to their own periodic images (percolating
+   * networks, box-spanning loops) have no equivalent in free space: some of
+   * their bonds start out stretched by about the box length, and contract.
    *
    * @param universe Source polymer Universe
    * @param gamma Bead friction coefficient \f$\gamma > 0\f$
    * @param k Base spring constant \f$k > 0\f$
    * @param T Temperature \f$T \ge 0\f$
    * @param dt Integration time step \f$\Delta t > 0\f$
+   * @param unwrapMode How to unwrap the coordinates
    */
   explicit RouseBrownianSimulator(
     const pylimer_tools::entities::Universe& universe,
     double gamma = 1.0,
     double k = 1.0,
     double T = 1.0,
-    double dt = 0.01);
+    double dt = 0.01,
+    RouseUnwrapMode unwrapMode = RouseUnwrapMode::AUTO);
 
   RouseBrownianSimulator(const RouseBrownianSimulator&) = delete;
   RouseBrownianSimulator& operator=(const RouseBrownianSimulator&) = delete;
@@ -153,14 +188,15 @@ public:
 
   /**
    * @brief Create a simulator from a Universe's 0-based bond graph and
-   *        (unwrapped if image flags exist) coordinates.
+   *        unwrapped coordinates.
    */
   static RouseBrownianSimulator fromUniverse(
     const pylimer_tools::entities::Universe& universe,
     double gamma = 1.0,
     double k = 1.0,
     double T = 1.0,
-    double dt = 0.01);
+    double dt = 0.01,
+    RouseUnwrapMode unwrapMode = RouseUnwrapMode::AUTO);
 
   /**
    * @brief Create a free-space linear Rouse chain of \p numNodes beads.
@@ -240,9 +276,16 @@ public:
   double getDiffusionCoefficient() const { return (kB_ * T_) / gamma_; }
 
   /**
-   * @brief Return the currently selected linear solver algorithm.
+   * @brief Return the currently selected linear solver algorithm (possibly
+   *        \c RouseSolverType::AUTO).
    */
   RouseSolverType getSolverType() const { return solverType_; }
+
+  /**
+   * @brief Return the linear solver algorithm that is used with the current
+   *        parameters, i.e., with \c RouseSolverType::AUTO resolved.
+   */
+  RouseSolverType getEffectiveSolverType() const;
 
   /**
    * @brief Return the relative residual tolerance for Conjugate Gradient
@@ -300,15 +343,24 @@ public:
 
   /**
    * @brief Set the relative residual tolerance (\f$> 0\f$) used when
-   *        \c RouseSolverType::CONJUGATE_GRADIENT is active.
+   *        solving with \c RouseSolverType::CONJUGATE_GRADIENT.
    */
   void setCGTolerance(double tol);
 
   /**
    * @brief Set the maximum iteration count (\f$\ge 1\f$) used when
-   *        \c RouseSolverType::CONJUGATE_GRADIENT is active.
+   *        solving with \c RouseSolverType::CONJUGATE_GRADIENT.
    */
   void setCGMaxIterations(Eigen::Index maxIter);
+
+  /**
+   * @brief Set a function to call regularly between two steps (about every 64
+   *        steps, more often for large systems).
+   *
+   * It can throw to abort the time-stepping, after which the simulator holds
+   * the state of the last completed step.
+   */
+  void setPollCallback(std::function<void()> callback);
 
   /**
    * @brief Seed the internal Mersenne Twister RNG and reset its normal
@@ -497,26 +549,31 @@ private:
   double T_{ 1.0 };
   double dt_{ 0.01 };
   double kB_{ 1.0 };
-  RouseSolverType solverType_{ RouseSolverType::DIRECT_LDLT };
+  RouseSolverType solverType_{ RouseSolverType::AUTO };
   double cgTolerance_{ 1e-10 };
   Eigen::Index cgMaxIterations_{ -1 };
 
   Eigen::SparseMatrix<double> L_{};
   Eigen::SparseMatrix<double> A_{};
-  mutable Eigen::SparseMatrix<double, Eigen::RowMajor> aRowMajor_{};
   Eigen::MatrixXd positions_{};
   Eigen::MatrixXd rhsBuffer_{};
-  Eigen::VectorXd cgSolutionBuffer_{};
+  Eigen::MatrixXd cgSolutionBuffer_{};
 
-  mutable std::unique_ptr<Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>>
-    ldltSolver_{ nullptr };
+  mutable std::unique_ptr<pylimer_tools::utils::SparseLDLTSolver> ldltSolver_{
+    nullptr
+  };
   mutable std::unique_ptr<Eigen::SimplicialLLT<Eigen::SparseMatrix<double>>>
     lltSolver_{ nullptr };
-  mutable std::unique_ptr<
-    Eigen::ConjugateGradient<Eigen::SparseMatrix<double, Eigen::RowMajor>,
-                             Eigen::Lower | Eigen::Upper>>
-    cgSolver_{ nullptr };
   mutable bool solverFactorized_{ false };
+
+  /** Depends on the topology only, hence is kept when parameters change */
+  mutable std::optional<pylimer_tools::utils::CholeskyCost> factorizationCost_{
+    std::nullopt
+  };
+  mutable bool factorizationAnalyzed_{ false };
+
+  std::function<void()> pollCallback_{};
+  size_t stepsSincePoll_{ 0 };
 
   std::mt19937_64 rng_{ 42 };
   std::normal_distribution<double> normalDist_{ 0.0, 1.0 };
@@ -530,6 +587,9 @@ private:
                            size_t numNodes,
                            const std::vector<double>& weights);
   void updateShiftedMatrixAndFactorization();
+  void analyzeFactorization() const;
+  RouseSolverType chooseSolverType() const;
+  void pollIfDue();
   void ensureFactorized() const;
   void solveShiftedRHS(const Eigen::MatrixXd& rhs, Eigen::MatrixXd& result);
   void stepImpl(size_t numSteps,

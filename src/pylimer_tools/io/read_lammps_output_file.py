@@ -20,7 +20,7 @@ from typing import Optional, Union
 import pandas as pd
 
 from pylimer_tools.io.extract_thermo_data import extract_thermo_params
-from pylimer_tools.utils.cache_utility import PathLike, do_cache, load_cache
+from pylimer_tools.utils.cache_utility import CacheEntry, PathLike
 from pylimer_tools.utils.data_utility import apply_to_numeric_ignore_compat
 from pylimer_tools_cpp import AtomStyle, Universe, UniverseSequence
 
@@ -122,6 +122,9 @@ def read_averages_file(
     filepath_str = os.fspath(filepath)
     if not os.path.isfile(filepath_str):
         raise FileNotFoundError(f"Averages-file '{filepath_str}' not found.")
+    cache = CacheEntry(
+        filepath_str, "avg-{}-cache.pickle".format(sep.encode("utf-8").hex())
+    )
     header_line = None
     with open(filepath_str, "r") as f:
         line0 = f.readline()
@@ -132,21 +135,28 @@ def read_averages_file(
             return read_sectioned_averages_file(filepath_str, use_cache=use_cache)
 
         header_line = line1 if line1.startswith("#") else line0
+
+    # LAMMPS comments its header, the simulators of this package do not
+    nr_of_uncommented_headers = 1 if line0.startswith("OutputStep") else 0
     header_line = header_line.removeprefix("#").strip()
 
-    cache_suffix = "avg-{}-cache.pickle".format(sep.encode("utf-8").hex())
-    cache_content = load_cache(filepath_str, cache_suffix)
-    if cache_content is not None and use_cache:
-        return cache_content
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     try:
         data = pd.read_csv(
-            filepath_str, comment="#", names=header_line.split(), sep=sep
+            filepath_str,
+            comment="#",
+            names=header_line.split(),
+            sep=sep,
+            skiprows=nr_of_uncommented_headers,
         )
     except pd.errors.EmptyDataError:
         return pd.DataFrame()
 
-    do_cache(data, filepath_str, cache_suffix)
+    cache.store(data)
     return data
 
 
@@ -173,10 +183,11 @@ def read_sectioned_averages_file(
         raise FileNotFoundError(f"Averages-file '{filepath_str}' not found.")
 
     cache_suffix = "sectionedavg-cache.pickle"
-    cache_content = load_cache(filepath_str, cache_suffix)
-
-    if cache_content is not None and use_cache:
-        return cache_content
+    cache = CacheEntry(filepath_str, cache_suffix)
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     data = {}
     with open(filepath_str, "r") as f:
@@ -233,7 +244,7 @@ def read_sectioned_averages_file(
 
     # convert all columns of DataFrame
     df = apply_to_numeric_ignore_compat(df)
-    do_cache(df, filepath_str, cache_suffix)
+    cache.store(df)
 
     return df
 
@@ -280,10 +291,11 @@ def read_correlation_file(
     cache_suffix = "{}-correlation-cache.pickle".format(
         group_key if isinstance(group_key, str) else "g"
     )
-    cache_content = load_cache(filepath_str, cache_suffix)
-
-    if cache_content is not None and use_cache:
-        return cache_content
+    cache = CacheEntry(filepath_str, cache_suffix)
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     data = {}
     header_line = None
@@ -352,6 +364,6 @@ def read_correlation_file(
     correlated_data = pd.DataFrame(correlated_data_assembled, columns=cols)
     # convert all columns of DataFrame
     correlated_data = apply_to_numeric_ignore_compat(correlated_data)
-    do_cache(correlated_data, filepath_str, cache_suffix)
+    cache.store(correlated_data)
 
     return correlated_data

@@ -1,6 +1,8 @@
 #ifndef EIGEN_SPARSE_SHIFT_SOLVE_H
 #define EIGEN_SPARSE_SHIFT_SOLVE_H
 
+#include "../utils/GraphLaplacianUtils.h"
+
 #include <Eigen/Core>
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseCore>
@@ -58,11 +60,10 @@ public:
   void set_shift(const double sigma)
   {
     factorization_ = ShiftInvertFactorization::NONE;
-    Eigen::SparseMatrix<double> shifted = mat_.selfadjointView<Eigen::Lower>();
-    Eigen::SparseMatrix<double> identity(n_, n_);
-    identity.setIdentity();
-    shifted = shifted - sigma * identity;
-    shifted.makeCompressed();
+    const Eigen::SparseMatrix<double> full =
+      mat_.selfadjointView<Eigen::Lower>();
+    const Eigen::SparseMatrix<double> shifted =
+      utils::scaleAndShiftDiagonal(full, 1.0, -sigma);
 
     ldlt_.compute(shifted);
     if (ldlt_.info() == Eigen::Success && this->isLdltAccurate(shifted)) {

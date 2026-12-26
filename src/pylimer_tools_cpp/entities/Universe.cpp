@@ -15,6 +15,8 @@
 
 namespace pylimer_tools::entities {
 
+using pylimer_tools::utils::all_equal;
+
 namespace {
 
   bool isStandardAtomProperty(const std::string& key)

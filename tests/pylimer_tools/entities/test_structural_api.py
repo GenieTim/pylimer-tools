@@ -1,3 +1,4 @@
+import gc
 import pickle
 import unittest
 
@@ -58,7 +59,10 @@ class TestInternalCoordinates(unittest.TestCase):
             universe.get_molecules(-1)[0].compute_bond_lengths(),
         ):
             self.assertIsInstance(values, np.ndarray)
+        molecule = universe.get_molecules(-1)[0]
         for result in (
+            molecule.get_bonds(),
+            molecule.get_edges(),
             universe.get_bonds(),
             universe.get_edges(),
             universe.get_angles(),
@@ -68,7 +72,17 @@ class TestInternalCoordinates(unittest.TestCase):
         ):
             for values in result.values():
                 self.assertIsInstance(values, np.ndarray)
-                self.assertTrue(np.issubdtype(values.dtype, np.integer))
+                self.assertEqual(values.dtype, np.int64)
+                self.assertTrue(values.flags.writeable)
+        for entity in (molecule, universe):
+            np.testing.assert_array_equal(entity.get_bonds()["bond_from"], [1, 2, 3])
+            np.testing.assert_array_equal(entity.get_bonds()["bond_to"], [2, 3, 4])
+            np.testing.assert_array_equal(entity.get_edges()["edge_from"], [0, 1, 2])
+            np.testing.assert_array_equal(entity.get_edges()["edge_to"], [1, 2, 3])
+            self.assertIn(
+                "dict[str, numpy.typing.NDArray[numpy.int64]]",
+                type(entity).get_edges.__doc__,
+            )
 
         angles = universe.detect_dihedral_angles()
         universe.add_dihedral_angles(
@@ -79,6 +93,18 @@ class TestInternalCoordinates(unittest.TestCase):
             angles["dihedral_angle_type"],
         )
         self.assertEqual(len(universe.get_dihedral_angles()["dihedral_angle_from"]), 1)
+
+        # the arrays own the memory taken over from C++
+        bonds = [universe.get_bonds()["bond_to"] for _ in range(100)]
+        lengths = universe.compute_bond_lengths()
+        gc.collect()
+        for bond_to in bonds:
+            np.testing.assert_array_equal(bond_to, [2, 3, 4])
+        np.testing.assert_allclose(lengths, 1.0)
+
+        empty = Universe(1.0, 1.0, 1.0)
+        self.assertEqual(empty.get_edges()["edge_from"].shape, (0,))
+        self.assertEqual(empty.compute_bond_lengths().shape, (0,))
         np.testing.assert_allclose(
             np.abs(universe.compute_dihedral_angles()), [np.pi / 2]
         )

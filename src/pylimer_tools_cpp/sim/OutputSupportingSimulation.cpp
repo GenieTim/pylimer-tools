@@ -27,7 +27,7 @@ OutputSupportingSimulation::prepareAllOutputs()
 
   // prepare averages
   const int numAverages = this->openFilesOutputHeader(
-    this->outputAverageConfigs, "# OutputStep\t", this->outputConfigs.size());
+    this->outputAverageConfigs, "OutputStep\t", this->outputConfigs.size());
   if (this->runningAverages.size() != static_cast<size_t>(numAverages) ||
       this->averageSampleCounts.size() != this->outputAverageConfigs.size()) {
     // e.g. if startMeasuringMSDForAtoms was called after configAverageOutput,
@@ -608,7 +608,12 @@ void
 OutputSupportingSimulation::configRestartOutput(const std::string& outputFile,
                                                 const int outputEvery)
 {
+  INVALIDARG_EXP_IFN(outputEvery >= 0,
+                     "Require the restart output interval to be positive, or 0 "
+                     "to disable restart files.");
+  INVALIDARG_EXP_IFN(outputEvery == 0 || !outputFile.empty(),
+                     "Require a file name to write restart files to.");
   this->outputRestartEvery = outputEvery;
   this->restartOutputFile = outputFile;
-};
+}
 }

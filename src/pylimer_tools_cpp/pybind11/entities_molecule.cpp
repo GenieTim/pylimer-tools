@@ -18,6 +18,8 @@
 
 namespace py = pybind11;
 using namespace pylimer_tools::entities;
+using pylimer_tools::bindings::bondListToDict;
+using pylimer_tools::bindings::edgeListToDict;
 
 namespace {
 
@@ -41,44 +43,6 @@ struct MoleculeIterator
   py::object ref;   // keep a reference
   size_t index = 0; // the index to access
 };
-
-[[nodiscard]] std::map<std::string, std::vector<long int>>
-edgeListToDict(const EdgeList& edges)
-{
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = edges.size();
-  std::vector<long int>& edgeFrom = result["edge_from"];
-  std::vector<long int>& edgeTo = result["edge_to"];
-  std::vector<long int>& edgeType = result["edge_type"];
-  edgeFrom.reserve(n);
-  edgeTo.reserve(n);
-  edgeType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    edgeFrom.push_back(static_cast<long int>(edges.from[i]));
-    edgeTo.push_back(static_cast<long int>(edges.to[i]));
-    edgeType.push_back(static_cast<long int>(edges.type[i]));
-  }
-  return result;
-}
-
-[[nodiscard]] std::map<std::string, std::vector<long int>>
-bondListToDict(const BondList& bonds)
-{
-  std::map<std::string, std::vector<long int>> result;
-  const size_t n = bonds.size();
-  std::vector<long int>& bondFrom = result["bond_from"];
-  std::vector<long int>& bondTo = result["bond_to"];
-  std::vector<long int>& bondType = result["bond_type"];
-  bondFrom.reserve(n);
-  bondTo.reserve(n);
-  bondType.reserve(n);
-  for (size_t i = 0; i < n; ++i) {
-    bondFrom.push_back(static_cast<long int>(bonds.from[i]));
-    bondTo.push_back(static_cast<long int>(bonds.to[i]));
-    bondType.push_back(static_cast<long int>(bonds.type[i]));
-  }
-  return result;
-}
 
 } // namespace
 
@@ -239,7 +203,7 @@ init_pylimer_bound_molecule(py::module_& m)
       "get_edges",
       [](const Molecule& mol) { return edgeListToDict(mol.getEdges()); },
       R"pbdoc(
-            Get all bonds. Returns a dict with three properties: 'edge_from', 'edge_to' and 'edge_type'.
+            Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
             The order is not necessarily related to any structural property.
             
             .. note::
@@ -253,7 +217,7 @@ init_pylimer_bound_molecule(py::module_& m)
       "get_bonds",
       [](const Molecule& mol) { return bondListToDict(mol.getBonds()); },
       R"pbdoc(
-            Get all bonds. Returns a dict with three properties: 'bond_from', 'bond_to' and 'bond_type'.
+            Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
             
             :return: Dictionary with bond information
             )pbdoc")
@@ -317,8 +281,7 @@ init_pylimer_bound_molecule(py::module_& m)
     .def(
       "compute_bond_lengths",
       [](const Molecule& molecule) {
-        return pylimer_tools::bindings::toDoubleArray(
-          molecule.computeBondLengths());
+        return pylimer_tools::bindings::toArray(molecule.computeBondLengths());
       },
       R"pbdoc(
          Compute the length of each bond in the molecule, respecting periodic boundaries.

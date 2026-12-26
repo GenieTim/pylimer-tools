@@ -25,6 +25,7 @@ from pylimer_tools.calc.structure_analysis import (
     compute_mean_end_to_end_distances,
     compute_mean_end_to_end_vectors,
     compute_stoichiometric_imbalance,
+    count_strands_by_functionality,
     determine_chain_functionality_per_type,
     measure_lower_bound_weight_fraction_of_soluble_material,
     measure_weight_fraction_of_backbone,
@@ -37,6 +38,31 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
 
 from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+
+
+def _make_universe(
+    types: list[int],
+    x: list[float],
+    bonds: list[tuple[int, int]],
+    box_length: float = 10.0,
+) -> Universe:
+    """Atoms on a line with the IDs 1, 2, ..., keeping parallel and self-bonds."""
+    n = len(types)
+    zeros = [0.0] * n
+    flags = [0] * n
+    universe = Universe(box_length, box_length, box_length)
+    universe.add_atoms(
+        list(range(1, n + 1)), types, x, zeros, zeros, flags, flags, flags
+    )
+    universe.add_bonds(
+        len(bonds),
+        [b[0] for b in bonds],
+        [b[1] for b in bonds],
+        [1] * len(bonds),
+        False,
+        False,
+    )
+    return universe
 
 
 class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
@@ -242,25 +268,167 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
             )
 
     def test_compute_end_to_end_vectors_matches_per_molecule_definition(self):
-        """The vectors point from the lower-ID to the higher-ID crosslinker, using the minimum image."""
+        """The vectors are the sum of the bond vectors along the strand, incl. primary loops."""
         for universe in [self.testUniverse, self.saturatedTestUniverse]:
             expected = {}
             for molecule in universe.get_chains_with_crosslinker(2):
-                crosslinkers = molecule.get_atoms_by_type(2)
-                if (
-                    len(crosslinkers) != 2
-                    or molecule.get_strand_type() == MoleculeType.PRIMARY_LOOP
-                    or molecule.get_strand_type() == MoleculeType.DANGLING_CHAIN
-                ):
+                if molecule.get_strand_type() not in [
+                    MoleculeType.NETWORK_STRAND,
+                    MoleculeType.PRIMARY_LOOP,
+                ]:
                     continue
-                crosslinkers.sort(key=lambda a: a.get_id())
-                expected[molecule.get_key()] = crosslinkers[0].compute_vector_to(
-                    crosslinkers[1], universe.get_box()
+                atoms = molecule.get_atoms_lined_up(2, close_loop=True)
+                self.assertLessEqual(atoms[0].get_id(), atoms[-1].get_id())
+                expected[molecule.get_key()] = sum(
+                    a.compute_vector_to(b, universe.get_box())
+                    for a, b in zip(atoms[:-1], atoms[1:])
                 )
             actual = compute_end_to_end_vectors(universe, 2)
             self.assertEqual(list(expected.keys()), list(actual.keys()))
             for key, vector in expected.items():
-                np.testing.assert_array_equal(vector, actual[key])
+                np.testing.assert_allclose(vector, actual[key], atol=1e-12)
+        self.assertIn("4-9-10-11-12-13", actual)
+
+    def test_end_to_end_vectors_of_strands_longer_than_half_the_box(self):
+        """Strands are followed along their contour, also if their ends are wrapped."""
+        types = [2, 1, 1, 1, 2]
+        bonds = [(1, 2), (2, 3), (3, 4), (4, 5)]
+        frames = [
+            _make_universe(types, [(x0 + 2.0 * i) % 10.0 for i in range(5)], bonds)
+            for x0 in [0.5, 1.5, 9.5]
+        ]
+        for frame in frames:
+            vectors = compute_end_to_end_vectors(frame)
+            self.assertEqual(["1-2-3-4-5"], list(vectors))
+            np.testing.assert_allclose([8.0, 0.0, 0.0], vectors["1-2-3-4-5"])
+        np.testing.assert_allclose(
+            [8.0, 0.0, 0.0], compute_mean_end_to_end_vectors(frames)["1-2-3-4-5"]
+        )
+        self.assertAlmostEqual(
+            8.0, compute_mean_end_to_end_distances(frames)["1-2-3-4-5"]
+        )
+
+        # the stored image flags (all zero, although the last frame is wrapped)
+        # are used on request only
+        np.testing.assert_allclose(
+            [-2.0, 0.0, 0.0],
+            frames[2].compute_end_to_end_vectors_by_key(derive_image_flags=False)[
+                "1-2-3-4-5"
+            ],
+        )
+
+    def test_end_to_end_vectors_of_primary_loops(self):
+        """Loops around the box have the same direction for any order of the bonds."""
+        types = [2, 1, 1, 1]
+        bonds = [(1, 2), (2, 3), (3, 4), (4, 1)]
+        orders = [bonds, bonds[::-1], [(b, a) for a, b in bonds[::-1]]]
+        winding = [_make_universe(types, [0.0, 2.5, 5.0, 7.5], o) for o in orders]
+        # beads 2 and 4 swapped: the lower ID is on the other side
+        flipped = _make_universe(types, [0.0, 7.5, 5.0, 2.5], bonds)
+        local = _make_universe(types, [0.0, 1.0, 2.0, 1.0], bonds)
+        for universe in winding:
+            np.testing.assert_allclose(
+                [10.0, 0.0, 0.0], compute_end_to_end_vectors(universe)["1-2-3-4"]
+            )
+        np.testing.assert_allclose(
+            [10.0, 0.0, 0.0], compute_mean_end_to_end_vectors(winding)["1-2-3-4"]
+        )
+        np.testing.assert_allclose(
+            [-10.0, 0.0, 0.0], compute_end_to_end_vectors(flipped)["1-2-3-4"]
+        )
+        np.testing.assert_allclose(
+            [0.0, 0.0, 0.0], compute_end_to_end_vectors(local)["1-2-3-4"], atol=1e-12
+        )
+
+        # rings without a crosslinker do not connect crosslinkers
+        ring = _make_universe([1, 1, 1, 1], [0.0, 2.5, 5.0, 7.5], bonds)
+        self.assertEqual({}, compute_end_to_end_vectors(ring))
+
+    def test_end_to_end_vectors_keys_of_strands_without_beads(self):
+        """Parallel bonds and self-bonds of crosslinkers do not overwrite each other."""
+        universe = _make_universe(
+            [2, 2, 1], [0.0, 1.0, 2.0], [(1, 2), (2, 1), (1, 2), (1, 1), (1, 1), (2, 3)]
+        )
+        vectors = compute_end_to_end_vectors(universe)
+        self.assertEqual({"1-2", "1-2#2", "1-2#3", "1", "1#2"}, set(vectors))
+        for key, vector in vectors.items():
+            np.testing.assert_array_equal(
+                [1.0 if key.startswith("1-2") else 0.0, 0.0, 0.0], vector
+            )
+
+    def test_end_to_end_vectors_of_loops_with_stored_image_flags(self):
+        """Loops have a zero vector for any crosslinker type and without crosslinker."""
+        bonds = [(1, 2), (2, 3), (3, 1)]
+        for types in [[3, 1, 1], [1, 1, 1]]:
+            universe = _make_universe(types, [0.0, 1.0, 2.0], bonds)
+            np.testing.assert_array_equal(
+                np.zeros((1, 3)),
+                universe.compute_end_to_end_vectors(3, derive_image_flags=False),
+            )
+
+    def test_weight_fractions_do_not_count_atoms_twice(self):
+        """Dangling chains of soluble clusters and shared crosslinkers count once."""
+        # crosslinker with four dangling beads
+        star = [(1, i) for i in range(2, 6)]
+        universe = _make_universe([2] + [1] * 4, [0.0] * 5, star)
+        universe.set_masses({1: 1.0, 2: 1.0})
+        self.assertEqual(
+            (1.0, 1.0), measure_weight_fraction_of_dangling_chains(universe)
+        )
+        self.assertAlmostEqual(0.0, measure_weight_fraction_of_backbone(universe))
+
+        # the same star is soluble next to a ring of two crosslinkers and 10 beads
+        ring_ids = list(range(6, 18))
+        ring = list(zip(ring_ids, ring_ids[1:] + ring_ids[:1]))
+        types = [2] + [1] * 4 + [2] + [1] * 5 + [2] + [1] * 5
+        universe = _make_universe(types, [0.0] * 17, star + ring)
+        universe.set_masses({1: 1.0, 2: 1.0})
+        self.assertAlmostEqual(
+            5.0 / 17.0, measure_weight_fraction_of_soluble_material(universe)
+        )
+        self.assertAlmostEqual(
+            12.0 / 17.0, measure_weight_fraction_of_backbone(universe)
+        )
+
+    def test_functionality_with_loops_and_parallel_bonds(self):
+        """Parallel bonds count individually, self-bonds not at all."""
+        # crosslinker 1: loop with a single bead (3), self-bond, two bonds to 2;
+        # crosslinker 2: monofunctional chain (4)
+        universe = _make_universe(
+            [2, 2, 1, 3],
+            [0.0, 1.0, 0.0, 2.0],
+            [(1, 3), (3, 1), (1, 1), (1, 2), (2, 1), (2, 4)],
+        )
+        self.assertEqual(
+            [4, 3], compute_effective_crosslinker_functionalities(universe)
+        )
+        self.assertEqual(
+            {1: 2, 2: 4, 3: 1}, determine_chain_functionality_per_type(universe)
+        )
+        self.assertEqual({2: 1, 1: 1}, count_strands_by_functionality(universe))
+        # ignored strands have no reactive sites, unknown types are bifunctional
+        self.assertEqual(
+            {0: 1, 1: 1}, count_strands_by_functionality(universe, ignore_types=[1])
+        )
+        self.assertEqual({2: 2}, universe.count_strands_by_functionality(2, {}))
+        # 3 bonds to strands with 3 sites
+        self.assertEqual(3, universe.count_bonds_between_crosslinkers_and_strands())
+        self.assertAlmostEqual(1.0, compute_extent_of_reaction(universe))
+
+    def test_extent_of_reaction_versus_crosslinker_conversion(self):
+        """For r > 1, the extent of reaction is that of the strands, p_B = r p_A."""
+        # 2 crosslinkers with f = 4, 2 bifunctional strands, 3 of 4 sites reacted
+        universe = _make_universe(
+            [2, 1, 2, 1], [0.0, 1.0, 2.0, 3.0], [(1, 2), (2, 3), (3, 4)]
+        )
+        functionality = {1: 2, 2: 4}
+        r = compute_stoichiometric_imbalance(universe, 2, functionality)
+        p_a = compute_crosslinker_conversion(universe, 2, f=4)
+        self.assertAlmostEqual(2.0, r)
+        self.assertAlmostEqual(3.0 / 8.0, p_a)
+        self.assertAlmostEqual(
+            r * p_a, compute_extent_of_reaction(universe, 2, functionality)
+        )
 
     def test_displace_atoms(self):
         """Test displacing all atoms at once."""

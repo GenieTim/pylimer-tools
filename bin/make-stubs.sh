@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 
-cd "$(dirname "$0")/.." || exit
+set -euo pipefail
 
-python -m pip install . --verbose || {
+cd "$(dirname "$0")/.."
+
+STUBS_DIR="src/pylimer_tools_cpp-stubs"
+
+# The editable install picks up the generated stubs from the source directory,
+# i.e., there is no need to install again afterwards.
+python bin/dev_install.py || {
     echo "Failed to install the package. Please check the output for errors."
     exit 1
 }
-pybind11-stubgen pylimer_tools_cpp -o src/pylimer_tools_cpp-stubs --numpy-array-remove-parameters
-mv src/pylimer_tools_cpp-stubs/pylimer_tools_cpp.pyi src/pylimer_tools_cpp-stubs/__init__.pyi
-python -m pip install .
+pybind11-stubgen pylimer_tools_cpp -o "$STUBS_DIR" --numpy-array-remove-parameters
+mv "$STUBS_DIR/pylimer_tools_cpp.pyi" "$STUBS_DIR/__init__.pyi"

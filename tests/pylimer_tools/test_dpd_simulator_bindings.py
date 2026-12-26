@@ -3,18 +3,45 @@
 from __future__ import annotations
 
 import os
+import pickle
+import signal
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
 
 import numpy as np
 
 from pylimer_tools_cpp import (
+    Box,
     DPDBackend,
     DPDSimulator,
     PairVirialContribution,
     SlipSpringCollapseHandling,
+    SlipSpringRelocationAcceptance,
     Universe,
+    VerletSkinMode,
 )
+
+
+def _build_fluid(nr_of_dimers: int, box_length: float) -> Universe:
+    """Build a universe of randomly placed dimers."""
+    rng = np.random.default_rng(12)
+    starts = rng.uniform(0.0, box_length, (nr_of_dimers, 3))
+    positions = np.stack([starts, starts + rng.normal(0.0, 0.4, starts.shape)], axis=1)
+    x, y, z = (positions.reshape(-1, 3) % box_length).T.tolist()
+    nr_of_atoms = 2 * nr_of_dimers
+    zeros = [0] * nr_of_atoms
+    universe = Universe(box_length, box_length, box_length)
+    universe.add_atoms(
+        list(range(1, nr_of_atoms + 1)), [1] * nr_of_atoms, x, y, z, zeros, zeros, zeros
+    )
+    universe.add_bonds(
+        list(range(1, nr_of_atoms, 2)), list(range(2, nr_of_atoms + 1, 2))
+    )
+    return universe
 
 
 class TestDPDSimulatorBindings(unittest.TestCase):
@@ -238,6 +265,145 @@ class TestDPDSimulatorBindings(unittest.TestCase):
             self.assertEqual(sim_large.get_effective_backend(), DPDBackend.CPU)
             with self.assertRaises(RuntimeError):
                 sim_small.config_backend(DPDBackend.METAL)
+
+    def test_run_simulation_releases_the_gil(self) -> None:
+        sim = DPDSimulator(_build_fluid(1500, 10.0), seed="py_gil")
+        finished = threading.Event()
+
+        def run() -> None:
+            sim.run_simulation(n_steps=300)
+            finished.set()
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        iterations = 0
+        while not finished.is_set():
+            iterations += 1
+            time.sleep(0.001)
+        thread.join()
+        self.assertEqual(sim.get_current_timestep(), 300)
+        # with the GIL held, this thread could only run before and after
+        self.assertGreater(iterations, 5)
+
+    @unittest.skipUnless(hasattr(signal, "setitimer"), "requires POSIX timers")
+    def test_run_simulation_can_be_interrupted(self) -> None:
+        class Interrupted(Exception):
+            pass
+
+        def interrupt(signum: int, frame: object) -> None:
+            raise Interrupted()
+
+        backends = [DPDBackend.CPU]
+        if DPDSimulator.is_metal_available():
+            backends.append(DPDBackend.METAL)
+        for backend in backends:
+            with self.subTest(backend=backend):
+                sim = DPDSimulator(_build_fluid(500, 7.0), seed="py_interrupt")
+                sim.config_backend(backend)
+                previous_handler = signal.signal(signal.SIGALRM, interrupt)
+                try:
+                    signal.setitimer(signal.ITIMER_REAL, 0.2)
+                    with self.assertRaises(Interrupted):
+                        sim.run_simulation(n_steps=100_000_000)
+                finally:
+                    signal.setitimer(signal.ITIMER_REAL, 0.0)
+                    signal.signal(signal.SIGALRM, previous_handler)
+                steps_done = sim.get_current_timestep()
+                self.assertGreater(steps_done, 0)
+                sim.validate_state()
+                sim.run_simulation(n_steps=2)
+                self.assertEqual(sim.get_current_timestep(), steps_done + 2)
+
+    def test_run_simulation_is_silent_by_default(self) -> None:
+        script = (
+            "from pylimer_tools_cpp import DPDSimulator, Universe\n"
+            "u = Universe(5.0, 5.0, 5.0)\n"
+            "u.add_atoms([1, 2], [1, 1], [1.0, 1.5], [1.0, 1.0], [1.0, 1.0], "
+            "[0, 0], [0, 0], [0, 0])\n"
+            "sim = DPDSimulator(u, seed='silent')\n"
+            "sim.run_simulation(3)\n"
+            "print('--')\n"
+            "sim.config_print_timings()\n"
+            "sim.run_simulation(3)\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script], capture_output=True, text=True, check=True
+        )
+        # the C++ and the Python stream are buffered separately
+        self.assertEqual(result.stdout.count("Pair-Forces"), 1)
+
+    def test_step_counts_beyond_32_bit(self) -> None:
+        sim = DPDSimulator(_build_fluid(2, 5.0), seed="py_64_bit")
+        sim.config_num_steps_dpd(2**33)
+        self.assertEqual(sim.get_nr_of_steps_dpd(), 2**33)
+        # the value must arrive as is, i.e., be rejected for its sign
+        with self.assertRaises(ValueError):
+            sim.run_simulation(n_steps=-(2**33))
+
+    @unittest.skipUnless(
+        hasattr(DPDSimulator, "write_restart_file"), "requires serialization"
+    )
+    def test_pickle_round_trip(self) -> None:
+        sim = DPDSimulator(_build_fluid(200, 6.0), seed="py_pickle")
+        sim.set_num_omp_threads(1)
+        sim.create_slip_springs(20)
+        sim.config_num_steps_dpd(5)
+        sim.config_num_steps_mc(3)
+        sim.run_simulation(7, with_MC=True)
+        restored = pickle.loads(pickle.dumps(sim))
+        restored.validate_state()
+        self.assertEqual(restored.get_current_timestep(), 7)
+        for simulator in (sim, restored):
+            simulator.run_simulation(10, with_MC=True)
+        np.testing.assert_array_equal(restored.get_coordinates(), sim.get_coordinates())
+
+    def test_previously_unbound_methods(self) -> None:
+        sim = DPDSimulator(_build_fluid(50, 5.0), seed="py_bindings")
+        sim.set_num_omp_threads(1)
+        self.assertEqual(sim.get_num_omp_threads(), 1)
+        with self.assertRaises(ValueError):
+            sim.set_num_omp_threads(0)
+
+        coordinates = np.array(sim.get_coordinates())
+        sim.deform_box_immediately(Box(10.0, 5.0, 2.5))
+        self.assertAlmostEqual(sim.get_volume(), 125.0)
+        np.testing.assert_allclose(sim.get_coordinates()[::3], 2.0 * coordinates[::3])
+
+        sim.config_time_step(0.01)
+        automatic_skin = sim.get_verlet_skin()
+        sim.config_verlet_skin(0.1)
+        self.assertEqual(sim.get_verlet_skin_mode(), VerletSkinMode.FIXED)
+        sim.config_verlet_skin_mode(VerletSkinMode.AUTO)
+        self.assertEqual(sim.get_verlet_skin(), automatic_skin)
+
+        sim.config_slip_spring_relocation_acceptance(
+            SlipSpringRelocationAcceptance.METROPOLIS
+        )
+        self.assertEqual(
+            sim.get_slip_spring_relocation_acceptance(),
+            SlipSpringRelocationAcceptance.METROPOLIS,
+        )
+
+        trajectories = []
+        for _ in range(2):
+            simulator = DPDSimulator(_build_fluid(50, 5.0), seed="")
+            simulator.set_num_omp_threads(1)
+            simulator.reseed_randomness("the same")
+            simulator.refresh_current_state()
+            simulator.run_simulation(3)
+            trajectories.append(np.array(simulator.get_coordinates()))
+        np.testing.assert_array_equal(trajectories[0], trajectories[1])
+
+    def test_invalid_configuration(self) -> None:
+        sim = DPDSimulator(_build_fluid(5, 5.0), seed="py_invalid")
+        with self.assertRaises(ValueError):
+            sim.start_measuring_msd_for_atoms([])
+        with self.assertRaises(ValueError):
+            sim.config_lambda(float("nan"))
+        with self.assertRaises(ValueError):
+            sim.config_spring_constant(-1.0)
+        sim.config_bond_formation(0, {})
+        self.assertEqual(sim.get_nr_of_bonds_to_form(), 0)
 
 
 if __name__ == "__main__":

@@ -45,8 +45,8 @@ mean-field end-linking gel point
   with :attr:`~pylimer_tools_cpp.EntanglementMode.NONE` and
   :attr:`~pylimer_tools_cpp.EntanglementMode.MERGED_LINKS`), and
 - **Key DPD limitations**: soft conservative repulsion (:math:`A = 25`)
-  allowing occasional strand crossings without slip-springs, and OpenMP
-  multi-threaded RNG non-determinism (``OMP_NUM_THREADS=1`` vs. ``2``).
+  allowing occasional strand crossings without slip-springs, and trajectories
+  that depend on the number of OpenMP threads (``OMP_NUM_THREADS=1`` vs. ``2``).
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ print(format_benchmark_footnote(data))
 #
 # Right below the mean-field end-linking gel point
 # (:math:`p_c = 1/\sqrt{3} \approx 0.577`), the soluble fraction dominates
-# (:math:`w_{\text{sol}} \approx 0.84` for DPD vs. :math:`1.00` for MC at :math:`p = 0.55`).
+# (:math:`w_{\text{sol}} \approx 0.97` for DPD vs. :math:`0.96` for MC at :math:`p = 0.55`).
 # Above :math:`p_c`, both DPD-cured and
 # MC networks exhibit nearly identical active, dangling, and soluble weight
 # fractions, within the 95% confidence intervals.
@@ -240,11 +240,12 @@ plt.show()
 #
 # Across the conversion sweep, **the primary-loop averages of in-situ DPD curing
 # and matched-box MC synthesis agree within the 95% confidence intervals** across
-# 6 seeds (at :math:`p = 0.94`: :math:`3.17 \pm 2.43` vs. :math:`4.50 \pm 1.59`
+# 6 seeds (at :math:`p = 0.94`: :math:`4.00 \pm 3.76` vs. :math:`3.33 \pm 1.43`
 # primary loops per 100 crosslinkers).
-# Two physical effects influence loop statistics in this box:
+# Two physical effects influence loop statistics in this box, although too weakly
+# to be resolved with 6 seeds:
 # (i) soft repulsive DPD forces (:math:`A = 25`) swell chains slightly
-# (:math:`C_\infty^{\text{eff}} \approx 1.08`) and create a depletion shell
+# (:math:`C_\infty^{\text{eff}} \approx 1.05`) and create a depletion shell
 # around crosslinkers, lowering the probability that a strand returns to the
 # same or an immediately adjacent crosslinker; and
 # (ii) in a periodic box with :math:`L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.86`,
@@ -353,18 +354,18 @@ plt.show()
 #   carve a clear depletion hole in the crosslink--crosslink radial
 #   distribution function :math:`g_{xx}(r)` for :math:`r \lesssim 0.6` and
 #   suppress sub-box count fluctuations to a **sub-Poissonian Fano factor**
-#   (:math:`\sigma_n^2 / \langle n \rangle \approx 0.55 \pm 0.09 < 1`), whereas
+#   (:math:`\sigma_n^2 / \langle n \rangle \approx 0.61 \pm 0.12 < 1`), whereas
 #   white-noise MC crosslinkers exhibit :math:`g_{xx}(r) \approx 1` down to
 #   :math:`r \to 0` and a near-Poissonian Fano factor (:math:`\approx 0.91 \pm 0.42`).
 # - **Strand end-to-end distances** :math:`P(R_{\text{ee}})`: In DPD, strands
 #   equilibrate and wind freely across periodic boundaries, recovering the
 #   untruncated Gaussian distribution with
-#   :math:`R_{\text{ee}}^{\text{rms}} \approx 6.10 \pm 0.10` (close to
-#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.10`).
+#   :math:`R_{\text{ee}}^{\text{rms}} \approx 6.00 \pm 0.08` (close to
+#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.00`).
 #   In ``MCUniverseGenerator``, candidate crosslink pairs are evaluated via
 #   minimum-image distances, which truncates the upper tail of :math:`P(R_{\text{ee}})`
 #   when :math:`L/2 = 5.55 \lesssim R_{\text{ee}}^{\text{rms}}` and compresses
-#   :math:`R_{\text{ee}}^{\text{rms}}` to :math:`\approx 4.59 \pm 0.15`.
+#   :math:`R_{\text{ee}}^{\text{rms}}` to :math:`\approx 4.61 \pm 0.10`.
 
 r_grid = np.asarray(data["rdf_centers"], dtype=float)
 dpd_gxx = np.asarray(data["dpd_g_xx_final_mean"], dtype=float)
@@ -517,13 +518,14 @@ plt.show()
 #    explicitly via DPD slip-springs (:cite:t:`langeloth_recovering_2013`,
 #    :cite:t:`schneider_simulation_2021`) or post-curing MEHP entanglement
 #    sampling (:cite:t:`gusev_molecular_2019`).
-# 2. **OpenMP multi-threaded RNG non-determinism**: even with an identical
-#    initial configuration and random seed, running ``DPDSimulator`` with
-#    ``OMP_NUM_THREADS > 1`` produces non-deterministic trajectories and bond
-#    counts due to parallel thread scheduling of pairwise random forces.
-#    Setting ``OMP_NUM_THREADS=1`` guarantees bit-for-bit reproducibility
-#    (zero coordinate RMSD and identical bond count across repeated runs), as
-#    verified in the right panel below.
+# 2. **Results depend on the number of threads**: each OpenMP thread draws the
+#    pairwise random forces from its own stream of random numbers. With the same
+#    random seed *and* the same number of threads, runs are reproducible bit for
+#    bit (zero coordinate RMSD and identical bond count across repeated runs).
+#    With another number of threads, the same seed gives another, statistically
+#    equivalent trajectory, as shown in the right panel below. To repeat a run on
+#    another machine, fix the number of threads with ``OMP_NUM_THREADS`` or
+#    :meth:`~pylimer_tools_cpp.DPDSimulator.set_num_omp_threads`.
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.8))
 
@@ -594,7 +596,7 @@ labels_omp = [
     "1 vs 2 threads\n(Run A vs A)",
 ]
 rmsd_vals = [rmsd_1t, rmsd_2t, rmsd_1v2]
-colors_omp = ["#2ca02c", "#d62728", "#9467bd"]
+colors_omp = ["#2ca02c", "#2ca02c", "#9467bd"]
 bars = ax2.bar(labels_omp, rmsd_vals, color=colors_omp, alpha=0.85, width=0.52)
 for bar, val in zip(bars, rmsd_vals):
     ax2.text(
@@ -620,7 +622,7 @@ ax2.text(
         f"  OMP_NUM_THREADS=1: {omp_1t_bonds[0]} vs {omp_1t_bonds[1]} "
         f"(+{omp_1t_bonds[0] - n_backbone_omp} xlinks, identical)\n"
         f"  OMP_NUM_THREADS=2: {omp_2t_bonds[0]} vs {omp_2t_bonds[1]} "
-        f"(+{omp_2t_bonds[0] - n_backbone_omp} vs +{omp_2t_bonds[1] - n_backbone_omp} xlinks, diverges)"
+        f"(+{omp_2t_bonds[0] - n_backbone_omp} xlinks, identical)"
     ),
     transform=ax2.transAxes,
     va="top",

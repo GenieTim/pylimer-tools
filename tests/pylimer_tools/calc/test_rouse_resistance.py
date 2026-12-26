@@ -1,4 +1,9 @@
 import math
+import os
+import pickle
+import signal
+import threading
+import time
 import unittest
 
 import numpy as np
@@ -8,6 +13,8 @@ from pylimer_tools_cpp import (
     ResistanceDistanceAnalysis,
     RouseBrownianSimulator,
     RouseSolverType,
+    RouseUnwrapMode,
+    Universe,
 )
 
 
@@ -193,6 +200,74 @@ class TestRouseBrownianSimulator(unittest.TestCase):
         self.assertEqual(star.get_nr_of_nodes(), 7)
         star.initialize_linear_positions(1.0)
         self.assertAlmostEqual(star.get_end_to_end_distance(0, 6), 6.0)
+
+    def test_automatic_solver(self) -> None:
+        sim = RouseBrownianSimulator.create_linear_chain(50)
+        self.assertEqual(sim.get_solver_type(), RouseSolverType.AUTO)
+        self.assertEqual(sim.get_effective_solver_type(), RouseSolverType.DIRECT_LDLT)
+
+    def test_unwrapping_of_universe_without_image_flags(self) -> None:
+        universe = Universe(10.0, 10.0, 10.0)
+        zeros = [0, 0, 0]
+        universe.add_atoms(
+            [1, 2, 3],
+            [1, 1, 1],
+            [8.5, 9.5, 0.5],
+            [0.0] * 3,
+            [0.0] * 3,
+            zeros,
+            zeros,
+            zeros,
+        )
+        universe.add_bonds([1, 2], [2, 3])
+        sim = RouseBrownianSimulator.from_universe(universe)
+        np.testing.assert_allclose(sim.get_positions()[:, 0], [8.5, 9.5, 10.5])
+        wrapped = RouseBrownianSimulator(
+            universe, unwrap_mode=RouseUnwrapMode.IMAGE_FLAGS
+        )
+        np.testing.assert_allclose(wrapped.get_positions()[:, 0], [8.5, 9.5, 0.5])
+
+    def test_result_trajectory_and_pickling(self) -> None:
+        sim = RouseBrownianSimulator.create_linear_chain(5)
+        result = sim.run(4, save_trajectory=True)
+        trajectory = result.trajectory
+        self.assertEqual(len(trajectory), 5)
+        self.assertTrue(np.shares_memory(trajectory[2], result.trajectory[2]))
+        self.assertFalse(trajectory[2].flags.writeable)
+
+        restored = pickle.loads(pickle.dumps(result))
+        np.testing.assert_array_equal(restored.times, result.times)
+        np.testing.assert_array_equal(restored.msd, result.msd)
+        np.testing.assert_array_equal(
+            restored.msd_center_of_mass, result.msd_center_of_mass
+        )
+        np.testing.assert_array_equal(
+            restored.end_to_end_correlation, result.end_to_end_correlation
+        )
+        np.testing.assert_array_equal(restored.trajectory, trajectory)
+
+        # the frames keep the result they belong to alive
+        del result
+        np.testing.assert_array_equal(restored.trajectory, trajectory)
+        np.testing.assert_array_equal(trajectory[-1], sim.get_positions())
+
+    @unittest.skipIf(os.name == "nt", "os.kill cannot send SIGINT to itself")
+    def test_time_stepping_can_be_interrupted(self) -> None:
+        # shells start background jobs with SIGINT ignored
+        previous_handler = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous_handler)
+        sim = RouseBrownianSimulator.create_linear_chain(100)
+        for run in (sim.step, lambda n: sim.run(n, sample_interval=1000)):
+            # the timer thread can only run if the GIL is released
+            timer = threading.Timer(0.1, os.kill, (os.getpid(), signal.SIGINT))
+            start = time.perf_counter()
+            with self.assertRaises(KeyboardInterrupt):
+                timer.start()
+                run(3_000_000)
+            self.assertLess(time.perf_counter() - start, 3.0)
+            timer.join()
+            sim.step(10)
+            self.assertTrue(np.all(np.isfinite(sim.get_positions())))
 
 
 if __name__ == "__main__":

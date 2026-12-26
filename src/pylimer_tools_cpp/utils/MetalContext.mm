@@ -1,5 +1,9 @@
 #include "MetalContext.h"
 
+#include "utilityMacros.h"
+
+#include <iostream>
+
 namespace pylimer_tools::utils {
 
 namespace {
@@ -59,6 +63,57 @@ id<MTLCommandQueue>
 MetalContext::getQueue() const noexcept
 {
   return queue;
+}
+
+namespace {
+
+  std::string describe(NSError* error)
+  {
+    return error != nil ? [[error localizedDescription] UTF8String]
+                        : "unknown error";
+  }
+
+} // namespace
+
+void
+commitAndWait(id<MTLCommandBuffer> cmd)
+{
+  [cmd commit];
+  [cmd waitUntilCompleted];
+  RUNTIME_EXP_IFN(cmd.status == MTLCommandBufferStatusCompleted,
+                  "Metal command buffer failed: " + describe(cmd.error));
+}
+
+id<MTLComputePipelineState>
+makeComputePipeline(id<MTLDevice> device,
+                    id<MTLLibrary> library,
+                    NSString* functionName)
+{
+  id<MTLFunction> function = [library newFunctionWithName:functionName];
+  if (function == nil) {
+    std::cerr << "Metal kernel " << [functionName UTF8String]
+              << " does not exist" << std::endl;
+    return nil;
+  }
+  NSError* error = nil;
+  id<MTLComputePipelineState> pipeline =
+    [device newComputePipelineStateWithFunction:function error:&error];
+  if (pipeline == nil) {
+    std::cerr << "Failed to create the Metal pipeline " <<
+      [functionName UTF8String] << ": " << describe(error) << std::endl;
+  }
+  return pipeline;
+}
+
+id<MTLBuffer>
+makeSharedBuffer(id<MTLDevice> device, const size_t bytes)
+{
+  id<MTLBuffer> buffer =
+    [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+  RUNTIME_EXP_IFN(buffer != nil,
+                  "Failed to allocate a Metal buffer of " +
+                    std::to_string(bytes) + " bytes");
+  return buffer;
 }
 
 } // namespace pylimer_tools::utils

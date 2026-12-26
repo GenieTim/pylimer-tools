@@ -63,11 +63,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 from collections import Counter
 import matplotlib.pyplot as plt
 
-crosslinkers = universe.get_atoms_by_type(2)
-degrees = universe.get_vertex_degrees()
-func_counts = Counter(
-    degrees[universe.get_vertex_idx_by_atom_id(a.get_id())] for a in crosslinkers
-)
+func_counts = Counter(universe.get_functionalities_of_type(2).tolist())
 
 plt.figure(figsize=(6, 4))
 labels = [f"{k}-functional" for k in sorted(func_counts.keys())]

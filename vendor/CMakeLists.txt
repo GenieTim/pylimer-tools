@@ -1,5 +1,8 @@
 # Install (incl. download) dependencies where applicable
 
+# Included by the root, the library and the tests, each of which can be the first
+include_guard(DIRECTORY)
+
 if (NOT DEFINED vendor_suffix)
     set(vendor_suffix "")
 endif ()

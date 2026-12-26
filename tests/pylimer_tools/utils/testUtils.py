@@ -1,15 +1,25 @@
 import datetime
 import os
 import pathlib as pl
+import pickle
+import stat
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 import pandas.testing as pd_testing
 
-from pylimer_tools.utils.cache_utility import do_cache, get_cache_file_name, load_cache
+from pylimer_tools.utils.cache_utility import (
+    do_cache,
+    get_cache_file_name,
+    get_file_fingerprint,
+    load_cache,
+)
 from pylimer_tools.utils.data_utility import get_tail, unify_data_stepsizes
 from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
 
@@ -43,6 +53,61 @@ class TestUtilFunctions(PandasComparingTestCase):
             get_tail(test_dataframe, percentage=0.0, min_n=0),
             test_dataframe.iloc[0:0],
         )
+
+    def test_get_tail_limits(self) -> None:
+        data = list(range(1000))
+        # max_percentage limits a larger percentage and min_n
+        self.assertEqual(len(get_tail(data, percentage=0.8, max_percentage=0.5)), 500)
+        self.assertEqual(len(get_tail(data, percentage=0.1, min_n=700)), 500)
+        self.assertEqual(len(get_tail(data, percentage=0.29, min_n=0)), 290)
+        self.assertEqual(len(get_tail(data[:100], percentage=0.29, min_n=0)), 29)
+        for kwargs in (
+            {"percentage": -0.2},
+            {"percentage": 1.1},
+            {"percentage": float("nan")},
+            {"max_percentage": -0.1},
+            {"max_percentage": 1.5},
+            {"min_n": -1},
+        ):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                get_tail(data, **kwargs)
+
+    def test_unify_decimal_step_sizes(self) -> None:
+        nr_of_rows = 200_000
+        times = np.arange(nr_of_rows) * 0.1
+        df = pd.DataFrame({"t": times})
+        self.assertEqual(len(unify_data_stepsizes(df, "t", step_size=0.1)), nr_of_rows)
+        self.assertEqual(len(unify_data_stepsizes(df, "t")), nr_of_rows)
+
+        extra = pd.DataFrame({"t": np.append(times, [0.05, 0.11, np.nan])})
+        self.assertEqual(
+            unify_data_stepsizes(extra, "t", step_size=0.1)["t"].tolist(),
+            times.tolist(),
+        )
+        # integers are compared exactly, however large the step size is
+        steps = pd.DataFrame({"t": [0, 10**8, 10**8 + 1, 2 * 10**8]})
+        self.assertEqual(
+            len(
+                unify_data_stepsizes(
+                    steps, "t", step_size=10**8, max_expected_step_size=1e9
+                )
+            ),
+            3,
+        )
+        for kwargs in ({"step_size": -0.1}, {"tolerance": -1e-6}, {"tolerance": 0.5}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                unify_data_stepsizes(df, "t", **kwargs)
+
+    def test_unify_step_sizes_polars(self) -> None:
+        try:
+            import polars
+        except ImportError:
+            self.skipTest("polars is not installed")
+        df = polars.DataFrame({"t": [0.0, 0.1, 0.2, 0.25, 0.30000000000000004]})
+        self.assertEqual(len(unify_data_stepsizes(df, "t", step_size=0.1)), 4)
+        self.assertEqual(len(unify_data_stepsizes(df, "t")), 4)
+        steps = polars.DataFrame({"t": [0, 10, 15, 20]})
+        self.assertEqual(unify_data_stepsizes(steps, "t")["t"].to_list(), [0, 10, 20])
 
     def test_unify_step_sizes(self):
         test_dataframe = pd.DataFrame(
@@ -105,6 +170,178 @@ class TestUtilFunctions(PandasComparingTestCase):
                 path_obj, "path-test", tmp_dir=pl.Path(tmp_dir)
             )
             self.assertEqual(test_dataframe, loaded_from_path)
+
+    @staticmethod
+    def _write_old_file(path: pl.Path, content: str) -> None:
+        path.write_text(content)
+        past_time = time.time() - 3600.0
+        os.utime(path, (past_time, past_time))
+
+    def test_cache_distinguishes_relative_paths_and_file_lists(self) -> None:
+        previous_dir = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = pl.Path(tmp_dir)
+            try:
+                for name in ("sim_a", "sim_b"):
+                    (root / name).mkdir()
+                    self._write_old_file(root / name / "log.lammps", name)
+                os.chdir(root / "sim_a")
+                do_cache("from a", "log.lammps", "s", tmp_dir=tmp_dir)
+                self.assertEqual(
+                    load_cache("log.lammps", "s", tmp_dir=tmp_dir), "from a"
+                )
+                os.chdir(root / "sim_b")
+                self.assertIsNone(load_cache("log.lammps", "s", tmp_dir=tmp_dir))
+                # the same file by another path
+                (root / "link").symlink_to(root / "sim_a")
+                self.assertEqual(
+                    load_cache(root / "link" / "log.lammps", "s", tmp_dir=tmp_dir),
+                    "from a",
+                )
+            finally:
+                os.chdir(previous_dir)
+        names = {
+            get_cache_file_name(files, suffix)
+            for files, suffix in (
+                (["/ab", "/c"], "s"),
+                (["/a", "/b/c"], "s"),
+                (["/ab"], "/c"),
+                ("/ab/c", "s"),
+                (None, "s"),
+                (None, "/ab"),
+            )
+        }
+        self.assertEqual(len(names), 6)
+
+    def test_cache_detects_all_modifications(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file = pl.Path(tmp_dir) / "data.txt"
+
+            def store() -> None:
+                self._write_old_file(file, "1")
+                do_cache("cached", file, "s", tmp_dir=tmp_dir)
+                self.assertEqual(load_cache(file, "s", tmp_dir=tmp_dir), "cached")
+
+            # replaced by a file that is even older than the original one
+            store()
+            file.write_text("2")
+            os.utime(file, (1000.0, 1000.0))
+            self.assertIsNone(load_cache(file, "s", tmp_dir=tmp_dir))
+            self.assertEqual(
+                load_cache(file, "s", tmp_dir=tmp_dir, anyway=True), "cached"
+            )
+
+            # other content, but the same modification time
+            store()
+            info = file.stat()
+            file.write_text("12")
+            os.utime(file, ns=(info.st_atime_ns, info.st_mtime_ns))
+            self.assertIsNone(load_cache(file, "s", tmp_dir=tmp_dir))
+
+            # modified while it was read
+            self._write_old_file(file, "1")
+            fingerprint = get_file_fingerprint(file)
+            self._write_old_file(file, "123")
+            do_cache("cached", file, "s", tmp_dir=tmp_dir, fingerprint=fingerprint)
+            self.assertIsNone(load_cache(file, "s", tmp_dir=tmp_dir))
+
+            # modified so recently that another change could go unnoticed
+            file.write_text("4")
+            do_cache("cached", file, "s", tmp_dir=tmp_dir)
+            self.assertIsNone(load_cache(file, "s", tmp_dir=tmp_dir))
+
+    def test_corrupted_cache_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file = pl.Path(tmp_dir) / "data.txt"
+            self._write_old_file(file, "1")
+            for key in (file, "non-existent-key"):
+                do_cache({"a": 1}, key, "s", tmp_dir=tmp_dir)
+                cache_file = pl.Path(get_cache_file_name(key, "s", tmp_dir=tmp_dir))
+                content = cache_file.read_bytes()
+                for corrupted in (
+                    b"",
+                    content[: len(content) // 2],
+                    content[:-3],
+                    b"garbage",
+                    pickle.dumps("no fingerprint"),
+                    pickle.dumps(3),
+                ):
+                    with self.subTest(key=key, corrupted=corrupted):
+                        cache_file.write_bytes(corrupted)
+                        with self.assertWarnsRegex(UserWarning, "Loading the cache"):
+                            self.assertIsNone(load_cache(key, "s", tmp_dir=tmp_dir))
+                do_cache({"a": 1}, key, "s", tmp_dir=tmp_dir)
+                self.assertEqual(
+                    load_cache(key, "s", tmp_dir=tmp_dir, disable_warnings=True),
+                    {"a": 1},
+                )
+
+    def test_cache_is_written_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file = pl.Path(tmp_dir) / "data.txt"
+            self._write_old_file(file, "1")
+            do_cache("previous", file, "s", tmp_dir=tmp_dir)
+            files_before = sorted(os.listdir(tmp_dir))
+            with self.assertRaises(Exception):
+                do_cache(["x" * 100_000, lambda: None], file, "s", tmp_dir=tmp_dir)
+            self.assertEqual(load_cache(file, "s", tmp_dir=tmp_dir), "previous")
+            self.assertEqual(sorted(os.listdir(tmp_dir)), files_before)
+
+    @unittest.skipUnless(hasattr(os, "getuid"), "requires POSIX permissions")
+    def test_default_cache_directory_is_private(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp_dir,
+            mock.patch("tempfile.gettempdir", return_value=tmp_dir),
+        ):
+            file = pl.Path(tmp_dir) / "data.txt"
+            self._write_old_file(file, "1")
+            do_cache("cached", file, "s")
+            cache_dir = pl.Path(get_cache_file_name(file, "s")).parent
+            self.assertEqual(stat.S_IMODE(cache_dir.stat().st_mode), 0o700)
+            self.assertEqual(load_cache(file, "s"), "cached")
+
+            def assert_rejected() -> None:
+                with self.assertWarnsRegex(UserWarning, "Loading the cache"):
+                    self.assertIsNone(load_cache(file, "s"))
+                with self.assertWarnsRegex(UserWarning, "Writing the cache"):
+                    do_cache("cached", file, "s")
+
+            # accessible by others
+            cache_dir.chmod(0o777)
+            assert_rejected()
+            cache_dir.chmod(0o700)
+
+            # owned by somebody else
+            other_user = os.getuid() + 1
+            with (
+                mock.patch(
+                    "pylimer_tools.utils.cache_utility._get_default_cache_dir",
+                    return_value=str(cache_dir),
+                ),
+                mock.patch("os.getuid", return_value=other_user),
+            ):
+                assert_rejected()
+
+            # a symbolic link to a directory with suitable permissions
+            target = pl.Path(tmp_dir) / "elsewhere"
+            cache_dir.rename(target)
+            cache_dir.symlink_to(target)
+            assert_rejected()
+
+    def test_utils_package_exports_lazily(self) -> None:
+        code = (
+            "import sys, pylimer_tools.utils as u; "
+            "assert not {'pandas', 'pint'} & set(sys.modules); "
+            "assert all(getattr(u, name) is not None for name in u.__all__); "
+            "assert set(u.__all__) <= set(dir(u)); "
+            "assert set(u.__all__) == set(u._MODULE_PER_NAME)"
+        )
+        subprocess.run([sys.executable, "-c", code], check=True)
+        import pylimer_tools.utils as utils
+
+        self.assertIs(utils.get_tail, get_tail)
+        with self.assertRaises(AttributeError):
+            utils.does_not_exist
 
     def test_mc_universe_generator_streaming_stats(self):
         from pylimer_tools_cpp import (

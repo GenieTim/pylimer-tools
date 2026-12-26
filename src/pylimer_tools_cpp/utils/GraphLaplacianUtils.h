@@ -24,6 +24,9 @@ namespace pylimer_tools::utils {
  * Self-loops (u == v) are skipped from L and the returned edge/weight totals,
  * though all specified weights are validated to be finite and positive.
  *
+ * Every diagonal entry is stored, also the zeros of nodes without edges, such
+ * that the diagonal can be modified without changing the sparsity pattern.
+ *
  * @param springFrom Source node indices of edges
  * @param springTo Target node indices of edges
  * @param weights Optional positive edge weights (empty defaults to 1.0)
@@ -102,9 +105,7 @@ assembleGraphLaplacian(const std::vector<size_t>& springFrom,
   }
 
   for (Eigen::Index i = 0; i < diag.size(); ++i) {
-    if (diag(i) != 0.0) {
-      triplets.emplace_back(static_cast<int>(i), static_cast<int>(i), diag(i));
-    }
+    triplets.emplace_back(static_cast<int>(i), static_cast<int>(i), diag(i));
   }
 
   Eigen::SparseMatrix<double> L(static_cast<Eigen::Index>(resolvedNumNodes),
@@ -123,6 +124,47 @@ assembleGraphLaplacian(const std::vector<size_t>& springFrom,
   }
 
   return L;
+}
+
+/**
+ * @brief Compute `factor * mat + shift * I`, with every diagonal entry stored
+ *        (even if it is zero).
+ *
+ * Unlike `coeffRef()`, which moves all subsequent entries whenever a diagonal
+ * entry is missing, this takes linear time for any sparsity pattern.
+ */
+inline Eigen::SparseMatrix<double>
+scaleAndShiftDiagonal(const Eigen::SparseMatrix<double>& mat,
+                      const double factor,
+                      const double shift)
+{
+  INVALIDARG_EXP_IFN(mat.rows() == mat.cols(), "Matrix must be square");
+  Eigen::SparseMatrix<double> identity(mat.rows(), mat.cols());
+  identity.setIdentity();
+  Eigen::SparseMatrix<double> result = factor * mat + shift * identity;
+  result.makeCompressed();
+  return result;
+}
+
+/**
+ * @brief Pointers to the diagonal values of a compressed sparse matrix that
+ *        stores its whole diagonal.
+ */
+inline std::vector<double*>
+collectDiagonalPointers(Eigen::SparseMatrix<double>& mat)
+{
+  std::vector<double*> pointers(static_cast<size_t>(mat.outerSize()), nullptr);
+  for (Eigen::Index col = 0; col < mat.outerSize(); ++col) {
+    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, col); it; ++it) {
+      if (it.row() == col) {
+        pointers[static_cast<size_t>(col)] = &it.valueRef();
+        break;
+      }
+    }
+    INVALIDARG_EXP_IFN(pointers[static_cast<size_t>(col)] != nullptr,
+                       "Matrix must store all its diagonal entries");
+  }
+  return pointers;
 }
 
 /**

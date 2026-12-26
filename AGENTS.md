@@ -24,7 +24,7 @@ source /Users/timbernhard/Privat/Programming/Studium/Doctorate/venv/bin/activate
 
 ## Code Formatting & Pre-Commit Hook
 
-- **Automatic formatting on commit**: `.git/hooks/pre-commit` runs `./bin/format-code.sh` (or `pre-commit`), which formats C++ files (`.cpp`, `.h` in `src/pylimer_tools_cpp` and `tests/pylimer_tools_cpp` via `clang-format --style=file --fallback-style="Mozilla"`) and Python files (`ruff format` / `autopep8`) **in-place**.
+- **Automatic formatting on commit**: `.git/hooks/pre-commit` runs `./bin/format-code.sh` (or `pre-commit`), which formats C++ files (`.cpp`, `.h`, `.mm` in `src/pylimer_tools_cpp` and `tests/pylimer_tools_cpp` via `clang-format --style=file --fallback-style="Mozilla"`) and Python files (`ruff format` / `autopep8`) **in-place**.
 - **Important**: Because `./bin/format-code.sh` modifies files in the working tree without re-staging them, running `git commit` on unformatted code will leave formatting diffs unstaged after the commit completes.
   - **Recommended workflow**: Run `./bin/format-code.sh` _before_ staging (`git add -u`), or check `git status -s -uno` immediately after `git commit` and fold any hook-formatted files into the commit with `git add -u && git commit --amend --no-edit`.
 
@@ -55,13 +55,13 @@ source /Users/timbernhard/Privat/Programming/Studium/Doctorate/venv/bin/activate
 The `bin/` directory contains standard helper scripts for builds, testing, formatting, and type stub generation:
 
 - **Type stubs generation (`bin/make-stubs.sh`)**:
-  - Automatically regenerates `src/pylimer_tools_cpp-stubs/__init__.pyi` using `pybind11-stubgen`.
+  - Installs the package in editable mode (`bin/dev_install.py`) and regenerates `src/pylimer_tools_cpp-stubs/__init__.pyi` using `pybind11-stubgen`.
   - **Never edit stubs by hand**: Run `./bin/make-stubs.sh` (or activate the virtualenv and run `pybind11-stubgen pylimer_tools_cpp -o src/pylimer_tools_cpp-stubs --numpy-array-remove-parameters && mv src/pylimer_tools_cpp-stubs/pylimer_tools_cpp.pyi src/pylimer_tools_cpp-stubs/__init__.pyi`) after modifying C++ bindings.
 - **Code formatting (`bin/format-code.sh`)**:
   - In-place formatting of C++ (`clang-format`) and Python (`ruff format` / `autopep8`).
   - Always run before staging (`git add -u`).
 - **Fast build (`bin/build-fast.sh [preset] [clean]`)**:
-  - Builds CMake presets (`default`, `debug`, `high-performance`, `testing`) with optimal parallel jobs into `build-<preset>/`.
+  - Builds CMake presets (`default`, `debug`, `high-performance`, `testing`) with optimal parallel jobs into `build/`, `build-debug/`, `build-release/` and `build-testing/`, respectively.
 - **Test runners (`bin/run-tests-short.sh` / `bin/run-tests.sh`)**:
   - Convenient wrappers to run unit tests and check output.
 - **Documentation (`bin/make-docs.sh`)**:

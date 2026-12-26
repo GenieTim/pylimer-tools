@@ -9,10 +9,10 @@ properties of the networks, and outputs statistics such as bond lengths,
 end-to-end distances, and stoichiometric imbalances.
 """
 
-import statistics
 from typing import Tuple
 
 import click
+import numpy as np
 
 from pylimer_tools.calc.structure_analysis import (
     compute_crosslinker_conversion,
@@ -103,19 +103,18 @@ def cli(
                 universe.get_nr_of_dihedral_angles(),
             )
         )
-        molecules = universe.get_molecules(crosslinker_type)
         bond_lengths = universe.compute_bond_lengths()
-        non_none_bond_lengths = [bl for bl in bond_lengths if bl is not None and bl > 0]
-        if non_none_bond_lengths:
+        positive_bond_lengths = bond_lengths[bond_lengths > 0]
+        if len(positive_bond_lengths) > 0:
             click.echo(
                 "Bond length b: <b> = {} {}, (min: {}, max: {}, median: {}) {}, <b^2> = {} {}^2".format(
-                    statistics.mean(non_none_bond_lengths),
+                    positive_bond_lengths.mean(),
                     sim_length_unit,
-                    min(non_none_bond_lengths),
-                    max(non_none_bond_lengths),
-                    statistics.median(non_none_bond_lengths),
+                    positive_bond_lengths.min(),
+                    positive_bond_lengths.max(),
+                    np.median(positive_bond_lengths),
                     sim_length_unit,
-                    statistics.mean(bl**2 for bl in non_none_bond_lengths),
+                    np.square(positive_bond_lengths).mean(),
                     sim_length_unit,
                 )
             )
@@ -137,23 +136,19 @@ def cli(
         else:
             click.echo("End to end distance R_ee: n/a")
 
-        mean_mol_len = (
-            statistics.mean([m.get_nr_of_atoms() for m in molecules])
-            if molecules
-            else 0.0
-        )
         click.echo(
             "For {} molecules of mean length of {} atoms".format(
-                len(molecules),
-                mean_mol_len,
+                universe.get_nr_of_molecules(crosslinker_type),
+                universe.compute_mean_strand_length(crosslinker_type),
             )
         )
         click.echo(
-            "f = {}, r = {}, p = {} ({}), D = {}".format(
+            "f = {}, r = {}, crosslinker conversion p_A = {}, "
+            "extent of reaction max(p_A, p_B) = {}, D = {}".format(
                 universe.determine_functionality_per_type().get(crosslinker_type, 0),
                 compute_stoichiometric_imbalance(universe, crosslinker_type),
-                compute_extent_of_reaction(universe, crosslinker_type),
                 compute_crosslinker_conversion(universe, crosslinker_type),
+                compute_extent_of_reaction(universe, crosslinker_type),
                 universe.compute_polydispersity_index(crosslinker_type),
             )
         )

@@ -40,6 +40,14 @@ TEST_CASE("Counter counts", "[Counter][IndexCounter][header_tests][utils]")
     REQUIRE(results[4] == 0);
     CHECK(results[9] == 1);
   }
+
+  SECTION("Negative indices are rejected")
+  {
+    pu::IndexCounter counter = pu::IndexCounter(5);
+    counter.increment(2);
+    CHECK_THROWS_AS(counter.increment(-1), std::out_of_range);
+    CHECK(counter.asMap() == std::unordered_map<int, int>{ { 2, 1 } });
+  }
 }
 
 TEST_CASE("PerformanceTimer reports standard deviation and validates input",
@@ -50,6 +58,35 @@ TEST_CASE("PerformanceTimer reports standard deviation and validates input",
     pu::PerformanceTimer<2> timer;
     CHECK_NOTHROW(timer.registerSection(1, "ok"));
     CHECK_THROWS_AS(timer.registerSection(2, "bad"), std::out_of_range);
+    CHECK_THROWS_AS(timer.start(2), std::out_of_range);
+    CHECK_THROWS_AS(timer.section(2), std::out_of_range);
+  }
+
+  SECTION("A single measurement has no deviation")
+  {
+    pu::PerformanceTimer<1> timer;
+    timer.registerSection(0, "sec");
+    timer.start(0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    timer.stop();
+
+    std::ostringstream captured;
+    std::streambuf* const oldBuf = std::cout.rdbuf(captured.rdbuf());
+    timer.output();
+    std::cout.rdbuf(oldBuf);
+
+    const std::string out = captured.str();
+    const size_t lineStart = out.find("\nsec");
+    REQUIRE(lineStart != std::string::npos);
+    std::istringstream tokens(out.substr(lineStart));
+    std::string name, meanUnit;
+    int num = 0;
+    double mean = 0.;
+    double stdDev = -1.;
+    tokens >> name >> num >> mean >> meanUnit >> stdDev;
+    CHECK(num == 1);
+    CHECK(mean > 0.);
+    CHECK(stdDev == 0.);
   }
 
   SECTION("Std column holds the standard deviation, not the variance")

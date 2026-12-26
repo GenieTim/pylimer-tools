@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'RouseUnwrapMode', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'SlipSpringRelocationAcceptance', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'VerletSkinMode', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -871,7 +871,14 @@ class ComputeBackend(enum.Enum):
     METAL: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.METAL: 2>
 class ComputedDoubleValues(enum.IntEnum):
     """
-    Floating point output quantities
+    
+              Floating point output quantities.
+    
+              The sign of the ``PRESSURE`` and ``STRESS_*`` quantities differs between the simulators:
+              :class:`DPDSimulator` reports the pressure tensor :math:`\\mathbf{P} = -\\boldsymbol{\\sigma}`
+              (positive in compression), :class:`MEHPSimulator` the Cauchy stress
+              :math:`+\\boldsymbol{\\sigma}` (positive in tension).
+         
     """
     GAMMA: typing.ClassVar[ComputedDoubleValues]  # value = <ComputedDoubleValues.GAMMA: 14>
     MAX_B: typing.ClassVar[ComputedDoubleValues]  # value = <ComputedDoubleValues.MAX_B: 17>
@@ -1188,10 +1195,14 @@ class DPDSimulator:
         
                   :param file: The file path to the restart file to read
         """
+    def __getstate__(self) -> tuple[bytes]:
+        ...
     def __init__(self, universe: Universe, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, slipspring_bond_type: typing.SupportsInt | typing.SupportsIndex = 9, is_2d: bool = False, seed: str = '', assume_box_large_enough: bool = False) -> None:
         """
         Get an instance of this class
         """
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     def assume_box_large_enough(self, assume: bool = True) -> None:
         """
                   Configure whether to assume minimum-image PBC is sufficient for all bonds.
@@ -1256,7 +1267,8 @@ class DPDSimulator:
                   Configure how to do bond formation during the run.
         
                   :param num_bonds_to_form: The nr of bonds to form in total. Use 0 to stop bond formation.
-                  :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
+                  :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker).
+                      Must not be below the current nr of bonds, unless ``num_bonds_to_form`` is 0.
                   :param bond_formation_dist: The maximum distance allowed to form bonds
                   :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
                   :param atom_type_form_from: The atom type to start forming bonds from.
@@ -1288,6 +1300,9 @@ class DPDSimulator:
     def config_lambda(self, l: typing.SupportsFloat | typing.SupportsIndex = 0.65) -> None:
         """
                   Configure the modified velocity verlet integration parameter `\\lambda`.
+        
+                  :param l: Fraction of the time step for which the velocities entering the
+                      dissipative forces are extrapolated, within ``[0, 1]``
         """
     def config_num_steps_dpd(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 500) -> None:
         """
@@ -1326,6 +1341,13 @@ class DPDSimulator:
                       :attr:`PairVirialContribution.CONSERVATIVE_ONLY`, as used for the
                       equation of state by :cite:t:`groot_dissipative_1997`
         """
+    def config_print_timings(self, enable: bool = True) -> None:
+        """
+                  Configure whether :meth:`run_simulation` prints how much time was spent in
+                  each part of the simulation to the standard output (off by default).
+        
+                  :param enable: Whether to print the timings
+        """
     def config_restart_output(self, file: str, output_every: typing.SupportsInt | typing.SupportsIndex = 50000) -> None:
         """
                   Set when to output a restart file.
@@ -1339,23 +1361,27 @@ class DPDSimulator:
                        Use the same version of pylimer-tools if you want to be sure that things work.
         
                   :param file: The file path to the restart file to write
-                  :param output_every: How often to write the restart file (default: 50000)
+                  :param output_every: How often to write the restart file (default: 50000). Use 0 to stop writing it.
         """
     def config_shift_one_at_a_time(self, shift_one_at_a_time: bool = False) -> None:
         """
-                  Configure whether to shift atoms one at a time.
-        
-                  This setting affects Monte Carlo move behavior in the simulation.
+                  Configure whether the two ends of a slip-spring are shifted in two
+                  separate moves (``True``) or in one combined move (``False``).
         """
     def config_shift_possibility_empty(self, shift_possibility_empty: bool = True) -> None:
         """
-                  Configure the possibility of shifting to empty positions.
+                  Configure whether a slip-spring end on a chain end may be proposed to
+                  hop off the chain, i.e., to stay where it is.
         
-                  This setting affects Monte Carlo moves in the simulation.
+                  With ``True``, a hop to a given neighbour is proposed with probability 1/2 from every
+                  bead. With ``False``, an end on a chain end is always proposed to move inwards; the
+                  acceptance is corrected for the resulting asymmetry.
         """
     def config_sigma(self, sigma: typing.SupportsFloat | typing.SupportsIndex = 3.0) -> None:
         """
                   Configure the force-field (pair-style) parameter `\\sigma` (and set `\\gamma = 0.5 \\sigma^2`).
+        
+                  ``0`` switches the thermostat off, see :meth:`get_target_kbt`.
         """
     def config_slip_spring_collapse_handling(self, handling: SlipSpringCollapseHandling = ...) -> None:
         """
@@ -1365,6 +1391,16 @@ class DPDSimulator:
                   :param handling: :attr:`SlipSpringCollapseHandling.RELOCATE_RANDOMLY` (default,
                       :cite:t:`langeloth_recovering_2013`) or :attr:`SlipSpringCollapseHandling.REJECT`
                       (:cite:t:`schneider_simulation_2021`)
+        """
+    def config_slip_spring_relocation_acceptance(self, acceptance: SlipSpringRelocationAcceptance = ...) -> None:
+        """
+                  Configure the acceptance rule of the slip-spring relocation move.
+        
+                  See :ref:`dpd_reference_procedures` for its derivation.
+        
+                  :param acceptance: :attr:`SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS` (default),
+                      or :attr:`SlipSpringRelocationAcceptance.METROPOLIS` to follow
+                      :cite:t:`langeloth_recovering_2013` and :cite:t:`schneider_simulation_2021` literally
         """
     def config_slipspring_high_cutoff(self, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0) -> None:
         """
@@ -1377,6 +1413,8 @@ class DPDSimulator:
     def config_spring_constant(self, k: typing.SupportsFloat | typing.SupportsIndex = 2.0) -> None:
         """
                   Configure the force-field (bond-style) parameter `k`, the spring constant.
+        
+                  :param k: Spring constant (must be finite and non-negative)
         """
     def config_step_output(self, values: collections.abc.Sequence[OutputConfiguration]) -> None:
         """
@@ -1401,9 +1439,17 @@ class DPDSimulator:
                   Configure the Verlet skin distance added to the pair cutoff.
         
                   Set to ``0.0`` to disable Verlet pair caching and evaluate the
-                  half-shell directly every step.
+                  half-shell directly every step. Use :meth:`config_verlet_skin_mode`
+                  to return to the automatic choice.
         
                   :param skin: Non-negative finite skin distance (default: ``0.4``)
+        """
+    def config_verlet_skin_mode(self, mode: VerletSkinMode) -> None:
+        """
+                  Configure whether the Verlet skin is chosen from the time step.
+        
+                  :param mode: :attr:`VerletSkinMode.AUTO` (the default of the simulator), or
+                      :attr:`VerletSkinMode.FIXED` for the last skin passed to :meth:`config_verlet_skin`
         """
     def create_slip_springs(self, num: typing.SupportsInt | typing.SupportsIndex, bond_type: typing.SupportsInt | typing.SupportsIndex = 0) -> int:
         """
@@ -1412,6 +1458,12 @@ class DPDSimulator:
                   :param num: Maximum number of slip-springs to create
                   :param bond_type: Bond type for created slip-springs (``0`` inherits ``slipspring_bond_type``)
                   :return: Number of slip-springs actually created
+        """
+    def deform_box_immediately(self, new_box: Box) -> None:
+        """
+                  Affinely deform the box and all coordinates at once, and re-evaluate the forces and the stress tensor.
+        
+                  :param new_box: The box to deform to
         """
     def get_a(self) -> float:
         """
@@ -1516,6 +1568,10 @@ class DPDSimulator:
         
                   :return: Number of MC steps
         """
+    def get_num_omp_threads(self) -> int:
+        """
+                  Get the number of OpenMP threads used by the CPU backend.
+        """
     def get_num_relocations(self) -> int:
         """
                   Get the number of accepted slip-spring relocation moves in the most recent MC sequence.
@@ -1531,6 +1587,10 @@ class DPDSimulator:
     def get_pair_virial_contribution(self) -> PairVirialContribution:
         """
                   Get which pair forces enter the virial stress tensor and pressure.
+        """
+    def get_print_timings(self) -> bool:
+        """
+                  Get whether :meth:`run_simulation` prints timings.
         """
     def get_shift_one_at_a_time(self) -> bool:
         """
@@ -1558,6 +1618,10 @@ class DPDSimulator:
         """
                   Get how collapsing slip-spring shift moves are treated.
         """
+    def get_slip_spring_relocation_acceptance(self) -> SlipSpringRelocationAcceptance:
+        """
+                  Get the acceptance rule of the slip-spring relocation move.
+        """
     def get_spring_constant(self) -> float:
         """
                   Get the current spring constant value.
@@ -1566,13 +1630,20 @@ class DPDSimulator:
         """
     def get_stress_tensor(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 3]"]:
         """
-                  Get the current stress tensor.
+                  Get the current stress tensor, as pressure tensor
+                  :math:`\\mathbf{P} = -\\boldsymbol{\\sigma}`.
         
-                  :return: 3x3 stress tensor matrix
+                  It is positive in compression, i.e., has the opposite sign of the Cauchy stress
+                  returned by :class:`MEHPSimulator`. The pressure is a third of its trace.
+        
+                  :return: 3x3 pressure tensor matrix
         """
     def get_target_kbt(self) -> float:
         """
-                  Get the target thermal energy :math:`k_B T = \\sigma^2 / (2 \\gamma)` configured on the DPD thermostat.
+                  Get the target thermal energy :math:`k_B T = \\sigma^2 / (2 \\gamma)` configured on the DPD thermostat,
+                  at which the slip-spring Monte Carlo moves are sampled in :meth:`run_simulation`.
+        
+                  Without thermostat (:math:`\\sigma = \\gamma = 0`), this is the current kinetic temperature.
         
                   :return: Target thermal energy :math:`k_B T`
         """
@@ -1608,6 +1679,10 @@ class DPDSimulator:
         """
                   Get the configured Verlet skin distance.
         """
+    def get_verlet_skin_mode(self) -> VerletSkinMode:
+        """
+                  Get how the Verlet skin distance is chosen.
+        """
     def get_volume(self) -> float:
         """
                   Get the current system volume.
@@ -1616,8 +1691,10 @@ class DPDSimulator:
         """
     def refresh_current_state(self) -> None:
         """
-                  After re-configuring the force-field parameters,
-                  this method should be called to update the current stress tensor etc.
+                  Re-evaluate the forces and the stress tensor for the current coordinates.
+        
+                  :meth:`run_simulation` does this by itself if force-field parameters changed.
+                  Call it to read the stress tensor with the new parameters before running.
         """
     def relocate_slip_springs(self, kbt: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> int:
         """
@@ -1626,12 +1703,42 @@ class DPDSimulator:
                   :param kbt: Thermal energy scale :math:`k_B T` for Metropolis acceptance (must be ``>= 0``)
                   :return: Number of accepted relocation moves
         """
+    def reseed_randomness(self, seed: str) -> None:
+        """
+                  Restart all random number generators from a new seed.
+        
+                  :param seed: The seed (an empty string for a random one)
+        """
     def reset_metal_profile_timings(self) -> None:
         """
                   Reset accumulated Metal GPU profiling timings.
         """
     def run_simulation(self, n_steps: typing.SupportsInt | typing.SupportsIndex, dt: typing.SupportsFloat | typing.SupportsIndex | None = None, with_MC: bool = False) -> None:
-        ...
+        """
+                  Run the simulation for a number of steps.
+        
+                  The run continues from the current state. Unless a box deformation is pending,
+                  splitting it into several calls does not change its result. The forces are re-evaluated first if
+                  force-field parameters changed since the last evaluation.
+        
+                  Other Python threads can run in the meantime, but must not use this simulator.
+                  Signals, e.g. Ctrl+C, interrupt the run after the current step; the simulator
+                  is left in a valid state, from which the run can be continued.
+        
+                  :param n_steps: Number of DPD time steps to do
+                  :param dt: Time step, as in :meth:`config_time_step` (``None``: keep the configured one)
+                  :param with_MC: Whether to do a Monte Carlo sequence of slip-spring moves every
+                      :meth:`config_num_steps_dpd` steps
+        """
+    def set_num_omp_threads(self, num_threads: typing.SupportsInt | typing.SupportsIndex) -> None:
+        """
+                  Set the number of OpenMP threads for the CPU backend.
+        
+                  Each thread has its own random number stream. Runs with the same seed are
+                  reproducible for a fixed number of threads, but differ between numbers of threads.
+        
+                  :param num_threads: Number of threads (by default, OpenMP decides)
+        """
     def shift_slip_springs(self, kbt: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> int:
         """
                   Perform one sweep of Monte Carlo slip-spring shift moves along polymer chains.
@@ -1641,7 +1748,9 @@ class DPDSimulator:
         """
     def start_measuring_msd_for_atoms(self, atom_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
         """
-                  Set a new origin for measuing the mean square displacement for a specified set of atoms
+                  Set a new origin for measuring the mean square displacement for a specified set of atoms
+        
+                  :param atom_ids: The IDs of the atoms to average over (at least one)
         """
     def validate_neighbour_list(self, cutoff: typing.SupportsFloat | typing.SupportsIndex) -> None:
         """
@@ -3121,6 +3230,9 @@ class MEHPForceEvaluator:
     
           - :meth:`evaluate_spring_energy`: Compute strain energy for one spring
           - :meth:`evaluate_spring_force`: Compute force vector for one spring
+    
+          The ``net`` passed to overridden methods is only valid during the call; the
+          (read-only) arrays may be kept.
         
     """
     def __init__(self) -> None:
@@ -3318,9 +3430,15 @@ class MEHPNetwork:
         Affinely deform network coordinates and baked box offsets to target_box.
         """
     @typing.overload
-    def deform_to(self, target_box: Box, u: typing.Any) -> None:
+    def deform_to(self, target_box: Box, u: numpy.typing.NDArray[numpy.float64]) -> None:
         """
         Affinely deform network coordinates, displacements u, and baked box offsets to target_box.
+        
+        :param u: Displacements (writeable, one-dimensional float64 array), updated in-place.
+                  If links are removed, the leading ``3 * net.nr_of_links`` entries are the
+                  displacements of the remaining links, and all others are set to NaN.
+        :raises TypeError: If ``u`` is not a float64 array
+        :raises ValueError: If ``u`` is read-only or not one-dimensional
         """
     def evaluate_spring_lengths(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
@@ -3370,9 +3488,15 @@ class MEHPNetwork:
         """
         Return all active spring indices incident to link_idx.
         """
-    def simplify(self, u: typing.Any, mode: StructureSimplificationMode, tolerance: typing.SupportsFloat | typing.SupportsIndex = 1e-09, is_2d: bool = False, breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> int:
+    def simplify(self, u: numpy.typing.NDArray[numpy.float64], mode: StructureSimplificationMode, tolerance: typing.SupportsFloat | typing.SupportsIndex = 1e-09, is_2d: bool = False, breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0) -> int:
         """
         Run iterative topology simplification until convergence.
+        
+        :param u: Displacements (writeable, one-dimensional float64 array), updated in-place.
+                  If links are removed, the leading ``3 * net.nr_of_links`` entries are the
+                  displacements of the remaining links, and all others are set to NaN.
+        :raises TypeError: If ``u`` is not a float64 array
+        :raises ValueError: If ``u`` is read-only or not one-dimensional
         """
     def validate(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"] = ...) -> None:
         """
@@ -4147,9 +4271,15 @@ class MEHPSolver:
     """
     Abstract strategy interface for solving mechanical equilibrium on an MEHPNetwork.
     """
-    def solve(self, net: MEHPNetwork, u: typing.Any, force_evaluator: MEHPForceEvaluator, is_2d: bool = False) -> MEHPSolveResult:
+    def solve(self, net: MEHPNetwork, u: numpy.typing.NDArray[numpy.float64], force_evaluator: MEHPForceEvaluator, is_2d: bool = False) -> MEHPSolveResult:
         """
         Solve for equilibrium link displacements on net starting from u.
+        
+        :param u: Displacements (writeable, one-dimensional float64 array), updated in-place.
+                  If links are removed, the leading ``3 * net.nr_of_links`` entries are the
+                  displacements of the remaining links, and all others are set to NaN.
+        :raises TypeError: If ``u`` is not a float64 array
+        :raises ValueError: If ``u`` is read-only or not one-dimensional
         """
 class MaxDistanceProvider:
     """
@@ -4203,7 +4333,7 @@ class Molecule:
         """
                Get the number of atoms in this molecule.
         """
-    def compute_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_bond_lengths(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the length of each bond in the molecule, respecting periodic boundaries.
         
@@ -4391,9 +4521,9 @@ class Molecule:
                     :param close_loop: Whether to close loops
                     :return: List of atoms in connected order
         """
-    def get_bonds(self) -> dict[str, list[int]]:
+    def get_bonds(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
-                    Get all bonds. Returns a dict with three properties: 'bond_from', 'bond_to' and 'bond_type'.
+                    Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
                     
                     :return: Dictionary with bond information
         """
@@ -4412,9 +4542,9 @@ class Molecule:
                  :param vertex_id_to: Ending vertex ID
                  :return: Vector of edge IDs between the specified vertices
         """
-    def get_edges(self) -> dict[str, list[int]]:
+    def get_edges(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
-                    Get all bonds. Returns a dict with three properties: 'edge_from', 'edge_to' and 'edge_type'.
+                    Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
                     The order is not necessarily related to any structural property.
                     
                     .. note::
@@ -4652,11 +4782,39 @@ class NormalModeAnalyzer:
                  :param config: KPMConfig instance
                  :return: Density of states values on the grid
         """
-    def solve_approx(self, config: pylimer_tools_cpp.SLQConfig | pylimer_tools_cpp.HybridConfig | pylimer_tools_cpp.KPMConfig | None = None) -> NormalModeSpectrum:
+    @typing.overload
+    def solve_approx(self, config: None = None) -> NormalModeSpectrum:
         """
-              Compute an approximate / stochastic normal mode spectrum.
+              Compute an approximate / stochastic normal mode spectrum, automatically
+              choosing the method and its configuration.
         
-              :param config: SLQConfig, HybridConfig, KPMConfig, or None for AUTO
+              :return: NormalModeSpectrum instance
+        """
+    @typing.overload
+    def solve_approx(self, config: SLQConfig) -> NormalModeSpectrum:
+        """
+              Compute an approximate normal mode spectrum using stochastic Lanczos
+              quadrature.
+        
+              :param config: SLQConfig instance
+              :return: NormalModeSpectrum instance
+        """
+    @typing.overload
+    def solve_approx(self, config: HybridConfig) -> NormalModeSpectrum:
+        """
+              Compute an approximate normal mode spectrum, combining exact slow modes
+              with a stochastic estimate of the remaining ones.
+        
+              :param config: HybridConfig instance
+              :return: NormalModeSpectrum instance
+        """
+    @typing.overload
+    def solve_approx(self, config: KPMConfig) -> NormalModeSpectrum:
+        """
+              Compute an approximate normal mode spectrum using the kernel polynomial
+              method.
+        
+              :param config: KPMConfig instance
               :return: NormalModeSpectrum instance
         """
     def solve_exact(self, solver: NormalModeSolver = ..., compute_eigenvectors: bool = False, decompose_components: bool = True, num_modes: typing.SupportsInt | typing.SupportsIndex | None = None) -> NormalModeSpectrum:
@@ -5164,20 +5322,21 @@ class RouseBrownianSimulator:
                 :return: RouseBrownianSimulator instance
         """
     @staticmethod
-    def from_universe(universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01) -> RouseBrownianSimulator:
+    def from_universe(universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01, unwrap_mode: RouseUnwrapMode = ...) -> RouseBrownianSimulator:
         """
                 Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph
                 and coordinates.
         
-                Initializes unwrapped coordinates if image flags (``nx``, ``ny``, ``nz``)
-                are present; subsequent dynamics run in unbounded 3D free space without
-                periodic boundary conditions or minimum-image wrapping.
+                The coordinates are unwrapped once, see the constructor; the dynamics run
+                in unbounded 3D free space without periodic boundary conditions or
+                minimum-image wrapping.
         
                 :param universe: Universe instance
                 :param gamma: Bead friction coefficient
                 :param k: Hookean spring constant
                 :param T: Temperature
                 :param dt: Integration time step
+                :param unwrap_mode: How to unwrap the coordinates
                 :return: RouseBrownianSimulator instance
         """
     @typing.overload
@@ -5208,18 +5367,21 @@ class RouseBrownianSimulator:
                    :param dt: Integration time step
         """
     @typing.overload
-    def __init__(self, universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01) -> None:
+    def __init__(self, universe: Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01, unwrap_mode: RouseUnwrapMode = ...) -> None:
         """
                    Construct from a Universe's atom-bond graph and initial coordinates.
-                   Initializes unwrapped coordinates when image flags are present;
-                   subsequent dynamics run in free space without periodic boundary
-                   conditions.
+                   The coordinates are unwrapped once, as the dynamics run in free space
+                   without periodic boundary conditions. Structures that are connected
+                   to their own periodic images (percolating networks, box-spanning
+                   loops) have no equivalent in free space: some of their bonds start
+                   out stretched by about the box length, and contract.
         
                    :param universe: Universe instance
                    :param gamma: Bead friction coefficient
                    :param k: Hookean spring constant
                    :param T: Temperature
                    :param dt: Integration time step
+                   :param unwrap_mode: How to unwrap the coordinates
         """
     def get_center_of_mass(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
@@ -5240,6 +5402,10 @@ class RouseBrownianSimulator:
     def get_dt(self) -> float:
         """
         Get the integration time step dt.
+        """
+    def get_effective_solver_type(self) -> RouseSolverType:
+        """
+        Get the linear solver type used with the current parameters, i.e., with AUTO resolved.
         """
     def get_end_to_end_distance(self, node_a: typing.SupportsInt | typing.SupportsIndex = 0, node_b: typing.SupportsInt | typing.SupportsIndex | None = None) -> float:
         """
@@ -5291,7 +5457,7 @@ class RouseBrownianSimulator:
         """
     def get_solver_type(self) -> RouseSolverType:
         """
-        Get the active linear solver type.
+        Get the selected linear solver type (possibly AUTO).
         """
     def get_temperature(self) -> float:
         """
@@ -5379,6 +5545,10 @@ class RouseSimulationResult:
           Output container for Rouse dynamics simulation runs.
         
     """
+    def __getstate__(self) -> tuple[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]]]:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     @property
     def end_to_end_correlation(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
@@ -5402,15 +5572,23 @@ class RouseSimulationResult:
     @property
     def trajectory(self) -> list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]]:
         """
-        List of (N, 3) position matrices if save_trajectory was enabled.
+        List of (N, 3) position matrices if save_trajectory was enabled. These are read-only views that keep the result alive, not copies.
         """
 class RouseSolverType(enum.Enum):
     """
     Linear solver algorithm for implicit Rouse/Brownian time-stepping.
     """
-    CONJUGATE_GRADIENT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.CONJUGATE_GRADIENT: 2>
-    DIRECT_LDLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LDLT: 0>
-    DIRECT_LLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LLT: 1>
+    AUTO: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.AUTO: 0>
+    CONJUGATE_GRADIENT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.CONJUGATE_GRADIENT: 3>
+    DIRECT_LDLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LDLT: 1>
+    DIRECT_LLT: typing.ClassVar[RouseSolverType]  # value = <RouseSolverType.DIRECT_LLT: 2>
+class RouseUnwrapMode(enum.Enum):
+    """
+    How to get free-space coordinates from the wrapped ones of a Universe.
+    """
+    AUTO: typing.ClassVar[RouseUnwrapMode]  # value = <RouseUnwrapMode.AUTO: 0>
+    BOND_CONTOUR: typing.ClassVar[RouseUnwrapMode]  # value = <RouseUnwrapMode.BOND_CONTOUR: 2>
+    IMAGE_FLAGS: typing.ClassVar[RouseUnwrapMode]  # value = <RouseUnwrapMode.IMAGE_FLAGS: 1>
 class SLESolver(enum.Enum):
     """
     Solver for sparse linear equation systems.
@@ -5517,6 +5695,12 @@ class SlipSpringCollapseHandling(enum.Enum):
     """
     REJECT: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.REJECT: 1>
     RELOCATE_RANDOMLY: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.RELOCATE_RANDOMLY: 0>
+class SlipSpringRelocationAcceptance(enum.Enum):
+    """
+    Acceptance rule of the slip-spring relocation move.
+    """
+    METROPOLIS: typing.ClassVar[SlipSpringRelocationAcceptance]  # value = <SlipSpringRelocationAcceptance.METROPOLIS: 1>
+    METROPOLIS_HASTINGS: typing.ClassVar[SlipSpringRelocationAcceptance]  # value = <SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS: 0>
 class StrandCategory(enum.Enum):
     """
     Topological category of a strand in a CrosslinkerUniverse.
@@ -5757,11 +5941,22 @@ class Universe:
         """
                  Clear internal caches of decomposed molecules and chains with crosslinkers to reclaim memory.
         """
-    def compute_angles(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_angles(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the value of each angle returned by :meth:`get_angles`, respecting periodic boundaries.
         
                  :return: Array of angles in radians, in [0, pi]
+        """
+    def compute_backbone_weight_fraction(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, soluble_rel_tol: typing.SupportsFloat | typing.SupportsIndex = 0.5, soluble_abs_tol: typing.SupportsFloat | typing.SupportsIndex | None = None) -> float:
+        """
+                    Compute the weight fraction of the atoms that are neither part of a
+                    primary dangling chain nor of a soluble cluster.
+        
+                    :param crosslinker_type: Atom type used to split strands (default: 2)
+                    :param soluble_rel_tol: Clusters lighter than this fraction of the heaviest cluster
+                        are soluble. Ignored if ``soluble_abs_tol`` is specified
+                    :param soluble_abs_tol: Clusters lighter than this mass are soluble
+                    :return: Weight fraction (0.0 if empty, 1.0 if the total mass is 0)
         """
     def compute_bond_displacements(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 3]"]:
         """
@@ -5779,7 +5974,7 @@ class Universe:
         
                   :return: BondLengthStats object.
         """
-    def compute_bond_lengths(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_bond_lengths(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the length of each bond in the universe, respecting periodic boundaries.
         
@@ -5798,11 +5993,13 @@ class Universe:
                     chains in the network.
         
                     Missing atom-type masses default to ``1.0``.
+                    The crosslinker of a dangling chain counts as dangling. Every atom is counted once,
+                    also if a crosslinker has several dangling chains.
         
                     :param crosslinker_type: Atom type used to split strands (default: 2)
                     :return: Tuple ``(weight_fraction, number_fraction)``
         """
-    def compute_dihedral_angles(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_dihedral_angles(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the value of each dihedral angle returned by
                  :meth:`get_dihedral_angles`, respecting periodic boundaries.
@@ -5815,7 +6012,7 @@ class Universe:
         
                  :return: Array of angles in radians, in (-pi, pi]
         """
-    def compute_dxs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_dxs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the minimum-image x-component of ``position(to) - position(from)``.
         
@@ -5823,7 +6020,7 @@ class Universe:
                  :param atom_ids_to: IDs of the end atoms
                  :return: Array of signed x-components
         """
-    def compute_dys(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_dys(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the minimum-image y-component of ``position(to) - position(from)``.
         
@@ -5831,7 +6028,7 @@ class Universe:
                  :param atom_ids_to: IDs of the end atoms
                  :return: Array of signed y-components
         """
-    def compute_dzs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_dzs(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Compute the minimum-image z-component of ``position(to) - position(from)``.
         
@@ -5839,7 +6036,7 @@ class Universe:
                  :param atom_ids_to: IDs of the end atoms
                  :return: Array of signed z-components
         """
-    def compute_end_to_end_distances(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def compute_end_to_end_distances(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> numpy.typing.NDArray[numpy.float64]:
         """
                   Compute the end-to-end distance of each strand in the network.
         
@@ -5882,15 +6079,27 @@ class Universe:
                       shorter than half the box. If False, use the stored image flags.
                   :return: Array of shape (number of matching strands, 3)
         """
-    def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> dict:
+    def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> dict:
         """
-                  Compute the minimum-image vector between the two crosslinkers of each
-                  strand or free chain with exactly two crosslinkers
-                  (primary loops and dangling chains are skipped).
-                  The vectors point from the crosslinker with the lower atom ID to the other.
+                  Compute the end-to-end vector of every strand between two crosslinkers,
+                  including primary loops, by a key which is unique for each strand and
+                  the same in all frames of a sequence.
         
-                  :param crosslinker_type: The type of crosslinker atoms
-                  :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector
+                  Dangling chains, and strands ending at an atom of another type, are skipped.
+        
+                  The vectors point from the crosslinker with the lower atom ID to the one with the higher atom ID.
+                  Primary loops are walked starting with the neighbour of the crosslinker that has the lower atom ID;
+                  their vector is zero, unless they wind around the periodic box.
+                  Thus, the vectors can be averaged over frames.
+        
+                  :param crosslinker_type: The type of crosslinker atoms (default: 2)
+                  :param derive_image_flags: If True (default), ignore the atoms' image flags
+                      and derive them along each strand, which requires all bonds to be
+                      shorter than half the box. If False, use the stored image flags,
+                      which gives a zero vector for all primary loops.
+                  :return: Dictionary of molecule key (see :meth:`~pylimer_tools_cpp.Molecule.get_key`) to the vector.
+                      Further parallel strands without beads, i.e., with the same atoms,
+                      are distinguished by the suffixes ``#2``, ``#3``, ...
         """
     def compute_lower_bound_soluble_weight_fraction(self, rel_tol: typing.SupportsFloat | typing.SupportsIndex = 0.75, abs_tol: typing.SupportsFloat | typing.SupportsIndex | None = None) -> float:
         """
@@ -6015,12 +6224,34 @@ class Universe:
                   :param unwrapped: Whether to measure the distance in unwrapped coordinates or as PBC-corrected distance
                   :return: Array of counts for each distance bin
         """
+    def count_bonds_between_crosslinkers_and_strands(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_types: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = []) -> int:
+        """
+                    Count the bonds between a crosslinker and an atom of another type.
+                    Parallel bonds are counted individually.
+        
+                    :param crosslinker_type: The type of crosslinker atoms
+                    :param ignore_types: Atom types whose bonds are not counted
+                    :return: Number of bonds
+        """
     def count_loop_lengths(self, max_length: typing.SupportsInt | typing.SupportsIndex = -1) -> dict[int, int]:
         """
                   Find all loops (below a specific length) and count the number of atoms involved in them.
                   Returns the count, how many loops per length are found.
         """
-    def detect_angles(self) -> dict:
+    def count_strands_by_functionality(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, functionality_per_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], ignore_types: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex] = []) -> dict[int, int]:
+        """
+                    Count the strands left after omitting the crosslinkers by their number of reactive sites.
+        
+                    The functionality of a strand is the minimum over its atom types,
+                    0 if it consists of ``ignore_types`` only, and 2 if none of its types is listed.
+        
+                    :param crosslinker_type: The type of crosslinker atoms
+                    :param functionality_per_type: Dictionary mapping atom types to the functionality of their chains,
+                        see :meth:`determine_chain_functionality_per_type`
+                    :param ignore_types: Atom types without reactive sites
+                    :return: Dictionary mapping the functionality to the number of strands
+        """
+    def detect_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                   Detect angles in the network based on the current bonds.
                   Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_angles`, 
@@ -6034,7 +6265,7 @@ class Universe:
         
                   :return: Dictionary with detected angle information
         """
-    def detect_dihedral_angles(self) -> dict:
+    def detect_dihedral_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                   Detect dihedral angles in the network based on the current bonds.
                   Returns all dihedral angles that are detected in the network, rather than the ones already set,
@@ -6048,6 +6279,16 @@ class Universe:
                   The type is -1 for dihedrals involving an atom type outside [0, 1000].
         
                   :return: Dictionary with detected dihedral angle information
+        """
+    def determine_chain_functionality_per_type(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> dict[int, int]:
+        """
+                    Infer the functionality of the chains made up of each atom type
+                    from their bonds to crosslinkers.
+        
+                    :param crosslinker_type: The type of crosslinker atoms
+                    :return: Dictionary mapping the crosslinker type to the maximum functionality of its atoms,
+                        and each other type to the maximum number of bonds to crosslinkers over all strands containing the type
+                        (2 if there are no bonds between crosslinkers and strands at all)
         """
     def determine_effective_functionality_per_type(self) -> dict[int, float]:
         """
@@ -6109,7 +6350,7 @@ class Universe:
                     :param skip_self_loops: Whether to skip self-loops (i.e., loops that start and end at the same atom; only relevant if `loop_start` is equal to `loop_step1`)
                     :return: List of loops found
         """
-    def get_angles(self) -> dict:
+    def get_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                    Get all angles added to this network.
         
@@ -6179,7 +6420,7 @@ class Universe:
                     :param vertex_idx: The vertex index to query
                     :return: List of connected atoms
         """
-    def get_bonds(self) -> dict:
+    def get_bonds(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                     Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
                     The order is not necessarily related to any structural characteristic.
@@ -6205,7 +6446,7 @@ class Universe:
                     :param crosslinker_type: The type of crosslinker atoms
                     :return: List of chains including crosslinkers
         """
-    def get_cluster_masses(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def get_cluster_masses(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                   Get the total mass of each connected component (cluster) of the universe,
                   in the order of :meth:`get_cluster_sizes`.
@@ -6226,7 +6467,7 @@ class Universe:
                   
                   :return: List of disconnected Universe components
         """
-    def get_dihedral_angles(self) -> dict:
+    def get_dihedral_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                    Get all dihedral angles added to this network.
         
@@ -6251,7 +6492,7 @@ class Universe:
                   :param vertex_id_to: The ending vertex ID
                   :return: List of edge IDs connecting the two vertices
         """
-    def get_edges(self) -> dict:
+    def get_edges(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
         """
                     Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
                     The order is not necessarily related to any structural characteristic.
@@ -6262,6 +6503,15 @@ class Universe:
                        :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
                        
                     :return: Dictionary with edge information
+        """
+    def get_functionalities_of_type(self, atom_type: typing.SupportsInt | typing.SupportsIndex) -> numpy.typing.NDArray[numpy.int64]:
+        """
+                    Get the functionality of each atom of one type, in the order of
+                    :meth:`get_atoms_by_type`.
+                    Bonds of an atom with itself are not counted, parallel bonds are counted individually.
+        
+                    :param atom_type: The type of the atoms
+                    :return: Array of functionalities
         """
     def get_masses(self) -> dict[int, float]:
         """
@@ -6737,6 +6987,12 @@ class UniverseSequence:
         """
                   Set the format of the data files to be read. See :obj:`~pylimer_tools_cpp.AtomStyle`.
         """
+class VerletSkinMode(enum.Enum):
+    """
+    How the Verlet neighbour-list skin distance is chosen.
+    """
+    AUTO: typing.ClassVar[VerletSkinMode]  # value = <VerletSkinMode.AUTO: 0>
+    FIXED: typing.ClassVar[VerletSkinMode]  # value = <VerletSkinMode.FIXED: 1>
 class ZScoreMaxDistanceProvider(MaxDistanceProvider):
     """
     

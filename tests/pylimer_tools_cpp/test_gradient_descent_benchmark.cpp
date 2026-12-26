@@ -76,8 +76,8 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
     Eigen::VectorXd b = A * xTrue;
 
     int iterations = 0;
-    Eigen::VectorXd xSolved =
-      Eigen::gradientDescent(A, b, 0.01, tolerance, maxIterations, iterations);
+    Eigen::VectorXd xSolved = pylimer_tools::utils::gradientDescent(
+      A, b, tolerance, maxIterations, iterations);
 
     double relResidual = computeRelativeResidual(A, xSolved, b);
     std::cout << "  Steepest Descent: iterations=" << iterations
@@ -98,8 +98,9 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
     Eigen::VectorXd b = A * xTrue;
 
     int iterations = 0;
-    Eigen::VectorXd xSolved = Eigen::gradientDescentBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterations, false);
+    Eigen::VectorXd xSolved =
+      pylimer_tools::utils::gradientDescentBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterations, false);
 
     double relResidual = computeRelativeResidual(A, xSolved, b);
     std::cout << "  BB2 (long): iterations=" << iterations
@@ -119,8 +120,9 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
     Eigen::VectorXd b = A * xTrue;
 
     int iterations = 0;
-    Eigen::VectorXd xSolved = Eigen::gradientDescentBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterations, true);
+    Eigen::VectorXd xSolved =
+      pylimer_tools::utils::gradientDescentBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterations, true);
 
     double relResidual = computeRelativeResidual(A, xSolved, b);
     std::cout << "  BB1 (short): iterations=" << iterations
@@ -140,8 +142,9 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
     Eigen::VectorXd b = A * xTrue;
 
     int iterations = 0;
-    Eigen::VectorXd xSolved = Eigen::gradientDescentHeavyBallBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterations);
+    Eigen::VectorXd xSolved =
+      pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterations);
 
     double relResidual = computeRelativeResidual(A, xSolved, b);
     std::cout << "  Heavy Ball BB: iterations=" << iterations
@@ -161,8 +164,9 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
     Eigen::VectorXd b = A * xTrue;
 
     int iterations = 0;
-    Eigen::VectorXd xSolved = Eigen::gradientDescentHeavyBallBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterations);
+    Eigen::VectorXd xSolved =
+      pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterations);
 
     double relResidual = computeRelativeResidual(A, xSolved, b);
     REQUIRE(relResidual < 1e-5);
@@ -180,14 +184,15 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
 
     int iterSD = 0, iterBB1 = 0, iterBB2 = 0, iterHB = 0;
 
-    Eigen::VectorXd xSD =
-      Eigen::gradientDescent(A, b, 0.01, tolerance, maxIterations, iterSD);
-    Eigen::VectorXd xBB1 = Eigen::gradientDescentBarzilaiBorwein(
+    Eigen::VectorXd xSD = pylimer_tools::utils::gradientDescent(
+      A, b, tolerance, maxIterations, iterSD);
+    Eigen::VectorXd xBB1 = pylimer_tools::utils::gradientDescentBarzilaiBorwein(
       A, b, 0.01, tolerance, maxIterations, iterBB1, true);
-    Eigen::VectorXd xBB2 = Eigen::gradientDescentBarzilaiBorwein(
+    Eigen::VectorXd xBB2 = pylimer_tools::utils::gradientDescentBarzilaiBorwein(
       A, b, 0.01, tolerance, maxIterations, iterBB2, false);
-    Eigen::VectorXd xHB = Eigen::gradientDescentHeavyBallBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterHB);
+    Eigen::VectorXd xHB =
+      pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterHB);
 
     std::cout << "  Well-conditioned SPD (cond=10):" << std::endl;
     std::cout << "    Steepest Descent: " << iterSD << " iterations"
@@ -213,14 +218,15 @@ TEST_CASE("Gradient Descent Solvers - Correctness Tests",
 
     int iterSD = 0, iterBB1 = 0, iterBB2 = 0, iterHB = 0;
 
-    Eigen::VectorXd xSD =
-      Eigen::gradientDescent(A, b, 0.01, tolerance, maxIterations, iterSD);
-    Eigen::VectorXd xBB1 = Eigen::gradientDescentBarzilaiBorwein(
+    Eigen::VectorXd xSD = pylimer_tools::utils::gradientDescent(
+      A, b, tolerance, maxIterations, iterSD);
+    Eigen::VectorXd xBB1 = pylimer_tools::utils::gradientDescentBarzilaiBorwein(
       A, b, 0.01, tolerance, maxIterations, iterBB1, true);
-    Eigen::VectorXd xBB2 = Eigen::gradientDescentBarzilaiBorwein(
+    Eigen::VectorXd xBB2 = pylimer_tools::utils::gradientDescentBarzilaiBorwein(
       A, b, 0.01, tolerance, maxIterations, iterBB2, false);
-    Eigen::VectorXd xHB = Eigen::gradientDescentHeavyBallBarzilaiBorwein(
-      A, b, 0.01, tolerance, maxIterations, iterHB);
+    Eigen::VectorXd xHB =
+      pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A, b, 0.01, tolerance, maxIterations, iterHB);
 
     std::cout << "  Ill-conditioned SPD (cond=1000):" << std::endl;
     std::cout << "    Steepest Descent: " << iterSD << " iterations"
@@ -259,37 +265,38 @@ TEST_CASE("Gradient Descent Solvers - Small System Benchmarks",
     BENCHMARK("Steepest Descent (SPD)")
     {
       int iterations = 0;
-      return Eigen::gradientDescent(
-        A, b, 0.01, tolerance, maxIterations, iterations);
+      return pylimer_tools::utils::gradientDescent(
+        A, b, tolerance, maxIterations, iterations);
     };
 
     BENCHMARK("BB1 (short)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, true);
     };
 
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB (momentum=0.7)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(A,
-                                                            b,
-                                                            0.01,
-                                                            tolerance,
-                                                            maxIterations,
-                                                            iterations,
-                                                            Eigen::VectorXd(),
-                                                            -1.0,
-                                                            nullptr,
-                                                            0.7);
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A,
+        b,
+        0.01,
+        tolerance,
+        maxIterations,
+        iterations,
+        Eigen::VectorXd(),
+        -1.0,
+        nullptr,
+        0.7);
     };
 
     BENCHMARK("Eigen BiCGSTAB (reference)")
@@ -320,21 +327,21 @@ TEST_CASE("Gradient Descent Solvers - Small System Benchmarks",
     BENCHMARK("BB1 (short)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, true);
     };
 
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations);
     };
 
@@ -369,37 +376,38 @@ TEST_CASE("Gradient Descent Solvers - Medium System Benchmarks",
     BENCHMARK("Steepest Descent (SPD)")
     {
       int iterations = 0;
-      return Eigen::gradientDescent(
-        A, b, 0.01, tolerance, maxIterations, iterations);
+      return pylimer_tools::utils::gradientDescent(
+        A, b, tolerance, maxIterations, iterations);
     };
 
     BENCHMARK("BB1 (short)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, true);
     };
 
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB (momentum=0.7)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(A,
-                                                            b,
-                                                            0.01,
-                                                            tolerance,
-                                                            maxIterations,
-                                                            iterations,
-                                                            Eigen::VectorXd(),
-                                                            -1.0,
-                                                            nullptr,
-                                                            0.7);
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A,
+        b,
+        0.01,
+        tolerance,
+        maxIterations,
+        iterations,
+        Eigen::VectorXd(),
+        -1.0,
+        nullptr,
+        0.7);
     };
 
     BENCHMARK("Eigen ConjugateGradient (reference)")
@@ -433,30 +441,31 @@ TEST_CASE("Gradient Descent Solvers - Large System Benchmarks",
     BENCHMARK("Steepest Descent (SPD)")
     {
       int iterations = 0;
-      return Eigen::gradientDescent(
-        A, b, 0.01, tolerance, maxIterations, iterations);
+      return pylimer_tools::utils::gradientDescent(
+        A, b, tolerance, maxIterations, iterations);
     };
 
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB (momentum=0.7)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(A,
-                                                            b,
-                                                            0.01,
-                                                            tolerance,
-                                                            maxIterations,
-                                                            iterations,
-                                                            Eigen::VectorXd(),
-                                                            -1.0,
-                                                            nullptr,
-                                                            0.7);
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+        A,
+        b,
+        0.01,
+        tolerance,
+        maxIterations,
+        iterations,
+        Eigen::VectorXd(),
+        -1.0,
+        nullptr,
+        0.7);
     };
 
     BENCHMARK("Eigen ConjugateGradient (reference)")
@@ -478,14 +487,14 @@ TEST_CASE("Gradient Descent Solvers - Large System Benchmarks",
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations);
     };
 
@@ -537,21 +546,21 @@ TEST_CASE("Gradient Descent Solvers - Sparse System Benchmarks",
     BENCHMARK("Steepest Descent (SPD)")
     {
       int iterations = 0;
-      return Eigen::gradientDescent(
-        A, b, 0.01, tolerance, maxIterations, iterations);
+      return pylimer_tools::utils::gradientDescent(
+        A, b, tolerance, maxIterations, iterations);
     };
 
     BENCHMARK("BB2 (long)")
     {
       int iterations = 0;
-      return Eigen::gradientDescentBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations, false);
     };
 
     BENCHMARK("Heavy Ball BB")
     {
       int iterations = 0;
-      return Eigen::gradientDescentHeavyBallBarzilaiBorwein(
+      return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
         A, b, 0.01, tolerance, maxIterations, iterations);
     };
 
@@ -618,15 +627,14 @@ TEST_CASE("Gradient Descent Solvers - Convergence Analysis",
           const Eigen::VectorXd& b,
           auto callback,
           int& iter) {
-        return Eigen::gradientDescent(A,
-                                      b,
-                                      0.01,
-                                      tolerance,
-                                      maxIterations,
-                                      iter,
-                                      Eigen::VectorXd(),
-                                      -1.0,
-                                      callback);
+        return pylimer_tools::utils::gradientDescent(A,
+                                                     b,
+                                                     tolerance,
+                                                     maxIterations,
+                                                     iter,
+                                                     Eigen::VectorXd(),
+                                                     -1.0,
+                                                     callback);
       },
       "Steepest Descent");
 
@@ -635,16 +643,17 @@ TEST_CASE("Gradient Descent Solvers - Convergence Analysis",
           const Eigen::VectorXd& b,
           auto callback,
           int& iter) {
-        return Eigen::gradientDescentBarzilaiBorwein(A,
-                                                     b,
-                                                     0.01,
-                                                     tolerance,
-                                                     maxIterations,
-                                                     iter,
-                                                     false,
-                                                     Eigen::VectorXd(),
-                                                     -1.0,
-                                                     callback);
+        return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
+          A,
+          b,
+          0.01,
+          tolerance,
+          maxIterations,
+          iter,
+          false,
+          Eigen::VectorXd(),
+          -1.0,
+          callback);
       },
       "BB2 (long)");
 
@@ -653,16 +662,17 @@ TEST_CASE("Gradient Descent Solvers - Convergence Analysis",
           const Eigen::VectorXd& b,
           auto callback,
           int& iter) {
-        return Eigen::gradientDescentHeavyBallBarzilaiBorwein(A,
-                                                              b,
-                                                              0.01,
-                                                              tolerance,
-                                                              maxIterations,
-                                                              iter,
-                                                              Eigen::VectorXd(),
-                                                              -1.0,
-                                                              callback,
-                                                              0.7);
+        return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+          A,
+          b,
+          0.01,
+          tolerance,
+          maxIterations,
+          iter,
+          Eigen::VectorXd(),
+          -1.0,
+          callback,
+          0.7);
       },
       "Heavy Ball BB");
 

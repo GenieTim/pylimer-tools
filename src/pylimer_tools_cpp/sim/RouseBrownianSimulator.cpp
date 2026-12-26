@@ -1,6 +1,7 @@
 #include "RouseBrownianSimulator.h"
 
 #include "../entities/Universe.h"
+#include "../utils/BlockJacobiCg.h"
 #include "../utils/GraphLaplacianUtils.h"
 #include "../utils/utilityMacros.h"
 #include <algorithm>
@@ -8,7 +9,9 @@
 #include <cmath>
 #include <complex>
 #include <limits>
+#include <stdexcept>
 #include <unsupported/Eigen/FFT>
+#include <utility>
 #ifdef OPENMP_FOUND
 #include <omp.h>
 #endif
@@ -185,6 +188,84 @@ namespace {
     return corr;
   }
 
+  bool hasImageFlags(const pylimer_tools::entities::Universe& universe)
+  {
+    const pylimer_tools::entities::AtomTable& atoms = universe.atoms();
+    const auto isNonZero = [](const int32_t flag) { return flag != 0; };
+    return std::ranges::any_of(atoms.nx, isNonZero) ||
+           std::ranges::any_of(atoms.ny, isNonZero) ||
+           std::ranges::any_of(atoms.nz, isNonZero);
+  }
+
+  /**
+   * @brief Unwrap by walking along the bonds. The first atom of each molecule
+   * keeps its position.
+   */
+  Eigen::VectorXd unwrapAlongBonds(
+    const pylimer_tools::entities::Universe& universe,
+    const Eigen::SparseMatrix<double>& laplacian)
+  {
+    const Eigen::VectorXd& wrapped = universe.getVertexCoordinates();
+    Eigen::VectorXd coords =
+      universe.getAssumedVertexCoordinates(universe.getBox());
+    std::vector<std::vector<size_t>> molecules;
+    pylimer_tools::utils::computeConnectedComponents(laplacian, molecules);
+    for (const std::vector<size_t>& molecule : molecules) {
+      const Eigen::Index first =
+        3 * static_cast<Eigen::Index>(molecule.front());
+      const Eigen::Vector3d shift =
+        wrapped.segment<3>(first) - coords.segment<3>(first);
+      for (const size_t vertex : molecule) {
+        coords.segment<3>(3 * static_cast<Eigen::Index>(vertex)) += shift;
+      }
+    }
+    return coords;
+  }
+
+  Eigen::VectorXd unwrapCoordinates(
+    const pylimer_tools::entities::Universe& universe,
+    const Eigen::SparseMatrix<double>& laplacian,
+    const RouseUnwrapMode mode)
+  {
+    switch (mode) {
+      case RouseUnwrapMode::AUTO:
+        return unwrapCoordinates(universe,
+                                 laplacian,
+                                 hasImageFlags(universe)
+                                   ? RouseUnwrapMode::IMAGE_FLAGS
+                                   : RouseUnwrapMode::BOND_CONTOUR);
+      case RouseUnwrapMode::IMAGE_FLAGS:
+        return universe.getUnwrappedVertexCoordinates(universe.getBox());
+      case RouseUnwrapMode::BOND_CONTOUR:
+        return unwrapAlongBonds(universe, laplacian);
+      default:
+        throw std::invalid_argument("Unknown RouseUnwrapMode");
+    }
+  }
+
+  /** Largest factor RouseSolverType::AUTO accepts, about 1 GB */
+  constexpr size_t kMaxAutoFactorNonZeros = 100'000'000;
+
+  /**
+   * @brief Upper estimate of the iterations of Jacobi-preconditioned CG for
+   * I + alpha * L.
+   *
+   * The spectrum of the preconditioned matrix lies in [1 / (1 + alpha d), 2],
+   * with d the largest degree, as 1 + alpha d is its largest diagonal entry and
+   * it is diagonally dominant. The error decreases by
+   * (sqrt(kappa) - 1) / (sqrt(kappa) + 1) per iteration.
+   */
+  double estimateCgIterations(const double maxDiagonal, const double tolerance)
+  {
+    const double alphaDegree = maxDiagonal - 1.0;
+    if (alphaDegree <= 0.0) {
+      return 1.0;
+    }
+    const double kappa = 1.0 + 2.0 * alphaDegree;
+    const double rate = (std::sqrt(kappa) - 1.0) / (std::sqrt(kappa) + 1.0);
+    return std::max(1.0, std::log(2.0 / tolerance) / -std::log(rate));
+  }
+
 } // namespace
 
 void
@@ -252,7 +333,8 @@ RouseBrownianSimulator::RouseBrownianSimulator(
   const double gamma,
   const double k,
   const double T,
-  const double dt)
+  const double dt,
+  const RouseUnwrapMode unwrapMode)
   : gamma_(gamma)
   , k_(k)
   , T_(T)
@@ -268,12 +350,7 @@ RouseBrownianSimulator::RouseBrownianSimulator(
   initializeFromEdges(springFrom, springTo, nNodes, {});
 
   positions_.resize(numNodes_, 3);
-  const Eigen::VectorXd coords =
-    (universe.vertexPropertyExists("nx") &&
-     universe.vertexPropertyExists("ny") && universe.vertexPropertyExists("nz"))
-      ? universe.getUnwrappedVertexCoordinates(universe.getBox())
-      : universe.getVertexCoordinates();
-  setPositionsFlattened(coords, true);
+  setPositionsFlattened(unwrapCoordinates(universe, L_, unwrapMode), true);
 
   rhsBuffer_.resize(numNodes_, 3);
   updateShiftedMatrixAndFactorization();
@@ -295,9 +372,10 @@ RouseBrownianSimulator::fromUniverse(
   const double gamma,
   const double k,
   const double T,
-  const double dt)
+  const double dt,
+  const RouseUnwrapMode unwrapMode)
 {
-  return RouseBrownianSimulator(universe, gamma, k, T, dt);
+  return RouseBrownianSimulator(universe, gamma, k, T, dt, unwrapMode);
 }
 
 void
@@ -317,59 +395,88 @@ void
 RouseBrownianSimulator::updateShiftedMatrixAndFactorization()
 {
   // A = I + dt * (k / gamma) * L
-  const double alpha = dt_ * (k_ / gamma_);
-  A_ = alpha * L_;
-  for (Eigen::Index i = 0; i < numNodes_; ++i) {
-    A_.coeffRef(i, i) += 1.0;
-  }
-  A_.makeCompressed();
-
+  A_ =
+    pylimer_tools::utils::scaleAndShiftDiagonal(L_, dt_ * (k_ / gamma_), 1.0);
   solverFactorized_ = false;
+}
+
+void
+RouseBrownianSimulator::analyzeFactorization() const
+{
+  if (!factorizationAnalyzed_) {
+    factorizationCost_ =
+      pylimer_tools::utils::analyzeCholeskyCost(A_, kMaxAutoFactorNonZeros);
+    factorizationAnalyzed_ = true;
+  }
+}
+
+RouseSolverType
+RouseBrownianSimulator::chooseSolverType() const
+{
+  this->analyzeFactorization();
+  if (!factorizationCost_.has_value()) {
+    return RouseSolverType::CONJUGATE_GRADIENT;
+  }
+
+  // Approximate time per step and coordinate in ns, fitted to measurements on
+  // bead chains and networks of 2e4 to 1e6 beads. The factorization is spread
+  // over an assumed number of steps.
+  constexpr double kAssumedSteps = 100.0;
+  constexpr double kFactorizationFlopsPerNs = 10.0;
+  const double n = static_cast<double>(numNodes_);
+  const double directCost =
+    3.0 * n + 2.0 * static_cast<double>(factorizationCost_->factorNonZeros) +
+    factorizationCost_->factorizationFlops /
+      (kFactorizationFlopsPerNs * 3.0 * kAssumedSteps);
+  const double cgCost =
+    8.0 * n + estimateCgIterations(A_.diagonal().maxCoeff(), cgTolerance_) *
+                (0.4 * n + 0.1 * static_cast<double>(A_.nonZeros()));
+  return directCost <= cgCost ? RouseSolverType::DIRECT_LDLT
+                              : RouseSolverType::CONJUGATE_GRADIENT;
+}
+
+RouseSolverType
+RouseBrownianSimulator::getEffectiveSolverType() const
+{
+  return solverType_ == RouseSolverType::AUTO ? this->chooseSolverType()
+                                              : solverType_;
 }
 
 void
 RouseBrownianSimulator::ensureFactorized() const
 {
-  if (!solverFactorized_) {
-    switch (solverType_) {
-      case RouseSolverType::DIRECT_LDLT:
-        if (ldltSolver_ == nullptr) {
-          ldltSolver_ = std::make_unique<
-            Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>>();
-        }
-        ldltSolver_->compute(A_);
-        RUNTIME_EXP_IFN(ldltSolver_->info() == Eigen::Success,
-                        "SimplicialLDLT factorization of A failed");
-        break;
-      case RouseSolverType::DIRECT_LLT:
-        if (lltSolver_ == nullptr) {
-          lltSolver_ = std::make_unique<
-            Eigen::SimplicialLLT<Eigen::SparseMatrix<double>>>();
-        }
-        lltSolver_->compute(A_);
-        RUNTIME_EXP_IFN(lltSolver_->info() == Eigen::Success,
-                        "SimplicialLLT factorization of A failed");
-        break;
-      case RouseSolverType::CONJUGATE_GRADIENT:
-        if (cgSolver_ == nullptr) {
-          cgSolver_ = std::make_unique<Eigen::ConjugateGradient<
-            Eigen::SparseMatrix<double, Eigen::RowMajor>,
-            Eigen::Lower | Eigen::Upper>>();
-        }
-        cgSolver_->setTolerance(cgTolerance_);
-        if (cgMaxIterations_ > 0) {
-          cgSolver_->setMaxIterations(cgMaxIterations_);
-        }
-        aRowMajor_ = A_;
-        cgSolver_->compute(aRowMajor_);
-        RUNTIME_EXP_IFN(cgSolver_->info() == Eigen::Success,
-                        "ConjugateGradient setup of A failed");
-        break;
-      default:
-        throw std::invalid_argument("Unknown RouseSolverType");
-    }
-    solverFactorized_ = true;
+  if (solverFactorized_) {
+    return;
   }
+  ldltSolver_.reset();
+  lltSolver_.reset();
+  switch (this->getEffectiveSolverType()) {
+    case RouseSolverType::DIRECT_LDLT: {
+      this->analyzeFactorization();
+      // every edge of a forest has exactly one entry in the factor
+      const bool hasFillIn = !factorizationCost_.has_value() ||
+                             2 * factorizationCost_->factorNonZeros >
+                               static_cast<size_t>(A_.nonZeros() + numNodes_);
+      ldltSolver_ = std::make_unique<pylimer_tools::utils::SparseLDLTSolver>(
+        hasFillIn ? pylimer_tools::utils::SparseLDLTBackend::PLATFORM_DEFAULT
+                  : pylimer_tools::utils::SparseLDLTBackend::SIMPLICIAL_LDLT);
+      RUNTIME_EXP_IFN(ldltSolver_->compute(A_),
+                      "Sparse LDLT factorization of A failed");
+      break;
+    }
+    case RouseSolverType::DIRECT_LLT:
+      lltSolver_ =
+        std::make_unique<Eigen::SimplicialLLT<Eigen::SparseMatrix<double>>>();
+      lltSolver_->compute(A_);
+      RUNTIME_EXP_IFN(lltSolver_->info() == Eigen::Success,
+                      "SimplicialLLT factorization of A failed");
+      break;
+    case RouseSolverType::CONJUGATE_GRADIENT:
+      break;
+    default:
+      throw std::invalid_argument("Unknown RouseSolverType");
+  }
+  solverFactorized_ = true;
 }
 
 void
@@ -377,33 +484,49 @@ RouseBrownianSimulator::solveShiftedRHS(const Eigen::MatrixXd& rhs,
                                         Eigen::MatrixXd& result)
 {
   ensureFactorized();
-  switch (solverType_) {
-    case RouseSolverType::DIRECT_LDLT:
-      result = ldltSolver_->solve(rhs);
-      RUNTIME_EXP_IFN(ldltSolver_->info() == Eigen::Success,
-                      "SimplicialLDLT solve of A failed");
-      break;
-    case RouseSolverType::DIRECT_LLT:
-      result = lltSolver_->solve(rhs);
-      RUNTIME_EXP_IFN(lltSolver_->info() == Eigen::Success,
-                      "SimplicialLLT solve of A failed");
-      break;
-    case RouseSolverType::CONJUGATE_GRADIENT: {
-      if (cgSolutionBuffer_.size() != numNodes_) {
-        cgSolutionBuffer_.resize(numNodes_);
-      }
-      for (Eigen::Index c = 0; c < 3; ++c) {
-        cgSolutionBuffer_.noalias() =
-          cgSolver_->solveWithGuess(rhs.col(c), positions_.col(c));
-        RUNTIME_EXP_IFN(cgSolver_->info() == Eigen::Success,
-                        "ConjugateGradient solve of A failed");
-        result.col(c).noalias() = cgSolutionBuffer_;
-      }
-      break;
-    }
-    default:
-      throw std::invalid_argument("Unknown RouseSolverType");
+  if (ldltSolver_ != nullptr) {
+    ldltSolver_->solve(rhs, result);
+    return;
   }
+  if (lltSolver_ != nullptr) {
+    result.noalias() = lltSolver_->solve(rhs);
+    return;
+  }
+  // the previous positions, still in `result`, are the initial guess. They are
+  // only replaced on success, such that a failed step can be repeated.
+  cgSolutionBuffer_ = result;
+  const pylimer_tools::utils::BlockCgResult cg =
+    pylimer_tools::utils::solveBlockJacobiCg<3>(
+      A_,
+      rhs,
+      cgSolutionBuffer_,
+      cgTolerance_,
+      static_cast<int>(std::min<Eigen::Index>(
+        this->getCGMaxIterations(), std::numeric_limits<int>::max())));
+  RUNTIME_EXP_IFN(cg.allConverged, "ConjugateGradient solve of A failed");
+  result.swap(cgSolutionBuffer_);
+}
+
+void
+RouseBrownianSimulator::pollIfDue()
+{
+  // a step of a large system takes long enough to poll more often
+  constexpr size_t kMaxStepsPerPoll = 64;
+  constexpr size_t kNodeStepsPerPoll = 1'000'000;
+  ++stepsSincePoll_;
+  if (stepsSincePoll_ >= kMaxStepsPerPoll ||
+      stepsSincePoll_ * static_cast<size_t>(numNodes_) >= kNodeStepsPerPoll) {
+    stepsSincePoll_ = 0;
+    if (pollCallback_) {
+      pollCallback_();
+    }
+  }
+}
+
+void
+RouseBrownianSimulator::setPollCallback(std::function<void()> callback)
+{
+  pollCallback_ = std::move(callback);
 }
 
 void
@@ -463,17 +586,9 @@ RouseBrownianSimulator::setSolverType(const RouseSolverType type)
   if (type != solverType_) {
     solverType_ = type;
     solverFactorized_ = false;
-    if (type != RouseSolverType::DIRECT_LDLT) {
-      ldltSolver_.reset();
-    }
-    if (type != RouseSolverType::DIRECT_LLT) {
-      lltSolver_.reset();
-    }
-    if (type != RouseSolverType::CONJUGATE_GRADIENT) {
-      cgSolver_.reset();
-      aRowMajor_ = Eigen::SparseMatrix<double, Eigen::RowMajor>();
-      cgSolutionBuffer_ = Eigen::VectorXd();
-    }
+    ldltSolver_.reset();
+    lltSolver_.reset();
+    cgSolutionBuffer_ = Eigen::MatrixXd();
   }
 }
 
@@ -484,7 +599,7 @@ RouseBrownianSimulator::setCGTolerance(const double tol)
                      "CG tolerance must be finite and positive");
   if (tol != cgTolerance_) {
     cgTolerance_ = tol;
-    if (solverType_ == RouseSolverType::CONJUGATE_GRADIENT) {
+    if (solverType_ == RouseSolverType::AUTO) {
       solverFactorized_ = false;
     }
   }
@@ -494,12 +609,7 @@ void
 RouseBrownianSimulator::setCGMaxIterations(const Eigen::Index maxIter)
 {
   INVALIDARG_EXP_IFN(maxIter > 0, "CG max iterations must be positive");
-  if (maxIter != cgMaxIterations_) {
-    cgMaxIterations_ = maxIter;
-    if (solverType_ == RouseSolverType::CONJUGATE_GRADIENT) {
-      solverFactorized_ = false;
-    }
-  }
+  cgMaxIterations_ = maxIter;
 }
 
 void
@@ -629,6 +739,7 @@ RouseBrownianSimulator::stepImpl(const size_t numSteps,
     }
 
     solveShiftedRHS(rhsBuffer_, positions_);
+    pollIfDue();
   }
 }
 

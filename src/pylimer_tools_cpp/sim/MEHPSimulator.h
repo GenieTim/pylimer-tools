@@ -679,11 +679,14 @@ public:
   Eigen::Matrix3d getStressTensor() const override;
   Eigen::VectorXd getBondLengths() const override;
   Eigen::VectorXd getCoordinates() const override;
-  int getNumRelocations() const override
+  long int getNumRelocations() const override
   {
     return this->lastSolveResult.nrOfRelocations;
   }
-  int getNumShifts() const override { return this->lastSolveResult.nrOfShifts; }
+  long int getNumShifts() const override
+  {
+    return this->lastSolveResult.nrOfShifts;
+  }
   long int getNumBondsToForm() const override { return 0; }
   size_t getNumAtoms() const override { return this->network.nrOfNodes; }
   size_t getNumBonds() const override { return this->network.nrOfStrands; }

@@ -256,6 +256,7 @@ class TestCliAndGenerate(unittest.TestCase):
             self.assertEqual(res.exit_code, 0, msg=res.output)
             self.assertIn("Processing 1 files", res.output)
             self.assertIn("Bond length b:", res.output)
+            self.assertIn("crosslinker conversion p_A = 0.8,", res.output)
             self.assertIn("Shear Modulus [MPa]:", res.output)
             self.assertIn("w_sol =", res.output)
             self.assertIn(

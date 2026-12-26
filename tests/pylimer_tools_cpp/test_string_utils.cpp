@@ -37,6 +37,10 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
   int nSplit = pu::split(split, "test, test2", ", ");
   REQUIRE(nSplit == 2);
   CHECK(split[1] == "test2");
+  // tokens of previous calls are dropped
+  CHECK(pu::split(split, "single", ", ") == 1);
+  CHECK(split == std::vector<std::string>{ "single" });
+  CHECK_THROWS_AS(pu::split(split, "test", ""), std::invalid_argument);
   nSplit = pu::split(split, "test\ttest2", "\t");
   REQUIRE(nSplit == 2);
 
@@ -321,13 +325,16 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   REQUIRE(pu::to_string("test") == "test");
   REQUIRE(pu::isUpper("TEST"));
   REQUIRE_FALSE(pu::isUpper("TeST"));
+  REQUIRE_FALSE(pu::isUpper(""));
   REQUIRE(pu::contains("TEST", "ES"));
   REQUIRE_FALSE(pu::contains("TEST", "es"));
   REQUIRE(pu::ltrim("  test  ") == "test  ");
   REQUIRE(pu::rtrim("  test  ") == "  test");
   REQUIRE(pu::trim("  test ") == "test");
-  REQUIRE(pu::rstrip("__test__", "_") == "");
-  REQUIRE(pu::rstrip("test__", "_") == "test");
+  REQUIRE(pu::truncateAtFirst("__test__", "_") == "");
+  REQUIRE(pu::truncateAtFirst("test__", "_") == "test");
+  REQUIRE(pu::truncateAtFirst("1 2 # a # b", "#") == "1 2 ");
+  REQUIRE(pu::truncateAtFirst("test", "_") == "test");
   // REQUIRE(pu::lstrip("__test__", "_") == "test__");
   REQUIRE(pu::startsWith("test", "te"));
   REQUIRE_FALSE(pu::startsWith("test", "es"));

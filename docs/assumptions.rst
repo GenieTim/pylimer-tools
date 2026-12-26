@@ -85,9 +85,24 @@ Unlike :class:`~pylimer_tools_cpp.DPDSimulator` and :class:`~pylimer_tools_cpp.M
   displacements are evaluated directly in Cartesian free space without minimum-image wrapping
   or tracked periodic box offsets.
 - **Universe initialization**: When constructing from a :class:`~pylimer_tools_cpp.Universe`
-  (via constructor or ``from_universe``), unwrapped vertex coordinates are extracted whenever
-  periodic image flags (``nx``, ``ny``, ``nz``) are present; otherwise, wrapped vertex
-  coordinates are used directly as free-space positions.
+  (via constructor or ``from_universe``), the coordinates are unwrapped once, according to
+  :class:`~pylimer_tools_cpp.RouseUnwrapMode`:
+
+  - ``IMAGE_FLAGS`` trusts the periodic image flags (``nx``, ``ny``, ``nz``). Bonds can then be
+    longer than half the box length, but the flags have to be right for every bond. They are not
+    for bonds formed between different periodic images, e.g. during the curing with
+    :class:`~pylimer_tools_cpp.DPDSimulator`: choose ``BOND_CONTOUR`` for these.
+  - ``BOND_CONTOUR`` ignores the flags and walks along the bonds of each molecule, starting from
+    its first atom. This assumes that all bonds are shorter than half the box length.
+  - ``AUTO`` (the default) uses the image flags if any of them is non-zero in the whole universe.
+    If all are zero, they are considered missing, and the bonds are followed. Pass
+    ``IMAGE_FLAGS`` if the flags are zero on purpose and there are bonds longer than half the box.
+
+- **Structures connected to their own periodic images**: percolating networks and box-spanning
+  loops cannot be represented in free space. Some of their bonds (with ``BOND_CONTOUR``, one per
+  independent box-spanning cycle) start out stretched by about the box length, and contract, as
+  nothing holds the structure at the size of the box. Use
+  :class:`~pylimer_tools_cpp.DPDSimulator` or :class:`~pylimer_tools_cpp.MEHPSimulator` for these.
 - **0-based vertex indexing**: Edge lists, node queries (such as ``end_to_end_node_a`` /
   ``end_to_end_node_b``), and ``Universe`` bond extraction use contiguous 0-based graph
   vertex indices :math:`[0, N - 1]` (not 1-based LAMMPS atom IDs).

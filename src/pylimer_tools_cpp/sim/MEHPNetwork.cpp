@@ -358,10 +358,8 @@ namespace {
       if (v[idx] < 0) {
         continue;
       }
-      const size_t oldIdx = static_cast<size_t>(v[idx]);
-      assert(oldIdx < newMapping.size());
-      assert(newMapping[oldIdx] >= 0);
-      v[idx] = static_cast<typename VecType::Scalar>(newMapping[oldIdx]);
+      v[idx] = pylimer_tools::utils::renumberedValue<typename VecType::Scalar>(
+        v[idx], newMapping);
     }
   }
 

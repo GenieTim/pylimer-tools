@@ -1,6 +1,7 @@
 #ifndef PYBIND_SIM_H
 #define PYBIND_SIM_H
 
+#include <chrono>
 #include <functional>
 
 #include "../entities/Universe.h"
@@ -17,7 +18,9 @@
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <pybind11/eigen.h>
 #include <pybind11/functional.h>
 #include <pybind11/native_enum.h>
@@ -34,6 +37,18 @@ namespace pe = pylimer_tools::entities;
 using namespace pylimer_tools::sim;
 
 namespace pylimer_tools::sim::mehp {
+/**
+ * @brief Copy spring vectors for a Python override, which may keep a reference
+ * to them beyond the call. Read-only, since changes would not have any effect.
+ */
+[[nodiscard]] inline py::array_t<double>
+toReadOnlyArray(const Eigen::VectorXd& values)
+{
+  py::array_t<double> result(values.size(), values.data());
+  result.attr("setflags")(py::arg("write") = false);
+  return result;
+}
+
 class PyMEHPForceEvaluator
   : public MEHPForceEvaluator
   , public py::trampoline_self_life_support
@@ -116,14 +131,8 @@ public:
       py::get_override(static_cast<const MEHPForceEvaluator*>(this),
                        "evaluate_network_energy_and_gradient");
     if (override) {
-      py::array_t<double> springVecView({ springVectors.size() },
-                                        { sizeof(double) },
-                                        springVectors.data(),
-                                        py::none());
-      reinterpret_cast<py::detail::PyArray_Proxy*>(springVecView.ptr())
-        ->flags &= ~py::detail::npy_api::NPY_ARRAY_WRITEABLE_;
-      const py::object result =
-        override(std::cref(net), springVecView, is2D, grad != nullptr);
+      const py::object result = override(
+        std::cref(net), toReadOnlyArray(springVectors), is2D, grad != nullptr);
       if (!py::isinstance<py::tuple>(result)) {
         throw std::runtime_error(
           "evaluate_network_energy_and_gradient must return a tuple of "
@@ -142,8 +151,8 @@ public:
             "evaluate_network_energy_and_gradient returned None for gradient "
             "when compute_gradient=True");
         }
-        const Eigen::Ref<const Eigen::VectorXd> gradVec =
-          t[1].cast<Eigen::Ref<const Eigen::VectorXd>>();
+        // a Ref would dangle if the conversion needed a temporary array
+        const Eigen::VectorXd gradVec = t[1].cast<Eigen::VectorXd>();
         const size_t expectedSize = 3 * net.nrOfLinks;
         if (static_cast<size_t>(gradVec.size()) != expectedSize) {
           throw std::runtime_error("Gradient size mismatch: expected " +
@@ -175,14 +184,8 @@ public:
     const py::function override = py::get_override(
       static_cast<const MEHPForceEvaluator*>(this), "evaluate_stress_tensor");
     if (override) {
-      py::array_t<double> springVecView({ springVectors.size() },
-                                        { sizeof(double) },
-                                        springVectors.data(),
-                                        py::none());
-      reinterpret_cast<py::detail::PyArray_Proxy*>(springVecView.ptr())
-        ->flags &= ~py::detail::npy_api::NPY_ARRAY_WRITEABLE_;
       Eigen::Matrix3d stress =
-        override(std::cref(net), springVecView, volume, is2D)
+        override(std::cref(net), toReadOnlyArray(springVectors), volume, is2D)
           .cast<Eigen::Matrix3d>();
       if (is2D) {
         stress.row(2).setZero();
@@ -197,46 +200,120 @@ public:
 } // namespace pylimer_tools::sim::mehp
 
 namespace {
+/** @brief Whether Ctrl+C or another signal raised a Python exception. */
+[[nodiscard]] bool
+pythonSignalPending()
+{
+  const py::gil_scoped_acquire gil;
+  return PyErr_CheckSignals() != 0;
+}
+
+[[noreturn]] void
+throwPendingPythonError()
+{
+  const py::gil_scoped_acquire gil;
+  throw py::error_already_set();
+}
+
 [[nodiscard]] pylimer_tools::sim::mehp::MEHPSolveCallbacks
 makePythonInterruptCallbacks()
 {
   pylimer_tools::sim::mehp::MEHPSolveCallbacks callbacks;
-  callbacks.shouldInterrupt = []() {
-    py::gil_scoped_acquire gil;
-    return PyErr_CheckSignals() != 0;
-  };
-  callbacks.cleanupInterrupt = []() {
-    py::gil_scoped_acquire gil;
-    throw py::error_already_set();
-  };
+  callbacks.shouldInterrupt = pythonSignalPending;
+  callbacks.cleanupInterrupt = throwPendingPythonError;
   return callbacks;
 }
 
-void
-writeBackNumpyVectorIfCompatible(const py::object& uObj,
-                                 const Eigen::VectorXd& uVec)
+/**
+ * @brief Wrap a time-stepping method of the RouseBrownianSimulator to run
+ * without the GIL, but to still react to Ctrl+C (or other signals).
+ */
+template<typename Result, typename... Args>
+auto
+interruptible(Result (RouseBrownianSimulator::*method)(Args...))
 {
-  if (py::isinstance<py::array_t<double, py::array::c_style>>(uObj)) {
-    py::array_t<double, py::array::c_style> arr =
-      py::reinterpret_borrow<py::array_t<double, py::array::c_style>>(uObj);
-    if (arr.writeable() && arr.ndim() == 1 && arr.size() == uVec.size()) {
-      std::copy(uVec.data(), uVec.data() + uVec.size(), arr.mutable_data());
+  return [method](RouseBrownianSimulator& simulator, Args... args) -> Result {
+    simulator.setPollCallback([]() {
+      if (pythonSignalPending()) {
+        throwPendingPythonError();
+      }
+    });
+    const py::gil_scoped_release release;
+    return (simulator.*method)(args...);
+  };
+}
+
+/** Documentation of the `u` arguments bound through InPlaceDisplacements */
+constexpr const char* IN_PLACE_U_DOC = R"pbdoc(
+
+:param u: Displacements (writeable, one-dimensional float64 array), updated in-place.
+          If links are removed, the leading ``3 * net.nr_of_links`` entries are the
+          displacements of the remaining links, and all others are set to NaN.
+:raises TypeError: If ``u`` is not a float64 array
+:raises ValueError: If ``u`` is read-only or not one-dimensional
+)pbdoc";
+
+/**
+ * @brief Displacements to be updated in-place in the caller's NumPy array.
+ *
+ * Bind the array with `noconvert()`: writing to a converted copy would drop the
+ * update silently.
+ */
+class InPlaceDisplacements
+{
+public:
+  explicit InPlaceDisplacements(py::array_t<double> targetArray)
+    : target(std::move(targetArray))
+  {
+    if (this->target.ndim() != 1) {
+      throw std::invalid_argument(
+        "u must be one-dimensional to be updated in-place, but has " +
+        std::to_string(this->target.ndim()) + " dimensions.");
+    }
+    if (!this->target.writeable()) {
+      throw std::invalid_argument(
+        "u is updated in-place, but the array is read-only.");
+    }
+    this->values = this->target.cast<Eigen::VectorXd>();
+  }
+
+  [[nodiscard]] Eigen::VectorXd& get() { return this->values; }
+
+  void writeBack()
+  {
+    py::detail::unchecked_mutable_reference<double, 1> out =
+      this->target.mutable_unchecked<1>();
+    if (this->values.size() > out.shape(0)) {
+      throw std::runtime_error("Displacements must not grow.");
+    }
+    for (py::ssize_t i = 0; i < out.shape(0); ++i) {
+      out(i) = i < this->values.size()
+                 ? this->values[i]
+                 : std::numeric_limits<double>::quiet_NaN();
     }
   }
-}
+
+private:
+  py::array_t<double> target;
+  Eigen::VectorXd values;
+};
 
 [[nodiscard]] pylimer_tools::sim::mehp::MEHPSolveResult
 solveWithPythonDisplacements(
   const pylimer_tools::sim::mehp::MEHPSolver& solver,
   pylimer_tools::sim::mehp::MEHPNetwork& net,
-  const py::object& uObj,
+  const py::array_t<double>& u,
   const pylimer_tools::sim::mehp::MEHPForceEvaluator& forceEvaluator,
   const bool is2D)
 {
-  Eigen::VectorXd uVec = uObj.cast<Eigen::VectorXd>();
-  const pylimer_tools::sim::mehp::MEHPSolveResult result = solver.solve(
-    net, uVec, forceEvaluator, is2D, makePythonInterruptCallbacks());
-  writeBackNumpyVectorIfCompatible(uObj, uVec);
+  InPlaceDisplacements displacements(u);
+  const pylimer_tools::sim::mehp::MEHPSolveResult result =
+    solver.solve(net,
+                 displacements.get(),
+                 forceEvaluator,
+                 is2D,
+                 makePythonInterruptCallbacks());
+  displacements.writeBack();
   return result;
 }
 
@@ -315,7 +392,14 @@ init_pylimer_bound_sim(py::module_& m)
   py::native_enum<ComputedDoubleValues>(m,
                                         "ComputedDoubleValues",
                                         "enum.IntEnum",
-                                        "Floating point output quantities")
+                                        R"pbdoc(
+          Floating point output quantities.
+
+          The sign of the ``PRESSURE`` and ``STRESS_*`` quantities differs between the simulators:
+          :class:`DPDSimulator` reports the pressure tensor :math:`\mathbf{P} = -\boldsymbol{\sigma}`
+          (positive in compression), :class:`MEHPSimulator` the Cauchy stress
+          :math:`+\boldsymbol{\sigma}` (positive in tension).
+     )pbdoc")
 #define X(e, n)                                                                \
   .value(#e, ComputedDoubleValues::e, "Results in the output column " #n ".")
     COMPUTED_DOUBLE_VALUES
@@ -737,15 +821,17 @@ the simulation or optimization procedure.)pbdoc")
       "deform_to",
       [](mehp::MEHPNetwork& self,
          const pe::Box& targetBox,
-         const py::object& uObj) {
-        Eigen::VectorXd uVec = uObj.cast<Eigen::VectorXd>();
-        self.deformTo(targetBox, uVec);
-        writeBackNumpyVectorIfCompatible(uObj, uVec);
+         const py::array_t<double>& u) {
+        InPlaceDisplacements displacements(u);
+        self.deformTo(targetBox, displacements.get());
+        displacements.writeBack();
       },
-      "Affinely deform network coordinates, displacements u, and baked box "
-      "offsets to target_box.",
+      (std::string("Affinely deform network coordinates, displacements u, and "
+                   "baked box offsets to target_box.") +
+       IN_PLACE_U_DOC)
+        .c_str(),
       py::arg("target_box"),
-      py::arg("u"))
+      py::arg("u").noconvert())
     .def("evaluate_spring_vectors",
          &mehp::MEHPNetwork::evaluateSpringVectors,
          "Evaluate all flattened spring end-to-end vectors (size 3 * "
@@ -839,19 +925,21 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def(
       "simplify",
       [](mehp::MEHPNetwork& self,
-         const py::object& uObj,
+         const py::array_t<double>& u,
          const mehp::StructureSimplificationMode mode,
          const double tolerance,
          const bool is2D,
          const double breakingLength) -> size_t {
-        Eigen::VectorXd uVec = uObj.cast<Eigen::VectorXd>();
-        const size_t removed =
-          self.simplify(uVec, mode, tolerance, is2D, breakingLength);
-        writeBackNumpyVectorIfCompatible(uObj, uVec);
+        InPlaceDisplacements displacements(u);
+        const size_t removed = self.simplify(
+          displacements.get(), mode, tolerance, is2D, breakingLength);
+        displacements.writeBack();
         return removed;
       },
-      "Run iterative topology simplification until convergence.",
-      py::arg("u"),
+      (std::string("Run iterative topology simplification until convergence.") +
+       IN_PLACE_U_DOC)
+        .c_str(),
+      py::arg("u").noconvert(),
       py::arg("mode"),
       py::arg("tolerance") = 1e-9,
       py::arg("is_2d") = false,
@@ -888,6 +976,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
 
       - :meth:`evaluate_spring_energy`: Compute strain energy for one spring
       - :meth:`evaluate_spring_force`: Compute force vector for one spring
+
+      The ``net`` passed to overridden methods is only valid during the call; the
+      (read-only) arrays may be kept.
     )pbdoc")
     .def(py::init<>())
     .def(
@@ -1278,13 +1369,17 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     "MEHPSolver",
     "Abstract strategy interface for solving mechanical equilibrium on an "
     "MEHPNetwork.")
-    .def("solve",
-         &solveWithPythonDisplacements,
-         "Solve for equilibrium link displacements on net starting from u.",
-         py::arg("net"),
-         py::arg("u"),
-         py::arg("force_evaluator"),
-         py::arg("is_2d") = false);
+    .def(
+      "solve",
+      &solveWithPythonDisplacements,
+      (std::string("Solve for equilibrium link displacements on net starting "
+                   "from u.") +
+       IN_PLACE_U_DOC)
+        .c_str(),
+      py::arg("net"),
+      py::arg("u").noconvert(),
+      py::arg("force_evaluator"),
+      py::arg("is_2d") = false);
 
   py::class_<mehp::LinearSystemMEHPSolver, mehp::MEHPSolver, py::smart_holder>(
     m,
@@ -1891,6 +1986,32 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
            "Groot & Warren (1997). Bond and kinetic terms are kept.")
     .finalize();
 
+  py::native_enum<dpd::SlipSpringRelocationAcceptance>(
+    m,
+    "SlipSpringRelocationAcceptance",
+    "enum.Enum",
+    "Acceptance rule of the slip-spring relocation move.")
+    .value("METROPOLIS_HASTINGS",
+           dpd::SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS,
+           "Correct for the different probabilities to propose the old and the "
+           "new bead pair, i.e., obey detailed balance.")
+    .value("METROPOLIS",
+           dpd::SlipSpringRelocationAcceptance::METROPOLIS,
+           "Use the energy difference only, as in the published procedures.")
+    .finalize();
+
+  py::native_enum<dpd::VerletSkinMode>(
+    m,
+    "VerletSkinMode",
+    "enum.Enum",
+    "How the Verlet neighbour-list skin distance is chosen.")
+    .value(
+      "AUTO", dpd::VerletSkinMode::AUTO, "Derive the skin from the time step.")
+    .value("FIXED",
+           dpd::VerletSkinMode::FIXED,
+           "Use the skin passed to :meth:`DPDSimulator.config_verlet_skin`.")
+    .finalize();
+
   py::class_<dpd::DPDSimulator, py::smart_holder>(m,
                                                   "DPDSimulator",
                                                   R"pbdoc(
@@ -1917,18 +2038,53 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def(
       "run_simulation",
       [](dpd::DPDSimulator& sim,
-         const int nSteps,
+         const long int nSteps,
          const std::optional<double> dt,
          const bool withMC) {
         if (dt.has_value()) {
           sim.configTimeStep(*dt);
         }
-        return sim.runSimulation(
+        // Check for signals every 64 steps, or every 100 ms if steps are slow
+        constexpr long int maxStepsBetweenChecks = 64;
+        constexpr std::chrono::milliseconds maxTimeBetweenChecks{ 100 };
+        long int lastCheckedStep = sim.getCurrentTimestep();
+        std::chrono::steady_clock::time_point lastCheckTime =
+          std::chrono::steady_clock::now();
+
+        const py::gil_scoped_release release;
+        sim.runSimulation(
           nSteps,
           withMC,
-          []() { return PyErr_CheckSignals() != 0; },
-          []() { throw py::error_already_set(); });
+          [&]() {
+            const std::chrono::steady_clock::time_point now =
+              std::chrono::steady_clock::now();
+            if (sim.getCurrentTimestep() - lastCheckedStep <
+                  maxStepsBetweenChecks &&
+                now - lastCheckTime < maxTimeBetweenChecks) {
+              return false;
+            }
+            lastCheckedStep = sim.getCurrentTimestep();
+            lastCheckTime = now;
+            return pythonSignalPending();
+          },
+          throwPendingPythonError);
       },
+      R"pbdoc(
+          Run the simulation for a number of steps.
+
+          The run continues from the current state. Unless a box deformation is pending,
+          splitting it into several calls does not change its result. The forces are re-evaluated first if
+          force-field parameters changed since the last evaluation.
+
+          Other Python threads can run in the meantime, but must not use this simulator.
+          Signals, e.g. Ctrl+C, interrupt the run after the current step; the simulator
+          is left in a valid state, from which the run can be continued.
+
+          :param n_steps: Number of DPD time steps to do
+          :param dt: Time step, as in :meth:`config_time_step` (``None``: keep the configured one)
+          :param with_MC: Whether to do a Monte Carlo sequence of slip-spring moves every
+              :meth:`config_num_steps_dpd` steps
+     )pbdoc",
       py::arg("n_steps"),
       py::arg("dt") = py::none(),
       py::arg("with_MC") = false)
@@ -2062,6 +2218,38 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Get how collapsing slip-spring shift moves are treated.
      )pbdoc")
+    .def("config_slip_spring_relocation_acceptance",
+         &dpd::DPDSimulator::configSlipSpringRelocationAcceptance,
+         R"pbdoc(
+          Configure the acceptance rule of the slip-spring relocation move.
+
+          See :ref:`dpd_reference_procedures` for its derivation.
+
+          :param acceptance: :attr:`SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS` (default),
+              or :attr:`SlipSpringRelocationAcceptance.METROPOLIS` to follow
+              :cite:t:`langeloth_recovering_2013` and :cite:t:`schneider_simulation_2021` literally
+     )pbdoc",
+         py::arg("acceptance") =
+           dpd::SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS)
+    .def("get_slip_spring_relocation_acceptance",
+         &dpd::DPDSimulator::getSlipSpringRelocationAcceptance,
+         R"pbdoc(
+          Get the acceptance rule of the slip-spring relocation move.
+     )pbdoc")
+    .def("config_print_timings",
+         &dpd::DPDSimulator::configPrintTimings,
+         R"pbdoc(
+          Configure whether :meth:`run_simulation` prints how much time was spent in
+          each part of the simulation to the standard output (off by default).
+
+          :param enable: Whether to print the timings
+     )pbdoc",
+         py::arg("enable") = true)
+    .def("get_print_timings",
+         &dpd::DPDSimulator::getPrintTimings,
+         R"pbdoc(
+          Get whether :meth:`run_simulation` prints timings.
+     )pbdoc")
     .def("config_pair_virial_contribution",
          &dpd::DPDSimulator::configPairVirialContribution,
          R"pbdoc(
@@ -2081,6 +2269,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::configSigma,
          R"pbdoc(
           Configure the force-field (pair-style) parameter `\sigma` (and set `\gamma = 0.5 \sigma^2`).
+
+          ``0`` switches the thermostat off, see :meth:`get_target_kbt`.
      )pbdoc",
          py::arg("sigma") = 3.)
     .def("config_gamma",
@@ -2093,12 +2283,17 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::configSpringConstant,
          R"pbdoc(
           Configure the force-field (bond-style) parameter `k`, the spring constant.
+
+          :param k: Spring constant (must be finite and non-negative)
      )pbdoc",
          py::arg("k") = 2.)
     .def("config_lambda",
          &dpd::DPDSimulator::configLambda,
          R"pbdoc(
           Configure the modified velocity verlet integration parameter `\lambda`.
+
+          :param l: Fraction of the time step for which the velocities entering the
+              dissipative forces are extrapolated, within ``[0, 1]``
      )pbdoc",
          py::arg("l") = 0.65)
     .def("config_slipspring_high_cutoff",
@@ -2119,6 +2314,38 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           Configure where to (incrementally) deform the box to during the next simulation run.
      )pbdoc",
          py::arg("target_box"))
+    .def("deform_box_immediately",
+         &dpd::DPDSimulator::deformBoxImmediately,
+         R"pbdoc(
+          Affinely deform the box and all coordinates at once, and re-evaluate the forces and the stress tensor.
+
+          :param new_box: The box to deform to
+     )pbdoc",
+         py::arg("new_box"))
+    .def("reseed_randomness",
+         &dpd::DPDSimulator::reseedRandomness,
+         R"pbdoc(
+          Restart all random number generators from a new seed.
+
+          :param seed: The seed (an empty string for a random one)
+     )pbdoc",
+         py::arg("seed"))
+    .def("set_num_omp_threads",
+         &dpd::DPDSimulator::setNumOmpThreads,
+         R"pbdoc(
+          Set the number of OpenMP threads for the CPU backend.
+
+          Each thread has its own random number stream. Runs with the same seed are
+          reproducible for a fixed number of threads, but differ between numbers of threads.
+
+          :param num_threads: Number of threads (by default, OpenMP decides)
+     )pbdoc",
+         py::arg("num_threads"))
+    .def("get_num_omp_threads",
+         &dpd::DPDSimulator::getNumOmpThreads,
+         R"pbdoc(
+          Get the number of OpenMP threads used by the CPU backend.
+     )pbdoc")
 #ifdef CEREALIZABLE
     .def_static(
       "read_restart_file",
@@ -2145,7 +2372,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                Use the same version of pylimer-tools if you want to be sure that things work.
 
           :param file: The file path to the restart file to write
-          :param output_every: How often to write the restart file (default: 50000)
+          :param output_every: How often to write the restart file (default: 50000). Use 0 to stop writing it.
      )pbdoc",
          py::arg("file"),
          py::arg("output_every") = 50000)
@@ -2193,17 +2420,19 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("config_shift_possibility_empty",
          &dpd::DPDSimulator::configShiftPossibilityEmpty,
          R"pbdoc(
-          Configure the possibility of shifting to empty positions.
+          Configure whether a slip-spring end on a chain end may be proposed to
+          hop off the chain, i.e., to stay where it is.
 
-          This setting affects Monte Carlo moves in the simulation.
+          With ``True``, a hop to a given neighbour is proposed with probability 1/2 from every
+          bead. With ``False``, an end on a chain end is always proposed to move inwards; the
+          acceptance is corrected for the resulting asymmetry.
          )pbdoc",
          py::arg("shift_possibility_empty") = true)
     .def("config_shift_one_at_a_time",
          &dpd::DPDSimulator::configShiftOneAtATime,
          R"pbdoc(
-          Configure whether to shift atoms one at a time.
-
-          This setting affects Monte Carlo move behavior in the simulation.
+          Configure whether the two ends of a slip-spring are shifted in two
+          separate moves (``True``) or in one combined move (``False``).
          )pbdoc",
          py::arg("shift_one_at_a_time") = false)
     .def("config_num_steps_mc",
@@ -2248,7 +2477,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           Configure how to do bond formation during the run.
 
           :param num_bonds_to_form: The nr of bonds to form in total. Use 0 to stop bond formation.
-          :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker)
+          :param max_bonds_per_atom_type: The nr of bonds each atom type may have at most (e.g., 2 for strand atoms, 4 for a tertiary crosslinker).
+              Must not be below the current nr of bonds, unless ``num_bonds_to_form`` is 0.
           :param bond_formation_dist: The maximum distance allowed to form bonds
           :param attempt_bond_formation_every: attempt to form bonds every this many steps during the simulation run
           :param atom_type_form_from: The atom type to start forming bonds from.
@@ -2283,7 +2513,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("start_measuring_msd_for_atoms",
          &dpd::DPDSimulator::startMeasuringMSDForAtoms,
          R"pbdoc(
-          Set a new origin for measuing the mean square displacement for a specified set of atoms
+          Set a new origin for measuring the mean square displacement for a specified set of atoms
+
+          :param atom_ids: The IDs of the atoms to average over (at least one)
          )pbdoc",
          py::arg("atom_ids"))
     .def("get_universe",
@@ -2297,8 +2529,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("refresh_current_state",
          &dpd::DPDSimulator::refreshCurrentState,
          R"pbdoc(
-          After re-configuring the force-field parameters,
-          this method should be called to update the current stress tensor etc.
+          Re-evaluate the forces and the stress tensor for the current coordinates.
+
+          :meth:`run_simulation` does this by itself if force-field parameters changed.
+          Call it to read the stress tensor with the new parameters before running.
      )pbdoc")
     .def("get_timestep",
          &dpd::DPDSimulator::getTimestep,
@@ -2396,9 +2630,13 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_stress_tensor",
          &dpd::DPDSimulator::getStressTensor,
          R"pbdoc(
-          Get the current stress tensor.
+          Get the current stress tensor, as pressure tensor
+          :math:`\mathbf{P} = -\boldsymbol{\sigma}`.
 
-          :return: 3x3 stress tensor matrix
+          It is positive in compression, i.e., has the opposite sign of the Cauchy stress
+          returned by :class:`MEHPSimulator`. The pressure is a third of its trace.
+
+          :return: 3x3 pressure tensor matrix
          )pbdoc")
     .def("get_nr_of_steps_dpd",
          &dpd::DPDSimulator::getNumStepsDPD,
@@ -2438,7 +2676,10 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_target_kbt",
          &dpd::DPDSimulator::getTargetKbT,
          R"pbdoc(
-          Get the target thermal energy :math:`k_B T = \sigma^2 / (2 \gamma)` configured on the DPD thermostat.
+          Get the target thermal energy :math:`k_B T = \sigma^2 / (2 \gamma)` configured on the DPD thermostat,
+          at which the slip-spring Monte Carlo moves are sampled in :meth:`run_simulation`.
+
+          Without thermostat (:math:`\sigma = \gamma = 0`), this is the current kinetic temperature.
 
           :return: Target thermal energy :math:`k_B T`
          )pbdoc")
@@ -2534,11 +2775,26 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           Configure the Verlet skin distance added to the pair cutoff.
 
           Set to ``0.0`` to disable Verlet pair caching and evaluate the
-          half-shell directly every step.
+          half-shell directly every step. Use :meth:`config_verlet_skin_mode`
+          to return to the automatic choice.
 
           :param skin: Non-negative finite skin distance (default: ``0.4``)
          )pbdoc",
          py::arg("skin") = 0.4)
+    .def("config_verlet_skin_mode",
+         &dpd::DPDSimulator::configVerletSkinMode,
+         R"pbdoc(
+          Configure whether the Verlet skin is chosen from the time step.
+
+          :param mode: :attr:`VerletSkinMode.AUTO` (the default of the simulator), or
+              :attr:`VerletSkinMode.FIXED` for the last skin passed to :meth:`config_verlet_skin`
+         )pbdoc",
+         py::arg("mode"))
+    .def("get_verlet_skin_mode",
+         &dpd::DPDSimulator::getVerletSkinMode,
+         R"pbdoc(
+          Get how the Verlet skin distance is chosen.
+         )pbdoc")
     .def("get_verlet_skin",
          &dpd::DPDSimulator::getVerletSkin,
          R"pbdoc(
@@ -2548,22 +2804,60 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::getVerletRebuildCount,
          R"pbdoc(
           Get the number of Verlet neighbour list rebuilds performed so far.
-         )pbdoc");
+         )pbdoc")
+#ifdef CEREALIZABLE
+    .def(py::pickle(
+      [](const dpd::DPDSimulator& sim) {
+        return py::make_tuple(
+          py::bytes(pylimer_tools::utils::serializeToString(sim)));
+      },
+      [](const py::tuple& state) {
+        if (state.size() != 1) {
+          throw std::invalid_argument("Invalid DPDSimulator pickle state.");
+        }
+        return dpd::DPDSimulator::readRestartString(
+          state[0].cast<std::string>());
+      }))
+#endif
+    ;
 
   py::native_enum<RouseSolverType>(
     m,
     "RouseSolverType",
     "enum.Enum",
     "Linear solver algorithm for implicit Rouse/Brownian time-stepping.")
-    .value("DIRECT_LDLT",
-           RouseSolverType::DIRECT_LDLT,
-           "Direct sparse SimplicialLDLT solver")
+    .value("AUTO",
+           RouseSolverType::AUTO,
+           "DIRECT_LDLT or CONJUGATE_GRADIENT, whichever is estimated to be "
+           "faster for the topology and the time step, and fits into memory")
+    .value(
+      "DIRECT_LDLT", RouseSolverType::DIRECT_LDLT, "Direct sparse LDLT solver")
     .value("DIRECT_LLT",
            RouseSolverType::DIRECT_LLT,
            "Direct sparse SimplicialLLT solver")
     .value("CONJUGATE_GRADIENT",
            RouseSolverType::CONJUGATE_GRADIENT,
            "Iterative Conjugate Gradient solver")
+    .finalize();
+
+  py::native_enum<RouseUnwrapMode>(
+    m,
+    "RouseUnwrapMode",
+    "enum.Enum",
+    "How to get free-space coordinates from the wrapped ones of a Universe.")
+    .value("AUTO",
+           RouseUnwrapMode::AUTO,
+           "IMAGE_FLAGS if any image flag of the universe is non-zero, else "
+           "BOND_CONTOUR")
+    .value(
+      "IMAGE_FLAGS",
+      RouseUnwrapMode::IMAGE_FLAGS,
+      "Use the image flags. Bonds can have any length, but every bond must "
+      "be described correctly by the flags of its atoms.")
+    .value("BOND_CONTOUR",
+           RouseUnwrapMode::BOND_CONTOUR,
+           "Ignore the image flags, and walk along the bonds of each molecule. "
+           "Bonds must be shorter than half the box.")
     .finalize();
 
   py::class_<RouseSimulationResult, py::smart_holder>(m,
@@ -2586,7 +2880,27 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_readonly(
       "trajectory",
       &RouseSimulationResult::trajectory,
-      "List of (N, 3) position matrices if save_trajectory was enabled.");
+      "List of (N, 3) position matrices if save_trajectory was enabled. These "
+      "are read-only views that keep the result alive, not copies.")
+    .def(py::pickle(
+      [](const RouseSimulationResult& result) {
+        return py::make_tuple(result.times,
+                              result.msd,
+                              result.msdCenterOfMass,
+                              result.endToEndCorrelation,
+                              result.trajectory);
+      },
+      [](const py::tuple& state) {
+        INVALIDARG_EXP_IFN(state.size() == 5,
+                           "Invalid state of a RouseSimulationResult");
+        return RouseSimulationResult{
+          state[0].cast<Eigen::VectorXd>(),
+          state[1].cast<Eigen::VectorXd>(),
+          state[2].cast<Eigen::VectorXd>(),
+          state[3].cast<Eigen::VectorXd>(),
+          state[4].cast<std::vector<Eigen::MatrixXd>>()
+        };
+      }));
 
   py::class_<RouseBrownianSimulator, py::smart_holder>(m,
                                                        "RouseBrownianSimulator",
@@ -2643,24 +2957,34 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("k") = 1.0,
          py::arg("T") = 1.0,
          py::arg("dt") = 0.01)
-    .def(py::init<const pe::Universe&, double, double, double, double>(),
-         R"pbdoc(
+    .def(
+      py::init<const pe::Universe&,
+               double,
+               double,
+               double,
+               double,
+               RouseUnwrapMode>(),
+      R"pbdoc(
            Construct from a Universe's atom-bond graph and initial coordinates.
-           Initializes unwrapped coordinates when image flags are present;
-           subsequent dynamics run in free space without periodic boundary
-           conditions.
+           The coordinates are unwrapped once, as the dynamics run in free space
+           without periodic boundary conditions. Structures that are connected
+           to their own periodic images (percolating networks, box-spanning
+           loops) have no equivalent in free space: some of their bonds start
+           out stretched by about the box length, and contract.
 
            :param universe: Universe instance
            :param gamma: Bead friction coefficient
            :param k: Hookean spring constant
            :param T: Temperature
            :param dt: Integration time step
+           :param unwrap_mode: How to unwrap the coordinates
          )pbdoc",
-         py::arg("universe"),
-         py::arg("gamma") = 1.0,
-         py::arg("k") = 1.0,
-         py::arg("T") = 1.0,
-         py::arg("dt") = 0.01)
+      py::arg("universe"),
+      py::arg("gamma") = 1.0,
+      py::arg("k") = 1.0,
+      py::arg("T") = 1.0,
+      py::arg("dt") = 0.01,
+      py::arg_v("unwrap_mode", RouseUnwrapMode::AUTO, "RouseUnwrapMode.AUTO"))
     .def_static("from_matrix",
                 &RouseBrownianSimulator::fromMatrix,
                 R"pbdoc(
@@ -2678,28 +3002,31 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("k") = 1.0,
                 py::arg("T") = 1.0,
                 py::arg("dt") = 0.01)
-    .def_static("from_universe",
-                &RouseBrownianSimulator::fromUniverse,
-                R"pbdoc(
+    .def_static(
+      "from_universe",
+      &RouseBrownianSimulator::fromUniverse,
+      R"pbdoc(
         Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph
         and coordinates.
 
-        Initializes unwrapped coordinates if image flags (``nx``, ``ny``, ``nz``)
-        are present; subsequent dynamics run in unbounded 3D free space without
-        periodic boundary conditions or minimum-image wrapping.
+        The coordinates are unwrapped once, see the constructor; the dynamics run
+        in unbounded 3D free space without periodic boundary conditions or
+        minimum-image wrapping.
 
         :param universe: Universe instance
         :param gamma: Bead friction coefficient
         :param k: Hookean spring constant
         :param T: Temperature
         :param dt: Integration time step
+        :param unwrap_mode: How to unwrap the coordinates
         :return: RouseBrownianSimulator instance
       )pbdoc",
-                py::arg("universe"),
-                py::arg("gamma") = 1.0,
-                py::arg("k") = 1.0,
-                py::arg("T") = 1.0,
-                py::arg("dt") = 0.01)
+      py::arg("universe"),
+      py::arg("gamma") = 1.0,
+      py::arg("k") = 1.0,
+      py::arg("T") = 1.0,
+      py::arg("dt") = 0.01,
+      py::arg_v("unwrap_mode", RouseUnwrapMode::AUTO, "RouseUnwrapMode.AUTO"))
     .def_static("create_linear_chain",
                 &RouseBrownianSimulator::createLinearChain,
                 R"pbdoc(
@@ -2771,7 +3098,11 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          "Get the bead diffusion coefficient D = kB * T / gamma.")
     .def("get_solver_type",
          &RouseBrownianSimulator::getSolverType,
-         "Get the active linear solver type.")
+         "Get the selected linear solver type (possibly AUTO).")
+    .def("get_effective_solver_type",
+         &RouseBrownianSimulator::getEffectiveSolverType,
+         "Get the linear solver type used with the current parameters, i.e., "
+         "with AUTO resolved.")
     .def("get_cg_tolerance",
          &RouseBrownianSimulator::getCGTolerance,
          "Get the relative residual tolerance for Conjugate Gradient solves.")
@@ -2858,26 +3189,23 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       &RouseBrownianSimulator::getShiftedMatrix,
       "Get the shifted implicit stepping matrix A = I + dt * (k / gamma) * L.")
     .def("step",
-         &RouseBrownianSimulator::step,
-         py::call_guard<py::gil_scoped_release>(),
+         interruptible(&RouseBrownianSimulator::step),
          "Advance the simulation by num_steps implicit Brownian steps.",
          py::arg("num_steps") = 1)
     .def("step_with_external_forces",
-         &RouseBrownianSimulator::stepWithExternalForces,
-         py::call_guard<py::gil_scoped_release>(),
+         interruptible(&RouseBrownianSimulator::stepWithExternalForces),
          "Advance the simulation by num_steps under external forces and "
          "thermal noise.",
          py::arg("forces"),
          py::arg("num_steps") = 1)
     .def("step_deterministic",
-         &RouseBrownianSimulator::stepDeterministic,
-         py::call_guard<py::gil_scoped_release>(),
+         interruptible(&RouseBrownianSimulator::stepDeterministic),
          "Advance the simulation by num_steps deterministic relaxation steps "
          "(without thermal noise).",
          py::arg("num_steps") = 1)
     .def("step_deterministic_with_external_forces",
-         &RouseBrownianSimulator::stepDeterministicWithExternalForces,
-         py::call_guard<py::gil_scoped_release>(),
+         interruptible(
+           &RouseBrownianSimulator::stepDeterministicWithExternalForces),
          "Advance the simulation by num_steps deterministic steps under "
          "external forces.",
          py::arg("forces"),
@@ -2906,8 +3234,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          "configuration.")
     .def(
       "run",
-      &RouseBrownianSimulator::run,
-      py::call_guard<py::gil_scoped_release>(),
+      interruptible(&RouseBrownianSimulator::run),
       "Run the simulation for total_steps and record dynamical observables "
       "every sample_interval steps (end_to_end_node_b=None defaults to N - 1).",
       py::arg("total_steps"),

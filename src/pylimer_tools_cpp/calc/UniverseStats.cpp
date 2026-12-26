@@ -42,6 +42,7 @@ namespace {
     return (it != massPerType.end()) ? it->second : 1.0;
   }
 
+  /** Atoms omitted from the decomposition do not count */
   std::vector<double> computeMassPerComponent(
     const entities::Universe& u,
     const topo::ComponentDecomposition& decomp)
@@ -50,6 +51,9 @@ namespace {
     const std::map<int, double>& massPerType = u.getMasses();
     std::vector<double> masses(decomp.nComponents, 0.0);
     for (size_t v = 0; v < types.size(); ++v) {
+      if (decomp.compOfVertex[v] == topo::kOmittedComp) {
+        continue;
+      }
       masses[decomp.compOfVertex[v]] +=
         entities::massOfType(massPerType, static_cast<int>(types[v]));
     }
@@ -95,6 +99,12 @@ namespace {
     for (size_t i = 0; i < n; ++i) {
       guard.run([&]() {
         const entities::Molecule& molecule = molecules[selected[i]];
+        if (!implyImageFlags &&
+            molecule.getType() == entities::MoleculeType::PRIMARY_LOOP) {
+          // Both ends are the same atom, i.e., have the same image flags
+          out[i].setZero();
+          return;
+        }
         out[i] = implyImageFlags
                    ? molecule.computeEndToEndVectorWithDerivedImageFlags(
                        crossLinkerType)
@@ -117,6 +127,98 @@ namespace {
       }
     }
     return selected;
+  }
+
+  /**
+   * @brief Whether the strand starts and ends at a crosslinker (the same one
+   * for primary loops), and is not a dangling chain.
+   */
+  bool isBetweenCrosslinkers(const entities::Molecule& strand,
+                             const std::vector<int32_t>& types,
+                             const int crossLinkerType)
+  {
+    const std::vector<entities::VertexIdx>& vertices = strand.globalVertices();
+    if (vertices.empty() ||
+        static_cast<int>(types[vertices.front()]) != crossLinkerType) {
+      return false;
+    }
+    switch (strand.getType()) {
+      case entities::MoleculeType::PRIMARY_LOOP:
+        return true;
+      case entities::MoleculeType::NETWORK_STRAND:
+      case entities::MoleculeType::FREE_CHAIN:
+        return vertices.size() >= 2 &&
+               static_cast<int>(types[vertices.back()]) == crossLinkerType;
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * @brief Connected components after omitting all atoms of a type, i.e., the
+   * molecules of Universe::getMolecules without materializing them.
+   */
+  topo::ComponentDecomposition computeComponentsWithoutType(
+    const entities::Universe& u,
+    const int typeToOmit)
+  {
+    const std::vector<int32_t>& types = u.atoms().types;
+    std::vector<uint8_t> isOmitted(types.size(), 0);
+    for (size_t v = 0; v < types.size(); ++v) {
+      isOmitted[v] = (static_cast<int>(types[v]) == typeToOmit) ? 1 : 0;
+    }
+    return topo::computeConnectedComponents(u.graph(), isOmitted);
+  }
+
+  /**
+   * @brief Mark the atoms (incl. the crosslinker) of primary dangling chains.
+   */
+  std::vector<uint8_t> markDanglingAtoms(const entities::Universe& u,
+                                         const int crossLinkerType)
+  {
+    std::vector<uint8_t> isDangling(u.getNrOfAtoms(), 0);
+    const topo::StrandDecomposition decomp =
+      topo::decomposeStrands(u, crossLinkerType);
+    for (size_t s = 0; s < decomp.nrOfStrands(); ++s) {
+      if (decomp.strandTypes[s] != entities::MoleculeType::DANGLING_CHAIN) {
+        continue;
+      }
+      for (const entities::VertexIdx v : decomp.verticesOf(s)) {
+        isDangling[v] = 1;
+      }
+    }
+    return isDangling;
+  }
+
+  struct MolecularWeights
+  {
+    double weightAverage = 0.0;
+    double numberAverage = 0.0;
+  };
+
+  MolecularWeights computeMolecularWeights(const entities::Universe& u,
+                                           const int crossLinkerType)
+  {
+    MolecularWeights result;
+    const topo::ComponentDecomposition decomp =
+      computeComponentsWithoutType(u, crossLinkerType);
+    if (decomp.nComponents == 0) {
+      return result;
+    }
+
+    const std::vector<double> strandMasses = computeMassPerComponent(u, decomp);
+    const double totalMass =
+      std::accumulate(strandMasses.begin(), strandMasses.end(), 0.0);
+    if (totalMass == 0.0) {
+      return result;
+    }
+
+    const double massDivisor = 1.0 / totalMass;
+    for (const double strandMass : strandMasses) {
+      result.weightAverage += strandMass * strandMass * massDivisor;
+    }
+    result.numberAverage = totalMass / static_cast<double>(decomp.nComponents);
+    return result;
   }
 
 } // namespace
@@ -228,29 +330,47 @@ computeEndToEndVectors(const entities::Universe& u,
 
 std::vector<std::pair<std::string, Eigen::Vector3d>>
 computeEndToEndVectorsByMoleculeKey(const entities::Universe& u,
-                                    const int crossLinkerType)
+                                    const int crossLinkerType,
+                                    const bool implyImageFlags)
 {
   const std::vector<entities::Molecule>& molecules =
     u.getChainsWithCrosslinker(crossLinkerType);
-  const entities::Box& box = u.getBox();
+  const entities::AtomTable& atoms = u.atoms();
+  std::vector<size_t> selected;
+  selected.reserve(molecules.size());
+  for (size_t i = 0; i < molecules.size(); ++i) {
+    if (isBetweenCrosslinkers(molecules[i], atoms.types, crossLinkerType)) {
+      selected.push_back(i);
+    }
+  }
+  const std::vector<Eigen::Vector3d> vectors = computeEndToEndVectorsOf(
+    molecules, selected, crossLinkerType, implyImageFlags);
+
   std::vector<std::pair<std::string, Eigen::Vector3d>> results;
-  results.reserve(molecules.size());
-  for (const entities::Molecule& molecule : molecules) {
-    const entities::MoleculeType type = molecule.getType();
-    if (type == entities::MoleculeType::PRIMARY_LOOP ||
-        type == entities::MoleculeType::DANGLING_CHAIN) {
-      continue;
+  results.reserve(selected.size());
+  std::unordered_map<std::string, size_t> nrOfBondsPerKey;
+  for (size_t i = 0; i < selected.size(); ++i) {
+    const entities::Molecule& molecule = molecules[selected[i]];
+    const std::vector<entities::VertexIdx>& vertices =
+      molecule.globalVertices();
+    Eigen::Vector3d vector = vectors[i];
+    // The decomposition orders strands by the ID of their ends already, but
+    // walks loops in a direction that depends on the order of the bonds.
+    if (molecule.getType() == entities::MoleculeType::PRIMARY_LOOP &&
+        vertices.size() > 2 &&
+        atoms.ids[vertices.back()] < atoms.ids[vertices[1]]) {
+      vector = -vector;
     }
-    std::vector<entities::Atom> crosslinkers =
-      molecule.getAtomsOfType(crossLinkerType);
-    if (crosslinkers.size() != 2) {
-      continue;
+
+    std::string key = molecule.getKey();
+    if (molecule.getNrOfBonds() == 1) {
+      // Only strands without beads can share all their atoms
+      const size_t occurrence = ++nrOfBondsPerKey[key];
+      if (occurrence > 1) {
+        key += "#" + std::to_string(occurrence);
+      }
     }
-    if (crosslinkers[0].getId() > crosslinkers[1].getId()) {
-      std::swap(crosslinkers[0], crosslinkers[1]);
-    }
-    results.emplace_back(molecule.getKey(),
-                         crosslinkers[0].vectorTo(crosslinkers[1], box));
+    results.emplace_back(std::move(key), vector);
   }
   return results;
 }
@@ -326,69 +446,40 @@ computeMeanSquareEndToEndDistance(const entities::Universe& u,
 double
 getMeanStrandLength(const entities::Universe& u, const int crossLinkerType)
 {
-  const std::vector<entities::Molecule>& molecules =
-    u.getMolecules(crossLinkerType);
-  if (molecules.empty()) {
+  const std::vector<size_t> strandLengths =
+    computeComponentsWithoutType(u, crossLinkerType).compSizes;
+  if (strandLengths.empty()) {
     return 0.0;
   }
-
-  double sumStrandLength = 0.0;
-  for (const entities::Molecule& molecule : molecules) {
-    sumStrandLength += static_cast<double>(molecule.getLength());
-  }
-
-  return sumStrandLength / static_cast<double>(molecules.size());
+  const size_t totalLength =
+    std::accumulate(strandLengths.begin(), strandLengths.end(), size_t{ 0 });
+  return static_cast<double>(totalLength) /
+         static_cast<double>(strandLengths.size());
 }
 
 double
 computeWeightAverageMolecularWeight(const entities::Universe& u,
                                     const int crossLinkerType)
 {
-  const std::vector<entities::Molecule>& molecules =
-    u.getMolecules(crossLinkerType);
-  std::map<int, double> massPerTypeToUse(u.getMasses());
-  massPerTypeToUse[crossLinkerType] = 0.0;
-  const double totalMass = computeTotalMassWithMasses(u, massPerTypeToUse);
-  if (totalMass == 0.0) {
-    return 0.0;
-  }
-
-  const double massDivisor = 1.0 / totalMass;
-  double weightAverage = 0.0;
-  for (const entities::Molecule& molecule : molecules) {
-    const double moleculeMass = molecule.computeTotalMass();
-    weightAverage += moleculeMass * moleculeMass * massDivisor;
-  }
-
-  return weightAverage;
+  return computeMolecularWeights(u, crossLinkerType).weightAverage;
 }
 
 double
 computeNumberAverageMolecularWeight(const entities::Universe& u,
                                     const int crossLinkerType)
 {
-  const std::vector<entities::Molecule>& molecules =
-    u.getMolecules(crossLinkerType);
-  if (molecules.empty()) {
-    return 0.0;
-  }
-  std::map<int, double> massPerTypeToUse(u.getMasses());
-  massPerTypeToUse[crossLinkerType] = 0.0;
-  const double totalMass = computeTotalMassWithMasses(u, massPerTypeToUse);
-
-  return totalMass / static_cast<double>(molecules.size());
+  return computeMolecularWeights(u, crossLinkerType).numberAverage;
 }
 
 double
 computePolydispersityIndex(const entities::Universe& u,
                            const int crossLinkerType)
 {
-  const double mw = computeWeightAverageMolecularWeight(u, crossLinkerType);
-  const double mn = computeNumberAverageMolecularWeight(u, crossLinkerType);
-  if (mn == 0.0 && mw == 0.0) {
+  const MolecularWeights weights = computeMolecularWeights(u, crossLinkerType);
+  if (weights.numberAverage == 0.0 && weights.weightAverage == 0.0) {
     return 0.0;
   }
-  return mw / mn;
+  return weights.weightAverage / weights.numberAverage;
 }
 
 std::map<int, double>
@@ -448,27 +539,18 @@ computeDanglingChainWeightFraction(const entities::Universe& u,
 
   const std::vector<int32_t>& types = u.atoms().types;
   const std::map<int, double>& massPerType = u.getMasses();
+  const std::vector<uint8_t> isDangling = markDanglingAtoms(u, crossLinkerType);
 
   double weightTotal = 0.0;
-  for (size_t v = 0; v < nAtoms; ++v) {
-    weightTotal += massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
-  }
-
-  const topo::StrandDecomposition decomp =
-    topo::decomposeStrands(u, crossLinkerType);
-  const size_t nStrands = decomp.nrOfStrands();
-  size_t numDangling = 0;
   double weightDangling = 0.0;
-
-  for (size_t s = 0; s < nStrands; ++s) {
-    if (decomp.strandTypes[s] != entities::MoleculeType::DANGLING_CHAIN) {
-      continue;
-    }
-    const std::span<const entities::VertexIdx> verts = decomp.verticesOf(s);
-    numDangling += verts.size();
-    for (const entities::VertexIdx v : verts) {
-      weightDangling +=
-        massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
+  size_t numDangling = 0;
+  for (size_t v = 0; v < nAtoms; ++v) {
+    const double mass =
+      massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
+    weightTotal += mass;
+    if (isDangling[v] != 0) {
+      weightDangling += mass;
+      ++numDangling;
     }
   }
 
@@ -477,6 +559,41 @@ computeDanglingChainWeightFraction(const entities::Universe& u,
   const double weightFraction =
     (weightTotal == 0.0) ? 0.0 : (weightDangling / weightTotal);
   return { weightFraction, numFraction };
+}
+
+double
+computeBackboneWeightFraction(const entities::Universe& u,
+                              const int crossLinkerType,
+                              const double solubleRelTol,
+                              const std::optional<double> solubleAbsTol)
+{
+  if (u.getNrOfAtoms() == 0) {
+    return 0.0;
+  }
+
+  const topo::ComponentDecomposition clusters =
+    topo::computeConnectedComponents(u.graph());
+  const std::vector<double> clusterMass = computeMassPerComponent(u, clusters);
+  const double totalMass =
+    std::accumulate(clusterMass.begin(), clusterMass.end(), 0.0);
+  if (totalMass == 0.0) {
+    return 1.0;
+  }
+  const double threshold = solubleAbsTol.value_or(
+    solubleRelTol * *std::ranges::max_element(clusterMass));
+
+  const std::vector<int32_t>& types = u.atoms().types;
+  const std::map<int, double>& massPerType = u.getMasses();
+  const std::vector<uint8_t> isDangling = markDanglingAtoms(u, crossLinkerType);
+  double inactiveMass = 0.0;
+  for (size_t v = 0; v < types.size(); ++v) {
+    if (isDangling[v] != 0 ||
+        clusterMass[clusters.compOfVertex[v]] < threshold) {
+      inactiveMass +=
+        entities::massOfType(massPerType, static_cast<int>(types[v]));
+    }
+  }
+  return 1.0 - inactiveMass / totalMass;
 }
 
 double
@@ -606,6 +723,146 @@ determineEffectiveFunctionalityPerType(const entities::Universe& u)
   }
 
   return result;
+}
+
+std::vector<int>
+getFunctionalitiesOfAtomsOfType(const entities::Universe& u, const int atomType)
+{
+  std::vector<int> functionalities;
+  const entities::BondGraph& g = u.graph();
+  const std::vector<int32_t>& types = u.atoms().types;
+  for (size_t v = 0; v < types.size(); ++v) {
+    if (static_cast<int>(types[v]) == atomType) {
+      functionalities.push_back(
+        static_cast<int>(g.degreeNoLoops(static_cast<entities::VertexIdx>(v))));
+    }
+  }
+  return functionalities;
+}
+
+std::map<int, int>
+determineChainFunctionalityPerType(const entities::Universe& u,
+                                   const int crossLinkerType)
+{
+  std::map<int, int> result = determineFunctionalityPerType(u);
+  if (u.getNrOfAtoms() == 0) {
+    return result;
+  }
+  const entities::BondGraph& g = u.graph();
+  const std::vector<int32_t>& types = u.atoms().types;
+  const topo::StrandDecomposition decomp =
+    topo::decomposeStrands(u, crossLinkerType);
+
+  std::map<int, int> maxBondsPerType;
+  bool anyBondToCrosslinker = false;
+  for (size_t s = 0; s < decomp.nrOfStrands(); ++s) {
+    int nrOfCrosslinkerBonds = 0;
+    for (const entities::EdgeIdx e : decomp.edgesOf(s)) {
+      const bool fromCrosslinker =
+        static_cast<int>(types[g.edgeFrom[e]]) == crossLinkerType;
+      const bool toCrosslinker =
+        static_cast<int>(types[g.edgeTo[e]]) == crossLinkerType;
+      nrOfCrosslinkerBonds += (fromCrosslinker != toCrosslinker) ? 1 : 0;
+    }
+    anyBondToCrosslinker = anyBondToCrosslinker || nrOfCrosslinkerBonds > 0;
+
+    // Most beads have the type of their predecessor, no need to look it up
+    int previousType = crossLinkerType;
+    for (const entities::VertexIdx v : decomp.verticesOf(s)) {
+      const int type = static_cast<int>(types[v]);
+      if (type != previousType && type != crossLinkerType) {
+        int& maxBonds = maxBondsPerType[type];
+        maxBonds = std::max(maxBonds, nrOfCrosslinkerBonds);
+      }
+      previousType = type;
+    }
+  }
+
+  for (std::pair<const int, int>& entry : result) {
+    if (entry.first == crossLinkerType) {
+      continue;
+    }
+    const std::map<int, int>::const_iterator it =
+      maxBondsPerType.find(entry.first);
+    if (!anyBondToCrosslinker) {
+      entry.second = 2;
+    } else {
+      entry.second = (it != maxBondsPerType.end()) ? it->second : 0;
+    }
+  }
+  return result;
+}
+
+std::map<int, size_t>
+countStrandsByFunctionality(const entities::Universe& u,
+                            const int crossLinkerType,
+                            const std::map<int, int>& functionalityPerType,
+                            const std::vector<int>& ignoreTypes)
+{
+  constexpr int kUnknown = std::numeric_limits<int>::max();
+  const std::vector<int32_t>& types = u.atoms().types;
+  const topo::ComponentDecomposition decomp =
+    computeComponentsWithoutType(u, crossLinkerType);
+  std::vector<int> functionalityOfStrand(decomp.nComponents, kUnknown);
+  std::vector<uint8_t> hasReactiveType(decomp.nComponents, 0);
+
+  int previousType = crossLinkerType;
+  bool isIgnored = false;
+  int functionality = kUnknown;
+  for (size_t v = 0; v < types.size(); ++v) {
+    const size_t strand = decomp.compOfVertex[v];
+    if (strand == topo::kOmittedComp) {
+      continue;
+    }
+    const int type = static_cast<int>(types[v]);
+    if (type != previousType) {
+      previousType = type;
+      isIgnored = std::ranges::find(ignoreTypes, type) != ignoreTypes.end();
+      const std::map<int, int>::const_iterator it =
+        functionalityPerType.find(type);
+      functionality =
+        (it != functionalityPerType.end()) ? it->second : kUnknown;
+    }
+    if (!isIgnored) {
+      hasReactiveType[strand] = 1;
+      functionalityOfStrand[strand] =
+        std::min(functionalityOfStrand[strand], functionality);
+    }
+  }
+
+  std::map<int, size_t> result;
+  for (size_t strand = 0; strand < decomp.nComponents; ++strand) {
+    if (hasReactiveType[strand] == 0) {
+      result[0] += 1;
+    } else if (functionalityOfStrand[strand] == kUnknown) {
+      result[2] += 1;
+    } else {
+      result[functionalityOfStrand[strand]] += 1;
+    }
+  }
+  return result;
+}
+
+size_t
+countBondsBetweenCrosslinkersAndStrands(const entities::Universe& u,
+                                        const int crossLinkerType,
+                                        const std::vector<int>& ignoreTypes)
+{
+  const entities::BondGraph& g = u.graph();
+  const std::vector<int32_t>& types = u.atoms().types;
+  size_t nrOfBonds = 0;
+  for (size_t e = 0; e < g.nrOfEdges(); ++e) {
+    const int typeFrom = static_cast<int>(types[g.edgeFrom[e]]);
+    const int typeTo = static_cast<int>(types[g.edgeTo[e]]);
+    if ((typeFrom == crossLinkerType) == (typeTo == crossLinkerType)) {
+      continue;
+    }
+    const int strandType = (typeFrom == crossLinkerType) ? typeTo : typeFrom;
+    if (std::ranges::find(ignoreTypes, strandType) == ignoreTypes.end()) {
+      ++nrOfBonds;
+    }
+  }
+  return nrOfBonds;
 }
 
 double

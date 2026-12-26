@@ -2,6 +2,7 @@
 
 #include "../entities/Box.h"
 #include <Eigen/Dense>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -10,6 +11,16 @@ namespace pylimer_tools::sim::dpd {
 
 bool
 isMetalDPDAvailable();
+
+/**
+ * @brief Maximum number of cells of the GPU cell grid for a system size.
+ *
+ * Scales with the number of atoms, so that the cells do not become coarser
+ * than the cut-off in large systems, up to the 2^27 - 1 cells supported by the
+ * three-level prefix sum.
+ */
+[[nodiscard]] size_t
+metalGridCellCap(size_t numAtoms) noexcept;
 
 struct MetalDPDForceParams
 {
@@ -63,7 +74,8 @@ public:
                               int numCovalentBonds,
                               const Eigen::ArrayXi& bondPartnersA,
                               const Eigen::ArrayXi& bondPartnersB,
-                              const Eigen::VectorXd& bondBoxOffsets);
+                              const Eigen::VectorXd& bondBoxOffsets,
+                              const pylimer_tools::entities::Box& box);
 
   void uploadSlipSprings(int numAtoms,
                          int numCovalentBonds,
@@ -71,7 +83,8 @@ public:
                          const Eigen::ArrayXi& bondPartnersA,
                          const Eigen::ArrayXi& bondPartnersB,
                          const Eigen::VectorXd& bondBoxOffsets,
-                         const Eigen::ArrayXd& bondDuplicationPenalty);
+                         const std::vector<uint8_t>& slipSpringActive,
+                         const pylimer_tools::entities::Box& box);
 
   /**
    * @brief Upload per-type pair repulsions a_ij.
@@ -102,6 +115,9 @@ public:
   void downloadVelocitiesAndForces(Eigen::VectorXd& velocities,
                                    Eigen::VectorXd& velocitiesPlus,
                                    Eigen::VectorXd& forces) const;
+
+  /** Add to the forces on the GPU, e.g. after a change of the slip-springs. */
+  void addToForces(const Eigen::VectorXd& forceDelta);
 
   void downloadForcesOnly(Eigen::VectorXd& forces) const;
 

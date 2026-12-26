@@ -9,177 +9,152 @@ Heavily inspired by the following sources:
 
 from __future__ import annotations
 
-import gc
 from typing import Any, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
-_INT_DOWNCAST_DTYPES: tuple[type[np.integer[Any]], ...] = (
+_SIGNED_DTYPES: tuple[type[np.integer[Any]], ...] = (
     np.int8,
-    np.uint8,
     np.int16,
-    np.uint16,
     np.int32,
-    np.uint32,
     np.int64,
+)
+_UNSIGNED_DTYPES: tuple[type[np.integer[Any]], ...] = (
+    np.uint8,
+    np.uint16,
+    np.uint32,
     np.uint64,
 )
 
 
+def _downcast_integers(series: pd.Series, allow_unsigned: bool) -> pd.Series:
+    """
+    Convert to the smallest integer type that holds all values.
+    """
+    c_min, c_max = int(series.min()), int(series.max())
+    candidates = _SIGNED_DTYPES
+    if series.dtype.kind == "u" or (allow_unsigned and c_min >= 0):
+        candidates = _UNSIGNED_DTYPES
+    for dtype in candidates:
+        info = np.iinfo(dtype)
+        if info.min <= c_min and c_max <= info.max:
+            return series.astype(dtype)
+    return series
+
+
+def _downcast_floats(series: pd.Series) -> pd.Series:
+    """
+    Convert to float32, unless this loses more than the digits beyond its precision.
+    """
+    values = series.to_numpy()
+    finite = values[np.isfinite(values)]
+    magnitudes = np.abs(finite[finite != 0])
+    if magnitudes.size > 0:
+        info = np.finfo(np.float32)
+        if magnitudes.max() > info.max or magnitudes.min() < info.tiny:
+            return series
+        # distinct whole numbers, e.g. time steps, would coincide after rounding
+        if np.all(finite == np.trunc(finite)) and np.any(
+            finite.astype(np.float32).astype(np.float64) != finite
+        ):
+            return series
+    return series.astype(np.float32)
+
+
+def _convert_to_category(series: pd.Series) -> pd.Series:
+    """
+    Convert to a category, if this saves memory and keeps all values.
+    """
+    try:
+        nr_of_unique_values = series.nunique(dropna=False)
+    except TypeError:  # not hashable
+        return series
+    if nr_of_unique_values >= 0.5 * len(series):
+        return series
+    # Values of different types can be equal (1 == 1.0 == True), and would be merged
+    if len({type(value) for value in series.dropna()}) > 1:
+        return series
+    return series.astype("category")
+
+
 def reduce_mem_usage(
     df: pd.DataFrame,
-    obj_to_category: bool = False,
+    *,
     subset: Optional[Sequence[str]] = None,
-    inplace: bool = True,
+    inplace: bool = False,
+    allow_float32: bool = False,
+    allow_unsigned: bool = False,
+    obj_to_category: bool = False,
+    datetime_features: Optional[Sequence[str]] = None,
     print_stats: bool = False,
 ) -> pd.DataFrame:
     """
-    Iterate through all the columns of a dataframe and modify the data type to reduce memory usage.
+    Convert the columns of a dataframe to data types which need less memory.
+
+    By default, all values are preserved exactly: only integers are converted, to the
+    smallest type of the same signedness that can hold them.
+    Pandas' nullable extension types are not changed.
 
     :param df: dataframe to reduce
     :type df: pd.DataFrame
-    :param obj_to_category: convert non-datetime related objects to category dtype
-    :type obj_to_category: bool
-    :param subset: subset of columns to analyse
+    :param subset: subset of columns to convert; all columns if None
     :type subset: Optional[Sequence[str]]
-    :param inplace: whether to modify the dataframe in place
+    :param inplace: whether to modify the dataframe in place, instead of a copy
     :type inplace: bool
+    :param allow_float32: whether to convert float64 to float32, i.e., to round to about 7 digits.
+        Columns that would overflow or underflow, and whole numbers that would
+        be changed (such as large time steps), are kept as float64.
+    :type allow_float32: bool
+    :param allow_unsigned: whether to convert signed integers to unsigned ones if none is negative.
+        Beware: differences of unsigned integers wrap around instead of getting negative.
+    :type allow_unsigned: bool
+    :param obj_to_category: whether to convert object and string columns to the category dtype,
+        if fewer than half of their values are distinct and all have the same type.
+        Missing values are unified to NaN.
+    :type obj_to_category: bool
+    :param datetime_features: names of columns to parse as datetime
+    :type datetime_features: Optional[Sequence[str]]
     :param print_stats: whether to print memory usage statistics
     :type print_stats: bool
 
-    :return: dataset with the column dtypes adjusted
+    :return: dataset with the column dtypes adjusted; ``df`` itself if ``inplace``
     :rtype: pd.DataFrame
+    :raises ValueError: If the column names are not unique
     """
+    if not df.columns.is_unique:
+        raise ValueError("The column names of the dataframe must be unique.")
+
     start_mem = df.memory_usage().sum() / 1024**2
-    gc.collect()
     if print_stats:
         print("Memory usage of dataframe is {:.2f} MB".format(start_mem))
 
     if not inplace:
         df = df.copy()
 
-    cols: List[str] = list(subset) if subset is not None else df.columns.tolist()
+    cols: List[Any] = list(subset) if subset is not None else df.columns.tolist()
+    datetime_cols = set(datetime_features) if datetime_features is not None else set()
 
     for col in cols:
-        col_type = df[col].dtype
-
-        if (
-            pd.api.types.is_bool_dtype(col_type)
-            or isinstance(col_type, pd.CategoricalDtype)
-            or pd.api.types.is_datetime64_any_dtype(col_type)
-            or pd.api.types.is_timedelta64_dtype(col_type)
-            or pd.api.types.is_complex_dtype(col_type)
+        series = df[col]
+        dtype = series.dtype
+        if col in datetime_cols:
+            df[col] = pd.to_datetime(series)
+        elif isinstance(dtype, np.dtype) and dtype.kind in "iu":
+            if len(series) > 0:
+                df[col] = _downcast_integers(series, allow_unsigned)
+        elif dtype == np.float64 and isinstance(dtype, np.dtype):
+            if allow_float32:
+                df[col] = _downcast_floats(series)
+        elif obj_to_category and (
+            pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
         ):
-            continue
+            df[col] = _convert_to_category(series)
 
-        if pd.api.types.is_numeric_dtype(col_type) and col_type != object:
-            if df[col].empty:
-                continue
-
-            if pd.api.types.is_integer_dtype(col_type):
-                if df[col].isna().any():
-                    continue
-                c_min = df[col].min()
-                c_max = df[col].max()
-                for dtype in _INT_DOWNCAST_DTYPES:
-                    info = np.iinfo(dtype)
-                    if c_min >= info.min and c_max <= info.max:
-                        df[col] = df[col].astype(dtype)
-                        break
-            elif col_type != np.float16:
-                c_min = df[col].min()
-                c_max = df[col].max()
-                if (
-                    c_min >= np.finfo(np.float32).min
-                    and c_max <= np.finfo(np.float32).max
-                ):
-                    df[col] = df[col].astype(np.float32)
-                else:
-                    df[col] = df[col].astype(np.float64)
-        elif obj_to_category:
-            df[col] = df[col].astype("category")
-    gc.collect()
-    end_mem = df.memory_usage().sum() / 1024**2
     if print_stats:
+        end_mem = df.memory_usage().sum() / 1024**2
         print("Memory usage after optimization is: {:.3f} MB".format(end_mem))
         pct_decrease = 100 * (start_mem - end_mem) / start_mem if start_mem > 0 else 0.0
         print("Decreased by {:.1f}%".format(pct_decrease))
 
     return df
-
-
-def optimize_floats(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Optimize the floating point type entries.
-
-    :param df: dataframe to reduce
-    :type df: pd.DataFrame
-
-    :return: dataset with the column dtypes adjusted
-    :rtype: pd.DataFrame
-    """
-    floats = df.select_dtypes(include=["float64"]).columns.tolist()
-    df[floats] = df[floats].apply(pd.to_numeric, downcast="float")
-    return df
-
-
-def optimize_ints(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Optimize the integer point type entries.
-
-    :param df: dataframe to reduce
-    :type df: pd.DataFrame
-
-    :return: dataset with the column dtypes adjusted
-    :rtype: pd.DataFrame
-    """
-    ints = df.select_dtypes(include=["int64"]).columns.tolist()
-    df[ints] = df[ints].apply(pd.to_numeric, downcast="integer")
-    return df
-
-
-def optimize_objects(
-    df: pd.DataFrame, datetime_features: Optional[Sequence[str]] = None
-) -> pd.DataFrame:
-    """
-    Optimize object and string type entries.
-
-    :param df: dataframe to reduce
-    :type df: pd.DataFrame
-    :param datetime_features: list of column names that contain datetime data
-    :type datetime_features: Optional[Sequence[str]]
-
-    :return: dataset with the column dtypes adjusted
-    :rtype: pd.DataFrame
-    """
-    dt_features = set(datetime_features) if datetime_features is not None else set()
-    for col in df.select_dtypes(include=["object", "string"]):
-        if col not in dt_features:
-            num_unique_values = len(df[col].unique())
-            num_total_values = len(df[col])
-            if (
-                num_total_values > 0
-                and float(num_unique_values) / num_total_values < 0.5
-            ):
-                df[col] = df[col].astype("category")
-        else:
-            df[col] = pd.to_datetime(df[col])
-    return df
-
-
-def optimize(
-    df: pd.DataFrame, datetime_features: Optional[Sequence[str]] = None
-) -> pd.DataFrame:
-    """
-    Optimize all types of all columns in a dataframe.
-
-    :param df: dataframe to reduce
-    :type df: pd.DataFrame
-    :param datetime_features: list of column names that contain datetime data
-    :type datetime_features: Optional[Sequence[str]]
-
-    :return: dataset with the column dtypes adjusted
-    :rtype: pd.DataFrame
-    """
-    return optimize_floats(optimize_ints(optimize_objects(df, datetime_features)))

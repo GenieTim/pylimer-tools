@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -21,6 +23,10 @@ namespace utils {
 
     void increment(const int index)
     {
+      if (index < 0) {
+        throw std::out_of_range("Cannot count the negative index " +
+                                std::to_string(index) + ".");
+      }
       const size_t idx = static_cast<size_t>(index);
       if (idx >= this->counts.size()) {
         this->counts.resize(idx + 1, 0);

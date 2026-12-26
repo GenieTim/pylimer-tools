@@ -11,7 +11,6 @@
 #include <fast_float/fast_float.h>
 #include <iomanip>
 #include <limits>
-#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -79,36 +78,10 @@ duration_to_string(const Duration duration)
 inline static bool
 isUpper(const std::string& str)
 {
-  for (size_t i = 0; i < str.length(); ++i) {
-    if (!std::isupper(static_cast<unsigned char>(str[i]))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-static inline std::string
-removeAll(std::string& haystack, std::string needle)
-{
-  std::string::size_type i = haystack.find(needle);
-  while (i != std::string::npos) {
-    haystack.erase(i, needle.length());
-    i = haystack.find(needle, i);
-  }
-
-  return haystack;
-}
-
-static inline std::string
-removeAllRegex(const std::string& haystack,
-               std::string pattern,
-               const bool caseInsensitive = false)
-{
-  const std::regex reg(pattern,
-                       caseInsensitive ? std::regex_constants::icase |
-                                           std::regex_constants::ECMAScript
-                                       : std::regex_constants::ECMAScript);
-  return std::regex_replace(haystack, reg, "");
+  return !str.empty() &&
+         std::ranges::all_of(str, [](const unsigned char c) -> bool {
+           return std::isupper(c) != 0;
+         });
 }
 
 static inline bool
@@ -156,8 +129,11 @@ trim(const std::string& s)
   return rtrim(ltrim(s));
 }
 
+/**
+ * @brief Drop the first occurrence of `needle` and everything after it.
+ */
 static inline std::string
-rstrip(std::string haystack, const std::string& needle)
+truncateAtFirst(std::string haystack, const std::string& needle)
 {
   const size_t pos = haystack.find(needle);
   if (pos != std::string::npos) {
@@ -326,11 +302,21 @@ split(const std::string& s, const char delim)
   return result;
 }
 
+/**
+ * @brief Split `s` at each `delimiter`, dropping empty tokens except for the
+ * last one.
+ *
+ * @param res overwritten with the tokens
+ * @return the number of tokens
+ */
 static inline int
 split(std::vector<std::string>& res,
-      std::string s,
+      const std::string& s,
       const std::string& delimiter)
 {
+  if (delimiter.empty()) {
+    throw std::invalid_argument("Cannot split at an empty delimiter.");
+  }
   size_t pos_start = 0, pos_end, delim_len = delimiter.length();
   std::string token;
 
@@ -353,6 +339,7 @@ split(std::vector<std::string>& res,
     res[res_idx] = s.substr(pos_start);
   }
   res_idx += 1;
+  res.resize(res_idx);
   return static_cast<int>(res_idx);
 }
 

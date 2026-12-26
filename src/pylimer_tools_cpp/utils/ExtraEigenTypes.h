@@ -2,6 +2,10 @@
 
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <vector>
 
 #ifdef OPENMP_FOUND
 #include <omp.h>

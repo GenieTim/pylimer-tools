@@ -27,8 +27,12 @@ from pylimer_tools.utils.cache_utility import get_cache_file_name
 from pylimer_tools.utils.optimize_dataframe import reduce_mem_usage
 from pylimer_tools_cpp import (
     AtomStyle,
+    AveFileReader,
+    ComputedDoubleValues,
     DataFileReader,
+    DPDSimulator,
     DumpFileReader,
+    OutputConfiguration,
     Universe,
     UniverseSequence,
 )
@@ -94,6 +98,17 @@ class TestFileReader(PandasComparingTestCase):
         self.assertDataframeEqual(
             read_data, reduce_mem_usage(read_data4), check_dtype=False
         )
+
+    def test_thermo_cache_suffix_distinguishes_parameters(self) -> None:
+        suffixes = {
+            get_thermo_cache_name_suffix(["Step Temp", "Press"], 50, 5),
+            get_thermo_cache_name_suffix(["Step", "Temp Press"], 50, 5),
+            get_thermo_cache_name_suffix(["Step Temp", "Press"], 5, 5),
+            get_thermo_cache_name_suffix(["Step Temp", "Press"], 5, 55),
+            get_thermo_cache_name_suffix(["Step Temp", "Press"], 55, 5),
+            get_thermo_cache_name_suffix(None, 55, 5),
+        }
+        self.assertEqual(len(suffixes), 6)
 
     @mock.patch("pylimer_tools.io.extract_thermo_data.pd.read_csv")
     def test_pd_csv_read_fail(self, mock_csv_reader):
@@ -424,6 +439,41 @@ class TestFileReader(PandasComparingTestCase):
             # second call from cache
             df_cached = read_avg_file(avg_path)
             self.assertDataframeEqual(df, df_cached)
+
+    def test_read_avg_file_of_simulator(self):
+        """The averages written by the simulators can be read by us and by pandas."""
+        universe = Universe(5.0, 5.0, 5.0)
+        universe.add_atoms(
+            [1, 2], [1, 1], [1.0, 1.8], [1.0, 1.0], [1.0, 1.0], [0, 0], [0, 0], [0, 0]
+        )
+        universe.add_bonds([1], [2])
+        value_sets = [
+            [ComputedDoubleValues.TEMPERATURE],
+            [ComputedDoubleValues.TEMPERATURE, ComputedDoubleValues.PRESSURE],
+        ]
+        for double_values in value_sets:
+            with self.subTest(nr_of_values=len(double_values)):
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    avg_path = pl.Path(tmp_dir) / "avg.txt"
+                    config = OutputConfiguration()
+                    config.double_values = double_values
+                    config.output_every = 2
+                    config.filename = str(avg_path)
+                    simulator = DPDSimulator(universe, seed="avg_output")
+                    simulator.config_average_output([config])
+                    simulator.run_simulation(6)
+
+                    df = read_avg_file(avg_path)
+                    self.assertListEqual(df["OutputStep"].tolist(), [2, 4, 6])
+                    pandas_df = pd.read_csv(avg_path, sep="\t", comment="#")
+                    self.assertDataframeEqual(df, pandas_df)
+                    # the readers for LAMMPS files support this header, too
+                    self.assertDataframeEqual(
+                        df, read_averages_file(avg_path, use_cache=False, sep="\t")
+                    )
+                    reader = AveFileReader(str(avg_path))
+                    self.assertListEqual(reader.get_column_names(), list(df.columns))
+                    self.assertEqual(reader.get_nr_of_rows(), len(df))
 
     def test_pathlib_support_and_numeric_check(self):
         fixtures_dir = pl.Path(__file__).parent / "../fixtures"

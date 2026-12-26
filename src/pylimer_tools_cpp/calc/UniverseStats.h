@@ -51,8 +51,8 @@ computeMeanBondLength(const entities::Universe& u);
 [[nodiscard]] double
 computeMeanSquaredBondLength(const entities::Universe& u);
 
-// The end-to-end functions below (except the one by molecule key) share these
-// rules: every strand of the selected category contributes, including those of
+// The end-to-end functions below share these rules: every strand of the
+// selected category contributes, including those of
 // zero length (e.g. primary loops that do not wind around the periodic box,
 // or single-bead chains). With implyImageFlags, the image flags of the atoms
 // are ignored and derived along each strand contour, which requires all bonds
@@ -75,20 +75,31 @@ computeEndToEndVectors(
   bool implyImageFlags = true);
 
 /**
- * @brief Compute the minimum-image vector between the two crosslinkers of
- *        every network strand or free chain with exactly two crosslinkers.
- *        Primary loops and dangling chains are skipped.
- *        The vectors point from the crosslinker with the lower atom ID to the
- *        one with the higher atom ID.
+ * @brief Compute the end-to-end vector of every strand between two
+ *        crosslinkers, incl. primary loops, by a key which is unique for each
+ *        strand and the same in all frames of a sequence.
+ *
+ * Dangling chains, and strands which end at an atom that is not of type
+ * @p crossLinkerType, are skipped.
+ *
+ * Orientation: from the crosslinker with the lower atom ID to the one with the
+ * higher atom ID. Primary loops are walked starting with the neighbour of the
+ * crosslinker that has the lower atom ID. Thus, the vectors can be averaged
+ * over frames.
  *
  * @param u The Universe to inspect
  * @param crossLinkerType Atom type treated as crosslinker
+ * @param implyImageFlags Whether to derive image flags along strand contours.
+ *        If false, primary loops have a zero vector.
  * @return std::vector<std::pair<std::string, Eigen::Vector3d>> Pairs of the
- *         molecule key (see Molecule::getKey) and its vector
+ *         molecule key (see Molecule::getKey) and its vector. Further parallel
+ *         strands without beads, i.e., with the same atoms, are distinguished
+ *         by the suffixes "#2", "#3", ...
  */
 [[nodiscard]] std::vector<std::pair<std::string, Eigen::Vector3d>>
 computeEndToEndVectorsByMoleculeKey(const entities::Universe& u,
-                                    int crossLinkerType = 2);
+                                    int crossLinkerType = 2,
+                                    bool implyImageFlags = true);
 
 /**
  * @brief Compute summary statistics over strand end-to-end distances.
@@ -208,7 +219,9 @@ computeWeightFractions(const entities::Universe& u);
  * chains in a Universe.
  *
  * Uses per-type masses from @c u.getMasses(), defaulting to @c 1.0 for any
- * atom type without an explicitly configured mass.
+ * atom type without an explicitly configured mass. The crosslinker of a
+ * dangling chain counts as dangling. Every atom is counted once, also if a
+ * crosslinker has several dangling chains.
  *
  * @param u The Universe to inspect
  * @param crossLinkerType Atom type treated as crosslinker
@@ -219,6 +232,25 @@ computeWeightFractions(const entities::Universe& u);
 [[nodiscard]] std::pair<double, double>
 computeDanglingChainWeightFraction(const entities::Universe& u,
                                    int crossLinkerType = 2);
+
+/**
+ * @brief Compute the weight fraction of atoms that are neither part of a
+ * primary dangling chain nor of a soluble cluster.
+ *
+ * @param u The Universe to inspect
+ * @param crossLinkerType Atom type treated as crosslinker
+ * @param solubleRelTol Clusters lighter than this fraction of the heaviest
+ *        cluster are soluble. Ignored if @p solubleAbsTol is provided
+ * @param solubleAbsTol Clusters lighter than this mass are soluble
+ * @return double Weight fraction (0.0 if empty, 1.0 if total mass is 0.0)
+ * @throws std::invalid_argument if the mass of an atom type is not set
+ */
+[[nodiscard]] double
+computeBackboneWeightFraction(
+  const entities::Universe& u,
+  int crossLinkerType = 2,
+  double solubleRelTol = 0.5,
+  std::optional<double> solubleAbsTol = std::nullopt);
 
 /**
  * @brief Compute a lower bound on the soluble weight fraction by summing the
@@ -283,6 +315,56 @@ determineFunctionalityPerType(const entities::Universe& u);
  */
 [[nodiscard]] std::map<int, double>
 determineEffectiveFunctionalityPerType(const entities::Universe& u);
+
+/**
+ * @brief Get the functionality (degree without self-loops, with every parallel
+ * bond counted) of each atom of type @p atomType, in vertex order.
+ */
+[[nodiscard]] std::vector<int>
+getFunctionalitiesOfAtomsOfType(const entities::Universe& u, int atomType);
+
+/**
+ * @brief Infer the functionality of the chains made up of each atom type.
+ *
+ * @param u The Universe to inspect
+ * @param crossLinkerType Atom type treated as crosslinker
+ * @return std::map<int, int> For the crosslinker type, the maximum
+ *         functionality of its atoms; for the other types, the maximum number
+ *         of bonds to crosslinkers over all strands containing the type (2 if
+ *         there are no bonds between crosslinkers and strands at all)
+ */
+[[nodiscard]] std::map<int, int>
+determineChainFunctionalityPerType(const entities::Universe& u,
+                                   int crossLinkerType = 2);
+
+/**
+ * @brief Count the strands left after omitting the crosslinkers by their
+ * number of reactive sites.
+ *
+ * The functionality of a strand is the minimum over its atom types, 0 if it
+ * consists of @p ignoreTypes only, and 2 if none of its types is listed.
+ *
+ * @param u The Universe to inspect
+ * @param crossLinkerType Atom type treated as crosslinker
+ * @param functionalityPerType Chain functionality of the atom types
+ * @param ignoreTypes Atom types without reactive sites
+ * @return std::map<int, size_t> Map from functionality to number of strands
+ */
+[[nodiscard]] std::map<int, size_t>
+countStrandsByFunctionality(const entities::Universe& u,
+                            int crossLinkerType,
+                            const std::map<int, int>& functionalityPerType,
+                            const std::vector<int>& ignoreTypes = {});
+
+/**
+ * @brief Count the bonds between a crosslinker and an atom of another type
+ * that is not in @p ignoreTypes. Parallel bonds are counted individually.
+ */
+[[nodiscard]] size_t
+countBondsBetweenCrosslinkersAndStrands(
+  const entities::Universe& u,
+  int crossLinkerType = 2,
+  const std::vector<int>& ignoreTypes = {});
 
 /**
  * @brief Compute the instantaneous kinetic temperature from atom velocities.

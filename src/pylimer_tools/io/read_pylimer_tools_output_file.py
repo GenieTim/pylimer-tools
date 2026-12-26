@@ -8,7 +8,7 @@ import os
 
 import pandas as pd
 
-from pylimer_tools.utils.cache_utility import PathLike, do_cache, load_cache
+from pylimer_tools.utils.cache_utility import CacheEntry, PathLike
 from pylimer_tools.utils.data_utility import apply_to_numeric_ignore_compat
 
 
@@ -26,20 +26,26 @@ def read_avg_file(filename: PathLike) -> pd.DataFrame:
     :rtype: pd.DataFrame
 
     :note: The function automatically filters out lines containing "-nan" values,
-           null characters, or fewer than 3 columns.
+           null characters, or fewer than 3 columns (2, if the file has only 2).
     :note: The returned DataFrame is grouped by OutputStep, keeping only the last
            entry for each step.
     """
     filename_str = os.fspath(filename)
-    cache = load_cache(filename_str, "my-avg")
-    if cache is not None:
-        return cache
+    cache = CacheEntry(filename_str, "my-avg")
+    cache_content = cache.load()
+    if cache_content is not None:
+        return cache_content
     data_frames = []
     with open(filename_str, "r") as f:
         first_line_split = f.readline().removeprefix("#").strip().split()
+        min_nr_of_columns = min(3, len(first_line_split))
         data = []
         for line in f:
-            if "-nan" in line or "\x00" in line or len(line.split()) < 3:
+            if (
+                "-nan" in line
+                or "\x00" in line
+                or len(line.split()) < min_nr_of_columns
+            ):
                 continue
             stripped_line = line.removeprefix("#").strip()
             if stripped_line.startswith(first_line_split[0]):
@@ -54,5 +60,5 @@ def read_avg_file(filename: PathLike) -> pd.DataFrame:
     result = apply_to_numeric_ignore_compat(df)
     result = result.groupby("OutputStep", as_index=False).last()
     assert not result["OutputStep"].duplicated().any()
-    do_cache(result, filename_str, "my-avg")
+    cache.store(result)
     return result

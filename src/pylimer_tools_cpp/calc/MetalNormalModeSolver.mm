@@ -16,6 +16,9 @@
 
 namespace pylimer_tools::calc {
 
+using pylimer_tools::utils::commitAndWait;
+using pylimer_tools::utils::makeSharedBuffer;
+
 static const char* metalShaders = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -411,25 +414,14 @@ private:
   id<MTLCommandQueue> queue = nil;
   std::array<BatchPipelines, 3> batches;
 
-  static id<MTLComputePipelineState> makePipe(id<MTLDevice> dev,
-                                              id<MTLLibrary> lib,
-                                              NSString* name)
-  {
-    NSError* error = nil;
-    id<MTLFunction> fn = [lib newFunctionWithName:name];
-    if (!fn) {
-      return nil;
-    }
-    return [dev newComputePipelineStateWithFunction:fn error:&error];
-  }
-
   static BatchPipelines makeBatch(id<MTLDevice> dev,
                                   id<MTLLibrary> lib,
                                   const BatchWidth width,
                                   NSString* suffix)
   {
     const auto make = [&](NSString* name) {
-      return makePipe(dev, lib, [name stringByAppendingString:suffix]);
+      return pylimer_tools::utils::makeComputePipeline(
+        dev, lib, [name stringByAppendingString:suffix]);
     };
     BatchPipelines batch;
     batch.width = width;
@@ -500,27 +492,6 @@ namespace {
                               kMaxStepsPerCommandBuffer);
   }
 
-  id<MTLBuffer> makeBuffer(id<MTLDevice> device, const size_t bytes)
-  {
-    id<MTLBuffer> buffer =
-      [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
-    RUNTIME_EXP_IFN(buffer != nil,
-                    "Failed to allocate a Metal buffer of " +
-                      std::to_string(bytes) + " bytes");
-    return buffer;
-  }
-
-  void commitAndWait(id<MTLCommandBuffer> cmd)
-  {
-    [cmd commit];
-    [cmd waitUntilCompleted];
-    RUNTIME_EXP_IFN(cmd.status == MTLCommandBufferStatusCompleted,
-                    std::string("Metal command buffer failed: ") +
-                      (cmd.error != nil
-                         ? [[cmd.error localizedDescription] UTF8String]
-                         : "unknown error"));
-  }
-
   /** The (symmetric) matrix in float32 CSR form on the GPU. */
   struct CsrBuffers
   {
@@ -534,10 +505,12 @@ namespace {
       const size_t n = static_cast<size_t>(mat.rows());
       const size_t nnz = static_cast<size_t>(mat.nonZeros());
       INVALIDARG_EXP_IFN(mat.isCompressed(), "Matrix must be compressed");
-      rowPtr = makeBuffer(device, sizeof(uint32_t) * (n + 1));
-      colIdx = makeBuffer(device, sizeof(uint32_t) * std::max<size_t>(nnz, 1));
-      values = makeBuffer(device, sizeof(float) * std::max<size_t>(nnz, 1));
-      rowSums = makeBuffer(device, sizeof(float) * n);
+      rowPtr = makeSharedBuffer(device, sizeof(uint32_t) * (n + 1));
+      colIdx =
+        makeSharedBuffer(device, sizeof(uint32_t) * std::max<size_t>(nnz, 1));
+      values =
+        makeSharedBuffer(device, sizeof(float) * std::max<size_t>(nnz, 1));
+      rowSums = makeSharedBuffer(device, sizeof(float) * n);
 
       uint32_t* rowPtrMem = static_cast<uint32_t*>([rowPtr contents]);
       uint32_t* colIdxMem = static_cast<uint32_t*>([colIdx contents]);
@@ -763,12 +736,12 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
 
       std::array<id<MTLBuffer>, 3> bufU;
       for (id<MTLBuffer> __strong& buffer : bufU) {
-        buffer = makeBuffer(device, sizeof(float) * laneCount * N);
+        buffer = makeSharedBuffer(device, sizeof(float) * laneCount * N);
       }
       id<MTLBuffer> bufPartials =
-        makeBuffer(device, sizeof(float) * 2 * laneCount * numTgs);
+        makeSharedBuffer(device, sizeof(float) * 2 * laneCount * numTgs);
       id<MTLBuffer> bufDots =
-        makeBuffer(device, sizeof(float) * laneCount * (numMoments + 1));
+        makeSharedBuffer(device, sizeof(float) * laneCount * (numMoments + 1));
 
       while (numRandomVectors - vectorsProcessed >= laneCount) {
         float* u0 = static_cast<float*>([bufU[0] contents]);
@@ -844,14 +817,14 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
       const size_t laneCount = batch.laneCount();
       const size_t vectorBytes = sizeof(float) * laneCount * N;
       const size_t scalarBytes = sizeof(float) * laneCount * maxSteps;
-      id<MTLBuffer> bufQPrev = makeBuffer(device, vectorBytes);
-      id<MTLBuffer> bufQCurr = makeBuffer(device, vectorBytes);
-      id<MTLBuffer> bufW = makeBuffer(device, vectorBytes);
+      id<MTLBuffer> bufQPrev = makeSharedBuffer(device, vectorBytes);
+      id<MTLBuffer> bufQCurr = makeSharedBuffer(device, vectorBytes);
+      id<MTLBuffer> bufW = makeSharedBuffer(device, vectorBytes);
       id<MTLBuffer> bufPartials =
-        makeBuffer(device, sizeof(float) * laneCount * numTgs);
-      id<MTLBuffer> bufAlpha = makeBuffer(device, scalarBytes);
-      id<MTLBuffer> bufBeta = makeBuffer(device, scalarBytes);
-      id<MTLBuffer> bufInvBeta = makeBuffer(device, scalarBytes);
+        makeSharedBuffer(device, sizeof(float) * laneCount * numTgs);
+      id<MTLBuffer> bufAlpha = makeSharedBuffer(device, scalarBytes);
+      id<MTLBuffer> bufBeta = makeSharedBuffer(device, scalarBytes);
+      id<MTLBuffer> bufInvBeta = makeSharedBuffer(device, scalarBytes);
 
       std::vector<char> isUsed(laneCount, 0);
       float* qCurrPtr = static_cast<float*>([bufQCurr contents]);

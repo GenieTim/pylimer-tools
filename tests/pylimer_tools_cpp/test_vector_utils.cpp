@@ -10,6 +10,7 @@
 #include <catch2/generators/catch_generators_random.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <filesystem>
+#include <limits>
 #include <random>
 #include <string>
 
@@ -37,6 +38,12 @@ TEMPLATE_TEST_CASE("Eigen vector rows can be removed",
   CHECK_THROWS(pu::removeRow(testVec, 10));
 
   pu::removeRows(testVec, 0, 2);
+  CHECK(testVec.size() == 11 - 2 - 2);
+
+  // the sum of these arguments overflows an unsigned int
+  const unsigned int maxUInt = std::numeric_limits<unsigned int>::max();
+  CHECK_THROWS_AS(pu::removeRows(testVec, 2, maxUInt), std::out_of_range);
+  CHECK_THROWS_AS(pu::removeRows(testVec, maxUInt, 2), std::out_of_range);
   CHECK(testVec.size() == 11 - 2 - 2);
   CHECK(testVec[4] == static_cast<Scalar>(7));
 }
@@ -89,9 +96,12 @@ TEST_CASE("First occurrence is found", "[VectorUtils][header_tests][utils]")
                                           { 5, 2, 5 },
                                           { 1, 0, 0 },
                                           { 5, 8, 13 },
+                                          { 5, 13, 13 },
+                                          { 5, 100, 13 },
                                           { 11, 0, 13 } }));
   CAPTURE(value, startIdx, expectedIdx);
   CHECK(pu::first_occuring_index(testVec, value, startIdx) == expectedIdx);
+  CHECK(pu::first_occuring_index(std::vector<int>{}, value, startIdx) == 0);
 }
 
 TEST_CASE("Elements can be found and conditionally added",
@@ -210,6 +220,26 @@ TEST_CASE("Index renumbering works", "[VectorUtils][header_tests][utils]")
   CHECK(testVecWithIndices[4] == 3);
   CHECK(testVecWithIndices[5] == 4);
   CHECK(testVecWithIndices[6] == 5);
+
+  // removed, too large, and negative values cannot be renumbered
+  std::vector<size_t> removedValue = { 1, 6 };
+  CHECK_THROWS_AS(pu::renumberWithMapping(removedValue, mapping),
+                  std::out_of_range);
+  std::vector<std::vector<size_t>> tooLarge = { {}, { 1, 16 } };
+  CHECK_THROWS_AS(pu::renumberWithMapping(tooLarge, mapping),
+                  std::out_of_range);
+  Eigen::ArrayXi negative(2);
+  negative << 1, -1;
+  CHECK_THROWS_AS(pu::renumberWithMapping(negative, mapping),
+                  std::out_of_range);
+}
+
+TEST_CASE("Interleaving requires equal sizes",
+          "[VectorUtils][header_tests][utils]")
+{
+  const std::vector<int> odd = { 1, 3 };
+  CHECK(pu::interleave(odd, { 2, 4 }) == std::vector<int>{ 1, 2, 3, 4 });
+  CHECK_THROWS_AS(pu::interleave(odd, { 2 }), std::invalid_argument);
 }
 
 TEST_CASE("Append and Prepend works", "[VectorUtils][header_tests][utils]")

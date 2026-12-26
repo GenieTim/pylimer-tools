@@ -7,6 +7,7 @@
 #include "../utils/StringUtils.h"
 #include "../utils/VectorUtils.h"
 
+#include <exception>
 #include <fstream>
 #include <iostream>
 #include <numeric>
@@ -37,6 +38,76 @@ namespace {
       return std::max(64, numAtoms);
     }
     return std::max(64, static_cast<int>(rawEst));
+  }
+
+  /** The independent components of a symmetric 3x3 sum of outer products. */
+  struct SymmetricSum
+  {
+    double xx = 0.0;
+    double yy = 0.0;
+    double zz = 0.0;
+    double xy = 0.0;
+    double xz = 0.0;
+    double yz = 0.0;
+
+    void add(const double scale, const Eigen::Vector3d& v)
+    {
+      xx += scale * v[0] * v[0];
+      yy += scale * v[1] * v[1];
+      zz += scale * v[2] * v[2];
+      xy += scale * v[0] * v[1];
+      xz += scale * v[0] * v[2];
+      yz += scale * v[1] * v[2];
+    }
+
+    void add(const SymmetricSum& other)
+    {
+      xx += other.xx;
+      yy += other.yy;
+      zz += other.zz;
+      xy += other.xy;
+      xz += other.xz;
+      yz += other.yz;
+    }
+
+    [[nodiscard]] Eigen::Matrix3d toMatrix() const
+    {
+      Eigen::Matrix3d m;
+      m << xx, xy, xz, xy, yy, yz, xz, yz, zz;
+      return m;
+    }
+  };
+
+  /**
+   * @brief Call @p perAtom(i, sum) for each atom in parallel, and return the
+   * total of the sums.
+   *
+   * The atoms are summed in chunks of a fixed size, so that rounding does not
+   * depend on the number of threads.
+   */
+  template<typename PerAtom>
+  Eigen::Matrix3d sumOverAtoms(const size_t numAtoms,
+                               const int numThreads,
+                               const PerAtom& perAtom)
+  {
+    constexpr size_t chunkSize = 4096;
+    const size_t numChunks = (numAtoms + chunkSize - 1) / chunkSize;
+    std::vector<SymmetricSum> chunkSums(numChunks);
+#pragma omp parallel for schedule(static) if (numChunks > 1 && numThreads > 1) \
+  num_threads(numThreads)
+    for (size_t chunk = 0; chunk < numChunks; ++chunk) {
+      SymmetricSum sum;
+      const size_t end = std::min(numAtoms, (chunk + 1) * chunkSize);
+      for (size_t i = chunk * chunkSize; i < end; ++i) {
+        perAtom(i, sum);
+      }
+      chunkSums[chunk] = sum;
+    }
+    SymmetricSum total;
+    for (const SymmetricSum& sum : chunkSums) {
+      total.add(sum);
+    }
+    return total.toMatrix();
   }
 
 #ifdef USE_METAL
@@ -196,7 +267,8 @@ DPDSimulator::uploadMetalTopologyIfDirty()
                                                this->numBonds,
                                                this->bondPartnersA,
                                                this->bondPartnersB,
-                                               this->bondBoxOffsets);
+                                               this->bondBoxOffsets,
+                                               this->box);
     this->metalCovalentTopologyDirty = false;
   }
   if (this->metalSlipSpringTopologyDirty) {
@@ -206,7 +278,8 @@ DPDSimulator::uploadMetalTopologyIfDirty()
                                           this->bondPartnersA,
                                           this->bondPartnersB,
                                           this->bondBoxOffsets,
-                                          this->bondDuplicationPenalty);
+                                          this->slipSpringActive,
+                                          this->box);
     this->metalSlipSpringTopologyDirty = false;
   }
   if (this->metalPairTableDirty) {
@@ -269,7 +342,7 @@ DPDSimulator::syncMetalForOutput(const long int outputStep)
   if (this->needsFullStateAtStep(outputStep)) {
     this->syncStateFromMetalToCpu();
   } else if (this->needsCoordinatesAtStep(outputStep)) {
-    this->metalBackend->downloadCoordinatesOnly(this->coordinates, this->box);
+    this->syncCoordinatesFromMetalToCpu();
   }
 #endif
 }
@@ -281,7 +354,6 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
                            const std::string& seed,
                            const bool assumeBoxLargeEnough)
   : box(u.getBox())
-  , universe(u)
 {
   INVALIDARG_EXP_IFN(!is2D, "2D simulations are not supported yet.");
   this->is2D = is2D;
@@ -299,6 +371,11 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   this->box = u.getBox();
   this->coordinates = u.getUnwrappedVertexCoordinates(this->box);
   const pylimer_tools::entities::EdgeList edges = u.getEdges();
+  INVALIDARG_EXP_IFN(
+    this->coordinates.size() / 3 <= std::numeric_limits<int>::max() &&
+      edges.from.size() <=
+        static_cast<size_t>(std::numeric_limits<int>::max() / 2),
+    "The universe has too many atoms or bonds for the DPDSimulator.");
   this->bondPartnersA =
     Eigen::ArrayXi::Zero(static_cast<Eigen::Index>(edges.from.size()));
   this->bondPartnersB =
@@ -341,20 +418,6 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   this->crossLinkerType = crossLinkerType;
   this->slipspringBondType = slipspringBondType;
 
-  this->bondPartnerCoordinatesA =
-    Eigen::ArrayXi(3 * this->bondPartnersA.size());
-  this->bondPartnerCoordinatesB =
-    Eigen::ArrayXi(3 * this->bondPartnersB.size());
-  for (Eigen::Index i = 0;
-       i < static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings);
-       ++i) {
-    for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      this->bondPartnerCoordinatesA[i * 3 + dir] =
-        this->bondPartnersA[i] * 3 + static_cast<int>(dir);
-      this->bondPartnerCoordinatesB[i * 3 + dir] =
-        this->bondPartnersB[i] * 3 + static_cast<int>(dir);
-    }
-  }
   this->rebuildBondAdjacency();
   for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms); ++i) {
     // idxFunctionalities counts covalent bonds only (slip-springs are stored
@@ -367,18 +430,17 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   this->rebuildPairATable();
 
   this->resetBondOffsets();
-  this->resetBondDuplicationPenalty();
+  this->resetSlipSpringActivity();
 
   // simulation state
   this->currentVelocitiesPlus = Eigen::VectorXd::Zero(coordinates.size());
   this->currentVelocities = Eigen::VectorXd::Zero(coordinates.size());
-  if (universe.vertexPropertyExists("vx") &&
-      universe.vertexPropertyExists("vy") &&
-      universe.vertexPropertyExists("vz")) {
-    const std::vector<double> vx = universe.getPropertyValues<double>("vx");
-    const std::vector<double> vy = universe.getPropertyValues<double>("vy");
-    const std::vector<double> vz = universe.getPropertyValues<double>("vz");
-    for (size_t i = 0; i < universe.getNrOfAtoms(); ++i) {
+  if (u.vertexPropertyExists("vx") && u.vertexPropertyExists("vy") &&
+      u.vertexPropertyExists("vz")) {
+    const std::vector<double> vx = u.getPropertyValues<double>("vx");
+    const std::vector<double> vy = u.getPropertyValues<double>("vy");
+    const std::vector<double> vz = u.getPropertyValues<double>("vz");
+    for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
       const Eigen::Index coordBase = static_cast<Eigen::Index>(i * 3);
       this->currentVelocities(coordBase) = vx[i];
       this->currentVelocities(coordBase + 1) = vy[i];
@@ -411,6 +473,10 @@ DPDSimulator::runSimulation(const long int nSteps,
   INVALIDARG_EXP_IFN(nSteps >= 0,
                      "Number of simulation steps must be non-negative.");
 
+  if (nSteps > 0 && this->forcesDirty) {
+    this->refreshCurrentState();
+  }
+
   const bool useMetal =
     (this->getEffectiveBackend() == DPDBackend::METAL && this->numAtoms > 0);
   if (!useMetal) {
@@ -427,6 +493,23 @@ DPDSimulator::runSimulation(const long int nSteps,
 
   const pylimer_tools::entities::Box originalBox = this->box;
 
+  // Leave the current state on the CPU also if e.g. an output throws. The
+  // regular path synchronizes explicitly below, such that errors propagate.
+  struct MetalSyncGuard
+  {
+    DPDSimulator& sim;
+    ~MetalSyncGuard()
+    {
+      try {
+        this->sim.syncStateFromMetalToCpu();
+      } catch (const std::exception& e) {
+        std::cerr << "WARNING: failed to retrieve the state from the GPU: "
+                  << e.what() << std::endl;
+      }
+    }
+  };
+  const MetalSyncGuard metalSyncGuard{ *this };
+
   {
     ScopedOutputSession outputSession(*this);
 
@@ -436,11 +519,6 @@ DPDSimulator::runSimulation(const long int nSteps,
     while (step < nSteps) {
       const long int globalStep = this->currentStep;
       if (withMC && ((globalStep % this->nStepsDPD) == 0)) {
-        if (useMetal && this->numSlipSprings > 0) {
-          // MC only reads coordinates and only changes slip-spring topology,
-          // so the GPU keeps the authoritative particle state.
-          this->syncCoordinatesFromMetalToCpu();
-        }
         this->runMCPhase(timer);
       }
 
@@ -466,7 +544,7 @@ DPDSimulator::runSimulation(const long int nSteps,
         if (useMetal) {
           this->syncStateFromMetalToCpu();
         }
-        // addBonds() marks the Metal topology dirty if bonds were formed
+        // addEdges() marks the Metal topology dirty if bonds were formed
         this->attemptBondFormation();
       }
 
@@ -499,16 +577,30 @@ DPDSimulator::runSimulation(const long int nSteps,
 void
 DPDSimulator::runMCPhase(DPDPerformanceTimer& timer)
 {
+  this->numShifts = 0;
+  this->numRelocations = 0;
+  if (this->numSlipSprings == 0) {
+    return;
+  }
+  timer.section(sectionIdx(DPDPerformanceSections::RELOCATION));
+  // MC only reads coordinates and only changes slip-spring topology, so a GPU
+  // keeps the authoritative particle state, unless the velocities are needed to
+  // determine the temperature
+  if (this->hasThermostat()) {
+    this->syncCoordinatesFromMetalToCpu();
+  } else {
+    this->syncStateFromMetalToCpu();
+  }
   // the MC moves sample the canonical ensemble at the thermostat temperature,
   // not at the fluctuating instantaneous kinetic temperature
   const double mcKbT = this->getTargetKbT();
-  this->numShifts = 0;
-  timer.section(sectionIdx(DPDPerformanceSections::RELOCATION));
-  this->numRelocations = this->relocateSlipSprings(mcKbT);
-  timer.section(sectionIdx(DPDPerformanceSections::SHIFT));
-  for (int i = 0; i < this->nStepsMC; ++i) {
-    this->numShifts += this->shiftSlipSprings(mcKbT);
-  }
+  this->changeBonds(BondRange::SLIP_SPRINGS, [&]() {
+    this->numRelocations = this->relocateSlipSpringsImpl(mcKbT);
+    timer.section(sectionIdx(DPDPerformanceSections::SHIFT));
+    for (long int i = 0; i < this->nStepsMC; ++i) {
+      this->numShifts += this->shiftSlipSpringsImpl(mcKbT);
+    }
+  });
 }
 
 void
@@ -526,12 +618,14 @@ DPDSimulator::finishSimulationRun(const long int nSteps,
   }
   this->ensureNeighbourListCurrent();
 
+  timer.stop();
+  if (this->printTimings) {
+    timer.output();
+  }
+
   if (wasInterrupted) {
     cleanupInterrupt();
   }
-
-  timer.stop();
-  timer.output();
 }
 
 long int
@@ -595,6 +689,7 @@ DPDSimulator::advanceCpuStep(const long int step,
 
   // re-compute the forces with these updated coordinates & velocities
   timer.section(sectionIdx(DPDPerformanceSections::FORCES));
+  this->forcesDirty = true; // in case of an exception
   computeForces(this->currentForces,
                 this->currentStressTensor,
                 this->coordinates,
@@ -602,6 +697,7 @@ DPDSimulator::advanceCpuStep(const long int step,
                 timer,
                 this->dt,
                 1.0);
+  this->forcesDirty = false;
 
   // correct the velocities
   timer.section(sectionIdx(DPDPerformanceSections::TIME_STEPPING));
@@ -609,11 +705,8 @@ DPDSimulator::advanceCpuStep(const long int step,
     this->currentVelocitiesPlus + halfDt * this->currentForces;
 
   // kinetic term of the stress/pressure
-  const double m_over_boxv = 1. / (this->box.getVolume());
-  const auto velMat = this->currentVelocities.reshaped(
-    3, static_cast<Eigen::Index>(this->numAtoms));
-  this->currentStressTensor.noalias() +=
-    m_over_boxv * (velMat * velMat.transpose());
+  this->currentStressTensor +=
+    this->computeKineticVirial() / this->box.getVolume();
 }
 
 void
@@ -625,6 +718,10 @@ DPDSimulator::advanceMetalBatch(const long int step,
 {
 #ifdef USE_METAL
   this->ensureMetalBackendReady();
+  // from here on, the GPU state is ahead of the one on the CPU, even if one of
+  // the submitted command buffers fails
+  this->metalHasAuthoritativeState = true;
+  this->forcesDirty = true;
 
   const bool needStressOrTemp =
     this->needsOutputAtStep(this->currentStep + batchLen) ||
@@ -653,7 +750,7 @@ DPDSimulator::advanceMetalBatch(const long int step,
   }
 
   this->metalStepCounter = this->metalBackend->getStepCounter();
-  this->metalHasAuthoritativeState = true;
+  this->forcesDirty = false;
   if (needStressOrTemp) {
     this->currentStressTensor = res.stressTensor;
     this->lastMetalTemperature = res.temperature;
@@ -670,12 +767,13 @@ DPDSimulator::advanceMetalBatch(const long int step,
 }
 
 /**
- * @brief re-calculate stress tensor & pressure
+ * @brief re-calculate forces, stress tensor & pressure
  *
  */
 void
 DPDSimulator::refreshCurrentState()
 {
+  this->forcesDirty = true; // in case of an exception
   pylimer_tools::utils::PerformanceTimer timer =
     pylimer_tools::utils::PerformanceTimer<static_cast<size_t>(
       DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>();
@@ -686,12 +784,10 @@ DPDSimulator::refreshCurrentState()
                 timer,
                 this->dt,
                 1.0);
+  this->forcesDirty = false;
   // kinetic term of the stress/pressure
-  const double m_over_boxv = 1. / (this->box.getVolume());
-  const auto velMat = this->currentVelocities.reshaped(
-    3, static_cast<Eigen::Index>(this->numAtoms));
-  this->currentStressTensor.noalias() +=
-    m_over_boxv * (velMat * velMat.transpose());
+  this->currentStressTensor +=
+    this->computeKineticVirial() / this->box.getVolume();
 }
 
 /**
@@ -722,22 +818,12 @@ DPDSimulator::reseedRandomness(const std::string& seed)
 #endif
 }
 
-/**
- * @brief Sets the bond duplication penalty back to defaults.
- *
- * The bond duplication penalty is here, to enforce
- * "slip springs connecting two already bonded beads do not contribute in
- * the DPD steps"
- */
 void
-DPDSimulator::resetBondDuplicationPenalty()
+DPDSimulator::resetSlipSpringActivity()
 {
-  this->bondDuplicationPenalty =
-    Eigen::ArrayXd::Constant(3 * (this->numBonds + this->numSlipSprings), 1.);
-  // this->bondDuplicationPenalty.setConstant(1.);
-
+  this->slipSpringActive.assign(static_cast<size_t>(this->numSlipSprings), 1);
   for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
-    this->resetBondDuplicationPenalty(i);
+    this->resetSlipSpringActivity(i);
   }
 }
 
@@ -857,7 +943,10 @@ DPDSimulator::resolveEffectiveVerletSkin(const double timeStep,
   if (this->verletSkinMode == VerletSkinMode::FIXED) {
     return this->verletSkin;
   }
-  const double dispScale = timeStep * std::sqrt(this->getTargetKbT());
+  // the skin should not depend on the instantaneous temperature, which
+  // getTargetKbT() returns without a thermostat
+  const double kbT = this->hasThermostat() ? this->getTargetKbT() : 1.0;
+  const double dispScale = timeStep * std::sqrt(kbT);
   return (dispScale <= 0.02 * cutoff) ? (0.35 * cutoff) : 0.0;
 }
 
@@ -1276,7 +1365,7 @@ DPDSimulator::rebuildVerletList(const Eigen::VectorXd& coords,
 }
 
 void
-DPDSimulator::resetBondDuplicationPenalty(const size_t atomIdx)
+DPDSimulator::resetSlipSpringActivity(const size_t atomIdx)
 {
   const int atomInt = static_cast<int>(atomIdx);
   std::array<int, 16> smallPartners{};
@@ -1322,12 +1411,7 @@ DPDSimulator::resetBondDuplicationPenalty(const size_t atomIdx)
     const int partner = (this->bondPartnersA[bondEigenIdx] == atomInt)
                           ? this->bondPartnersB[bondEigenIdx]
                           : this->bondPartnersA[bondEigenIdx];
-    if (addPartner(partner)) {
-      this->bondDuplicationPenalty.segment(3 * bondEigenIdx, 3)
-        .setConstant(1.0);
-    } else {
-      this->bondDuplicationPenalty.segment(3 * bondEigenIdx, 3).setZero();
-    }
+    this->slipSpringActive[s] = addPartner(partner) ? 1 : 0;
   }
   this->metalSlipSpringTopologyDirty = true;
 }
@@ -1344,18 +1428,33 @@ DPDSimulator::resetBondDuplicationPenalty(const size_t atomIdx)
 void
 DPDSimulator::resetBondOffsets()
 {
-  this->bondBoxOffsets =
-    this->box.getOffset(this->coordinates(this->bondPartnerCoordinatesB) -
-                        this->coordinates(this->bondPartnerCoordinatesA));
+  const Eigen::Index total = this->bondPartnersA.size();
+  this->bondBoxOffsets.resize(3 * total);
+  const int maxThreads = this->getNumOmpThreads();
+#pragma omp parallel for schedule(static) if (total >= 4096 && maxThreads > 1) \
+  num_threads(maxThreads)
+  for (Eigen::Index i = 0; i < total; ++i) {
+    this->bondBoxOffsets.segment<3>(3 * i) = this->computeMinimumImageOffset(i);
+  }
   this->markMetalTopologyDirty();
+}
+
+Eigen::Vector3d
+DPDSimulator::computeMinimumImageOffset(const Eigen::Index bondIdx) const
+{
+  const Eigen::Vector3d distance =
+    this->coordinates.segment<3>(
+      3 * static_cast<Eigen::Index>(this->bondPartnersB[bondIdx])) -
+    this->coordinates.segment<3>(
+      3 * static_cast<Eigen::Index>(this->bondPartnersA[bondIdx]));
+  return this->box.getOffset(distance);
 }
 
 void
 DPDSimulator::resetBondOffset(const int bondIdx)
 {
-  this->bondBoxOffsets.segment<3>(bondIdx * 3) = this->box.getOffset(
-    this->coordinates.segment<3>(3 * this->bondPartnersB[bondIdx]) -
-    this->coordinates.segment<3>(3 * this->bondPartnersA[bondIdx]));
+  this->bondBoxOffsets.segment<3>(3 * static_cast<Eigen::Index>(bondIdx)) =
+    this->computeMinimumImageOffset(bondIdx);
   if (bondIdx < this->numBonds) {
     this->metalCovalentTopologyDirty = true;
   } else {
@@ -1417,13 +1516,22 @@ DPDSimulator::computeIsRelocationTarget(const size_t atomIdx) const
 void
 DPDSimulator::rebuildRelocationTargets()
 {
-  this->isRelocationTarget = Eigen::ArrayXb::Constant(this->numAtoms, false);
   this->chainEndIndices.clear();
   for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
     if (this->computeIsRelocationTarget(i)) {
-      this->isRelocationTarget[static_cast<Eigen::Index>(i)] = true;
       this->chainEndIndices.push_back(i);
     }
+  }
+  this->rebuildChainEndPositions();
+}
+
+void
+DPDSimulator::rebuildChainEndPositions()
+{
+  this->chainEndPosition.assign(static_cast<size_t>(this->numAtoms), -1);
+  for (size_t pos = 0; pos < this->chainEndIndices.size(); ++pos) {
+    this->chainEndPosition[this->chainEndIndices[pos]] =
+      static_cast<int32_t>(pos);
   }
 }
 
@@ -1500,19 +1608,23 @@ DPDSimulator::rebuildPairATable()
 void
 DPDSimulator::updateRelocationTargetStatus(const size_t atomIdx)
 {
-  const Eigen::Index atomEigen = static_cast<Eigen::Index>(atomIdx);
   const bool shouldBeTarget = this->computeIsRelocationTarget(atomIdx);
-
-  if (shouldBeTarget != this->isRelocationTarget[atomEigen]) {
-    this->isRelocationTarget[atomEigen] = shouldBeTarget;
-    if (shouldBeTarget) {
-      if (!pylimer_tools::utils::contains(this->chainEndIndices, atomIdx)) {
-        this->chainEndIndices.push_back(atomIdx);
-      }
-    } else {
-      std::erase(this->chainEndIndices, atomIdx);
-    }
+  if (shouldBeTarget == this->isRelocationTarget(atomIdx)) {
+    return;
   }
+  if (shouldBeTarget) {
+    this->chainEndPosition[atomIdx] =
+      static_cast<int32_t>(this->chainEndIndices.size());
+    this->chainEndIndices.push_back(atomIdx);
+    return;
+  }
+  // the order does not matter: fill the gap with the last entry
+  const int32_t position = this->chainEndPosition[atomIdx];
+  const size_t last = this->chainEndIndices.back();
+  this->chainEndIndices[static_cast<size_t>(position)] = last;
+  this->chainEndPosition[last] = position;
+  this->chainEndIndices.pop_back();
+  this->chainEndPosition[atomIdx] = -1;
 }
 
 /**
@@ -1619,39 +1731,27 @@ DPDSimulator::attemptBondFormation()
   }
 
   if (!fromIndices.empty()) {
-    this->addBonds(fromIndices, toIndices, bondTypesToAdd);
-#ifndef NDEBUG
-    this->validateState();
-#endif
+    this->addEdges(fromIndices, toIndices, bondTypesToAdd);
   }
 }
 
-/**
- * @brief Create a new bond between two nodes
- *
- * CAUTION: this is an expensive operation, involving resizing of Eigen
- * containers etc. Use sparsely.
- *
- * @param fromIdx
- * @param toIdx
- */
 void
-DPDSimulator::addBond(const long int fromIdx,
+DPDSimulator::addEdge(const long int fromIdx,
                       const long int toIdx,
-                      const int bondType)
+                      const int edgeType)
 {
-  this->addBonds({ fromIdx }, { toIdx }, { bondType });
+  this->addEdges({ fromIdx }, { toIdx }, { edgeType });
 }
 
 void
-DPDSimulator::addBonds(const std::vector<long int>& fromIndices,
+DPDSimulator::addEdges(const std::vector<long int>& fromIndices,
                        const std::vector<long int>& toIndices,
-                       const std::vector<int>& bondTypesToAdd)
+                       const std::vector<int>& edgeTypesToAdd)
 {
   INVALIDARG_EXP_IFN(
     fromIndices.size() == toIndices.size() &&
-      fromIndices.size() == bondTypesToAdd.size(),
-    "fromIndices, toIndices, and bondTypesToAdd must have the same size.");
+      fromIndices.size() == edgeTypesToAdd.size(),
+    "fromIndices, toIndices, and edgeTypesToAdd must have the same size.");
   if (fromIndices.empty()) {
     return;
   }
@@ -1669,79 +1769,60 @@ DPDSimulator::addBonds(const std::vector<long int>& fromIndices,
   }
 
   const int nNew = static_cast<int>(fromIndices.size());
+  const Eigen::Index numSlip = static_cast<Eigen::Index>(this->numSlipSprings);
   const Eigen::Index oldTotal =
-    static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings);
+    static_cast<Eigen::Index>(this->numBonds) + numSlip;
   const Eigen::Index newTotal = oldTotal + static_cast<Eigen::Index>(nNew);
+  INVALIDARG_EXP_IFN(newTotal <= std::numeric_limits<int>::max() / 2,
+                     "Too many bonds for the DPDSimulator.");
 
-  // allocate space for the new bonds once
-  this->bondPartnerCoordinatesA.conservativeResize(3 * newTotal);
-  this->bondPartnerCoordinatesB.conservativeResize(3 * newTotal);
-  this->bondPartnersA.conservativeResize(newTotal);
-  this->bondPartnersB.conservativeResize(newTotal);
-  this->bondTypes.conservativeResize(newTotal);
-  this->bondBoxOffsets.conservativeResize(3 * newTotal);
-  this->bondDuplicationPenalty.conservativeResize(3 * newTotal);
-  assert(this->bondPartnersA.size() == this->bondPartnersB.size());
-  assert(this->bondPartnersA.size() == this->bondTypes.size());
-  assert(this->bondPartnersA.size() == newTotal);
+  this->changeBonds(BondRange::ALL, [&]() {
+    // allocate space for the new bonds once
+    this->bondPartnersA.conservativeResize(newTotal);
+    this->bondPartnersB.conservativeResize(newTotal);
+    this->bondTypes.conservativeResize(newTotal);
+    this->bondBoxOffsets.conservativeResize(3 * newTotal);
 
-  // move slip-springs to the end to make space for the new covalent bonds
-  for (int i = static_cast<int>(newTotal) - 1; i >= this->numBonds + nNew;
-       --i) {
-    const int src = i - nNew;
-    this->bondPartnersA[i] = this->bondPartnersA[src];
-    this->bondPartnersB[i] = this->bondPartnersB[src];
-    this->bondTypes[i] = this->bondTypes[src];
-
-    for (int dir = 0; dir < 3; ++dir) {
-      this->bondPartnerCoordinatesA[i * 3 + dir] =
-        this->bondPartnerCoordinatesA[src * 3 + dir];
-      this->bondPartnerCoordinatesB[i * 3 + dir] =
-        this->bondPartnerCoordinatesB[src * 3 + dir];
-      this->bondBoxOffsets[i * 3 + dir] = this->bondBoxOffsets[src * 3 + dir];
-      this->bondDuplicationPenalty[i * 3 + dir] =
-        this->bondDuplicationPenalty[src * 3 + dir];
-    }
-  }
-
-  std::unordered_set<size_t> affectedAtoms;
-  affectedAtoms.reserve(2 * fromIndices.size());
-
-  for (int b = 0; b < nNew; ++b) {
-    const int newBondIdx = this->numBonds + b;
-    const long int fromIdx = fromIndices[static_cast<size_t>(b)];
-    const long int toIdx = toIndices[static_cast<size_t>(b)];
-    const int bondType = bondTypesToAdd[static_cast<size_t>(b)];
-
-    this->bondTypes[newBondIdx] = bondType;
-    this->bondPartnersA[newBondIdx] = static_cast<int>(fromIdx);
-    this->bondPartnersB[newBondIdx] = static_cast<int>(toIdx);
-    this->bondDuplicationPenalty.segment(3 * newBondIdx, 3).setConstant(1.0);
-    for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      this->bondPartnerCoordinatesA[3 * newBondIdx + dir] =
-        3 * static_cast<int>(fromIdx) + static_cast<int>(dir);
-      this->bondPartnerCoordinatesB[3 * newBondIdx + dir] =
-        3 * static_cast<int>(toIdx) + static_cast<int>(dir);
+    // move slip-springs to the end to make space for the new covalent bonds
+    for (Eigen::Index i = newTotal - 1; i >= newTotal - numSlip; --i) {
+      const Eigen::Index src = i - static_cast<Eigen::Index>(nNew);
+      this->bondPartnersA[i] = this->bondPartnersA[src];
+      this->bondPartnersB[i] = this->bondPartnersB[src];
+      this->bondTypes[i] = this->bondTypes[src];
+      const Eigen::Vector3d offset = this->bondBoxOffsets.segment<3>(3 * src);
+      this->bondBoxOffsets.segment<3>(3 * i) = offset;
     }
 
-    this->resetBondOffset(newBondIdx);
-    this->idxFunctionalities[fromIdx] += 1;
-    this->idxFunctionalities[toIdx] += 1;
-    affectedAtoms.insert(static_cast<size_t>(fromIdx));
-    affectedAtoms.insert(static_cast<size_t>(toIdx));
-  }
+    std::vector<size_t> affectedAtoms;
+    affectedAtoms.reserve(2 * fromIndices.size());
+    for (int b = 0; b < nNew; ++b) {
+      const int newBondIdx = this->numBonds + b;
+      const long int fromIdx = fromIndices[static_cast<size_t>(b)];
+      const long int toIdx = toIndices[static_cast<size_t>(b)];
 
-  this->numBonds += nNew;
-  // Slip-spring half-edges use relative indices 0..numSlipSprings-1, so only
-  // the covalent CSR needs rebuilding.
-  this->rebuildCovalentCSR();
+      this->bondTypes[newBondIdx] = edgeTypesToAdd[static_cast<size_t>(b)];
+      this->bondPartnersA[newBondIdx] = static_cast<int>(fromIdx);
+      this->bondPartnersB[newBondIdx] = static_cast<int>(toIdx);
+      this->resetBondOffset(newBondIdx);
+      this->idxFunctionalities[fromIdx] += 1;
+      this->idxFunctionalities[toIdx] += 1;
+      affectedAtoms.push_back(static_cast<size_t>(fromIdx));
+      affectedAtoms.push_back(static_cast<size_t>(toIdx));
+    }
+    pylimer_tools::utils::sort_remove_duplicates(affectedAtoms);
 
-  for (const size_t atomIdx : affectedAtoms) {
-    this->resetBondDuplicationPenalty(atomIdx);
-    this->updateRelocationTargetStatus(atomIdx);
-  }
+    this->numBonds += nNew;
+    // Slip-spring half-edges use relative indices 0..numSlipSprings-1, so only
+    // the covalent CSR needs rebuilding.
+    this->rebuildCovalentCSR();
+    this->anchorCandidatesValid = false;
 
-  this->markMetalCovalentTopologyDirty();
+    for (const size_t atomIdx : affectedAtoms) {
+      this->resetSlipSpringActivity(atomIdx);
+      this->updateRelocationTargetStatus(atomIdx);
+    }
+    this->markMetalCovalentTopologyDirty();
+  });
 
 #ifndef NDEBUG
   this->validateState();
@@ -1797,6 +1878,108 @@ DPDSimulator::computeTemperature(const Eigen::VectorXd& velocities)
 
   return KE /
          ((dim / 2.) * (static_cast<double>(velocities.size()) / dim) * kb);
+}
+
+Eigen::Matrix3d
+DPDSimulator::addBondForces(Eigen::VectorXd& forces,
+                            const Eigen::VectorXd& coords,
+                            const double scale,
+                            const BondRange range) const
+{
+  // Each atom gathers the forces of its own bonds, i.e., each bond is evaluated
+  // twice, but no two threads ever write to the same atom.
+  const auto addBond = [&](const Eigen::Index bondIdx,
+                           const double sign,
+                           const double restLength,
+                           Eigen::Vector3d& force,
+                           SymmetricSum& virial) {
+    const Eigen::Vector3d bondVector = this->computeBondVector(coords, bondIdx);
+    // U = k/2 (|r| - r0)^2  ->  F = k (1 - r0 / |r|) r
+    double stiffness = this->k;
+    if (restLength > 0.0) {
+      const double length = bondVector.norm();
+      stiffness *= length > 0.0 ? (1.0 - restLength / length) : 0.0;
+    }
+    force += (sign * stiffness) * bondVector;
+    virial.add(-0.5 * stiffness, bondVector);
+  };
+
+  return sumOverAtoms(
+    static_cast<size_t>(this->numAtoms),
+    this->getNumOmpThreads(),
+    [&](const size_t i, SymmetricSum& virial) {
+      const int atomInt = static_cast<int>(i);
+      Eigen::Vector3d force = Eigen::Vector3d::Zero();
+      if (range == BondRange::ALL) {
+        for (const uint32_t bondIdx : this->covalentBondsOf(i)) {
+          const Eigen::Index b = static_cast<Eigen::Index>(bondIdx);
+          const int partnerA = this->bondPartnersA[b];
+          const int partnerB = this->bondPartnersB[b];
+          // no net force from a (box-spanning) bond of a bead with itself
+          const double sign =
+            partnerA == partnerB ? 0.0 : (partnerA == atomInt ? 1.0 : -1.0);
+          // the rest length applies to covalent bonds only
+          addBond(b, sign, this->bondRestLength, force, virial);
+        }
+      }
+      for (int32_t he = this->slipHead[i]; he != -1;
+           he = this->slipNext[static_cast<size_t>(he)]) {
+        const size_t s = static_cast<size_t>(he) / 2;
+        if (this->slipSpringActive[s] != 0) {
+          addBond(static_cast<Eigen::Index>(this->numBonds) +
+                    static_cast<Eigen::Index>(s),
+                  (he % 2 == 0) ? 1.0 : -1.0,
+                  0.0,
+                  force,
+                  virial);
+        }
+      }
+      forces.segment<3>(3 * static_cast<Eigen::Index>(i)) += scale * force;
+    });
+}
+
+Eigen::Matrix3d
+DPDSimulator::computeKineticVirial() const
+{
+  return sumOverAtoms(static_cast<size_t>(this->numAtoms),
+                      this->getNumOmpThreads(),
+                      [&](const size_t i, SymmetricSum& virial) {
+                        virial.add(1.0,
+                                   this->currentVelocities.segment<3>(
+                                     3 * static_cast<Eigen::Index>(i)));
+                      });
+}
+
+void
+DPDSimulator::changeBonds(const BondRange affected,
+                          const std::function<void()>& change)
+{
+  if (this->forcesDirty) {
+    change();
+    return;
+  }
+  // re-evaluate everything if the change throws, or is itself nested
+  this->forcesDirty = true;
+  // the current forces may be on the GPU only
+  const bool forcesOnGpu = this->metalHasAuthoritativeState;
+  Eigen::VectorXd delta;
+  if (forcesOnGpu) {
+    delta = Eigen::VectorXd::Zero(this->coordinates.size());
+  }
+  Eigen::VectorXd& forces = forcesOnGpu ? delta : this->currentForces;
+
+  this->addBondForces(forces, this->coordinates, -1.0, affected);
+  change();
+  this->addBondForces(forces, this->coordinates, 1.0, affected);
+
+  if (forcesOnGpu) {
+#ifdef USE_METAL
+    this->metalBackend->addToForces(delta);
+#endif
+  } else {
+    this->metalStateDirty = true;
+  }
+  this->forcesDirty = false;
 }
 
 /**
@@ -1865,88 +2048,30 @@ DPDSimulator::computeForces(
     this->metalStateDirty = true;
   }
 
-  double pressure = 0.0;
   forces.setZero();
-  stressTensor.setZero();
 
   // actual computation
   // (attractive) bond forces
   timer.section(sectionIdx(DPDPerformanceSections::BOND_FORCE));
-  Eigen::VectorXd bondDistances =
-    ((coords(this->bondPartnerCoordinatesB) -
-      coords(this->bondPartnerCoordinatesA) + this->bondBoxOffsets)
-       .array() *
-     this->bondDuplicationPenalty)
-      .matrix();
-  if (this->assumeBoxLargeEnough) {
-    this->box.handlePBC(bondDistances);
 #ifndef NDEBUG
-    const double halfMinBoxL = 0.5 * this->box.getMinPerpendicularThickness();
-    const double halfMinBoxLSq = halfMinBoxL * halfMinBoxL;
-    for (Eigen::Index i = 0; i < this->bondPartnersA.size(); ++i) {
-      const double bondLenSq = bondDistances.segment(3 * i, 3).squaredNorm();
-      if (bondLenSq > halfMinBoxLSq) {
-        std::cerr
-          << "WARNING: Bond " << i << " has length " << std::sqrt(bondLenSq)
-          << ", which violates the assumption that the box is large enough"
-          << std::endl;
-      }
+  const double halfMinBoxL = 0.5 * this->box.getMinPerpendicularThickness();
+  for (Eigen::Index i = 0; i < this->bondPartnersA.size(); ++i) {
+    const Eigen::Vector3d bondVector = this->computeBondVector(coords, i);
+    if (this->assumeBoxLargeEnough && bondVector.norm() > halfMinBoxL) {
+      std::cerr
+        << "WARNING: Bond " << i << " has length " << bondVector.norm()
+        << ", which violates the assumption that the box is large enough"
+        << std::endl;
     }
-#endif
-  } else {
-#ifndef NDEBUG
-    for (Eigen::Index i = 0; i < this->bondPartnersA.size(); ++i) {
-      if (!this->bondBoxOffsets.segment(3 * i, 3).isApprox(
-            this->box.getOffset(
-              coords(this->bondPartnerCoordinatesB.segment(3 * i, 3)) -
-              coords(this->bondPartnerCoordinatesA.segment(3 * i, 3))),
-            1e-9)) {
-        std::cerr << "INFO: Bond " << i << " spans more than one image."
-                  << std::endl;
-      }
-    }
-#endif
-  }
-  // spring force on partner A per bond: k (1 - r0 / |r|) r. The rest length
-  // applies to covalent bonds only (slip-springs keep r0 = 0); it is folded
-  // into an effective stretch, so that the force is k * stretch and the virial
-  // k * stretch . r. Without a rest length, no extra buffer is needed.
-  Eigen::VectorXd bondStretch;
-  if (this->bondRestLength > 0.0) {
-    bondStretch = bondDistances;
-#pragma omp parallel for if (this->numBonds > 10000)
-    for (Eigen::Index b = 0; b < static_cast<Eigen::Index>(this->numBonds);
-         ++b) {
-      const double len = bondDistances.segment<3>(3 * b).norm();
-      bondStretch.segment<3>(3 * b) *=
-        len > 0.0 ? (1.0 - this->bondRestLength / len) : 0.0;
+    if (!this->assumeBoxLargeEnough &&
+        !this->box.getOffset(bondVector).isZero(1e-9)) {
+      std::cerr << "INFO: Bond " << i << " spans more than one image."
+                << std::endl;
     }
   }
-  const Eigen::VectorXd& stretch =
-    this->bondRestLength > 0.0 ? bondStretch : bondDistances;
-  forces(this->bondPartnerCoordinatesA) += this->k * stretch;
-  forces(this->bondPartnerCoordinatesB) -= this->k * stretch;
-
-  // we use our own parallelization -> temporarily disable Eigen threading
-  struct EigenThreadGuard
-  {
-    int prevThreads;
-    EigenThreadGuard()
-      : prevThreads(Eigen::nbThreads())
-    {
-      Eigen::setNbThreads(1);
-    }
-    ~EigenThreadGuard() { Eigen::setNbThreads(this->prevThreads); }
-  };
-  const EigenThreadGuard eigenThreadGuard;
-
+#endif
   // attractive force -> reduces pressure in the system
-  assert(bondDistances.allFinite());
-  pressure -= this->k * stretch.dot(bondDistances);
-  stressTensor.noalias() -=
-    this->k *
-    (stretch.reshaped(3, this->bondPartnersA.size()) *
-     bondDistances.reshaped(3, this->bondPartnersA.size()).transpose());
+  stressTensor = this->addBondForces(forces, coords, 1.0, BondRange::ALL);
 
   timer.section(sectionIdx(DPDPerformanceSections::PAIR_FORCE));
 
@@ -2012,28 +2137,6 @@ DPDSimulator::computeForces(
     const double* const sVelsPtr = this->sortedVels.data();
     double* const sForcesPtr = this->sortedForces.data();
 
-    struct Stress6
-    {
-      double xx = 0.0;
-      double yy = 0.0;
-      double zz = 0.0;
-      double xy = 0.0;
-      double xz = 0.0;
-      double yz = 0.0;
-      void addTo(Eigen::Matrix3d& dst) const
-      {
-        dst(0, 0) += xx;
-        dst(1, 1) += yy;
-        dst(2, 2) += zz;
-        dst(0, 1) += xy;
-        dst(1, 0) += xy;
-        dst(0, 2) += xz;
-        dst(2, 0) += xz;
-        dst(1, 2) += yz;
-        dst(2, 1) += yz;
-      }
-    };
-
     const auto evaluatePairHoisted =
       [&](const size_t p,
           const double px,
@@ -2049,8 +2152,7 @@ DPDSimulator::computeForces(
           const double* const aRowP,
           std::mt19937& localRng,
           std::uniform_real_distribution<double>& localDist,
-          Stress6& localStress,
-          double& localPressure) {
+          SymmetricSum& localStress) {
         const size_t q3 = 3 * q;
         double dx = px - sCoordsPtr[q3];
         double dy = py - sCoordsPtr[q3 + 1];
@@ -2112,8 +2214,6 @@ DPDSimulator::computeForces(
         const double vx = virialConst * nx;
         const double vy = virialConst * ny;
         const double vz = virialConst * nz;
-        localPressure += vx * dx + vy * dy + vz * dz;
-        assert(std::isfinite(localPressure));
         localStress.xx += vx * dx;
         localStress.yy += vy * dy;
         localStress.zz += vz * dz;
@@ -2135,8 +2235,7 @@ DPDSimulator::computeForces(
           std::vector<size_t>& nbrCells,
           std::mt19937& localRng,
           std::uniform_real_distribution<double>& localDist,
-          Stress6& localStress,
-          double& localPressure) {
+          SymmetricSum& localStress) {
         const size_t pStart = this->verletCellOffsets[c];
         const size_t pEnd = this->verletCellOffsets[c + 1];
         if (pStart == pEnd) {
@@ -2177,8 +2276,7 @@ DPDSimulator::computeForces(
                 aRowP,
                 localRng,
                 localDist,
-                localStress,
-                localPressure);
+                localStress);
             }
             sForcesPtr[p3] += fpx;
             sForcesPtr[p3 + 1] += fpy;
@@ -2218,8 +2316,7 @@ DPDSimulator::computeForces(
                                 aRowP,
                                 localRng,
                                 localDist,
-                                localStress,
-                                localPressure);
+                                localStress);
           }
           for (const size_t nc : nbrCells) {
             const size_t qStart = this->verletCellOffsets[nc];
@@ -2239,8 +2336,7 @@ DPDSimulator::computeForces(
                                   aRowP,
                                   localRng,
                                   localDist,
-                                  localStress,
-                                  localPressure);
+                                  localStress);
             }
           }
           sForcesPtr[p3] += fpx;
@@ -2252,8 +2348,7 @@ DPDSimulator::computeForces(
     if (!useParallelColoring) {
       std::uniform_real_distribution<double> localDist =
         this->uniform_rand_mean0std1;
-      Stress6 localStress;
-      double localPressure = 0.0;
+      SymmetricSum localStress;
       std::vector<size_t> nbrCells;
 
       for (size_t cz = 0; cz < nz; ++cz) {
@@ -2268,14 +2363,14 @@ DPDSimulator::computeForces(
                          nbrCells,
                          this->e2,
                          localDist,
-                         localStress,
-                         localPressure);
+                         localStress);
           }
         }
       }
-      localStress.addTo(stressTensor);
-      pressure += localPressure;
+      stressTensor += localStress.toMatrix();
     } else {
+      // summed up in the order of the threads, for reproducible rounding
+      std::vector<SymmetricSum> threadStress(maxThreadsU);
 #pragma omp parallel num_threads(maxThreads)
       {
 #ifdef OPENMP_FOUND
@@ -2290,8 +2385,7 @@ DPDSimulator::computeForces(
                                    : this->threadRNGs[static_cast<size_t>(tid)];
         std::uniform_real_distribution<double> localDist =
           this->uniform_rand_mean0std1;
-        Stress6 localStress;
-        double localPressure = 0.0;
+        SymmetricSum localStress;
         std::vector<size_t> nbrCells;
 
         for (const std::vector<CellBlock>& colorBlocks :
@@ -2311,19 +2405,17 @@ DPDSimulator::computeForces(
                                nbrCells,
                                localRng,
                                localDist,
-                               localStress,
-                               localPressure);
+                               localStress);
                 }
               }
             }
           }
         }
 
-#pragma omp critical
-        {
-          localStress.addTo(stressTensor);
-          pressure += localPressure;
-        }
+        threadStress[static_cast<size_t>(tid)] = localStress;
+      }
+      for (const SymmetricSum& threadSum : threadStress) {
+        stressTensor += threadSum.toMatrix();
       }
     }
 
@@ -2339,12 +2431,9 @@ DPDSimulator::computeForces(
     }
   }
 
-  pressure /= (3. * this->box.getVolume());
   stressTensor /= this->box.getVolume();
-#ifndef NDEBUG
-  assert(APPROX_REL_EQUAL(stressTensor.trace() / 3., pressure, 1e-5));
-#endif
-  return pressure;
+  assert(stressTensor.allFinite());
+  return stressTensor.trace() / 3.;
 }
 
 /**
@@ -2356,19 +2445,35 @@ void
 DPDSimulator::startMeasuringMSDForAtoms(
   const std::vector<size_t>& atomIdsToMeasure)
 {
+  INVALIDARG_EXP_IFN(!atomIdsToMeasure.empty(),
+                     "Require at least one atom to measure the MSD of.");
+  INVALIDARG_EXP_IFN(this->numAtoms <= std::numeric_limits<int>::max() / 3,
+                     "Too many atoms to measure the MSD.");
   // Translate atom IDS to indices of the local structure
+  std::unordered_map<long int, int> indexOfAtomId;
+  indexOfAtomId.reserve(atomIdsToMeasure.size());
+  for (const size_t atomId : atomIdsToMeasure) {
+    indexOfAtomId.emplace(static_cast<long int>(atomId), -1);
+  }
+  for (size_t i = 0; i < this->atomIds.size(); ++i) {
+    const std::unordered_map<long int, int>::iterator it =
+      indexOfAtomId.find(this->atomIds[i]);
+    if (it != indexOfAtomId.end()) {
+      it->second = static_cast<int>(i);
+    }
+  }
   Eigen::ArrayXi coordinateIndices =
     Eigen::ArrayXi(static_cast<Eigen::Index>(3 * atomIdsToMeasure.size()));
-#pragma omp parallel for if (atomIdsToMeasure.size() > 500)
-  for (Eigen::Index i = 0;
-       i < static_cast<Eigen::Index>(atomIdsToMeasure.size());
-       ++i) {
-    const size_t atomId = atomIdsToMeasure[static_cast<size_t>(i)];
-    const int index = static_cast<int>(
-      this->universe.getIdxByAtomId(static_cast<long int>(atomId)));
-    coordinateIndices[3 * i] = 3 * index;
-    coordinateIndices[3 * i + 1] = 3 * index + 1;
-    coordinateIndices[3 * i + 2] = 3 * index + 2;
+  for (size_t i = 0; i < atomIdsToMeasure.size(); ++i) {
+    const int index =
+      indexOfAtomId.at(static_cast<long int>(atomIdsToMeasure[i]));
+    INVALIDARG_EXP_IFN(index >= 0,
+                       "There is no atom with the ID " +
+                         std::to_string(atomIdsToMeasure[i]) + ".");
+    for (int dir = 0; dir < 3; ++dir) {
+      coordinateIndices[static_cast<Eigen::Index>(3 * i) + dir] =
+        3 * index + dir;
+    }
   }
 
   // Remember to measure these relative to the current time-step
@@ -2378,16 +2483,56 @@ DPDSimulator::startMeasuringMSDForAtoms(
 }
 
 bool
-DPDSimulator::acceptMetropolisMove(const double deltaEnergy, const double kbT)
+DPDSimulator::acceptMetropolisMove(const double deltaEnergy,
+                                   const double kbT,
+                                   const double proposalRatio)
 {
-  if (deltaEnergy <= 0.0) {
-    return true;
-  }
-  if (kbT <= 0.0) {
+  if (proposalRatio <= 0.0 || (kbT <= 0.0 && deltaEnergy > 0.0)) {
     return false;
   }
-  const double factor = std::exp(-deltaEnergy / kbT);
-  return this->uniform_rand_between_0_1(this->e2) < factor;
+  const double boltzmannFactor =
+    kbT > 0.0
+      ? std::exp(-deltaEnergy / kbT)
+      : (deltaEnergy < 0.0 ? std::numeric_limits<double>::infinity() : 1.0);
+  const double factor = boltzmannFactor * proposalRatio;
+  return factor >= 1.0 || this->uniform_rand_between_0_1(this->e2) < factor;
+}
+
+double
+DPDSimulator::relocationProposalWeight(const size_t atomA,
+                                       const size_t atomB,
+                                       Eigen::ArrayXi& neighbours,
+                                       std::vector<size_t>& candidates,
+                                       const int numCandidatesOfA)
+{
+  const auto weightOfEnd = [&](const size_t end, const int knownCount) {
+    if (!this->isRelocationTarget(end)) {
+      return 0.0;
+    }
+    const int count =
+      knownCount > 0
+        ? knownCount
+        : this->collectSlipSpringPartnerCandidates(end, neighbours, candidates);
+    // the other end is a candidate itself, up to rounding at the shell surface
+    return 1.0 / static_cast<double>(std::max(1, count));
+  };
+  return weightOfEnd(atomA, numCandidatesOfA) + weightOfEnd(atomB, 0);
+}
+
+double
+DPDSimulator::railProposalRatio(const size_t from, const size_t to) const
+{
+  if (!this->isSlipSpringAnchorCandidate(from)) {
+    // the slip-spring leaves a bead that became a branch point, which is not
+    // meant to be reversible
+    return 1.0;
+  }
+  const auto numOutcomes = [this](const size_t atomIdx) {
+    const int f = this->idxFunctionalities[static_cast<Eigen::Index>(atomIdx)];
+    return (f == 1 && this->shiftPossibilityEmpty) ? 2 : f;
+  };
+  return static_cast<double>(numOutcomes(from)) /
+         static_cast<double>(numOutcomes(to));
 }
 
 int
@@ -2431,17 +2576,19 @@ DPDSimulator::collectSlipSpringPartnerCandidates(
   return numCandidates;
 }
 
-std::vector<size_t>
-DPDSimulator::collectAnchorCandidates() const
+const std::vector<size_t>&
+DPDSimulator::getAnchorCandidates()
 {
-  std::vector<size_t> result;
-  result.reserve(static_cast<size_t>(this->numAtoms));
-  for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
-    if (this->isSlipSpringAnchorCandidate(i)) {
-      result.push_back(i);
+  if (!this->anchorCandidatesValid) {
+    this->anchorCandidates.clear();
+    for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+      if (this->isSlipSpringAnchorCandidate(i)) {
+        this->anchorCandidates.push_back(i);
+      }
     }
+    this->anchorCandidatesValid = true;
   }
-  return result;
+  return this->anchorCandidates;
 }
 
 /**
@@ -2476,7 +2623,7 @@ DPDSimulator::createSlipSprings(const int num, const int bondType)
   // randomly permute the atoms to start the search with
   // we do this over just randomly selecting an index
   // in order to reduce the probability of finding the same start twice
-  std::vector<size_t> sourceIds = this->collectAnchorCandidates();
+  std::vector<size_t> sourceIds = this->getAnchorCandidates();
   if (sourceIds.empty()) {
     return 0;
   }
@@ -2530,49 +2677,44 @@ DPDSimulator::addSlipSprings(const std::vector<size_t>& partnerA,
                          "Invalid partner id");
   }
   const Eigen::Index sizeBefore =
-    static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings);
+    static_cast<Eigen::Index>(this->numBonds) +
+    static_cast<Eigen::Index>(this->numSlipSprings);
   const Eigen::Index numNew = static_cast<Eigen::Index>(partnerA.size());
+  // half-edges are indexed with 32 bits
+  INVALIDARG_EXP_IFN(sizeBefore + numNew <= std::numeric_limits<int>::max() / 2,
+                     "Too many bonds for the DPDSimulator.");
   const size_t oldSlipU = static_cast<size_t>(this->numSlipSprings);
-  this->bondPartnersA.conservativeResize(sizeBefore + numNew);
-  this->bondPartnersB.conservativeResize(sizeBefore + numNew);
-  this->bondPartnerCoordinatesA.conservativeResize(3 * (sizeBefore + numNew));
-  this->bondPartnerCoordinatesB.conservativeResize(3 * (sizeBefore + numNew));
-  this->bondTypes.conservativeResize(sizeBefore + numNew);
-  this->bondBoxOffsets.conservativeResize(3 * (sizeBefore + numNew));
-  this->bondDuplicationPenalty.conservativeResize(3 * (sizeBefore + numNew));
-  this->slipNext.resize(2 * (oldSlipU + static_cast<size_t>(numNew)), -1);
-  this->slipPrev.resize(2 * (oldSlipU + static_cast<size_t>(numNew)), -1);
+  const size_t newSlipU = oldSlipU + partnerA.size();
 
-  this->bondPartnersA.segment(sizeBefore, numNew) =
-    Eigen::Map<const Eigen::ArrayXst, Eigen::Unaligned>(partnerA.data(), numNew)
-      .cast<int>();
-  this->bondPartnersB.segment(sizeBefore, numNew) =
-    Eigen::Map<const Eigen::ArrayXst, Eigen::Unaligned>(partnerB.data(), numNew)
-      .cast<int>();
-  this->bondTypes.segment(sizeBefore, numNew) = bondType;
+  this->changeBonds(BondRange::SLIP_SPRINGS, [&]() {
+    this->bondPartnersA.conservativeResize(sizeBefore + numNew);
+    this->bondPartnersB.conservativeResize(sizeBefore + numNew);
+    this->bondTypes.conservativeResize(sizeBefore + numNew);
+    this->bondBoxOffsets.conservativeResize(3 * (sizeBefore + numNew));
+    this->slipSpringActive.resize(newSlipU, 1);
+    this->slipNext.resize(2 * newSlipU, -1);
+    this->slipPrev.resize(2 * newSlipU, -1);
 
-  for (Eigen::Index idx = 0; idx < numNew; ++idx) {
-    const Eigen::Index i = sizeBefore + idx;
-    const size_t s = oldSlipU + static_cast<size_t>(idx);
-    const size_t pA = static_cast<size_t>(this->bondPartnersA[i]);
-    const size_t pB = static_cast<size_t>(this->bondPartnersB[i]);
-    this->linkSlipHalfEdge(pA, static_cast<int32_t>(2 * s));
-    this->linkSlipHalfEdge(pB, static_cast<int32_t>(2 * s + 1));
-    for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      this->bondPartnerCoordinatesA[i * 3 + dir] =
-        this->bondPartnersA[i] * 3 + static_cast<int>(dir);
-      this->bondPartnerCoordinatesB[i * 3 + dir] =
-        this->bondPartnersB[i] * 3 + static_cast<int>(dir);
+    for (Eigen::Index idx = 0; idx < numNew; ++idx) {
+      const Eigen::Index i = sizeBefore + idx;
+      const size_t s = oldSlipU + static_cast<size_t>(idx);
+      const size_t pA = partnerA[static_cast<size_t>(idx)];
+      const size_t pB = partnerB[static_cast<size_t>(idx)];
+      this->bondPartnersA[i] = static_cast<int>(pA);
+      this->bondPartnersB[i] = static_cast<int>(pB);
+      this->bondTypes[i] = bondType;
+      this->linkSlipHalfEdge(pA, static_cast<int32_t>(2 * s));
+      this->linkSlipHalfEdge(pB, static_cast<int32_t>(2 * s + 1));
+      this->resetBondOffset(static_cast<int>(i));
+      this->resetSlipSpringActivity(pA);
+      if (pB != pA) {
+        this->resetSlipSpringActivity(pB);
+      }
     }
-    this->resetBondOffset(static_cast<int>(i));
-    this->resetBondDuplicationPenalty(pA);
-    if (pB != pA) {
-      this->resetBondDuplicationPenalty(pB);
-    }
-  }
 
-  this->numSlipSprings += static_cast<int>(partnerA.size());
-  this->metalSlipSpringTopologyDirty = true;
+    this->numSlipSprings += static_cast<int>(partnerA.size());
+    this->metalSlipSpringTopologyDirty = true;
+  });
 }
 
 /**
@@ -2585,6 +2727,15 @@ int
 DPDSimulator::relocateSlipSprings(const double kbT)
 {
   INVALIDARG_EXP_IFN(kbT >= 0.0, "Thermal energy kbT must be non-negative.");
+  int nAccept = 0;
+  this->changeBonds(BondRange::SLIP_SPRINGS,
+                    [&]() { nAccept = this->relocateSlipSpringsImpl(kbT); });
+  return nAccept;
+}
+
+int
+DPDSimulator::relocateSlipSpringsImpl(const double kbT)
+{
   if (this->chainEndIndices.empty() || this->numSlipSprings == 0) {
     return 0;
   }
@@ -2602,8 +2753,9 @@ DPDSimulator::relocateSlipSprings(const double kbT)
       static_cast<size_t>(this->bondPartnersA[springEigenIdx]);
     const size_t partnerB =
       static_cast<size_t>(this->bondPartnersB[springEigenIdx]);
-    if ((!(this->isRelocationTarget[static_cast<Eigen::Index>(partnerA)] ||
-           this->isRelocationTarget[static_cast<Eigen::Index>(partnerB)])) &&
+    const bool hasTargetEnd =
+      this->isRelocationTarget(partnerA) || this->isRelocationTarget(partnerB);
+    if (!hasTargetEnd &&
         // always relocate from crosslinkers away, e.g. in case the
         // crosslink has gained an additional bond and is no longer a
         // relocation target.
@@ -2639,7 +2791,34 @@ DPDSimulator::relocateSlipSprings(const double kbT)
       this->coordinates.segment(candidateEigenIdx * 3, 3);
     this->box.handlePBC(bondDistanceNew);
     const double bondEnergyNew = 0.5 * this->k * bondDistanceNew.squaredNorm();
-    if (this->acceptMetropolisMove(bondEnergyNew - bondEnergyNow, kbT)) {
+
+    double proposalRatio = 1.0;
+    // slip-springs on crosslinked beads are to be moved away for good, for
+    // which there is no reverse move
+    if (this->slipSpringRelocationAcceptance ==
+          SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS &&
+        hasTargetEnd && this->isSlipSpringAnchorCandidate(partnerA) &&
+        this->isSlipSpringAnchorCandidate(partnerB)) {
+      const double lengthNowSq = bondDistanceNow.squaredNorm();
+      Eigen::Vector3d minimumImageNow = bondDistanceNow;
+      this->box.handlePBC(minimumImageNow);
+      const bool canBeProposed =
+        lengthNowSq > this->lowCutoff * this->lowCutoff &&
+        lengthNowSq <= this->highCutoff * this->highCutoff &&
+        lengthNowSq <= minimumImageNow.squaredNorm() * (1.0 + 1e-9);
+      if (!canBeProposed) {
+        continue;
+      }
+      proposalRatio = this->relocationProposalWeight(
+                        partnerA, partnerB, neighbours, candidates) /
+                      this->relocationProposalWeight(candidateIndex,
+                                                     candidatePartnerIndex,
+                                                     neighbours,
+                                                     candidates,
+                                                     numCandidates);
+    }
+    if (this->acceptMetropolisMove(
+          bondEnergyNew - bondEnergyNow, kbT, proposalRatio)) {
       this->setSlipSpringPartners(
         springIdx, candidateIndex, candidatePartnerIndex, nullptr);
       nAccept++;
@@ -2662,13 +2841,21 @@ int
 DPDSimulator::shiftSlipSprings(const double kbT)
 {
   INVALIDARG_EXP_IFN(kbT >= 0.0, "Thermal energy kbT must be non-negative.");
+  int nAccept = 0;
+  this->changeBonds(BondRange::SLIP_SPRINGS,
+                    [&]() { nAccept = this->shiftSlipSpringsImpl(kbT); });
+  return nAccept;
+}
+
+int
+DPDSimulator::shiftSlipSpringsImpl(const double kbT)
+{
   if (this->numSlipSprings == 0 || this->numAtoms == 0) {
     return 0;
   }
   this->ensureNeighbourListCurrent();
   int n_accept = 0;
   std::vector<size_t> candidates;
-  std::vector<size_t> anchorCandidates;
   Eigen::ArrayXi neighbours = Eigen::ArrayXi(12);
 
   for (size_t springIdx = static_cast<size_t>(this->numBonds);
@@ -2702,9 +2889,7 @@ DPDSimulator::shiftSlipSprings(const double kbT)
         this->bondPartnersB[springEigenIdx]) {
       // Spring collapsed onto a single bead (only with RELOCATE_RANDOMLY, as
       // REJECT refuses such proposals): re-create it between a random pair
-      if (anchorCandidates.empty()) {
-        anchorCandidates = this->collectAnchorCandidates();
-      }
+      const std::vector<size_t>& anchors = this->getAnchorCandidates();
       const auto tryRelocateAt = [&](const size_t firstPartner) -> bool {
         const int numCandidates = this->collectSlipSpringPartnerCandidates(
           firstPartner, neighbours, candidates);
@@ -2724,18 +2909,17 @@ DPDSimulator::shiftSlipSprings(const double kbT)
       };
 
       bool relocated = false;
-      if (!anchorCandidates.empty()) {
-        std::uniform_int_distribution<size_t> idxDist(
-          0, anchorCandidates.size() - 1);
+      if (!anchors.empty()) {
+        std::uniform_int_distribution<size_t> idxDist(0, anchors.size() - 1);
         constexpr size_t maxRandomProbes = 16;
         for (size_t probe = 0; probe < maxRandomProbes && !relocated; ++probe) {
-          relocated = tryRelocateAt(anchorCandidates[idxDist(this->e2)]);
+          relocated = tryRelocateAt(anchors[idxDist(this->e2)]);
         }
         const size_t startIdx = idxDist(this->e2);
-        for (size_t offset = 0; offset < anchorCandidates.size() && !relocated;
+        for (size_t offset = 0; offset < anchors.size() && !relocated;
              ++offset) {
-          relocated = tryRelocateAt(
-            anchorCandidates[(startIdx + offset) % anchorCandidates.size()]);
+          relocated =
+            tryRelocateAt(anchors[(startIdx + offset) % anchors.size()]);
         }
       }
       if (!relocated) {
@@ -2832,8 +3016,11 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx, const double kbT)
     this->box.handlePBC(bondDistanceNew);
   }
   const double bondEnergyNew = 0.5 * this->k * bondDistanceNew.squaredNorm();
-  const bool accept =
-    this->acceptMetropolisMove(bondEnergyNew - bondEnergyNow, kbT);
+  const bool accept = this->acceptMetropolisMove(
+    bondEnergyNew - bondEnergyNow,
+    kbT,
+    this->railProposalRatio(partnerA, newPartnerA) *
+      this->railProposalRatio(partnerB, newPartnerB));
   if (accept) {
     const Eigen::Vector3d newOffset =
       this->bondBoxOffsets.segment(3 * springEigenIdx, 3) - deltaOffsetA +
@@ -2892,8 +3079,10 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx,
     this->box.handlePBC(bondDistanceNew);
   }
   const double bondEnergyNew = 0.5 * this->k * bondDistanceNew.squaredNorm();
-  const bool accept =
-    this->acceptMetropolisMove(bondEnergyNew - bondEnergyNow, kbT);
+  const bool accept = this->acceptMetropolisMove(
+    bondEnergyNew - bondEnergyNow,
+    kbT,
+    this->railProposalRatio(endToShift, replacementPartner));
   if (accept) {
     const size_t newPartnerA =
       shiftEndIsFirst ? replacementPartner : oldPartnerA;
@@ -2928,17 +3117,21 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
                        "Cannot replace with a non-existing bead.");
   INVALIDINDEX_EXP_IFN(newPartnerB < static_cast<size_t>(this->numAtoms),
                        "Cannot replace with a non-existing bead.");
-  INVALIDARG_EXP_IFN(
-    (this->atomTypes[newPartnerA] != this->crossLinkerType ||
-     this->idxFunctionalities[static_cast<Eigen::Index>(newPartnerA)] <= 2) &&
-      (this->atomTypes[newPartnerB] != this->crossLinkerType ||
-       this->idxFunctionalities[static_cast<Eigen::Index>(newPartnerB)] <= 2),
-    "Cannot form slip-springs with crosslinkers.");
-
   const size_t oldPartnerA =
     static_cast<size_t>(this->bondPartnersA[springEigenIdx]);
   const size_t oldPartnerB =
     static_cast<size_t>(this->bondPartnersB[springEigenIdx]);
+
+  // an end may stay on a crosslinker that gained bonds after the end got there
+  const auto mayHoldEnd = [this](const size_t oldPartner,
+                                 const size_t newPartner) {
+    return newPartner == oldPartner ||
+           this->atomTypes[newPartner] != this->crossLinkerType ||
+           this->idxFunctionalities[static_cast<Eigen::Index>(newPartner)] <= 2;
+  };
+  INVALIDARG_EXP_IFN(mayHoldEnd(oldPartnerA, newPartnerA) &&
+                       mayHoldEnd(oldPartnerB, newPartnerB),
+                     "Cannot form slip-springs with crosslinkers.");
 
   if (oldPartnerA == newPartnerA && oldPartnerB == newPartnerB) {
     if (explicitOffset != nullptr) {
@@ -2958,13 +3151,6 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
 
   this->bondPartnersA[springEigenIdx] = static_cast<int>(newPartnerA);
   this->bondPartnersB[springEigenIdx] = static_cast<int>(newPartnerB);
-  for (Eigen::Index dir = 0; dir < 3; ++dir) {
-    this->bondPartnerCoordinatesA[3 * springEigenIdx + dir] =
-      3 * static_cast<int>(newPartnerA) + static_cast<int>(dir);
-    this->bondPartnerCoordinatesB[3 * springEigenIdx + dir] =
-      3 * static_cast<int>(newPartnerB) + static_cast<int>(dir);
-  }
-
   if (explicitOffset != nullptr) {
     this->bondBoxOffsets.segment(3 * springEigenIdx, 3) = *explicitOffset;
   } else {
@@ -2974,16 +3160,16 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
   this->linkSlipHalfEdge(newPartnerA, heA);
   this->linkSlipHalfEdge(newPartnerB, heB);
 
-  this->resetBondDuplicationPenalty(oldPartnerA);
+  this->resetSlipSpringActivity(oldPartnerA);
   if (oldPartnerB != oldPartnerA) {
-    this->resetBondDuplicationPenalty(oldPartnerB);
+    this->resetSlipSpringActivity(oldPartnerB);
   }
   if (newPartnerA != oldPartnerA && newPartnerA != oldPartnerB) {
-    this->resetBondDuplicationPenalty(newPartnerA);
+    this->resetSlipSpringActivity(newPartnerA);
   }
   if (newPartnerB != oldPartnerA && newPartnerB != oldPartnerB &&
       newPartnerB != newPartnerA) {
-    this->resetBondDuplicationPenalty(newPartnerB);
+    this->resetSlipSpringActivity(newPartnerB);
   }
 }
 
@@ -3048,7 +3234,7 @@ DPDSimulator::getUniverse(const bool withSlipsprings) const
   std::vector<double> vzs;
   vzs.reserve(nAtomsU);
 
-  for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(this->numAtoms * 3);
+  for (Eigen::Index i = 0; i < 3 * static_cast<Eigen::Index>(this->numAtoms);
        i += 3) {
     const double ux = this->coordinates[i];
     const double uy = this->coordinates[i + 1];
@@ -3228,21 +3414,15 @@ DPDSimulator::validateDebugState()
 Eigen::VectorXd
 DPDSimulator::getBondLengths() const
 {
-  Eigen::VectorXd bondDistances =
-    this->coordinates(this->bondPartnerCoordinatesB) -
-    this->coordinates(this->bondPartnerCoordinatesA) + this->bondBoxOffsets;
-  if (this->assumeBoxLargeEnough) {
-    // this should not do anything anymore, here,
-    // assuming the assumption holds.
-    this->box.handlePBC(bondDistances);
+  const Eigen::Index total = this->bondPartnersA.size();
+  Eigen::VectorXd lengths(total);
+  const int maxThreads = this->getNumOmpThreads();
+#pragma omp parallel for schedule(static) if (total >= 4096 && maxThreads > 1) \
+  num_threads(maxThreads)
+  for (Eigen::Index i = 0; i < total; ++i) {
+    lengths[i] = this->computeBondVector(this->coordinates, i).norm();
   }
-
-  return bondDistances
-    .reshaped(3,
-              static_cast<Eigen::Index>(this->numBonds + this->numSlipSprings))
-    .colwise()
-    .norm()
-    .transpose();
+  return lengths;
 }
 
 Eigen::VectorXd
@@ -3316,7 +3496,7 @@ DPDSimulator::validateState() const
     RUNTIME_EXP_IFN(this->idxFunctionalities[iEigen] ==
                       static_cast<int>(covBonds.size()),
                     "State violation: inconsistent idx functionalities");
-    RUNTIME_EXP_IFN(this->isRelocationTarget[iEigen] ==
+    RUNTIME_EXP_IFN(this->isRelocationTarget(i) ==
                       this->computeIsRelocationTarget(i),
                     "Relocation target status of bead " + std::to_string(i) +
                       " is out of date.");
@@ -3362,14 +3542,18 @@ DPDSimulator::validateState() const
   RUNTIME_EXP_IFN(totalSlipHe == maxSlipHe,
                   "State violation: visited slip-spring half-edge count "
                   "mismatch.");
-  RUNTIME_EXP_IFN(this->isRelocationTarget.size() == this->numAtoms,
+  RUNTIME_EXP_IFN(this->chainEndPosition.size() ==
+                    static_cast<size_t>(this->numAtoms),
                   "State violation: size of relocation targets incorrect.");
-  RUNTIME_EXP_IFN(this->isRelocationTarget.cast<int>().sum() ==
-                    static_cast<Eigen::Index>(this->chainEndIndices.size()),
-                  "Expect relocation targets to be equal to chain ends.");
-  for (const size_t i : this->chainEndIndices) {
+  RUNTIME_EXP_IFN(
+    std::ranges::count_if(this->chainEndPosition,
+                          [](const int32_t pos) { return pos >= 0; }) ==
+      static_cast<std::ptrdiff_t>(this->chainEndIndices.size()),
+    "Expect relocation targets to be equal to chain ends.");
+  for (size_t pos = 0; pos < this->chainEndIndices.size(); ++pos) {
+    const size_t i = this->chainEndIndices[pos];
     const Eigen::Index iEigen = static_cast<Eigen::Index>(i);
-    RUNTIME_EXP_IFN(this->isRelocationTarget[iEigen],
+    RUNTIME_EXP_IFN(this->chainEndPosition[i] == static_cast<int32_t>(pos),
                     "Expect chain ends to be relocation targets.");
     RUNTIME_EXP_IFN(this->idxFunctionalities[iEigen] <= 1 ||
                       this->allowRelocationInNetwork,
@@ -3379,12 +3563,6 @@ DPDSimulator::validateState() const
   // bonds
   RUNTIME_EXP_IFN(this->bondPartnersA.size() == this->bondPartnersB.size(),
                   "State violation: nr of bonds inconsistent.");
-  RUNTIME_EXP_IFN(this->bondPartnerCoordinatesA.size() ==
-                    3 * this->bondPartnersA.size(),
-                  "State violation: nr of bonds inconsistent.");
-  RUNTIME_EXP_IFN(this->bondPartnerCoordinatesB.size() ==
-                    3 * this->bondPartnersB.size(),
-                  "State violation: nr of bonds inconsistent.");
   RUNTIME_EXP_IFN(this->bondTypes.size() == this->bondPartnersA.size(),
                   "State violation: nr of bonds inconsistent.");
   RUNTIME_EXP_IFN(this->bondPartnersB.size() ==
@@ -3393,14 +3571,11 @@ DPDSimulator::validateState() const
   RUNTIME_EXP_IFN(this->bondBoxOffsets.size() ==
                     (this->numBonds + this->numSlipSprings) * 3,
                   "State violation: nr of box bond offsets incorrect.");
-  RUNTIME_EXP_IFN(
-    this->bondDuplicationPenalty.size() ==
-      (this->numBonds + this->numSlipSprings) * 3,
-    "State violation: nr of bond duplication penalities incorrect: got " +
-      std::to_string(this->bondDuplicationPenalty.size()) + " for " +
-      std::to_string(this->numBonds + this->numSlipSprings) + "bonds.");
+  RUNTIME_EXP_IFN(this->slipSpringActive.size() ==
+                    static_cast<size_t>(this->numSlipSprings),
+                  "State violation: nr of slip-spring activities incorrect.");
 
-  // bond duplication penalty
+  // slip-springs parallel to another bond are inactive
   std::unordered_set<size_t> partners;
   for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
     partners.clear();
@@ -3412,10 +3587,6 @@ DPDSimulator::validateState() const
                               ? this->bondPartnersB[bondEigenIdx]
                               : this->bondPartnersA[bondEigenIdx]);
       partners.insert(atomPartnerIdx);
-      RUNTIME_EXP_IFN(this->bondDuplicationPenalty.segment(3 * bondEigenIdx, 3)
-                        .isApprox(Eigen::Array3d::Constant(1.0)),
-                      "Incorrect bondDuplicationPenalty on covalent bond " +
-                        std::to_string(bondIdx) + ".");
     }
     for (int32_t he = this->slipHead[i]; he != -1;
          he = this->slipNext[static_cast<size_t>(he)]) {
@@ -3426,20 +3597,10 @@ DPDSimulator::validateState() const
         static_cast<size_t>(this->bondPartnersA[bondEigenIdx] == atomInt
                               ? this->bondPartnersB[bondEigenIdx]
                               : this->bondPartnersA[bondEigenIdx]);
-      const bool expectZero = partners.contains(atomPartnerIdx);
-      if (!expectZero) {
-        partners.insert(atomPartnerIdx);
-      }
-      RUNTIME_EXP_IFN(
-        this->bondDuplicationPenalty.segment(3 * bondEigenIdx, 3)
-          .isApprox(Eigen::Array3d::Constant(expectZero ? 0. : 1.)),
-        "Incorrect bondDuplicationPenalty: found bond " +
-          std::to_string(bondIdx) + " of " + std::to_string(this->numBonds) +
-          " (+ " + std::to_string(this->numSlipSprings) + ") to should have " +
-          std::to_string(expectZero ? 0 : 1) + " but it did not (" +
-          std::to_string(
-            this->bondDuplicationPenalty.segment(3 * bondEigenIdx, 3).sum()) +
-          ").");
+      const bool expectActive = partners.insert(atomPartnerIdx).second;
+      RUNTIME_EXP_IFN((this->slipSpringActive[s] != 0) == expectActive,
+                      "Expected slip-spring " + std::to_string(s) + " to be " +
+                        (expectActive ? "active" : "inactive") + ".");
     }
   }
 
@@ -3457,26 +3618,6 @@ DPDSimulator::validateState() const
     "Bonds with oneself are not allowed.");
   // loop springs
   for (Eigen::Index i = 0; i < this->numBonds + this->numSlipSprings; ++i) {
-    for (Eigen::Index dir = 0; dir < 3; ++dir) {
-      RUNTIME_EXP_IFN(
-        this->bondPartnerCoordinatesA[i * 3 + dir] ==
-          this->bondPartnersA[i] * 3 + static_cast<int>(dir),
-        "Bond partners not accurate: got partner coordinate idx " +
-          std::to_string(this->bondPartnerCoordinatesA[i * 3 + dir]) +
-          " but expected " +
-          std::to_string(this->bondPartnersA[i] * 3 + static_cast<int>(dir)) +
-          " at index " + std::to_string(i) + " and dir " + std::to_string(dir) +
-          ".");
-      RUNTIME_EXP_IFN(
-        this->bondPartnerCoordinatesB[i * 3 + dir] ==
-          this->bondPartnersB[i] * 3 + static_cast<int>(dir),
-        "Bond partners not accurate: got partner coordinate idx " +
-          std::to_string(this->bondPartnerCoordinatesB[i * 3 + dir]) +
-          " but expected " +
-          std::to_string(this->bondPartnersB[i] * 3 + static_cast<int>(dir)) +
-          " at index " + std::to_string(i) + " and dir " + std::to_string(dir) +
-          ".");
-    }
     if (i < static_cast<Eigen::Index>(this->numBonds)) {
       const std::span<const uint32_t> covA =
         this->covalentBondsOf(static_cast<size_t>(this->bondPartnersA[i]));

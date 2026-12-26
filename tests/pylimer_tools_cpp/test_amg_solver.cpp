@@ -3,12 +3,15 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <cstddef>
 #include <random>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -435,7 +438,7 @@ TEST_CASE("AMGSolver validates inputs and handles degenerate matrices",
     CHECK_THROWS_AS(AMGSolver(badCfg), std::invalid_argument);
 
     badCfg = AMGConfig();
-    badCfg.maxCoarseningRatio = 1.5;
+    badCfg.smoothingSteps = 0;
     CHECK_THROWS_AS(AMGSolver(badCfg), std::invalid_argument);
   }
 
@@ -478,4 +481,73 @@ TEST_CASE("AMGSolver validates inputs and handles degenerate matrices",
     CHECK(iters == 0);
     CHECK(X.norm() == 0.0);
   }
+}
+
+TEST_CASE("AMGSolver reports its hierarchy", "[AMGSolver]")
+{
+  using pylimer_tools::utils::AMGConfig;
+  using pylimer_tools::utils::AMGSolver;
+
+  const Eigen::SparseMatrix<double> L =
+    build3DCubicLatticeLaplacian(16, 16, 16);
+  AMGConfig cfg;
+  cfg.maxCoarseSize = 100;
+  cfg.smoothProlongator = GENERATE(false, true);
+  AMGSolver solver(cfg);
+  solver.compute(L);
+
+  const std::vector<Eigen::Index> sizes = solver.levelSizes();
+  REQUIRE(sizes.size() >= 3);
+  CHECK(sizes.size() == solver.numLevels());
+  CHECK(sizes.front() == L.rows());
+  CHECK(sizes.back() <= 100);
+  CHECK(std::is_sorted(sizes.rbegin(), sizes.rend()));
+
+  cfg.maxLevels = 2;
+  AMGSolver twoLevels(cfg);
+  twoLevels.compute(L);
+  CHECK(twoLevels.levelSizes() ==
+        std::vector<Eigen::Index>(sizes.begin(), sizes.begin() + 2));
+
+  // the solver can be reused, also for smaller matrices
+  const Eigen::SparseMatrix<double> small =
+    build3DCubicLatticeLaplacian(3, 3, 3);
+  solver.compute(small);
+  CHECK(solver.levelSizes() == std::vector<Eigen::Index>{ 27 });
+  const AMGSolver moved = std::move(solver);
+  CHECK(moved.size() == 27);
+}
+
+TEST_CASE("AMGSolver smoothing steps take effect with every smoother",
+          "[AMGSolver]")
+{
+  using pylimer_tools::utils::AMGConfig;
+  using pylimer_tools::utils::AMGSmootherType;
+  using pylimer_tools::utils::AMGSolver;
+
+  const Eigen::SparseMatrix<double> L =
+    build3DCubicLatticeLaplacian(14, 14, 14);
+  Eigen::MatrixXd B(L.rows(), 1);
+  std::mt19937_64 rng(3);
+  std::normal_distribution<double> dist(0.0, 1.0);
+  for (Eigen::Index i = 0; i < B.rows(); ++i) {
+    B(i, 0) = dist(rng);
+  }
+  B.array() -= B.mean();
+
+  AMGConfig cfg;
+  cfg.smoother = GENERATE(AMGSmootherType::CHEBYSHEV,
+                          AMGSmootherType::WEIGHTED_JACOBI,
+                          AMGSmootherType::SYMMETRIC_GAUSS_SEIDEL);
+  std::vector<int> iterations;
+  for (const int steps : { 1, 6 }) {
+    cfg.smoothingSteps = steps;
+    AMGSolver solver(cfg);
+    solver.compute(L);
+    Eigen::MatrixXd X;
+    iterations.push_back(0);
+    REQUIRE(solver.solve(B, X, 1e-10, 200, iterations.back()));
+    CHECK((L * X - B).norm() < 1e-9 * B.norm());
+  }
+  CHECK(iterations[1] < iterations[0]);
 }

@@ -6,12 +6,12 @@ import hashlib
 import io
 import os
 import warnings
-from typing import IO, Iterable, List, Optional, Tuple, Union
+from typing import IO, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
-from pylimer_tools.utils.cache_utility import PathLike, do_cache, load_cache
+from pylimer_tools.utils.cache_utility import CacheEntry, PathLike
 
 
 def _is_numeric_string(test: str) -> bool:
@@ -54,10 +54,11 @@ def detect_headers(
     """
     file_path = os.fspath(file)
     suffix = str(max_nr_of_lines_to_read)
-    cache_content = load_cache(file_path, suffix)
-
-    if cache_content is not None and use_cache:
-        return cache_content
+    cache = CacheEntry(file_path, suffix)
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     lines_read = 0
     previous_line: Optional[str] = None
@@ -98,7 +99,7 @@ def detect_headers(
             if lines_read > max_nr_of_lines_to_read and max_nr_of_lines_to_read > 0:
                 break
 
-    do_cache(results, file_path, suffix)
+    cache.store(results)
     return results
 
 
@@ -223,13 +224,12 @@ def get_thermo_cache_name_suffix(
     :return: A string to be used as cache file suffix
     :rtype: str
     """
-    if isinstance(header, Iterable):
-        header = "{}{}".format("".join("".join(header).split()), len(header))
-
-    # need to has header, as we could get a filename too long error otherwise.
-    # Admittedly, still possible for certain inputs
-    return "{}{}{}-thermo-param-cache.pickle".format(
-        hashlib.md5(header.encode()).hexdigest() if header is not None else "",
+    header_lines = [header] if isinstance(header, str) else header
+    # The header needs to be hashed, as we could get a filename too long error otherwise.
+    return "{}-{}-{}-thermo-param-cache.pickle".format(
+        hashlib.md5("\n".join(header_lines).encode()).hexdigest()
+        if header_lines is not None
+        else "",
         texts_to_read,
         min_line_len,
     )
@@ -264,7 +264,7 @@ def extract_thermo_params(
     :type texts_to_read: int
     :param min_line_len: The minimal length of a line to be accepted as data
     :type min_line_len: int
-    :param use_cache: Whether to use cache or not (though it will be written anyway).
+    :param use_cache: Whether to read from the cache or not (though it will be written anyway).
                      The cache is not read if the file changed meanwhile.
     :type use_cache: bool
     :param lines_to_read_to_detect_header: The number of lines to read when trying to detect headers
@@ -288,6 +288,7 @@ def extract_thermo_params(
                 if lines_to_read_to_detect_header > 0
                 else 1500
             ),
+            use_cache=use_cache,
         )
         if len(header) == 0:
             raise RuntimeError(
@@ -298,10 +299,11 @@ def extract_thermo_params(
             )
 
     suffix = get_thermo_cache_name_suffix(header, texts_to_read, min_line_len)
-    cache_content = load_cache(file_path, suffix)
-
-    if cache_content is not None and use_cache:
-        return cache_content
+    cache = CacheEntry(file_path, suffix)
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     def csv_buffer_to_df(csv_buffer: io.StringIO) -> pd.DataFrame:
         try:
@@ -358,7 +360,7 @@ def extract_thermo_params(
     else:
         df = pd.DataFrame()
 
-    do_cache(df, file_path, suffix)
+    cache.store(df)
 
     return df
 
@@ -439,10 +441,11 @@ def read_multi_section_separated_value_file(
             else "-any"
         )
     )
-    cache_content = load_cache(file_path, suffix)
-
-    if cache_content is not None and use_cache:
-        return cache_content
+    cache = CacheEntry(file_path, suffix)
+    if use_cache:
+        cache_content = cache.load()
+        if cache_content is not None:
+            return cache_content
 
     comment_char = comment if comment is not None else "#"
     if separator is None:
@@ -563,6 +566,6 @@ def read_multi_section_separated_value_file(
     except pd.errors.EmptyDataError:
         warnings.warn("Data file '{}' turned out to be empty".format(file_path))
         return pd.DataFrame()
-    do_cache(df, file_path, suffix)
+    cache.store(df)
 
     return df

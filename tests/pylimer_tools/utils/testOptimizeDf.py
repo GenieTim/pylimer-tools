@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-from pylimer_tools.utils.optimize_dataframe import *
+from pylimer_tools.utils.optimize_dataframe import reduce_mem_usage
 from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
 
 
@@ -21,7 +21,7 @@ class TestOptimizeDf(PandasComparingTestCase):
                 }
             ]
         )
-        optimizedDf = optimize(df)
+        optimizedDf = reduce_mem_usage(df, allow_float32=True, obj_to_category=True)
 
         expectedOptimizedDf = pd.DataFrame(
             [
@@ -35,8 +35,9 @@ class TestOptimizeDf(PandasComparingTestCase):
             ]
         )
 
-        # contents are equal
-        self.assertEqual(df, optimizedDf)
+        # the original is not modified
+        self.assertEqual(df["testFloat"].dtype, np.float64)
+        self.assertEqual(df["testInt"].dtype, np.int64)
         self.assertEqual(expectedOptimizedDf, optimizedDf)
 
     def testReduceMemUseage(self):
@@ -57,7 +58,8 @@ class TestOptimizeDf(PandasComparingTestCase):
             ]
         )
 
-        reducedMemDf = reduce_mem_usage(dfExtra)
+        reducedMemDf = reduce_mem_usage(dfExtra, inplace=True, allow_float32=True)
+        self.assertIs(reducedMemDf, dfExtra)
         expectedReducedMemDf = pd.DataFrame(
             [
                 {
@@ -105,14 +107,12 @@ class TestOptimizeDf(PandasComparingTestCase):
                 "value": [1.1, 1.2, 3.2, 1.3, 7.9, 8.9, 9.9, 10.0],
             }
         )
-        optimizedDf = optimize(df)
-        self.assertEqual(optimizedDf["categoryThingy"].dtype, "category")
         reducedDf = reduce_mem_usage(df, obj_to_category=True)
         self.assertEqual(reducedDf["categoryThingy"].dtype, "category")
 
     def testDatetimeFeatures(self):
         df = pd.DataFrame({"dateThingy": ["2022-08-12", "2021-07-13"]})
-        optimizedDf = optimize(df, datetime_features=["dateThingy"])
+        optimizedDf = reduce_mem_usage(df, datetime_features=["dateThingy"])
         self.assertTrue(
             len(
                 optimizedDf.loc[
@@ -142,7 +142,7 @@ class TestOptimizeDf(PandasComparingTestCase):
                 "float_col": np.array([1.234567, 2.345678, 3.456789], dtype=np.float64),
             }
         )
-        reduced = reduce_mem_usage(df, obj_to_category=True, inplace=False)
+        reduced = reduce_mem_usage(df, obj_to_category=True, allow_float32=True)
         self.assertEqual(reduced["zero_int"].dtype, np.int8)
         self.assertEqual(reduced["uint8_bound"].dtype, np.uint8)
         self.assertTrue(pd.api.types.is_bool_dtype(reduced["flag"].dtype))
@@ -150,20 +150,13 @@ class TestOptimizeDf(PandasComparingTestCase):
         self.assertEqual(reduced["str_col"].dtype, "category")
         self.assertEqual(reduced["float_col"].dtype, np.float32)
 
-        opt = optimize(df.copy())
-        self.assertEqual(opt["str_col"].dtype, "category")
-        self.assertTrue(pd.api.types.is_bool_dtype(opt["flag"].dtype))
-        self.assertEqual(opt["float_col"].dtype, np.float32)
-
     def test_empty_nullable_float16_and_complex_dtypes(self) -> None:
         truly_empty_df = pd.DataFrame()
-        reduced_truly_empty = reduce_mem_usage(
-            truly_empty_df, inplace=False, print_stats=True
-        )
+        reduced_truly_empty = reduce_mem_usage(truly_empty_df, print_stats=True)
         self.assertTrue(reduced_truly_empty.empty)
 
         empty_df = pd.DataFrame({"a": pd.Series([], dtype=np.int64)})
-        reduced_empty = reduce_mem_usage(empty_df, inplace=False, print_stats=True)
+        reduced_empty = reduce_mem_usage(empty_df, print_stats=True)
         self.assertTrue(reduced_empty.empty)
         self.assertEqual(reduced_empty["a"].dtype, np.int64)
 
@@ -174,8 +167,66 @@ class TestOptimizeDf(PandasComparingTestCase):
                 "cplx": np.array([1 + 2j, 3 + 4j, 5 + 6j], dtype=np.complex128),
             }
         )
-        reduced = reduce_mem_usage(df, inplace=False)
+        reduced = reduce_mem_usage(df)
         self.assertEqual(reduced["nullable_int"].dtype, pd.Int64Dtype())
         self.assertTrue(pd.isna(reduced["nullable_int"].iloc[1]))
         self.assertEqual(reduced["f16"].dtype, np.float16)
         self.assertEqual(reduced["cplx"].dtype, np.complex128)
+
+    def test_values_are_preserved_by_default(self) -> None:
+        df = pd.DataFrame(
+            {
+                "Step": np.array([2**24, 2**24 + 1, 2**24 + 2], dtype=np.float64),
+                "kB": np.array([1.380649e-23, 1e-42, 0.1]),
+                "id": np.array([3, 1, 200], dtype=np.int64),
+            }
+        )
+        original = df.copy()
+        reduced = reduce_mem_usage(df)
+        self.assertEqual(df, original)
+        self.assertEqual(reduced["Step"].dtype, np.float64)
+        self.assertEqual(reduced["kB"].dtype, np.float64)
+        # signed integers remain signed, such that differences can be negative
+        self.assertEqual(reduced["id"].dtype, np.int16)
+        self.assertEqual(reduced["id"].iloc[1] - reduced["id"].iloc[0], -2)
+        for column in df.columns:
+            self.assertTrue((reduced[column] == df[column]).all())
+
+    def test_opt_in_conversions(self) -> None:
+        df = pd.DataFrame(
+            {
+                "Step": np.array([2**24, 2**24 + 1, 2**24 + 2], dtype=np.float64),
+                "small_steps": np.array([0.0, 100.0, 200.0]),
+                "underflow": np.array([1.380649e-23, 1e-42, 0.1]),
+                "overflow": np.array([1e39, 1.0, np.nan]),
+                "special": np.array([np.nan, np.inf, 0.1]),
+                "id": np.array([3, 1, 200], dtype=np.int64),
+                "signed": np.array([-3, 1, 100], dtype=np.int64),
+            }
+        )
+        reduced = reduce_mem_usage(df, allow_float32=True, allow_unsigned=True)
+        for column in ("Step", "underflow", "overflow"):
+            self.assertEqual(reduced[column].dtype, np.float64, column)
+        for column in ("small_steps", "special"):
+            self.assertEqual(reduced[column].dtype, np.float32, column)
+        self.assertEqual(reduced["id"].dtype, np.uint8)
+        self.assertEqual(reduced["signed"].dtype, np.int8)
+
+    def test_categories_do_not_merge_values(self) -> None:
+        df = pd.DataFrame(
+            {
+                "mixed": pd.Series([1, True, 1.0, 1], dtype=object),
+                "lists": pd.Series([[1], [1], [1], [1]], dtype=object),
+                "distinct": ["a", "b", "c", "d"],
+                "repeated": ["a", "a", "a", "a"],
+            }
+        )
+        reduced = reduce_mem_usage(df, obj_to_category=True)
+        self.assertIs(reduced["mixed"].iloc[1], True)
+        for column in ("mixed", "lists", "distinct"):
+            self.assertEqual(reduced[column].dtype, df[column].dtype)
+        self.assertEqual(reduced["repeated"].dtype, "category")
+
+    def test_duplicate_column_names_are_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            reduce_mem_usage(pd.DataFrame([[1, 2]], columns=["a", "a"]))

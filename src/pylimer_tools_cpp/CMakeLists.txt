@@ -43,6 +43,7 @@ add_library(pylimer_tools
     sim/MEHPSimulator.cpp
     sim/DPDSimulator.cpp
     sim/RouseBrownianSimulator.cpp
+    utils/AMGSolver.cpp
     utils/CrosslinkerUniverseStats.cpp
     utils/MCUniverseGenerator.cpp
     utils/SparseLDLTSolver.cpp
@@ -169,7 +170,6 @@ if (APPLE)
     )
     set_source_files_properties(
         calc/AccelerateSparseShiftSolve.cpp
-        sim/MEHPLinearSystemSolver.cpp
         utils/SparseLDLTSolver.cpp
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
     )

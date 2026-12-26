@@ -371,7 +371,7 @@ TEST_CASE("MEHPForceBalance2 Metal SLE Solvers Benchmark",
   BENCHMARK("CPU Barzilai-Borwein (N=6000)")
   {
     int iters = 0;
-    return Eigen::gradientDescentBarzilaiBorwein(
+    return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
       A, b, 0.01, 1e-5, 500, iters, true);
   };
 }

@@ -6,7 +6,7 @@ PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 
 # Format C++ code
 if command -v clang-format &>/dev/null; then
-  find ./src/pylimer_tools_cpp \( -name "*.cpp" -o -name "*.h" \) -exec clang-format --style=file --fallback-style="Mozilla" -i {} +
+  find ./src/pylimer_tools_cpp \( -name "*.cpp" -o -name "*.h" -o -name "*.mm" \) -exec clang-format --style=file --fallback-style="Mozilla" -i {} +
   find ./tests/pylimer_tools_cpp \( -name "*.cpp" -o -name "*.h" \) -exec clang-format --style=file --fallback-style="Mozilla" -i {} +
 fi
 

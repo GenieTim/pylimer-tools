@@ -217,6 +217,11 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         self.assertEqual(len(gp_kpm), len(omega))
         self.assertTrue(np.all(np.isfinite(gp_kpm)))
 
+        with self.assertRaises(TypeError):
+            nma.solve_approx("SLQ")
+        # pybind11-stubgen cannot resolve the class names within a union
+        self.assertNotIn(" | ", type(nma).solve_approx.__doc__)
+
         self.assertIn("backend=ComputeBackend.AUTO", repr(SLQConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(HybridConfig()))
         self.assertIn("backend=ComputeBackend.AUTO", repr(KPMConfig()))

@@ -6,18 +6,29 @@
 
 namespace pylimer_tools::utils {
 
+/**
+ * @brief Keeps the first exception thrown by any thread, to rethrow it later,
+ * e.g. after an OpenMP region.
+ */
 class ParallelExceptionGuard
 {
 public:
+  /**
+   * @brief Whether an exception is available to rethrowIfException().
+   */
   [[nodiscard]] bool hasException() const noexcept
   {
-    return this->hasException_.load(std::memory_order_relaxed);
+    return this->state_.load(std::memory_order_acquire) == State::CAPTURED;
   }
 
   void capture(std::exception_ptr ex) noexcept
   {
-    if (ex && !this->hasException_.exchange(true, std::memory_order_acq_rel)) {
+    State expected = State::EMPTY;
+    if (ex && this->state_.compare_exchange_strong(
+                expected, State::CAPTURING, std::memory_order_relaxed)) {
       this->exception_ = std::move(ex);
+      // publishes exception_ to the threads that observe CAPTURED
+      this->state_.store(State::CAPTURED, std::memory_order_release);
     }
   }
 
@@ -38,13 +49,20 @@ public:
 
   void rethrowIfException() const
   {
-    if (this->exception_) {
+    if (this->hasException()) {
       std::rethrow_exception(this->exception_);
     }
   }
 
 private:
-  std::atomic<bool> hasException_{ false };
+  enum class State
+  {
+    EMPTY,
+    CAPTURING,
+    CAPTURED
+  };
+
+  std::atomic<State> state_{ State::EMPTY };
   std::exception_ptr exception_{ nullptr };
 };
 

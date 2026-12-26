@@ -10,7 +10,6 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <sstream>
-#include <variant>
 
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
@@ -439,24 +438,53 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("compute_eigenvectors") = false,
          py::arg("decompose_components") = true,
          py::arg("num_modes") = std::nullopt)
+    // one overload per config, as pybind11-stubgen cannot resolve the names of
+    // bound classes within a union
     .def(
       "solve_approx",
-      [](const NormalModeAnalyzer& self,
-         const std::optional<std::variant<SLQConfig, HybridConfig, KPMConfig>>&
-           config) {
-        if (!config.has_value()) {
-          return self.solveApprox();
-        }
-        return std::visit(
-          [&self](const auto& cfg) { return self.solveApprox(cfg); }, *config);
+      [](const NormalModeAnalyzer& self, const py::none&) {
+        return self.solveApprox();
       },
       R"pbdoc(
-      Compute an approximate / stochastic normal mode spectrum.
+      Compute an approximate / stochastic normal mode spectrum, automatically
+      choosing the method and its configuration.
 
-      :param config: SLQConfig, HybridConfig, KPMConfig, or None for AUTO
       :return: NormalModeSpectrum instance
       )pbdoc",
-      py::arg("config") = std::nullopt)
+      py::arg("config") = py::none())
+    .def("solve_approx",
+         py::overload_cast<const SLQConfig&>(&NormalModeAnalyzer::solveApprox,
+                                             py::const_),
+         R"pbdoc(
+      Compute an approximate normal mode spectrum using stochastic Lanczos
+      quadrature.
+
+      :param config: SLQConfig instance
+      :return: NormalModeSpectrum instance
+      )pbdoc",
+         py::arg("config"))
+    .def("solve_approx",
+         py::overload_cast<const HybridConfig&>(
+           &NormalModeAnalyzer::solveApprox, py::const_),
+         R"pbdoc(
+      Compute an approximate normal mode spectrum, combining exact slow modes
+      with a stochastic estimate of the remaining ones.
+
+      :param config: HybridConfig instance
+      :return: NormalModeSpectrum instance
+      )pbdoc",
+         py::arg("config"))
+    .def("solve_approx",
+         py::overload_cast<const KPMConfig&>(&NormalModeAnalyzer::solveApprox,
+                                             py::const_),
+         R"pbdoc(
+      Compute an approximate normal mode spectrum using the kernel polynomial
+      method.
+
+      :param config: KPMConfig instance
+      :return: NormalModeSpectrum instance
+      )pbdoc",
+         py::arg("config"))
     .def("chebyshev_moments",
          &NormalModeAnalyzer::chebyshevMoments,
          R"pbdoc(

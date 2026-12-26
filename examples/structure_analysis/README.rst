@@ -25,7 +25,7 @@ If you want even more control, you could assemble your own decomposition algorit
 
 See :doc:`/auto_examples/structure_analysis/plot_decompose_structure` for network decomposition examples,
 :doc:`/auto_examples/structure_analysis/plot_end_to_end_distribution` for computing chain end-to-end distance distributions, and
-:doc:`/auto_examples/structure_analysis/plot_structure_analysis` for extracting synthesis parameters (:math:`r`, :math:`p`, :math:`f`) via :func:`~pylimer_tools.analyse_networks.compute_stoichiometric_imbalance`, :func:`~pylimer_tools.analyse_networks.compute_crosslinker_conversion`, and :meth:`~pylimer_tools_cpp.Universe.determine_functionality_per_type`.
+:doc:`/auto_examples/structure_analysis/plot_structure_analysis` for extracting synthesis parameters (:math:`r`, :math:`p`, :math:`f`) via :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`, :func:`~pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion`, and :meth:`~pylimer_tools_cpp.Universe.determine_functionality_per_type`.
 
 Finding Loops
 ~~~~~~~~~~~~~

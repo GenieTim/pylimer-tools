@@ -30,6 +30,11 @@ struct MEHPLinearSolverConfig
   double residualReduction = 1e-9;
   int maxIterations = 50000;
   double springBreakingLength = -1.0;
+  /**
+   * Fraction of broken springs from which on the matrix is reassembled instead
+   * of updated in-place; the direct solvers and `AMG_PCG` always
+   * reassemble it.
+   */
   double inPlaceRebuildThreshold = 0.15;
   int cgFallbackMaxIterations = 20000;
   double gradientDescentLearningRate = 0.01;

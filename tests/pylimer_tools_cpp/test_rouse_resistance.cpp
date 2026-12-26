@@ -2338,3 +2338,192 @@ TEST_CASE("RouseBrownianSimulator FFT time-averaged observables",
     }
   }
 }
+
+namespace {
+
+struct SimpleAtoms
+{
+  std::vector<double> x{};
+  std::vector<double> y{};
+  std::vector<double> z{};
+  std::vector<int> nx{};
+};
+
+/** Universe in a cubic box of length 10, with all ny = nz = 0 */
+pylimer_tools::entities::Universe
+makeUniverse(const SimpleAtoms& atoms,
+             const std::vector<pylimer_tools::entities::AtomId>& bondFrom,
+             const std::vector<pylimer_tools::entities::AtomId>& bondTo)
+{
+  const size_t n = atoms.x.size();
+  std::vector<pylimer_tools::entities::AtomId> ids(n);
+  std::iota(ids.begin(), ids.end(), 1);
+  pylimer_tools::entities::Universe universe(10.0, 10.0, 10.0);
+  universe.addAtoms(ids,
+                    std::vector<int>(n, 1),
+                    atoms.x,
+                    atoms.y,
+                    atoms.z,
+                    atoms.nx.empty() ? std::vector<int>(n, 0) : atoms.nx,
+                    std::vector<int>(n, 0),
+                    std::vector<int>(n, 0));
+  universe.addBonds(bondFrom, bondTo);
+  return universe;
+}
+
+/** Edges of an open cubic lattice with `size` nodes per direction */
+void
+makeCubicLattice(const size_t size,
+                 std::vector<size_t>& from,
+                 std::vector<size_t>& to)
+{
+  for (size_t node = 0; node < size * size * size; ++node) {
+    size_t stride = 1;
+    for (size_t dir = 0; dir < 3; ++dir) {
+      if ((node / stride) % size + 1 < size) {
+        from.push_back(node);
+        to.push_back(node + stride);
+      }
+      stride *= size;
+    }
+  }
+}
+
+} // namespace
+
+TEST_CASE("RouseBrownianSimulator unwraps the coordinates of a Universe",
+          "[sim][RouseBrownianSimulator][PBC]")
+{
+  using ps::RouseUnwrapMode;
+
+  SECTION("Chain crossing the boundary without image flags")
+  {
+    // two molecules, of which the first one leaves the box twice
+    const SimpleAtoms atoms{ .x = { 8.0, 9.5, 1.0, 2.5, 5.0, 6.0 },
+                             .y = { 1.0, 0.2, 9.4, 9.0, 5.0, 5.0 },
+                             .z = { 5.0, 5.0, 5.0, 5.0, 5.0, 5.0 } };
+    const pylimer_tools::entities::Universe universe =
+      makeUniverse(atoms, { 1, 2, 3, 5 }, { 2, 3, 4, 6 });
+    const RouseUnwrapMode mode =
+      GENERATE(RouseUnwrapMode::AUTO, RouseUnwrapMode::BOND_CONTOUR);
+    const ps::RouseBrownianSimulator sim(universe, 1.0, 1.0, 0.0, 0.01, mode);
+    Eigen::MatrixXd expected(6, 3);
+    expected << 8.0, 1.0, 5.0, 9.5, 0.2, 5.0, 11.0, -0.6, 5.0, 12.5, -1.0, 5.0,
+      5.0, 5.0, 5.0, 6.0, 5.0, 5.0;
+    CHECK((sim.getPositions() - expected).cwiseAbs().maxCoeff() < 1e-12);
+
+    // the bonds are not stretched to the length of the box
+    const ps::RouseBrownianSimulator wrapped(
+      universe, 1.0, 1.0, 0.0, 0.01, RouseUnwrapMode::IMAGE_FLAGS);
+    CHECK(sim.getPotentialEnergy() < 5.0);
+    CHECK(wrapped.getPotentialEnergy() > 50.0);
+  }
+
+  SECTION("Image flags allow for bonds longer than half the box")
+  {
+    const SimpleAtoms atoms{
+      .x = { 1.0, 8.0 }, .y = { 0.0, 0.0 }, .z = { 0.0, 0.0 }, .nx = { 0, 1 }
+    };
+    const pylimer_tools::entities::Universe universe =
+      makeUniverse(atoms, { 1 }, { 2 });
+    const ps::RouseBrownianSimulator sim(universe);
+    CHECK_THAT(sim.getEndToEndVector()(0),
+               Catch::Matchers::WithinAbs(17.0, 1e-12));
+    const ps::RouseBrownianSimulator contour(
+      universe, 1.0, 1.0, 1.0, 0.01, RouseUnwrapMode::BOND_CONTOUR);
+    CHECK_THAT(contour.getEndToEndVector()(0),
+               Catch::Matchers::WithinAbs(-3.0, 1e-12));
+  }
+
+  SECTION("Cycles: local ones close, box-spanning ones cannot")
+  {
+    const SimpleAtoms local{ .x = { 9.5, 0.5, 0.5, 9.5 },
+                             .y = { 0.0, 0.0, 1.0, 1.0 },
+                             .z = { 0.0, 0.0, 0.0, 0.0 } };
+    const ps::RouseBrownianSimulator localRing(
+      makeUniverse(local, { 1, 2, 3, 4 }, { 2, 3, 4, 1 }));
+    CHECK_THAT(localRing.getPotentialEnergy(),
+               Catch::Matchers::WithinAbs(0.5 * 4.0, 1e-10));
+
+    const SimpleAtoms spanning{ .x = { 0.0, 2.5, 5.0, 7.5 },
+                                .y = { 0.0, 0.0, 0.0, 0.0 },
+                                .z = { 0.0, 0.0, 0.0, 0.0 } };
+    const ps::RouseBrownianSimulator spanningRing(
+      makeUniverse(spanning, { 1, 2, 3, 4 }, { 2, 3, 4, 1 }));
+    // exactly one bond is stretched, by the length of the box
+    CHECK_THAT(
+      spanningRing.getPotentialEnergy(),
+      Catch::Matchers::WithinAbs(0.5 * (3.0 * 2.5 * 2.5 + 7.5 * 7.5), 1e-10));
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator chooses a solver automatically",
+          "[sim][RouseBrownianSimulator]")
+{
+  using ps::RouseSolverType;
+
+  SECTION("Chains have no fill-in, hence are factorized")
+  {
+    ps::RouseBrownianSimulator chain =
+      ps::RouseBrownianSimulator::createLinearChain(500);
+    CHECK(chain.getSolverType() == RouseSolverType::AUTO);
+    CHECK(chain.getEffectiveSolverType() == RouseSolverType::DIRECT_LDLT);
+  }
+
+  SECTION("Lattices are factorized for stiff systems only")
+  {
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    makeCubicLattice(16, from, to);
+    ps::RouseBrownianSimulator sim(from, to, 1.0, 1.0, 1.0, 0.01);
+    CHECK(sim.getEffectiveSolverType() == RouseSolverType::CONJUGATE_GRADIENT);
+    ps::RouseBrownianSimulator reference(from, to, 1.0, 1.0, 1.0, 0.01);
+    reference.setSolverType(RouseSolverType::DIRECT_LDLT);
+    CHECK(reference.getEffectiveSolverType() == RouseSolverType::DIRECT_LDLT);
+    sim.step(5);
+    reference.step(5);
+    CHECK((sim.getPositions() - reference.getPositions()).norm() <
+          1e-8 * reference.getPositions().norm());
+
+    sim.setDt(1e4);
+    CHECK(sim.getEffectiveSolverType() == RouseSolverType::DIRECT_LDLT);
+    CHECK_NOTHROW(sim.step(1));
+  }
+}
+
+TEST_CASE("RouseBrownianSimulator interrupted or failed steps leave a valid "
+          "state",
+          "[sim][RouseBrownianSimulator]")
+{
+  SECTION("A failed conjugate gradient solve can be repeated")
+  {
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(20, 1.0, 50.0, 0.0, 0.5);
+    sim.initializeLinearPositions();
+    sim.setSolverType(ps::RouseSolverType::CONJUGATE_GRADIENT);
+    sim.setCGMaxIterations(1);
+    const Eigen::MatrixXd before = sim.getPositions();
+    CHECK_THROWS_AS(sim.step(), std::runtime_error);
+    CHECK(sim.getPositions() == before);
+  }
+
+  SECTION("The poll callback aborts the time-stepping")
+  {
+    ps::RouseBrownianSimulator sim =
+      ps::RouseBrownianSimulator::createLinearChain(5);
+    ps::RouseBrownianSimulator reference =
+      ps::RouseBrownianSimulator::createLinearChain(5);
+    int nrOfPolls = 0;
+    sim.setPollCallback([&nrOfPolls]() {
+      ++nrOfPolls;
+      if (nrOfPolls == 3) {
+        throw std::runtime_error("interrupted");
+      }
+    });
+    // steps are counted across the samples
+    CHECK_THROWS_AS(sim.run(100000, 1), std::runtime_error);
+    CHECK(nrOfPolls == 3);
+    reference.step(3 * 64);
+    CHECK(sim.getPositions() == reference.getPositions());
+  }
+}

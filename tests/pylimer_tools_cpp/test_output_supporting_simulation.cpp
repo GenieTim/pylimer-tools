@@ -87,8 +87,8 @@ public:
     this->coordinatesCallCount += 1;
     return this->coordinates;
   }
-  int getNumRelocations() const override { return this->numRelocations; }
-  int getNumShifts() const override { return this->numShifts; }
+  long int getNumRelocations() const override { return this->numRelocations; }
+  long int getNumShifts() const override { return this->numShifts; }
   long int getNumBondsToForm() const override { return this->numBondsToForm; }
   size_t getNumAtoms() const override { return this->numAtoms; }
   size_t getNumBonds() const override { return this->numBonds; }
@@ -152,7 +152,7 @@ TEST_CASE("OutputSupportingSimulation average output with 0, 1, and 2+ MSD "
 
     const std::vector<std::string> lines = readLines(f0);
     REQUIRE(lines.size() == 2);
-    CHECK(lines[0] == "# OutputStep\tStep");
+    CHECK(lines[0] == "OutputStep\tStep");
     const std::vector<std::string> cols = splitTab(lines[1]);
     REQUIRE(cols.size() == 2);
     CHECK(std::stod(cols[0]) == Catch::Approx(2.0));
@@ -185,7 +185,7 @@ TEST_CASE("OutputSupportingSimulation average output with 0, 1, and 2+ MSD "
 
     const std::vector<std::string> lines = readLines(f1);
     REQUIRE(lines.size() == 2);
-    CHECK(lines[0] == "# OutputStep\tMSD0_0");
+    CHECK(lines[0] == "OutputStep\tMSD0_0");
     const std::vector<std::string> cols = splitTab(lines[1]);
     REQUIRE(cols.size() == 2);
     CHECK(std::stod(cols[1]) == Catch::Approx(2.5));
@@ -223,7 +223,7 @@ TEST_CASE("OutputSupportingSimulation average output with 0, 1, and 2+ MSD "
 
     const std::vector<std::string> lines = readLines(f2);
     REQUIRE(lines.size() == 2);
-    CHECK(lines[0] == "# OutputStep\tMSD0_0\tMSD1_5");
+    CHECK(lines[0] == "OutputStep\tMSD0_0\tMSD1_5");
     const std::vector<std::string> cols = splitTab(lines[1]);
     REQUIRE(cols.size() == 3);
     CHECK(std::stod(cols[1]) == Catch::Approx(2.5));
@@ -256,7 +256,7 @@ TEST_CASE("OutputSupportingSimulation average output with 0, 1, and 2+ MSD "
 
     const std::vector<std::string> lines = readLines(fLate);
     REQUIRE(lines.size() == 2);
-    CHECK(lines[0] == "# OutputStep\tMSD0_0\tMSD1_0");
+    CHECK(lines[0] == "OutputStep\tMSD0_0\tMSD1_0");
     const std::vector<std::string> cols = splitTab(lines[1]);
     REQUIRE(cols.size() == 3);
     CHECK(std::stod(cols[1]) == Catch::Approx(1.0));

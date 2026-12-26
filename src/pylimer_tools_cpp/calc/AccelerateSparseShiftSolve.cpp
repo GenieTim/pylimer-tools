@@ -6,6 +6,7 @@
 
 #include "./AccelerateSparseShiftSolve.h"
 
+#include "../utils/GraphLaplacianUtils.h"
 #include <Eigen/AccelerateSupport>
 #include <Eigen/Sparse>
 #include <algorithm>
@@ -53,23 +54,10 @@ AccelerateShiftInvertOp::AccelerateShiftInvertOp(
                                 "square");
   }
   impl_->n = mat.rows();
-  impl_->shifted = mat;
-  for (Eigen::Index i = 0; i < impl_->n; ++i) {
-    impl_->shifted.coeffRef(i, i) += 0.0;
-  }
-  impl_->shifted.makeCompressed();
+  impl_->shifted = pylimer_tools::utils::scaleAndShiftDiagonal(mat, 1.0, 0.0);
   impl_->origDiag = impl_->shifted.diagonal();
-  impl_->diagValPtrs.assign(static_cast<size_t>(impl_->n), nullptr);
-
-  for (Eigen::Index col = 0; col < impl_->shifted.outerSize(); ++col) {
-    for (Eigen::SparseMatrix<double>::InnerIterator it(impl_->shifted, col); it;
-         ++it) {
-      if (it.row() == col) {
-        impl_->diagValPtrs[static_cast<size_t>(col)] = &it.valueRef();
-        break;
-      }
-    }
-  }
+  impl_->diagValPtrs =
+    pylimer_tools::utils::collectDiagonalPointers(impl_->shifted);
 }
 
 AccelerateShiftInvertOp::~AccelerateShiftInvertOp() = default;

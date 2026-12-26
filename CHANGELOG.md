@@ -22,7 +22,33 @@
   - Slip-springs no longer shift onto beads of the crosslinker type.
   - Bond formation is attempted when the *global* step is a multiple of `attempt_bond_formation_every`, instead of counting from the start of every `run_simulation` call.
   - Pair forces on the CPU are evaluated in cell order, so the same seed assigns the random numbers to other pairs than before.
+  - The caches of the curing, shear deformation and slip-spring rheology examples are recomputed accordingly. Their averages agree with the previous ones within the statistical uncertainty.
 - `DataFileWriter` compresses its output if the file name ends in `.gz`, `.gzip`, `.zst` or `.zstd`; pass `CompressionFormat.NONE` to `config_compression()` for the previous behaviour.
+- `DPDSimulator`:
+  - Slip-spring relocation uses the Metropolis–Hastings criterion by default; `config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)` selects the published rule, which violates detailed balance.
+  - Timings are only printed after `config_print_timings()`.
+  - Restart files of earlier versions cannot be read anymore.
+  - Invalid values for lambda, the spring constant, the restart output and the MSD atom lists are rejected.
+  - C++: `addBond(s)` is renamed to `addEdge(s)` since it takes vertex indices, `resetBondDuplicationPenalty` to `resetSlipSpringActivity`.
+- The header of average output files starts with `OutputStep` instead of `# OutputStep`. `read_avg_file`, `read_averages_file` and `AveFileReader` read both.
+- `pylimer_tools.calc.mehp_utilities` is removed. Use `MEHPSimulator` or `pylimer_tools.calc.miller_macosko_theory` instead.
+- `miller_macosko_theory` and `stoichiometric_relationships`:
+  - `compute_strand_number_density` returns a number density (1/volume) instead of a molar concentration, and uses the number-average molecular weight. The previous value was too high for strands of different molecular weights.
+  - `compute_modulus_decomposition` and `predict_shear_modulus` require `g_e_1` (previously silently that of PDMS) and take all arguments but `network` by keyword. `nu` must be a number density. All moduli are in MPa. The ideal ANM and PNM moduli exclude monofunctional strands.
+  - `predict_number_density_of_junction_points` and `predict_number_density_of_network_strands` use the crosslinkers per volume of the network if `crosslinker_number_density` is omitted, instead of their weight fraction; `r` and `p` precede `b2` in the former.
+  - `predict_gelation_point` returns `math.inf` if gelation is unreachable, `predict_maximum_p` returns 1.0 instead of `None` for `r = 0`, and `compute_entanglement_modulus` has no `temperature` argument anymore.
+  - Invalid arguments raise a `ValueError` instead of an `AssertionError`.
+- `Universe.compute_end_to_end_vectors_by_key()` and the end-to-end functions of `structure_analysis` follow the strands bead by bead instead of using the minimum image, and include primary loops. Parallel strands without beads get the key suffixes `#2`, `#3`, etc. Mean vectors are NumPy arrays.
+- `pylimer-analyse-networks` prints the crosslinker conversion $p_A$ and the extent of reaction $\max(p_A, p_B)$ with labels.
+- `optimize`, `optimize_floats`, `optimize_ints` and `optimize_objects` are merged into `reduce_mem_usage`, which returns a copy and preserves all values by default; see `allow_float32`, `allow_unsigned` and `inplace`.
+- `is_current_cache` and the `old` argument of `get_cache_file_name` are removed. `get_tail` rejects fractions outside [0, 1], and `max_percentage` limits `percentage`, too.
+- `Molecule.get_edges()` and `Molecule.get_bonds()` return NumPy arrays instead of lists.
+- `MEHPSolver.solve`, `MEHPNetwork.simplify` and `MEHPNetwork.deform_to` raise if `u` is not a writeable, one-dimensional float64 array, instead of silently not updating it.
+- C++ errors are no longer also printed to stderr.
+- `RouseBrownianSimulator`:
+  - The linear solver is chosen automatically by default (`RouseSolverType.AUTO`) instead of always being `DIRECT_LDLT`.
+  - A `Universe` whose image flags are all zero is unwrapped along its bonds. Pass `unwrap_mode=RouseUnwrapMode.IMAGE_FLAGS` for the previous behaviour, and `RouseUnwrapMode.BOND_CONTOUR` for universes whose non-zero flags do not match their bonds.
+- C++: `AMGConfig::maxCoarseningRatio` is removed, `preSmoothingSteps`/`postSmoothingSteps` are replaced by `smoothingSteps`. `gradientDescent*` moved from `Eigen` to `pylimer_tools::utils`.
 
 ### New Features
 - `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. Support depends on zlib and libzstd being available at build time (#15).
@@ -41,6 +67,13 @@
 - `BatchedCorrelator` correlates many synchronized signals at once, with the same results as one `Correlator` per signal (#14).
 - `Universe.compute_dangling_chain_weight_fraction()` and `Universe.compute_lower_bound_soluble_weight_fraction()`, used by the corresponding functions in `structure_analysis` (#14).
 - `MCUniverseGenerator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)` samples Gaussian chains exactly instead of equilibrating them with Metropolis steps. The functions `sample_strand_beads_on_demand`, `randomly_sample_entanglements` and `randomly_sample_entanglements_on_demand` offer it as `equilibration_mode` (#13).
+- `DPDSimulator`: `set_num_omp_threads()`, `deform_box_immediately()`, `reseed_randomness()`, `config_verlet_skin_mode()`, `config_print_timings()` and pickle support. `run_simulation` releases the GIL.
+- Miller–Macosko number densities for any crosslinker functionality, from `r` and `p` alone, and named tuples for results with several values.
+- `Universe.get_functionalities_of_type()`, `determine_chain_functionality_per_type()`, `count_strands_by_functionality()`, `count_bonds_between_crosslinkers_and_strands()` and `compute_backbone_weight_fraction()`.
+- `MEHPSolver.solve` and `MEHPNetwork.simplify` report displacements also if links are removed: those of the remaining links come first, the rest of `u` is NaN.
+- `pylimer_tools.calc` exports its submodules, `pylimer_tools.utils` its functions. The nomenclature defines $r$, $p_A$, $p_\min$, $f$ and $b_2$.
+- `RouseUnwrapMode`, `RouseSolverType.AUTO` and `RouseBrownianSimulator.get_effective_solver_type()`; `RouseSimulationResult` can be pickled.
+- `DPDSimulator` and `RouseBrownianSimulator` runs can be interrupted with Ctrl+C.
 
 ### Bug Fixes
 - `compute_bond_vectors` ignored the periodic boundary conditions.
@@ -50,6 +83,25 @@
 - `DPDSimulator` with free single beads (e.g. solvent): slip-springs could attach to them, after which the next shift move raised "Only crosslinkers are allowed to be single beads". Free beads are now never slip-spring partners nor relocation targets.
 - `DPDSimulator` restart files keep the order of the chain ends, so that a restarted run matches an uninterrupted one.
 - `link_strands_to_soluble_fraction` could stop above the target soluble fraction after undoing links. The result is now at or below the target, unless there are no more strand ends to link.
+- `DPDSimulator`:
+  - Runs started with outdated forces after changing parameters or bonds.
+  - An exception during a Metal run left an outdated state on the CPU, Metal bond forces lost precision for chains many box images away, and the Metal cell grid was limited to 2e6 cells.
+  - `config_bond_formation(0, {})` raised an error instead of stopping the bond formation.
+  - Shifting slip-springs one end at a time could raise an error after dynamic crosslinking, and violated detailed balance with `config_shift_possibility_empty(False)`.
+- `read_avg_file` returned no data for files with a single averaged value.
+- File readers could return cached data of another file with the same relative path, or outdated data. The cache is now private to the user, written atomically, and ignored if corrupted.
+- Miller–Macosko probabilities below the gel point, at complete reaction and for $f = 2$ no longer warn or raise, weight fractions of a network without bonds respect an explicit conversion, and quantities of different unit registries can be combined.
+- `unify_data_stepsizes` dropped rows for decimal step sizes.
+- `measure_weight_fraction_of_backbone` subtracted dangling chains of soluble clusters twice, and `compute_dangling_chain_weight_fraction` counted a crosslinker once per dangling chain.
+- End-to-end functions with `derive_image_flags=False` raised an error for rings without crosslinkers.
+- Metal force balance: concurrent solves shared GPU buffers, failed GPU commands went unnoticed, primary loops spanning the periodic box were ignored, and convergence was misreported after the CPU fallback. A solve that misses `residual_reduction` now raises or returns `ExitReason.MAX_STEPS`, also if it stopped early.
+- Arrays passed to Python `MEHPForceEvaluator` overrides could refer to freed memory after the call.
+- The runtime dependencies are declared, and the source distribution contains the Metal sources needed on macOS.
+- Serialization to files uses binary mode (relevant on Windows), and reports files that cannot be opened as well as invalid content.
+- Inconsistent indices when removing links or strands raise an error instead of corrupting memory in release builds.
+- `RouseBrownianSimulator` started with bonds as long as the box for chains that cross the periodic boundary without image flags, and a failed conjugate gradient step left partially updated positions.
+- Gradient descent solvers reported a non-finite residual as converged.
+- The direct solvers of `LinearSystemMEHPSolver` (`SLESolver.SIMPLICIAL_LLT`, `SIMPLICIAL_LDLT`, `SPARSE_LU`, `ACCELERATE_LLT`) failed on most networks, since the linear system is singular. They now fix one link per connected component. Direct solvers also yield the same link positions as `CONJUGATE_GRADIENT`, instead of shifting whole components.
 
 ### Performance
 - Normal mode analysis with `HybridConfig` solves small components densely without full-length vectors: 600 chains of 50 beads take 0.15 s and 19 MB instead of about 4 s and more than 8 GB.
@@ -62,6 +114,9 @@
 - Blue-noise placement of cross-linkers searches the nearest sample on a periodic grid instead of comparing with all previous samples (#13).
 - `link_strands_to_soluble_fraction` narrows down the number of links with a topological estimate, so that only few force relaxations are needed. The last one still decides, but the same seed can give a different network than before (#13).
 - `count_atoms_in_skin_distance` visits every pair once and looks up its bin directly; the counts are unchanged. Autocorrelations of `AveFileReader` use an FFT if many lags are requested (#14).
+- `DPDSimulator` bond forces on the CPU are multithreaded, about 3.5 times faster and need about a third of the memory (1e6 beads). Runs are reproducible for a fixed number of threads.
+- Stoichiometric imbalance, extent of reaction and strand counts are about 3 times faster, and the statistics of `pylimer-analyse-networks` about 8 times (1e6 atoms).
+- `RouseBrownianSimulator` steps are 2 to 4 times faster with conjugate gradient, and about 2 times with LDLT on large networks on macOS. The AMG solver holds about 40 % less memory.
 
 ## v0.9.0
 

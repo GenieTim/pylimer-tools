@@ -275,7 +275,7 @@ struct PeriodicGridGeometry
     const Eigen::Array3d boxL = box.getL();
     this->invL = Eigen::Array3d(1.0 / boxL[0], 1.0 / boxL[1], 1.0 / boxL[2]);
     this->cellWidth = this->perpL / this->nCellsD;
-    this->invCellWidth = this->nCellsD * this->invL;
+    this->invCellWidth = this->nCellsD * (1.0 / this->perpL);
   }
 
   [[nodiscard]] size_t flatIndex(const size_t x,

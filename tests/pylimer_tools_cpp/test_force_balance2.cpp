@@ -2778,6 +2778,16 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
   CHECK(forceBalancer.getNrOfActiveSprings() > 0);
   CHECK(forceBalancer.getExitReason() == pcm::ExitReason::X_TOLERANCE);
   CHECK(forceBalancer.getResidual() < 1e-5);
+
+#ifdef USE_METAL
+  if (solver == pcm::SLESolver::METAL_CG) {
+    // out of reach for float64, irrespective of the iterations left
+    cfg.residualReduction = 1e-30;
+    pcm::MEHPSimulator unconverged = pcm::MEHPSimulator(
+      universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
+    CHECK_THROWS_AS(unconverged.run(cfg), std::runtime_error);
+  }
+#endif
 }
 
 TEST_CASE("All MEHP compute correct dangling and soluble fractions",
@@ -3557,22 +3567,10 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
             << std::endl;
 
   {
-    const size_t numNodes = 4;
     const size_t numSprings = 4;
 
     Eigen::VectorXd coords(12);
     coords << 0, 0, 0, 1, 0, 0, 4, 0, 0, 0.05, 0, 0;
-
-    Eigen::SparseMatrix<double> dummyA(numNodes, numNodes);
-    dummyA.insert(0, 0) = 1.0;
-    dummyA.insert(1, 1) = 1.0;
-    dummyA.insert(2, 2) = 1.0;
-    dummyA.insert(3, 3) = 1.0;
-    dummyA.makeCompressed();
-    Eigen::VectorXd dummyB = coords;
-    int dummyIters = 0;
-    pcm::solveSLEMetalCG3D(
-      dummyA, dummyB, 1e-5, 1, dummyIters, coords, false, false);
 
     std::vector<int> springA = { 0, 0, 0, 1 };
     std::vector<int> springB = { 1, 2, 3, 2 };
@@ -3589,7 +3587,7 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
     springData.inactiveCutoff = 0.1;
 
     pcm::SpringEvaluationResult evalRes =
-      pcm::evaluateSpringStrainAndInactivityMetal(numNodes, springData);
+      pcm::evaluateSpringStrainAndInactivityMetal(coords, springData);
 
     std::cout << "GPU Spring Evaluation: numBroken = " << evalRes.numBroken
               << ", numInactive = " << evalRes.numInactive
@@ -4121,7 +4119,7 @@ TEST_CASE("MEHPForceBalance2 Metal Zero-Copy End-to-End Simulation Pipeline",
   CHECK(result.numBroken == 0);
   CHECK(result.totalFlagged == 0);
 
-  Eigen::VectorXd coords = pcm::getGpuResidentCoordinates(numNodes * 3);
+  const Eigen::VectorXd& coords = result.solutionCoordinates;
   CHECK(coords.size() == static_cast<Eigen::Index>(numNodes * 3));
   CHECK(coords.norm() > 0.0);
 }
@@ -4220,13 +4218,15 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
   SECTION("In-place update and threshold rebuild")
   {
     const double rebuildThreshold = GENERATE(0.90, 0.05);
+    const pcm::SLESolver solver = GENERATE(pcm::SLESolver::CONJUGATE_GRADIENT,
+                                           pcm::SLESolver::SIMPLICIAL_LDLT);
     pcm::MEHPSimulator fb(
       universe, {}, 2, pcm::EntanglementMode::MERGED_LINKS, nullptr, false);
     pcm::MEHPLinearSolverConfig cfg;
     cfg.simplificationMode =
       pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
     cfg.inactiveRemovalCutoff = 1e-6;
-    cfg.solver = pcm::SLESolver::SIMPLICIAL_LDLT;
+    cfg.solver = solver;
     cfg.springBreakingLength = 5.0;
     cfg.inPlaceRebuildThreshold = rebuildThreshold;
     CHECK_NOTHROW(fb.run(cfg));
@@ -5726,6 +5726,107 @@ TEST_CASE("MEHP AMG_PCG SLE solver", "[analysis][MEHPSimulator][AMGSolver]")
       for (size_t i = 0; i < simTest.getNrOfLinks(); ++i) {
         CHECK(simTest.getCurrentDisplacements()[static_cast<Eigen::Index>(
                 3 * i + 2)] == Catch::Approx(0.0));
+      }
+    }
+  }
+}
+
+TEST_CASE("MEHP direct solvers agree with the default on generated networks",
+          "[MEHPSimulator][MCUniverseGenerator][direct-solvers]")
+{
+  struct GeneratedNetworkCase
+  {
+    int nrOfStrands = 0;
+    // low conversions give many components, including isolated crosslinkers
+    double crosslinkerConversion = 0.0;
+    bool is2D = false;
+    pcm::StructureSimplificationMode simplificationMode =
+      pcm::StructureSimplificationMode::NO_SIMPLIFICATION;
+    double springBreakingLength = -1.0;
+  };
+  const GeneratedNetworkCase testCase = GENERATE(
+    GeneratedNetworkCase{ .nrOfStrands = 100, .crosslinkerConversion = 0.95 },
+    GeneratedNetworkCase{ .nrOfStrands = 100, .crosslinkerConversion = 0.3 },
+    GeneratedNetworkCase{
+      .nrOfStrands = 100, .crosslinkerConversion = 0.7, .is2D = true },
+    GeneratedNetworkCase{
+      .nrOfStrands = 100,
+      .crosslinkerConversion = 0.8,
+      .simplificationMode =
+        pcm::StructureSimplificationMode::INACTIVE_THEN_X2F },
+    GeneratedNetworkCase{ .nrOfStrands = 100,
+                          .crosslinkerConversion = 0.95,
+                          .springBreakingLength = 0.2 },
+    GeneratedNetworkCase{ .nrOfStrands = 2000, .crosslinkerConversion = 0.9 });
+  CAPTURE(testCase.nrOfStrands,
+          testCase.crosslinkerConversion,
+          testCase.is2D,
+          testCase.simplificationMode,
+          testCase.springBreakingLength);
+
+  constexpr int beadsPerStrand = 20;
+  constexpr double beadDensity = 0.85;
+  const double boxLength =
+    std::cbrt(testCase.nrOfStrands * (beadsPerStrand + 0.5) / beadDensity);
+  pu::MCUniverseGenerator generator(boxLength, boxLength, boxLength);
+  generator.setSeed(2024);
+  generator.addCrosslinkers(testCase.nrOfStrands / 2, 4, 2);
+  generator.addStrands(testCase.nrOfStrands, beadsPerStrand);
+  generator.linkStrandsToConversion(testCase.crosslinkerConversion);
+  const pcm::MEHPNetwork network = generator.getMEHPNetwork();
+  REQUIRE_FALSE(network.assumeBoxLargeEnough);
+  REQUIRE(network.springBoxOffset.cwiseAbs().maxCoeff() > 0.0);
+
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.residualReduction = 1e-12;
+  cfg.simplificationMode = testCase.simplificationMode;
+  cfg.springBreakingLength = testCase.springBreakingLength;
+
+  const auto runWith = [&](const pcm::SLESolver solver) -> pcm::MEHPSimulator {
+    cfg.solver = solver;
+    pcm::MEHPSimulator sim(network, nullptr, testCase.is2D);
+    const pcm::MEHPSolveResult result = sim.run(cfg);
+    CHECK(result.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(result.residual < 1e-8);
+    return sim;
+  };
+  const pcm::MEHPSimulator reference = runWith(pcm::SLESolver::DEFAULT);
+  if (testCase.crosslinkerConversion > 0.5) {
+    REQUIRE(reference.getStressTensor().trace() > 1e-4);
+  }
+  if (testCase.springBreakingLength > 0.0) {
+    REQUIRE(reference.getNrOfSprings() < network.nrOfSprings);
+  }
+
+  for (const pcm::SLESolver solver : {
+         pcm::SLESolver::SIMPLICIAL_LLT,
+         pcm::SLESolver::SIMPLICIAL_LDLT,
+         pcm::SLESolver::SPARSE_LU,
+         pcm::SLESolver::SPARSE_QR,
+#ifdef __APPLE__
+         pcm::SLESolver::ACCELERATE_LLT,
+         pcm::SLESolver::ACCELERATE_LDLT,
+#endif
+       }) {
+    DYNAMIC_SECTION(pcm::SLESolverNames[solver])
+    {
+      const pcm::MEHPSimulator sim = runWith(solver);
+      REQUIRE(sim.getNrOfSprings() == reference.getNrOfSprings());
+      CHECK((sim.getStressTensor() - reference.getStressTensor())
+              .cwiseAbs()
+              .maxCoeff() < 1e-10);
+      CHECK((sim.getGammaFactors(1.0) - reference.getGammaFactors(1.0))
+              .cwiseAbs()
+              .maxCoeff() < 1e-7);
+      // the free translation of every component must not depend on the solver;
+      // CG resets it along directions without any periodic offsets, which only
+      // simplification leaves behind here
+      if (testCase.simplificationMode ==
+          pcm::StructureSimplificationMode::NO_SIMPLIFICATION) {
+        CHECK(
+          (sim.getCurrentDisplacements() - reference.getCurrentDisplacements())
+            .cwiseAbs()
+            .maxCoeff() < 1e-6);
       }
     }
   }

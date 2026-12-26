@@ -1,5 +1,19 @@
 """
 This module provides functions to compute various quantities related to polymer networks from their structure.
+
+.. note::
+    Two quantities are commonly called :math:`p`. With :math:`N_A` reactive sites on
+    the crosslinkers, :math:`N_B` on the strands, and :math:`r = N_A / N_B`
+    (:func:`compute_stoichiometric_imbalance`):
+
+    - The crosslinker conversion :math:`p_A` (:func:`compute_crosslinker_conversion`) is the
+      fraction of the crosslinker sites that have reacted. It cannot exceed :math:`\\min(1, 1/r)`.
+      This is the :math:`p` of :mod:`pylimer_tools.calc.miller_macosko_theory`.
+    - The extent of reaction (:func:`compute_extent_of_reaction`) is the fraction of the sites of
+      the minority species that have reacted, i.e.,
+      :math:`\\max(p_A, p_B) = p_A \\max(1, r)` with :math:`p_B = r p_A`. It reaches 1 for any :math:`r`.
+
+    They are equal for :math:`r \\leq 1` only, as long as crosslinkers do not bond to each other directly.
 """
 
 from __future__ import annotations
@@ -10,9 +24,10 @@ import warnings
 from typing import TYPE_CHECKING, Tuple, Union
 
 import numpy as np
+import numpy.typing as npt
 
 if TYPE_CHECKING:
-    from pylimer_tools_cpp import Molecule, Universe
+    from pylimer_tools_cpp import Universe
 
 
 def determine_chain_functionality_per_type(
@@ -52,41 +67,7 @@ def determine_chain_functionality_per_type(
     :return: Dictionary mapping atom type to its chain/crosslinker functionality
     :rtype: dict[int, int]
     """
-    bead_func: dict[int, int] = network.determine_functionality_per_type()
-    if network.get_nr_of_atoms() == 0:
-        return bead_func
-
-    chains = network.get_chains_with_crosslinker(crosslinker_type=crosslinker_type)
-    max_xlink_bonds_per_type: dict[int, int] = {}
-    total_xlink_bonds = 0
-
-    for chain in chains:
-        xlink_atoms = chain.get_atoms_by_type(crosslinker_type)
-        n_xlink_bonds = sum(
-            1
-            for a in xlink_atoms
-            for nbr in chain.get_atoms_connected_to(a)
-            if nbr.get_type() != crosslinker_type
-        )
-        total_xlink_bonds += n_xlink_bonds
-        for atype in set(chain.get_atom_types()):
-            if atype != crosslinker_type:
-                if (
-                    atype not in max_xlink_bonds_per_type
-                    or n_xlink_bonds > max_xlink_bonds_per_type[atype]
-                ):
-                    max_xlink_bonds_per_type[atype] = n_xlink_bonds
-
-    result: dict[int, int] = {}
-    for atype, deg in bead_func.items():
-        if atype == crosslinker_type:
-            result[atype] = deg
-        elif total_xlink_bonds == 0:
-            result[atype] = 2
-        else:
-            result[atype] = max_xlink_bonds_per_type.get(atype, 0)
-
-    return result
+    return network.determine_chain_functionality_per_type(crosslinker_type)
 
 
 def _resolve_chain_functionality_per_type(
@@ -135,30 +116,6 @@ def _resolve_chain_functionality_per_type(
     return resolved
 
 
-def _get_strand_functionality(
-    strand: Molecule,
-    functionality_per_type: Mapping[int, int],
-    ignore_types_set: set[int],
-) -> int:
-    """
-    Determine the number of reactive sites (functionality) of a single strand.
-
-    Strands composed solely of ignored atom types contribute 0.
-    """
-    atom_types = set(strand.get_atom_types())
-    if not atom_types or atom_types.issubset(ignore_types_set):
-        return 0
-    relevant_types = atom_types - ignore_types_set
-    funcs = [
-        int(functionality_per_type[t])
-        for t in relevant_types
-        if t in functionality_per_type and functionality_per_type[t] is not None
-    ]
-    if not funcs:
-        return 2
-    return min(funcs)
-
-
 def count_strands_by_functionality(
     network: Universe,
     crosslinker_type: int = 2,
@@ -179,16 +136,13 @@ def count_strands_by_functionality(
     """
     if network.get_nr_of_atoms() == 0:
         return {}
-    chain_func_per_type = _resolve_chain_functionality_per_type(
-        network, crosslinker_type, functionality_per_type
+    return network.count_strands_by_functionality(
+        crosslinker_type,
+        _resolve_chain_functionality_per_type(
+            network, crosslinker_type, functionality_per_type
+        ),
+        list(ignore_types) if ignore_types is not None else [],
     )
-    ignore_types_set = set(ignore_types) if ignore_types is not None else set()
-    ignore_types_set.discard(crosslinker_type)
-    counts_by_func: dict[int, int] = {}
-    for strand in network.get_molecules(crosslinker_type):
-        func = _get_strand_functionality(strand, chain_func_per_type, ignore_types_set)
-        counts_by_func[func] = counts_by_func.get(func, 0) + 1
-    return counts_by_func
 
 
 def compute_stoichiometric_imbalance(
@@ -272,10 +226,14 @@ def compute_extent_of_reaction(
     ignore_types: Sequence[int] | None = None,
 ) -> float:
     """
-    Compute the extent of polymerization reaction
-    (nr. of formed bonds in reaction / max. nr. of bonds formable)
+    Compute the extent of the polymerization reaction
+    (nr. of formed bonds in reaction / max. nr. of bonds formable), i.e.,
+    the conversion of the minority species, :math:`\\max(p_A, p_B)`.
 
     .. note::
+        - This is not the :math:`p` of the functions in :mod:`pylimer_tools.calc.miller_macosko_theory`:
+          those expect the crosslinker conversion :math:`p_A`, see :func:`compute_crosslinker_conversion`,
+          which is smaller by the factor :math:`r` if there is an excess of crosslinkers (:math:`r > 1`).
         - if your system has a non-integer number of possible bonds (e.g. one site non-bonded),
           this will not be rounded/respected in any way
         - Monofunctional (:math:`B_1`) and solvent (:math:`B_0`) chains are accounted for
@@ -294,8 +252,7 @@ def compute_extent_of_reaction(
     if network.get_nr_of_atoms() == 0:
         return 1.0
 
-    crosslinks = network.get_atoms_by_type(crosslinker_type)
-    num_crosslinkers = len(crosslinks)
+    num_crosslinkers = network.count_atom_types().get(crosslinker_type, 0)
     if num_crosslinkers == 0:
         return 0.0
 
@@ -310,9 +267,6 @@ def compute_extent_of_reaction(
         functionality_per_type,
         warn_missing_crosslinker=True,
     )
-    ignore_types_set = set(ignore_types) if ignore_types is not None else set()
-    ignore_types_set.discard(crosslinker_type)
-
     strand_counts = count_strands_by_functionality(
         network, crosslinker_type, chain_func_per_type, ignore_types
     )
@@ -320,15 +274,9 @@ def compute_extent_of_reaction(
         func * cnt for func, cnt in strand_counts.items() if func > 0
     )
 
-    actually_formed_bonds = 0
-    for crosslink in crosslinks:
-        connected_to = network.get_atoms_connected_to(atom=crosslink)
-        actually_formed_bonds += sum(
-            1
-            for a in connected_to
-            if a.get_type() != crosslinker_type and a.get_type() not in ignore_types_set
-        )
-
+    actually_formed_bonds = network.count_bonds_between_crosslinkers_and_strands(
+        crosslinker_type, list(ignore_types) if ignore_types is not None else []
+    )
     crosslinker_formable_bonds = (
         num_crosslinkers * chain_func_per_type[crosslinker_type]
     )
@@ -381,90 +329,86 @@ def compute_fraction_of_bifunctional_reactive_sites(
 
 def compute_mean_end_to_end_distances(
     networks: Sequence[Universe], crosslinker_type: int = 2
-) -> dict:
+) -> dict[str, float]:
     """
-    Compute the mean end to end distance between each pair of (indirectly) connected crosslinker
+    Compute the norm of the mean end-to-end vector of each strand between two crosslinkers.
 
     :param networks: The different configurations of the polymer network to do the computation for
     :type networks: Sequence[Universe]
     :param crosslinker_type: The atom type to compute the in-between vectors for
     :type crosslinker_type: int
 
-    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: The norm of the mean difference vector
-    :rtype: dict
+    :return: a dictionary with the same keys as :func:`compute_end_to_end_vectors`,
+        and value: The norm of the mean end-to-end vector (not the mean of the norms)
+    :rtype: dict[str, float]
     """
-    r_tau_vectors = compute_mean_end_to_end_vectors(networks, crosslinker_type)
-    if len(r_tau_vectors) < 1:
-        return {}
-
-    return {key: math.hypot(*vector) for key, vector in r_tau_vectors.items()}
+    return {
+        key: math.hypot(*vector)
+        for key, vector in compute_mean_end_to_end_vectors(
+            networks, crosslinker_type
+        ).items()
+    }
 
 
 def compute_mean_end_to_end_vectors(
     networks: Sequence[Universe], crosslinker_type: int = 2
-) -> dict:
+) -> dict[str, npt.NDArray[np.float64]]:
     """
-    Compute the mean end to end vectors between each pair of (indirectly) connected crosslinker
+    Compute the mean end-to-end vector of each strand between two crosslinkers
+    over several configurations, e.g., the frames of a trajectory.
 
     :param networks: The different configurations of the polymer network to do the computation for
     :type networks: Sequence[Universe]
     :param crosslinker_type: The atom type to compute the in-between vectors for
     :type crosslinker_type: int
 
-    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: Their mean distance difference vector
-    :rtype: dict
+    :return: a dictionary with the same keys as :func:`compute_end_to_end_vectors`,
+        and value: The mean end-to-end vector
+    :rtype: dict[str, numpy.ndarray]
+    :raises ValueError: If the strands are not the same in all configurations
     """
     if len(networks) == 0:
         return {}
-    end_to_end_vectors = {}
-    key_counts = {}
-    divider = 1 / len(networks)
-    iteration = 0
-    for network in networks:
-        current_end_to_end_vectors = compute_end_to_end_vectors(
-            network, crosslinker_type
-        )
-        # the mean calculation in this for loop
-        # trades some memory for performance
-        # there are still many performance and memory
-        # improvements possible
-        # (e.g. computing connectivity only once, storing it only once, ....)
-        for key in current_end_to_end_vectors:
-            if key not in end_to_end_vectors:
-                if iteration > 0:
-                    raise ValueError(
-                        "Found molecule {} in network {}, but not in previous".format(
-                            key, iteration
-                        )
-                    )
-                end_to_end_vectors[key] = [0, 0, 0]
-                key_counts[key] = 0
-            for i in range(3):
-                end_to_end_vectors[key][i] += (
-                    current_end_to_end_vectors[key][i] * divider
-                )
-            key_counts[key] += 1
-        iteration += 1
-    if len(key_counts) > 0 and not all(c == len(networks) for c in key_counts.values()):
-        raise ValueError("The networks contain different molecules.")
-    return end_to_end_vectors
+    first_vectors = compute_end_to_end_vectors(networks[0], crosslinker_type)
+    keys = first_vectors.keys()
+    # the shape is ambiguous without any strands
+    vector_sum = np.array(list(first_vectors.values())).reshape(-1, 3)
+    for i in range(1, len(networks)):
+        vectors = compute_end_to_end_vectors(networks[i], crosslinker_type)
+        if vectors.keys() != keys:
+            raise ValueError(
+                f"The strands of network {i} are not the same as those of the first network."
+            )
+        vector_sum += np.array([vectors[key] for key in keys]).reshape(-1, 3)
+    return dict(zip(keys, vector_sum / len(networks)))
 
 
-def compute_end_to_end_vectors(network: Universe, crosslinker_type: int = 2) -> dict:
+def compute_end_to_end_vectors(
+    network: Universe, crosslinker_type: int = 2
+) -> dict[str, npt.NDArray[np.float64]]:
     """
-    Compute the end to end vectors between each pair of (indirectly) connected crosslinker
+    Compute the end-to-end vector of each strand between two crosslinkers.
+
+    The vectors are the sum of the bond vectors along the strand, which requires
+    all bonds (but not the strands) to be shorter than half the box.
+    Primary loops are included. Their vector is zero,
+    unless they wind around the periodic box. Dangling and free chains are not.
+
+    The vectors point from the crosslinker with the lower ID to the other one.
+    Primary loops are walked starting with the neighbour of the crosslinker
+    that has the lower atom ID. This keeps the directions consistent between timesteps.
 
     :param network: The polymer network to do the computation for
     :type network: Universe
     :param crosslinker_type: The atom type to compute the in-between vectors for
     :type crosslinker_type: int
 
-    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: Their difference vector
-    :rtype: dict
+    :return: a dictionary with key: the sorted IDs of all atoms of the strand, joined by "-"
+        (see :meth:`pylimer_tools_cpp.Molecule.get_key`), and value: The end-to-end vector.
+        Parallel strands without beads have the same atoms; from the second one on,
+        "#2", "#3", ... is appended to their key.
+    :rtype: dict[str, numpy.ndarray]
     """
-    # dangling, free chains and loops are irrelevant for our purposes;
-    # the vectors point from the crosslinker with the lower ID to the other one,
-    # which keeps the vector directions consistent between timesteps
     return network.compute_end_to_end_vectors_by_key(crosslinker_type)
 
 
@@ -475,8 +419,12 @@ def compute_crosslinker_conversion(
     functionality_per_type: Mapping[int, int | None] | None = None,
 ) -> float:
     """
-    Compute the extent of reaction of the crosslinkers
-    (actual functionality divided by target functionality)
+    Compute the crosslinker conversion :math:`p_A`
+    (actual functionality of the crosslinkers divided by their target functionality).
+
+    This is the :math:`p` of the functions in :mod:`pylimer_tools.calc.miller_macosko_theory`.
+    With an excess of crosslinkers (:math:`r > 1`), it cannot exceed :math:`1/r`, in contrast to
+    the extent of reaction, see :func:`compute_extent_of_reaction`.
 
     :param network: The polymer network to do the computation for
     :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network
@@ -533,7 +481,7 @@ def compute_effective_crosslinker_functionalities(
     """
     Compute the functionality of every crosslinker in the network
 
-    Bonds of a crosslinker with itself are not counted, consistent with
+    Bonds of a crosslinker with itself are not counted, parallel bonds are counted individually, consistent with
     :meth:`pylimer_tools_cpp.Universe.determine_effective_functionality_per_type`
     (see the definition of functionality in the nomenclature).
 
@@ -542,19 +490,7 @@ def compute_effective_crosslinker_functionalities(
     :return: The functionality of every crosslinker
     :rtype: list[int]
     """
-    if network.get_nr_of_atoms() == 0:
-        return []
-    bonds = network.get_bonds()
-    is_self_bond = np.equal(bonds["bond_from"], bonds["bond_to"])
-    bond_ends = np.concatenate([bonds["bond_from"], bonds["bond_to"]])
-    atom_ids, functionalities = np.unique(
-        bond_ends[~np.tile(is_self_bond, 2)], return_counts=True
-    )
-    functionality_by_id = dict(zip(atom_ids.tolist(), functionalities.tolist()))
-    return [
-        functionality_by_id.get(junction.get_id(), 0)
-        for junction in network.get_atoms_by_type(crosslinker_type)
-    ]
+    return network.get_functionalities_of_type(crosslinker_type).tolist()
 
 
 def compute_weight_fractions(network: Universe) -> dict:
@@ -571,30 +507,31 @@ def compute_weight_fractions(network: Universe) -> dict:
 
 
 def measure_weight_fraction_of_backbone(
-    network: Universe, crosslinker_type: int = 2
+    network: Universe,
+    crosslinker_type: int = 2,
+    rel_tol: float = 0.5,
+    abs_tol: Union[float, None] = None,
 ) -> float:
     """
-    Compute the weight fraction of network backbone in infinite network
+    Compute the weight fraction of network backbone in infinite network,
+    i.e., of everything that is neither dangling nor soluble.
+
+    Dangling chains of soluble clusters are subtracted only once.
 
     :param network: The network to compute the weight fraction for
     :param crosslinker_type: The atom type to use to split the molecules
-    :return: 1 - weightDangling/weightTotal - weightSoluble/weightTotal
+    :param rel_tol: The fraction of the maximum cluster weight that counts as soluble. Ignored if abs_tol is specified
+    :param abs_tol: The weight from which on a cluster is not soluble anymore
+    :return: The weight fraction, between 0 and 1. 0 for an empty network, 1 if the total weight is 0
     :rtype: float
 
     See also:
       - :func:`pylimer_tools.calc.structure_analysis.measure_weight_fraction_of_dangling_chains()`
       - :func:`pylimer_tools.calc.structure_analysis.measure_weight_fraction_of_soluble_material()`
     """
-    if network.get_nr_of_atoms() < 1:
-        return 0.0
-
-    weight_fraction_dangling, _ = measure_weight_fraction_of_dangling_chains(
-        network, crosslinker_type
+    return network.compute_backbone_weight_fraction(
+        crosslinker_type, soluble_rel_tol=rel_tol, soluble_abs_tol=abs_tol
     )
-
-    weight_fraction_soluble = measure_weight_fraction_of_soluble_material(network)
-
-    return 1.0 - weight_fraction_dangling - weight_fraction_soluble
 
 
 def measure_weight_fraction_of_dangling_chains(
@@ -606,6 +543,8 @@ def measure_weight_fraction_of_dangling_chains(
     .. note::
         Currently, only primary dangling chains are taken into account.
         There are other methods that incorporate more.
+        The crosslinker of a dangling chain counts as dangling.
+        Dangling chains of soluble clusters are included.
 
     :param network: The network to compute the weight fraction for
     :param crosslinker_type: The atom type to use to split the molecules

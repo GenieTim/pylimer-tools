@@ -4,6 +4,7 @@ import math
 import os
 import sys
 import unittest
+import warnings
 
 import numpy as np
 from pint import UnitRegistry
@@ -12,6 +13,9 @@ from pylimer_tools.calc.miller_macosko_theory import (
     _compute_validate_parameters,
     compute_entanglement_modulus,
     compute_miller_macosko_probabilities,
+    compute_probability_that_crosslink_is_effective,
+    compute_probability_that_crosslink_with_degree_is_dangling,
+    compute_trapping_factor,
     compute_modulus_decomposition,
     compute_weight_fraction_of_soluble_material,
     compute_weight_fraction_of_soluble_material_from_weight_fractions,
@@ -40,6 +44,17 @@ from pylimer_tools.io.unit_styles import UnitStyleFactory
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
 from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+
+
+def _compute_pdms_g_e_1(ureg, temperature=298.15):
+    """Melt entanglement modulus of PDMS, with an entanglement density of 94.79281 mol/m^3."""
+    return (
+        ureg.molar_gas_constant
+        * temperature
+        * ureg.kelvin
+        * 94.79281
+        * ureg("mol / meter**3")
+    ).to("MPa")
 
 
 class TestMMTAnalysisFunctions(UniverseUsingTestCase):
@@ -96,15 +111,21 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(1, predict_gelation_point(1, 2, 1))
 
     def test_shear_modulus_prediction(self):
+        g_e_1 = _compute_pdms_g_e_1(UnitRegistry())
         self.assertRaises(
             ValueError,
             lambda: predict_shear_modulus(
-                network=self.emptyUniverse, crosslinker_type=2, unit_style=None
+                network=self.emptyUniverse,
+                crosslinker_type=2,
+                unit_style=None,
+                g_e_1=g_e_1,
             ),
         )
         self.assertRaises(
             ValueError,
-            lambda: predict_shear_modulus(network=self.emptyUniverse, unit_style=None),
+            lambda: predict_shear_modulus(
+                network=self.emptyUniverse, unit_style=None, g_e_1=g_e_1
+            ),
         )
         self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
 
@@ -117,6 +138,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
                 crosslinker_type=2,
+                g_e_1=g_e_1,
             )
             .to("MPa")
             .magnitude,
@@ -127,6 +149,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
                 crosslinker_type=2,
+                g_e_1=g_e_1,
                 functionality_per_type={2: 4},
             )
             .to("MPa")
@@ -139,17 +162,26 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                 network=self.saturatedTestUniverse,
                 unit_style=unit_style,
                 crosslinker_type=2,
+                g_e_1=g_e_1,
             )
             .to("MPa")
             .magnitude,
         )
         ureg = UnitRegistry()
-        self.assertAlmostEqual(
+        # a mass concentration is not a number density, even if it is zero
+        with self.assertRaises(ValueError):
             compute_junction_modulus(
                 p=1, r=1, f=4, xlink_concentration_0=0 * ureg("g/nm^3"), b2=1, ureg=ureg
-            ).magnitude,
+            )
+        self.assertAlmostEqual(
+            compute_junction_modulus(
+                p=1, r=1, f=4, xlink_concentration_0=0 * ureg("1/nm^3"), b2=1, ureg=ureg
+            )
+            .to("MPa")
+            .magnitude,
             0.0,
         )
+        # Without junctions, only the entanglements contribute: beta = 0 => T_e = 1
         self.assertAlmostEqual(
             compute_extracted_modulus(
                 p=1,
@@ -160,8 +192,10 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                 w_sol=0.1,
                 ureg=ureg,
                 g_e_1=0.3 * ureg("MPa"),
-            ).magnitude,
-            0.0,
+            )
+            .to("MPa")
+            .magnitude,
+            0.3 / 0.9**2,
         )
 
     def test_predict_number_density_of_junction_points(self):
@@ -173,11 +207,19 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(self.testUniverse, 2), 0.0
         )
-        self.assertRaises(
-            NotImplementedError,
-            lambda: predict_number_density_of_junction_points(
+        # f = 5 with r = 5 / 2 and p = 1 / 3 is just beyond the gel point (K = 2.5 / 9 > 1 / 4)
+        alpha, _ = compute_miller_macosko_probabilities(r=2.5, p=1.0 / 3.0, f=5)
+        self.assertLess(alpha, 1.0)
+        self.assertAlmostEqual(
+            predict_number_density_of_junction_points(
                 self.testUniverse, 2, functionality_per_type={1: 2, 2: 5}
             ),
+            (3 / 1000)
+            * sum(
+                (1.0) * math.comb(5, m) * alpha ** (5 - m) * (1 - alpha) ** m
+                for m in range(3, 6)
+            ),
+            places=14,
         )
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(
@@ -186,11 +228,16 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             0.0,
         )
         self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        n_crosslinkers = self.saturatedTestUniverse.count_atom_types()[2]
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(
                 self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
             ),
-            0.08304616298035744,
+            # the number of crosslinkers per volume replaces their weight fraction
+            0.08304616298035744
+            * (n_crosslinkers / 1000)
+            / self.saturatedTestUniverse.compute_weight_fractions()[2],
+            places=12,
         )
 
     def test_predict_number_density_of_network_strands(self):
@@ -199,11 +246,19 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(self.testUniverse, 2), 0.0
         )
-        self.assertRaises(
-            NotImplementedError,
-            lambda: predict_number_density_of_network_strands(
+        # f = 5 with r = 5 / 2 and p = 1 / 3 is just beyond the gel point (K = 2.5 / 9 > 1 / 4)
+        alpha, _ = compute_miller_macosko_probabilities(r=2.5, p=1.0 / 3.0, f=5)
+        self.assertLess(alpha, 1.0)
+        self.assertAlmostEqual(
+            predict_number_density_of_network_strands(
                 self.testUniverse, 2, functionality_per_type={1: 2, 2: 5}
             ),
+            (3 / 1000)
+            * sum(
+                (m / 2) * math.comb(5, m) * alpha ** (5 - m) * (1 - alpha) ** m
+                for m in range(3, 6)
+            ),
+            places=14,
         )
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(
@@ -212,11 +267,16 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             0.0,
         )
         self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        n_crosslinkers = self.saturatedTestUniverse.count_atom_types()[2]
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(
                 self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
             ),
-            0.13752853164771697,
+            # the number of crosslinkers per volume replaces their weight fraction
+            0.13752853164771697
+            * (n_crosslinkers / 1000)
+            / self.saturatedTestUniverse.compute_weight_fractions()[2],
+            places=12,
         )
 
     def test_weight_fraction_calculations(self):
@@ -305,11 +365,12 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
 
     def test_soluble_material_weight_fraction_calculation(self):
         self.testUniverse.set_masses({1: 1, 2: 1})
-        self.assertRaises(
-            NotImplementedError,
-            lambda: compute_weight_fraction_of_soluble_material(
+        # f = 2 only extends the chains, i.e., cannot lead to a network before p = 1
+        self.assertAlmostEqual(
+            compute_weight_fraction_of_soluble_material(
                 self.testUniverse, 2, functionality_per_type={1: 2, 2: 2}
             ),
+            1.0,
         )
         self.assertRaises(
             ValueError,
@@ -419,6 +480,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         # these results are pretty certain, align with experimental results,
         # confirmed
         g_mmt_phantom, g_mmt_entanglement, g_anm, g_pnm = compute_modulus_decomposition(
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry(), 298),
             network=None,
             unit_style=unit_style,
             crosslinker_type=2,
@@ -441,6 +503,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
 
         # these in turn require further investigation into the involvement of r
         g_mmt_phantom, g_mmt_entanglement, g_anm, g_pnm = compute_modulus_decomposition(
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry(), 298),
             network=None,
             unit_style=unit_style,
             crosslinker_type=2,
@@ -604,18 +667,6 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertGreater(mu, 0.0)
         self.assertGreater(nu, mu)
 
-    def test_predict_number_density_weight_fractions_fallback_deprecated(self):
-        """Omitting crosslinker_number_density emits DeprecationWarning."""
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
-        with self.assertWarns(DeprecationWarning):
-            predict_number_density_of_junction_points(
-                self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
-            )
-        with self.assertWarns(DeprecationWarning):
-            predict_number_density_of_network_strands(
-                self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
-            )
-
     def test_modulus_decomposition_matches_junction_modulus_with_b2(self):
         """compute_modulus_decomposition must agree with compute_junction_modulus for b2 < 1."""
         from pylimer_tools_cpp import Universe
@@ -632,6 +683,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                     # [A_f]_0 = (2 * r / (f * (2 - b2))) * nu
                     xlink_conc_0 = (2 * r / (f * (2 - b2))) * nu
                     g_mmt_phantom, _, _, _ = compute_modulus_decomposition(
+                        g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
                         network=None,
                         unit_style=unit_style,
                         crosslinker_type=2,
@@ -694,6 +746,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         net.set_masses({1: 1.0, 2: 1.0, 3: 1.0, 4: 1.0})
 
         g_mmt_phantom, _, _, _ = compute_modulus_decomposition(
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
             network=net,
             unit_style=unit_style,
             crosslinker_type=2,
@@ -829,12 +882,14 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         )
         unit_style = UnitStyleFactory().get_unit_style("si")
         g_auto_partial, _, g_anm_partial, _ = compute_modulus_decomposition(
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
             network=net,
             unit_style=unit_style,
             crosslinker_type=2,
             functionality_per_type={2: 4},
         )
         g_auto_full, _, g_anm_full, _ = compute_modulus_decomposition(
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
             network=net,
             unit_style=unit_style,
             crosslinker_type=2,
@@ -909,7 +964,10 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             places=10,
         )
         g_ph, g_ent, _, _ = compute_modulus_decomposition(
-            network=b1_net, unit_style=unit_style, crosslinker_type=2
+            g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
+            network=b1_net,
+            unit_style=unit_style,
+            crosslinker_type=2,
         )
         self.assertAlmostEqual(g_ph.to("MPa").magnitude, 0.0, places=10)
         self.assertAlmostEqual(g_ent.to("MPa").magnitude, 0.0, places=10)
@@ -960,11 +1018,296 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             )
         with self.assertRaises(ValueError):
             compute_modulus_decomposition(
+                g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
                 network=self.saturatedTestUniverse,
                 ureg=ureg,
                 unit_style=None,
                 crosslinker_type=2,
             )
+
+    def test_probabilities_at_complete_reaction_and_below_gelation(self) -> None:
+        """No warnings, and exactly (0, 0) resp. (1, 1), at and beyond the limits."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for f in [3, 4, 5, 8]:
+                self.assertEqual(
+                    compute_miller_macosko_probabilities(r=1.0, p=1.0, f=f), (0.0, 0.0)
+                )
+                p_gel = predict_gelation_point(r=1.0, f=f)
+                for p in [0.0, 0.5 * p_gel, p_gel * (1 - 1e-12)]:
+                    self.assertEqual(
+                        compute_miller_macosko_probabilities(r=1.0, p=p, f=f),
+                        (1.0, 1.0),
+                    )
+            for p in [0.0, 0.5, 1.0]:
+                self.assertEqual(
+                    compute_miller_macosko_probabilities(r=1.0, p=p, f=2), (1.0, 1.0)
+                )
+            self.assertEqual(
+                compute_miller_macosko_probabilities(r=0.0, p=0.7, f=4), (1.0, 1.0)
+            )
+
+    def test_probabilities_solve_the_recursion(self) -> None:
+        """The recursion of Macosko & Miller must hold, with the non-trivial root."""
+        for f, r, b2 in itertools.product(
+            [3, 4, 5, 6, 10, 50, 100], [0.7, 1.0, 1.4], [0.8, 1.0]
+        ):
+            p_gel = predict_gelation_point(r=r, f=f, b2=b2)
+            p_max = predict_maximum_p(r=r, f=f)
+            if math.isinf(p_gel):
+                continue
+            for fraction in [1e-6, 1e-3, 0.1, 0.5, 0.9, 1.0]:
+                p = p_gel + fraction * (p_max - p_gel)
+                with self.subTest(f=f, r=r, b2=b2, p=p):
+                    alpha, beta = compute_miller_macosko_probabilities(r, p, f, b2)
+                    self.assertTrue(0.0 <= alpha < 1.0)
+                    # P(F_A^out) = 1 - p_A + p_A * (1 - b_2 + b_2 * P(F_B^out))
+                    self.assertAlmostEqual(
+                        alpha, 1 - p + p * (1 - b2 + b2 * beta), places=13
+                    )
+                    # P(F_B^out) = 1 - p_B + p_B * P(F_A^out)^(f - 1)
+                    self.assertAlmostEqual(
+                        beta, 1 - r * p + r * p * alpha ** (f - 1), places=13
+                    )
+
+    def test_probabilities_just_beyond_gelation_for_high_functionality(self) -> None:
+        """Near the gel point, 1 - alpha = 2 (K (f - 1) - 1) / (K (f - 1) (f - 2)) + O(eps^2)."""
+        for f in [3, 4, 5, 8, 20, 100]:
+            eps = 1e-6
+            k = (1 + eps) / (f - 1)
+            alpha, _ = compute_miller_macosko_probabilities(r=1.0, p=math.sqrt(k), f=f)
+            self.assertAlmostEqual((1 - alpha) * (f - 2) / (2 * eps), 1.0, places=4)
+
+    def test_probabilities_with_small_root(self) -> None:
+        """For small alpha, alpha = 1 / K - 1 to first order, instead of the trivial root 1."""
+        for f in [5, 6, 12]:
+            p = math.sqrt(1 - 1e-6)
+            alpha, _ = compute_miller_macosko_probabilities(r=1.0, p=p, f=f)
+            self.assertAlmostEqual(alpha / 1e-6, 1.0, places=5)
+
+    def test_brentq_agrees_with_closed_forms(self) -> None:
+        """The deflated polynomial solved for f > 4 has the closed-form roots for f = 3, 4."""
+        from scipy import optimize
+
+        for f, p in itertools.product([3, 4], [0.75, 0.9, 0.99]):
+            root = optimize.brentq(
+                lambda a: p**2 * sum(a**i for i in range(f - 1)) - 1, 0.0, 1.0
+            )
+            alpha, _ = compute_miller_macosko_probabilities(r=1.0, p=p, f=f)
+            self.assertAlmostEqual(alpha, root, places=10)
+
+    def test_invalid_probability_parameters(self) -> None:
+        for kwargs in (
+            {"r": 0.0, "p": 1.5, "f": 4},
+            {"r": -1.0, "p": 0.0, "f": 4},
+            {"r": 1.0, "p": -0.1, "f": 4},
+            {"r": 1.0, "p": math.nan, "f": 4},
+            {"r": math.inf, "p": 0.0, "f": 4},
+            {"r": 1.0, "p": 0.9, "f": 4.5},
+            {"r": 1.0, "p": 0.9, "f": 4, "b2": math.nan},
+        ):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                compute_miller_macosko_probabilities(**kwargs)
+        for call in (
+            lambda: compute_trapping_factor(1.1),
+            lambda: compute_probability_that_crosslink_is_effective(4, 3, -0.1),
+            lambda: compute_probability_that_crosslink_is_effective(4, 5, 0.0),
+            lambda: compute_probability_that_crosslink_with_degree_is_dangling(
+                4, 3, 0.5
+            ),
+        ):
+            with self.assertRaises(ValueError):
+                call()
+
+    def test_gelation_point_is_infinite_when_unreachable(self) -> None:
+        # p_A <= 1 for r < 1, and p_A <= 1 / r for r > 1
+        self.assertTrue(math.isinf(predict_gelation_point(r=0.3, f=4)))
+        self.assertTrue(math.isinf(predict_gelation_point(r=3.1, f=4)))
+        self.assertTrue(math.isinf(predict_gelation_point(r=1.0, f=4, b2=0.3)))
+        self.assertAlmostEqual(predict_gelation_point(r=1 / 3, f=4), 1.0)
+        self.assertAlmostEqual(predict_gelation_point(r=3.0, f=4), 1 / 3)
+        self.assertAlmostEqual(predict_gelation_point(r=0.5, f=4), math.sqrt(2 / 3))
+        self.assertEqual(predict_maximum_p(r=0, f=4), 1.0)
+
+    def test_soluble_fraction_rejects_other_strand_functionalities(self) -> None:
+        for g in [1, 3]:
+            with self.assertRaises(ValueError):
+                compute_weight_fraction_of_soluble_material_from_weight_fractions(
+                    r=1.0, p=0.9, f=4, w_f=0.1, w_g=0.9, g=g
+                )
+
+    def test_unbonded_network_with_analytical_conversion(self) -> None:
+        """A network without bonds must not override an explicitly given conversion."""
+        from pylimer_tools_cpp import Universe
+
+        net = Universe(10, 10, 10)
+        net.add_atoms(
+            [1, 2, 3], [2, 1, 1], [0.0, 1.0, 2.0], [0.0] * 3, [0.0] * 3, *[[0] * 3] * 3
+        )
+        net.set_masses({1: 1.0, 2: 1.0})
+        analytical = {
+            "crosslinker_type": 2,
+            "functionality_per_type": {1: 2, 2: 4},
+            "weight_fractions": {1: 0.9, 2: 0.1},
+            "r": 1.0,
+            "p": 0.9,
+            "b2": 1.0,
+        }
+        for compute, unreacted in (
+            (compute_weight_fraction_of_soluble_material, 1.0),
+            (compute_weight_fraction_of_dangling_chains, 0.0),
+            (compute_weight_fraction_of_backbone, 0.0),
+        ):
+            with self.subTest(function=compute.__name__):
+                self.assertEqual(compute(net, crosslinker_type=2), unreacted)
+                self.assertAlmostEqual(
+                    compute(net, **analytical), compute(None, **analytical)
+                )
+                self.assertNotAlmostEqual(compute(net, **analytical), unreacted)
+        self.assertEqual(predict_number_density_of_network_strands(net, 2), 0.0)
+
+    def test_network_without_crosslinkers(self) -> None:
+        """r == 0 is valid: everything is soluble."""
+        result = compute_weight_fraction_of_soluble_material(
+            None,
+            crosslinker_type=2,
+            functionality_per_type={1: 2, 2: 4},
+            weight_fractions={1: 1.0},
+            r=0.0,
+            p=0.0,
+            b2=1.0,
+        )
+        self.assertEqual(result, 1.0)
+
+    def test_number_densities_from_r_and_p(self) -> None:
+        """Number densities only need r and p, for any f, and nu - mu gives the modulus."""
+        ureg = UnitRegistry()
+        concentration = 0.05 * ureg("1/nm^3")
+        for f in [3, 4, 5, 8]:
+            with self.subTest(f=f):
+                params = {
+                    "functionality_per_type": {2: f},
+                    "r": 1.0,
+                    "p": 0.93,
+                    "crosslinker_number_density": concentration,
+                }
+                mu = predict_number_density_of_junction_points(**params)
+                nu = predict_number_density_of_network_strands(**params)
+                alpha, _ = compute_miller_macosko_probabilities(1.0, 0.93, f)
+                if f == 3:
+                    expected_mu, expected_nu = (1 - alpha) ** 3, 1.5 * (1 - alpha) ** 3
+                elif f == 4:
+                    three, four = 4 * alpha * (1 - alpha) ** 3, (1 - alpha) ** 4
+                    expected_mu, expected_nu = three + four, 1.5 * three + 2 * four
+                if f <= 4:
+                    self.assertAlmostEqual((mu / concentration).magnitude, expected_mu)
+                    self.assertAlmostEqual((nu / concentration).magnitude, expected_nu)
+                g_junction = compute_junction_modulus(
+                    p=0.93, r=1.0, f=f, xlink_concentration_0=concentration, ureg=ureg
+                )
+                self.assertAlmostEqual(
+                    g_junction.magnitude,
+                    ((nu - mu) * ureg.boltzmann_constant * 298.15 * ureg.kelvin)
+                    .to("MPa")
+                    .magnitude,
+                )
+        # complete reaction: every crosslink and every strand is effective
+        complete = {
+            "functionality_per_type": {2: 6},
+            "r": 1.0,
+            "p": 1.0,
+            "crosslinker_number_density": 2.0,
+        }
+        self.assertAlmostEqual(
+            predict_number_density_of_junction_points(**complete), 2.0
+        )
+        self.assertAlmostEqual(
+            predict_number_density_of_network_strands(**complete), 6.0
+        )
+        with self.assertRaises(ValueError):
+            predict_number_density_of_junction_points(
+                functionality_per_type={2: 4}, r=1.0, p=0.9
+            )
+
+    def test_modulus_units_and_registries(self) -> None:
+        """All moduli are in MPa, whichever units and registries are passed."""
+        ureg = UnitRegistry()
+        params = {"r": 1.0, "p": 0.95, "f": 4}
+        reference = compute_modulus_decomposition(
+            ureg=ureg,
+            nu=0.0469218 * ureg("1/nm^3"),
+            temperature=298 * ureg.kelvin,
+            g_e_1=0.23 * ureg("MPa"),
+            **params,
+        )
+        other_ureg = UnitRegistry()
+        foreign = compute_modulus_decomposition(
+            ureg=ureg,
+            nu=4.69218e25 * other_ureg("1/m^3"),
+            temperature=298 * other_ureg.kelvin,
+            g_e_1=2.3e5 * UnitRegistry()("Pa"),
+            **params,
+        )
+        for name, expected in reference._asdict().items():
+            with self.subTest(modulus=name):
+                self.assertEqual(str(expected.units), "megapascal")
+                self.assertEqual(str(getattr(foreign, name).units), "megapascal")
+                self.assertAlmostEqual(
+                    getattr(foreign, name).magnitude, expected.magnitude, places=10
+                )
+        self.assertAlmostEqual(reference.g_anm.magnitude, 0.1930520, places=5)
+
+        for bad in (
+            {"nu": 1.0 * ureg("mol/m^3")},
+            {"nu": 0.05},
+            {"g_e_1": 0.23 * ureg("1/nm^3")},
+            {"temperature": 298 * ureg("joule")},
+        ):
+            with self.subTest(**bad), self.assertRaises(ValueError):
+                compute_modulus_decomposition(
+                    **{
+                        "ureg": ureg,
+                        "nu": 0.05 * ureg("1/nm^3"),
+                        "g_e_1": 0.23 * ureg("MPa"),
+                        **params,
+                        **bad,
+                    }
+                )
+        # no silent default to the value of PDMS
+        with self.assertRaises(TypeError):
+            compute_modulus_decomposition(ureg=ureg, nu=0.05 * ureg("1/nm^3"), **params)
+
+    def test_ideal_moduli_exclude_monofunctional_strands(self) -> None:
+        """nu = [B_2] + [B_1], but only the B_2 strands count for the ideal ANM and PNM."""
+        ureg = UnitRegistry()
+        c_b2, c_b1 = 0.03, 0.02
+        result = compute_modulus_decomposition(
+            ureg=ureg,
+            r=1.0,
+            p=1.0,
+            f=4,
+            nu=(c_b2 + c_b1) * ureg("1/nm^3"),
+            b2=2 * c_b2 / (2 * c_b2 + c_b1),
+            g_e_1=0.2 * ureg("MPa"),
+        )
+        # 1 nm^-3 * k_B T = 1e27 * 1.380649e-23 * 298.15 Pa
+        kbt = 1.380649e-2 * 298.15
+        self.assertAlmostEqual(result.g_anm.magnitude, c_b2 * kbt)
+        self.assertAlmostEqual(result.g_pnm.magnitude, 0.5 * c_b2 * kbt)
+
+    def test_extracted_modulus_validates_soluble_fraction(self) -> None:
+        ureg = UnitRegistry()
+        for w_sol in [-0.1, 1.0, 1.5, math.nan]:
+            with self.subTest(w_sol=w_sol), self.assertRaises(ValueError):
+                compute_extracted_modulus(
+                    p=0.9,
+                    r=1.0,
+                    f=4,
+                    g_e_1=0.2 * ureg("MPa"),
+                    w_sol=w_sol,
+                    xlink_concentration_0=0.05 * ureg("1/nm^3"),
+                    ureg=ureg,
+                )
 
 
 if __name__ == "__main__":

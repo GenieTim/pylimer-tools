@@ -1,13 +1,16 @@
 #pragma once
 #ifdef CEREALIZABLE
 
+#include <algorithm>
 #include <fstream>
-#include <iostream>
+#include <limits>
 #include <random>
+#include <sstream>
 #include <string>
 #include <type_traits>
+#include <vector>
 
-#include "./VectorUtils.h"
+#include "./utilityMacros.h"
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <cereal/archives/binary.hpp>
@@ -38,6 +41,10 @@ load(Archive& archive, std::uniform_real_distribution<double>& distribution)
 {
   double a, b;
   archive(a, b);
+  if (!(a <= b)) {
+    throw Exception("Invalid serialized uniform distribution: bounds " +
+                    std::to_string(a) + " and " + std::to_string(b) + ".");
+  }
   distribution = std::uniform_real_distribution<double>(a, b);
 }
 
@@ -58,10 +65,43 @@ load(Archive& archive, std::mt19937& mt)
   archive(str);
   std::istringstream iss(str);
   iss >> mt;
+  if (iss.fail()) {
+    throw Exception("Invalid serialized state of a random number generator.");
+  }
 }
 
 ////////////////////////////////////////////////////////////////
 // MARK: Eigen objects serialization of
+
+/**
+ * @brief Check deserialized dimensions before they are used to allocate, or
+ * passed to Eigen, which only asserts their validity.
+ *
+ * @tparam Derived the dense type to load
+ */
+template<class Derived>
+inline void
+validateDenseDimensions(const Eigen::Index rows, const Eigen::Index cols)
+{
+  using ArrT = Eigen::PlainObjectBase<Derived>;
+  const auto isCompatible = [](const Eigen::Index size,
+                               const Eigen::Index fixedSize,
+                               const Eigen::Index maxSize) -> bool {
+    return size >= 0 && (fixedSize == Eigen::Dynamic || size == fixedSize) &&
+           (maxSize == Eigen::Dynamic || size <= maxSize);
+  };
+  constexpr Eigen::Index maxNrOfElements =
+    std::numeric_limits<Eigen::Index>::max() /
+    static_cast<Eigen::Index>(sizeof(typename Derived::Scalar));
+  if (!isCompatible(
+        rows, ArrT::RowsAtCompileTime, ArrT::MaxRowsAtCompileTime) ||
+      !isCompatible(
+        cols, ArrT::ColsAtCompileTime, ArrT::MaxColsAtCompileTime) ||
+      (cols > 0 && rows > maxNrOfElements / cols)) {
+    throw Exception("Invalid serialized matrix dimensions: " +
+                    std::to_string(rows) + " x " + std::to_string(cols) + ".");
+  }
+}
 
 template<class Archive, class Derived>
 inline void
@@ -108,6 +148,7 @@ CEREAL_LOAD_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived>& m)
     if (cols == Eigen::Dynamic) {
       ar(cols);
     }
+    validateDenseDimensions<Derived>(rows, cols);
     m.resize(rows, cols);
     ar(binary_data(m.data(),
                    static_cast<std::size_t>(static_cast<std::size_t>(rows) *
@@ -118,6 +159,7 @@ CEREAL_LOAD_FUNCTION_NAME(Archive& ar, Eigen::PlainObjectBase<Derived>& m)
     ar(rows);
     Eigen::Index cols = 0;
     ar(cols);
+    validateDenseDimensions<Derived>(rows, cols);
     m.resize(rows, cols);
     for (Eigen::Index i = 0; i < rows; ++i) {
       for (Eigen::Index j = 0; j < cols; ++j) {
@@ -160,16 +202,34 @@ CEREAL_LOAD_FUNCTION_NAME(
   Eigen::Index cols = 0;
   Eigen::Index nonZeros = 0;
   ar(rows, cols, nonZeros);
-  mat.resize(rows, cols);
+  constexpr StorageIndex maxIndex = std::numeric_limits<StorageIndex>::max();
+  if (rows < 0 || cols < 0 || nonZeros < 0 || rows > maxIndex ||
+      cols > maxIndex || nonZeros > maxIndex ||
+      (nonZeros > 0 &&
+       (rows == 0 || cols == 0 || (nonZeros - 1) / cols >= rows))) {
+    throw Exception("Invalid serialized sparse matrix dimensions: " +
+                    std::to_string(rows) + " x " + std::to_string(cols) +
+                    " with " + std::to_string(nonZeros) + " non-zeros.");
+  }
   std::vector<Eigen::Triplet<Scalar, StorageIndex>> triplets;
-  triplets.reserve(static_cast<size_t>(nonZeros));
+  // a corrupt count must not lead to a huge allocation: beyond this, the memory
+  // only grows with the entries that are really there
+  constexpr Eigen::Index maxInitialReserve = Eigen::Index{ 1 } << 20;
+  triplets.reserve(static_cast<size_t>(std::min(nonZeros, maxInitialReserve)));
   for (Eigen::Index i = 0; i < nonZeros; ++i) {
     Eigen::Index r = 0, c = 0;
     Scalar v = 0;
     ar(r, c, v);
+    if (r < 0 || r >= rows || c < 0 || c >= cols) {
+      throw Exception("Invalid serialized sparse matrix entry at (" +
+                      std::to_string(r) + ", " + std::to_string(c) + ") of a " +
+                      std::to_string(rows) + " x " + std::to_string(cols) +
+                      " matrix.");
+    }
     triplets.emplace_back(
       static_cast<StorageIndex>(r), static_cast<StorageIndex>(c), v);
   }
+  mat.resize(rows, cols);
   mat.setFromTriplets(triplets.begin(), triplets.end());
 }
 
@@ -200,38 +260,104 @@ deserializeFromString(T& obj, const std::string& in)
   iarchive(obj);
 }
 
-template<typename T>
-void
-serializeToFile(const T& obj, const std::string file)
+enum class ArchiveFormat
 {
-  std::ofstream os(file);
+  BINARY,
+  JSON,
+  XML
+};
+
+/**
+ * @brief Deduce the archive format from the ending of the file name.
+ */
+inline ArchiveFormat
+getArchiveFormat(const std::string& file)
+{
   if (file.ends_with("json")) {
-    cereal::JSONOutputArchive oarchive(os);
-    oarchive(obj);
-  } else if (file.ends_with("xml")) {
-    cereal::XMLOutputArchive oarchive(os);
-    oarchive(obj);
-  } else {
-    cereal::BinaryOutputArchive oarchive(os);
-    oarchive(obj);
+    return ArchiveFormat::JSON;
   }
+  if (file.ends_with("xml")) {
+    return ArchiveFormat::XML;
+  }
+  return ArchiveFormat::BINARY;
 }
 
+/**
+ * @brief The mode to open a file with, in addition to in/out. Without
+ * `binary`, Windows translates line endings, which corrupts binary archives.
+ */
+inline std::ios::openmode
+getArchiveOpenMode(const ArchiveFormat format)
+{
+  return format == ArchiveFormat::BINARY ? std::ios::binary
+                                         : std::ios::openmode{};
+}
+
+/**
+ * @throws std::runtime_error if the file cannot be opened or written
+ */
 template<typename T>
 void
-deserializeFromFile(T& obj, const std::string file)
+serializeToFile(const T& obj, const std::string& file)
 {
-  std::ifstream is(file);
-  if (file.ends_with("json")) {
-    cereal::JSONInputArchive iarchive(is);
-    iarchive(obj);
-  } else if (file.ends_with("xml")) {
-    cereal::XMLInputArchive iarchive(is);
-    iarchive(obj);
-  } else {
-    cereal::BinaryInputArchive iarchive(is);
-    iarchive(obj);
+  const ArchiveFormat format = getArchiveFormat(file);
+  std::ofstream os(file, std::ios::out | getArchiveOpenMode(format));
+  RUNTIME_EXP_IFN(os.is_open(),
+                  "Failed to open file '" + file + "' for writing.");
+  // the archives write their end when they are destructed
+  switch (format) {
+    case ArchiveFormat::JSON: {
+      cereal::JSONOutputArchive oarchive(os);
+      oarchive(obj);
+      break;
+    }
+    case ArchiveFormat::XML: {
+      cereal::XMLOutputArchive oarchive(os);
+      oarchive(obj);
+      break;
+    }
+    case ArchiveFormat::BINARY:
+    default: {
+      cereal::BinaryOutputArchive oarchive(os);
+      oarchive(obj);
+      break;
+    }
   }
+  os.close();
+  RUNTIME_EXP_IFN(!os.fail(), "Failed to write file '" + file + "'.");
+}
+
+/**
+ * @throws std::runtime_error if the file cannot be opened or its content is
+ * invalid
+ */
+template<typename T>
+void
+deserializeFromFile(T& obj, const std::string& file)
+{
+  const ArchiveFormat format = getArchiveFormat(file);
+  std::ifstream is(file, std::ios::in | getArchiveOpenMode(format));
+  RUNTIME_EXP_IFN(is.is_open(),
+                  "Failed to open file '" + file + "' for reading.");
+  switch (format) {
+    case ArchiveFormat::JSON: {
+      cereal::JSONInputArchive iarchive(is);
+      iarchive(obj);
+      break;
+    }
+    case ArchiveFormat::XML: {
+      cereal::XMLInputArchive iarchive(is);
+      iarchive(obj);
+      break;
+    }
+    case ArchiveFormat::BINARY:
+    default: {
+      cereal::BinaryInputArchive iarchive(is);
+      iarchive(obj);
+      break;
+    }
+  }
+  RUNTIME_EXP_IFN(!is.bad(), "Failed to read file '" + file + "'.");
 }
 }
 

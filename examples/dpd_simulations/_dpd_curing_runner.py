@@ -11,7 +11,7 @@ Provides parallelized, cache-friendly study functions comparing:
    distance distributions P(R_ee).
 3. Mechanical equilibrium shear moduli (MEHPSimulator with EntanglementMode.NONE
    and EntanglementMode.MERGED_LINKS) and active/dangling/soluble weight fractions.
-4. OpenMP multi-threaded RNG non-determinism benchmark (OMP_NUM_THREADS=1 vs 2
+4. OpenMP reproducibility benchmark (OMP_NUM_THREADS=1 vs 2
    with identical initial configuration and random seed).
 
 This module is prefixed with an underscore so Sphinx-Gallery ignores it when

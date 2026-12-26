@@ -68,7 +68,7 @@ pip install pylimer-tools
 
 #### Requirements
 
-Build requires CMake, a C++17 compiler, and (optionally) Ninja for faster builds.
+Build requires CMake, a C++20 compiler, and (optionally) Ninja for faster builds.
 
 #### Build
 

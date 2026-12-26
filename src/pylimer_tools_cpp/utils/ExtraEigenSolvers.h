@@ -1,8 +1,36 @@
 #pragma once
 
 #include <Eigen/Dense>
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <stdexcept>
+#include <string>
 
-namespace Eigen {
+namespace pylimer_tools::utils {
+
+/**
+ * @brief Whether to go on iterating.
+ *
+ * @throws std::runtime_error if the residual is not finite, as the iteration
+ * cannot recover from that
+ */
+inline bool
+needsGradientDescentIteration(const double residualNorm,
+                              const double initialNorm,
+                              const double tolerance,
+                              const int iteration,
+                              const int maxIterations)
+{
+  if (!std::isfinite(residualNorm)) {
+    throw std::runtime_error(
+      "Gradient descent diverged: the residual is not finite after " +
+      std::to_string(iteration) +
+      " iterations. The matrix might not be definite, or the learning rate too "
+      "large.");
+  }
+  return residualNorm > tolerance * initialNorm && iteration < maxIterations;
+}
 
 /**
  * @brief Solves the linear system Ax = b using steepest descent method.
@@ -18,22 +46,20 @@ namespace Eigen {
  * @tparam MatrixType The type of matrix A (must be SPD)
  * @param A The symmetric positive definite coefficient matrix
  * @param b The right-hand side vector
- * @param learningRate Unused (kept for API compatibility, use
- * gradientDescentBarzilaiBorwein for non-SPD)
  * @param tolerance Convergence tolerance based on relative residual norm
  * @param maxIterations Maximum number of iterations allowed
- * @param iteration Reference to counter storing iterations performed
+ * @param iteration Receives the number of iterations performed
  * @param initialX Initial solution vector (if empty, uses zero vector)
  * @param initialResidual Initial residual norm (if negative, computes from
  * initial solution)
  * @param iterationCallback Optional callback (return true to stop early)
  * @return The solution vector x approximating the solution to Ax = b
+ * @throws std::runtime_error if the residual becomes non-finite
  */
 template<typename MatrixType>
-static inline Eigen::VectorXd
+Eigen::VectorXd
 gradientDescent(const MatrixType& A,
                 const Eigen::VectorXd& b,
-                double learningRate,
                 const double tolerance,
                 const int maxIterations,
                 int& iteration,
@@ -42,6 +68,7 @@ gradientDescent(const MatrixType& A,
                 const std::function<bool(int, const Eigen::VectorXd&)>&
                   iterationCallback = nullptr)
 {
+  iteration = 0;
   Eigen::VectorXd x =
     initialX.size() == b.size()
       ? initialX
@@ -53,8 +80,8 @@ gradientDescent(const MatrixType& A,
     initialResidual > 0.0 ? initialResidual : residual.norm();
   double residualNorm = residual.norm();
 
-  while ((residualNorm / initialNorm) > tolerance &&
-         iteration < maxIterations) {
+  while (needsGradientDescentIteration(
+    residualNorm, initialNorm, tolerance, iteration, maxIterations)) {
     Ar.noalias() = A * residual;
     const double rDotR = residual.squaredNorm();
     const double stepSize =
@@ -100,7 +127,7 @@ gradientDescent(const MatrixType& A,
  * @param learningRate Initial learning rate (good default is 0.01-0.1)
  * @param tolerance Convergence tolerance based on relative residual norm
  * @param maxIterations Maximum number of iterations allowed
- * @param iteration Reference to counter storing iterations performed
+ * @param iteration Receives the number of iterations performed
  * @param shortAlpha If true, uses BB1 (short) step size, otherwise uses BB2
  * (long)
  * @param initialX Initial solution vector (if empty, uses zero vector)
@@ -108,9 +135,10 @@ gradientDescent(const MatrixType& A,
  * initial solution)
  * @param iterationCallback Optional callback (return true to stop early)
  * @return The solution vector x approximating the solution to Ax = b
+ * @throws std::runtime_error if the residual becomes non-finite
  */
 template<typename MatrixType>
-static inline Eigen::VectorXd
+Eigen::VectorXd
 gradientDescentBarzilaiBorwein(
   const MatrixType& A,
   const Eigen::VectorXd& b,
@@ -124,6 +152,7 @@ gradientDescentBarzilaiBorwein(
   const std::function<bool(int, const Eigen::VectorXd&)>& iterationCallback =
     nullptr)
 {
+  iteration = 0;
   Eigen::VectorXd x =
     initialX.size() == b.size()
       ? initialX
@@ -138,8 +167,8 @@ gradientDescentBarzilaiBorwein(
   const double initialNorm =
     initialResidual > 0.0 ? initialResidual : gradient.norm();
   double gradientNorm = gradient.norm();
-  while ((gradientNorm / initialNorm) > tolerance &&
-         iteration < maxIterations) {
+  while (needsGradientDescentIteration(
+    gradientNorm, initialNorm, tolerance, iteration, maxIterations)) {
     nextX.noalias() = x - alpha * gradient;
     nextGradient.noalias() = A * nextX - b;
     deltaGradient.noalias() = nextGradient - gradient;
@@ -199,16 +228,17 @@ gradientDescentBarzilaiBorwein(
  * is 0.01-0.1)
  * @param tolerance Convergence tolerance based on relative residual norm
  * @param maxIterations Maximum iterations allowed
- * @param iteration Reference to counter storing iterations performed
+ * @param iteration Receives the number of iterations performed
  * @param initialX Initial solution vector (if empty, uses zero vector)
  * @param initialResidual Initial residual norm (if negative, computes from
  * initial solution)
  * @param iterationCallback Optional callback (return true to stop early)
  * @param momentumCoeff Momentum coefficient beta (default 0.7, range [0,1))
  * @return The solution vector x approximating the solution to Ax = b
+ * @throws std::runtime_error if the residual becomes non-finite
  */
 template<typename MatrixType>
-static inline Eigen::VectorXd
+Eigen::VectorXd
 gradientDescentHeavyBallBarzilaiBorwein(
   const MatrixType& A,
   const Eigen::VectorXd& b,
@@ -222,6 +252,7 @@ gradientDescentHeavyBallBarzilaiBorwein(
     nullptr,
   const double momentumCoeff = 0.7)
 {
+  iteration = 0;
   Eigen::VectorXd x =
     initialX.size() == b.size()
       ? initialX
@@ -245,8 +276,8 @@ gradientDescentHeavyBallBarzilaiBorwein(
   Eigen::VectorXd nextGradient(b.size());
   Eigen::VectorXd deltaGradient(b.size());
 
-  while ((gradientNorm / initialNorm) > tolerance &&
-         iteration < maxIterations) {
+  while (needsGradientDescentIteration(
+    gradientNorm, initialNorm, tolerance, iteration, maxIterations)) {
     // Adaptive gradient restart: reset momentum if it opposes -alpha * gradient
     // (works for both positive-definite alpha > 0 and negative-definite alpha <
     // 0)
@@ -347,4 +378,4 @@ gradientDescentHeavyBallBarzilaiBorwein(
   return x;
 }
 
-}
+} // namespace pylimer_tools::utils

@@ -90,6 +90,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_universe_storage.cpp
         pylimer_tools_cpp/test_decomposition.cpp
         pylimer_tools_cpp/test_loop_analysis.cpp
+        pylimer_tools_cpp/test_metal_force_balance.cpp
         pylimer_tools_cpp/test_active_network.cpp
         pylimer_tools_cpp/test_universe_stats.cpp
         pylimer_tools_cpp/test_entities_benchmark.cpp
@@ -106,6 +107,7 @@ add_library(test_sources
         pylimer_tools_cpp/test_vector_utils.cpp
         pylimer_tools_cpp/test_vector_utils_benchmark.cpp
         pylimer_tools_cpp/test_counter.cpp
+        pylimer_tools_cpp/test_utility_macros.cpp
         pylimer_tools_cpp/omp_settings_listener.cpp
 )
 

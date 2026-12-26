@@ -28,7 +28,11 @@ namespace {
 
   constexpr uint32_t kThreadgroupSize = 256u;
   constexpr uint32_t kScanElemsPerBlock = 512u;
-  constexpr size_t kMaxGridCells = 2000000;
+  constexpr size_t kMinGridCellCap = 2000000;
+  // The prefix sum runs over totalCells + 1 entries and has three levels.
+  constexpr size_t kMaxGridCells = static_cast<size_t>(kScanElemsPerBlock) *
+                                     kScanElemsPerBlock * kScanElemsPerBlock -
+                                   1u;
   constexpr int kMaxStepsPerCommandBuffer = 32;
   constexpr size_t kMaxInFlightCommandBuffers = 3;
 
@@ -263,7 +267,7 @@ inline float3 compute_spring_force_for_atom(
     device const float4* wrappedPos,
     device const int4* imageFlags,
     device const uint* adjPartner,
-    device const float4* adjOffset,
+    device const int4* adjImage,
     constant MetalSimParams& params,
     float restLength,
     thread float& s_xx,
@@ -276,8 +280,10 @@ inline float3 compute_spring_force_for_atom(
     float3 f = float3(0.0f);
     for (uint e = start; e < end; ++e) {
         uint j = adjPartner[e];
-        int3 dImg = imageFlags[j].xyz - imgI;
-        float3 dr = (wrappedPos[j].xyz - posI) + (params.H * float3(dImg)) + adjOffset[e].xyz;
+        // sum the images as integers: far-diffused chains have large images that
+        // cancel, which would cost float precision after multiplying with H
+        int3 dImg = imageFlags[j].xyz - imgI + adjImage[e].xyz;
+        float3 dr = (wrappedPos[j].xyz - posI) + (params.H * float3(dImg));
         if (kAssumeBoxLargeEnough) {
             if (kIsOrthogonal) {
                 dr = handle_pbc_orthogonal(dr, params);
@@ -448,7 +454,7 @@ kernel void dpd_bond_forces(
     device const int4* imageFlags [[buffer(1)]],
     device const uint* atomBondOffsets [[buffer(2)]],
     device const uint* bondAdjPartner [[buffer(3)]],
-    device const float4* bondAdjOffset [[buffer(4)]],
+    device const int4* bondAdjImage [[buffer(4)]],
     device float4* forces [[buffer(5)]],
     device float* partialStress [[buffer(6)]],
     constant MetalSimParams& params [[buffer(7)]],
@@ -475,7 +481,7 @@ kernel void dpd_bond_forces(
         uint end = atomBondOffsets[i + 1u];
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
-            wrappedPos, imageFlags, bondAdjPartner, bondAdjOffset, params,
+            wrappedPos, imageFlags, bondAdjPartner, bondAdjImage, params,
             params.bondRestLength,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] = float4(f, 0.0f);
@@ -492,7 +498,7 @@ kernel void dpd_bond_forces_and_scatter(
     device const int4* imageFlags [[buffer(1)]],
     device const uint* atomBondOffsets [[buffer(2)]],
     device const uint* bondAdjPartner [[buffer(3)]],
-    device const float4* bondAdjOffset [[buffer(4)]],
+    device const int4* bondAdjImage [[buffer(4)]],
     device float4* forces [[buffer(5)]],
     device float* partialStress [[buffer(6)]],
     device const uint* cellOffsets [[buffer(7)]],
@@ -527,7 +533,7 @@ kernel void dpd_bond_forces_and_scatter(
         uint end = atomBondOffsets[i + 1u];
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
-            wrappedPos, imageFlags, bondAdjPartner, bondAdjOffset, params,
+            wrappedPos, imageFlags, bondAdjPartner, bondAdjImage, params,
             params.bondRestLength,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] = float4(f, 0.0f);
@@ -552,7 +558,7 @@ kernel void dpd_slipspring_forces(
     device const uint* slipAtomIdx [[buffer(2)]],
     device const uint* slipAtomOffsets [[buffer(3)]],
     device const uint* slipAdjPartner [[buffer(4)]],
-    device const float4* slipAdjOffset [[buffer(5)]],
+    device const int4* slipAdjImage [[buffer(5)]],
     device float4* forces [[buffer(6)]],
     device float* partialStressSlip [[buffer(7)]],
     constant MetalSimParams& params [[buffer(8)]],
@@ -580,7 +586,7 @@ kernel void dpd_slipspring_forces(
         uint end = slipAtomOffsets[idx + 1u];
         float3 f = compute_spring_force_for_atom(
             posI, imgI, start, end,
-            wrappedPos, imageFlags, slipAdjPartner, slipAdjOffset, params,
+            wrappedPos, imageFlags, slipAdjPartner, slipAdjImage, params,
             0.0f,
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] += float4(f, 0.0f);
@@ -839,15 +845,6 @@ kernel void dpd_deform_positions_count_cells(
     float3 wNew = deform_position_core(i, wrappedPos, imageFlags, deformParams);
     count_cell_for_pos(wNew, i, cellCounts, atomCellCoords, atomLocalSlot, simParams);
 }
-
-kernel void dpd_deform_bonds(
-    device float4* bondAdjOffset [[buffer(0)]],
-    constant MetalDeformParams& params [[buffer(1)]],
-    uint e [[thread_position_in_grid]])
-{
-    if (e >= params.count) return;
-    bondAdjOffset[e] = float4(params.F * bondAdjOffset[e].xyz, 0.0f);
-}
 )";
 
   inline simd_float3 toSimdFloat3(const Eigen::Vector3d& v)
@@ -868,6 +865,23 @@ kernel void dpd_deform_bonds(
                        simd_make_float3(static_cast<float>(m(0, 2)),
                                         static_cast<float>(m(1, 2)),
                                         static_cast<float>(m(2, 2))));
+  }
+
+  /** The box images of a bond offset, which is always a lattice vector. */
+  inline simd_int4 offsetToImage(const Eigen::VectorXd& bondBoxOffsets,
+                                 const Eigen::Index bondIdx,
+                                 const pylimer_tools::entities::Box& box)
+  {
+    const Eigen::Vector3d image =
+      box.getInverseCellMatrix() * bondBoxOffsets.segment<3>(3 * bondIdx);
+    const Eigen::Vector3d rounded = image.array().rint().matrix();
+    RUNTIME_EXP_IFN((image - rounded).cwiseAbs().maxCoeff() < 1e-3,
+                    "The periodic offset of bond " + std::to_string(bondIdx) +
+                      " is not a lattice vector of the box.");
+    return simd_make_int4(static_cast<int>(rounded[0]),
+                          static_cast<int>(rounded[1]),
+                          static_cast<int>(rounded[2]),
+                          0);
   }
 
   inline size_t growCapacity(const size_t required, const size_t current)
@@ -906,7 +920,7 @@ kernel void dpd_deform_bonds(
     const Eigen::Array3d perpL = box.getReducedPerpendicularThicknesses();
     const std::array<size_t, 3> dims =
       pylimer_tools::utils::computePeriodicGridDims(
-        perpL, params.cutoff, kMaxGridCells);
+        perpL, params.cutoff, metalGridCellCap(numAtoms));
 
     const pylimer_tools::utils::PeriodicStencilSpan stencilSpan =
       pylimer_tools::utils::computePeriodicStencilSpan(
@@ -1076,10 +1090,6 @@ kernel void dpd_deform_bonds(
     {
       return this->pipeDeformPositionsCountCells;
     }
-    id<MTLComputePipelineState> getDeformBondsPipe() const
-    {
-      return this->pipeDeformBonds;
-    }
 
     static size_t pipeVariantIdx(const bool isOrthogonal,
                                  const bool computeStress,
@@ -1177,23 +1187,13 @@ kernel void dpd_deform_bonds(
           return;
         }
 
-        auto makeBasicPipe =
+        const auto makeBasicPipe =
           [&](NSString* name) -> id<MTLComputePipelineState> {
-          id<MTLFunction> fn = [library newFunctionWithName:name];
-          if (!fn) {
-            this->initError = std::string("Missing Metal kernel function: ") +
-                              [name UTF8String];
-            return nil;
-          }
-          NSError* pipeErr = nil;
-          id<MTLComputePipelineState> pipe =
-            [device newComputePipelineStateWithFunction:fn error:&pipeErr];
+          const id<MTLComputePipelineState> pipe =
+            utils::makeComputePipeline(device, library, name);
           if (!pipe) {
-            const char* desc = pipeErr
-                                 ? [[pipeErr localizedDescription] UTF8String]
-                                 : "unknown error";
-            this->initError = std::string("Failed to build pipeline for ") +
-                              [name UTF8String] + ": " + desc;
+            this->initError =
+              std::string("Failed to build pipeline for ") + [name UTF8String];
           }
           return pipe;
         };
@@ -1246,12 +1246,11 @@ kernel void dpd_deform_bonds(
         this->pipeDeformPositions = makeBasicPipe(@"dpd_deform_positions");
         this->pipeDeformPositionsCountCells =
           makeBasicPipe(@"dpd_deform_positions_count_cells");
-        this->pipeDeformBonds = makeBasicPipe(@"dpd_deform_bonds");
 
         if (!this->pipeClearCells || !this->pipeCountCells ||
             !this->pipeScanBlocks || !this->pipeScanAddBlockSums ||
             !this->pipeDeformPositions ||
-            !this->pipeDeformPositionsCountCells || !this->pipeDeformBonds) {
+            !this->pipeDeformPositionsCountCells) {
           std::cerr << this->initError << std::endl;
           return;
         }
@@ -1345,7 +1344,6 @@ kernel void dpd_deform_bonds(
     id<MTLComputePipelineState> pipeScanAddBlockSums = nil;
     id<MTLComputePipelineState> pipeDeformPositions = nil;
     id<MTLComputePipelineState> pipeDeformPositionsCountCells = nil;
-    id<MTLComputePipelineState> pipeDeformBonds = nil;
     std::array<id<MTLComputePipelineState>, 8> pipesBondForces{};
     std::array<id<MTLComputePipelineState>, 8> pipesBondForcesAndScatter{};
     std::array<id<MTLComputePipelineState>, 8> pipesSlipSpringForces{};
@@ -1374,9 +1372,7 @@ struct MetalDPDBackend::Impl
 
   uint32_t numAtoms = 0;
   uint32_t topologyNumAtoms = 0;
-  uint32_t numActiveBondEntries = 0;
   uint32_t numSlipAtoms = 0;
-  uint32_t numActiveSlipEntries = 0;
 
   uint32_t seed0 = 0x12345678u;
   uint32_t seed1 = 0x9ABCDEF0u;
@@ -1404,7 +1400,7 @@ struct MetalDPDBackend::Impl
 
   // CSR bond adjacency buffers
   id<MTLBuffer> bufBondAdjPartner = nil;
-  id<MTLBuffer> bufBondAdjOffset = nil;
+  id<MTLBuffer> bufBondAdjImage = nil;
   size_t capBondAdj = 0;
 
   // Compacted slip-spring CSR buffers
@@ -1412,7 +1408,7 @@ struct MetalDPDBackend::Impl
   id<MTLBuffer> bufSlipAtomOffsets = nil;
   size_t capSlipAtoms = 0;
   id<MTLBuffer> bufSlipAdjPartner = nil;
-  id<MTLBuffer> bufSlipAdjOffset = nil;
+  id<MTLBuffer> bufSlipAdjImage = nil;
   size_t capSlipAdj = 0;
   id<MTLBuffer> bufPartialStressSlip = nil;
   size_t capPartialSlipTgs = 0;
@@ -1426,12 +1422,8 @@ struct MetalDPDBackend::Impl
   {
     if (!this->bufAtomTypeIdx) {
       id<MTLDevice> device = MetalDPDContext::instance().getDevice();
-      this->bufAtomTypeIdx =
-        [device newBufferWithLength:sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
-      this->bufPairATable =
-        [device newBufferWithLength:sizeof(float)
-                            options:MTLResourceStorageModeShared];
+      this->bufAtomTypeIdx = utils::makeSharedBuffer(device, sizeof(uint32_t));
+      this->bufPairATable = utils::makeSharedBuffer(device, sizeof(float));
     }
   }
 
@@ -1463,22 +1455,17 @@ struct MetalDPDBackend::Impl
     if (!this->bufWrappedPos || this->capAtoms < reqAtoms) {
       const size_t newCap = growCapacity(reqAtoms, this->capAtoms);
       this->bufWrappedPos =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufImageFlags =
-        [device newBufferWithLength:newCap * sizeof(simd_int4)
-                            options:MTLResourceStorageModeShared];
-      this->bufVel = [device newBufferWithLength:newCap * sizeof(simd_float4)
-                                         options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_int4));
+      this->bufVel =
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufVelPlus =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufForces =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufAtomBondOffsets =
-        [device newBufferWithLength:(newCap + 1) * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, (newCap + 1) * sizeof(uint32_t));
       std::memset([this->bufAtomBondOffsets contents],
                   0,
                   (newCap + 1) * sizeof(uint32_t));
@@ -1488,11 +1475,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufBondAdjPartner) {
       this->capBondAdj = 16;
       this->bufBondAdjPartner =
-        [device newBufferWithLength:this->capBondAdj * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
-      this->bufBondAdjOffset =
-        [device newBufferWithLength:this->capBondAdj * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, this->capBondAdj * sizeof(uint32_t));
+      this->bufBondAdjImage =
+        utils::makeSharedBuffer(device, this->capBondAdj * sizeof(simd_int4));
     }
 
     this->ensurePairRepulsionBuffers();
@@ -1502,14 +1487,11 @@ struct MetalDPDBackend::Impl
     if (!this->bufPartialStressBond || this->capPartialTgs < numTgs) {
       const size_t newCap = growCapacity(numTgs, this->capPartialTgs);
       this->bufPartialStressBond =
-        [device newBufferWithLength:newCap * 6 * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->bufPartialStressPair =
-        [device newBufferWithLength:newCap * 6 * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->bufPartialStressKin =
-        [device newBufferWithLength:newCap * 6 * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->capPartialTgs = newCap;
     }
   }
@@ -1521,11 +1503,9 @@ struct MetalDPDBackend::Impl
       id<MTLDevice> device = MetalDPDContext::instance().getDevice();
       const size_t newCap = growCapacity(req, this->capBondAdj);
       this->bufBondAdjPartner =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
-      this->bufBondAdjOffset =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+      this->bufBondAdjImage =
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_int4));
       this->capBondAdj = newCap;
     }
   }
@@ -1537,11 +1517,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufSlipAtomIdx || this->capSlipAtoms < reqAtoms) {
       const size_t newCap = growCapacity(reqAtoms, this->capSlipAtoms);
       this->bufSlipAtomIdx =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufSlipAtomOffsets =
-        [device newBufferWithLength:(newCap + 1) * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, (newCap + 1) * sizeof(uint32_t));
       this->capSlipAtoms = newCap;
     }
 
@@ -1549,11 +1527,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufSlipAdjPartner || this->capSlipAdj < reqEntries) {
       const size_t newCap = growCapacity(reqEntries, this->capSlipAdj);
       this->bufSlipAdjPartner =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
-      this->bufSlipAdjOffset =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+      this->bufSlipAdjImage =
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_int4));
       this->capSlipAdj = newCap;
     }
 
@@ -1562,8 +1538,7 @@ struct MetalDPDBackend::Impl
     if (!this->bufPartialStressSlip || this->capPartialSlipTgs < numSlipTgs) {
       const size_t newCap = growCapacity(numSlipTgs, this->capPartialSlipTgs);
       this->bufPartialStressSlip =
-        [device newBufferWithLength:newCap * 6 * sizeof(float)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->capPartialSlipTgs = newCap;
     }
   }
@@ -1575,23 +1550,17 @@ struct MetalDPDBackend::Impl
     if (!this->bufAtomCellCoords || this->capSortedAtoms < reqAtoms) {
       const size_t newCap = growCapacity(reqAtoms, this->capSortedAtoms);
       this->bufAtomCellCoords =
-        [device newBufferWithLength:newCap * sizeof(simd_uint4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_uint4));
       this->bufAtomLocalSlot =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufSortedPos =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufSortedVel =
-        [device newBufferWithLength:newCap * sizeof(simd_float4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
       this->bufSortedOrigIdx =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufSortedCellCoords =
-        [device newBufferWithLength:newCap * sizeof(simd_uint4)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(simd_uint4));
       this->capSortedAtoms = newCap;
     }
 
@@ -1599,11 +1568,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufCellCounts || this->capCells < nScan) {
       const size_t newCap = growCapacity(nScan, this->capCells);
       this->bufCellCounts =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufCellOffsets =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->capCells = newCap;
     }
 
@@ -1612,11 +1579,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufBlockSums1 || this->capBlockSums1 < reqB1) {
       const size_t newCap = growCapacity(reqB1, this->capBlockSums1);
       this->bufBlockSums1 =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufBlockSums1Scanned =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->capBlockSums1 = newCap;
     }
 
@@ -1625,18 +1590,15 @@ struct MetalDPDBackend::Impl
     if (!this->bufBlockSums2 || this->capBlockSums2 < reqB2) {
       const size_t newCap = growCapacity(reqB2, this->capBlockSums2);
       this->bufBlockSums2 =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->bufBlockSums2Scanned =
-        [device newBufferWithLength:newCap * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
       this->capBlockSums2 = newCap;
     }
 
     if (!this->bufBlockSumsDummy) {
       this->bufBlockSumsDummy =
-        [device newBufferWithLength:4 * sizeof(uint32_t)
-                            options:MTLResourceStorageModeShared];
+        utils::makeSharedBuffer(device, 4 * sizeof(uint32_t));
     }
   }
 
@@ -1702,7 +1664,7 @@ struct MetalDPDBackend::Impl
     if (numBlocks2 > 1u) {
       RUNTIME_EXP_IFN(
         numBlocks2 <= kScanElemsPerBlock,
-        "Cell grid exceeds 3-level prefix sum capacity (134M cells).");
+        "Cell grid exceeds 3-level prefix sum capacity (2^27 - 1 cells).");
       [enc setComputePipelineState:pipeScan];
       [enc setBuffer:this->bufBlockSums2 offset:0 atIndex:0];
       [enc setBuffer:this->bufBlockSums2Scanned offset:0 atIndex:1];
@@ -1748,7 +1710,7 @@ struct MetalDPDBackend::Impl
     [enc setBuffer:this->bufSlipAtomIdx offset:0 atIndex:2];
     [enc setBuffer:this->bufSlipAtomOffsets offset:0 atIndex:3];
     [enc setBuffer:this->bufSlipAdjPartner offset:0 atIndex:4];
-    [enc setBuffer:this->bufSlipAdjOffset offset:0 atIndex:5];
+    [enc setBuffer:this->bufSlipAdjImage offset:0 atIndex:5];
     [enc setBuffer:this->bufForces offset:0 atIndex:6];
     [enc setBuffer:this->bufPartialStressSlip offset:0 atIndex:7];
     [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:8];
@@ -1775,7 +1737,7 @@ struct MetalDPDBackend::Impl
       [enc setBuffer:this->bufImageFlags offset:0 atIndex:1];
       [enc setBuffer:this->bufAtomBondOffsets offset:0 atIndex:2];
       [enc setBuffer:this->bufBondAdjPartner offset:0 atIndex:3];
-      [enc setBuffer:this->bufBondAdjOffset offset:0 atIndex:4];
+      [enc setBuffer:this->bufBondAdjImage offset:0 atIndex:4];
       [enc setBuffer:this->bufForces offset:0 atIndex:5];
       [enc setBuffer:this->bufPartialStressBond offset:0 atIndex:6];
       [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:7];
@@ -1799,7 +1761,7 @@ struct MetalDPDBackend::Impl
     [enc setBuffer:this->bufImageFlags offset:0 atIndex:1];
     [enc setBuffer:this->bufAtomBondOffsets offset:0 atIndex:2];
     [enc setBuffer:this->bufBondAdjPartner offset:0 atIndex:3];
-    [enc setBuffer:this->bufBondAdjOffset offset:0 atIndex:4];
+    [enc setBuffer:this->bufBondAdjImage offset:0 atIndex:4];
     [enc setBuffer:this->bufForces offset:0 atIndex:5];
     [enc setBuffer:this->bufPartialStressBond offset:0 atIndex:6];
     [enc setBuffer:this->bufCellOffsets offset:0 atIndex:7];
@@ -1940,35 +1902,6 @@ struct MetalDPDBackend::Impl
                               1)];
   }
 
-  void encodeDeformOffsets(id<MTLComputeCommandEncoder> enc,
-                           id<MTLBuffer> offsetBuffer,
-                           const uint32_t count,
-                           const pylimer_tools::entities::Box& oldBox,
-                           const pylimer_tools::entities::Box& newBox)
-  {
-    if (count == 0u) {
-      return;
-    }
-    const MetalDeformParams params = buildDeformParams(oldBox, newBox, count);
-    [enc
-      setComputePipelineState:MetalDPDContext::instance().getDeformBondsPipe()];
-    [enc setBuffer:offsetBuffer offset:0 atIndex:0];
-    [enc setBytes:&params length:sizeof(MetalDeformParams) atIndex:1];
-    [enc dispatchThreads:MTLSizeMake(count, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(
-                              std::min(count, kThreadgroupSize), 1, 1)];
-  }
-
-  void encodeDeformBonds(id<MTLComputeCommandEncoder> enc,
-                         const pylimer_tools::entities::Box& oldBox,
-                         const pylimer_tools::entities::Box& newBox)
-  {
-    this->encodeDeformOffsets(
-      enc, this->bufBondAdjOffset, this->numActiveBondEntries, oldBox, newBox);
-    this->encodeDeformOffsets(
-      enc, this->bufSlipAdjOffset, this->numActiveSlipEntries, oldBox, newBox);
-  }
-
   void waitForCommandBuffer(id<MTLCommandBuffer> cmd)
   {
     [cmd waitUntilCompleted];
@@ -1997,11 +1930,7 @@ struct MetalDPDBackend::Impl
     return step;
   }
 
-  void clearSlipSprings()
-  {
-    this->numSlipAtoms = 0u;
-    this->numActiveSlipEntries = 0u;
-  }
+  void clearSlipSprings() { this->numSlipAtoms = 0u; }
 
   void addHostSyncTime(const std::chrono::steady_clock::time_point hostStart)
   {
@@ -2100,6 +2029,12 @@ struct MetalDPDBackend::Impl
   }
 };
 
+size_t
+metalGridCellCap(const size_t numAtoms) noexcept
+{
+  return std::clamp(numAtoms, kMinGridCellCap, kMaxGridCells);
+}
+
 // ============================================================================
 // MetalDPDBackend Public API
 // ============================================================================
@@ -2153,7 +2088,6 @@ MetalDPDBackend::uploadState(const Eigen::VectorXd& coordinates,
   this->impl->currentBox = box;
 
   if (this->impl->numAtoms == 0u) {
-    this->impl->numActiveBondEntries = 0u;
     this->impl->clearSlipSprings();
     return;
   }
@@ -2166,7 +2100,6 @@ MetalDPDBackend::uploadState(const Eigen::VectorXd& coordinates,
                 0,
                 (static_cast<size_t>(this->impl->numAtoms) + 1) *
                   sizeof(uint32_t));
-    this->impl->numActiveBondEntries = 0u;
     this->impl->clearSlipSprings();
   }
 
@@ -2231,7 +2164,8 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
                                         const int numCovalentBonds,
                                         const Eigen::ArrayXi& bondPartnersA,
                                         const Eigen::ArrayXi& bondPartnersB,
-                                        const Eigen::VectorXd& bondBoxOffsets)
+                                        const Eigen::VectorXd& bondBoxOffsets,
+                                        const pylimer_tools::entities::Box& box)
 {
   INVALIDARG_EXP_IFN(numAtoms >= 0, "numAtoms must be non-negative.");
   INVALIDARG_EXP_IFN(numCovalentBonds >= 0,
@@ -2250,7 +2184,6 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
   if (numAtoms == 0) {
     INVALIDARG_EXP_IFN(numCovalentBonds == 0,
                        "Cannot upload bonds when numAtoms == 0.");
-    this->impl->numActiveBondEntries = 0u;
     return;
   }
 
@@ -2260,7 +2193,6 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
 
   if (numCovalentBonds == 0) {
     std::memset(offsetsPtr, 0, (nAtomsU + 1) * sizeof(uint32_t));
-    this->impl->numActiveBondEntries = 0u;
     return;
   }
 
@@ -2281,7 +2213,6 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
     offsetsPtr[i + 1] = offsetsPtr[i] + degrees[i];
   }
   const uint32_t totalEntries = offsetsPtr[nAtomsU];
-  this->impl->numActiveBondEntries = totalEntries;
 
   if (totalEntries == 0u) {
     return;
@@ -2290,25 +2221,22 @@ MetalDPDBackend::uploadCovalentTopology(const int numAtoms,
   this->impl->ensureBondAdjBuffers(static_cast<size_t>(totalEntries));
   uint32_t* const partnerPtr =
     static_cast<uint32_t*>([this->impl->bufBondAdjPartner contents]);
-  simd_float4* const offsetPtr =
-    static_cast<simd_float4*>([this->impl->bufBondAdjOffset contents]);
+  simd_int4* const imagePtr =
+    static_cast<simd_int4*>([this->impl->bufBondAdjImage contents]);
 
   std::vector<uint32_t> cursor(offsetsPtr, offsetsPtr + nAtomsU);
   for (Eigen::Index e = 0; e < nCov; ++e) {
     const size_t a = static_cast<size_t>(bondPartnersA[e]);
     const size_t b = static_cast<size_t>(bondPartnersB[e]);
-    const Eigen::Index base = 3 * e;
-    const float ox = static_cast<float>(bondBoxOffsets[base + 0]);
-    const float oy = static_cast<float>(bondBoxOffsets[base + 1]);
-    const float oz = static_cast<float>(bondBoxOffsets[base + 2]);
+    const simd_int4 image = offsetToImage(bondBoxOffsets, e, box);
 
     const uint32_t posA = cursor[a]++;
     partnerPtr[posA] = static_cast<uint32_t>(b);
-    offsetPtr[posA] = simd_make_float4(ox, oy, oz, 0.0f);
+    imagePtr[posA] = image;
 
     const uint32_t posB = cursor[b]++;
     partnerPtr[posB] = static_cast<uint32_t>(a);
-    offsetPtr[posB] = simd_make_float4(-ox, -oy, -oz, 0.0f);
+    imagePtr[posB] = -image;
   }
 }
 
@@ -2326,8 +2254,7 @@ MetalDPDBackend::uploadPairRepulsion(const std::vector<int>& atomTypeIdx,
   id<MTLDevice> device = MetalDPDContext::instance().getDevice();
   const size_t nAtoms = std::max<size_t>(1, atomTypeIdx.size());
   this->impl->bufAtomTypeIdx =
-    [device newBufferWithLength:nAtoms * sizeof(uint32_t)
-                        options:MTLResourceStorageModeShared];
+    utils::makeSharedBuffer(device, nAtoms * sizeof(uint32_t));
   uint32_t* const typePtr =
     static_cast<uint32_t*>([this->impl->bufAtomTypeIdx contents]);
   for (size_t i = 0; i < atomTypeIdx.size(); ++i) {
@@ -2337,8 +2264,7 @@ MetalDPDBackend::uploadPairRepulsion(const std::vector<int>& atomTypeIdx,
     typePtr[i] = static_cast<uint32_t>(atomTypeIdx[i]);
   }
   this->impl->bufPairATable =
-    [device newBufferWithLength:nTypes * nTypes * sizeof(float)
-                        options:MTLResourceStorageModeShared];
+    utils::makeSharedBuffer(device, nTypes * nTypes * sizeof(float));
   float* const tablePtr =
     static_cast<float*>([this->impl->bufPairATable contents]);
   for (size_t a = 0; a < nTypes; ++a) {
@@ -2357,7 +2283,8 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
                                    const Eigen::ArrayXi& bondPartnersA,
                                    const Eigen::ArrayXi& bondPartnersB,
                                    const Eigen::VectorXd& bondBoxOffsets,
-                                   const Eigen::ArrayXd& bondDuplicationPenalty)
+                                   const std::vector<uint8_t>& slipSpringActive,
+                                   const pylimer_tools::entities::Box& box)
 {
   INVALIDARG_EXP_IFN(numAtoms >= 0, "numAtoms must be non-negative.");
   INVALIDARG_EXP_IFN(numCovalentBonds >= 0,
@@ -2376,9 +2303,8 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
   INVALIDARG_EXP_IFN(
     bondBoxOffsets.size() >= 3 * totalBonds,
     "bondBoxOffsets size must be >= 3 * (numCovalentBonds + numSlipSprings).");
-  INVALIDARG_EXP_IFN(bondDuplicationPenalty.size() >= 3 * totalBonds,
-                     "bondDuplicationPenalty size must be >= 3 * "
-                     "(numCovalentBonds + numSlipSprings).");
+  INVALIDARG_EXP_IFN(slipSpringActive.size() >= static_cast<size_t>(nSlip),
+                     "slipSpringActive size must be >= numSlipSprings.");
 
   this->impl->topologyNumAtoms = static_cast<uint32_t>(numAtoms);
   if (numAtoms == 0) {
@@ -2398,7 +2324,7 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
   {
     uint32_t atom;
     uint32_t partner;
-    simd_float4 offset;
+    simd_int4 image;
   };
 
   std::vector<SlipHalfEdge> halfEdges;
@@ -2412,24 +2338,15 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
     INVALIDARG_EXP_IFN(b >= 0 && b < numAtoms,
                        "bondPartnersB index out of range.");
 
-    const Eigen::Index base = 3 * e;
-    const bool active = (bondDuplicationPenalty[base + 0] != 0.0) ||
-                        (bondDuplicationPenalty[base + 1] != 0.0) ||
-                        (bondDuplicationPenalty[base + 2] != 0.0);
-    if (!active) {
+    if (slipSpringActive[static_cast<size_t>(e - nCov)] == 0) {
       continue;
     }
 
-    const float ox = static_cast<float>(bondBoxOffsets[base + 0]);
-    const float oy = static_cast<float>(bondBoxOffsets[base + 1]);
-    const float oz = static_cast<float>(bondBoxOffsets[base + 2]);
-
-    halfEdges.push_back(SlipHalfEdge{ static_cast<uint32_t>(a),
-                                      static_cast<uint32_t>(b),
-                                      simd_make_float4(ox, oy, oz, 0.0f) });
-    halfEdges.push_back(SlipHalfEdge{ static_cast<uint32_t>(b),
-                                      static_cast<uint32_t>(a),
-                                      simd_make_float4(-ox, -oy, -oz, 0.0f) });
+    const simd_int4 image = offsetToImage(bondBoxOffsets, e, box);
+    halfEdges.push_back(SlipHalfEdge{
+      static_cast<uint32_t>(a), static_cast<uint32_t>(b), image });
+    halfEdges.push_back(SlipHalfEdge{
+      static_cast<uint32_t>(b), static_cast<uint32_t>(a), -image });
   }
 
   if (halfEdges.empty()) {
@@ -2454,12 +2371,10 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
       prevAtom = he.atom;
     }
   }
-  const uint32_t numActiveSlipEntriesU =
-    static_cast<uint32_t>(halfEdges.size());
+  const uint32_t numSlipEntries = static_cast<uint32_t>(halfEdges.size());
 
-  this->impl->ensureSlipSpringBuffers(
-    static_cast<size_t>(numSlipAtomsU),
-    static_cast<size_t>(numActiveSlipEntriesU));
+  this->impl->ensureSlipSpringBuffers(static_cast<size_t>(numSlipAtomsU),
+                                      static_cast<size_t>(numSlipEntries));
 
   uint32_t* const slipAtomIdxPtr =
     static_cast<uint32_t*>([this->impl->bufSlipAtomIdx contents]);
@@ -2467,11 +2382,11 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
     static_cast<uint32_t*>([this->impl->bufSlipAtomOffsets contents]);
   uint32_t* const slipAdjPartnerPtr =
     static_cast<uint32_t*>([this->impl->bufSlipAdjPartner contents]);
-  simd_float4* const slipAdjOffsetPtr =
-    static_cast<simd_float4*>([this->impl->bufSlipAdjOffset contents]);
+  simd_int4* const slipAdjImagePtr =
+    static_cast<simd_int4*>([this->impl->bufSlipAdjImage contents]);
 
   uint32_t outAtomIdx = 0u;
-  for (uint32_t eIdx = 0u; eIdx < numActiveSlipEntriesU; ++eIdx) {
+  for (uint32_t eIdx = 0u; eIdx < numSlipEntries; ++eIdx) {
     const SlipHalfEdge& he = halfEdges[eIdx];
     if (outAtomIdx == 0u || he.atom != slipAtomIdxPtr[outAtomIdx - 1u]) {
       slipAtomIdxPtr[outAtomIdx] = he.atom;
@@ -2479,12 +2394,11 @@ MetalDPDBackend::uploadSlipSprings(const int numAtoms,
       ++outAtomIdx;
     }
     slipAdjPartnerPtr[eIdx] = he.partner;
-    slipAdjOffsetPtr[eIdx] = he.offset;
+    slipAdjImagePtr[eIdx] = he.image;
   }
-  slipAtomOffsetsPtr[outAtomIdx] = numActiveSlipEntriesU;
+  slipAtomOffsetsPtr[outAtomIdx] = numSlipEntries;
 
   this->impl->numSlipAtoms = numSlipAtomsU;
-  this->impl->numActiveSlipEntries = numActiveSlipEntriesU;
 }
 
 MetalDPDStepResult
@@ -2755,7 +2669,6 @@ MetalDPDBackend::runDeformingSteps(
         } else {
           this->impl->encodeDeformPositions(enc, stepOldBox, stepNewBox);
         }
-        this->impl->encodeDeformBonds(enc, stepOldBox, stepNewBox);
         this->impl->encodeForceEvaluationFromCountedCells(
           enc,
           chunkNextSimParams[sIdx],
@@ -2819,6 +2732,29 @@ MetalDPDBackend::downloadVelocitiesAndForces(Eigen::VectorXd& velocities,
   copyFloat4BufferToVector(this->impl->bufVel, nAtomsIdx, velocities);
   copyFloat4BufferToVector(this->impl->bufVelPlus, nAtomsIdx, velocitiesPlus);
   copyFloat4BufferToVector(this->impl->bufForces, nAtomsIdx, forces);
+}
+
+void
+MetalDPDBackend::addToForces(const Eigen::VectorXd& forceDelta)
+{
+  const Eigen::Index nAtomsIdx =
+    static_cast<Eigen::Index>(this->impl->numAtoms);
+  INVALIDARG_EXP_IFN(forceDelta.size() == 3 * nAtomsIdx,
+                     "Force delta length must match the number of atoms.");
+  if (nAtomsIdx == 0) {
+    return;
+  }
+  simd_float4* const fPtr =
+    static_cast<simd_float4*>([this->impl->bufForces contents]);
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nAtomsIdx > 16384)
+#endif
+  for (Eigen::Index i = 0; i < nAtomsIdx; ++i) {
+    fPtr[i] += simd_make_float4(static_cast<float>(forceDelta[3 * i + 0]),
+                                static_cast<float>(forceDelta[3 * i + 1]),
+                                static_cast<float>(forceDelta[3 * i + 2]),
+                                0.0f);
+  }
 }
 
 void

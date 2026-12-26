@@ -12,7 +12,14 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <limits>
+#include <map>
+#include <random>
+#include <set>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1281,8 +1288,7 @@ TEST_CASE("DPD Simulator slip-spring MC physics and edge cases",
     REQUIRE_NOTHROW(sim.validateState());
   }
 
-  SECTION(
-    "resetBondDuplicationPenalty covers last atom and bondType=0 sentinel")
+  SECTION("resetSlipSpringActivity covers last atom and bondType=0 sentinel")
   {
     pe::Universe u(10.0, 10.0, 10.0);
     u.addAtoms({ 1, 2, 3 },
@@ -1298,7 +1304,7 @@ TEST_CASE("DPD Simulator slip-spring MC physics and edge cases",
     u.addBonds(1, { 2 }, { 3 }, { 7 });
 
     pcd::DPDSimulator sim(u, 2, 7, false, "penalty_and_bondtype_seed");
-    REQUIRE_NOTHROW(sim.resetBondDuplicationPenalty());
+    REQUIRE_NOTHROW(sim.resetSlipSpringActivity());
     REQUIRE_NOTHROW(sim.validateState());
 
     // bondType = 0 sentinel should inherit slipspringBondType (7)
@@ -1629,11 +1635,11 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
 
     // Bond xlink 0 to chain-end bead 3: xlink 0 becomes f=2 (no longer target),
     // bead 3 becomes f=2 bonded to xlink (still target).
-    sim.addBond(0, 3, 1);
+    sim.addEdge(0, 3, 1);
     REQUIRE_NOTHROW(sim.validateState());
 
     // Bond xlink 4 to bead 1: bead 1 becomes f=3 (no longer target).
-    sim.addBond(4, 1, 1);
+    sim.addEdge(4, 1, 1);
     REQUIRE_NOTHROW(sim.validateState());
   }
 
@@ -1836,12 +1842,12 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     CAPTURE(badTimeStep);
     CHECK_THROWS_AS(sim.configTimeStep(badTimeStep), std::invalid_argument);
     CHECK_THROWS_AS(sim.runSimulation(-1, false), std::invalid_argument);
-    CHECK_THROWS_AS(sim.addBond(0, 0, 1), std::invalid_argument);
+    CHECK_THROWS_AS(sim.addEdge(0, 0, 1), std::invalid_argument);
     const std::tuple<int, int> outOfRangeBond =
       GENERATE(table<int, int>({ { -1, 1 }, { 0, 5 } }));
     CAPTURE(outOfRangeBond);
     CHECK_THROWS_AS(
-      sim.addBond(std::get<0>(outOfRangeBond), std::get<1>(outOfRangeBond), 1),
+      sim.addEdge(std::get<0>(outOfRangeBond), std::get<1>(outOfRangeBond), 1),
       std::out_of_range);
   }
 }
@@ -2489,3 +2495,547 @@ TEST_CASE("DPD Simulator restart files written during a run are current",
   CHECK_NOTHROW(loaded.validateNeighbourlist(1.0));
 }
 #endif
+
+namespace {
+/**
+ * @brief Parallel strands of beads, crossing the periodic boundaries
+ */
+pe::Universe
+buildStrandsTestUniverse(const int numStrands, const int numBeads)
+{
+  const pe::Box box(0.0, 8.3, 0.0, 8.3, 0.0, 8.3);
+  std::mt19937 rng(4711);
+  std::normal_distribution<double> stepDist(0.0, 0.5);
+  std::uniform_real_distribution<double> uniform(0.0, 8.3);
+  std::vector<pe::AtomId> ids;
+  std::vector<double> xs;
+  std::vector<double> ys;
+  std::vector<double> zs;
+  std::vector<pe::AtomId> from;
+  std::vector<pe::AtomId> to;
+  for (int c = 0; c < numStrands; ++c) {
+    Eigen::Vector3d pos(uniform(rng), uniform(rng), uniform(rng));
+    for (int b = 0; b < numBeads; ++b) {
+      ids.push_back(static_cast<pe::AtomId>(ids.size() + 1));
+      if (b > 0) {
+        pos += Eigen::Vector3d(stepDist(rng), stepDist(rng), stepDist(rng));
+        from.push_back(ids.back() - 1);
+        to.push_back(ids.back());
+      }
+      xs.push_back(pos[0] - 8.3 * std::floor(pos[0] / 8.3));
+      ys.push_back(pos[1] - 8.3 * std::floor(pos[1] / 8.3));
+      zs.push_back(pos[2] - 8.3 * std::floor(pos[2] / 8.3));
+    }
+  }
+  const std::vector<int> types(ids.size(), 1);
+  const std::vector<int> zeros(ids.size(), 0);
+  pe::Universe u(box);
+  u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  u.addBonds(from, to);
+  return u;
+}
+
+/** The forces and the virial stress in the current state. */
+std::pair<Eigen::VectorXd, Eigen::Matrix3d>
+evaluateForces(pcd::DPDSimulator& sim)
+{
+  Eigen::VectorXd forces = Eigen::VectorXd::Zero(sim.getCoordinates().size());
+  Eigen::Matrix3d stress = Eigen::Matrix3d::Zero();
+  pcd::DPDPerformanceTimer timer;
+  sim.computeForces(forces,
+                    stress,
+                    sim.getCoordinates(),
+                    sim.getVelocities(),
+                    timer,
+                    sim.getTimestep());
+  return { forces, stress };
+}
+
+/** Check that the next step starts with the forces of the current state. Only
+ * valid without velocity-dependent and random forces. */
+void
+checkNextStepUsesCurrentForces(pcd::DPDSimulator& sim,
+                               const bool withMC = false)
+{
+  const double dt = sim.getTimestep();
+  const Eigen::VectorXd forces = evaluateForces(sim).first;
+  const Eigen::VectorXd expected =
+    sim.getCoordinates() + dt * sim.getVelocities() + 0.5 * dt * dt * forces;
+  sim.runSimulation(1, withMC);
+  CHECK((sim.getCoordinates() - expected).cwiseAbs().maxCoeff() < 1e-10);
+}
+
+/** Total variation distance between sampled and expected state probabilities,
+ * where the states are identified by the length of a slip-spring. */
+double
+distanceFromBoltzmann(const std::map<long int, double>& energyOfState,
+                      const std::map<long int, int>& counts,
+                      const int numSamples)
+{
+  double partition = 0.0;
+  for (const auto& [state, energy] : energyOfState) {
+    partition += std::exp(-energy);
+  }
+  double distance = 0.0;
+  for (const auto& [state, energy] : energyOfState) {
+    const auto it = counts.find(state);
+    const double sampled =
+      it == counts.end() ? 0.0 : static_cast<double>(it->second) / numSamples;
+    distance += 0.5 * std::abs(sampled - std::exp(-energy) / partition);
+  }
+  return distance;
+}
+
+long int
+stateOfLength(const double length)
+{
+  return std::lround(length * 1e7);
+}
+}
+
+TEST_CASE("DPD Simulator never starts a step with outdated forces",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(20, 10), 2, 9, false, "stale_forces");
+  sim.configSigma(0.0);
+  sim.runSimulation(3, false);
+
+  SECTION("after parameter changes")
+  {
+    const std::vector<std::function<void()>> changes = {
+      [&]() { sim.configA(60.0); },
+      [&]() { sim.configPairA(1, 1, 80.0); },
+      [&]() { sim.clearPairA(); },
+      [&]() { sim.configSpringConstant(7.0); },
+      [&]() { sim.configBondRestLength(0.9); },
+      [&]() { sim.configAssumeBoxLargeEnough(true); },
+    };
+    for (const std::function<void()>& change : changes) {
+      change();
+      checkNextStepUsesCurrentForces(sim);
+    }
+  }
+
+  SECTION("after changes of the bonds between runs")
+  {
+    REQUIRE(sim.createSlipSprings(15) == 15);
+    checkNextStepUsesCurrentForces(sim);
+    REQUIRE(sim.shiftSlipSprings(1e3) > 0);
+    checkNextStepUsesCurrentForces(sim);
+    REQUIRE(sim.relocateSlipSprings(1e3) > 0);
+    checkNextStepUsesCurrentForces(sim);
+    sim.addEdge(0, 57, 3);
+    checkNextStepUsesCurrentForces(sim);
+  }
+
+  SECTION("after bond formation during a run")
+  {
+    REQUIRE(sim.createSlipSprings(15) == 15);
+    sim.configBondFormation(5, { { 1, 3 } }, 1.5, 1, 1, 1);
+    sim.runSimulation(1, false);
+    REQUIRE(sim.getNrOfBondsToForm() < 5);
+    sim.configBondFormation(0, {});
+    checkNextStepUsesCurrentForces(sim);
+  }
+
+  SECTION("also not after a restart")
+  {
+#ifdef CEREALIZABLE
+    sim.configA(60.0);
+    const std::string path =
+      (std::filesystem::temp_directory_path() / "pylimer_stale_restart.bin")
+        .string();
+    sim.writeRestartFile(path);
+    pcd::DPDSimulator loaded = pcd::DPDSimulator::readRestartFile(path);
+    std::filesystem::remove(path);
+    checkNextStepUsesCurrentForces(loaded);
+#endif
+  }
+}
+
+TEST_CASE("DPD Simulator MC phase exchanges the slip-spring forces",
+          "[analysis][DPDSimulator]")
+{
+  // the first half-kick after an MC phase must use the moved slip-springs
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(20, 10), 2, 9, false, "mc_forces");
+  sim.configSigma(0.0);
+  sim.configNumStepsDPD(1000);
+  sim.configNumStepsMC(3);
+  sim.configVerletSkin(0.0);
+  REQUIRE(sim.createSlipSprings(20) == 20);
+
+  sim.refreshCurrentState();
+
+  // reproduce the moves of the MC phase on a copy with the same RNG state
+  const double kbT = sim.getTargetKbT();
+  pcd::DPDSimulator reference(sim);
+  reference.relocateSlipSprings(kbT);
+  for (int i = 0; i < 3; ++i) {
+    reference.shiftSlipSprings(kbT);
+  }
+  REQUIRE_FALSE(
+    reference.getBondLengths().isApprox(sim.getBondLengths(), 1e-6));
+  const double dt = sim.getTimestep();
+  const Eigen::VectorXd expected =
+    sim.getCoordinates() + 0.5 * dt * dt * evaluateForces(reference).first;
+  sim.runSimulation(1, true);
+  CHECK((sim.getCoordinates() - expected).cwiseAbs().maxCoeff() < 1e-10);
+}
+
+TEST_CASE("DPD Simulator keeps the temperature if the bonds change every step",
+          "[analysis][DPDSimulator]")
+{
+  // drawing new random forces at every change would halve the noise
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(150, 10), 2, 9, false, "mc_every_step");
+  sim.configTimeStep(0.04);
+  sim.configNumStepsDPD(1);
+  sim.configNumStepsMC(1);
+  sim.createSlipSprings(100);
+  sim.runSimulation(200, true);
+  double meanTemperature = 0.0;
+  const int numSamples = 200;
+  for (int i = 0; i < numSamples; ++i) {
+    sim.runSimulation(2, true);
+    meanTemperature += sim.getTemperature() / numSamples;
+  }
+  CHECK_THAT(meanTemperature, Catch::Matchers::WithinAbs(1.0, 0.06));
+}
+
+TEST_CASE("DPD Simulator chunked runs and restarts reproduce a single run",
+          "[analysis][DPDSimulator]")
+{
+  const pe::Universe u = buildStrandsTestUniverse(60, 10);
+  const auto setup = [](pcd::DPDSimulator& sim) {
+#ifdef OPENMP_FOUND
+    sim.setNumOmpThreads(2);
+#endif
+    sim.configA(20.0);
+    sim.createSlipSprings(40);
+    sim.configNumStepsDPD(7);
+    sim.configNumStepsMC(2);
+    sim.configBondFormation(20, { { 1, 3 } }, 1.2, 5, 1, 1);
+  };
+  pcd::DPDSimulator once(u, 2, 9, false, "chunks");
+  setup(once);
+  once.runSimulation(40, true);
+
+  pcd::DPDSimulator chunked(u, 2, 9, false, "chunks");
+  setup(chunked);
+  for (int chunk = 0; chunk < 8; ++chunk) {
+    // unchanged parameters must not trigger a new evaluation of the forces
+    chunked.configTimeStep(chunked.getTimestep());
+    chunked.configA(20.0);
+    chunked.runSimulation(5, true);
+#ifdef CEREALIZABLE
+    if (chunk == 3) {
+      chunked =
+        pcd::DPDSimulator::readRestartString(pu::serializeToString(chunked));
+    }
+#endif
+  }
+  CHECK(
+    (chunked.getCoordinates() - once.getCoordinates()).cwiseAbs().maxCoeff() ==
+    0.0);
+  CHECK(chunked.getStressTensor() == once.getStressTensor());
+  CHECK_NOTHROW(chunked.validateState());
+}
+
+TEST_CASE("DPD Simulator bond forces do not depend on the number of threads",
+          "[analysis][DPDSimulator]")
+{
+  pe::Universe u = buildStrandsTestUniverse(1000, 10);
+  // a parallel bond, and a bond of a bead with itself
+  u.addBonds(2, { 1, 5 }, { 2, 5 }, { 1, 1 });
+  pcd::DPDSimulator sim(u, 2, 9, false, "bond_threads", GENERATE(false, true));
+  sim.configA(0.0);
+  sim.configSigma(0.0);
+  sim.configBondRestLength(GENERATE(0.0, 0.7));
+  sim.createSlipSprings(500);
+
+  // reference: one bond after the other
+  const double k = sim.getSpringConstant();
+  const pe::EdgeList edges = sim.getUniverse(true).getEdges();
+  Eigen::VectorXd expected = Eigen::VectorXd::Zero(sim.getCoordinates().size());
+  Eigen::Matrix3d expectedStress = Eigen::Matrix3d::Zero();
+  std::set<std::pair<long int, long int>> connected;
+  for (size_t b = 0; b < edges.from.size(); ++b) {
+    const long int from = static_cast<long int>(edges.from[b]);
+    const long int to = static_cast<long int>(edges.to[b]);
+    const bool isNew = connected.insert(std::minmax(from, to)).second;
+    const bool isSlipSpring = b >= sim.getNumBonds();
+    if (isSlipSpring && !isNew) {
+      continue;
+    }
+    const Eigen::Vector3d r = sim.computeBondDistance(static_cast<int>(b));
+    const double r0 = isSlipSpring ? 0.0 : sim.getBondRestLength();
+    const Eigen::Vector3d force =
+      r.norm() > 0.0 ? Eigen::Vector3d(k * (1.0 - r0 / r.norm()) * r)
+                     : Eigen::Vector3d::Zero();
+    expected.segment<3>(3 * from) += force;
+    expected.segment<3>(3 * to) -= force;
+    expectedStress -= force * r.transpose() / sim.getVolume();
+  }
+
+  const std::pair<Eigen::VectorXd, Eigen::Matrix3d> serial = [&]() {
+    sim.setNumOmpThreads(1);
+    return evaluateForces(sim);
+  }();
+  CHECK(serial.first.isApprox(expected, 1e-12));
+  CHECK(serial.second.isApprox(expectedStress, 1e-12));
+#ifdef OPENMP_FOUND
+  sim.setNumOmpThreads(4);
+  const std::pair<Eigen::VectorXd, Eigen::Matrix3d> parallel =
+    evaluateForces(sim);
+  CHECK((parallel.first - serial.first).cwiseAbs().maxCoeff() == 0.0);
+  CHECK(parallel.second.isApprox(serial.second, 1e-13));
+#endif
+}
+
+#ifdef OPENMP_FOUND
+TEST_CASE("DPD Simulator does not replay random forces after changing the "
+          "number of threads",
+          "[analysis][DPDSimulator]")
+{
+  const pe::Box box(0.0, 8.0, 0.0, 8.0, 0.0, 8.0);
+  pcd::DPDSimulator sim(
+    buildDeterministicDPDTestUniverse(box, 600), 2, 9, false, "replay");
+  const Eigen::VectorXd coords = sim.getCoordinates();
+  const Eigen::VectorXd zeros = Eigen::VectorXd::Zero(coords.size());
+  const auto evaluate = [&]() {
+    Eigen::VectorXd forces = zeros;
+    Eigen::Matrix3d stress;
+    pcd::DPDPerformanceTimer timer;
+    sim.setNumOmpThreads(2);
+    sim.computeForces(forces, stress, coords, zeros, timer);
+    return forces;
+  };
+  const Eigen::VectorXd before = evaluate();
+  sim.runSimulation(2, false);
+  CHECK_FALSE(evaluate().isApprox(before, 1e-3));
+}
+#endif
+
+TEST_CASE("DPD Simulator slip-spring moves obey detailed balance",
+          "[analysis][DPDSimulator]")
+{
+  const int numSamples = 200000;
+
+  SECTION("Relocation")
+  {
+    // dimers only: three in a dense cluster, and one farther away, such that
+    // the number of possible partners differs between the beads
+    pe::Universe u(20.0, 20.0, 20.0);
+    const std::vector<double> xs = { 5.0, 5.7, 5.1, 5.9, 4.6, 5.3, 6.9, 8.5 };
+    const std::vector<double> ys = { 5.0, 5.2, 5.9, 6.1, 5.5, 4.4, 5.4, 5.1 };
+    const std::vector<double> zs = { 5.0, 5.3, 5.1, 4.6, 5.8, 5.5, 5.2, 5.6 };
+    const std::vector<int> zeros(8, 0);
+    u.addAtoms({ 1, 2, 3, 4, 5, 6, 7, 8 },
+               std::vector<int>(8, 1),
+               xs,
+               ys,
+               zs,
+               zeros,
+               zeros,
+               zeros);
+    u.addBonds({ 1, 3, 5, 7 }, { 2, 4, 6, 8 });
+    u.addBonds(1, { 1 }, { 4 }, { 9 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "relocation_balance");
+    sim.configSlipspringLowCutoff(0.5);
+    sim.configSlipspringHighCutoff(2.0);
+    CHECK(sim.getSlipSpringRelocationAcceptance() ==
+          pcd::SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS);
+
+    std::map<long int, double> energyOfState;
+    for (size_t i = 0; i < 8; ++i) {
+      for (size_t j = i + 1; j < 8; ++j) {
+        const double r =
+          Eigen::Vector3d(xs[i] - xs[j], ys[i] - ys[j], zs[i] - zs[j]).norm();
+        if (r > 0.5 && r <= 2.0) {
+          energyOfState[stateOfLength(r)] =
+            0.5 * sim.getSpringConstant() * r * r;
+        }
+      }
+    }
+    REQUIRE(energyOfState.size() > 10);
+
+    const auto sample = [&]() {
+      std::map<long int, int> counts;
+      for (int i = 0; i < numSamples; ++i) {
+        sim.relocateSlipSprings(1.0);
+        counts[stateOfLength(sim.computeBondLength(4))] += 1;
+      }
+      return distanceFromBoltzmann(energyOfState, counts, numSamples);
+    };
+    CHECK(sample() < 0.015);
+
+    // the published rule over-represents beads with few partners
+    sim.configSlipSpringRelocationAcceptance(
+      pcd::SlipSpringRelocationAcceptance::METROPOLIS);
+    CHECK(sample() > 0.03);
+  }
+
+  SECTION("Shift")
+  {
+    pe::Universe u(20.0, 20.0, 20.0);
+    const std::vector<double> xs = { 5.0, 5.6, 6.3, 5.1, 5.5, 6.0 };
+    const std::vector<double> ys = { 5.0, 5.2, 5.1, 5.9, 5.7, 5.8 };
+    const std::vector<double> zs = { 5.0, 5.3, 5.1, 5.2, 5.6, 5.9 };
+    const std::vector<int> zeros(6, 0);
+    u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+               std::vector<int>(6, 1),
+               xs,
+               ys,
+               zs,
+               zeros,
+               zeros,
+               zeros);
+    u.addBonds({ 1, 2, 4, 5 }, { 2, 3, 5, 6 });
+    u.addBonds(1, { 1 }, { 4 }, { 9 });
+    pcd::DPDSimulator sim(u, 2, 9, false, "shift_balance");
+    sim.configShiftOneAtATime(true);
+    sim.configShiftPossibilityEmpty(GENERATE(true, false));
+
+    std::map<long int, double> energyOfState;
+    for (size_t i = 0; i < 3; ++i) {
+      for (size_t j = 3; j < 6; ++j) {
+        const double r =
+          Eigen::Vector3d(xs[i] - xs[j], ys[i] - ys[j], zs[i] - zs[j]).norm();
+        energyOfState[stateOfLength(r)] = 0.5 * sim.getSpringConstant() * r * r;
+      }
+    }
+    REQUIRE(energyOfState.size() == 9);
+    std::map<long int, int> counts;
+    for (int i = 0; i < numSamples; ++i) {
+      sim.shiftSlipSprings(1.0);
+      counts[stateOfLength(sim.computeBondLength(4))] += 1;
+    }
+    CHECK(distanceFromBoltzmann(energyOfState, counts, numSamples) < 0.015);
+  }
+}
+
+TEST_CASE("DPD Simulator shifts slip-springs on beads that were crosslinked",
+          "[analysis][DPDSimulator]")
+{
+  // crosslinker (type 2) bead 3 in the middle of a strand holds a slip-spring,
+  // and then gains a third bond
+  pe::Universe u(20.0, 20.0, 20.0);
+  const std::vector<int> zeros(8, 0);
+  u.addAtoms({ 1, 2, 3, 4, 5, 6, 7, 8 },
+             { 1, 1, 2, 1, 1, 1, 1, 1 },
+             { 1.0, 1.8, 2.6, 3.4, 1.0, 1.8, 2.6, 3.4 },
+             { 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0 },
+             std::vector<double>(8, 1.0),
+             zeros,
+             zeros,
+             zeros);
+  u.addBonds({ 1, 2, 3, 5, 6, 7 }, { 2, 3, 4, 6, 7, 8 });
+  u.addBonds(1, { 3 }, { 6 }, { 9 });
+  for (int trial = 0; trial < 20; ++trial) {
+    pcd::DPDSimulator sim(
+      u, 2, 9, false, "crosslinked_slip_" + std::to_string(trial));
+    sim.configShiftOneAtATime(true);
+    sim.addEdge(2, 7, 3);
+    for (int i = 0; i < 10; ++i) {
+      REQUIRE_NOTHROW(sim.shiftSlipSprings(100.0));
+      REQUIRE_NOTHROW(sim.validateState());
+    }
+  }
+}
+
+TEST_CASE("DPD Simulator keeps the chain ends up to date during curing",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(50, 4), 2, 9, false, "chain_ends");
+  REQUIRE(sim.createSlipSprings(30) == 30);
+  sim.configBondFormation(60, { { 1, 2 } }, 3.0, 1, 1, 1);
+  while (sim.getNrOfBondsToForm() > 20) {
+    sim.attemptBondFormation();
+    REQUIRE_NOTHROW(sim.validateState());
+    REQUIRE_NOTHROW(sim.shiftSlipSprings(1.0));
+    REQUIRE_NOTHROW(sim.relocateSlipSprings(1.0));
+  }
+  CHECK_NOTHROW(sim.validateState());
+}
+
+TEST_CASE("DPD Simulator validates its configuration",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(5, 4), 2, 9, false, "validation");
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  for (const double invalid : { nan, inf, -0.1 }) {
+    CHECK_THROWS_AS(sim.configLambda(invalid), std::invalid_argument);
+    CHECK_THROWS_AS(sim.configSpringConstant(invalid), std::invalid_argument);
+  }
+  CHECK_THROWS_AS(sim.configLambda(1.1), std::invalid_argument);
+  CHECK_THROWS_AS(sim.configRestartOutput("file.bin", -1),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(sim.configRestartOutput("", 10), std::invalid_argument);
+  CHECK_NOTHROW(sim.configRestartOutput("", 0));
+  CHECK_THROWS_AS(sim.startMeasuringMSDForAtoms({}), std::invalid_argument);
+  CHECK_THROWS_AS(sim.startMeasuringMSDForAtoms({ 1, 4000 }),
+                  std::invalid_argument);
+
+  // bond formation can be stopped without repeating the functionalities
+  sim.configBondFormation(5, { { 1, 3 } }, 1.0, 1, 1, 1);
+  CHECK_THROWS_AS(sim.configBondFormation(5, {}, 1.0, 1, 1, 1),
+                  std::invalid_argument);
+  CHECK(sim.getNrOfBondsToForm() == 5);
+  CHECK_NOTHROW(sim.configBondFormation(0, {}));
+  CHECK(sim.getNrOfBondsToForm() == 0);
+}
+
+TEST_CASE("DPD Simulator target temperature without thermostat",
+          "[analysis][DPDSimulator]")
+{
+  const pe::Box box(0.0, 5.0, 0.0, 5.0, 0.0, 5.0);
+  pcd::DPDSimulator sim(
+    buildDeterministicDPDTestUniverse(box, 100), 2, 9, false, "no_thermostat");
+  sim.configSigma(0.0);
+  // Newtonian dynamics: there is no other temperature than the kinetic one
+  CHECK(sim.getTemperature() > 0.0);
+  CHECK(sim.getTargetKbT() == sim.getTemperature());
+  // friction without noise cools down to zero
+  sim.configGamma(4.5);
+  CHECK(sim.getTargetKbT() == 0.0);
+  // noise without friction heats up without bound
+  sim.configSigma(3.0);
+  sim.configGamma(0.0);
+  CHECK(std::isinf(sim.getTargetKbT()));
+}
+
+TEST_CASE("DPD Simulator prints timings only on request",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(buildStrandsTestUniverse(5, 4), 2, 9, false, "timings");
+  const auto capturedRun = [&sim]() {
+    const std::ostringstream captured;
+    std::streambuf* const original = std::cout.rdbuf(captured.rdbuf());
+    sim.runSimulation(2, false);
+    std::cout.rdbuf(original);
+    return captured.str();
+  };
+  CHECK(capturedRun().empty());
+  sim.configPrintTimings(true);
+  CHECK(capturedRun().find("Pair-Forces") != std::string::npos);
+  sim.configPrintTimings(false);
+  CHECK(capturedRun().empty());
+}
+
+TEST_CASE("DPD Simulator can return to the automatic Verlet skin",
+          "[analysis][DPDSimulator][verlet]")
+{
+  pcd::DPDSimulator sim(buildStrandsTestUniverse(5, 4), 2, 9, false, "skin");
+  sim.configTimeStep(0.01);
+  const double automatic = sim.getVerletSkin();
+  sim.configVerletSkin(0.0);
+  CHECK(sim.getVerletSkinMode() == pcd::VerletSkinMode::FIXED);
+  CHECK(sim.getVerletSkin() == 0.0);
+  sim.configVerletSkinMode(pcd::VerletSkinMode::AUTO);
+  CHECK(sim.getVerletSkin() == automatic);
+}

@@ -4,6 +4,8 @@
 #include <Eigen/Sparse>
 #include <vector>
 
+// All functions may be called concurrently: every call works on GPU buffers of
+// its own. Failing GPU commands raise a std::runtime_error.
 namespace pylimer_tools::sim::mehp {
 
 /**
@@ -157,6 +159,12 @@ struct SpringRelaxationData
   double breakingThreshold = 0.0;
   double inactiveCutoff = 0.0;
   bool is2D = false;
+  /**
+   * Springs follow the minimum-image convention, in which a spring from a link
+   * to itself has no length. The lengths of all other springs are evaluated
+   * without wrapping, i.e. they are upper bounds in this mode.
+   */
+  bool assumeBoxLargeEnough = false;
 };
 
 /**
@@ -171,12 +179,11 @@ struct SpringEvaluationResult
 };
 
 /**
- * @brief Evaluates spring strains and inactivity on GPU using the current
- * GPU-resident coordinates, avoiding CPU host-device synchronization when no
- * springs are flagged.
+ * @brief Evaluates spring strains and inactivity on GPU for the given (3N)
+ * coordinates. Springs with negative link indices are never flagged.
  */
 SpringEvaluationResult
-evaluateSpringStrainAndInactivityMetal(size_t numNodes,
+evaluateSpringStrainAndInactivityMetal(const Eigen::VectorXd& coordinates,
                                        const SpringRelaxationData& springData);
 
 /**
@@ -205,13 +212,6 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
                          int numRepetitions = 100);
 
 /**
- * @brief Retrieves the current GPU-resident coordinates from the Metal buffer
- * pool.
- */
-Eigen::VectorXd
-getGpuResidentCoordinates(size_t numCoords);
-
-/**
  * @brief Zero-copy combined SLE solve and spring strain/inactivity evaluation
  * executed entirely on the GPU within a single command stream without copying
  * dense coordinates to the host unless flagged springs require host processing.
@@ -223,6 +223,10 @@ struct GpuRelaxationStepResult
   uint32_t numInactive = 0;
   uint32_t totalFlagged = 0;
   std::vector<uint32_t> springFlags;
+  /**
+   * Whether the relative residual of the solution, evaluated in float64 after
+   * a possible CPU fallback, fulfils the requested tolerance.
+   */
   bool converged = false;
   Eigen::VectorXd solutionCoordinates;
 };

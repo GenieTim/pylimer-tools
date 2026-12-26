@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #ifdef CEREALIZABLE
 #include "../entities/UniverseSerialization.h"
@@ -21,6 +22,7 @@
 #include <cereal/types/utility.hpp>
 #endif
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -83,6 +85,27 @@ namespace dpd {
     RELOCATE_RANDOMLY = 0,
     /** Reject (discard) the move, as described by Schneider et al. (2021). */
     REJECT = 1
+  };
+
+  /**
+   * @brief Acceptance rule of the slip-spring relocation move.
+   *
+   * A relocation proposes the pair (e, p), with e uniform among the N_e chain
+   * ends and p uniform among the n(e) admissible beads within the slip-spring
+   * creation shell around e, independent of the current pair. The probability
+   * to propose a pair is thus q(a, b) = 1 / N_e * (1 / n(a) + 1 / n(b)), where
+   * each term requires that end to be a chain end, and q = 0 for a pair outside
+   * the shell. Detailed balance with respect to exp(-U / k_B T) requires the
+   * acceptance probability min(1, exp(-dU / k_B T) * q(old) / q(new)).
+   */
+  enum class SlipSpringRelocationAcceptance : int
+  {
+    /** Include the ratio q(old) / q(new), i.e., obey detailed balance. */
+    METROPOLIS_HASTINGS = 0,
+    /** Omit the ratio, as in the published procedures of Langeloth et al.
+     * (2013) and Schneider et al. (2021). Slip-springs outside of the creation
+     * shell can then relocate into it, but never the other way around. */
+    METROPOLIS = 1
   };
 
   /**
@@ -163,6 +186,9 @@ namespace dpd {
     bool allowIntramolecularBondFormation = true;
     SlipSpringCollapseHandling slipSpringCollapseHandling =
       SlipSpringCollapseHandling::RELOCATE_RANDOMLY;
+    SlipSpringRelocationAcceptance slipSpringRelocationAcceptance =
+      SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS;
+    bool printTimings = false;
     PairVirialContribution pairVirialContribution =
       PairVirialContribution::ALL_PAIR_FORCES;
     double dt = 0.06;
@@ -186,6 +212,9 @@ namespace dpd {
     Eigen::VectorXd currentVelocitiesPlus;
     Eigen::VectorXd currentVelocities;
     Eigen::VectorXd currentForces;
+    // whether currentForces no longer belong to the current parameters, bonds
+    // and coordinates, and must be re-evaluated before the next step
+    bool forcesDirty = true;
     Eigen::Matrix3d currentStressTensor = Eigen::Matrix3d::Zero();
 
     ////////////////////////////////////////////////////////////////
@@ -213,15 +242,19 @@ namespace dpd {
     int numSlipSprings = 0;
     pylimer_tools::entities::Box box;
     pylimer_tools::entities::Box deformationTargetBox;
-    pylimer_tools::entities::Universe universe;
 
     // atoms
     Eigen::VectorXd coordinates;
     Eigen::ArrayXi idxFunctionalities;
-    Eigen::ArrayXb isRelocationTarget;
     std::vector<int> atomTypes;
     std::vector<long int> atomIds;
+    // the relocation targets, in the order in which candidates are drawn
     std::vector<size_t> chainEndIndices;
+    // derived: position of each atom in chainEndIndices, or -1
+    std::vector<int32_t> chainEndPosition;
+    // derived: the beads isSlipSpringAnchorCandidate() holds for, ascending
+    std::vector<size_t> anchorCandidates;
+    bool anchorCandidatesValid = false;
     // connected components of the covalent bonds at construction, used to
     // optionally forbid intramolecular bond formation
     std::vector<int> initialMoleculeIdx;
@@ -232,12 +265,11 @@ namespace dpd {
     std::vector<int> compactAtomTypeIdx;
     Eigen::MatrixXd pairATable;
     // bonds
-    Eigen::ArrayXi bondPartnerCoordinatesA;
     Eigen::ArrayXi bondPartnersA;
-    Eigen::ArrayXi bondPartnerCoordinatesB;
     Eigen::ArrayXi bondPartnersB;
     Eigen::ArrayXi bondTypes;
-    Eigen::ArrayXd bondDuplicationPenalty;
+    // per slip-spring: 0 if another bond already connects the same two beads
+    std::vector<uint8_t> slipSpringActive;
     Eigen::VectorXd bondBoxOffsets;
     // mapping between atoms and bonds
     // Covalent bonds CSR (sorted ascending per atom)
@@ -315,6 +347,52 @@ namespace dpd {
       }
     }
 
+    /** Which bonds an operation covers. */
+    enum class BondRange
+    {
+      ALL,
+      SLIP_SPRINGS
+    };
+
+    /** Assign a parameter that the forces depend on. */
+    void setForceParameter(double& parameter, const double newValue)
+    {
+      if (parameter != newValue) {
+        parameter = newValue;
+        this->forcesDirty = true;
+      }
+    }
+
+    /**
+     * @brief Add the bond forces, times @p scale, to @p forces.
+     *
+     * The result does not depend on the number of threads.
+     *
+     * @return The unscaled virial sum over the bonds (not divided by the
+     * volume), negative for bonds under tension
+     */
+    Eigen::Matrix3d addBondForces(Eigen::VectorXd& forces,
+                                  const Eigen::VectorXd& coords,
+                                  const double scale,
+                                  const BondRange range) const;
+
+    /** Sum of the outer products v v^T of the current velocities. */
+    Eigen::Matrix3d computeKineticVirial() const;
+
+    /**
+     * @brief Apply a change to the bonds at fixed coordinates, and exchange
+     * their contribution to the current forces.
+     *
+     * The pair forces are kept, including their random part. Re-evaluating them
+     * instead would give the two half-kicks around the change independent
+     * noise, i.e., less noise than the thermostat needs, which cools the system
+     * if the bonds change often.
+     *
+     * @param affected The bonds that @p change adds or modifies
+     */
+    void changeBonds(const BondRange affected,
+                     const std::function<void()>& change);
+
     void ensureMetalBackendCreated();
     void uploadMetalTopologyIfDirty();
     void ensureMetalBackendReady();
@@ -361,11 +439,17 @@ namespace dpd {
     void rebuildPairATable();
     /** Label the connected components of the current covalent bonds. */
     void computeInitialMoleculeIdx();
-    /** Recompute isRelocationTarget and chainEndIndices for all atoms. */
+    /** Recompute chainEndIndices for all atoms. */
     void rebuildRelocationTargets();
+    /** Derive chainEndPosition from chainEndIndices. */
+    void rebuildChainEndPositions();
+    bool isRelocationTarget(const size_t atomIdx) const
+    {
+      return this->chainEndPosition[atomIdx] >= 0;
+    }
     bool computeIsRelocationTarget(const size_t atomIdx) const;
     /** Indices of all atoms for which isSlipSpringAnchorCandidate() holds. */
-    std::vector<size_t> collectAnchorCandidates() const;
+    const std::vector<size_t>& getAnchorCandidates();
     /** Whether a slip-spring end may sit on this bead: a non-crosslinker
      * chain bead with one or two covalent bonds (excludes free solvent beads
      * and branch points). */
@@ -458,11 +542,12 @@ namespace dpd {
     }
 
     /**
-     * @brief Re-calculate stress tensor and pressure from current system state
+     * @brief Re-calculate forces, stress tensor and pressure from the current
+     * system state
      *
-     * This method updates the current stress tensor and pressure based on the
-     * current coordinates and velocities, typically called after changing
-     * force field parameters.
+     * runSimulation() does this by itself if force field parameters changed.
+     * Call it to read the stress tensor of the changed system before a run.
+     * This draws new random forces.
      */
     void refreshCurrentState();
 
@@ -474,18 +559,18 @@ namespace dpd {
     void reseedRandomness(const std::string& seed);
 
     /**
-     * @brief Create a new bond between two nodes
+     * @brief Create a new covalent bond between two vertices
      *
      * CAUTION: This is an expensive operation involving resizing of Eigen
      * containers. Use sparingly.
      *
-     * @param fromIdx Index of the first node
-     * @param toIdx Index of the second node
-     * @param bondType Type identifier for the bond
+     * @param fromIdx Vertex index (0-based, not the atom ID) of the first bead
+     * @param toIdx Vertex index (0-based, not the atom ID) of the second bead
+     * @param edgeType Type identifier for the bond
      */
-    void addBond(const long int fromIdx,
+    void addEdge(const long int fromIdx,
                  const long int toIdx,
-                 const int bondType);
+                 const int edgeType);
 
     /**
      * @brief Compute all forces and stress tensor for the current system
@@ -520,18 +605,30 @@ namespace dpd {
      */
     static double computeTemperature(const Eigen::VectorXd& velocities);
 
-    inline Eigen::Vector3d computeBondDistance(const int bondIdx) const
+    /**
+     * @brief The vector from partner A to partner B of a bond, for the given
+     * coordinates
+     */
+    Eigen::Vector3d computeBondVector(const Eigen::VectorXd& coords,
+                                      const Eigen::Index bondIdx) const
     {
-      Eigen::Vector3d bondDistances =
-        this->coordinates(
-          this->bondPartnerCoordinatesB.segment(3 * bondIdx, 3)) -
-        this->coordinates(
-          this->bondPartnerCoordinatesA.segment(3 * bondIdx, 3)) +
-        this->bondBoxOffsets.segment(3 * bondIdx, 3);
+      const Eigen::Index a =
+        static_cast<Eigen::Index>(this->bondPartnersA[bondIdx]);
+      const Eigen::Index b =
+        static_cast<Eigen::Index>(this->bondPartnersB[bondIdx]);
+      Eigen::Vector3d bondVector = coords.segment<3>(3 * b) -
+                                   coords.segment<3>(3 * a) +
+                                   this->bondBoxOffsets.segment<3>(3 * bondIdx);
       if (this->assumeBoxLargeEnough) {
-        this->box.handlePBC(bondDistances);
+        this->box.handlePBC(bondVector);
       }
-      return bondDistances;
+      return bondVector;
+    }
+
+    Eigen::Vector3d computeBondDistance(const int bondIdx) const
+    {
+      return this->computeBondVector(this->coordinates,
+                                     static_cast<Eigen::Index>(bondIdx));
     }
 
     /**
@@ -598,6 +695,8 @@ namespace dpd {
       if (!assume && this->assumeBoxLargeEnough) {
         this->resetBondOffsets();
       }
+      this->forcesDirty =
+        this->forcesDirty || (assume != this->assumeBoxLargeEnough);
       this->assumeBoxLargeEnough = assume;
       this->markMetalTopologyDirty();
     }
@@ -664,7 +763,8 @@ namespace dpd {
     {
       INVALIDARG_EXP_IFN(std::isfinite(newDt) && newDt > 0.0,
                          "Time step must be finite and positive.");
-      this->dt = newDt;
+      // the random force scales with 1 / sqrt(dt)
+      this->setForceParameter(this->dt, newDt);
     }
 
     /**
@@ -683,6 +783,22 @@ namespace dpd {
       this->verletSkinMode = VerletSkinMode::FIXED;
       this->verletSkin = skin;
       this->verletValid = false;
+    }
+
+    /**
+     * @brief Choose whether the Verlet skin is derived from the time step
+     * (VerletSkinMode::AUTO, the default) or fixed to the last value passed to
+     * configVerletSkin().
+     */
+    void configVerletSkinMode(const VerletSkinMode mode)
+    {
+      this->verletSkinMode = mode;
+      this->verletValid = false;
+    }
+
+    [[nodiscard]] VerletSkinMode getVerletSkinMode() const noexcept
+    {
+      return this->verletSkinMode;
     }
 
     /**
@@ -706,16 +822,29 @@ namespace dpd {
      * @brief Configure the lambda parameter for modified velocity Verlet
      * integration
      *
-     * @param l Lambda parameter value (default: 0.65)
+     * @param l Fraction of the time step for which the velocities entering the
+     * dissipative forces are extrapolated, in [0, 1] (default: 0.65)
      */
-    void configLambda(const double l) { this->lambda = l; }
+    void configLambda(const double l)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(l) && l >= 0.0 && l <= 1.0,
+                         "Lambda must be within [0, 1].");
+      this->lambda = l;
+    }
+
+    double getLambda() const { return this->lambda; }
 
     /**
      * @brief Configure the spring constant for bond interactions
      *
-     * @param nk Spring constant value (default: 2.0)
+     * @param nk Spring constant value (default: 2.0, must be finite and >= 0)
      */
-    void configSpringConstant(const double nk) { this->k = nk; }
+    void configSpringConstant(const double nk)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(nk) && nk >= 0.0,
+                         "Spring constant must be finite and non-negative.");
+      this->setForceParameter(this->k, nk);
+    }
 
     /**
      * @brief Configure the rest length of the covalent bond springs
@@ -730,7 +859,7 @@ namespace dpd {
     {
       INVALIDARG_EXP_IFN(std::isfinite(r0) && r0 >= 0.0,
                          "Bond rest length must be finite and non-negative.");
-      this->bondRestLength = r0;
+      this->setForceParameter(this->bondRestLength, r0);
     }
 
     double getBondRestLength() const { return this->bondRestLength; }
@@ -775,6 +904,7 @@ namespace dpd {
      *
      * This also automatically updates gamma = 0.5 * sigma^2 (target k_B T = 1).
      * Call configGamma afterwards if a non-unit target k_B T is desired.
+     * A sigma of 0 switches the thermostat off, see getTargetKbT().
      *
      * @param newSigma Sigma parameter value for noise strength
      */
@@ -782,8 +912,8 @@ namespace dpd {
     {
       INVALIDARG_EXP_IFN(std::isfinite(newSigma) && newSigma >= 0.0,
                          "Sigma must be finite and non-negative.");
-      this->sigma = newSigma;
-      this->gamma = 0.5 * newSigma * newSigma;
+      this->setForceParameter(this->sigma, newSigma);
+      this->setForceParameter(this->gamma, 0.5 * newSigma * newSigma);
     }
 
     /**
@@ -796,7 +926,7 @@ namespace dpd {
     {
       INVALIDARG_EXP_IFN(std::isfinite(newGamma) && newGamma >= 0.0,
                          "Gamma must be finite and non-negative.");
-      this->gamma = newGamma;
+      this->setForceParameter(this->gamma, newGamma);
     }
 
     double getSigma() const { return this->sigma; }
@@ -814,7 +944,7 @@ namespace dpd {
     void configA(const double newA)
     {
       INVALIDARG_EXP_IFN(std::isfinite(newA), "A must be finite.");
-      this->A = newA;
+      this->setForceParameter(this->A, newA);
       this->rebuildPairATable();
     }
 
@@ -834,6 +964,8 @@ namespace dpd {
     void configPairA(const int typeI, const int typeJ, const double aij)
     {
       INVALIDARG_EXP_IFN(std::isfinite(aij), "a_ij must be finite.");
+      this->forcesDirty =
+        this->forcesDirty || (this->getPairA(typeI, typeJ) != aij);
       this->pairAOverrides[std::minmax(typeI, typeJ)] = aij;
       this->rebuildPairATable();
     }
@@ -853,6 +985,7 @@ namespace dpd {
      */
     void clearPairA()
     {
+      this->forcesDirty = this->forcesDirty || !this->pairAOverrides.empty();
       this->pairAOverrides.clear();
       this->rebuildPairATable();
     }
@@ -868,6 +1001,29 @@ namespace dpd {
     {
       return this->slipSpringCollapseHandling;
     }
+
+    void configSlipSpringRelocationAcceptance(
+      const SlipSpringRelocationAcceptance acceptance =
+        SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS)
+    {
+      this->slipSpringRelocationAcceptance = acceptance;
+    }
+
+    SlipSpringRelocationAcceptance getSlipSpringRelocationAcceptance() const
+    {
+      return this->slipSpringRelocationAcceptance;
+    }
+
+    /**
+     * @brief Configure whether runSimulation() prints a table with the time
+     * spent in each part of the simulation to std::cout (default: off)
+     */
+    void configPrintTimings(const bool enable = true)
+    {
+      this->printTimings = enable;
+    }
+
+    bool getPrintTimings() const { return this->printTimings; }
 
     void configPairVirialContribution(
       const PairVirialContribution contribution =
@@ -931,8 +1087,19 @@ namespace dpd {
       this->doDeformation = true;
     }
 
+    /**
+     * @brief Affinely deform the box and all coordinates at once, and
+     * re-evaluate the forces and the stress tensor
+     */
     void deformBoxImmediately(const pylimer_tools::entities::Box& newBox);
 
+    /**
+     * @brief Configure the formation of covalent bonds during the simulation
+     *
+     * @param numBondsToForm Number of bonds to form; 0 stops bond formation, in
+     * which case the functionality limits are not checked
+     * @param numBondsPerType Maximum number of bonds per atom, by atom type
+     */
     void configBondFormation(
       const int numBondsToForm,
       const std::unordered_map<int, int>& numBondsPerType,
@@ -953,7 +1120,9 @@ namespace dpd {
                          "Bond formation iteration must be > 0, got " +
                            std::to_string(formBondEvery) + ".");
       std::unordered_map<int, int> currentMaxFuncPerType;
-      for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
+      const size_t numAtomsToCheck =
+        numBondsToForm > 0 ? static_cast<size_t>(this->numAtoms) : 0;
+      for (size_t i = 0; i < numAtomsToCheck; ++i) {
         const int t = this->atomTypes[i];
         const int f = this->idxFunctionalities[static_cast<Eigen::Index>(i)];
         const std::unordered_map<int, int>::iterator it =
@@ -999,15 +1168,14 @@ namespace dpd {
     void attemptBondFormation();
 
     /**
-     * @brief Sets the bond duplication penalty back to defaults.
+     * @brief Determine which slip-springs exert forces.
      *
-     * The bond duplication penalty is here, to enforce
      * "slip springs connecting two already bonded beads do not contribute in
      * the DPD steps"
      */
-    void resetBondDuplicationPenalty();
+    void resetSlipSpringActivity();
 
-    void resetBondDuplicationPenalty(const size_t atomIdx);
+    void resetSlipSpringActivity(const size_t atomIdx);
 
     ////////////////////////////////////////////////////////////////
     // results access & export
@@ -1021,10 +1189,7 @@ namespace dpd {
       return this->currentTime;
     }
 
-    int getCurrentTimestep() const
-    {
-      return static_cast<int>(this->currentStep);
-    }
+    long int getCurrentTimestep() const { return this->currentStep; }
 
     /**
      * @brief Get access to the current stress tensor
@@ -1045,10 +1210,7 @@ namespace dpd {
      *
      * @return Number of shifts performed
      */
-    int getNumShifts() const override
-    {
-      return static_cast<int>(this->numShifts);
-    }
+    long int getNumShifts() const override { return this->numShifts; }
 
     /**
      * @brief Get the number of successful slip-spring relocation moves
@@ -1056,10 +1218,7 @@ namespace dpd {
      *
      * @return Number of relocations performed
      */
-    int getNumRelocations() const override
-    {
-      return static_cast<int>(this->numRelocations);
-    }
+    long int getNumRelocations() const override { return this->numRelocations; }
 
     /**
      * @brief Get the total number of particles in the system
@@ -1168,16 +1327,28 @@ namespace dpd {
     Eigen::VectorXd getVelocities() const;
 
     /**
-     * @brief Get the target thermal energy k_B T from the DPD thermostat
-     * parameters (sigma^2 / (2 * gamma)).
+     * @brief Get the thermal energy k_B T at which the slip-spring Monte Carlo
+     * moves of runSimulation() are sampled.
      *
-     * @return Target k_B T (defaults to 1.0 if gamma <= 0)
+     * This is the target sigma^2 / (2 * gamma) of the DPD thermostat. Without
+     * friction and noise (sigma = gamma = 0), there is no thermostat and the
+     * beads follow Newtonian dynamics; their only temperature is the
+     * instantaneous kinetic one, which is returned then. With noise but no
+     * friction, the system heats up without bound, and the result is infinite.
      */
     double getTargetKbT() const
     {
-      return this->gamma > 0.0
-               ? (this->sigma * this->sigma) / (2.0 * this->gamma)
-               : 1.0;
+      if (this->hasThermostat()) {
+        return (this->sigma * this->sigma) / (2.0 * this->gamma);
+      }
+      return this->sigma > 0.0 ? std::numeric_limits<double>::infinity()
+                               : this->getTemperature();
+    }
+
+    /** Whether friction couples the beads to a finite target temperature. */
+    [[nodiscard]] bool hasThermostat() const noexcept
+    {
+      return this->gamma > 0.0;
     }
 
     /**
@@ -1233,6 +1404,9 @@ namespace dpd {
 
     /**
      * @brief Initialize thread-private PRNGs for thread-safe OpenMP execution
+     *
+     * The current step enters the seeds, as re-creating the generators during a
+     * simulation must not replay the noise of its start.
      */
     void initThreadRNGs()
     {
@@ -1242,7 +1416,9 @@ namespace dpd {
       this->threadRNGs.resize(static_cast<size_t>(nThreads));
       for (int t = 0; t < nThreads; ++t) {
         std::string threadSeed =
-          this->currentSeedString + "_omp_thread_" + std::to_string(t);
+          this->currentSeedString + "_omp_thread_" + std::to_string(t) +
+          (this->currentStep > 0 ? "_step_" + std::to_string(this->currentStep)
+                                 : "");
         std::seed_seq seedSeq(threadSeed.begin(), threadSeed.end());
         this->threadRNGs[static_cast<size_t>(t)] = std::mt19937(seedSeq);
       }
@@ -1288,44 +1464,47 @@ namespace dpd {
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version)
     {
+      RUNTIME_EXP_IFN(version >= 12,
+                      "This DPDSimulator was serialized by an earlier version "
+                      "of pylimer-tools, and cannot be loaded anymore.");
       ar(cereal::virtual_base_class<OutputSupportingSimulation>(this));
       // configuration
-      if (version <= 6) {
-        double legacyMaxBondLen = 0.0;
-        ar(legacyMaxBondLen);
-      }
       ar(is2D,
+         assumeBoxLargeEnough,
+         allowRelocationInNetwork,
          shiftPossibilityEmpty,
          shiftOneAtATime,
-         lambda,
-         k,
+         slipSpringCollapseHandling,
+         slipSpringRelocationAcceptance,
+         crossLinkerType,
+         slipspringBondType,
          lowCutoff,
          highCutoff,
          A,
+         pairAOverrides,
          sigma,
          gamma,
+         k,
+         bondRestLength,
+         pairVirialContribution,
+         dt,
+         lambda,
          nStepsDPD,
          nStepsMC,
          doDeformation,
-         dt);
-      if (version > 1) {
-        ar(allowRelocationInNetwork, crossLinkerType);
-      }
-      if (version > 2) {
-        ar(slipspringBondType);
-      }
-      if (version > 4) {
-        ar(assumeBoxLargeEnough);
-      }
+         verletSkin,
+         verletSkinMode,
+         backend,
+         printTimings);
       // state of bond formation
-      if (version > 1) {
-        ar(bondsToForm,
-           maxBondsPerType,
-           bondFormationDistance,
-           formBondsEvery,
-           atomTypeBondFormationFrom,
-           atomTypeBondFormationTo);
-      }
+      ar(bondsToForm,
+         maxBondsPerType,
+         bondFormationDistance,
+         formBondsEvery,
+         atomTypeBondFormationFrom,
+         atomTypeBondFormationTo,
+         allowIntramolecularBondFormation,
+         initialMoleculeIdx);
       // simulation state
       ar(currentStep,
          currentTime,
@@ -1334,92 +1513,51 @@ namespace dpd {
          currentVelocitiesPlus,
          currentVelocities,
          currentForces,
+         forcesDirty,
          currentStressTensor);
-      if (version > 5) {
-        ar(bondDuplicationPenalty);
-      } else {
-        this->resetBondDuplicationPenalty();
-      }
       // randomness
-      ar(e2, uniform_rand_mean0std1, uniform_rand_between_0_1);
-      if (version > 6) {
-        ar(currentSeedString, threadRNGs, numOmpThreads);
-      }
-      // universe structure
+      ar(e2,
+         uniform_rand_mean0std1,
+         uniform_rand_between_0_1,
+         currentSeedString,
+         threadRNGs,
+         numOmpThreads,
+         metalStepCounter);
+      // structure; chainEndIndices is stored for its order, so that a restarted
+      // run draws the same relocation candidates as an uninterrupted one
       ar(numAtoms,
          numBonds,
          numSlipSprings,
          box,
          deformationTargetBox,
-         universe,
-         // -> atoms
          coordinates,
          idxFunctionalities,
          atomTypes,
          atomIds,
          chainEndIndices,
-         // -> bonds
-         bondPartnerCoordinatesA,
-         bondPartnerCoordinatesB,
          bondPartnersA,
          bondPartnersB,
-         bondTypes);
-      if (version <= 10) {
-        std::vector<std::vector<size_t>> legacyBondsOfIndex;
-        ar(legacyBondsOfIndex);
-      }
-      if (version > 1) {
-        ar(isRelocationTarget);
-      }
-      if (version > 3) {
-        ar(bondBoxOffsets);
-      } else {
-        this->resetBondOffsets();
-      }
-      // neighbourlist
-      ar(neighbourlist);
-      if (version > 8) {
-        ar(backend, metalStepCounter);
-      } else {
-        backend = DPDBackend::CPU;
-        metalStepCounter = 0;
-      }
-      if (version > 9) {
-        ar(pairAOverrides,
-           bondRestLength,
-           allowIntramolecularBondFormation,
-           slipSpringCollapseHandling,
-           pairVirialContribution,
-           initialMoleculeIdx);
-      }
-      if (version > 10) {
-        ar(verletSkin, verletSkinMode);
-      } else {
-        verletSkin = 0.0;
-        verletSkinMode = VerletSkinMode::AUTO;
-      }
+         bondTypes,
+         bondBoxOffsets,
+         slipSpringActive,
+         neighbourlist);
       if constexpr (Archive::is_loading::value) {
-        // the relocation targets below depend on the bond adjacency
         this->rebuildBondAdjacency();
-        if (version <= 9) {
-          // the relocation target rules changed in version 10; newer files
-          // keep their stored order of chainEndIndices, so that a restarted
-          // run draws the same relocation candidates as an uninterrupted one
-          this->computeInitialMoleculeIdx();
-          this->rebuildRelocationTargets();
-        }
+        this->rebuildChainEndPositions();
+        this->anchorCandidatesValid = false;
         this->verletValid = false;
         // files written during a run may contain an outdated neighbour list
         if (this->numAtoms > 0) {
           this->neighbourlistDirty = true;
           this->ensureNeighbourListCurrent();
         }
+        this->uniqueAtomTypes.clear();
         this->rebuildPairATable();
         this->resetMetalBackendOnLoad();
-      }
-      if (version <= 6 || this->threadRNGs.size() <
-                            static_cast<size_t>(this->getNumOmpThreads())) {
-        this->initThreadRNGs();
+        if (this->threadRNGs.size() <
+            static_cast<size_t>(this->getNumOmpThreads())) {
+          this->initThreadRNGs();
+        }
       }
     }
 
@@ -1427,6 +1565,13 @@ namespace dpd {
     {
       DPDSimulator res;
       pylimer_tools::utils::deserializeFromFile<DPDSimulator>(res, filename);
+      return res;
+    };
+
+    static DPDSimulator readRestartString(const std::string& data)
+    {
+      DPDSimulator res;
+      pylimer_tools::utils::deserializeFromString<DPDSimulator>(res, data);
       return res;
     };
 
@@ -1440,9 +1585,9 @@ namespace dpd {
     void deformBoxImmediatelyImpl(const pylimer_tools::entities::Box& newBox,
                                   const bool refreshState);
 
-    void addBonds(const std::vector<long int>& fromIndices,
+    void addEdges(const std::vector<long int>& fromIndices,
                   const std::vector<long int>& toIndices,
-                  const std::vector<int>& bondTypesToAdd);
+                  const std::vector<int>& edgeTypesToAdd);
 
     void updateRelocationTargetStatus(const size_t atomIdx);
 
@@ -1453,7 +1598,32 @@ namespace dpd {
                         const std::vector<size_t>& partnerB,
                         const int bondType = 9);
 
-    bool acceptMetropolisMove(const double deltaEnergy, const double kbT);
+    /**
+     * @param proposalRatio The probability to propose the reverse move divided
+     * by the one to propose this move (Hastings' correction)
+     */
+    bool acceptMetropolisMove(const double deltaEnergy,
+                              const double kbT,
+                              const double proposalRatio = 1.0);
+
+    /**
+     * @brief Relative probability for a relocation to propose the given pair,
+     * see SlipSpringRelocationAcceptance
+     *
+     * The number of neighbours of @p atomA may be passed if it is known.
+     */
+    double relocationProposalWeight(const size_t atomA,
+                                    const size_t atomB,
+                                    Eigen::ArrayXi& neighbours,
+                                    std::vector<size_t>& candidates,
+                                    const int numCandidatesOfA = 0);
+
+    /** Probability to propose the reverse of a shift between two neighbouring
+     * beads, divided by the one of the shift itself. */
+    double railProposalRatio(const size_t from, const size_t to) const;
+
+    int relocateSlipSpringsImpl(const double kbT);
+    int shiftSlipSpringsImpl(const double kbT);
 
     int collectSlipSpringPartnerCandidates(const size_t centerAtom,
                                            Eigen::ArrayXi& neighbours,
@@ -1491,6 +1661,8 @@ namespace dpd {
      */
     void resetBondOffsets();
 
+    [[nodiscard]] Eigen::Vector3d computeMinimumImageOffset(
+      Eigen::Index bondIdx) const;
     void resetBondOffset(int bondIdx);
   };
 };
@@ -1501,7 +1673,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 11);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 12);
 #endif
 
 #endif

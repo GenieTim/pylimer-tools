@@ -680,8 +680,7 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
 
   pylimer_tools::utils::AMGConfig amgCfg;
   amgCfg.smoother = pylimer_tools::utils::AMGSmootherType::CHEBYSHEV;
-  amgCfg.preSmoothingSteps = 2;
-  amgCfg.postSmoothingSteps = 2;
+  amgCfg.smoothingSteps = 2;
   pylimer_tools::utils::AMGSolver amg(amgCfg);
   amg.compute(mat);
 
@@ -1109,22 +1108,11 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
   const double aLower = std::min(0.0, (diagonal - radius).minCoeff()) - 1e-7;
   const double bUpper = std::max(0.0, (diagonal + radius).maxCoeff()) + 0.1;
 
-  Eigen::SparseMatrix<double> shifted = mat;
-  for (Eigen::Index i = 0; i < n; ++i) {
-    shifted.coeffRef(i, i) += 0.0;
-  }
-  shifted.makeCompressed();
+  Eigen::SparseMatrix<double> shifted =
+    pylimer_tools::utils::scaleAndShiftDiagonal(mat, 1.0, 0.0);
   const Eigen::VectorXd origDiag = shifted.diagonal();
-  std::vector<double*> diagValPtrs(static_cast<size_t>(n), nullptr);
-  for (Eigen::Index col = 0; col < shifted.outerSize(); ++col) {
-    for (Eigen::SparseMatrix<double>::InnerIterator it(shifted, col); it;
-         ++it) {
-      if (it.row() == col) {
-        diagValPtrs[static_cast<size_t>(col)] = &it.valueRef();
-        break;
-      }
-    }
-  }
+  const std::vector<double*> diagValPtrs =
+    pylimer_tools::utils::collectDiagonalPointers(shifted);
   Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt;
   ldlt.analyzePattern(shifted);
 

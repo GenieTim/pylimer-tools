@@ -1,74 +1,89 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <concepts>
-#include <iostream>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
-#ifdef __cpp_lib_stacktrace
-#include <stacktrace>
-#endif
 
 // to string, without macro expansion
 #define STRINGINFY(s) #s
 // to string, with macro expansion
 #define XSTRINGINFY(s) STRINGINFY(s)
 
-// raise exceptions under condition – similar to assert, but kept when compiling
-// for any optimisation
+// Raise exceptions under condition: similar to assert, but kept when compiling
+// for any optimisation. These are macros such that the message is only
+// assembled on failure, and to quote the failed condition.
+#define THROW_IFN_(exceptionType, condition, conditionText, message)           \
+  do {                                                                         \
+    if (!(condition)) {                                                        \
+      throw exceptionType(std::string(message) +                               \
+                          std::string("\nFailed condition: " conditionText));  \
+    }                                                                          \
+  } while (0)
+
 #define INVALIDINDEX_EXP_IFN(condition, message)                               \
-  if (!(condition)) {                                                          \
-    std::cerr << "Incorrect Arguments: " << message << std::endl;              \
-    throw std::out_of_range(std::string(message) +                             \
-                            std::string("\nFailed condition: " #condition));   \
-  }
+  THROW_IFN_(std::out_of_range, condition, #condition, message)
 
 #define INVALIDARG_EXP_IFN(condition, message)                                 \
-  if (!(condition)) {                                                          \
-    std::cerr << "Incorrect Arguments: " << message << std::endl;              \
-    throw std::invalid_argument(                                               \
-      std::string(message) + std::string("\nFailed condition: " #condition));  \
-  }
+  THROW_IFN_(std::invalid_argument, condition, #condition, message)
 
-#ifdef __cpp_lib_stacktrace
 #define RUNTIME_EXP_IFN(condition, message)                                    \
-  if (!(condition)) {                                                          \
-    (void)("LCOV_EXCL_START");                                                 \
-    std::cerr << "Runtime error: " << message << std::endl;                    \
-    std::cerr << std::stacktrace::current() << std::endl;                      \
-    throw std::runtime_error(std::string(message) +                            \
-                             std::string("\nFailed condition: " #condition));  \
-    (void)("LCOV_EXCL_STOP");                                                  \
-  }
-#else
-#define RUNTIME_EXP_IFN(condition, message)                                    \
-  if (!(condition)) {                                                          \
-    (void)("LCOV_EXCL_START");                                                 \
-    std::cerr << "A problem occurred: " << message << std::endl;               \
-    throw std::runtime_error(std::string(message) +                            \
-                             std::string("\nFailed condition: " #condition));  \
-    (void)("LCOV_EXCL_STOP");                                                  \
-  }
-#endif
-#define RUNTIME_EXP(message)                                                   \
-  std::cerr << "A problem occurred: " << message << std::endl;                 \
-  throw std::runtime_error(std::string(message));
+  THROW_IFN_(std::runtime_error, condition, #condition, message)
+
+#define RUNTIME_EXP(message) throw std::runtime_error(std::string(message))
 
 #define SHOULD_NOT_REACH_HERE(message) RUNTIME_EXP(message)
 
 // mathematical closeness
 #define APPROX_EQUAL(value1, value2, eps)                                      \
-  (((value1 + eps) >= value2) && ((value1 - eps) <= value2))
+  (::pylimer_tools::utils::approxEqual((value1), (value2), (eps)))
 
-// NOTE: The "<=" is needed (not "<") to account for 0.
 #define APPROX_REL_EQUAL(value1, value2, eps)                                  \
-  (std::abs(value1 - value2) <=                                                \
-   (eps * std::max(std::abs(value1), std::abs(value2))))
+  (::pylimer_tools::utils::approxRelEqual((value1), (value2), (eps)))
 
 #define APPROX_WITHIN(value1, lo, hi, eps)                                     \
-  (((value1 + eps) >= lo) && ((value1 - eps) <= hi))
+  (::pylimer_tools::utils::approxWithin((value1), (lo), (hi), (eps)))
 
-#define XOR(value1, value2) !(value1) != !(value2)
+#define XOR(value1, value2) (!(value1) != !(value2))
 
 namespace pylimer_tools::utils {
+
+/**
+ * @brief Whether two values differ by at most the absolute tolerance `eps`.
+ */
+constexpr bool
+approxEqual(const double value1, const double value2, const double eps) noexcept
+{
+  return ((value1 + eps) >= value2) && ((value1 - eps) <= value2);
+}
+
+/**
+ * @brief Whether two values differ by at most `eps` relative to the larger
+ * magnitude of the two.
+ */
+inline bool
+approxRelEqual(const double value1,
+               const double value2,
+               const double eps) noexcept
+{
+  // NOTE: The "<=" is needed (not "<") to account for 0.
+  return std::abs(value1 - value2) <=
+         (eps * std::max(std::abs(value1), std::abs(value2)));
+}
+
+/**
+ * @brief Whether a value is in [lo, hi], widened by `eps` on both sides.
+ */
+constexpr bool
+approxWithin(const double value,
+             const double lo,
+             const double hi,
+             const double eps) noexcept
+{
+  return ((value + eps) >= lo) && ((value - eps) <= hi);
+}
 
 template<typename T>
 constexpr T

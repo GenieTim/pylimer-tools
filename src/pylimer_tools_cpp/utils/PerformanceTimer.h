@@ -187,12 +187,13 @@ public:
     // https://math.stackexchange.com/questions/102978/incremental-computation-of-standard-deviation#comment241843_103025
     const double usD = static_cast<double>(us);
     const double diff = usD - this->sectionMean_mus[secIdx];
+    // (a single measurement has no deviation)
     this->sectionVariance_mus[secIdx] =
-      (numMeasurementsBefore > 0
-         ? (((numMeasurementsBefore - 1) / (numMeasurementsBefore)) *
-            this->sectionVariance_mus[secIdx])
-         : 0) +
-      denominator * (diff * diff);
+      numMeasurementsBefore > 0
+        ? (((numMeasurementsBefore - 1) / (numMeasurementsBefore)) *
+           this->sectionVariance_mus[secIdx]) +
+            denominator * (diff * diff)
+        : 0.;
 
     // record the new average microseconds
     this->sectionMean_mus[secIdx] =
@@ -207,10 +208,13 @@ public:
    * started
    *
    * @param sectionIdx the section, if any
+   * @throws std::out_of_range if there is no such section
    */
   void start(const unsigned int sectionIdx = 0)
   {
-    // static_assert(sectionIdx < S);
+    if (sectionIdx >= S) {
+      throw std::out_of_range("Section index out of bounds");
+    }
     this->currentSection = static_cast<int>(sectionIdx);
     this->startTime = std::chrono::high_resolution_clock::now();
   }

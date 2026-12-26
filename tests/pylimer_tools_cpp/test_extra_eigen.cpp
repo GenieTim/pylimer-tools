@@ -1,13 +1,24 @@
+#include "../../src/pylimer_tools_cpp/utils/ExtraEigenSolvers.h"
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenTypes.h"
+#include "../../src/pylimer_tools_cpp/utils/GraphLaplacianUtils.h"
+#include "../../src/pylimer_tools_cpp/utils/SparseLDLTSolver.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <Eigen/SparseCholesky>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
 #include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <functional>
+#include <limits>
+#include <optional>
+#include <random>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -223,6 +234,118 @@ TEST_CASE("Eigen serialization with cereal", "[Eigen][serialization]")
     std::filesystem::remove(file);
   }
 }
+
+TEST_CASE("Invalid serialized data is rejected", "[Eigen][serialization]")
+{
+  const auto serialize = [](const auto&... values) -> std::string {
+    std::ostringstream os;
+    cereal::BinaryOutputArchive archive(os);
+    archive(values...);
+    return os.str();
+  };
+  const Eigen::Index huge = std::numeric_limits<Eigen::Index>::max() / 4;
+
+  SECTION("Dense dimensions")
+  {
+    Eigen::VectorXd vec;
+    Eigen::MatrixXd mat;
+    CHECK_THROWS_AS(pylimer_tools::utils::deserializeFromString(
+                      vec, serialize(Eigen::Index{ -1 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(
+      pylimer_tools::utils::deserializeFromString(vec, serialize(huge)),
+      cereal::Exception);
+    CHECK_THROWS_AS(pylimer_tools::utils::deserializeFromString(
+                      mat, serialize(Eigen::Index{ -2 }, Eigen::Index{ -3 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(
+      pylimer_tools::utils::deserializeFromString(mat, serialize(huge, huge)),
+      cereal::Exception);
+  }
+
+  SECTION("Text archives with incompatible fixed dimensions")
+  {
+    const std::string file = "test_incompatible.json";
+    pylimer_tools::utils::serializeToFile(Eigen::MatrixXd::Ones(2, 2).eval(),
+                                          file);
+    Eigen::VectorXd vec;
+    CHECK_THROWS_AS(pylimer_tools::utils::deserializeFromFile(vec, file),
+                    cereal::Exception);
+    std::filesystem::remove(file);
+  }
+
+  SECTION("Sparse dimensions and indices")
+  {
+    using Index = Eigen::Index;
+    Eigen::SparseMatrix<double> mat;
+    const auto load = [&mat](const std::string& data) -> void {
+      pylimer_tools::utils::deserializeFromString(mat, data);
+    };
+    CHECK_THROWS_AS(load(serialize(Index{ -1 }, Index{ 2 }, Index{ 0 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(load(serialize(Index{ 2 }, Index{ 2 }, Index{ -1 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(load(serialize(Index{ 2 }, Index{ 2 }, Index{ 5 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(load(serialize(huge, Index{ 2 }, Index{ 0 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(
+      load(serialize(
+        Index{ 2 }, Index{ 2 }, Index{ 1 }, Index{ 2 }, Index{ 0 }, 1.)),
+      cereal::Exception);
+    CHECK_THROWS_AS(
+      load(serialize(
+        Index{ 2 }, Index{ 2 }, Index{ 1 }, Index{ 0 }, Index{ -1 }, 1.)),
+      cereal::Exception);
+
+    // a full matrix has the maximum number of non-zeros
+    const Eigen::SparseMatrix<double> full =
+      Eigen::MatrixXd::Ones(2, 3).sparseView();
+    load(pylimer_tools::utils::serializeToString(full));
+    CHECK(mat.toDense() == full.toDense());
+    load(pylimer_tools::utils::serializeToString(
+      Eigen::SparseMatrix<double>(0, 3)));
+    CHECK(mat.rows() == 0);
+    CHECK(mat.cols() == 3);
+  }
+
+  SECTION("Random number generator state")
+  {
+    std::mt19937 rng;
+    CHECK_THROWS_AS(pylimer_tools::utils::deserializeFromString(
+                      rng, serialize(std::string("1 2 invalid"))),
+                    cereal::Exception);
+  }
+
+  SECTION("Files that cannot be opened or are truncated")
+  {
+    Eigen::VectorXd vec = Eigen::VectorXd::Ones(5);
+    const std::string missing = "missing-directory/test.bin";
+    CHECK_THROWS_WITH(pylimer_tools::utils::serializeToFile(vec, missing),
+                      Catch::Matchers::ContainsSubstring("Failed to open"));
+    CHECK_THROWS_WITH(pylimer_tools::utils::deserializeFromFile(vec, missing),
+                      Catch::Matchers::ContainsSubstring("Failed to open"));
+
+    const std::string file = "test_truncated.bin";
+    pylimer_tools::utils::serializeToFile(vec, file);
+    std::filesystem::resize_file(file, std::filesystem::file_size(file) - 1);
+    CHECK_THROWS_AS(pylimer_tools::utils::deserializeFromFile(vec, file),
+                    cereal::Exception);
+    std::filesystem::remove(file);
+  }
+
+  SECTION("Only binary archives are opened in binary mode")
+  {
+    using pylimer_tools::utils::getArchiveFormat;
+    using pylimer_tools::utils::getArchiveOpenMode;
+    CHECK((getArchiveOpenMode(getArchiveFormat("restart.bin")) &
+           std::ios::binary) != std::ios::openmode{});
+    CHECK((getArchiveOpenMode(getArchiveFormat("restart.json")) &
+           std::ios::binary) == std::ios::openmode{});
+    CHECK((getArchiveOpenMode(getArchiveFormat("restart.xml")) &
+           std::ios::binary) == std::ios::openmode{});
+  }
+}
 #endif
 
 #ifdef OPENMP_FOUND
@@ -282,3 +405,139 @@ TEST_CASE("OpenMP Eigen reduction works", "[Eigen][OpenMP]")
   }
 }
 #endif
+
+TEST_CASE("Gradient descent solvers handle divergence and reused counters",
+          "[Eigen][GradientDescent]")
+{
+  namespace pu = pylimer_tools::utils;
+  using Solve = std::function<Eigen::VectorXd(
+    const Eigen::MatrixXd&, const Eigen::VectorXd&, int&)>;
+  const std::vector<Solve> solvers = {
+    [](const Eigen::MatrixXd& A, const Eigen::VectorXd& b, int& iterations) {
+      return pu::gradientDescent(A, b, 1e-10, 500, iterations);
+    },
+    [](const Eigen::MatrixXd& A, const Eigen::VectorXd& b, int& iterations) {
+      return pu::gradientDescentBarzilaiBorwein(
+        A, b, 0.01, 1e-10, 500, iterations);
+    },
+    [](const Eigen::MatrixXd& A, const Eigen::VectorXd& b, int& iterations) {
+      return pu::gradientDescentHeavyBallBarzilaiBorwein(
+        A, b, 0.01, 1e-10, 500, iterations);
+    }
+  };
+  const Solve solve = GENERATE_COPY(from_range(solvers));
+
+  Eigen::MatrixXd A(2, 2);
+  A << 3.0, 1.0, 1.0, 2.0;
+  Eigen::VectorXd b(2);
+  b << 1.0, -1.0;
+
+  // a counter from a previous solve does not count towards the limit
+  int iterations = 500;
+  const Eigen::VectorXd x = solve(A, b, iterations);
+  CHECK(iterations > 0);
+  CHECK(iterations < 500);
+  CHECK((A * x - b).norm() < 1e-9);
+
+  CHECK(solve(A, Eigen::VectorXd::Zero(2), iterations).norm() == 0.0);
+  CHECK(iterations == 0);
+
+  // must not be reported as converged
+  b[0] = std::numeric_limits<double>::quiet_NaN();
+  CHECK_THROWS_AS(solve(A, b, iterations), std::runtime_error);
+}
+
+TEST_CASE("Steepest descent throws if it breaks down",
+          "[Eigen][GradientDescent]")
+{
+  const Eigen::MatrixXd indefinite =
+    Eigen::Vector2d(1.0, -1.0).asDiagonal().toDenseMatrix();
+  int iterations = 0;
+  CHECK_THROWS_AS(
+    pylimer_tools::utils::gradientDescent(
+      indefinite, Eigen::VectorXd::Ones(2), 1e-10, 500, iterations),
+    std::runtime_error);
+}
+
+TEST_CASE("Laplacian assembly stores the whole diagonal", "[Eigen][Laplacian]")
+{
+  namespace pu = pylimer_tools::utils;
+  // nodes 2 and 4 have no edges
+  const Eigen::SparseMatrix<double> L =
+    pu::assembleGraphLaplacian({ 0, 1, 2 }, { 1, 3, 2 }, {}, 5);
+  CHECK(L.isCompressed());
+  CHECK(L.nonZeros() == 5 + 2 * 2);
+  CHECK(L.coeff(2, 2) == 0.0);
+  CHECK_NOTHROW(pu::validateGraphLaplacian(L));
+
+  Eigen::SparseMatrix<double> withoutDiagonal(3, 3);
+  withoutDiagonal.insert(0, 1) = 2.0;
+  withoutDiagonal.insert(1, 0) = 2.0;
+  withoutDiagonal.makeCompressed();
+  CHECK_THROWS_AS(pu::collectDiagonalPointers(withoutDiagonal),
+                  std::invalid_argument);
+  Eigen::SparseMatrix<double> shifted =
+    pu::scaleAndShiftDiagonal(withoutDiagonal, 3.0, 0.0);
+  CHECK(shifted.isCompressed());
+  CHECK(shifted.nonZeros() == 5);
+  const std::vector<double*> diagonal = pu::collectDiagonalPointers(shifted);
+  *diagonal[2] = 7.0;
+  Eigen::MatrixXd expected(3, 3);
+  expected << 0.0, 6.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 7.0;
+  CHECK(Eigen::MatrixXd(shifted) == expected);
+}
+
+TEST_CASE("SparseLDLTSolver backends and cost analysis", "[Eigen][SparseLDLT]")
+{
+  namespace pu = pylimer_tools::utils;
+  // random graph with cycles and an isolated node
+  std::mt19937_64 rng(5);
+  std::uniform_int_distribution<size_t> node(0, 198);
+  std::vector<size_t> from(300);
+  std::vector<size_t> to(300);
+  for (size_t e = 0; e < from.size(); ++e) {
+    from[e] = node(rng);
+    to[e] = node(rng);
+  }
+  const Eigen::SparseMatrix<double> A = pu::scaleAndShiftDiagonal(
+    pu::assembleGraphLaplacian(from, to, {}, 200), 2.0, 1.0);
+  const Eigen::MatrixXd X = Eigen::MatrixXd::Random(200, 3);
+  const Eigen::MatrixXd B = A * X;
+
+  std::vector<pu::SparseLDLTBackend> backends = {
+    pu::SparseLDLTBackend::PLATFORM_DEFAULT,
+    pu::SparseLDLTBackend::SIMPLICIAL_LDLT
+  };
+#ifdef __APPLE__
+  backends.push_back(pu::SparseLDLTBackend::ACCELERATE_LLT);
+#else
+  CHECK_THROWS_AS(pu::SparseLDLTSolver(pu::SparseLDLTBackend::ACCELERATE_LLT),
+                  std::invalid_argument);
+#endif
+  for (const pu::SparseLDLTBackend backend : backends) {
+    pu::SparseLDLTSolver solver(backend);
+    CHECK_THROWS_AS(solver.solve(B), std::runtime_error);
+    REQUIRE(solver.compute(A));
+    CHECK(solver.info() == Eigen::Success);
+    Eigen::MatrixXd solution;
+    solver.solve(B, solution);
+    CHECK((solution - X).norm() < 1e-10);
+    const Eigen::VectorXd b = B.col(1);
+    CHECK((solver.solve(b) - X.col(1)).norm() < 1e-10);
+  }
+
+  const Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> reference(A);
+  const Eigen::SparseMatrix<double> factor = reference.matrixL();
+  double flops = 0.0;
+  for (Eigen::Index col = 0; col < factor.cols(); ++col) {
+    const double count = static_cast<double>(factor.col(col).nonZeros());
+    flops += count * count;
+  }
+  const std::optional<pu::CholeskyCost> cost =
+    pu::analyzeCholeskyCost(A, 1'000'000);
+  REQUIRE(cost.has_value());
+  CHECK(cost->factorNonZeros == static_cast<size_t>(factor.nonZeros()));
+  CHECK(cost->factorizationFlops == flops);
+  CHECK(pu::analyzeCholeskyCost(A, cost->factorNonZeros).has_value());
+  CHECK_FALSE(pu::analyzeCholeskyCost(A, cost->factorNonZeros - 1).has_value());
+}

@@ -5,48 +5,75 @@ In particular, it helps to work with the parameter `b2`, which is the mole fract
 of reactive sites in B2 among all reactive sites in a mixture of B1 and B2.
 """
 
-import pint
-from typing import Union, cast
 import math
+from typing import NamedTuple, Union, cast
+
+import pint
+
+from pylimer_tools.utils.unit_utility import validate_quantity
+
+
+class StrandFractions(NamedTuple):
+    """
+    Fractions of the bifunctional and monofunctional strands. They add up to one.
+    """
+
+    #: Fraction of the bifunctional (:math:`B_2`) strands
+    bifunctional: float
+    #: Fraction of the monofunctional (:math:`B_1`) strands
+    monofunctional: float
+
+
+def _validate_b2(b2: float) -> None:
+    if not 0.0 <= b2 <= 1.0:
+        raise ValueError("b2 must be between 0 and 1, got {}.".format(b2))
+
+
+def _validate_molecular_weight(mw: pint.Quantity, name: str) -> pint.Quantity:
+    validate_quantity(mw, "[mass]/[substance]", name)
+    if not (mw.magnitude > 0 and math.isfinite(mw.magnitude)):
+        raise ValueError("{} must be positive and finite, got {}.".format(name, mw))
+    return mw
+
+
+def _are_monofunctional_strands_absent(
+    mw_monofunctional: Union[pint.Quantity, None], b2: float
+) -> bool:
+    """
+    Whether no molecular weight is given for monofunctional strands.
+
+    :raises ValueError: If it is not given even though `b2` implies such strands
+    """
+    if mw_monofunctional is not None and (
+        math.isfinite(mw_monofunctional.magnitude) and mw_monofunctional.magnitude != 0
+    ):
+        return False
+    if b2 != 1.0:
+        raise ValueError(
+            "If no monofunctional strands are present, b2 must be 1.0, got {}.".format(
+                b2
+            )
+        )
+    return True
 
 
 def compute_number_fractions(
     b2: float = 1.0,
-) -> tuple[float, float]:
+) -> StrandFractions:
     """
     Compute the number fractions of bifunctional and monofunctional strands.
 
+    From :math:`b_2 = 2 n_{B_2} / (n_{B_1} + 2 n_{B_2})` follows
+    :math:`x_{B_2} = n_{B_2} / (n_{B_1} + n_{B_2}) = b_2 / (2 - b_2)`.
+
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2
-    :return: A tuple containing the number fractions (x_bifunctional, x_monofunctional)
-    :rtype: tuple[float, float]
+    :return: The number fractions (x_bifunctional, x_monofunctional)
+    :raises ValueError: If b2 is not in [0, 1]
     """
-    assert 0.0 <= b2 <= 1.0, "b2 must be between 0 and 1."
-
-    n_total_strands = (
-        1e3  # irrelevant, cancels out, but makes the calculation easier to read
+    _validate_b2(b2)
+    return StrandFractions(
+        bifunctional=b2 / (2.0 - b2), monofunctional=2.0 * (1.0 - b2) / (2.0 - b2)
     )
-    """
-    b2 = (2 * n_bifunctional) / (n_monofunctional + 2 * n_bifunctional)
-    n_total = n_bifunctional + n_monofunctional
-    """
-    n_bifunctional = -b2 * n_total_strands / (-2 + b2)
-    n_monofunctional = n_total_strands - n_bifunctional
-    assert math.isclose(
-        n_monofunctional,
-        2 * (-n_total_strands + b2 * n_total_strands) / (-2 + b2),
-        abs_tol=1e-6,
-    )
-
-    bifunctional_fraction = n_bifunctional / n_total_strands
-    monofunctional_fraction = n_monofunctional / n_total_strands
-
-    assert math.isclose(
-        bifunctional_fraction + monofunctional_fraction,
-        1.0,
-        abs_tol=1e-6,
-    )
-
-    return bifunctional_fraction, monofunctional_fraction
 
 
 def compute_strand_number_density(
@@ -56,31 +83,44 @@ def compute_strand_number_density(
     b2: float = 1.0,
 ) -> pint.Quantity:
     """
-    Compute the strand number density of the polymer network.
+    Compute the number of strands per volume of the polymer network,
 
-    :param mw_bifunctional: The molecular weight of the bifunctional strands
-    :param density: The density of the polymer network
+    .. math::
+        \\nu = \\frac{\\rho N_A}{\\langle M \\rangle_n}
+        = \\frac{\\rho N_A}{x_{B_2} M_{B_2} + x_{B_1} M_{B_1}}
+
+    with the number fractions :math:`x` of the strands. The mass of the crosslinkers is neglected.
+
+    :param mw_bifunctional: The molecular weight of the bifunctional strands, in [mass]/[substance]
+    :param density: The mass density of the polymer network
     :param mw_monofunctional: The molecular weight of the monofunctional strands. None if not present
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2
-    :return: The strand number density
-    :rtype: pint.Quantity
+    :return: The number density of all strands (:math:`B_2` and :math:`B_1`), in 1/nm^3
+    :raises ValueError: If a parameter is out of range or has the wrong dimensionality
     """
-    if (
-        mw_monofunctional is None
-        or not math.isfinite(mw_monofunctional.magnitude)
-        or math.isclose(mw_monofunctional.magnitude, 0.0)
-    ):
-        assert b2 == 1.0, "If no monofunctional strands are present, b2 must be 1.0."
-        return density / mw_bifunctional
+    _validate_b2(b2)
+    _validate_molecular_weight(mw_bifunctional, "mw_bifunctional")
+    ureg = mw_bifunctional._REGISTRY
+    density = validate_quantity(density, "[mass]/[volume]", "density", ureg)
 
-    bifunctional_fraction, monofunctional_fraction = compute_number_fractions(b2)
+    mean_mw = mw_bifunctional
+    if not _are_monofunctional_strands_absent(mw_monofunctional, b2):
+        mw_monofunctional = validate_quantity(
+            _validate_molecular_weight(
+                cast(pint.Quantity, mw_monofunctional), "mw_monofunctional"
+            ),
+            "[mass]/[substance]",
+            "mw_monofunctional",
+            ureg,
+        )
+        x_bifunctional, x_monofunctional = compute_number_fractions(b2)
+        mean_mw = (
+            x_bifunctional * mw_bifunctional + x_monofunctional * mw_monofunctional
+        )
 
     return cast(
         pint.Quantity,
-        (
-            bifunctional_fraction * density / mw_bifunctional
-            + monofunctional_fraction * density / mw_monofunctional
-        ),
+        (density / mean_mw * (1 * ureg.avogadro_constant)).to("1/nanometer**3"),
     )
 
 
@@ -88,32 +128,31 @@ def compute_weight_fractions(
     mw_bifunctional: pint.Quantity,
     mw_monofunctional: Union[pint.Quantity, None] = None,
     b2: float = 1.0,
-) -> tuple[float, float]:
+) -> StrandFractions:
     """
     Compute the weight fractions of bifunctional and monofunctional strands.
-    Makes some assumptions, e.g. the same density for both types of strands.
 
-    :param mw_bifunctional: The molecular weight of the bifunctional strands
+    :param mw_bifunctional: The molecular weight of the bifunctional strands, in [mass]/[substance]
     :param mw_monofunctional: The molecular weight of the monofunctional strands. None if not present
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2
-    :return: A tuple containing the weight fractions (w_bifunctional, w_monofunctional)
-    :rtype: tuple[float, float]
+    :return: The weight fractions (w_bifunctional, w_monofunctional)
+    :raises ValueError: If a parameter is out of range or has the wrong dimensionality
     """
-    if mw_monofunctional is None or not math.isfinite(mw_monofunctional.magnitude):
-        assert b2 == 1.0, "If no monofunctional strands are present, b2 must be 1.0."
-        return 1.0, 0.0
+    _validate_b2(b2)
+    _validate_molecular_weight(mw_bifunctional, "mw_bifunctional")
+    if _are_monofunctional_strands_absent(mw_monofunctional, b2):
+        return StrandFractions(bifunctional=1.0, monofunctional=0.0)
+    _validate_molecular_weight(
+        cast(pint.Quantity, mw_monofunctional), "mw_monofunctional"
+    )
 
-    assert 0.0 <= b2 <= 1.0, "b2 must be between 0 and 1."
-
-    bifunctional_fraction, monofunctional_fraction = compute_number_fractions(b2)
-
-    mass_bifunctional = bifunctional_fraction * mw_bifunctional.magnitude
+    x_bifunctional, x_monofunctional = compute_number_fractions(b2)
+    mass_bifunctional = x_bifunctional * mw_bifunctional.to("g/mol").magnitude
     mass_monofunctional = (
-        monofunctional_fraction * mw_monofunctional.to(mw_bifunctional.units).magnitude
+        x_monofunctional * cast(pint.Quantity, mw_monofunctional).to("g/mol").magnitude
     )
     total_mass = mass_bifunctional + mass_monofunctional
-
-    w_bifunctional = mass_bifunctional / total_mass
-    w_monofunctional = mass_monofunctional / total_mass
-
-    return w_bifunctional, w_monofunctional
+    return StrandFractions(
+        bifunctional=mass_bifunctional / total_mass,
+        monofunctional=mass_monofunctional / total_mass,
+    )

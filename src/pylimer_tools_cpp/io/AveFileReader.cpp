@@ -41,7 +41,8 @@ AveFileReader::readHeaderFromStream(std::ifstream& file,
     if (trimmed.empty()) {
       continue;
     }
-    if (trimmed.front() == '#') {
+    // LAMMPS comments its header, the simulators of this package do not
+    if (trimmed.front() == '#' || trimmed.starts_with("OutputStep")) {
       headerRowCount += 1;
       lastHeaderLine.assign(trimmed.data(), trimmed.size());
     } else {
@@ -57,7 +58,8 @@ AveFileReader::readHeaderFromStream(std::ifstream& file,
   if (this->columnNames.empty() && !lastHeaderLine.empty()) {
     const std::vector<std::string_view> nameViews =
       pylimer_tools::utils::splitWhitespaceView(
-        std::string_view(lastHeaderLine).substr(1));
+        std::string_view(lastHeaderLine)
+          .substr(lastHeaderLine.front() == '#' ? 1 : 0));
     this->columnNames.reserve(nameViews.size());
     for (const std::string_view nameView : nameViews) {
       this->columnNames.emplace_back(nameView);

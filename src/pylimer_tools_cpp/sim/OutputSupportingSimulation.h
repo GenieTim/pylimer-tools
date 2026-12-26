@@ -406,7 +406,7 @@ public:
   /**
    *
    * @param outputFile the file-path to which the restart file should be written
-   * @param outputEvery how often to write the restart file
+   * @param outputEvery how often to write the restart file; 0 disables it
    */
   void configRestartOutput(const std::string& outputFile,
                            const int outputEvery);
@@ -458,8 +458,8 @@ public:
   virtual Eigen::Matrix3d getStressTensor() const = 0;
   virtual Eigen::VectorXd getBondLengths() const = 0;
   virtual Eigen::VectorXd getCoordinates() const = 0;
-  virtual int getNumRelocations() const = 0;
-  virtual int getNumShifts() const = 0;
+  virtual long int getNumRelocations() const = 0;
+  virtual long int getNumShifts() const = 0;
   virtual long int getNumBondsToForm() const = 0;
   virtual size_t getNumAtoms() const = 0;
   virtual size_t getNumBonds() const = 0;

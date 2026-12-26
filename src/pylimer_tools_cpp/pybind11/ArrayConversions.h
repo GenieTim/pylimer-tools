@@ -1,34 +1,66 @@
 #pragma once
 
-#include <Eigen/Dense>
+#include "../entities/EntityTypes.h"
+
+#include <concepts>
 #include <cstdint>
-#include <pybind11/eigen.h>
+#include <memory>
+#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/typing.h>
+#include <utility>
 #include <vector>
 
 namespace pylimer_tools::bindings {
 
-/** Convert a vector to a one-dimensional NumPy array */
-template<typename Scalar, typename Source>
-[[nodiscard]] inline Eigen::Matrix<Scalar, Eigen::Dynamic, 1>
-toArray(const std::vector<Source>& values)
+using IntArray = pybind11::array_t<int64_t>;
+using IntArrayDict = pybind11::typing::Dict<pybind11::str, IntArray>;
+
+/** Hand a vector's memory over to a one-dimensional NumPy array */
+template<typename Scalar>
+[[nodiscard]] inline pybind11::array_t<Scalar>
+toArray(std::vector<Scalar>&& values)
 {
-  return Eigen::Map<const Eigen::Matrix<Source, Eigen::Dynamic, 1>>(
-           values.data(), static_cast<Eigen::Index>(values.size()))
-    .template cast<Scalar>();
+  auto owned = std::make_unique<std::vector<Scalar>>(std::move(values));
+  const pybind11::ssize_t size = static_cast<pybind11::ssize_t>(owned->size());
+  const Scalar* const data = owned->data();
+  const pybind11::capsule owner(owned.get(), [](void* pointer) {
+    delete static_cast<std::vector<Scalar>*>(pointer);
+  });
+  (void)owned.release();
+  return pybind11::array_t<Scalar>(size, data, owner);
 }
 
-[[nodiscard]] inline Eigen::VectorXd
-toDoubleArray(const std::vector<double>& values)
+/** Convert integers to int64; without a copy if they already are */
+template<std::integral Source>
+[[nodiscard]] inline IntArray
+toIntArray(std::vector<Source>&& values)
 {
-  return toArray<double>(values);
+  if constexpr (std::same_as<Source, int64_t>) {
+    return toArray(std::move(values));
+  } else {
+    return toArray(std::vector<int64_t>(values.begin(), values.end()));
+  }
 }
 
-template<typename Source>
-[[nodiscard]] inline pybind11::object
-toIntArray(const std::vector<Source>& values)
+[[nodiscard]] inline IntArrayDict
+edgeListToDict(entities::EdgeList&& edges)
 {
-  return pybind11::cast(toArray<int64_t>(values));
+  IntArrayDict result;
+  result["edge_from"] = toIntArray(std::move(edges.from));
+  result["edge_to"] = toIntArray(std::move(edges.to));
+  result["edge_type"] = toIntArray(std::move(edges.type));
+  return result;
+}
+
+[[nodiscard]] inline IntArrayDict
+bondListToDict(entities::BondList&& bonds)
+{
+  IntArrayDict result;
+  result["bond_from"] = toIntArray(std::move(bonds.from));
+  result["bond_to"] = toIntArray(std::move(bonds.to));
+  result["bond_type"] = toIntArray(std::move(bonds.type));
+  return result;
 }
 
 } // namespace pylimer_tools::bindings

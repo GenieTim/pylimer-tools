@@ -109,14 +109,14 @@ class TestComputeNumberFractions(unittest.TestCase):
 
     def test_compute_number_fractions_assertion_b2_too_low(self):
         """Test that assertion fails when b2 < 0."""
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_number_fractions(b2=-0.1)
 
         self.assertIn("b2 must be between 0 and 1", str(context.exception))
 
     def test_compute_number_fractions_assertion_b2_too_high(self):
         """Test that assertion fails when b2 > 1."""
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_number_fractions(b2=1.1)
 
         self.assertIn("b2 must be between 0 and 1", str(context.exception))
@@ -262,7 +262,7 @@ class TestComputeWeightFractions(unittest.TestCase):
         """Test that assertion fails when no monofunctional strands but b2 != 1.0."""
         mw_bifunctional = 1000 * self.ureg("g/mol")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_weight_fractions(
                 mw_bifunctional=mw_bifunctional, mw_monofunctional=None, b2=0.8
             )
@@ -274,7 +274,7 @@ class TestComputeWeightFractions(unittest.TestCase):
         mw_bifunctional = 1000 * self.ureg("g/mol")
         mw_monofunctional = 500 * self.ureg("g/mol")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_weight_fractions(
                 mw_bifunctional=mw_bifunctional,
                 mw_monofunctional=mw_monofunctional,
@@ -288,7 +288,7 @@ class TestComputeWeightFractions(unittest.TestCase):
         mw_bifunctional = 1000 * self.ureg("g/mol")
         mw_monofunctional = 500 * self.ureg("g/mol")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_weight_fractions(
                 mw_bifunctional=mw_bifunctional,
                 mw_monofunctional=mw_monofunctional,
@@ -332,11 +332,11 @@ class TestStrandNumberDensity(unittest.TestCase):
             b2=1.0,
         )
 
-        # Expected: density / mw_bifunctional = 1.2 g/cm^3 / 1000 g/mol
-        expected = density / mw_bifunctional
+        # Expected: density / mw_bifunctional * N_A = 1.2 g/cm^3 / 1000 g/mol * N_A
+        expected = density / mw_bifunctional * self.ureg.avogadro_constant
         self.assertAlmostEqual(
-            result.to("mol/cm^3").magnitude,
-            expected.to("mol/cm^3").magnitude,
+            result.to("1/nm^3").magnitude,
+            expected.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -349,10 +349,10 @@ class TestStrandNumberDensity(unittest.TestCase):
             mw_bifunctional=mw_bifunctional, density=density
         )
 
-        expected = density / mw_bifunctional
+        expected = density / mw_bifunctional * self.ureg.avogadro_constant
         self.assertAlmostEqual(
-            result.to("mol/cm^3").magnitude,
-            expected.to("mol/cm^3").magnitude,
+            result.to("1/nm^3").magnitude,
+            expected.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -379,8 +379,8 @@ class TestStrandNumberDensity(unittest.TestCase):
         # When b2=1.0, all reactive sites are in B2 (bifunctional)
         # So monofunctional fraction should be 0, making results equal
         self.assertAlmostEqual(
-            result_bifunctional_only.to("mol/cm^3").magnitude,
-            result_with_mono.to("mol/cm^3").magnitude,
+            result_bifunctional_only.to("1/nm^3").magnitude,
+            result_with_mono.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -399,10 +399,10 @@ class TestStrandNumberDensity(unittest.TestCase):
 
         # When b2=0, all reactive sites are in B1 (monofunctional)
         # So bifunctional fraction should be 0
-        expected = density / mw_monofunctional
+        expected = density / mw_monofunctional * self.ureg.avogadro_constant
         self.assertAlmostEqual(
-            result.to("mol/cm^3").magnitude,
-            expected.to("mol/cm^3").magnitude,
+            result.to("1/nm^3").magnitude,
+            expected.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -424,13 +424,13 @@ class TestStrandNumberDensity(unittest.TestCase):
         # Solving: n_bifunctional = 0.5 * n_monofunctional
         # If we have 1000 total strands, n_bifunctional = 333.33..., n_monofunctional = 666.66...
         # bifunctional_fraction = 1/3, monofunctional_fraction = 2/3
-        expected_num_density = (1 / 3) * density / mw_bifunctional + (
-            2 / 3
-        ) * density / mw_monofunctional
+        # The mean molecular weight is 1/3 * 2000 + 2/3 * 1000 = 4000/3 g/mol
+        mean_mw = 4000 / 3 * self.ureg("g/mol")
+        expected_num_density = density / mean_mw * self.ureg.avogadro_constant
 
         self.assertAlmostEqual(
-            result.to("mol/cm^3").magnitude,
-            expected_num_density.to("mol/cm^3").magnitude,
+            result.to("1/nm^3").magnitude,
+            expected_num_density.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -463,7 +463,7 @@ class TestStrandNumberDensity(unittest.TestCase):
         mw_bifunctional = 1000 * self.ureg("g/mol")
         density = 1.2 * self.ureg("g/cm^3")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_strand_number_density(
                 mw_bifunctional=mw_bifunctional,
                 density=density,
@@ -479,7 +479,7 @@ class TestStrandNumberDensity(unittest.TestCase):
         mw_monofunctional = 500 * self.ureg("g/mol")
         density = 1.2 * self.ureg("g/cm^3")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_strand_number_density(
                 mw_bifunctional=mw_bifunctional,
                 density=density,
@@ -495,7 +495,7 @@ class TestStrandNumberDensity(unittest.TestCase):
         mw_monofunctional = 500 * self.ureg("g/mol")
         density = 1.2 * self.ureg("g/cm^3")
 
-        with self.assertRaises(AssertionError) as context:
+        with self.assertRaises(ValueError) as context:
             compute_strand_number_density(
                 mw_bifunctional=mw_bifunctional,
                 density=density,
@@ -522,8 +522,8 @@ class TestStrandNumberDensity(unittest.TestCase):
 
         # Both should give the same result when converted to the same units
         self.assertAlmostEqual(
-            result1.to("mol/cm^3").magnitude,
-            result2.to("mol/cm^3").magnitude,
+            result1.to("1/nm^3").magnitude,
+            result2.to("1/nm^3").magnitude,
             places=10,
         )
 
@@ -543,10 +543,12 @@ class TestStrandNumberDensity(unittest.TestCase):
         )
 
         # Check that result is in a reasonable range for polymer networks
-        # Typically between 10^-5 and 10^-3 mol/cm^3
-        result_mol_cm3 = result.to("mol/cm^3").magnitude
-        self.assertGreater(result_mol_cm3, 1e-6)
-        self.assertLess(result_mol_cm3, 1e-2)
+        # x_B2 = 2/3, x_B1 = 1/3 => <M> = 12500/3 g/mol
+        self.assertAlmostEqual(
+            result.to("1/nm^3").magnitude,
+            0.97 / (12500 / 3) * 6.02214076e23 * 1e-21,
+            places=10,
+        )
 
     def test_compute_strand_number_density_edge_case_b2_boundary(self):
         """Test boundary conditions for b2 (exactly 0 and exactly 1)."""
@@ -575,6 +577,61 @@ class TestStrandNumberDensity(unittest.TestCase):
         self.assertIsNotNone(result_b2_1)
         self.assertGreater(result_b2_0.magnitude, 0)
         self.assertGreater(result_b2_1.magnitude, 0)
+
+    def test_number_density_conserves_mass(self):
+        """The mass of all strands per volume must be the density, for M_B2 != M_B1."""
+        mw_bifunctional = 4000 * self.ureg("g/mol")
+        mw_monofunctional = 700 * self.ureg("g/mol")
+        density = 0.97 * self.ureg("g/cm^3")
+        for b2 in [0.0, 0.3, 0.8, 1.0]:
+            with self.subTest(b2=b2):
+                nu = compute_strand_number_density(
+                    mw_bifunctional, density, mw_monofunctional, b2
+                )
+                self.assertTrue(nu.check("1/[volume]"))
+                x_b2, x_b1 = compute_number_fractions(b2)
+                mass_density = (
+                    nu
+                    * (x_b2 * mw_bifunctional + x_b1 * mw_monofunctional)
+                    / self.ureg.avogadro_constant
+                )
+                self.assertAlmostEqual(
+                    mass_density.to("g/cm^3").magnitude, 0.97, places=10
+                )
+
+    def test_number_density_mixed_registries_and_invalid_units(self):
+        """Quantities may stem from different registries, but must have the right units."""
+        other_ureg = UnitRegistry()
+        nu = compute_strand_number_density(
+            1000 * self.ureg("g/mol"),
+            1000 * other_ureg("kg/m^3"),
+            0.5 * UnitRegistry()("kg/mol"),
+            b2=0.5,
+        )
+        reference = compute_strand_number_density(
+            1000 * self.ureg("g/mol"),
+            1 * self.ureg("g/cm^3"),
+            500 * self.ureg("g/mol"),
+            b2=0.5,
+        )
+        self.assertAlmostEqual(nu.to("1/nm^3").magnitude, reference.magnitude)
+        with self.assertRaises(ValueError):
+            compute_strand_number_density(
+                1000 * self.ureg("g"), 1 * self.ureg("g/cm^3")
+            )
+        with self.assertRaises(ValueError):
+            compute_strand_number_density(
+                1000 * self.ureg("g/mol"), 1 * self.ureg("mol/cm^3")
+            )
+        with self.assertRaises(ValueError):
+            compute_strand_number_density(
+                -1000 * self.ureg("g/mol"), 1 * self.ureg("g/cm^3")
+            )
+
+    def test_fractions_are_named(self):
+        fractions = compute_number_fractions(0.5)
+        self.assertAlmostEqual(fractions.bifunctional, 1 / 3)
+        self.assertAlmostEqual(fractions.monofunctional, 2 / 3)
 
 
 if __name__ == "__main__":

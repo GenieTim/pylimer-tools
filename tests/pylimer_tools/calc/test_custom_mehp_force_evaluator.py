@@ -8,6 +8,7 @@ import numpy as np
 from pylimer_tools_cpp import (
     Box,
     HookeanForceEvaluator,
+    LinearSystemMEHPSolver,
     MEHPForceEvaluator,
     MEHPNetwork,
     MEHPNonlinearSolverConfig,
@@ -15,6 +16,7 @@ from pylimer_tools_cpp import (
     NonlinearSolverAlgorithm,
     NonGaussianSpringForceEvaluator,
     NonlinearOptimizationSolver,
+    StructureSimplificationMode,
     inverse_langevin,
 )
 
@@ -472,6 +474,137 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
             rtol=1e-12,
         )
         self.assertGreaterEqual(ev.stress_call_count, 1)
+
+    def test_spring_vectors_may_outlive_the_override(self) -> None:
+        """Arrays passed to Python overrides must own their memory."""
+
+        class RecordingEvaluator(VectorizedHookeanEvaluator):
+            def __init__(self) -> None:
+                super().__init__(kappa=1.0)
+                self.kept: list[np.ndarray] = []
+                self.snapshots: list[np.ndarray] = []
+
+            def keep(self, spring_vectors: np.ndarray) -> None:
+                self.kept.append(spring_vectors)
+                self.snapshots.append(spring_vectors.copy())
+
+            def evaluate_network_energy_and_gradient(
+                self,
+                net: MEHPNetwork,
+                spring_vectors: np.ndarray,
+                is_2d: bool,
+                compute_gradient: bool,
+            ) -> tuple[float, np.ndarray | None]:
+                self.keep(spring_vectors)
+                return super().evaluate_network_energy_and_gradient(
+                    net, spring_vectors, is_2d, compute_gradient
+                )
+
+            def evaluate_stress_tensor(
+                self,
+                net: MEHPNetwork,
+                spring_vectors: np.ndarray,
+                volume: float,
+                is_2d: bool,
+            ) -> np.ndarray:
+                self.keep(spring_vectors)
+                return np.eye(3)
+
+        evaluator = RecordingEvaluator()
+        sim = MEHPSimulator(
+            MEHPNetwork.from_universe(self.saturatedTestUniverse), evaluator
+        )
+        sim.deform_to(Box(11.0, 10.0, 10.0))
+        sim.run(MEHPNonlinearSolverConfig())
+        sim.get_stress_tensor()
+        del sim
+        gc.collect()
+
+        self.assertGreater(len(evaluator.kept), 2)
+        for kept, snapshot in zip(evaluator.kept, evaluator.snapshots):
+            self.assertTrue(kept.flags.owndata)
+            self.assertFalse(kept.flags.writeable)
+            np.testing.assert_array_equal(kept, snapshot)
+
+    def test_gradient_may_need_conversion(self) -> None:
+        """Gradients returned as lists or float32 arrays are converted."""
+        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        spring_vectors = net.evaluate_spring_vectors(np.zeros(3 * net.nr_of_links))
+        _, expected = HookeanForceEvaluator(1.0).evaluate_network_energy_and_gradient(
+            net, spring_vectors
+        )
+        for convert in (list, lambda g: g.astype(np.float32), lambda g: g):
+
+            class ConvertingEvaluator(VectorizedHookeanEvaluator):
+                def evaluate_network_energy_and_gradient(self, *args):
+                    energy, gradient = super().evaluate_network_energy_and_gradient(
+                        *args
+                    )
+                    return energy, convert(gradient)
+
+            _, gradient = MEHPForceEvaluator.evaluate_network_energy_and_gradient(
+                ConvertingEvaluator(), net, spring_vectors
+            )
+            np.testing.assert_allclose(gradient, expected, rtol=1e-6, atol=1e-6)
+
+
+class TestInPlaceDisplacements(UniverseUsingTestCase):
+    """The functions documented to update `u` in-place must do so, or raise."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        self.size = 3 * self.net.nr_of_links
+        self.target_box = Box(20.0, 10.0, 10.0)
+
+    def calls(self, u):
+        """All bindings that update `u`"""
+        yield lambda: self.net.deform_to(self.target_box, u)
+        yield lambda: self.net.simplify(
+            u, StructureSimplificationMode.INACTIVE_ONLY, 1e-9
+        )
+        yield lambda: LinearSystemMEHPSolver().solve(
+            self.net, u, HookeanForceEvaluator(1.0)
+        )
+
+    def test_updates_contiguous_and_strided_arrays(self) -> None:
+        reference = np.zeros(self.size)
+        LinearSystemMEHPSolver().solve(self.net, reference, HookeanForceEvaluator(1.0))
+        self.assertGreater(np.linalg.norm(reference), 0.0)
+
+        buffer = np.zeros(2 * self.size)
+        LinearSystemMEHPSolver().solve(
+            self.net, buffer[::2], HookeanForceEvaluator(1.0)
+        )
+        np.testing.assert_array_equal(buffer[::2], reference)
+        np.testing.assert_array_equal(buffer[1::2], 0.0)
+
+    def test_rejects_arrays_which_cannot_be_updated(self) -> None:
+        read_only = np.zeros(self.size)
+        read_only.flags.writeable = False
+        coordinates = np.array(self.net.coordinates)
+        for u, error in (
+            (read_only, ValueError),
+            (np.zeros((self.size // 3, 3)), ValueError),
+            (np.zeros(self.size, dtype=np.float32), TypeError),
+            (np.zeros(self.size, dtype=np.int64), TypeError),
+            ([0.0] * self.size, TypeError),
+        ):
+            for call in self.calls(u):
+                with self.assertRaises(error):
+                    call()
+        # rejected before anything has been modified
+        self.assertEqual(3 * self.net.nr_of_links, self.size)
+        np.testing.assert_array_equal(self.net.coordinates, coordinates)
+
+    def test_removed_links_are_marked(self) -> None:
+        # large enough to consider everything inactive
+        u = np.arange(self.size, dtype=np.float64)
+        self.net.simplify(u, StructureSimplificationMode.INACTIVE_ONLY, 1e9)
+        remaining = 3 * self.net.nr_of_links
+        self.assertLess(remaining, self.size)
+        self.assertTrue(np.all(np.isfinite(u[:remaining])))
+        self.assertTrue(np.all(np.isnan(u[remaining:])))
 
 
 if __name__ == "__main__":

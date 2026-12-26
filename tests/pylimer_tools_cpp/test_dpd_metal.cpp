@@ -3,6 +3,7 @@
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
 #include "../../src/pylimer_tools_cpp/sim/DPDSimulator.h"
+#include "../../src/pylimer_tools_cpp/sim/MetalDPDBackend.h"
 #include "catch_helpers.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
@@ -1416,4 +1417,158 @@ TEST_CASE("DPD Metal Backend Interleaved Benchmark",
               << std::setw(9) << row.finalMetalTemp << "\n";
   }
   std::cout << std::string(127, '=') << "\n" << std::endl;
+}
+
+TEST_CASE("DPD Metal leaves the current state on the CPU after an exception",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+  const pe::Universe universe = loadMelt83Universe();
+  pcd::DPDSimulator sim(universe, 2, 9, false, "metal_exception_seed");
+  sim.configBackend(pcd::DPDBackend::METAL);
+  sim.configA(20.0);
+  pcd::DPDSimulator reference(sim);
+  const Eigen::VectorXd initialCoordinates = sim.getCoordinates();
+
+  CHECK_THROWS_AS(sim.runSimulation(
+                    1000,
+                    false,
+                    []() -> bool { throw std::runtime_error("interrupted"); },
+                    []() {}),
+                  std::runtime_error);
+  const long int numSteps = sim.getCurrentTimestep();
+  REQUIRE(numSteps > 0);
+  REQUIRE(numSteps < 1000);
+  CHECK((sim.getCoordinates() - initialCoordinates).cwiseAbs().maxCoeff() >
+        0.1);
+  reference.runSimulation(numSteps, false);
+  // the trajectories only agree while rounding differences are small
+  CHECK(sim.getTemperature() ==
+        Catch::Approx(reference.getTemperature()).epsilon(0.05));
+  CHECK_NOTHROW(sim.validateState());
+  CHECK_NOTHROW(sim.runSimulation(5, false));
+  CHECK_NOTHROW(sim.validateNeighbourlist(1.0));
+}
+
+TEST_CASE("DPD Metal exchanges the forces of moved slip-springs",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+  pcd::DPDSimulator simCpu(
+    loadMelt83Universe(), 2, 9, false, "metal_mc_forces");
+  // bonds only, for which the backends agree closely, and (with negligible
+  // friction) a thermal energy of zero
+  simCpu.configA(0.0);
+  simCpu.configSigma(0.0);
+  simCpu.configGamma(1e-9);
+  simCpu.configVerletSkin(0.0);
+  simCpu.configNumStepsDPD(2);
+  simCpu.configNumStepsMC(5);
+  REQUIRE(simCpu.createSlipSprings(300) == 300);
+  // copies start from the same random number generator
+  simCpu.refreshCurrentState();
+  pcd::DPDSimulator simMetal(simCpu);
+  simMetal.configBackend(pcd::DPDBackend::METAL);
+  // one MC phase before the first, and one after the second step
+  simCpu.runSimulation(3, true);
+  simMetal.runSimulation(3, true);
+  REQUIRE(simCpu.getNumShifts() > 0);
+  checkVectorMatchesFp32(
+    simMetal.getBondLengths(), simCpu.getBondLengths(), 1e-3, 1e-4);
+  checkVectorMatchesFp32(
+    simMetal.getVelocities(), simCpu.getVelocities(), 1e-3, 1e-3);
+}
+
+TEST_CASE("DPD Metal bonds stay accurate after diffusing over many boxes",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+  const int images = GENERATE(0, 1000, 200000);
+  const bool triclinic = GENERATE(false, true);
+  CAPTURE(images, triclinic);
+  const pe::Box box =
+    triclinic ? pe::Box(0.0, 10.3, 0.0, 9.7, 0.0, 11.1, 1.3, -0.7, 0.9)
+              : pe::Box(0.0, 10.3, 0.0, 9.7, 0.0, 11.1);
+  pe::Universe u(box);
+  // the second dimer is a neighbour of the first one, but many images away
+  u.addAtoms({ 1, 2, 3, 4 },
+             { 1, 1, 1, 1 },
+             { 3.1, 4.2, 3.3, 4.6 },
+             { 5.0, 5.3, 6.1, 6.4 },
+             { 5.0, 4.8, 5.2, 5.0 },
+             { 0, 0, images, images },
+             { 0, 0, -images, -images },
+             { 0, 0, images / 2, images / 2 });
+  u.addBonds({ 1, 3 }, { 2, 4 });
+  u.addBonds(1, { 1 }, { 3 }, { 9 });
+  pcd::DPDSimulator simCpu(u, 2, 9, false, "metal_far_images");
+  simCpu.configSigma(0.0);
+  pcd::DPDSimulator simMetal(simCpu);
+  simMetal.configBackend(pcd::DPDBackend::METAL);
+  compareDeterministicForcesAndStress(simCpu, simMetal, 1e-5, 1e-5);
+}
+
+#ifdef USE_METAL
+TEST_CASE("DPD Metal cell grid scales with the number of atoms",
+          "[DPDSimulator][Metal]")
+{
+  CHECK(pcd::metalGridCellCap(0) == 2000000);
+  CHECK(pcd::metalGridCellCap(1000) == 2000000);
+  CHECK(pcd::metalGridCellCap(50000000) == 50000000);
+  // 512^3 entries for the prefix sum, one of which is the end of the last cell
+  CHECK(pcd::metalGridCellCap(1000000000) == 512L * 512L * 512L - 1L);
+}
+#endif
+
+TEST_CASE("DPD Metal forces match the CPU on a grid of more than 2e6 cells",
+          "[DPDSimulator][Metal][long]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal GPU backend is not available on this device.");
+  }
+  // cell-count: ~2.3e6 cells of the size of the cut-off
+  const size_t numAtoms = 2500000;
+  const bool triclinic = GENERATE(false, true);
+  const pe::Box box = triclinic
+                        ? pe::Box(0.0, 133., 0.0, 133., 0.0, 133., 20., 5., -9.)
+                        : pe::Box(0.0, 133., 0.0, 133., 0.0, 133.);
+  std::mt19937 rng(7);
+  std::uniform_real_distribution<double> fraction(0.0, 1.0);
+  std::vector<pe::AtomId> ids(numAtoms);
+  std::iota(ids.begin(), ids.end(), 1);
+  std::vector<double> xs(numAtoms);
+  std::vector<double> ys(numAtoms);
+  std::vector<double> zs(numAtoms);
+  for (size_t i = 0; i < numAtoms; ++i) {
+    const Eigen::Vector3d pos =
+      box.getCellMatrix() *
+      Eigen::Vector3d(fraction(rng), fraction(rng), fraction(rng));
+    xs[i] = pos[0];
+    ys[i] = pos[1];
+    zs[i] = pos[2];
+  }
+  const std::vector<int> zeros(numAtoms, 0);
+  pe::Universe u(box);
+  u.addAtoms(
+    ids, std::vector<int>(numAtoms, 1), xs, ys, zs, zeros, zeros, zeros);
+  pcd::DPDSimulator sim(u, 2, 9, false, "metal_large_grid");
+  sim.configSigma(0.0);
+
+  const Eigen::VectorXd coordinates = sim.getCoordinates();
+  const Eigen::VectorXd velocities = Eigen::VectorXd::Zero(coordinates.size());
+  Eigen::VectorXd forcesCpu = velocities;
+  Eigen::VectorXd forcesMetal = velocities;
+  Eigen::Matrix3d stress;
+  pcd::DPDPerformanceTimer timer;
+  sim.computeForces(forcesCpu, stress, coordinates, velocities, timer);
+  sim.configBackend(pcd::DPDBackend::METAL);
+  sim.computeForces(forcesMetal, stress, coordinates, velocities, timer);
+  // the positions are only resolved to ~1e-5 in single precision
+  CHECK((forcesCpu - forcesMetal).cwiseAbs().maxCoeff() < 2e-2);
 }

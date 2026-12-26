@@ -68,7 +68,7 @@ namespace utils {
 
     while (std::getline(file, line)) {
       // omit comment
-      shortenedLine = pylimer_tools::utils::rstrip(line, "#");
+      shortenedLine = pylimer_tools::utils::truncateAtFirst(line, "#");
       shortenedLine = pylimer_tools::utils::trim(shortenedLine);
       int newLength =
         pylimer_tools::utils::split(tokenzierResults, shortenedLine, delimiter);

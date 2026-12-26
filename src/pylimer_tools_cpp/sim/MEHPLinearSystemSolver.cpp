@@ -1,16 +1,13 @@
-#ifdef __APPLE__
-// Avoid header symbol conflict between Eigen's lapacke.h and Apple Accelerate.h
-#undef EIGEN_USE_LAPACKE
-#undef EIGEN_USE_BLAS
-#endif
 #include "MEHPLinearSystemSolver.h"
 #ifdef USE_METAL
 #include "MetalForceBalanceSolver.h"
 #endif
 #include "../utils/AMGSolver.h"
+#include "../utils/BlockJacobiCg.h"
 #include "../utils/ExtraEigenSolvers.h"
 #include "../utils/ExtraEigenTypes.h"
 #include "../utils/GraphLaplacianUtils.h"
+#include "../utils/SparseLDLTSolver.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Dense>
 #include <Eigen/IterativeLinearSolvers>
@@ -18,12 +15,6 @@
 #include <Eigen/SparseCore>
 #include <Eigen/SparseLU>
 #include <Eigen/SparseQR>
-#ifdef OPENMP_FOUND
-#include <omp.h>
-#endif
-#ifdef __APPLE__
-#include <Eigen/AccelerateSupport>
-#endif
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -196,11 +187,84 @@ namespace {
                 "). Solver info: " + std::to_string(info));
   }
 
+  /**
+   * @brief Whether the solver has to know the connected components, and hence
+   * requires the entries of removed springs to vanish exactly.
+   */
+  [[nodiscard]] bool requiresConnectedComponents(const SLESolver solver)
+  {
+    switch (solver) {
+      case SLESolver::SIMPLICIAL_LLT:
+      case SLESolver::SIMPLICIAL_LDLT:
+      case SLESolver::SPARSE_LU:
+      case SLESolver::SPARSE_QR:
+      case SLESolver::ACCELERATE_LLT:
+      case SLESolver::ACCELERATE_LDLT:
+      case SLESolver::AMG_PCG:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * @brief Make a graph Laplacian positive definite by attaching one node of
+   * every connected component to the origin with an additional spring.
+   *
+   * The forces on a component balance, hence, these springs carry none in
+   * equilibrium: they only select one of the equivalent translations.
+   */
+  void pinComponents(Eigen::SparseMatrix<double>& laplacian,
+                     const std::vector<std::vector<size_t>>& components)
+  {
+    for (const std::vector<size_t>& component : components) {
+      const Eigen::Index node = static_cast<Eigen::Index>(component.front());
+      double& diagonalEntry = laplacian.coeffRef(node, node);
+      diagonalEntry += diagonalEntry > 0.0 ? diagonalEntry : 1.0;
+    }
+  }
+
+  /**
+   * @brief Fix the (physically arbitrary) translation of every connected
+   * component to the one Jacobi-preconditioned CG yields, such that the choice
+   * of solver does not move any links.
+   *
+   * CG started from `initial` conserves the diagonal-weighted mean position of
+   * each component and does not move links without springs.
+   *
+   * @param diag Diagonal of the graph Laplacian
+   */
+  void restoreJacobiCgTranslations(
+    const Eigen::VectorXd& diag,
+    const std::vector<std::vector<size_t>>& components,
+    const Eigen::MatrixXd& initial,
+    Eigen::MatrixXd& sol)
+  {
+    for (const std::vector<size_t>& component : components) {
+      Eigen::RowVectorXd weightedShift = Eigen::RowVectorXd::Zero(sol.cols());
+      double totalWeight = 0.0;
+      for (const size_t node : component) {
+        const Eigen::Index i = static_cast<Eigen::Index>(node);
+        weightedShift += diag[i] * (initial.row(i) - sol.row(i));
+        totalWeight += diag[i];
+      }
+      for (const size_t node : component) {
+        const Eigen::Index i = static_cast<Eigen::Index>(node);
+        if (totalWeight > 0.0) {
+          sol.row(i) += weightedShift / totalWeight;
+        } else {
+          sol.row(i) = initial.row(i);
+        }
+      }
+    }
+  }
+
   template<typename SolverType>
   [[nodiscard]] Eigen::VectorXd solveDirectScalar(
     SolverType& solver,
     const Eigen::SparseMatrix<double>& sysMatrix,
     const Eigen::VectorXd& constants,
+    const Eigen::VectorXd& initialSolution,
     const Eigen::VectorXd& origCoords,
     const Eigen::Index nLinks,
     const bool is2D,
@@ -212,29 +276,37 @@ namespace {
       return Eigen::VectorXd::Zero(constants.size());
     }
 
-    solver.compute(sysMatrix);
+    // assembleLinearSystem produces the singular -L * X = constants; solve the
+    // equivalent positive definite system instead
+    Eigen::SparseMatrix<double> laplacian = -sysMatrix;
+    const Eigen::VectorXd diag = laplacian.diagonal();
+    std::vector<std::vector<size_t>> components;
+    pylimer_tools::utils::computeConnectedComponents(laplacian, components);
+    pinComponents(laplacian, components);
+
+    solver.compute(laplacian);
     if (solver.info() != Eigen::Success) {
       throwSolverFailure("System matrix computation failed",
                          effectiveSolverChoice,
                          solver.info());
     }
 
-    const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
-    Eigen::MatrixX3d sol(nLinks, 3);
-    if (is2D) {
-      sol.leftCols<2>().noalias() = solver.solve(rhs.leftCols<2>());
-      if (solver.info() != Eigen::Success) {
-        throwSolverFailure(
-          "System could not be solved", effectiveSolverChoice, solver.info());
-      }
-    } else {
-      sol = solver.solve(rhs);
-      if (solver.info() != Eigen::Success) {
-        throwSolverFailure(
-          "System could not be solved", effectiveSolverChoice, solver.info());
-      }
+    const int numCols = is2D ? 2 : 3;
+    const Eigen::MatrixXd rhs =
+      -unpackVectorToMatrixX3(constants, nLinks).leftCols(numCols);
+    Eigen::MatrixXd solCols = solver.solve(rhs);
+    if (solver.info() != Eigen::Success) {
+      throwSolverFailure(
+        "System could not be solved", effectiveSolverChoice, solver.info());
     }
+    restoreJacobiCgTranslations(
+      diag,
+      components,
+      unpackVectorToMatrixX3(initialSolution, nLinks).leftCols(numCols),
+      solCols);
 
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(nLinks, 3);
+    sol.leftCols(numCols) = solCols;
     exitReason = ExitReason::X_TOLERANCE;
     return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
   }
@@ -382,175 +454,6 @@ namespace {
     }
   }
 
-  struct BlockCgResult
-  {
-    bool allConverged = true;
-    size_t iterations = 0; ///< of the column which needed the most
-  };
-
-  /**
-   * @brief Jacobi-preconditioned conjugate gradient for NumCols right hand
-   * sides at once.
-   *
-   * Each column has its own step sizes and stops by itself, such that the
-   * iterates are those of NumCols separate solves. The shared matrix product
-   * loads the matrix only once per iteration.
-   *
-   * @param matrix Symmetric definite (or semi-definite, consistent) matrix
-   * @param sol Initial guess, overwritten with the solution. Columns with a
-   * vanishing right hand side are solved by zero.
-   */
-  template<int NumCols>
-  [[nodiscard]] BlockCgResult solveBlockJacobiCg(
-    const Eigen::SparseMatrix<double>& matrix,
-    const Eigen::MatrixX3d& rhs,
-    Eigen::MatrixX3d& sol,
-    const double tolerance,
-    const int maxIterations)
-  {
-    using Block =
-      Eigen::Matrix<double, Eigen::Dynamic, NumCols, Eigen::RowMajor>;
-    using Row = Eigen::Array<double, 1, NumCols>;
-
-    const Eigen::Index n = matrix.rows();
-    const int* const outer = matrix.outerIndexPtr();
-    const int* const inner = matrix.innerIndexPtr();
-    const double* const values = matrix.valuePtr();
-    Eigen::VectorXd invDiagonal = matrix.diagonal();
-    invDiagonal =
-      (invDiagonal.array() != 0.0).select(invDiagonal.cwiseInverse(), 1.0);
-
-    const auto b = rhs.template leftCols<NumCols>();
-    Block x = sol.template leftCols<NumCols>();
-    Eigen::Array<bool, 1, NumCols> active;
-    for (int col = 0; col < NumCols; ++col) {
-      // a vanishing right hand side (or mere round-off) is solved by zero
-      active[col] = !b.col(col).isZero(1e-15);
-      if (!active[col] || !x.col(col).allFinite()) {
-        x.col(col).setZero();
-      }
-    }
-    Block r(n, NumCols);
-    Block p(n, NumCols);
-    Block q(n, NumCols);
-
-#ifdef OPENMP_FOUND
-    // with more threads, synchronisation costs more than is gained
-    const int nrOfThreads = std::min(4, omp_get_max_threads());
-#endif
-
-    // out = matrix * in, returning the column-wise dot products of in and out.
-    // The matrix is symmetric, hence its columns are its rows.
-    const auto multiply = [&](const Block& in, Block& out) -> Row {
-      const double* const inData = in.data();
-      double* const outData = out.data();
-      double dotSums[NumCols] = {};
-#ifdef OPENMP_FOUND
-#pragma omp parallel for num_threads(nrOfThreads) schedule(static)             \
-  reduction(+ : dotSums) if (n > 4096)
-#endif
-      for (Eigen::Index i = 0; i < n; ++i) {
-        double sum[NumCols] = {};
-        for (int k = outer[i]; k < outer[i + 1]; ++k) {
-          const double value = values[k];
-          const double* const row = inData + NumCols * inner[k];
-          for (int col = 0; col < NumCols; ++col) {
-            sum[col] += value * row[col];
-          }
-        }
-        for (int col = 0; col < NumCols; ++col) {
-          outData[NumCols * i + col] = sum[col];
-          dotSums[col] += sum[col] * inData[NumCols * i + col];
-        }
-      }
-      return Eigen::Map<const Row>(dotSums);
-    };
-
-    const Row rhsNormSq = b.colwise().squaredNorm().array();
-    const Row threshold = (tolerance * tolerance * rhsNormSq)
-                            .max((std::numeric_limits<double>::min)());
-
-    multiply(x, q);
-    r = b - q;
-    p = invDiagonal.asDiagonal() * r;
-    Row residualNormSq = r.colwise().squaredNorm().array();
-    Row rz = r.cwiseProduct(p).colwise().sum().array();
-
-    BlockCgResult result;
-    int nrActive = 0;
-    for (int col = 0; col < NumCols; ++col) {
-      active[col] = active[col] && !(residualNormSq[col] < threshold[col]);
-      nrActive += static_cast<int>(active[col]);
-    }
-
-    for (int iteration = 0; iteration < maxIterations && nrActive > 0;
-         ++iteration) {
-      const Row pq = multiply(p, q);
-      result.iterations = static_cast<size_t>(iteration);
-      Row alpha = Row::Zero();
-      for (int col = 0; col < NumCols; ++col) {
-        if (active[col]) {
-          alpha[col] = rz[col] / pq[col];
-        }
-      }
-
-      double rrSums[NumCols] = {};
-      double rzSums[NumCols] = {};
-      double* const xData = x.data();
-      double* const rData = r.data();
-      double* const pData = p.data();
-      const double* const qData = q.data();
-      const double* const invDiagonalData = invDiagonal.data();
-#ifdef OPENMP_FOUND
-#pragma omp parallel for num_threads(nrOfThreads) schedule(static)             \
-  reduction(+ : rrSums, rzSums) if (n > 4096)
-#endif
-      for (Eigen::Index i = 0; i < n; ++i) {
-        for (int col = 0; col < NumCols; ++col) {
-          const Eigen::Index k = NumCols * i + col;
-          xData[k] += alpha[col] * pData[k];
-          rData[k] -= alpha[col] * qData[k];
-          const double squared = rData[k] * rData[k];
-          rrSums[col] += squared;
-          rzSums[col] += squared * invDiagonalData[i];
-        }
-      }
-
-      Row beta = Row::Zero();
-      for (int col = 0; col < NumCols; ++col) {
-        if (!active[col]) {
-          continue;
-        }
-        if (rrSums[col] < threshold[col]) {
-          active[col] = false;
-          nrActive -= 1;
-          continue;
-        }
-        beta[col] = rzSums[col] / rz[col];
-        rz[col] = rzSums[col];
-      }
-      if (nrActive > 0) {
-        result.iterations += 1;
-      }
-
-      // finished columns have alpha = 0 from now on, so their search direction
-      // is not used anymore
-#ifdef OPENMP_FOUND
-#pragma omp parallel for num_threads(nrOfThreads) schedule(static) if (n > 4096)
-#endif
-      for (Eigen::Index i = 0; i < n; ++i) {
-        for (int col = 0; col < NumCols; ++col) {
-          const Eigen::Index k = NumCols * i + col;
-          pData[k] = invDiagonalData[i] * rData[k] + beta[col] * pData[k];
-        }
-      }
-    }
-
-    result.allConverged = nrActive == 0;
-    sol.template leftCols<NumCols>() = x;
-    return result;
-  }
-
   /**
    * @brief Whether the coordinates solve the linear system to the requested
    * tolerance, irrespective of how many iterations that took.
@@ -599,9 +502,13 @@ namespace {
                              ? std::min(maxIterations, cgFallbackMaxIterations)
                              : maxIterations;
 
-    const BlockCgResult cg =
-      is2D ? solveBlockJacobiCg<2>(sysMatrix, rhs, sol, targetTol, cgMaxIters)
-           : solveBlockJacobiCg<3>(sysMatrix, rhs, sol, targetTol, cgMaxIters);
+    // mere round-off counts as a vanishing right hand side
+    constexpr double zeroRhsTolerance = 1e-15;
+    const pylimer_tools::utils::BlockCgResult cg =
+      is2D ? pylimer_tools::utils::solveBlockJacobiCg<2>(
+               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTolerance)
+           : pylimer_tools::utils::solveBlockJacobiCg<3>(
+               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTolerance);
 
     bool anyNoConvergence = !cg.allConverged;
     iterationsDone += cg.iterations;
@@ -622,40 +529,6 @@ namespace {
     exitReason =
       anyNoConvergence ? ExitReason::MAX_STEPS : ExitReason::X_TOLERANCE;
     return packMatrixX3ToCoordinates(sol, origCoords, nLinks, is2D);
-  }
-
-  /**
-   * @brief Fix the (physically arbitrary) translation of every connected
-   * component to the one Jacobi-preconditioned CG yields, such that the choice
-   * of solver does not move any links.
-   *
-   * CG started from `initial` conserves the diagonal-weighted mean position of
-   * each component and does not move links without springs.
-   */
-  void restoreJacobiCgTranslations(const Eigen::SparseMatrix<double>& laplacian,
-                                   const Eigen::MatrixXd& initial,
-                                   Eigen::MatrixXd& sol)
-  {
-    std::vector<std::vector<size_t>> components;
-    pylimer_tools::utils::computeConnectedComponents(laplacian, components);
-    const Eigen::VectorXd diag = laplacian.diagonal();
-    for (const std::vector<size_t>& component : components) {
-      Eigen::RowVectorXd weightedShift = Eigen::RowVectorXd::Zero(sol.cols());
-      double totalWeight = 0.0;
-      for (const size_t node : component) {
-        const Eigen::Index i = static_cast<Eigen::Index>(node);
-        weightedShift += diag[i] * (initial.row(i) - sol.row(i));
-        totalWeight += diag[i];
-      }
-      for (const size_t node : component) {
-        const Eigen::Index i = static_cast<Eigen::Index>(node);
-        if (totalWeight > 0.0) {
-          sol.row(i) += weightedShift / totalWeight;
-        } else {
-          sol.row(i) = initial.row(i);
-        }
-      }
-    }
   }
 
   [[nodiscard]] Eigen::VectorXd solveAmgPcg(
@@ -700,7 +573,9 @@ namespace {
                       amgIters,
                       /*projectPerComponentZeroModes=*/true);
 
-    restoreJacobiCgTranslations(posA, initCols, solCols);
+    std::vector<std::vector<size_t>> components;
+    pylimer_tools::utils::computeConnectedComponents(posA, components);
+    restoreJacobiCgTranslations(posA.diagonal(), components, initCols, solCols);
 
     iterationsDone += static_cast<size_t>(amgIters);
     exitReason = converged ? ExitReason::X_TOLERANCE : ExitReason::MAX_STEPS;
@@ -729,6 +604,7 @@ namespace {
         ? cfg.inactiveRemovalCutoff
         : 0.0;
     springData.is2D = is2D;
+    springData.assumeBoxLargeEnough = net.assumeBoxLargeEnough;
     return springData;
   }
 #endif
@@ -886,6 +762,25 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
     uint32_t metalTotalFlagged = 0;
 #endif
 
+    const auto stopIfInterrupted =
+      [&callbacks, &interruptRequested](int, const Eigen::VectorXd&) -> bool {
+      if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
+        interruptRequested = true;
+        return true;
+      }
+      return false;
+    };
+    const auto solveDirect = [&](auto& solver) -> Eigen::VectorXd {
+      return solveDirectScalar(solver,
+                               sysMatrix,
+                               constants,
+                               initialSolution,
+                               net.coordinates,
+                               nLinks,
+                               is2D,
+                               effectiveSolverChoice,
+                               result.exitReason);
+    };
     switch (effectiveSolverChoice) {
       case SLESolver::CONJUGATE_GRADIENT:
       case SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED: {
@@ -1035,22 +930,15 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
           [&](const Eigen::VectorXd& bCol,
               const Eigen::VectorXd& initCol,
               int& colIterations) {
-            return Eigen::gradientDescent(
+            return pylimer_tools::utils::gradientDescent(
               sysMatrix,
               bCol,
-              this->config.gradientDescentLearningRate,
               this->config.residualReduction,
               this->config.maxIterations,
               colIterations,
               initCol,
               -1.0,
-              [&callbacks, &interruptRequested](int, const Eigen::VectorXd&) {
-                if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
-                  interruptRequested = true;
-                  return true;
-                }
-                return false;
-              });
+              stopIfInterrupted);
           },
           constants,
           initialSolution,
@@ -1071,7 +959,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
           [&](const Eigen::VectorXd& bCol,
               const Eigen::VectorXd& initCol,
               int& colIterations) {
-            return Eigen::gradientDescentBarzilaiBorwein(
+            return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
               sysMatrix,
               bCol,
               this->config.gradientDescentLearningRate,
@@ -1081,13 +969,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
               shortAlpha,
               initCol,
               -1.0,
-              [&callbacks, &interruptRequested](int, const Eigen::VectorXd&) {
-                if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
-                  interruptRequested = true;
-                  return true;
-                }
-                return false;
-              });
+              stopIfInterrupted);
           },
           constants,
           initialSolution,
@@ -1104,22 +986,17 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
           [&](const Eigen::VectorXd& bCol,
               const Eigen::VectorXd& initCol,
               int& colIterations) {
-            return Eigen::gradientDescentHeavyBallBarzilaiBorwein(
-              sysMatrix,
-              bCol,
-              this->config.gradientDescentLearningRate,
-              this->config.residualReduction,
-              this->config.maxIterations,
-              colIterations,
-              initCol,
-              -1.0,
-              [&callbacks, &interruptRequested](int, const Eigen::VectorXd&) {
-                if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
-                  interruptRequested = true;
-                  return true;
-                }
-                return false;
-              });
+            return pylimer_tools::utils::
+              gradientDescentHeavyBallBarzilaiBorwein(
+                sysMatrix,
+                bCol,
+                this->config.gradientDescentLearningRate,
+                this->config.residualReduction,
+                this->config.maxIterations,
+                colIterations,
+                initCol,
+                -1.0,
+                stopIfInterrupted);
           },
           constants,
           initialSolution,
@@ -1133,85 +1010,38 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
       }
       case SLESolver::SIMPLICIAL_LLT: {
         Eigen::SimplicialLLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
+        finalCoordinates = solveDirect(solver);
         break;
       }
       case SLESolver::SIMPLICIAL_LDLT: {
         Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
+        finalCoordinates = solveDirect(solver);
         break;
       }
       case SLESolver::SPARSE_LU: {
         Eigen::SparseLU<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
+        finalCoordinates = solveDirect(solver);
         break;
       }
       case SLESolver::SPARSE_QR: {
         Eigen::SparseQR<Eigen::SparseMatrix<double>, Eigen::COLAMDOrdering<int>>
           solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
+        finalCoordinates = solveDirect(solver);
         break;
       }
-      case SLESolver::ACCELERATE_LLT: {
-#ifdef __APPLE__
-        Eigen::AccelerateLLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
-        break;
-#else
-        throw std::invalid_argument(
-          "AccelerateLLT solver is only available on Apple platforms.");
-#endif
-      }
+      case SLESolver::ACCELERATE_LLT:
       case SLESolver::ACCELERATE_LDLT: {
 #ifdef __APPLE__
-        Eigen::AccelerateLDLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirectScalar(solver,
-                                             sysMatrix,
-                                             constants,
-                                             net.coordinates,
-                                             nLinks,
-                                             is2D,
-                                             effectiveSolverChoice,
-                                             result.exitReason);
+        pylimer_tools::utils::SparseLDLTSolver solver(
+          effectiveSolverChoice == SLESolver::ACCELERATE_LLT
+            ? pylimer_tools::utils::SparseLDLTBackend::ACCELERATE_LLT
+            : pylimer_tools::utils::SparseLDLTBackend::PLATFORM_DEFAULT);
+        finalCoordinates = solveDirect(solver);
         break;
 #else
         throw std::invalid_argument(
-          "AccelerateLDLT solver is only available on Apple platforms.");
+          SLESolverNames[effectiveSolverChoice] +
+          " solver is only available on Apple platforms.");
 #endif
       }
       case SLESolver::AMG_PCG: {
@@ -1249,10 +1079,8 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
                                /*enableCpuFallback=*/true);
 
         iterationsDone += static_cast<size_t>(stepResult.solverIterations);
-        result.exitReason =
-          (stepResult.solverIterations >= this->config.maxIterations)
-            ? ExitReason::MAX_STEPS
-            : ExitReason::X_TOLERANCE;
+        result.exitReason = stepResult.converged ? ExitReason::X_TOLERANCE
+                                                 : ExitReason::MAX_STEPS;
         hasMetalSpringEval = true;
         metalTotalFlagged = stepResult.totalFlagged;
         finalCoordinates = stepResult.solutionCoordinates;
@@ -1305,15 +1133,6 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
     const double currentResidual =
       computeResidualNorm(net, u, forceEvaluator, is2D, gradScratch);
     if (isMetalSolver) {
-      if (!hasMetalSpringEval && !constants.isZero(1e-9)) {
-        const SpringRelaxationData springData =
-          buildMetalSpringRelaxationData(net, this->config, is2D);
-        const SpringEvaluationResult evalResult =
-          evaluateSpringStrainAndInactivityMetal(net.nrOfLinks, springData);
-        hasMetalSpringEval = true;
-        metalTotalFlagged = evalResult.totalFlagged;
-      }
-
       if (hasMetalSpringEval && metalTotalFlagged == 0 &&
           this->config.simplificationMode ==
             StructureSimplificationMode::NO_SIMPLIFICATION &&
@@ -1344,17 +1163,17 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
               brokenSpringIndices, kappa, &constants, is2D);
           if (!brokenUpdates.empty()) {
             cumulativeBrokenSinceRebuild += brokenUpdates.size();
-            const bool shouldRebuildDueToThreshold =
+            // round-off of the in-place updates could hide that the network
+            // fell apart
+            matrixNeedsRebuild =
+              requiresConnectedComponents(effectiveSolverChoice) ||
               (this->config.inPlaceRebuildThreshold >= 0.0 &&
                totalSpringsAtLastRebuild > 0 &&
                (static_cast<double>(cumulativeBrokenSinceRebuild) /
                 static_cast<double>(totalSpringsAtLastRebuild)) >=
                  this->config.inPlaceRebuildThreshold);
-            if (shouldRebuildDueToThreshold) {
-              matrixNeedsRebuild = true;
-            } else {
+            if (!matrixNeedsRebuild) {
               applyInPlaceMatrixUpdates(sysMatrix, brokenUpdates);
-              matrixNeedsRebuild = false;
             }
           }
         }

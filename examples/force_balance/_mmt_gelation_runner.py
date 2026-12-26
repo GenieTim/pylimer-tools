@@ -231,7 +231,7 @@ def _compute_mmt_state(
 
     p_gel = mmt.predict_gelation_point(r=r, f=f, b2=b2)
     xlink_conc = (n_xlinks / vol) * (ureg("nm") ** -3)
-    nu_b2_q = (n_b2 / vol) * (ureg("nm") ** -3)
+    nu_q = ((n_b2 + n_b1) / vol) * (ureg("nm") ** -3)
 
     if p <= p_gel:
         return {
@@ -254,7 +254,7 @@ def _compute_mmt_state(
         r=r,
         p=p,
         f=f,
-        nu=nu_b2_q,
+        nu=nu_q,
         temperature=temperature,
         g_e_1=ge1,
         b2=b2,
@@ -415,7 +415,6 @@ def _simulate_single_seed(
         n_x_r = int(round(r_val * n_strands_r / 2.0))
         r_actual = (f * n_x_r) / (2.0 * n_strands_r)
         p_max = mmt.predict_maximum_p(r_actual, f)
-        assert p_max is not None
         p_target = 0.95 * p_max
         vol_r = (n_strands_r * strand_len + n_x_r) / constants.bead_density
         box_l_r = vol_r ** (1.0 / 3.0)
@@ -676,7 +675,6 @@ def run_mmt_vs_mehp_study(
     r_mmt_fine_w_act = np.zeros(len(r_fine))
     for i, rv in enumerate(r_fine):
         p_max = mmt.predict_maximum_p(float(rv), f)
-        assert p_max is not None
         p_val = 0.95 * p_max
         n_x_exact = rv * n_strands_r / 2.0
         vol_exact = (n_strands_r * strand_len + n_x_exact) / constants.bead_density
