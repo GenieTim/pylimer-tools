@@ -1,5 +1,5 @@
 import warnings
-from typing import Any, Dict, Final, List
+from typing import Any, Final
 
 from pint import Quantity, UnitRegistry
 from .polymer_data import (
@@ -11,7 +11,7 @@ from .polymer_data import (
 )
 
 
-class UnitStyle(object):
+class UnitStyle:
     """
     UnitStyle: a collection of units of a particular LAMMPS unit style,
     but in SI units
@@ -30,7 +30,7 @@ class UnitStyle(object):
         lj_stress_to_si_conversion_factor = (1.*unit_style.pressure).to("MPa").magnitude
     """
 
-    def __init__(self, unit_configuration: Dict[str, Any], ureg: UnitRegistry) -> None:
+    def __init__(self, unit_configuration: dict[str, Any], ureg: UnitRegistry) -> None:
         """
         Initialize a UnitStyle object.
 
@@ -105,7 +105,7 @@ class UnitStyle(object):
         )
 
 
-class UnitStyleFactory(object):
+class UnitStyleFactory:
     """
     This is a factory to get multiple instances of different
     :obj:`~pylimer_tools.io.unit_styles.UnitStyle`
@@ -136,7 +136,7 @@ class UnitStyleFactory(object):
         """
         return load_everaers_et_al_data()
 
-    def get_available_polymers(self) -> List[str]:
+    def get_available_polymers(self) -> list[str]:
         """
         List all available polymers for which we have lj unit conversions.
 
@@ -354,6 +354,4 @@ class UnitStyleFactory(object):
                 ureg,
             )
         else:
-            raise NotImplementedError(
-                "Unit type '{}' is not implemented".format(unit_type)
-            )
+            raise NotImplementedError(f"Unit type '{unit_type}' is not implemented")

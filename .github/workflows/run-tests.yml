@@ -84,7 +84,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Install dev dependencies
-        run: sudo apt-get install -y bison flex lcov libeigen3-dev ninja-build
+        run: sudo apt-get install -y lcov ninja-build
 
       - name: Run Tests
         run: ./bin/run-tests-short.sh

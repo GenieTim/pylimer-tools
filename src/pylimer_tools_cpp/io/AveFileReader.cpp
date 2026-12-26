@@ -252,21 +252,21 @@ namespace {
       const size_t fftWork =
         16 * fftLen * static_cast<size_t>(std::bit_width(fftLen));
       if (directWork > fftWork) {
-        Eigen::VectorXcd timeBuf =
-          Eigen::VectorXcd::Zero(static_cast<Eigen::Index>(fftLen));
-        for (Eigen::Index i = 0; i < nRows; ++i) {
-          timeBuf[i] = std::complex<double>(colData[i], 0.0);
-        }
+        Eigen::VectorXd timeBuf =
+          Eigen::VectorXd::Zero(static_cast<Eigen::Index>(fftLen));
+        timeBuf.head(nRows) = colData;
+        // real input: half of the (conjugate symmetric) spectrum is enough
         Eigen::FFT<double> fft;
-        Eigen::VectorXcd freqBuf(static_cast<Eigen::Index>(fftLen));
+        fft.SetFlag(Eigen::FFT<double>::HalfSpectrum);
+        Eigen::VectorXcd freqBuf;
         fft.fwd(freqBuf, timeBuf);
         freqBuf = freqBuf.cwiseAbs2().cast<std::complex<double>>();
-        Eigen::VectorXcd rawCorr(static_cast<Eigen::Index>(fftLen));
+        Eigen::VectorXd& rawCorr = timeBuf;
         fft.inv(rawCorr, freqBuf);
 
         for (const size_t dt : dts) {
           const Eigen::Index dtIdx = static_cast<Eigen::Index>(dt);
-          results.push_back(rawCorr[dtIdx].real() /
+          results.push_back(rawCorr[dtIdx] /
                             static_cast<double>(nRows - dtIdx));
         }
         return results;
@@ -275,9 +275,10 @@ namespace {
 
     for (const size_t dt : dts) {
       const Eigen::Index dtIdx = static_cast<Eigen::Index>(dt);
-      results.push_back((colData.segment(0, nRows - dtIdx) *
-                         colData.segment(dtIdx, nRows - dtIdx))
-                          .mean());
+      const Eigen::Index nPairs = nRows - dtIdx;
+      results.push_back(
+        colData.head(nPairs).matrix().dot(colData.tail(nPairs).matrix()) /
+        static_cast<double>(nPairs));
     }
     return results;
   }

@@ -574,6 +574,8 @@ TEST_CASE("Universe toCrosslinkerUniverse and topological leaf peeling",
     }
     CHECK_THROWS_AS(pt::parseEntanglementFilteringMode("invalid_mode"),
                     std::invalid_argument);
+    CHECK_THROWS_AS(pt::parseEntanglementFilteringMode("n\xC3\xB6ne"),
+                    std::invalid_argument);
 
     // NONE: allows inactive/dangling atoms to be sampled
     pt::AtomPairEntanglements none =
@@ -975,6 +977,27 @@ TEST_CASE("detectLoopEntanglements handles edge cases and topological links",
     const pt::LoopEntanglementResult resMcb = pt::detectLoopEntanglements(
       u, 2, 6, -1.0, 3.0, pt::LoopCycleMode::MINIMUM_CYCLE_BASIS);
     CHECK(resMcb.size() == 1);
+  }
+
+  SECTION("A cycle found from each of its strands is counted once")
+  {
+    // three crosslinkers, joined by three one-bead strands to one triangle
+    const pe::Universe triangle = buildLoopTestUniverse(
+      pe::Box(25.0, 25.0, 25.0),
+      { { 2, 10.0, 10.0, 10.0 },
+        { 2, 12.0, 10.0, 10.0 },
+        { 2, 11.0, 12.0, 10.0 },
+        { 1, 11.0, 9.9, 10.0 },
+        { 1, 11.6, 11.1, 10.0 },
+        { 1, 10.4, 11.1, 10.0 } },
+      { { 1, 4 }, { 4, 2 }, { 2, 5 }, { 5, 3 }, { 3, 6 }, { 6, 1 } });
+    const pt::LoopCycleMode mode =
+      GENERATE(pt::LoopCycleMode::MINIMAL_PER_STRAND,
+               pt::LoopCycleMode::MINIMUM_CYCLE_BASIS);
+    CAPTURE(pt::to_string(mode));
+    CHECK(
+      pt::detectLoopEntanglements(triangle, 2, 6, -1.0, 3.0, mode).nrOfCycles ==
+      1);
   }
 
   SECTION("PBC-straddling Hopf link (orthorhombic & triclinic) and upperCutoff")

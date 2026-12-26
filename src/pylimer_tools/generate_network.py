@@ -9,7 +9,7 @@ Uses an MC procedure to generate a crosslinked polymer network.
 import math
 import time
 import warnings
-from typing import Callable, Union
+from collections.abc import Callable
 
 import click
 from termcolor import colored
@@ -55,8 +55,8 @@ def print_with_time(message: str) -> None:
 
 def prepare_structure_generation(
     params: Parameters,
-    target_p: Union[float, None] = None,
-    target_wsol: Union[float, None] = None,
+    target_p: float | None = None,
+    target_wsol: float | None = None,
     n_chains_crosslinkers: int = 0,
     target_f: int = 4,
     n_solvent_chains: int = 0,
@@ -73,7 +73,7 @@ def prepare_structure_generation(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
-    seed: Union[int, None] = None,
+    seed: int | None = None,
     relax_crosslinks: bool = False,
 ) -> MCUniverseGenerator:
     """
@@ -130,10 +130,9 @@ def prepare_structure_generation(
         universe_generator.get_mean_bead_distance(), mean_bond_length, rel_tol=0.1
     ):
         warnings.warn(
-            "The generated bonds have Gaussian statistics with <b> = {:.4g}, "
-            "not the <b> = {:.4g} of the parameters.".format(
-                universe_generator.get_mean_bead_distance(), mean_bond_length
-            )
+            "The generated bonds have Gaussian statistics with <b> = "
+            f"{universe_generator.get_mean_bead_distance():.4g}, "
+            f"not the <b> = {mean_bond_length:.4g} of the parameters."
         )
     universe_generator.config_nr_of_mc_steps(0)
 
@@ -242,8 +241,8 @@ def _run_mehp_force_balance(
 
 def is_active_network(
     params: Parameters,
-    target_p: Union[float, None] = None,
-    target_wsol: Union[float, None] = None,
+    target_p: float | None = None,
+    target_wsol: float | None = None,
     n_chains_crosslinkers: int = 0,
     target_f: int = 4,
     n_solvent_chains: int = 0,
@@ -260,7 +259,7 @@ def is_active_network(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
-    seed: Union[int, None] = None,
+    seed: int | None = None,
     relax_crosslinks: bool = False,
 ) -> bool:
     """
@@ -306,8 +305,8 @@ def is_active_network(
 
 def generate_structure(
     params: Parameters,
-    target_p: Union[float, None] = None,
-    target_wsol: Union[float, None] = None,
+    target_p: float | None = None,
+    target_wsol: float | None = None,
     n_chains_crosslinkers: int = 0,
     target_f: int = 4,
     n_solvent_chains: int = 0,
@@ -324,7 +323,7 @@ def generate_structure(
     disable_primary_loops: bool = False,
     disable_secondary_loops: bool = False,
     z_score_std_mult: float = 3.0,
-    seed: Union[int, None] = None,
+    seed: int | None = None,
     relax_crosslinks: bool = False,
 ) -> Universe:
     """
@@ -373,9 +372,8 @@ def generate_structure(
         )
         if not math.isclose(target_p, comp_p, rel_tol=0.05):
             raise ValueError(
-                "Wrong crosslinker conversion computed: expected {}, got {}".format(
-                    target_p, comp_p
-                )
+                f"Wrong crosslinker conversion computed: expected {target_p}, got "
+                f"{comp_p}"
             )
     elif target_wsol is not None and not remove_wsol:
         sim: MEHPSimulator = _run_mehp_force_balance(
@@ -389,19 +387,15 @@ def generate_structure(
         comp_wsol: float = sim.get_soluble_weight_fraction()
         if not math.isclose(target_wsol, comp_wsol, rel_tol=0.05, abs_tol=0.05):
             raise ValueError(
-                "Wrong soluble weight fraction computed: expected {}, got {}".format(
-                    target_wsol, comp_wsol
-                )
+                f"Wrong soluble weight fraction computed: expected {target_wsol}, "
+                f"got {comp_wsol}"
             )
 
     bond_stats = universe.compute_bond_length_stats()
     print(
-        "Bond lengths, squared mean: {}, mean: {} (max: {}, min: {})".format(
-            bond_stats.mean_squared_bond_length,
-            bond_stats.mean_bond_length,
-            bond_stats.max_bond_length,
-            bond_stats.min_bond_length,
-        )
+        f"Bond lengths, squared mean: {bond_stats.mean_squared_bond_length}, mean: "
+        f"{bond_stats.mean_bond_length} (max: {bond_stats.max_bond_length}, min: "
+        f"{bond_stats.min_bond_length})"
     )
 
     # check if bond vectors are normally distributed
@@ -438,9 +432,7 @@ def generate_structure(
     density = universe.get_nr_of_atoms() / universe.get_volume()
     if not math.isclose(density, params.get_bead_density()):
         raise ValueError(
-            "Wrong bead density: expected {}, got {}".format(
-                params.get_bead_density(), density
-            )
+            f"Wrong bead density: expected {params.get_bead_density()}, got {density}"
         )
 
     return universe
@@ -585,8 +577,8 @@ def generate_structure(
 def cli(
     polymer_name: str,
     parameter_type: str,
-    target_p: Union[float, None],
-    target_wsol: Union[float, None],
+    target_p: float | None,
+    target_wsol: float | None,
     n_chains_crosslinkers: int,
     target_f: int,
     n_solvent_chains: int,
@@ -603,7 +595,7 @@ def cli(
     disable_primary_loops: bool,
     disable_secondary_loops: bool,
     z_score_std_mult: float,
-    seed: Union[int, None],
+    seed: int | None,
     relax_crosslinks: bool,
     target_file: str,
 ) -> None:

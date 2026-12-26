@@ -3,13 +3,6 @@
 cd "$(dirname "$0")/.." || exit 10
 ROOT_DIR=$(pwd)
 
-# pip/skbuild uses ninja as a generator,
-# however, it uses a bundled one in a virtual env
-# therefore, we need to delete vendor caches
-if [ -d "_skbuild" ]; then
-  rm -rf ./_skbuild
-fi
-
 # first, run cpp tests
 # (build them first)
 export WITH_ERROR=0

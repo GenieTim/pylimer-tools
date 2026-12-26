@@ -17,6 +17,7 @@
 #include <amgcl/relaxation/gauss_seidel.hpp>
 #include <amgcl/solver/cg.hpp>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -547,10 +548,10 @@ struct AMGSolver::Impl
 
       const Eigen::Map<const Eigen::VectorXd> bMap(B.col(c).data(), n_);
       Eigen::Map<Eigen::VectorXd> xMap(X.col(c).data(), n_);
-      const std::tuple<size_t, double> res =
+      const auto [iterations, residual] =
         cgSolver(fineOperator_, precondAdapter, bMap, xMap);
-      itersDone = std::max(itersDone, static_cast<int>(std::get<0>(res)));
-      if (std::get<1>(res) > tol) {
+      itersDone = std::max(itersDone, static_cast<int>(iterations));
+      if (residual > tol) {
         allConverged = false;
       }
     }
@@ -572,24 +573,25 @@ struct AMGSolver::Impl
 
   void zeroIsolatedRows(Eigen::MatrixXd& X) const
   {
-    for (const Eigen::Index idx : isolatedNodes_) {
-      X.row(idx).setZero();
-    }
+    X(isolatedNodes_, Eigen::placeholders::all).setZero();
   }
 
   void projectZeroModesVec(double* const v) const
   {
     const size_t numComps = this->numComponents();
     for (size_t compIdx = 0; compIdx < numComps; ++compIdx) {
-      const size_t begin = componentOffsets_[compIdx];
-      const size_t end = componentOffsets_[compIdx + 1];
+      const std::span<const Eigen::Index> nodes(
+        componentNodes_.begin() +
+          static_cast<ptrdiff_t>(componentOffsets_[compIdx]),
+        componentNodes_.begin() +
+          static_cast<ptrdiff_t>(componentOffsets_[compIdx + 1]));
       double sum = 0.0;
-      for (size_t k = begin; k < end; ++k) {
-        sum += v[componentNodes_[k]];
+      for (const Eigen::Index node : nodes) {
+        sum += v[node];
       }
-      const double mean = sum / static_cast<double>(end - begin);
-      for (size_t k = begin; k < end; ++k) {
-        v[componentNodes_[k]] -= mean;
+      const double mean = sum / static_cast<double>(nodes.size());
+      for (const Eigen::Index node : nodes) {
+        v[node] -= mean;
       }
     }
   }

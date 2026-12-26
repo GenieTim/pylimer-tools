@@ -79,6 +79,16 @@ namespace {
     }
   }
 
+  /**
+   * View of node indices, to index Eigen objects with. A std::vector works as
+   * well, but is copied into the expression, which is slow for small
+   * components.
+   */
+  Eigen::Map<const Eigen::ArrayXst> asIndices(const std::vector<size_t>& nodes)
+  {
+    return { nodes.data(), static_cast<Eigen::Index>(nodes.size()) };
+  }
+
   Eigen::ArrayXd dctIII(const std::vector<double>& coeffs)
   {
     const size_t q = coeffs.size();
@@ -207,6 +217,9 @@ namespace {
     outAPOrth.conservativeResize(nRows, keptCount);
   }
 
+  constexpr Eigen::Index kSpectraMaxIterations = 1000;
+  constexpr double kSpectraTolerance = 1e-10;
+
   template<class Op>
   bool spectraShiftInvert(const Eigen::SparseMatrix<double>& mat,
                           const size_t nev,
@@ -223,16 +236,18 @@ namespace {
                                            static_cast<Eigen::Index>(ncv),
                                            sigma);
       eigs.init();
-      eigs.compute(Spectra::SortRule::LargestMagn);
+      // selects by the magnitude of 1 / (lambda - sigma), sorts by lambda
+      eigs.compute(Spectra::SortRule::LargestMagn,
+                   kSpectraMaxIterations,
+                   kSpectraTolerance,
+                   Spectra::SortRule::SmallestAlge);
       if (eigs.info() != Spectra::CompInfo::Successful) {
         return false;
       }
-      sortEigenpairs(eigs.eigenvalues(),
-                     includeEigenvectors ? eigs.eigenvectors()
-                                         : Eigen::MatrixXd(),
-                     includeEigenvectors,
-                     outEvals,
-                     outEvecs);
+      outEvals = eigs.eigenvalues();
+      if (includeEigenvectors) {
+        outEvecs = eigs.eigenvectors();
+      }
       return true;
     } catch (const std::exception&) {
       return false;
@@ -568,15 +583,9 @@ NormalModeAnalyzer::NullSpace::project(Eigen::Ref<Eigen::VectorXd> v) const
     if (this->isFloating[c] == 0) {
       continue;
     }
-    const std::vector<size_t>& nodes = this->components[c];
-    double sum = 0.0;
-    for (const size_t node : nodes) {
-      sum += v[static_cast<Eigen::Index>(node)];
-    }
-    const double mean = sum / static_cast<double>(nodes.size());
-    for (const size_t node : nodes) {
-      v[static_cast<Eigen::Index>(node)] -= mean;
-    }
+    auto component = v(asIndices(this->components[c]));
+    const double mean = component.mean();
+    component.array() -= mean;
   }
 }
 
@@ -651,10 +660,8 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
         continue;
       }
       const std::vector<size_t>& nodes = nullSpace.components[c];
-      const double value = 1.0 / std::sqrt(static_cast<double>(nodes.size()));
-      for (const size_t node : nodes) {
-        vectors(static_cast<Eigen::Index>(node), col) = value;
-      }
+      vectors.col(col)(asIndices(nodes))
+        .setConstant(1.0 / std::sqrt(static_cast<double>(nodes.size())));
       ++col;
     }
   };
@@ -881,13 +888,11 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
                       "AMG_LOBPCG did not converge; use a different solver.");
     }
 
-    for (size_t j = 0; j < lockCountThisChunk; ++j) {
-      lockedVals[static_cast<Eigen::Index>(lockedCount)] =
-        Lambda[static_cast<Eigen::Index>(j)];
-      lockedVecs.col(static_cast<Eigen::Index>(lockedCount)) =
-        X.col(static_cast<Eigen::Index>(j));
-      ++lockedCount;
-    }
+    const Eigen::Index lockIdx = static_cast<Eigen::Index>(lockedCount);
+    const Eigen::Index lockNum = static_cast<Eigen::Index>(lockCountThisChunk);
+    lockedVals.segment(lockIdx, lockNum) = Lambda.head(lockNum);
+    lockedVecs.middleCols(lockIdx, lockNum) = X.leftCols(lockNum);
+    lockedCount += lockCountThisChunk;
 
     const Eigen::Index carryCount =
       mAct - static_cast<Eigen::Index>(lockCountThisChunk);
@@ -910,15 +915,10 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
   }
 
   rawEvals.head(static_cast<Eigen::Index>(numNullModes)).setZero();
+  rawEvals.tail(lockedVals.size()) = lockedVals;
   if (includeEigenvectors) {
     writeNullModes(numNullModes, rawEvecs);
-  }
-  for (size_t j = 0; j < lockedCount; ++j) {
-    const Eigen::Index outIdx = static_cast<Eigen::Index>(numNullModes + j);
-    rawEvals[outIdx] = lockedVals[static_cast<Eigen::Index>(j)];
-    if (includeEigenvectors) {
-      rawEvecs.col(outIdx) = lockedVecs.col(static_cast<Eigen::Index>(j));
-    }
+    rawEvecs.rightCols(lockedVecs.cols()) = lockedVecs;
   }
 
   sortEigenpairs(rawEvals, rawEvecs, includeEigenvectors, outEvals, outEvecs);
@@ -971,15 +971,17 @@ NormalModeAnalyzer::computeLowestEigenpairs(
     static_cast<Eigen::Index>(nrOfEigenvalues),
     static_cast<Eigen::Index>(ncv));
   eigs.init();
-  eigs.compute(Spectra::SortRule::SmallestAlge);
+  eigs.compute(Spectra::SortRule::SmallestAlge,
+               kSpectraMaxIterations,
+               kSpectraTolerance,
+               Spectra::SortRule::SmallestAlge);
 
   RUNTIME_EXP_IFN(eigs.info() == Spectra::CompInfo::Successful,
                   "Spectra failed to compute sparse eigenvalues");
-  sortEigenpairs(eigs.eigenvalues(),
-                 includeEigenvectors ? eigs.eigenvectors() : Eigen::MatrixXd(),
-                 includeEigenvectors,
-                 outEvals,
-                 outEvecs);
+  outEvals = eigs.eigenvalues();
+  if (includeEigenvectors) {
+    outEvecs = eigs.eigenvectors();
+  }
 }
 
 void
@@ -1108,25 +1110,17 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
   const double aLower = std::min(0.0, (diagonal - radius).minCoeff()) - 1e-7;
   const double bUpper = std::max(0.0, (diagonal + radius).maxCoeff()) + 0.1;
 
-  Eigen::SparseMatrix<double> shifted =
-    pylimer_tools::utils::scaleAndShiftDiagonal(mat, 1.0, 0.0);
-  const Eigen::VectorXd origDiag = shifted.diagonal();
-  const std::vector<double*> diagValPtrs =
-    pylimer_tools::utils::collectDiagonalPointers(shifted);
+  pylimer_tools::utils::ShiftedMatrix shifted(mat);
   Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt;
-  ldlt.analyzePattern(shifted);
+  ldlt.analyzePattern(shifted.matrix());
 
   auto countLessThan = [&](const double sigma) -> size_t {
     const double perturbations[] = {
       0.0, 1.234567e-8, -2.345678e-8, 5.678901e-7
     };
     for (const double pert : perturbations) {
-      const double currentSigma = sigma + pert;
-      for (Eigen::Index i = 0; i < n; ++i) {
-        *diagValPtrs[static_cast<size_t>(i)] = origDiag[i] - currentSigma;
-      }
-
-      ldlt.factorize(shifted);
+      shifted.setShift(sigma + pert);
+      ldlt.factorize(shifted.matrix());
       if (ldlt.info() == Eigen::Success) {
         const auto& D = ldlt.vectorD();
         return static_cast<size_t>((D.array() < 0.0).count());
@@ -1510,28 +1504,18 @@ NormalModeAnalyzer::solveExact(const NormalModeSolver solver,
         }
       }
 
-      if (allUnitWeights && numInternalEdges == M - 1 && deg1Count == 2 &&
-          deg2Count == M - 2) {
-        for (size_t p = 0; p < M; ++p) {
-          const double val =
-            4.0 *
-            std::pow(std::sin((static_cast<double>(p) * std::numbers::pi) /
-                              (2.0 * static_cast<double>(M))),
-                     2);
-          allEigenvalues.push_back(val);
-        }
-        continue;
-      }
-
-      if (allUnitWeights && numInternalEdges == M && deg2Count == M) {
-        for (size_t p = 0; p < M; ++p) {
-          const double val =
-            4.0 *
-            std::pow(std::sin((static_cast<double>(p) * std::numbers::pi) /
-                              static_cast<double>(M)),
-                     2);
-          allEigenvalues.push_back(val);
-        }
+      const bool isChain =
+        numInternalEdges == M - 1 && deg1Count == 2 && deg2Count == M - 2;
+      const bool isRing = numInternalEdges == M && deg2Count == M;
+      if (allUnitWeights && (isChain || isRing)) {
+        const double mD = static_cast<double>(M);
+        const Eigen::ArrayXd modes = Eigen::ArrayXd::LinSpaced(
+          static_cast<Eigen::Index>(M), 0.0, mD - 1.0);
+        const Eigen::ArrayXd analytical =
+          4.0 *
+          (modes * std::numbers::pi / (isChain ? 2.0 * mD : mD)).sin().square();
+        allEigenvalues.insert(
+          allEigenvalues.end(), analytical.begin(), analytical.end());
         continue;
       }
     }
@@ -1540,16 +1524,11 @@ NormalModeAnalyzer::solveExact(const NormalModeSolver solver,
     Eigen::MatrixXd subEvecs;
     solveMatrix(subMat, solver, computeEigenvectors, subEvals, subEvecs);
 
-    for (Eigen::Index j = 0; j < subEvals.size(); ++j) {
-      allEigenvalues.push_back(subEvals[j]);
-    }
+    allEigenvalues.insert(
+      allEigenvalues.end(), subEvals.begin(), subEvals.end());
     if (computeEigenvectors) {
-      for (Eigen::Index j = 0; j < subEvals.size(); ++j) {
-        for (Eigen::Index k = 0; k < subEvecs.rows(); ++k) {
-          finalEvecs(static_cast<Eigen::Index>(comp[static_cast<size_t>(k)]),
-                     colOffset + j) = subEvecs(k, j);
-        }
-      }
+      finalEvecs(asIndices(comp), Eigen::seqN(colOffset, subEvals.size())) =
+        subEvecs;
       colOffset += subEvals.size();
     }
   }
@@ -1647,17 +1626,12 @@ Eigen::VectorXd
 computeJacksonKernel(const size_t numMoments)
 {
   const Eigen::Index numMomentsIdx = static_cast<Eigen::Index>(numMoments);
-  Eigen::VectorXd kernel(numMomentsIdx);
   const double mD = static_cast<double>(numMoments);
   const double denom = std::tan(std::numbers::pi / (mD + 1.0));
-  for (Eigen::Index m = 0; m < numMomentsIdx; ++m) {
-    const double md = static_cast<double>(m);
-    kernel[m] =
-      ((mD - md + 1.0) * std::cos(std::numbers::pi * md / (mD + 1.0)) +
-       std::sin(std::numbers::pi * md / (mD + 1.0)) / denom) /
-      (mD + 1.0);
-  }
-  return kernel;
+  const Eigen::ArrayXd m =
+    Eigen::ArrayXd::LinSpaced(numMomentsIdx, 0.0, mD - 1.0);
+  const Eigen::ArrayXd angle = std::numbers::pi * m / (mD + 1.0);
+  return ((mD - m + 1.0) * angle.cos() + angle.sin() / denom) / (mD + 1.0);
 }
 
 Eigen::VectorXd
@@ -1908,16 +1882,9 @@ NormalModeAnalyzer::runDeflatedSLQ(const size_t numSteps,
     }
     nullSpace.project(v);
     for (const DeflatedMode& mode : deflated) {
-      const std::vector<size_t>& nodes = nullSpace.components[mode.component];
-      double coefficient = 0.0;
-      for (size_t i = 0; i < nodes.size(); ++i) {
-        coefficient += mode.vector[static_cast<Eigen::Index>(i)] *
-                       v[static_cast<Eigen::Index>(nodes[i])];
-      }
-      for (size_t i = 0; i < nodes.size(); ++i) {
-        v[static_cast<Eigen::Index>(nodes[i])] -=
-          coefficient * mode.vector[static_cast<Eigen::Index>(i)];
-      }
+      auto component = v(asIndices(nullSpace.components[mode.component]));
+      const double coefficient = mode.vector.dot(component);
+      component -= coefficient * mode.vector;
     }
   };
 

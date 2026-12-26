@@ -22,9 +22,13 @@ endif ()
 # Base compiler flags - applied to all build types
 # ==============================================================================
 
+# Link the targets of this project to this one to compile them with the flags below.
+# (add_compile_options() would apply them to the vendored dependencies, too.)
+add_library(pylimer_compiler_flags INTERFACE)
+
 # Always include debug symbols (even in Release) for better profiling/debugging
 if (NOT MSVC)
-    add_compile_options(-g)
+    target_compile_options(pylimer_compiler_flags INTERFACE -g)
 endif ()
 
 # ==============================================================================
@@ -68,7 +72,7 @@ if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$"
     include(CheckCXXCompilerFlag)
     check_cxx_compiler_flag(-march=x86-64-v2 PYLIMER_SUPPORTS_X86_64_V2)
     if (PYLIMER_SUPPORTS_X86_64_V2)
-        add_compile_options(-march=x86-64-v2)
+        target_compile_options(pylimer_compiler_flags INTERFACE -march=x86-64-v2)
     endif ()
 endif ()
 
@@ -82,14 +86,14 @@ endif ()
 
 if (HIGH_PERFORMANCE)
     if (MSVC)
-        add_compile_options(/O2)
+        target_compile_options(pylimer_compiler_flags INTERFACE /O2)
     else ()
         # Enable aggressive optimizations, but be careful with -march=native in CI/packaging
-        add_compile_options(-O3)
+        target_compile_options(pylimer_compiler_flags INTERFACE -O3)
 
         # Only use -march=native if not cross-compiling and not in CI
         if (NOT CMAKE_CROSSCOMPILING AND NOT DEFINED ENV{CI})
-            add_compile_options(-march=native)
+            target_compile_options(pylimer_compiler_flags INTERFACE -march=native)
             message(STATUS "HIGH_PERFORMANCE: Enabled -march=native (detected native compilation)")
         else ()
             message(STATUS "HIGH_PERFORMANCE: Skipping -march=native (cross-compilation or CI detected)")
@@ -130,11 +134,11 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
         list(APPEND PYLIMER_WASM_LINK_FLAGS -flto)
     endif ()
 
-    add_compile_options(
+    target_compile_options(pylimer_compiler_flags INTERFACE
         ${PYLIMER_WASM_COMPILE_FLAGS}
         $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>
     )
-    add_link_options(${PYLIMER_WASM_LINK_FLAGS})
+    target_link_options(pylimer_compiler_flags INTERFACE ${PYLIMER_WASM_LINK_FLAGS})
 
     # Conditionally disable RTTI to reduce binary size, but only if Cereal is disabled
     # since Cereal's polymorphic serialization requires RTTI (uses typeid())
@@ -144,7 +148,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
     endif ()
 
     if (NOT CEREALIZABLE)
-        add_compile_options(-fno-rtti)
+        target_compile_options(pylimer_compiler_flags INTERFACE -fno-rtti)
         message(STATUS "Emscripten: Disabled RTTI for smaller binary size (Cereal serialization disabled)")
     else ()
         message(STATUS "Emscripten: Keeping RTTI enabled for Cereal serialization")
@@ -153,13 +157,13 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
         # -O3 -flto -DNDEBUG are part of PYLIMER_WASM_COMPILE_FLAGS above;
         # additionally disable Emscripten runtime assertions
-        add_link_options("SHELL:-s ASSERTIONS=0")
+        target_link_options(pylimer_compiler_flags INTERFACE "SHELL:-s ASSERTIONS=0")
 
         message(STATUS "Emscripten Release: Enabled maximum optimizations with SIMD")
     else ()
         # Debug builds: moderate optimization with debug info
-        add_compile_options(-O1 -g)
-        add_link_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE -O1 -g)
+        target_link_options(pylimer_compiler_flags INTERFACE
             "SHELL:-s ASSERTIONS=1"
             "SHELL:-s SAFE_HEAP=1"
         )
@@ -169,7 +173,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
 
     # Essential Emscripten link options for pybind11 modules
 #         "SHELL:-s DISABLE_EXCEPTION_CATCHING=0"
-    add_link_options(
+    target_link_options(pylimer_compiler_flags INTERFACE
         "SHELL:-s ALLOW_MEMORY_GROWTH=1"
         "SHELL:-s MAXIMUM_MEMORY=8GB"
         "SHELL:-s MODULARIZE=1"
@@ -179,7 +183,7 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     # GCC-specific optimizations and warnings
     if (DEFINED ENV{CI})
         # Reduced warning set for CI to avoid hiding actual errors
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 -Wall -Wextra
                 -Wformat=2 -Winit-self
                 -Wmissing-declarations -Woverloaded-virtual
@@ -189,7 +193,7 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
         message(STATUS "CI environment detected: Using reduced warning set for GCC")
     else ()
         # Full warning set for development
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 -Wall -Wextra -Wpedantic
                 -Wcast-align -Wcast-qual -Wctor-dtor-privacy
                 -Wdisabled-optimization -Wformat=2 -Winit-self
@@ -204,15 +208,15 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
 
     # Enable more aggressive optimization for Release builds
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-        add_compile_options(-flto=auto)  # Link-time optimization, run in parallel
-        add_link_options(-flto=auto)
+        target_compile_options(pylimer_compiler_flags INTERFACE -flto=auto)  # Link-time optimization, run in parallel
+        target_link_options(pylimer_compiler_flags INTERFACE -flto=auto)
     endif ()
 
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     # Clang-specific optimizations and warnings
     if (DEFINED ENV{CI})
         # Reduced warning set for CI to avoid hiding actual errors
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 -Wall -Wextra
                 -Wformat=2 -Winit-self
                 -Wmissing-declarations -Woverloaded-virtual
@@ -222,7 +226,7 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         message(STATUS "CI environment detected: Using reduced warning set for Clang")
     else ()
         # Full warning set for development
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 -Wall -Wextra -Wpedantic
                 -Wcast-align -Wcast-qual -Wctor-dtor-privacy
                 -Wdisabled-optimization -Wformat=2 -Winit-self
@@ -238,14 +242,14 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     # full LTO if runtime performance matters more than build time
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
         if (HIGH_PERFORMANCE)
-            add_compile_options(-flto)
-            add_link_options(-flto)
+            target_compile_options(pylimer_compiler_flags INTERFACE -flto)
+            target_link_options(pylimer_compiler_flags INTERFACE -flto)
         else ()
-            add_compile_options(-flto=thin)
-            add_link_options(-flto=thin)
+            target_compile_options(pylimer_compiler_flags INTERFACE -flto=thin)
+            target_link_options(pylimer_compiler_flags INTERFACE -flto=thin)
             if (APPLE)
                 # Lets a relink redo code generation only for what has changed
-                add_link_options("LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
+                target_link_options(pylimer_compiler_flags INTERFACE "LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
             endif ()
         endif ()
     endif ()
@@ -254,7 +258,7 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
     # MSVC-specific optimizations
     if (DEFINED ENV{CI})
         # Reduced warning set for CI to avoid hiding actual errors
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 /W3                # Standard warning level instead of W4
                 /permissive-       # Strict conformance
                 /Zc:__cplusplus   # Correct __cplusplus macro
@@ -262,7 +266,7 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
         message(STATUS "CI environment detected: Using reduced warning set for MSVC")
     else ()
         # Full warning set for development
-        add_compile_options(
+        target_compile_options(pylimer_compiler_flags INTERFACE
                 /W4                # High warning level
                 /permissive-       # Strict conformance
                 /Zc:__cplusplus   # Correct __cplusplus macro
@@ -271,14 +275,14 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
 
 
     # Suppress some noisy MSVC warnings
-    add_compile_options(
+    target_compile_options(pylimer_compiler_flags INTERFACE
             /wd4251  # 'identifier' : class 'type' needs to have dll-interface
             /wd4275  # non dll-interface class used as base for dll-interface class
     )
 
     # Enable whole program optimization for Release
     if (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-        add_compile_options(/GL)  # Whole program optimization
+        target_compile_options(pylimer_compiler_flags INTERFACE /GL)  # Whole program optimization
         set(CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} /LTCG")
         set(CMAKE_SHARED_LINKER_FLAGS_RELEASE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE} /LTCG")
     endif ()

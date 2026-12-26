@@ -43,12 +43,9 @@ public:
   using Scalar = double;
 
   explicit EigenShiftInvertOp(const Eigen::SparseMatrix<double>& mat)
-    : mat_(mat)
-    , n_(mat.rows())
+    : n_(mat.rows())
+    , shifted_(symmetrized(mat))
   {
-    if (mat.rows() != mat.cols()) {
-      throw std::invalid_argument("EigenShiftInvertOp: matrix must be square");
-    }
   }
 
   Eigen::Index rows() const { return n_; }
@@ -60,19 +57,26 @@ public:
   void set_shift(const double sigma)
   {
     factorization_ = ShiftInvertFactorization::NONE;
-    const Eigen::SparseMatrix<double> full =
-      mat_.selfadjointView<Eigen::Lower>();
-    const Eigen::SparseMatrix<double> shifted =
-      utils::scaleAndShiftDiagonal(full, 1.0, -sigma);
+    shifted_.setShift(sigma);
+    const Eigen::SparseMatrix<double>& shifted = shifted_.matrix();
 
-    ldlt_.compute(shifted);
-    if (ldlt_.info() == Eigen::Success && this->isLdltAccurate(shifted)) {
+    // the sparsity pattern does not depend on the shift
+    if (!isLdltAnalyzed_) {
+      ldlt_.analyzePattern(shifted);
+      isLdltAnalyzed_ = true;
+    }
+    ldlt_.factorize(shifted);
+    if (ldlt_.info() == Eigen::Success && this->isLdltAccurate()) {
       factorization_ = ShiftInvertFactorization::SIMPLICIAL_LDLT;
       return;
     }
 
-    lu_.isSymmetric(true);
-    lu_.compute(shifted);
+    if (!isLuAnalyzed_) {
+      lu_.isSymmetric(true);
+      lu_.analyzePattern(shifted);
+      isLuAnalyzed_ = true;
+    }
+    lu_.factorize(shifted);
     if (lu_.info() != Eigen::Success) {
       throw std::invalid_argument(
         "EigenShiftInvertOp: factorization failed with the given shift");
@@ -102,14 +106,27 @@ private:
   /** Largest accepted normwise backward error of the LDLT probe solve. */
   static constexpr double MAX_BACKWARD_ERROR = 1e-10;
 
-  const Eigen::SparseMatrix<double>& mat_;
   Eigen::Index n_;
+  utils::ShiftedMatrix shifted_;
+  bool isLdltAnalyzed_ = false;
+  bool isLuAnalyzed_ = false;
   ShiftInvertFactorization factorization_ = ShiftInvertFactorization::NONE;
   Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt_;
   Eigen::SparseLU<Eigen::SparseMatrix<double>> lu_;
 
-  bool isLdltAccurate(const Eigen::SparseMatrix<double>& shifted) const
+  /** The full matrix, of which only the lower triangle is given. */
+  static Eigen::SparseMatrix<double> symmetrized(
+    const Eigen::SparseMatrix<double>& mat)
   {
+    if (mat.rows() != mat.cols()) {
+      throw std::invalid_argument("EigenShiftInvertOp: matrix must be square");
+    }
+    return mat.selfadjointView<Eigen::Lower>();
+  }
+
+  bool isLdltAccurate() const
+  {
+    const Eigen::SparseMatrix<double>& shifted = shifted_.matrix();
     std::mt19937 rng(42);
     std::uniform_real_distribution<double> dist(-1.0, 1.0);
     Eigen::VectorXd z(n_);

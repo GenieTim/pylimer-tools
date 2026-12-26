@@ -11,6 +11,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <random>
 #include <string>
 
@@ -193,6 +194,83 @@ TEST_CASE("Row removal works", "[VectorUtils][header_tests][utils]")
     CHECK(eigenVec(1) == 40);
     CHECK(eigenVec(2) == 50);
   }
+}
+
+TEST_CASE("Row removal moves the kept rows",
+          "[VectorUtils][header_tests][utils]")
+{
+  SECTION("Elements do not need to be copyable")
+  {
+    std::vector<std::unique_ptr<int>> vec;
+    for (int i = 0; i < 6; ++i) {
+      vec.push_back(std::make_unique<int>(i));
+    }
+    std::vector<size_t> toRemove = { 2, 5, 3 };
+    pu::removeRows(vec, toRemove);
+    REQUIRE(vec.size() == 3);
+    CHECK(*vec[0] == 0);
+    CHECK(*vec[1] == 1);
+    CHECK(*vec[2] == 4);
+  }
+
+  SECTION("Any subset of rows can be removed")
+  {
+    constexpr size_t n = 6;
+    for (size_t mask = 0; mask < (size_t{ 1 } << n); ++mask) {
+      CAPTURE(mask);
+      std::vector<std::string> vec;
+      Eigen::VectorXi eigenVec(static_cast<Eigen::Index>(n));
+      std::vector<std::string> expected;
+      std::vector<size_t> toRemove;
+      for (size_t i = 0; i < n; ++i) {
+        vec.push_back(std::to_string(i));
+        eigenVec[static_cast<Eigen::Index>(i)] = static_cast<int>(i);
+        if ((mask >> i) & 1U) {
+          toRemove.push_back(i);
+        } else {
+          expected.push_back(std::to_string(i));
+        }
+      }
+      pu::removeRows(vec, toRemove);
+      CHECK(vec == expected);
+      pu::removeRows(eigenVec, toRemove, true, true);
+      REQUIRE(eigenVec.size() == static_cast<Eigen::Index>(expected.size()));
+      for (size_t i = 0; i < expected.size(); ++i) {
+        CHECK(std::to_string(eigenVec[static_cast<Eigen::Index>(i)]) ==
+              expected[i]);
+      }
+    }
+  }
+
+  SECTION("Overlapping ranges of rows, with and without resizing")
+  {
+    const Eigen::VectorXd original = Eigen::VectorXd::LinSpaced(101, 0, 100);
+    for (const unsigned int nrToRemove : { 0U, 1U, 2U, 3U, 7U, 98U }) {
+      CAPTURE(nrToRemove);
+      const Eigen::Index nRemoved = static_cast<Eigen::Index>(nrToRemove);
+      const Eigen::Index nTail = 101 - 3 - nRemoved;
+      Eigen::VectorXd resized = original;
+      pu::removeRows(resized, 3, nrToRemove);
+      REQUIRE(resized.size() == 101 - nRemoved);
+      CHECK(resized.head(3) == original.head(3));
+      CHECK(resized.tail(nTail) == original.tail(nTail));
+
+      Eigen::VectorXd notResized = original;
+      pu::removeRows(notResized, 3, nrToRemove, true);
+      REQUIRE(notResized.size() == 101);
+      CHECK(notResized.head(resized.size()) == resized);
+    }
+  }
+}
+
+TEST_CASE("Eigen and std vectors can be compared",
+          "[Eigen][header_tests][utils]")
+{
+  const Eigen::ArrayXi eigenVec = Eigen::ArrayXi::LinSpaced(4, 1, 4);
+  CHECK(Eigen::operator==(eigenVec, std::vector<int>{ 1, 2, 3, 4 }));
+  CHECK_FALSE(Eigen::operator==(eigenVec, std::vector<int>{ 1, 2, 3 }));
+  CHECK_FALSE(Eigen::operator==(eigenVec, std::vector<int>{ 1, 2, 3, 5 }));
+  CHECK(Eigen::operator==(Eigen::ArrayXi(), std::vector<int>{}));
 }
 
 TEST_CASE("Index renumbering works", "[VectorUtils][header_tests][utils]")
@@ -493,9 +571,6 @@ TEST_CASE("Segment-wise norm is calculated",
     const std::vector<double> res6 = pu::segmentwise_norm(vec1, 6);
     CHECK(res6.size() == 1);
     CHECK(res6[0] == std::sqrt(vec1.array().square().sum()));
-    CHECK(pu::segmentwise_norm_max(vec1, 1) == 6);
-    CHECK(pu::segmentwise_norm_max(vec1, 6) ==
-          std::sqrt(vec1.array().square().sum()));
 
     const auto [segSize, expectedMean] = GENERATE(table<Eigen::Index, double>(
       { { 1, 3.5 }, { 6, std::sqrt(1. + 4. + 9. + 16. + 25. + 36.) } }));
@@ -509,14 +584,13 @@ TEST_CASE("Segment-wise norm is calculated",
     const Eigen::Index badSeg = GENERATE(0, 5);
     CAPTURE(badSeg);
     CHECK_THROWS(pu::segmentwise_norm(vec1, badSeg));
-    CHECK_THROWS(pu::segmentwise_norm_max(vec1, badSeg));
+    CHECK_THROWS(pu::segmentwise_norm_mean(vec1, badSeg));
   }
 
   SECTION("Empty vector")
   {
     const Eigen::VectorXd emptyVec;
     CHECK(pu::segmentwise_norm(emptyVec, 3).empty());
-    CHECK(pu::segmentwise_norm_max(emptyVec, 3) == 0.0);
     CHECK(pu::segmentwise_norm_mean(emptyVec, 3) == 0.0);
   }
 
@@ -535,25 +609,5 @@ TEST_CASE("Segment-wise norm is calculated",
         Catch::Matchers::WithinRel(std::abs(scale) * baseNorms[i], 1e-12) ||
           Catch::Matchers::WithinAbs(std::abs(scale) * baseNorms[i], 1e-12));
     }
-    const double baseMax = pu::segmentwise_norm_max(vec1, segSize);
-    CHECK_THAT(pu::segmentwise_norm_max(scale * vec1, segSize),
-               Catch::Matchers::WithinRel(std::abs(scale) * baseMax, 1e-12) ||
-                 Catch::Matchers::WithinAbs(std::abs(scale) * baseMax, 1e-12));
   }
-}
-
-TEST_CASE("Finite component check is performed",
-          "[VectorUtils][header_tests][utils]")
-{
-  const Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
-  CHECK(pu::all_components_finite(vec1));
-
-  const double nonFinite =
-    GENERATE(std::numeric_limits<double>::infinity(),
-             -std::numeric_limits<double>::infinity(),
-             std::numeric_limits<double>::quiet_NaN(),
-             std::numeric_limits<double>::signaling_NaN());
-  CAPTURE(nonFinite);
-  const Eigen::VectorXd badVec = vec1.array() * nonFinite;
-  CHECK_FALSE(pu::all_components_finite(badVec));
 }

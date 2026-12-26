@@ -118,22 +118,12 @@ Box::recomputeBoxProperties()
   INVALIDARG_EXP_IFN(this->cellMatrixInv.allFinite(),
                      "Box cell matrix must be invertible.");
 
-  const bool allOffDiagZero = this->cellMatrix.isDiagonal(0.0);
-  const bool posDiag = (this->cellMatrix.diagonal().array() > 0.0).all();
-  this->orthogonal = allOffDiagZero && posDiag;
-
-  const bool upperTri = this->cellMatrix(1, 0) == 0.0 &&
-                        this->cellMatrix(2, 0) == 0.0 &&
-                        this->cellMatrix(2, 1) == 0.0;
-  const bool lowerTri = this->cellMatrix(0, 1) == 0.0 &&
-                        this->cellMatrix(0, 2) == 0.0 &&
-                        this->cellMatrix(1, 2) == 0.0;
-  if ((upperTri || lowerTri) && posDiag) {
+  this->orthogonal = this->hasPosDiag() && this->cellMatrix.isDiagonal(0.0);
+  if (this->isUpperTriangularWithPosDiag() ||
+      this->isLowerTriangularWithPosDiag()) {
     this->L = this->cellMatrix.diagonal().array();
   } else {
-    for (Eigen::Index col = 0; col < 3; ++col) {
-      this->L[col] = this->cellMatrix.col(col).norm();
-    }
+    this->L = this->getEdgeLengths();
   }
   this->oneOverL = 1.0 / this->L;
   this->hiCoords = this->loCoords + this->L;
@@ -223,10 +213,8 @@ Box::recomputeBoxProperties()
 
   this->reducedCellMatrix = B;
   this->reducedCellMatrixInv = B.inverse();
-  for (Eigen::Index d = 0; d < 3; ++d) {
-    this->reducedPerpThickness[d] =
-      1.0 / this->reducedCellMatrixInv.row(d).norm();
-  }
+  this->reducedPerpThickness =
+    1.0 / this->reducedCellMatrixInv.rowwise().norm().array();
   this->populateVoronoiVectors();
 }
 
@@ -512,15 +500,14 @@ Box::isValidOffset(const Eigen::Ref<const Eigen::VectorXd>& offset,
   }
 
   const auto offsetMat = offset.reshaped(3, nVecs);
-  const Eigen::Matrix3Xd frac = this->reducedCellMatrixInv * offsetMat;
-  const Eigen::Matrix3Xd fracRound = frac.array().round().matrix();
   const double precSq = precision * precision;
   for (Eigen::Index col = 0; col < nVecs; ++col) {
     if (offsetMat.col(col).squaredNorm() <= precSq) {
       continue;
     }
-    if (!((frac.col(col) - fracRound.col(col)).cwiseAbs().maxCoeff() <
-          precision)) {
+    const Eigen::Array3d frac =
+      (this->reducedCellMatrixInv * offsetMat.col(col)).array();
+    if (!((frac - frac.round()).abs() < precision).all()) {
       return false;
     }
   }

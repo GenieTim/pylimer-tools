@@ -11,6 +11,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <stack>
 
@@ -224,6 +225,18 @@ namespace {
       }
     }
     return candidates;
+  }
+
+  /**
+   * @brief Vectorized, negated `MEHPNetwork::distanceIsWithinTolerance()` of
+   * one distance per spring. Springs without links are never beyond.
+   */
+  Eigen::ArrayXb findSpringsBeyondTolerance(const MEHPNetwork& net,
+                                            const Eigen::ArrayXd& distances,
+                                            const double tolerance)
+  {
+    return net.springIndexA >= 0 && net.springIndexB >= 0 &&
+           !(distances <= tolerance * net.springContourLength.array().max(1.0));
   }
 
   /**
@@ -1538,9 +1551,9 @@ MEHPNetwork::fromCrosslinkerUniverse(
   net.oldAtomTypes = Eigen::ArrayXi::Ones(nLinksE);
   net.nrOfCrosslinkSwapsEndured = Eigen::ArrayXi::Zero(nLinksE);
 
-  for (size_t i = 0; i < nNodes; ++i) {
-    net.oldAtomIds[static_cast<Eigen::Index>(i)] = static_cast<long int>(i);
-  }
+  std::iota(net.oldAtomIds.begin(),
+            net.oldAtomIds.begin() + static_cast<Eigen::Index>(nNodes),
+            0L);
 
   for (Eigen::Index xl = 0; xl < static_cast<Eigen::Index>(nCrosslinks); ++xl) {
     const size_t xlIdx = static_cast<size_t>(xl);
@@ -2790,13 +2803,12 @@ MEHPNetwork::displaceToMeanPosition(
     }
   }
 
-  Eigen::VectorXd finalDisp(3 * nLinksE);
-  finalDisp.reshaped(3, nLinksE) = (remainingDisp + backForthDisp).matrix();
+  const Eigen::Matrix3Xd finalDisp = remainingDisp + backForthDisp;
   RUNTIME_EXP_IFN(
-    pylimer_tools::utils::all_components_finite(finalDisp),
+    finalDisp.allFinite(),
     "Non-finite displacement computed in displaceToMeanPosition.");
-  u += finalDisp;
-  return pylimer_tools::utils::segmentwise_norm_max(finalDisp, 3);
+  u += finalDisp.reshaped();
+  return finalDisp.colwise().norm().maxCoeff();
 }
 
 double
@@ -3730,9 +3742,9 @@ MEHPNetwork::removeSpringsAndCollectMatrixUpdates(
 
     if (constants != nullptr) {
       const Eigen::Vector3d offset = this->springBoxOffset.segment<3>(3 * sE);
-      constants->segment<3>(3 * static_cast<Eigen::Index>(idxA)) +=
+      constants->segment<3>(3 * static_cast<Eigen::Index>(idxA)) -=
         offset * mult;
-      constants->segment<3>(3 * static_cast<Eigen::Index>(idxB)) -=
+      constants->segment<3>(3 * static_cast<Eigen::Index>(idxB)) +=
         offset * mult;
       if (is2D) {
         (*constants)[3 * static_cast<Eigen::Index>(idxA) + 2] = 0.0;
@@ -4410,18 +4422,14 @@ MEHPNetwork::findActiveSprings(const Eigen::VectorXd& u,
                                const bool is2D) const
 {
   const Eigen::VectorXd springVectors = this->evaluateSpringVectors(u, is2D);
-  Eigen::ArrayXb result = Eigen::ArrayXb::Constant(
-    static_cast<Eigen::Index>(this->nrOfSprings), false);
-  for (size_t i = 0; i < this->nrOfSprings; ++i) {
-    const Eigen::Index sE = static_cast<Eigen::Index>(i);
-    if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
-      continue;
-    }
-    result[sE] = !distanceIsWithinTolerance(springVectors.segment<3>(3 * sE),
-                                            tolerance,
-                                            this->springContourLength[sE]);
-  }
-  return result;
+  return findSpringsBeyondTolerance(
+    *this,
+    springVectors
+      .reshaped(Eigen::fix<3>, static_cast<Eigen::Index>(this->nrOfSprings))
+      .colwise()
+      .norm()
+      .transpose(),
+    tolerance);
 }
 
 Eigen::ArrayXb
@@ -4444,18 +4452,14 @@ MEHPNetwork::findActiveStrandsInDir(const Eigen::VectorXd& u,
   INVALIDARG_EXP_IFN(dirInt >= 0 && dirInt <= 2,
                      "Direction must be Axis::X, Axis::Y, or Axis::Z.");
   const Eigen::VectorXd springVectors = this->evaluateSpringVectors(u, is2D);
-  const Eigen::Index dirIdx = static_cast<Eigen::Index>(dirInt);
-  Eigen::ArrayXb activeSprings = Eigen::ArrayXb::Constant(
-    static_cast<Eigen::Index>(this->nrOfSprings), false);
-  for (size_t i = 0; i < this->nrOfSprings; ++i) {
-    const Eigen::Index sE = static_cast<Eigen::Index>(i);
-    if (this->springIndexA[sE] < 0 || this->springIndexB[sE] < 0) {
-      continue;
-    }
-    const Eigen::Vector3d dirVec(springVectors[3 * sE + dirIdx], 0.0, 0.0);
-    activeSprings[sE] = !distanceIsWithinTolerance(
-      dirVec, tolerance, this->springContourLength[sE]);
-  }
+  const Eigen::ArrayXb activeSprings = findSpringsBeyondTolerance(
+    *this,
+    springVectors
+      .reshaped(Eigen::fix<3>, static_cast<Eigen::Index>(this->nrOfSprings))
+      .row(dirInt)
+      .cwiseAbs()
+      .transpose(),
+    tolerance);
   return computeActiveStrandsFromActiveSprings(*this, activeSprings);
 }
 

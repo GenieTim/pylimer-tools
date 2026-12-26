@@ -44,54 +44,12 @@ VERSION = get_version()
 # CMake Build Configuration
 # ==============================================================================
 
-# Default to Release build for better performance
-# Use RelWithDebInfo for debugging while maintaining reasonable performance
-default_build_type = "Release"
-build_type = os.environ.get("CMAKE_BUILD_TYPE", default_build_type)
-
+# The build type is determined by CMakeBuild.build_extension, as it depends on
+# the options of the command. User-specified CMAKE_ARGS are added there, too.
 cmake_args = [
-    f"-DCMAKE_BUILD_TYPE={build_type}",
     f"-Dvendor_suffix=-skbuild-{platform.system()}",
     "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",  # For IDE support
 ]
-
-# Add any user-specified CMake arguments
-if os.environ.get("CMAKE_ARGS"):
-    cmake_args.extend(os.environ.get("CMAKE_ARGS", "").split())
-
-# On macOS, detect Homebrew's libomp to prevent duplicate OpenMP runtime
-# with system libraries like openblas (which dynamically links Homebrew's libomp)
-if platform.system() == "Darwin":
-    brew_libomp = None
-    for candidate in ["/opt/homebrew/opt/libomp", "/usr/local/opt/libomp"]:
-        if Path(candidate).is_dir() and (Path(candidate) / "lib" / "libomp.dylib").exists():
-            brew_libomp = candidate
-            break
-    if not brew_libomp:
-        try:
-            res = subprocess.run(
-                ["brew", "--prefix", "libomp"],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=5,
-            )
-            out = res.stdout.strip()
-            if out and Path(out).is_dir() and (Path(out) / "lib" / "libomp.dylib").exists():
-                brew_libomp = out
-        except Exception:
-            pass
-    if brew_libomp:
-        print(f"macOS: configuring Homebrew libomp from {brew_libomp}")
-        cmake_args.extend([
-            f"-DOpenMP_ROOT={brew_libomp}",
-            f"-DOpenMP_libomp_LIBRARY={brew_libomp}/lib/libomp.dylib",
-            f"-DOpenMP_CXX_INCLUDE_DIR={brew_libomp}/include",
-            f"-DOpenMP_C_INCLUDE_DIR={brew_libomp}/include",
-        ])
-
-print(f"Building with CMake build type: {build_type}")
-print(f"Using {multiprocessing.cpu_count()} parallel jobs")
 
 if os.getenv("VCPKG_ROOT"):
     toolchain_file = os.path.join(
@@ -121,7 +79,7 @@ if os.getenv("NO_SERIALIZATION", False):
     cmake_args.append("-DCEREALIZABLE=OFF")
 
 # delete vendor caches — this is useful if you compile
-# this project using CMake (e.g. for tests) as well as skbuild,
+# this project using CMake (e.g. for tests) as well as pip,
 # as the two build directories of vendor do not interact well.
 vendor_files_to_delete = [
     os.path.abspath(
@@ -148,15 +106,6 @@ for vendor_file in vendor_files_to_delete:
     else:
         print("No need to delete {}".format(vendor_file))
 
-# skbuildCaches = os.path.abspath(os.path.join(
-#     os.path.dirname(__file__), '_skbuild'))
-# if (os.path.exists(skbuildCaches)):
-#     try:
-#         shutil.rmtree(skbuildCaches)
-#     except:
-#         warnings.warn(
-#             "Could not delete directory {}. Errors incoming.".format(skbuildCaches))
-
 with open("README.md", "r", encoding="utf-8") as file:
     readme_content = file.read()
 
@@ -171,7 +120,6 @@ PLAT_TO_CMAKE = {
 
 # A CMakeExtension needs a sourcedir instead of a file list.
 # The name must be the _single_ output extension from the CMake build.
-# If you need multiple extensions, see scikit-build.
 class CMakeExtension(Extension):
     def __init__(self, name: str, sourcedir: str = "") -> None:
         super().__init__(name, sources=[])
@@ -221,7 +169,8 @@ class CMakeBuild(build_ext):
         # auxiliary "native" libs
 
         debug = int(os.environ.get("DEBUG", 0)) if self.debug is None else self.debug
-        cfg = "Debug" if debug else os.environ.get("CMAKE_BUILD_TYPE", "RelWithDebInfo")
+        cfg = "Debug" if debug else os.environ.get("CMAKE_BUILD_TYPE") or "Release"
+        print(f"Building with CMake build type: {cfg}")
 
         # The CMake build process is done in a temporary directory,
         # so we have to create it here.
@@ -237,23 +186,17 @@ class CMakeBuild(build_ext):
         # Set Python_EXECUTABLE instead if you use PYBIND11_FINDPYTHON
         # EXAMPLE_VERSION_INFO shows you how to pass a value into the C++ code
         # from Python.
-        global cmake_args
-        cmake_args.extend(
-            [
-                f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={extdir}{os.sep}",
-                f"-DPython_EXECUTABLE={sys.executable}",
-                f"-DPython3_EXECUTABLE={sys.executable}",
-                f"-DPYTHON_EXECUTABLE={sys.executable}",
-                "-DCODE_COVERAGE=OFF",
-                "-DLEAK_ANALYSIS=OFF",
-                f"-DCMAKE_BUILD_TYPE={cfg}",  # not used on MSVC, but no harm
-            ]
-        )
+        configure_args = [
+            *cmake_args,
+            f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={extdir}{os.sep}",
+            f"-DPython_EXECUTABLE={sys.executable}",
+            f"-DPython3_EXECUTABLE={sys.executable}",
+            f"-DPYTHON_EXECUTABLE={sys.executable}",
+            "-DCODE_COVERAGE=OFF",
+            "-DLEAK_ANALYSIS=OFF",
+            f"-DCMAKE_BUILD_TYPE={cfg}",  # not used on MSVC, but no harm
+        ]
         build_args = []
-        # Adding CMake arguments set as environment variable
-        # (needed e.g. to build for ARM OSx on conda-forge)
-        if "CMAKE_ARGS" in os.environ:
-            cmake_args += [item for item in os.environ["CMAKE_ARGS"].split(" ") if item]
 
         # Detect Pyodide / Emscripten build environment
         is_emscripten = (
@@ -264,12 +207,12 @@ class CMakeBuild(build_ext):
             or "emscripten" in str(sys.platform)
         )
         if is_emscripten:
-            cmake_args.append("-DPYODIDE_BUILD=ON")
+            configure_args.append("-DPYODIDE_BUILD=ON")
             print("Detected Pyodide/Emscripten build environment, setting PYODIDE_BUILD=ON")
 
         # In this example, we pass in the version to C++. You might not need
         # to.
-        cmake_args += [f"-DVERSION_NR={self.distribution.get_version()}"]
+        configure_args += [f"-DVERSION_NR={self.distribution.get_version()}"]
 
         if self.compiler.compiler_type != "msvc":
             # Using Ninja-build since it a) is available as a wheel and b)
@@ -292,7 +235,6 @@ class CMakeBuild(build_ext):
                     pass
 
                 if not ninja_executable_path:
-                    import shutil
                     ninja_executable_path = shutil.which("ninja")
 
                 if ninja_executable_path:
@@ -308,11 +250,10 @@ class CMakeBuild(build_ext):
                             timeout=5.0,
                             cwd=build_temp,
                         )
-                        cmake_args += [
+                        configure_args += [
                             "-GNinja",
                             f"-DCMAKE_MAKE_PROGRAM:FILEPATH={ninja_executable_path}",
                         ]
-                        using_ninja = True
                         print(
                             "Using Ninja generator (parallelization handled automatically)"
                         )
@@ -340,11 +281,11 @@ class CMakeBuild(build_ext):
             # contain a backward-compatibility arch spec already in the
             # generator name.
             if not single_config and not contains_arch:
-                cmake_args += ["-A", PLAT_TO_CMAKE[self.plat_name]]
+                configure_args += ["-A", PLAT_TO_CMAKE[self.plat_name]]
 
             # Multi-config generators have a different way to specify configs
             if not single_config:
-                cmake_args += [
+                configure_args += [
                     f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_{cfg.upper()}={extdir}"
                 ]
                 build_args += ["--config", cfg]
@@ -353,7 +294,7 @@ class CMakeBuild(build_ext):
             # Cross-compile support for macOS - respect ARCHFLAGS if set
             archs = re.findall(r"-arch (\S+)", os.environ.get("ARCHFLAGS", ""))
             if archs:
-                cmake_args += ["-DCMAKE_OSX_ARCHITECTURES={}".format(";".join(archs))]
+                configure_args += ["-DCMAKE_OSX_ARCHITECTURES={}".format(";".join(archs))]
 
         # Handle parallelization settings with clear priority to avoid conflicts:
         # 1. CMAKE_BUILD_PARALLEL_LEVEL (as an environment variable)
@@ -366,12 +307,17 @@ class CMakeBuild(build_ext):
                 parallel_level = max(1, multiprocessing.cpu_count()-1)
             if parallel_level > 1:
                 # Set the CMake variable for parallel builds
-                cmake_args.append(f"-DCMAKE_BUILD_PARALLEL_LEVEL={parallel_level}")
+                configure_args.append(f"-DCMAKE_BUILD_PARALLEL_LEVEL={parallel_level}")
                 os.environ["CMAKE_BUILD_PARALLEL_LEVEL"] = str(parallel_level)
                 print(f"Using CMAKE_BUILD_PARALLEL_LEVEL={parallel_level}")
 
+        # CMake arguments set as environment variable
+        # (needed e.g. to build for ARM OSx on conda-forge).
+        # They come last, such that they take precedence.
+        configure_args += os.environ.get("CMAKE_ARGS", "").split()
+
         # Actually run CMake
-        configure_cmd = ["cmake", ext.sourcedir, *cmake_args]
+        configure_cmd = ["cmake", ext.sourcedir, *configure_args]
         if is_emscripten:
             print("Using emcmake for Emscripten configuration")
             configure_cmd = ["emcmake"] + configure_cmd
@@ -392,9 +338,17 @@ setup(
     author_email="tim@bernhard.dev",
     url="https://github.com/GenieTim/pylimer-tools",
     license="GPL-3.0-or-later",
-    packages=find_namespace_packages(where="src", exclude=("tests",)),
+    # not pylimer_tools_cpp, which only holds the sources of the extension
+    packages=find_namespace_packages(
+        where="src",
+        include=("pylimer_tools", "pylimer_tools.*", "pylimer_tools_cpp-stubs"),
+    ),
     package_dir={"": "src"},
     include_package_data=True,
+    package_data={
+        "pylimer_tools": ["py.typed", "data/*.json", "data/*.xlsx"],
+        "pylimer_tools_cpp-stubs": ["*.pyi"],
+    },
     install_requires=[
         "click>=8.0",
         "numpy>=1.22",
@@ -403,8 +357,7 @@ setup(
         "scipy>=1.8",
         "termcolor>=2.0",
     ],
-    extras_require={"test": ["mock>=4.0"]},
-    python_requires=">=3.9",
+    python_requires=">=3.10",
     ext_modules=[CMakeExtension("pylimer_tools_cpp")],
     cmdclass={"build_ext": CMakeBuild},
     entry_points={
@@ -417,11 +370,11 @@ setup(
     },
     classifiers=[
         "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Operating System :: OS Independent",
     ],
 )

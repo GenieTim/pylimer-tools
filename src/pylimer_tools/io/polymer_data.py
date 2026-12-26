@@ -8,7 +8,8 @@ without requiring pandas or openpyxl as runtime dependencies.
 import functools
 import importlib.resources
 import json
-from typing import Any, Dict, Iterator, List, Tuple, Union, overload
+from typing import Any, Union, overload
+from collections.abc import Iterator
 
 
 class PolymerData:
@@ -17,7 +18,7 @@ class PolymerData:
     the basic functionality needed from pandas DataFrame/Series.
     """
 
-    def __init__(self, data_dict: Dict[str, Any]):
+    def __init__(self, data_dict: dict[str, Any]):
         """Initialize with polymer property dictionary."""
         self._data = data_dict
 
@@ -37,7 +38,7 @@ class PolymerData:
         """Get property value with optional default."""
         return self._data.get(key, default)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
         return self._data.copy()
 
@@ -48,14 +49,14 @@ class PolymerDataFrame:
     needed for polymer properties data.
     """
 
-    def __init__(self, polymers: List[Dict[str, Any]], columns: List[str]):
+    def __init__(self, polymers: list[dict[str, Any]], columns: list[str]):
         """Initialize with list of polymer dictionaries and column names."""
         self._polymers = polymers
         self._columns = columns
 
     def itertuples(
         self, index: bool = True, name: str = "Pandas"
-    ) -> Iterator[Tuple[Any, ...]]:
+    ) -> Iterator[tuple[Any, ...]]:
         """
         Iterate over DataFrame rows as named tuples.
 
@@ -75,7 +76,7 @@ class PolymerDataFrame:
             else:
                 yield PolymerTuple(*values)
 
-    def iterrows(self) -> Iterator[Tuple[int, PolymerData]]:
+    def iterrows(self) -> Iterator[tuple[int, PolymerData]]:
         """
         Iterate over DataFrame rows as (index, Series) pairs.
 
@@ -85,10 +86,10 @@ class PolymerDataFrame:
             yield i, PolymerData(polymer)
 
     @overload
-    def __getitem__(self, key: str) -> List[Any]: ...
+    def __getitem__(self, key: str) -> list[Any]: ...
 
     @overload
-    def __getitem__(self, key: List[str]) -> "PolymerDataFrame": ...
+    def __getitem__(self, key: list[str]) -> "PolymerDataFrame": ...
 
     @overload
     def __getitem__(self, key: slice) -> "PolymerDataFrame": ...
@@ -97,8 +98,8 @@ class PolymerDataFrame:
     def __getitem__(self, key: int) -> PolymerData: ...
 
     def __getitem__(
-        self, key: Union[int, slice, str, List[str]]
-    ) -> Union[PolymerData, "PolymerDataFrame", List[Any]]:
+        self, key: int | slice | str | list[str]
+    ) -> Union[PolymerData, "PolymerDataFrame", list[Any]]:
         """
         Access columns by name or list of names, or rows by integer index or slice.
         """
@@ -126,12 +127,12 @@ class PolymerDataFrame:
             )
 
     @property
-    def columns(self) -> List[str]:
+    def columns(self) -> list[str]:
         """Get column names."""
         return self._columns.copy()
 
     @property
-    def index(self) -> List[int]:
+    def index(self) -> list[int]:
         """Get index (row numbers)."""
         return list(range(len(self._polymers)))
 
@@ -174,7 +175,7 @@ class PolymerDataFrame:
 
         return PolymerDataFrame(filtered_polymers, self._columns)
 
-    def unique(self, column: str) -> List[Any]:
+    def unique(self, column: str) -> list[Any]:
         """Get unique values from a column."""
         values = self[column]
         return list(set(value for value in values if value is not None))
@@ -191,9 +192,7 @@ class PolymerDataFrame:
         # Show first few rows
         lines = []
         lines.append(
-            "PolymerDataFrame ({} rows x {} columns)".format(
-                self.shape[0], self.shape[1]
-            )
+            f"PolymerDataFrame ({self.shape[0]} rows x {self.shape[1]} columns)"
         )
         lines.append("   " + "  ".join(f"{col:>12}" for col in self._columns[:5]))
 
@@ -241,7 +240,7 @@ def load_everaers_et_al_data() -> PolymerDataFrame:
         raise RuntimeError(f"Failed to load polymer properties data: {e}")
 
 
-def get_available_polymers() -> List[str]:
+def get_available_polymers() -> list[str]:
     """
     List all available polymers for which we have LJ unit conversions.
 

@@ -141,4 +141,22 @@ TEST_CASE("PerformanceTimer reports standard deviation and validates input",
     CHECK(out.find("nan") == std::string::npos);
     CHECK(out.find("NaN") == std::string::npos);
   }
+
+  SECTION("Output leaves the formatting of std::cout alone")
+  {
+    pu::PerformanceTimer<1> timer;
+    timer.start(0);
+    timer.stop();
+    std::ostringstream captured;
+    std::streambuf* const oldBuf = std::cout.rdbuf(captured.rdbuf());
+    const char oldFill = std::cout.fill();
+    const std::streamsize oldPrecision = std::cout.precision();
+    const std::ios_base::fmtflags oldFlags = std::cout.flags();
+    timer.output();
+    std::cout.rdbuf(oldBuf);
+    CHECK(std::cout.fill() == oldFill);
+    CHECK(std::cout.precision() == oldPrecision);
+    CHECK(std::cout.flags() == oldFlags);
+    CHECK_FALSE(captured.str().empty());
+  }
 }

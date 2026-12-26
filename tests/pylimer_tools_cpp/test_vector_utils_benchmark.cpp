@@ -17,18 +17,8 @@ TEST_CASE("VectorUtils Eigen operations benchmark",
     return pu::segmentwise_norm(vec, 3);
   };
 
-  BENCHMARK("segmentwise_norm_max (N=100k x 3)")
-  {
-    return pu::segmentwise_norm_max(vec, 3);
-  };
-
   BENCHMARK("segmentwise_norm_mean (N=100k x 3)")
   {
     return pu::segmentwise_norm_mean(vec, 3);
-  };
-
-  BENCHMARK("all_components_finite (N=300k)")
-  {
-    return pu::all_components_finite(vec);
   };
 }

@@ -34,7 +34,7 @@ def cli(file: str, max_displacement: float) -> None:
         os.path.dirname(file), "random-displaced-" + os.path.basename(file)
     )
     writer.write_to_file(target_file)
-    click.echo("Written file '{}'".format(target_file))
+    click.echo(f"Written file '{target_file}'")
 
 
 if __name__ == "__main__":

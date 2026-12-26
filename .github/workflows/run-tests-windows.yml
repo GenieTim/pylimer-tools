@@ -2,16 +2,6 @@ name: Run Tests on Windows
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - workflow_dispatch
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - "*.rst"
-      - ".gitignore"
-      - ".github/workflows/publish-documentation-html.yml"
-      - ".github/workflows/check-*.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,28 +22,20 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - uses: actions/cache@v6
+      # No restore-keys: the build reuses whatever is there, also if it is outdated
+      - name: Cache vendored libraries
+        uses: actions/cache@v6
         with:
           path: |
-            .\vendor\*-Windows
-            .\tests\build
-            ~\AppData\Local\pip\Cache
-            ~\AppData\Local\Temp\chocolatey
-            .\_skbuild
-          key: ${{ runner.os }}-py-3.12-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-py-3.12-
+            ./vendor/nlopt-skbuild-*
+            ./vendor/cereal-skbuild-*
+          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
 
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
-
-      - name: Install choco dependencies
-        uses: crazy-max/ghaction-chocolatey@v4
-        with:
-          args: install -y winflexbison3 eigen lcov
 
       - name: Build
         run: pip install . --verbose

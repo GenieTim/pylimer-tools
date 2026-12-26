@@ -27,12 +27,8 @@ namespace {
   {
     const Eigen::MatrixX3d displacements =
       computeBondDisplacements(u, bondFrom, bondTo);
-    const Eigen::Index nBonds = displacements.rows();
-    std::vector<double> result(static_cast<size_t>(nBonds));
-    for (Eigen::Index i = 0; i < nBonds; ++i) {
-      result[static_cast<size_t>(i)] = displacements(i, axis);
-    }
-    return result;
+    const double* const component = displacements.col(axis).data();
+    return std::vector<double>(component, component + displacements.rows());
   }
 
   /** Neighbour slices are sorted, hence duplicates are adjacent. */

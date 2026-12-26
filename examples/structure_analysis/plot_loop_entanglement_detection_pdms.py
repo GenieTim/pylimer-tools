@@ -227,9 +227,11 @@ print(
 #   and Langley-trapped :math:`\rho_{\text{ent}} T_e(p)`. Error bars indicate
 #   95% Student-t confidence intervals (95% Student-t CI) across independent
 #   seeds.
-# - **Right**: Retaining redundant non-basis cycles (``MINIMAL_PER_STRAND``)
-#   inflates detected cycle counts and perimeter overcounting while running
-#   orders of magnitude slower than ``MINIMUM_CYCLE_BASIS``.
+# - **Right**: Keeping the shortest cycles of every strand, also if they are
+#   redundant (``MINIMAL_PER_STRAND``), gives the same result as
+#   ``MINIMUM_CYCLE_BASIS`` at low conversion, where cycles rarely share strands.
+#   Close to full conversion, it finds somewhat more cycles, a higher density,
+#   and takes longer.
 
 cache_path = get_example_cache_path(
     "loop_entanglement_pdms_cache.npz", "structure_analysis"

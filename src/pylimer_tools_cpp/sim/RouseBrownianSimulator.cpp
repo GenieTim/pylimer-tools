@@ -9,6 +9,7 @@
 #include <cmath>
 #include <complex>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <unsupported/Eigen/FFT>
 #include <utility>
@@ -56,9 +57,7 @@ namespace {
     fft.inv(corr, powerComplex);
 
     std::vector<double> prefix(numFrames + 1, 0.0);
-    for (size_t t = 0; t < numFrames; ++t) {
-      prefix[t + 1] = prefix[t] + dTotal(static_cast<Eigen::Index>(t));
-    }
+    std::partial_sum(dTotal.begin(), dTotal.end(), prefix.begin() + 1);
 
     Eigen::VectorXd msd =
       Eigen::VectorXd::Zero(static_cast<Eigen::Index>(numFrames));
@@ -131,9 +130,8 @@ namespace {
         // Transform two real series a, b at once: the real part of the
         // autocorrelation of a + ib is the sum of both autocorrelations
         for (Eigen::Index q = 0; q < 3 * blockSize; q += 2) {
-          for (Eigen::Index t = 0; t < numFrames; ++t) {
-            timeBuf(t) = std::complex<double>(series(t, q), series(t, q + 1));
-          }
+          timeBuf.head(numFrames).real() = series.col(q);
+          timeBuf.head(numFrames).imag() = series.col(q + 1);
           fft.fwd(freqBuf, timeBuf);
           localPower += freqBuf.cwiseAbs2();
         }
@@ -153,11 +151,11 @@ namespace {
   }
 
   Eigen::VectorXd computeVectorSeriesAutocorrelationFFT(
-    const std::vector<Eigen::Vector3d>& series,
+    const Eigen::Matrix3Xd& series,
     const double normFactor)
   {
-    const size_t M = series.size();
-    const Eigen::Index numFrames = static_cast<Eigen::Index>(M);
+    const Eigen::Index numFrames = series.cols();
+    const size_t M = static_cast<size_t>(numFrames);
     const Eigen::Index fftLen = computeValidatedFftLength(M);
 
     Eigen::FFT<double> fft;
@@ -166,10 +164,7 @@ namespace {
     Eigen::VectorXd powerSum = Eigen::VectorXd::Zero(fftLen);
 
     for (Eigen::Index c = 0; c < 3; ++c) {
-      for (size_t t = 0; t < M; ++t) {
-        timeBuf(static_cast<Eigen::Index>(t)) =
-          std::complex<double>(series[t](c), 0.0);
-      }
+      timeBuf.head(numFrames).real() = series.row(c);
       fft.fwd(freqBuf, timeBuf);
       powerSum += freqBuf.cwiseAbs2();
     }
@@ -642,9 +637,7 @@ RouseBrownianSimulator::setPositionsFlattened(const Eigen::VectorXd& r,
   if (interleaved) {
     positions_.noalias() = r.reshaped<Eigen::RowMajor>(numNodes_, 3);
   } else {
-    positions_.col(0) = r.segment(0, numNodes_);
-    positions_.col(1) = r.segment(numNodes_, numNodes_);
-    positions_.col(2) = r.segment(2 * numNodes_, numNodes_);
+    positions_ = r.reshaped(numNodes_, 3);
   }
 }
 
@@ -655,9 +648,7 @@ RouseBrownianSimulator::getPositionsFlattened(const bool interleaved) const
   if (interleaved) {
     r.reshaped(3, numNodes_).noalias() = positions_.transpose();
   } else {
-    r.segment(0, numNodes_) = positions_.col(0);
-    r.segment(numNodes_, numNodes_) = positions_.col(1);
-    r.segment(2 * numNodes_, numNodes_) = positions_.col(2);
+    r = positions_.reshaped();
   }
   return r;
 }
@@ -964,36 +955,29 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
 
   const Eigen::Index nodeAIdx = static_cast<Eigen::Index>(nodeA);
   const Eigen::Index nodeBIdx = static_cast<Eigen::Index>(resolvedNodeB);
-  std::vector<Eigen::Vector3d> r_ee(M);
-  for (size_t t = 0; t < M; ++t) {
-    r_ee[t] =
-      (trajectory[t].row(nodeBIdx) - trajectory[t].row(nodeAIdx)).transpose();
+  Eigen::Matrix3Xd r_ee(3, numFrames);
+  for (Eigen::Index t = 0; t < numFrames; ++t) {
+    const Eigen::MatrixXd& frame = trajectory[static_cast<size_t>(t)];
+    r_ee.col(t) = (frame.row(nodeBIdx) - frame.row(nodeAIdx)).transpose();
   }
 
   Eigen::VectorXd corr = Eigen::VectorXd::Zero(numFrames);
 
   if (!timeAveraged) {
-    const double norm0Sq = r_ee[0].squaredNorm();
+    const double norm0Sq = r_ee.col(0).squaredNorm();
     const double normFactor = (norm0Sq > 0.0) ? norm0Sq : 1.0;
-    for (size_t t = 0; t < M; ++t) {
-      corr(static_cast<Eigen::Index>(t)) = r_ee[t].dot(r_ee[0]) / normFactor;
+    for (Eigen::Index t = 0; t < numFrames; ++t) {
+      corr(t) = r_ee.col(t).dot(r_ee.col(0)) / normFactor;
     }
   } else {
-    double totalNormSq = 0.0;
-    for (size_t t = 0; t < M; ++t) {
-      totalNormSq += r_ee[t].squaredNorm();
-    }
-    const double meanNormSq = totalNormSq / static_cast<double>(M);
+    const double meanNormSq = r_ee.squaredNorm() / static_cast<double>(M);
     const double normFactor = (meanNormSq > 0.0) ? meanNormSq : 1.0;
 
     if (M <= kFftThreshold) {
       for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
-        double sumDot = 0.0;
-        const size_t tauSz = static_cast<size_t>(tau);
-        const size_t count = M - tauSz;
-        for (size_t t = 0; t < count; ++t) {
-          sumDot += r_ee[t + tauSz].dot(r_ee[t]);
-        }
+        const Eigen::Index count = numFrames - tau;
+        const double sumDot =
+          r_ee.rightCols(count).cwiseProduct(r_ee.leftCols(count)).sum();
         corr(tau) = (sumDot / static_cast<double>(count)) / normFactor;
       }
     } else {

@@ -30,6 +30,7 @@
 #include <random>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -59,10 +60,12 @@ namespace dpd {
     return static_cast<unsigned int>(section);
   }
 
-  static const std::array<std::string, 8> DPDPerformanceSectionNames = {
-    "Time-Stepping", "Forces", "Pair-Forces", "Bond-Forces",
-    "Output",        "Shift",  "Relocation",  "Modify"
-  };
+  inline constexpr std::array<
+    std::string_view,
+    static_cast<size_t>(DPDPerformanceSections::NUM_PERFORMANCE_SECTIONS)>
+    DPDPerformanceSectionNames = { "Time-Stepping", "Forces", "Pair-Forces",
+                                   "Bond-Forces",   "Output", "Shift",
+                                   "Relocation",    "Modify" };
 
   /**
    * @brief Compute backend for DPD force evaluation and integration.

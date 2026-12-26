@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 #include <exception>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -78,11 +79,8 @@ parseLinesInParallelChunks(const char* const start,
     }
 
 #pragma omp single
-    {
-      for (size_t t = 0; t < nChunks; ++t) {
-        chunkOffsets[t + 1] = chunkOffsets[t] + chunkCounts[t];
-      }
-    }
+    std::partial_sum(
+      chunkCounts.begin(), chunkCounts.end(), chunkOffsets.begin() + 1);
 
 #pragma omp for schedule(static, 1)
     for (size_t t = 0; t < nChunks; ++t) {

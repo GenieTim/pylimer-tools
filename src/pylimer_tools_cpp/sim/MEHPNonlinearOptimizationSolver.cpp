@@ -210,6 +210,32 @@ namespace {
                         std::sqrt(static_cast<double>(net.nrOfLinks))) };
   }
 
+  /**
+   * @brief Invert the symmetric part of a block with its eigenvalues bounded
+   * from below, such that the result is positive definite; zero if the block
+   * has no positive eigenvalue.
+   */
+  template<int Dim>
+  [[nodiscard]] Eigen::Matrix<double, Dim, Dim> regularizedInverse(
+    const Eigen::Matrix<double, Dim, Dim>& block)
+  {
+    using Block = Eigen::Matrix<double, Dim, Dim>;
+    const Block symmetricBlock = 0.5 * (block + block.transpose());
+    // The closed form perturbs the result by up to about 1e-6 (relative), which
+    // does not matter for a preconditioner
+    Eigen::SelfAdjointEigenSolver<Block> eig;
+    eig.computeDirect(symmetricBlock);
+    // the eigenvalues are sorted in ascending order
+    const double maxEig = eig.eigenvalues()[Dim - 1];
+    if (!eig.eigenvalues().allFinite() || maxEig <= 1e-15) {
+      return Block::Zero();
+    }
+    const double lmFloor = std::max(1e-12, 1e-6 * maxEig);
+    return eig.eigenvectors() *
+           eig.eigenvalues().cwiseMax(lmFloor).cwiseInverse().asDiagonal() *
+           eig.eigenvectors().transpose();
+  }
+
   [[nodiscard]] std::vector<Eigen::Matrix3d> buildRegularizedInverseBlocks(
     const std::vector<Eigen::Matrix3d>& blockDiag,
     const bool is2D)
@@ -222,42 +248,10 @@ namespace {
 #endif
     for (size_t i = 0; i < nLinks; ++i) {
       if (is2D) {
-        const Eigen::Matrix2d b2 =
-          0.5 * (blockDiag[i].topLeftCorner<2, 2>() +
-                 blockDiag[i].topLeftCorner<2, 2>().transpose());
-        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig(b2);
-        if (eig.info() != Eigen::Success) {
-          continue;
-        }
-        const double maxEig = eig.eigenvalues().maxCoeff();
-        if (!std::isfinite(maxEig) || maxEig <= 1e-15) {
-          continue;
-        }
-        const double lmFloor = std::max(1e-12, 1e-6 * maxEig);
-        const Eigen::Vector2d invDiagEigs(
-          1.0 / std::max(eig.eigenvalues()[0], lmFloor),
-          1.0 / std::max(eig.eigenvalues()[1], lmFloor));
-        invBlocks[i].topLeftCorner<2, 2>().noalias() =
-          eig.eigenvectors() * invDiagEigs.asDiagonal() *
-          eig.eigenvectors().transpose();
+        invBlocks[i].topLeftCorner<2, 2>() =
+          regularizedInverse<2>(blockDiag[i].topLeftCorner<2, 2>());
       } else {
-        const Eigen::Matrix3d b3 =
-          0.5 * (blockDiag[i] + blockDiag[i].transpose());
-        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> eig(b3);
-        if (eig.info() != Eigen::Success) {
-          continue;
-        }
-        const double maxEig = eig.eigenvalues().maxCoeff();
-        if (!std::isfinite(maxEig) || maxEig <= 1e-15) {
-          continue;
-        }
-        const double lmFloor = std::max(1e-12, 1e-6 * maxEig);
-        const Eigen::Vector3d invDiagEigs(
-          1.0 / std::max(eig.eigenvalues()[0], lmFloor),
-          1.0 / std::max(eig.eigenvalues()[1], lmFloor),
-          1.0 / std::max(eig.eigenvalues()[2], lmFloor));
-        invBlocks[i].noalias() = eig.eigenvectors() * invDiagEigs.asDiagonal() *
-                                 eig.eigenvectors().transpose();
+        invBlocks[i] = regularizedInverse<3>(blockDiag[i]);
       }
     }
     return invBlocks;
@@ -758,32 +752,29 @@ NonlinearOptimizationSolver::solve(MEHPNetwork& net,
       }
     } else {
       const size_t nDofs = 3 * net.nrOfLinks;
-      std::vector<double> uVec(nDofs, 0.0);
-      Eigen::Map<Eigen::VectorXd>(uVec.data(),
-                                  static_cast<Eigen::Index>(nDofs)) = u;
+      std::vector<double> uVec(u.begin(), u.end());
 
-      std::vector<double> lowerBounds(nDofs, -HUGE_VAL);
-      std::vector<double> upperBounds(nDofs, HUGE_VAL);
-      for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
-        for (size_t dir = 0; dir < 3; ++dir) {
-          const size_t idx = 3 * linkIdx + dir;
+      nlopt::opt opt(nloptAlg.value(), static_cast<unsigned int>(nDofs));
+      opt.set_exceptions_enabled(false);
+      // NLopt's variables are unbounded by default
+      if (boundedDomain || is2D) {
+        std::vector<double> lowerBounds(nDofs, -HUGE_VAL);
+        std::vector<double> upperBounds(nDofs, HUGE_VAL);
+        for (size_t idx = 0; idx < nDofs; ++idx) {
+          const size_t dir = idx % 3;
           if (is2D && dir == 2) {
             lowerBounds[idx] = 0.0;
             upperBounds[idx] = 0.0;
             uVec[idx] = 0.0;
           } else if (boundedDomain) {
-            const double boundHalf =
-              std::max(net.L[dir], std::abs(uVec[idx]) + net.L[dir]);
+            const double boundHalf = std::abs(uVec[idx]) + net.L[dir];
             lowerBounds[idx] = -boundHalf;
             upperBounds[idx] = boundHalf;
           }
         }
+        opt.set_lower_bounds(lowerBounds);
+        opt.set_upper_bounds(upperBounds);
       }
-
-      nlopt::opt opt(nloptAlg.value(), static_cast<unsigned int>(nDofs));
-      opt.set_exceptions_enabled(false);
-      opt.set_lower_bounds(lowerBounds);
-      opt.set_upper_bounds(upperBounds);
       opt.set_xtol_rel(this->config.xtol);
       opt.set_ftol_rel(this->config.ftol);
       opt.set_ftol_abs(0.0);

@@ -1,3 +1,4 @@
+import copy
 import gc
 import pickle
 import unittest
@@ -26,6 +27,39 @@ def make_universe(positions, types, bonds, box_length=10.0):
     if bonds:
         universe.add_bonds([a for a, _ in bonds], [b for _, b in bonds])
     return universe
+
+
+class TestUniversePickle(unittest.TestCase):
+    @unittest.skipUnless("__setstate__" in vars(Universe), "requires serialization")
+    def test_pickle_and_copies_preserve_the_universe(self):
+        positions = [(0.1 * i, 9.7 - 0.3 * i, 1.0 / (i + 1)) for i in range(30)]
+        universe = make_universe(
+            positions, [1, 2] * 15, [(i, i + 1) for i in range(1, 30)]
+        )
+        universe.set_timestep(300)
+        # the serialized state is binary, i.e., in general not valid UTF-8
+        self.assertIsInstance(universe.__getstate__()[0], bytes)
+        copies = {
+            "pickle": pickle.loads(pickle.dumps(universe)),
+            "copy": copy.copy(universe),
+            "deepcopy": copy.deepcopy(universe),
+        }
+        for name, restored in copies.items():
+            with self.subTest(name):
+                self.assertEqual(restored.get_timestep(), 300)
+                self.assertEqual(restored.get_volume(), universe.get_volume())
+                self.assertEqual(restored.get_atom_types(), universe.get_atom_types())
+                self.assertEqual(
+                    [a.get_coordinates().tolist() for a in restored.get_atoms()],
+                    [a.get_coordinates().tolist() for a in universe.get_atoms()],
+                )
+                for key, values in universe.get_bonds().items():
+                    np.testing.assert_array_equal(restored.get_bonds()[key], values)
+
+    @unittest.skipUnless("__setstate__" in vars(Universe), "requires serialization")
+    def test_invalid_pickle_state_raises(self):
+        with self.assertRaises(RuntimeError):
+            Universe.__new__(Universe).__setstate__(())
 
 
 class TestInternalCoordinates(unittest.TestCase):

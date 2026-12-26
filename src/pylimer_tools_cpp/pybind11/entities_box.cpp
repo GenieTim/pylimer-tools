@@ -355,12 +355,11 @@ init_pylimer_bound_box(py::module_& m)
     )pbdoc")
     .def(
       "adjust_positions_to",
-      [](const Box& box,
-         const Eigen::Ref<const Eigen::VectorXd>& positions,
-         const Box& newBox) {
-        Eigen::VectorXd out = positions;
-        box.adjustPositionsTo(out, newBox);
-        return out;
+      // by value: the conversion from NumPy is the only copy, also for strided
+      // or non-float64 input, and the caller's array remains unchanged
+      [](const Box& box, Eigen::VectorXd positions, const Box& newBox) {
+        box.adjustPositionsTo(positions, newBox);
+        return positions;
       },
       R"pbdoc(
       Affinely map flattened 3N point positions from this box to new_box.
@@ -373,12 +372,9 @@ init_pylimer_bound_box(py::module_& m)
       py::arg("new_box"))
     .def(
       "adjust_vectors_to",
-      [](const Box& box,
-         const Eigen::Ref<const Eigen::VectorXd>& vectors,
-         const Box& newBox) {
-        Eigen::VectorXd out = vectors;
-        box.adjustVectorsTo(out, newBox);
-        return out;
+      [](const Box& box, Eigen::VectorXd vectors, const Box& newBox) {
+        box.adjustVectorsTo(vectors, newBox);
+        return vectors;
       },
       R"pbdoc(
       Linearly map flattened 3N displacement/offset vectors from this box to new_box.
@@ -391,10 +387,9 @@ init_pylimer_bound_box(py::module_& m)
       py::arg("new_box"))
     .def(
       "apply_pbc",
-      [](const Box& box, const Eigen::Ref<const Eigen::VectorXd>& distances) {
-        Eigen::VectorXd dist = distances;
-        box.handlePBC(dist);
-        return dist;
+      [](const Box& box, Eigen::VectorXd distances) {
+        box.handlePBC(distances);
+        return distances;
       },
       R"pbdoc(
       Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.

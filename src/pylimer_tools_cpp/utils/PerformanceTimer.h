@@ -1,12 +1,15 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #ifdef OPENMP_FOUND
 #include <omp.h>
@@ -24,52 +27,52 @@ private:
   std::array<double, S> sectionVariance_mus{};
   std::array<int, S> sectionNumMeasurements{};
   int currentSection = -1;
-  std::chrono::time_point<std::chrono::high_resolution_clock> startTime{};
+  std::chrono::time_point<std::chrono::steady_clock> startTime{};
 
-  const int col1width = 30;
-  const int col2width = 10;
-  const int col3width = 15;
-  const int col4width = 15;
-  const int col5width = 12;
-  const int unitwidth = 5;
+  static constexpr int col1width = 30;
+  static constexpr int col2width = 10;
+  static constexpr int col3width = 15;
+  static constexpr int col4width = 15;
+  static constexpr int col5width = 12;
+  static constexpr int unitwidth = 5;
 
   template<typename T>
-  void printNumberRightWithWidth(T t,
+  void printNumberRightWithWidth(std::ostream& out,
+                                 T t,
                                  const std::string& unit,
                                  const int width,
                                  const int precision) const
   {
-    std::cout << std::right << std::setw(width - unitwidth) << std::setfill(' ')
-              << std::setprecision(precision) << t;
+    out << std::right << std::setw(width - unitwidth) << std::setfill(' ')
+        << std::setprecision(precision) << t;
     // add unit
-    std::cout << std::left << std::setw(unitwidth) << std::setfill(' ')
-              << (" [" + unit + "]");
+    out << std::left << std::setw(unitwidth) << std::setfill(' ')
+        << (" [" + unit + "]");
   }
 
   template<typename T>
-  void printLeftWithWidth(T t, const int width) const
+  void printLeftWithWidth(std::ostream& out, T t, const int width) const
   {
-    std::cout << std::left << std::setw(width) << std::setfill(' ') << t;
+    out << std::left << std::setw(width) << std::setfill(' ') << t;
   }
 
-  void printLine() const
+  void printLine(std::ostream& out) const
   {
-    std::cout << std::left
-              << std::setw(col1width + col2width + col3width + col4width +
-                           col5width)
-              << std::setfill('-') << "-";
-    std::cout << std::endl;
+    out << std::left
+        << std::setw(col1width + col2width + col3width + col4width + col5width)
+        << std::setfill('-') << "-";
+    out << '\n';
   }
 
-  void printHeader() const
+  void printHeader(std::ostream& out) const
   {
-    this->printLeftWithWidth("Section", col1width);
-    this->printLeftWithWidth("Num", col2width);
-    this->printLeftWithWidth("Mean time", col3width);
-    this->printLeftWithWidth("Std time", col4width);
-    this->printLeftWithWidth("[%] of total", col5width);
-    std::cout << std::endl;
-    this->printLine();
+    this->printLeftWithWidth(out, "Section", col1width);
+    this->printLeftWithWidth(out, "Num", col2width);
+    this->printLeftWithWidth(out, "Mean time", col3width);
+    this->printLeftWithWidth(out, "Std time", col4width);
+    this->printLeftWithWidth(out, "[%] of total", col5width);
+    out << '\n';
+    this->printLine(out);
   }
 
   std::pair<std::string, double> formatTime(const double us_time) const
@@ -90,19 +93,26 @@ private:
     return std::make_pair(unit, conversionFactor);
   }
 
-  void printSection(const unsigned int idx, const double total) const
+  void printSection(std::ostream& out,
+                    const unsigned int idx,
+                    const double total) const
   {
     const std::pair<std::string, double> timeConversion =
       this->formatTime(total);
     const std::string unit = timeConversion.first;
     const double conversionFactor = timeConversion.second;
 
-    this->printLeftWithWidth(this->sectionNames[idx], this->col1width);
-    this->printLeftWithWidth(this->sectionNumMeasurements[idx],
-                             this->col2width);
-    this->printNumberRightWithWidth(
-      this->sectionMean_mus[idx] * conversionFactor, unit, this->col3width, 5);
-    this->printNumberRightWithWidth(std::sqrt(this->sectionVariance_mus[idx]) *
+    this->printLeftWithWidth(out, this->sectionNames[idx], this->col1width);
+    this->printLeftWithWidth(
+      out, this->sectionNumMeasurements[idx], this->col2width);
+    this->printNumberRightWithWidth(out,
+                                    this->sectionMean_mus[idx] *
+                                      conversionFactor,
+                                    unit,
+                                    this->col3width,
+                                    5);
+    this->printNumberRightWithWidth(out,
+                                    std::sqrt(this->sectionVariance_mus[idx]) *
                                       conversionFactor,
                                     unit,
                                     this->col4width,
@@ -111,19 +121,11 @@ private:
       static_cast<double>(this->sectionNumMeasurements[idx]) *
       this->sectionMean_mus[idx];
     const double pct = (total > 0.0) ? (100.0 * sectionTime_mus / total) : 0.0;
-    this->printNumberRightWithWidth(pct, "%", this->col5width, 2);
-    std::cout << std::endl;
+    this->printNumberRightWithWidth(out, pct, "%", this->col5width, 2);
+    out << '\n';
   }
 
 public:
-  PerformanceTimer()
-  {
-    this->sectionMean_mus.fill(0.);
-    this->sectionVariance_mus.fill(0.);
-    this->sectionNumMeasurements.fill(0);
-    this->sectionNames.fill("");
-  }
-
   /**
    * @brief Set the section name
    *
@@ -143,9 +145,9 @@ public:
    *
    * @param sections
    */
-  void registerSections(const std::array<std::string, S>& sections)
+  void registerSections(const std::array<std::string_view, S>& sections)
   {
-    this->sectionNames = sections;
+    std::ranges::copy(sections, this->sectionNames.begin());
   }
 
   /**
@@ -170,10 +172,9 @@ public:
       // first need to start measurement
       return;
     }
-    const std::chrono::time_point<std::chrono::high_resolution_clock> end =
-      std::chrono::high_resolution_clock::now();
-    const std::chrono::high_resolution_clock::duration duration =
-      end - this->startTime;
+    const std::chrono::time_point<std::chrono::steady_clock> end =
+      std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::duration duration = end - this->startTime;
     const long int us =
       (std::chrono::duration_cast<std::chrono::microseconds>(duration)).count();
     const size_t secIdx = static_cast<size_t>(this->currentSection);
@@ -216,16 +217,18 @@ public:
       throw std::out_of_range("Section index out of bounds");
     }
     this->currentSection = static_cast<int>(sectionIdx);
-    this->startTime = std::chrono::high_resolution_clock::now();
+    this->startTime = std::chrono::steady_clock::now();
   }
 
   /**
    * @brief Output the results of all the measurements
    *
    */
-  void output()
+  void output() const
   {
-    this->printHeader();
+    // format separately: std::cout must not inherit the fill and precision
+    std::ostringstream out;
+    this->printHeader(out);
 
     double total = 0.0;
     long int numMeasurements = 0;
@@ -236,11 +239,11 @@ public:
     }
 
     for (unsigned int i = 0; i < S; ++i) {
-      this->printSection(i, total);
+      this->printSection(out, i, total);
     }
-    this->printLine();
+    this->printLine(out);
 
-    std::cout << "\n";
+    out << "\n";
 
     const std::pair<std::string, double> totalTimeConversion =
       this->formatTime(total);
@@ -248,12 +251,13 @@ public:
     // this->formatTime(total/(static_cast<double>(numMeasurements)));
 
 #ifdef OPENMP_FOUND
-    std::cout << "OpenMP: " << omp_get_max_threads() << " threads."
-              << std::endl;
+    out << "OpenMP: " << omp_get_max_threads() << " threads.\n";
 #endif
-    std::cout << "Total: " << (total * totalTimeConversion.second) << " "
-              << totalTimeConversion.first << " for " << numMeasurements
-              << " measurements." << std::endl;
+    out << "Total: " << std::setprecision(5)
+        << (total * totalTimeConversion.second) << " "
+        << totalTimeConversion.first << " for " << numMeasurements
+        << " measurements.\n";
+    std::cout << out.str() << std::flush;
   }
 };
 }

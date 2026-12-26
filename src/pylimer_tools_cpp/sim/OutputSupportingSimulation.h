@@ -15,6 +15,7 @@
 #include <memory>
 #include <numeric>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -46,7 +47,7 @@ enum class ComputedIntValues
 #undef X
 };
 
-const std::array<std::string, NUM_COMPUTABLE_INT_VALUES>
+inline constexpr std::array<std::string_view, NUM_COMPUTABLE_INT_VALUES>
   ComputedIntValuesNames = {
 #define X(name, str) str,
     COMPUTED_INT_VALUES
@@ -97,7 +98,7 @@ enum class ComputedDoubleValues
 #undef X
 };
 
-const std::array<std::string, NUM_COMPUTABLE_DOUBLE_VALUES>
+inline constexpr std::array<std::string_view, NUM_COMPUTABLE_DOUBLE_VALUES>
   ComputedDoubleValuesNames = {
 #define X(name, str) str,
     COMPUTED_DOUBLE_VALUES

@@ -10,6 +10,7 @@
 #include <exception>
 #include <fstream>
 #include <iostream>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <unordered_set>
@@ -361,8 +362,8 @@ DPDSimulator::DPDSimulator(const pylimer_tools::entities::Universe& u,
   this->reseedRandomness(seed);
   const double mean = 0.0;
   const double std = 1.0;
-  const double a = mean - std::sqrt(3.) * std;
-  const double b = mean + std::sqrt(3.) * std;
+  const double a = mean - std::numbers::sqrt3 * std;
+  const double b = mean + std::numbers::sqrt3 * std;
   this->uniform_rand_mean0std1 = std::uniform_real_distribution<double>(a, b);
   this->uniform_rand_between_0_1 =
     std::uniform_real_distribution<double>(0., 1.);
@@ -1680,7 +1681,7 @@ DPDSimulator::attemptBondFormation()
 
     // find neighbours
     const int numNeighbors = this->neighbourlist.getIndicesCloseToCoordinates(
-      neighbors, this->coordinates.segment(3 * atomEigenIdx, 3), cutoff);
+      neighbors, this->coordinates.segment<3>(3 * atomEigenIdx), cutoff);
     for (Eigen::Index neigh_idx = 0; neigh_idx < numNeighbors; ++neigh_idx) {
       // loop neighbours to find applicable partner
       const size_t j = static_cast<size_t>(neighbors[neigh_idx]);
@@ -1692,8 +1693,8 @@ DPDSimulator::attemptBondFormation()
            this->initialMoleculeIdx[atom_idx] == this->initialMoleculeIdx[j])) {
         continue;
       }
-      Eigen::Vector3d vec = this->coordinates.segment(3 * atomEigenIdx, 3) -
-                            this->coordinates.segment(3 * jEigen, 3);
+      Eigen::Vector3d vec = this->coordinates.segment<3>(3 * atomEigenIdx) -
+                            this->coordinates.segment<3>(3 * jEigen);
       this->box.handlePBC(vec);
       if (vec.squaredNorm() > cutoffSq) {
         continue;
@@ -1784,14 +1785,16 @@ DPDSimulator::addEdges(const std::vector<long int>& fromIndices,
     this->bondBoxOffsets.conservativeResize(3 * newTotal);
 
     // move slip-springs to the end to make space for the new covalent bonds
-    for (Eigen::Index i = newTotal - 1; i >= newTotal - numSlip; --i) {
-      const Eigen::Index src = i - static_cast<Eigen::Index>(nNew);
-      this->bondPartnersA[i] = this->bondPartnersA[src];
-      this->bondPartnersB[i] = this->bondPartnersB[src];
-      this->bondTypes[i] = this->bondTypes[src];
-      const Eigen::Vector3d offset = this->bondBoxOffsets.segment<3>(3 * src);
-      this->bondBoxOffsets.segment<3>(3 * i) = offset;
-    }
+    const auto moveSlipSpringsToEnd = [&](auto& values,
+                                          const Eigen::Index valuesPerBond) {
+      std::copy_backward(values.data() + valuesPerBond * (oldTotal - numSlip),
+                         values.data() + valuesPerBond * oldTotal,
+                         values.data() + valuesPerBond * newTotal);
+    };
+    moveSlipSpringsToEnd(this->bondPartnersA, 1);
+    moveSlipSpringsToEnd(this->bondPartnersB, 1);
+    moveSlipSpringsToEnd(this->bondTypes, 1);
+    moveSlipSpringsToEnd(this->bondBoxOffsets, 3);
 
     std::vector<size_t> affectedAtoms;
     affectedAtoms.reserve(2 * fromIndices.size());
@@ -2547,7 +2550,7 @@ DPDSimulator::collectSlipSpringPartnerCandidates(
   int numCandidates = 0;
   const int numNeighs = this->neighbourlist.getIndicesCloseToCoordinates(
     neighbours,
-    this->coordinates.segment(3 * centerEigen, 3),
+    this->coordinates.segment<3>(3 * centerEigen),
     this->highCutoff);
   RUNTIME_EXP_IFN(numNeighs <= neighbours.size(),
                   "Neighbourlist does not act as it should.");
@@ -2560,8 +2563,8 @@ DPDSimulator::collectSlipSpringPartnerCandidates(
         !this->isSlipSpringAnchorCandidate(neighAtom)) {
       continue;
     }
-    Eigen::Vector3d distance = this->coordinates.segment(3 * centerEigen, 3) -
-                               this->coordinates.segment(3 * neighEigen, 3);
+    Eigen::Vector3d distance = this->coordinates.segment<3>(3 * centerEigen) -
+                               this->coordinates.segment<3>(3 * neighEigen);
     this->box.handlePBC(distance);
     const double distSq = distance.squaredNorm();
     if (distSq > lowCutoffSq && distSq <= highCutoffSq) {
@@ -2786,9 +2789,9 @@ DPDSimulator::relocateSlipSpringsImpl(const double kbT)
     // for the new slip-spring, we cannot rely on bond box offsets:
     // it is a freshly formed minimum-image slip-spring
     Eigen::Vector3d bondDistanceNew =
-      this->coordinates.segment(
-        static_cast<Eigen::Index>(candidatePartnerIndex * 3), 3) -
-      this->coordinates.segment(candidateEigenIdx * 3, 3);
+      this->coordinates.segment<3>(
+        static_cast<Eigen::Index>(candidatePartnerIndex * 3)) -
+      this->coordinates.segment<3>(candidateEigenIdx * 3);
     this->box.handlePBC(bondDistanceNew);
     const double bondEnergyNew = 0.5 * this->k * bondDistanceNew.squaredNorm();
 
@@ -2867,7 +2870,7 @@ DPDSimulator::shiftSlipSpringsImpl(const double kbT)
     const size_t prevPartnerB =
       static_cast<size_t>(this->bondPartnersB[springEigenIdx]);
     const Eigen::Vector3d prevOffset =
-      this->bondBoxOffsets.segment(3 * springEigenIdx, 3);
+      this->bondBoxOffsets.segment<3>(3 * springEigenIdx);
 
     int springAccepts = 0;
     if (this->shiftOneAtATime) {
@@ -2969,10 +2972,10 @@ DPDSimulator::proposeRailStep(const size_t partner,
                                      ? this->bondPartnersB[railBondEigen]
                                      : this->bondPartnersA[railBondEigen]);
   deltaOffset = (shiftEndIsFirstOnRailBond ? 1.0 : -1.0) *
-                this->bondBoxOffsets.segment(3 * railBondEigen, 3);
+                this->bondBoxOffsets.segment<3>(3 * railBondEigen);
   deltaR =
-    (this->coordinates.segment(static_cast<Eigen::Index>(newPartner) * 3, 3) -
-     this->coordinates.segment(partnerEigen * 3, 3)) +
+    (this->coordinates.segment<3>(static_cast<Eigen::Index>(newPartner) * 3) -
+     this->coordinates.segment<3>(partnerEigen * 3)) +
     deltaOffset;
   return true;
 }
@@ -3023,7 +3026,7 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx, const double kbT)
       this->railProposalRatio(partnerB, newPartnerB));
   if (accept) {
     const Eigen::Vector3d newOffset =
-      this->bondBoxOffsets.segment(3 * springEigenIdx, 3) - deltaOffsetA +
+      this->bondBoxOffsets.segment<3>(3 * springEigenIdx) - deltaOffsetA +
       deltaOffsetB;
     this->setSlipSpringPartners(
       springIdx, newPartnerA, newPartnerB, &newOffset);
@@ -3089,7 +3092,7 @@ DPDSimulator::attemptSlipSpringShift(const size_t springIdx,
     const size_t newPartnerB =
       shiftEndIsFirst ? oldPartnerB : replacementPartner;
     const Eigen::Vector3d newOffset =
-      this->bondBoxOffsets.segment(3 * springEigenIdx, 3) +
+      this->bondBoxOffsets.segment<3>(3 * springEigenIdx) +
       (shiftEndIsFirst ? -1.0 : 1.0) * deltaOffset;
     this->setSlipSpringPartners(
       springIdx, newPartnerA, newPartnerB, &newOffset);
@@ -3135,7 +3138,7 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
 
   if (oldPartnerA == newPartnerA && oldPartnerB == newPartnerB) {
     if (explicitOffset != nullptr) {
-      this->bondBoxOffsets.segment(3 * springEigenIdx, 3) = *explicitOffset;
+      this->bondBoxOffsets.segment<3>(3 * springEigenIdx) = *explicitOffset;
     } else {
       this->resetBondOffset(static_cast<int>(springIdx));
     }
@@ -3152,7 +3155,7 @@ DPDSimulator::setSlipSpringPartners(const size_t springIdx,
   this->bondPartnersA[springEigenIdx] = static_cast<int>(newPartnerA);
   this->bondPartnersB[springEigenIdx] = static_cast<int>(newPartnerB);
   if (explicitOffset != nullptr) {
-    this->bondBoxOffsets.segment(3 * springEigenIdx, 3) = *explicitOffset;
+    this->bondBoxOffsets.segment<3>(3 * springEigenIdx) = *explicitOffset;
   } else {
     this->resetBondOffset(static_cast<int>(springIdx));
   }
@@ -3306,12 +3309,12 @@ DPDSimulator::validateNeighbourlist(const double cutoff) const
   for (size_t i = 0; i < static_cast<size_t>(this->numAtoms); ++i) {
     const Eigen::Index iEigen = static_cast<Eigen::Index>(i);
     const int numNeighbors = this->neighbourlist.getIndicesCloseToCoordinates(
-      neighbors, this->coordinates.segment(3 * iEigen, 3), cutoff);
+      neighbors, this->coordinates.segment<3>(3 * iEigen), cutoff);
     const Eigen::ArrayXi neighbors2 =
       this->neighbourlist.getIndicesCloseToCoordinates(
-        this->coordinates.segment(3 * iEigen, 3), cutoff);
+        this->coordinates.segment<3>(3 * iEigen), cutoff);
     RUNTIME_EXP_IFN(
-      (neighbors.segment(0, numNeighbors) == neighbors2).all(),
+      (neighbors.head(numNeighbors) == neighbors2).all(),
       "Neighbors should be equal no matter the method, but apparently, "
       "they are not.");
 
@@ -3325,8 +3328,8 @@ DPDSimulator::validateNeighbourlist(const double cutoff) const
         continue;
       }
       const Eigen::Index jEigen = static_cast<Eigen::Index>(j);
-      Eigen::Vector3d pairDistance = this->coordinates.segment(3 * iEigen, 3) -
-                                     this->coordinates.segment(3 * jEigen, 3);
+      Eigen::Vector3d pairDistance = this->coordinates.segment<3>(3 * iEigen) -
+                                     this->coordinates.segment<3>(3 * jEigen);
       this->box.handlePBC(pairDistance);
       const double rNorm = pairDistance.norm();
       if (rNorm >= cutoff || rNorm < 1e-12) {
@@ -3341,8 +3344,8 @@ DPDSimulator::validateNeighbourlist(const double cutoff) const
     // pairs
     for (size_t j = i + 1; j < static_cast<size_t>(this->numAtoms); ++j) {
       const Eigen::Index jEigen = static_cast<Eigen::Index>(j);
-      Eigen::Vector3d pairDistance = this->coordinates.segment(3 * iEigen, 3) -
-                                     this->coordinates.segment(3 * jEigen, 3);
+      Eigen::Vector3d pairDistance = this->coordinates.segment<3>(3 * iEigen) -
+                                     this->coordinates.segment<3>(3 * jEigen);
       this->box.handlePBC(pairDistance);
       const double rNorm = pairDistance.norm();
       if (rNorm >= cutoff || rNorm < 1e-12) {
@@ -3377,8 +3380,8 @@ DPDSimulator::validateNeighbourlist(const double cutoff) const
       // figure out why not included
       for (const size_t diff_j : diff) {
         this->neighbourlist.validateWhyNotIncluded(
-          this->coordinates.segment(3 * iEigen, 3),
-          this->coordinates.segment(3 * static_cast<Eigen::Index>(diff_j), 3),
+          this->coordinates.segment<3>(3 * iEigen),
+          this->coordinates.segment<3>(3 * static_cast<Eigen::Index>(diff_j)),
           cutoff);
       }
     }

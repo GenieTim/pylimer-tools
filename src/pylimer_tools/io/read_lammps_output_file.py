@@ -15,7 +15,6 @@ import os
 import re
 import warnings
 from collections.abc import Sequence
-from typing import Optional, Union
 
 import pandas as pd
 
@@ -49,7 +48,7 @@ def read_log_file(
 def read_dump_file(
     data_file: PathLike,
     dump_file: PathLike,
-    atom_style: Optional[Sequence[AtomStyle]] = None,
+    atom_style: Sequence[AtomStyle] | None = None,
 ) -> UniverseSequence:
     """
     Read a file with LAMMPS' dump of snapshots of structures into a Universe.
@@ -71,7 +70,7 @@ def read_dump_file(
 
 
 def read_data_file(
-    structure_file: PathLike, atom_style: Optional[Sequence[AtomStyle]] = None
+    structure_file: PathLike, atom_style: Sequence[AtomStyle] | None = None
 ) -> Universe:
     """
     Read a file with LAMMPS' data type of structure into a Universe.
@@ -97,7 +96,7 @@ def read_data_file(
 
 
 def read_averages_file(
-    filepath: PathLike, use_cache: bool = True, sep: str = " "
+    filepath: PathLike, use_cache: bool = True, sep: str = r"\s+"
 ) -> pd.DataFrame:
     """
     Read a file written by a `fix ave/time` command.
@@ -113,7 +112,7 @@ def read_averages_file(
     :type filepath: PathLike
     :param use_cache: Whether to use the cache to speed up reading & writing
     :type use_cache: bool
-    :param sep: Delimiter used in the file (default is space)
+    :param sep: Delimiter used in the file (default is any whitespace)
     :type sep: str
     :return: DataFrame containing the parsed average data
     :rtype: pd.DataFrame
@@ -126,7 +125,7 @@ def read_averages_file(
         filepath_str, "avg-{}-cache.pickle".format(sep.encode("utf-8").hex())
     )
     header_line = None
-    with open(filepath_str, "r") as f:
+    with open(filepath_str) as f:
         line0 = f.readline()
         line1 = f.readline()
         line2 = f.readline()
@@ -190,16 +189,15 @@ def read_sectioned_averages_file(
             return cache_content
 
     data = {}
-    with open(filepath_str, "r") as f:
+    with open(filepath_str) as f:
         f.readline()  # discard line 0
         line1 = f.readline()
         line2 = f.readline()
 
         if not line2.startswith("#"):
             raise ValueError(
-                "The file '{}' was not detected to be a proper sectioned averages file.".format(
-                    filepath_str
-                )
+                f"The file '{filepath_str}' was not detected to be a proper "
+                "sectioned averages file."
             )
 
         header_line1 = line1.removeprefix("#").strip()
@@ -214,7 +212,7 @@ def read_sectioned_averages_file(
             )
 
         current_data: list[list[str]] = []
-        current_key: Optional[str] = None
+        current_key: str | None = None
         for line in f:
             split_line = line.split()
             if current_key is None:
@@ -299,9 +297,9 @@ def read_correlation_file(
 
     data = {}
     header_line = None
-    with open(filepath_str, "r") as f:
-        current_data: list[list[Union[str, int]]] = []
-        current_key: Optional[str] = None
+    with open(filepath_str) as f:
+        current_data: list[list[str | int]] = []
+        current_key: str | None = None
         header_line = f.readline()
         if header_line.startswith("#"):
             # in LAMMPS files, there is a title line that does not exist in our DPD output,
@@ -334,9 +332,8 @@ def read_correlation_file(
                 current_data.append(list(split))
             else:
                 raise ValueError(
-                    "Did not expect {} splited values on line with content {} in correlation file {}".format(
-                        len(split), line, filepath_str
-                    )
+                    f"Did not expect {len(split)} splited values on line with "
+                    f"content {line} in correlation file {filepath_str}"
                 )
             lines_interpreted += 1
         if current_key is not None and len(current_data) > 0:
@@ -344,15 +341,14 @@ def read_correlation_file(
 
     cols.append(group_key)
     correlated_data_assembled = []
+    timestep_regex = re.compile(rf"{re.escape(group_key)}:? (\d+)")
     for key in data.keys():
         assert group_key in str(key)
-        compiled_regex = re.compile(r"{}:? ([\d]+)".format(group_key))
-        results = compiled_regex.search(key)
+        results = timestep_regex.search(key)
         if results is None:
             warnings.warn(
-                "Did not find {} with number in {} when reading {}".format(
-                    group_key, key, filepath_str
-                )
+                f"Did not find {group_key} with number in {key} when reading "
+                f"{filepath_str}"
             )
         assert results is not None
         timestep = int(results.group(1))

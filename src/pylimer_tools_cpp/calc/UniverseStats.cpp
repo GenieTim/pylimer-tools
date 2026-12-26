@@ -406,9 +406,7 @@ computeEndToEndDistances(const entities::Universe& u,
     u.getChainsWithCrosslinker(crossLinkerType);
 
   std::vector<size_t> all(molecules.size());
-  for (size_t i = 0; i < all.size(); ++i) {
-    all[i] = i;
-  }
+  std::iota(all.begin(), all.end(), size_t{ 0 });
   const std::vector<Eigen::Vector3d> perMolecule =
     computeEndToEndVectorsOf(molecules, all, crossLinkerType, implyImageFlags);
   std::vector<double> distances;

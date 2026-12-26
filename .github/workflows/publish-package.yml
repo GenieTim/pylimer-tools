@@ -15,6 +15,8 @@ jobs:
     strategy:
       matrix:
         python-version:
+          - "3.14"
+          - "3.13"
           - "3.12"
           - "3.11"
           - "3.10"
@@ -32,27 +34,20 @@ jobs:
           cache: "pip"
           python-version: ${{ matrix.python-version }}
 
-      - uses: actions/cache@v6
+      # No restore-keys: the build reuses whatever is there, also if it is outdated
+      - name: Cache vendored libraries
+        uses: actions/cache@v6
         with:
           path: |
-            ~\AppData\Local\pip\Cache
-            ~\AppData\Local\Temp\chocolatey
-            .\vendor\nlopt
-            .\_skbuild
-          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-${{ matrix.python-version }}-
+            ./vendor/nlopt-skbuild-*
+            ./vendor/cereal-skbuild-*
+          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
 
       - name: Install Dependencies
-        run: pip install pybind11 scikit-build cmake setuptools wheel build
+        run: pip install cmake setuptools wheel build
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
-
-      - name: Install choco dependencies
-        uses: crazy-max/ghaction-chocolatey@v4
-        with:
-          args: install -y winflexbison3 eigen
 
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file
@@ -72,15 +67,16 @@ jobs:
 
   build-osx:
     runs-on: macos-latest
-    name: Build 📦 for MacOS and 🐍 ${{ matrix.python-version }}
+    name: Build 📦 for MacOS and 🐍 ${{ matrix.python-tag }}
     strategy:
       matrix:
-        python-version:
+        python-tag:
           # NOTE: https://github.com/MacPython/wiki/wiki/Spinning-wheels
-          - "3.12"
-          - "3.11"
-          - "3.10"
-          - 3.9
+          - cp314
+          - cp313
+          - cp312
+          - cp311
+          - cp310
 
     steps:
       - uses: actions/checkout@v7
@@ -93,41 +89,49 @@ jobs:
         uses: actions/setup-python@v7
         with:
           cache: "pip"
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.13"
 
-      - uses: actions/cache@v6
+      # No restore-keys: the build reuses whatever is there, also if it is outdated
+      - name: Cache vendored libraries
+        uses: actions/cache@v6
         with:
           path: |
-            ~/Library/Caches/pip
-            ./vendor/nlopt
-            ./vendor/nlopt-skbuild
-            ./vendor/cereal
-            ./vendor/cereal-skbuild
-            ./_skbuild
-          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-${{ matrix.python-version }}-
+            ./vendor/nlopt-skbuild-*
+            ./vendor/cereal-skbuild-*
+          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake', 'pyproject.toml') }}
 
-      - name: Install Dependencies
-        run: pip install pybind11 scikit-build cmake ninja setuptools wheel build
+      # The wheels bundle libomp. Homebrew's requires the macOS version of the runner,
+      # the one of conda-forge supports macOS 11 and newer.
+      - name: Install OpenMP runtime
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: openmp
+          create-args: llvm-openmp=23.1.7
+          init-shell: none
 
-      - name: Install additional dependencies
-        run: brew install bison flex libomp
+      - name: Select OpenMP runtime
+        run: |
+          test -f "$MAMBA_ROOT_PREFIX/envs/openmp/include/omp.h"
+          echo "OpenMP_ROOT=$MAMBA_ROOT_PREFIX/envs/openmp" >> "$GITHUB_ENV"
+
+      - name: Install cibuildwheel
+        run: pip install cibuildwheel
 
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file
 
-      - name: Build
-        run: ./bin/build-wheel.sh
+      # includes bundling the shared libraries using delocate
+      - name: Build macOS Python wheels
+        run: cibuildwheel --output-dir dist --platform macos
         env:
-          CI: true
-          CMAKE_BUILD_TYPE: Release
-          MACOSX_DEPLOYMENT_TARGET: "13.3"
+          CIBW_BUILD: ${{ matrix.python-tag }}-*
+          CIBW_ARCHS_MACOS: arm64
+          CIBW_BUILD_VERBOSITY: 1
 
       - name: Store the build
         uses: actions/upload-artifact@v7
         with:
-          name: python-package-distributions-macos-${{ matrix.python-version }}
+          name: python-package-distributions-macos-${{ matrix.python-tag }}
           path: dist
           retention-days: 3
 
@@ -151,10 +155,10 @@ jobs:
           allow-prereleases: true
 
       - name: Install OS dependencies
-        run: sudo apt install ninja-build cmake flex bison libeigen3-dev python3-dev
+        run: sudo apt install ninja-build cmake python3-dev
 
       - name: Install Dependencies
-        run: pip install pybind11 scikit-build cmake ninja setuptools wheel build pyodide-build
+        run: pip install cmake ninja setuptools wheel build pyodide-build
 
       - uses: emscripten-core/setup-emsdk@v16
         with:
@@ -199,19 +203,6 @@ jobs:
           cache: "pip"
           python-version: "3.12"
 
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/pip
-            ./vendor/nlopt
-            ./vendor/nlopt-skbuild
-            ./vendor/cereal
-            ./vendor/cereal-skbuild
-            ./_skbuild
-          key: ${{ runner.os }}-pip-3.12-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-3.12-
-
       - name: Install cibuildwheel
         run: pip install cibuildwheel
 
@@ -221,7 +212,7 @@ jobs:
       - name: Build manylinux Python wheels
         run: cibuildwheel --output-dir dist --platform linux
         env:
-          CIBW_BUILD: cp39-* cp310-* cp311-* cp312-*
+          CIBW_BUILD: cp310-* cp311-* cp312-* cp313-* cp314-*
           CIBW_ARCHS_LINUX: x86_64
           CIBW_BUILD_VERBOSITY: 1
           CIBW_SKIP: "*musllinux*"
@@ -251,7 +242,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install Dependencies
-        run: pip install pybind11 scikit-build cmake ninja setuptools wheel build
+        run: pip install cmake ninja setuptools wheel build
 
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file
@@ -387,6 +378,8 @@ jobs:
   github_release:
     runs-on: ubuntu-latest
     name: Create GitHub Release
+    permissions:
+      contents: write
     needs:
       - build-windows
       - build-osx
@@ -402,30 +395,6 @@ jobs:
           submodules: "recursive"
           fetch-tags: true
           ref: ${{ github.ref }}
-
-      - name: Get tag
-        run: echo "GIT_TAG=`echo $(git describe --tags --abbrev=0)`" >> $GITHUB_ENV
-
-      - name: Determine Changelog
-        id: changelog_determiner
-        run: |
-          changelog_content="$(./bin/extract-changelog.sh $GIT_TAG CHANGELOG.md)"
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          echo "$changelog_content" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-      - name: Create Release
-        id: create_release
-        if: success()
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
-          body: ${{ steps.changelog_determiner.outputs.changelog }}
-          draft: false
-          prerelease: false
 
       - name: Download Windows artifacts
         uses: actions/download-artifact@v8
@@ -459,11 +428,12 @@ jobs:
           name: python-package-distributions-sdist
           path: dist/
 
-      - name: Upload Release
-        id: upload_release
-        if: success()
-        uses: csexton/release-asset-action@v3
-        with:
-          pattern: "dist/*.*"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          release-url: ${{ steps.create_release.outputs.upload_url }}
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./bin/extract-changelog.sh "$GITHUB_REF_NAME" CHANGELOG.md > release-notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.* \
+            --verify-tag \
+            --title "Release $GITHUB_REF_NAME" \
+            --notes-file release-notes.md

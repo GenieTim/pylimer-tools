@@ -3,8 +3,8 @@ import os
 import pathlib as pl
 import tempfile
 import unittest
+from unittest import mock
 
-import mock
 import pandas as pd
 
 from pylimer_tools.io.extract_thermo_data import (
@@ -419,6 +419,45 @@ class TestFileReader(PandasComparingTestCase):
             self.assertListEqual(list(semi_df.columns), ["Step", "Temp", "Energy"])
             self.assertEqual(len(semi_df), 2)
             self.assertAlmostEqual(semi_df["Energy"].iloc[0], -12.5)
+
+    def test_multisection_types_cannot_be_told_from_the_first_row(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pl.Path(tmp_dir) / "sections.txt"
+            # "Count" is missing in the second section, "Temp" continues with decimals,
+            # and "Press" has exponents with an explicit sign
+            path.write_text(
+                "Step Count Temp Press\n"
+                "0 7 1 1e+05\n"
+                "1 8 1.5 2.5E-01\n"
+                "Step Temp Press\n"
+                "2 2 3\n"
+            )
+            df = read_multi_section_separated_value_file(path, use_cache=False)
+            self.assertTrue(pd.api.types.is_integer_dtype(df["Step"]))
+            self.assertListEqual(df["Step"].tolist(), [0, 1, 2])
+            self.assertListEqual(df["Count"].tolist()[:2], [7, 8])
+            self.assertTrue(pd.isna(df["Count"].iloc[2]))
+            self.assertListEqual(df["Temp"].tolist(), [1.0, 1.5, 2.0])
+            self.assertListEqual(df["Press"].tolist(), [1e5, 0.25, 3.0])
+
+            # broken values are still reported, also if the first one has a "+"
+            for first_value in ("1", "1.5", "1e+05"):
+                path.write_text(f"Step Temp\n0 {first_value}\n1 broken\n")
+                with self.subTest(first_value=first_value):
+                    with self.assertRaises(ValueError):
+                        read_multi_section_separated_value_file(path, use_cache=False)
+
+    def test_averages_file_with_aligned_columns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pl.Path(tmp_dir) / "avg.txt"
+            path.write_text(
+                "# Averages\n# TimeStep a b\n100  3.2 5000 \n200 4.5\t6000 \n"
+            )
+            df = read_averages_file(path, use_cache=False)
+            self.assertListEqual(list(df.columns), ["TimeStep", "a", "b"])
+            self.assertListEqual(df["TimeStep"].tolist(), [100, 200])
+            self.assertListEqual(df["a"].tolist(), [3.2, 4.5])
+            self.assertListEqual(df["b"].tolist(), [5000, 6000])
 
     def test_read_avg_file(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

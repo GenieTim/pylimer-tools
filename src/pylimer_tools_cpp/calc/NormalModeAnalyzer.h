@@ -4,12 +4,14 @@
 #include "../utils/CerealUtils.h"
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <array>
 #include <cstdint>
 #ifdef CEREALIZABLE
 #include <cereal/access.hpp>
 #endif
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,17 +39,17 @@ enum class NormalModeSolver
 #undef X
 };
 
-inline const std::string NormalModeSolverNames[] = {
+inline constexpr auto NormalModeSolverNames = std::to_array<std::string_view>({
 #define X(e, s) s,
   NORMAL_MODE_SOLVERS
 #undef X
-};
+});
 
-inline const NormalModeSolver allNormalModeSolvers[] = {
+inline constexpr auto allNormalModeSolvers = std::to_array<NormalModeSolver>({
 #define X(e, s) NormalModeSolver::e,
   NORMAL_MODE_SOLVERS
 #undef X
-};
+});
 
 #define COMPUTE_BACKENDS                                                       \
   X(AUTO, "Auto")                                                              \
@@ -60,12 +62,6 @@ inline const NormalModeSolver allNormalModeSolvers[] = {
 enum class ComputeBackend
 {
 #define X(e, s) e,
-  COMPUTE_BACKENDS
-#undef X
-};
-
-inline const std::string ComputeBackendNames[] = {
-#define X(e, s) s,
   COMPUTE_BACKENDS
 #undef X
 };

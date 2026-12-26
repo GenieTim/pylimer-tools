@@ -9,7 +9,8 @@ Heavily inspired by the following sources:
 
 from __future__ import annotations
 
-from typing import Any, List, Optional, Sequence
+from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
@@ -72,8 +73,13 @@ def _convert_to_category(series: pd.Series) -> pd.Series:
         return series
     if nr_of_unique_values >= 0.5 * len(series):
         return series
-    # Values of different types can be equal (1 == 1.0 == True), and would be merged
-    if len({type(value) for value in series.dropna()}) > 1:
+    # Values of different types can be equal (1 == 1.0 == True), and would be merged.
+    # infer_dtype is faster than checking the types, but lumps, e.g., int and np.int64
+    # together, or all types it does not know: it is only conclusive for strings.
+    if (
+        pd.api.types.infer_dtype(series, skipna=True) != "string"
+        and len({type(value) for value in series.dropna()}) > 1
+    ):
         return series
     return series.astype("category")
 
@@ -81,12 +87,12 @@ def _convert_to_category(series: pd.Series) -> pd.Series:
 def reduce_mem_usage(
     df: pd.DataFrame,
     *,
-    subset: Optional[Sequence[str]] = None,
+    subset: Sequence[str] | None = None,
     inplace: bool = False,
     allow_float32: bool = False,
     allow_unsigned: bool = False,
     obj_to_category: bool = False,
-    datetime_features: Optional[Sequence[str]] = None,
+    datetime_features: Sequence[str] | None = None,
     print_stats: bool = False,
 ) -> pd.DataFrame:
     """
@@ -125,14 +131,14 @@ def reduce_mem_usage(
     if not df.columns.is_unique:
         raise ValueError("The column names of the dataframe must be unique.")
 
-    start_mem = df.memory_usage().sum() / 1024**2
     if print_stats:
-        print("Memory usage of dataframe is {:.2f} MB".format(start_mem))
+        start_mem = df.memory_usage(deep=True).sum() / 1024**2
+        print(f"Memory usage of dataframe is {start_mem:.2f} MB")
 
     if not inplace:
         df = df.copy()
 
-    cols: List[Any] = list(subset) if subset is not None else df.columns.tolist()
+    cols: list[Any] = list(subset) if subset is not None else df.columns.tolist()
     datetime_cols = set(datetime_features) if datetime_features is not None else set()
 
     for col in cols:
@@ -152,9 +158,9 @@ def reduce_mem_usage(
             df[col] = _convert_to_category(series)
 
     if print_stats:
-        end_mem = df.memory_usage().sum() / 1024**2
-        print("Memory usage after optimization is: {:.3f} MB".format(end_mem))
+        end_mem = df.memory_usage(deep=True).sum() / 1024**2
+        print(f"Memory usage after optimization is: {end_mem:.3f} MB")
         pct_decrease = 100 * (start_mem - end_mem) / start_mem if start_mem > 0 else 0.0
-        print("Decreased by {:.1f}%".format(pct_decrease))
+        print(f"Decreased by {pct_decrease:.1f}%")
 
     return df

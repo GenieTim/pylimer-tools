@@ -6,7 +6,7 @@ of reactive sites in B2 among all reactive sites in a mixture of B1 and B2.
 """
 
 import math
-from typing import NamedTuple, Union, cast
+from typing import NamedTuple, cast
 
 import pint
 
@@ -26,18 +26,18 @@ class StrandFractions(NamedTuple):
 
 def _validate_b2(b2: float) -> None:
     if not 0.0 <= b2 <= 1.0:
-        raise ValueError("b2 must be between 0 and 1, got {}.".format(b2))
+        raise ValueError(f"b2 must be between 0 and 1, got {b2}.")
 
 
 def _validate_molecular_weight(mw: pint.Quantity, name: str) -> pint.Quantity:
     validate_quantity(mw, "[mass]/[substance]", name)
     if not (mw.magnitude > 0 and math.isfinite(mw.magnitude)):
-        raise ValueError("{} must be positive and finite, got {}.".format(name, mw))
+        raise ValueError(f"{name} must be positive and finite, got {mw}.")
     return mw
 
 
 def _are_monofunctional_strands_absent(
-    mw_monofunctional: Union[pint.Quantity, None], b2: float
+    mw_monofunctional: pint.Quantity | None, b2: float
 ) -> bool:
     """
     Whether no molecular weight is given for monofunctional strands.
@@ -50,9 +50,7 @@ def _are_monofunctional_strands_absent(
         return False
     if b2 != 1.0:
         raise ValueError(
-            "If no monofunctional strands are present, b2 must be 1.0, got {}.".format(
-                b2
-            )
+            f"If no monofunctional strands are present, b2 must be 1.0, got {b2}."
         )
     return True
 
@@ -79,7 +77,7 @@ def compute_number_fractions(
 def compute_strand_number_density(
     mw_bifunctional: pint.Quantity,
     density: pint.Quantity,
-    mw_monofunctional: Union[pint.Quantity, None] = None,
+    mw_monofunctional: pint.Quantity | None = None,
     b2: float = 1.0,
 ) -> pint.Quantity:
     """
@@ -126,7 +124,7 @@ def compute_strand_number_density(
 
 def compute_weight_fractions(
     mw_bifunctional: pint.Quantity,
-    mw_monofunctional: Union[pint.Quantity, None] = None,
+    mw_monofunctional: pint.Quantity | None = None,
     b2: float = 1.0,
 ) -> StrandFractions:
     """

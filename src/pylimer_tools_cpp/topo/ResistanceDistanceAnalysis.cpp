@@ -803,20 +803,19 @@ ResistanceDistanceAnalysis::computeKirchhoffIndexSpectral() const
   }
 
   const Eigen::MatrixXd denseL = Eigen::MatrixXd(L_);
-  const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(denseL);
+  const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(
+    denseL, Eigen::EigenvaluesOnly);
   RUNTIME_EXP_IFN(es.info() == Eigen::Success,
                   "Spectral decomposition of L failed");
 
-  const Eigen::VectorXd eigenvalues = es.eigenvalues();
-  double sumReciprocal = 0.0;
-  for (Eigen::Index i = 1; i < eigenvalues.size(); ++i) {
-    RUNTIME_EXP_IFN(
-      eigenvalues(i) > 0.0,
-      "Connected graph Laplacian has non-positive non-trivial eigenvalue");
-    sumReciprocal += 1.0 / eigenvalues(i);
-  }
+  // sorted ascendingly, hence, the first one is the zero mode
+  const Eigen::VectorXd nonTrivial =
+    es.eigenvalues().tail(es.eigenvalues().size() - 1);
+  RUNTIME_EXP_IFN(
+    (nonTrivial.array() > 0.0).all(),
+    "Connected graph Laplacian has non-positive non-trivial eigenvalue");
 
-  return static_cast<double>(numNodes_) * sumReciprocal;
+  return static_cast<double>(numNodes_) * nonTrivial.cwiseInverse().sum();
 }
 
 Eigen::MatrixXd
@@ -1167,12 +1166,8 @@ ResistanceDistanceAnalysis::computeTotalResistancePerNode(
   Eigen::VectorXd diagX = Eigen::VectorXd::Zero(N);
   Eigen::VectorXd rowSumsX = Eigen::VectorXd::Zero(N);
 
-  for (size_t j = 0; j < nJ; ++j) {
-    const Eigen::Index orig =
-      static_cast<Eigen::Index>(data.reducedJunctionNodes[j]);
-    diagX(orig) = diagXJ(static_cast<Eigen::Index>(j));
-    rowSumsX(orig) = yJ(static_cast<Eigen::Index>(j));
-  }
+  diagX(data.reducedJunctionNodes) = diagXJ;
+  rowSumsX(data.reducedJunctionNodes) = yJ;
 
   std::vector<double> suffRight;
   for (size_t cIdx = 0; cIdx < data.chains.size(); ++cIdx) {

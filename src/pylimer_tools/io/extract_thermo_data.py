@@ -5,13 +5,15 @@ import csv
 import hashlib
 import io
 import os
+import re
 import warnings
-from typing import IO, List, Optional, Tuple, Union
+from typing import IO
 
-import numpy as np
 import pandas as pd
 
 from pylimer_tools.utils.cache_utility import CacheEntry, PathLike
+
+_DECIMAL_NUMBER: re.Pattern[str] = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 
 def _is_numeric_string(test: str) -> bool:
@@ -35,7 +37,7 @@ def _is_numeric_string(test: str) -> bool:
 
 def detect_headers(
     file: PathLike, max_nr_of_lines_to_read: int = 1500, use_cache: bool = True
-) -> List[str]:
+) -> list[str]:
     """
     Read `max_nr_of_lines_to_read` lines from the given file and return all possible header lines.
 
@@ -61,9 +63,9 @@ def detect_headers(
             return cache_content
 
     lines_read = 0
-    previous_line: Optional[str] = None
-    prev_tokens: List[str] = []
-    results: List[str] = []
+    previous_line: str | None = None
+    prev_tokens: list[str] = []
+    results: list[str] = []
     skip_prefixes = (
         "Memory usage per processor",
         "Setting up Verlet run",
@@ -74,7 +76,7 @@ def detect_headers(
         "Results reported at",
         "WARNING",
     )
-    with open(file_path, "r") as f:
+    with open(file_path) as f:
         for line in f:
             line_tokens = line.split()
             if previous_line is not None and len(prev_tokens) > 2:
@@ -105,11 +107,11 @@ def detect_headers(
 
 def read_one_group(
     fp: IO[str],
-    header: Union[str, List[str]],
+    header: str | list[str],
     min_line_len: int = 4,
     additional_lines_skip: int = 0,
     lines_to_read_till_header: float = 1e3,
-) -> Optional[io.StringIO]:
+) -> io.StringIO | None:
     """
     Read one group of csv lines from the file.
 
@@ -142,7 +144,7 @@ def read_one_group(
     def check_skip_line(line: str, header: str) -> bool:
         return bool(line) and not line.startswith(header)
 
-    def check_skip_line_header_list(line: str, header: List[str]) -> bool:
+    def check_skip_line_header_list(line: str, header: list[str]) -> bool:
         if not line:
             return False
         for header_line in header:
@@ -163,9 +165,7 @@ def read_one_group(
             and lines_to_read_till_header > 0
         ):
             raise RuntimeError(
-                "Skipped {} lines, not encountered any header yet.".format(
-                    n_lines_skipped
-                )
+                f"Skipped {n_lines_skipped} lines, not encountered any header yet."
             )
     # found header. Take next few lines:
     if not line:
@@ -208,7 +208,7 @@ def read_one_group(
 
 
 def get_thermo_cache_name_suffix(
-    header: Union[str, List[str], None] = "Step Temp E_pair E_mol TotEng Press",
+    header: str | list[str] | None = "Step Temp E_pair E_mol TotEng Press",
     texts_to_read: float = 50,
     min_line_len: float = 5,
 ) -> str:
@@ -237,7 +237,7 @@ def get_thermo_cache_name_suffix(
 
 def extract_thermo_params(
     file: PathLike,
-    header: Union[str, List[str], None] = "Step Temp E_pair E_mol TotEng Press",
+    header: str | list[str] | None = "Step Temp E_pair E_mol TotEng Press",
     texts_to_read: int = 50,
     min_line_len: int = 5,
     use_cache: bool = True,
@@ -293,9 +293,8 @@ def extract_thermo_params(
         if len(header) == 0:
             raise RuntimeError(
                 "Failed to find suitable header. "
-                + "Set a higher value of `lines_to_read_to_detect_header` if the file '{}' is appropriate.".format(
-                    file_path
-                )
+                + "Set a higher value of `lines_to_read_to_detect_header` if the "
+                f"file '{file_path}' is appropriate."
             )
 
     suffix = get_thermo_cache_name_suffix(header, texts_to_read, min_line_len)
@@ -315,12 +314,12 @@ def extract_thermo_params(
             )
         except Exception as e:
             warnings.warn(
-                "Error reading temporary CSV thermo buffer: {}".format(e),
+                f"Error reading temporary CSV thermo buffer: {e}",
                 source=e,
             )
             return pd.DataFrame()
 
-    with open(file_path, "r") as fp:
+    with open(file_path) as fp:
         tmp_csv_buffer = read_one_group(
             fp,
             header,
@@ -328,7 +327,7 @@ def extract_thermo_params(
             lines_to_read_till_header=lines_to_read_till_header,
         )
         n_texts_read = 1
-        tmp_csv_buffers: List[io.StringIO] = []
+        tmp_csv_buffers: list[io.StringIO] = []
         if tmp_csv_buffer is not None:
             tmp_csv_buffers.append(tmp_csv_buffer)
         while n_texts_read < texts_to_read:
@@ -399,9 +398,9 @@ def _detect_separator(sample_lines: list[str]) -> str:
 
 def read_multi_section_separated_value_file(
     file: PathLike,
-    separator: Optional[str] = None,
+    separator: str | None = None,
     use_cache: bool = True,
-    comment: Optional[str] = None,
+    comment: str | None = None,
     skip_err: bool = False,
 ) -> pd.DataFrame:
     """
@@ -449,8 +448,8 @@ def read_multi_section_separated_value_file(
 
     comment_char = comment if comment is not None else "#"
     if separator is None:
-        sample_lines: List[str] = []
-        with open(file_path, "r") as f:
+        sample_lines: list[str] = []
+        with open(file_path) as f:
             for line in f:
                 cleaned = line.split(comment_char, 1)[0].strip()
                 if cleaned:
@@ -459,17 +458,17 @@ def read_multi_section_separated_value_file(
                         break
         separator = _detect_separator(sample_lines)
 
-    def split_tokens(line_text: str) -> List[str]:
+    def split_tokens(line_text: str) -> list[str]:
         if separator == " ":
             return line_text.split()
         return [tok for tok in line_text.split(separator) if tok]
 
-    raw_sections: List[Tuple[List[str], List[List[str]]]] = []
-    current_headers: Optional[List[str]] = None
-    current_rows: List[List[str]] = []
+    raw_sections: list[tuple[list[str], list[list[str]]]] = []
+    current_headers: list[str] | None = None
+    current_rows: list[list[str]] = []
     previous_len = -1
 
-    with open(file_path, "r") as fp:
+    with open(file_path) as fp:
         for raw_line in fp:
             hash_pos = raw_line.find("#")
             if hash_pos != -1:
@@ -505,19 +504,18 @@ def read_multi_section_separated_value_file(
         return pd.DataFrame()
 
     # Validate sections, collect unified header list and dtypes in memory
-    all_headers: List[str] = []
+    all_headers: list[str] = []
     all_headers_set = set()
-    detected_dtypes = {}
-    valid_sections: List[Tuple[List[str], List[List[str]]]] = []
+    numeric_headers: list[str] = []
+    valid_sections: list[tuple[list[str], list[list[str]]]] = []
 
     for headers, rows in raw_sections:
         if not rows or not headers or (len(headers) == 1 and headers[0] == ""):
             continue
         if sum(1 for h in headers if _is_numeric_string(h)) > 0.5 * len(headers):
             warnings.warn(
-                "CSV file {} has header line {}, which does not seem to be a header.".format(
-                    file_path, separator.join(headers)
-                )
+                f"CSV file {file_path} has header line {separator.join(headers)}, "
+                "which does not seem to be a header."
             )
         first_row = rows[0]
         if len(first_row) != len(headers):
@@ -530,17 +528,14 @@ def read_multi_section_separated_value_file(
             )
         for i, h in enumerate(headers):
             if h not in all_headers_set:
-                val = first_row[i]
-                if val and all(c.isdigit() or c == "-" for c in val):
-                    detected_dtypes[h] = np.int64
-                elif val and all(c.isdigit() or c in "-.eE" for c in val):
-                    detected_dtypes[h] = np.float64
+                if _DECIMAL_NUMBER.fullmatch(first_row[i]):
+                    numeric_headers.append(h)
                 all_headers_set.add(h)
                 all_headers.append(h)
         valid_sections.append((headers, rows))
 
     if not valid_sections or not all_headers:
-        warnings.warn("Data file '{}' turned out to be empty".format(file_path))
+        warnings.warn(f"Data file '{file_path}' turned out to be empty")
         return pd.DataFrame()
 
     # Assemble single tab-delimited in-memory buffer and parse with pandas C engine
@@ -560,12 +555,17 @@ def read_multi_section_separated_value_file(
             csv_buffer,
             sep="\t",
             engine="c",
-            dtype=detected_dtypes,  # type: ignore[arg-type]
+            low_memory=False,  # infer the types from all rows, not per chunk
             na_values=["NaN"],
         )
     except pd.errors.EmptyDataError:
-        warnings.warn("Data file '{}' turned out to be empty".format(file_path))
+        warnings.warn(f"Data file '{file_path}' turned out to be empty")
         return pd.DataFrame()
+    # Broken values in columns that start out with a number shall not go unnoticed.
+    # The type itself cannot be told from the first row: integer columns
+    # may continue with decimals, or be missing (i.e., NaN) in another section.
+    for header in numeric_headers:
+        df[header] = pd.to_numeric(df[header], errors="raise")
     cache.store(df)
 
     return df

@@ -849,6 +849,72 @@ namespace {
     return true;
   }
 
+  /**
+   * @brief Resize all per-atom arrays that get read to `nRows`, keeping the
+   * rows read so far.
+   */
+  void resizeAtomRows(const AtomColumnPlan& plan,
+                      const size_t nRows,
+                      const bool readAtom,
+                      DumpFrameSoA& out)
+  {
+    if (readAtom) {
+      out.ids.resize(nRows);
+      out.types.resize(nRows);
+      out.coords.conservativeResize(static_cast<Eigen::Index>(nRows) * 3);
+      out.nx.resize(nRows, 0);
+      out.ny.resize(nRows, 0);
+      out.nz.resize(nRows, 0);
+    }
+    for (const DumpAtomColumn& col : plan.columns) {
+      if (col.extraVec != nullptr) {
+        col.extraVec->resize(nRows);
+      }
+    }
+  }
+
+  /**
+   * @brief Read the atom rows of a frame that does not state its number of
+   * atoms, up to the next "ITEM:" line or the end of the frame.
+   *
+   * @param nextLine `bool(std::string_view&)`, provides the next raw line
+   * @param pushBackLine `void(std::string_view)`, returns the "ITEM:" line that
+   * ended the section
+   */
+  template<typename NextLine, typename PushBackLine>
+  void parseUncountedAtomRows(const AtomColumnPlan& plan,
+                              const bool readAtom,
+                              DumpFrameSoA& out,
+                              NextLine&& nextLine,
+                              PushBackLine&& pushBackLine)
+  {
+    constexpr size_t initialCapacity = 1024;
+    size_t capacity = 0;
+    size_t nRows = 0;
+    std::string errMsg;
+    std::string_view lineView;
+    while (nextLine(lineView)) {
+      const std::string_view row = trimDumpKeyView(lineView);
+      if (row.empty()) {
+        continue;
+      }
+      if (row.starts_with("ITEM:")) {
+        pushBackLine(lineView);
+        break;
+      }
+      if (nRows == capacity) {
+        // grow geometrically: Eigen itself would reallocate for every row
+        capacity = std::max(initialCapacity, 2 * capacity);
+        resizeAtomRows(plan, capacity, readAtom, out);
+      }
+      if (!parseTextAtomRowAt(plan, row, nRows, readAtom, out, errMsg)) {
+        throw std::runtime_error(errMsg);
+      }
+      ++nRows;
+    }
+    resizeAtomRows(plan, nRows, readAtom, out);
+  }
+
   std::string formatDoubleForTokenizer(const double v)
   {
     std::string out;
@@ -1632,21 +1698,7 @@ DumpFileParser::readBinaryFrameSoAByByteRange(
   result.hasAtomTypeColumn = plan.hasTypeCol;
   result.hasAtomPositionColumns = plan.hasXCol && plan.hasYCol && plan.hasZCol;
 
-  if (readAtom) {
-    result.ids.resize(nAtomsSz);
-    result.types.resize(nAtomsSz);
-    result.coords.resize(static_cast<Eigen::Index>(nAtomsSz) * 3);
-    result.nx.resize(nAtomsSz, 0);
-    result.ny.resize(nAtomsSz, 0);
-    result.nz.resize(nAtomsSz, 0);
-  }
-  if (readExtraAtom) {
-    for (const DumpAtomColumn& col : plan.columns) {
-      if (col.extraVec != nullptr) {
-        col.extraVec->resize(nAtomsSz);
-      }
-    }
-  }
+  resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
   size_t atomCursorIdx = 0;
   const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
@@ -1892,21 +1944,7 @@ DumpFileParser::readTextFrameSoAByByteRange(
         plan.hasXCol && plan.hasYCol && plan.hasZCol;
 
       if (hasNumAtoms) {
-        if (readAtom) {
-          result.ids.resize(nAtomsSz);
-          result.types.resize(nAtomsSz);
-          result.coords.resize(static_cast<Eigen::Index>(nAtomsSz) * 3);
-          result.nx.resize(nAtomsSz, 0);
-          result.ny.resize(nAtomsSz, 0);
-          result.nz.resize(nAtomsSz, 0);
-        }
-        if (readExtraAtom) {
-          for (const DumpAtomColumn& col : plan.columns) {
-            if (col.extraVec != nullptr) {
-              col.extraVec->resize(nAtomsSz);
-            }
-          }
-        }
+        resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
 #ifdef OPENMP_FOUND
         const int maxThreads = omp_in_parallel() ? 1 : omp_get_max_threads();
@@ -1953,43 +1991,14 @@ DumpFileParser::readTextFrameSoAByByteRange(
           }
         }
       } else {
-        // Unknown NUMBER OF ATOMS: grow dynamically until next ITEM: or frame
-        // end
-        std::vector<double> dynCoords;
-        size_t rowIdx = 0;
-        std::string_view lineView;
-        while (pylimer_tools::utils::nextLineView(cursor, end, lineView)) {
-          const std::string_view cleanedAtomLine = trimDumpKeyView(lineView);
-          if (cleanedAtomLine.empty()) {
-            continue;
-          }
-          if (cleanedAtomLine.starts_with("ITEM:")) {
-            cursor = lineView.data();
-            break;
-          }
-          if (readAtom) {
-            result.ids.resize(rowIdx + 1);
-            result.types.resize(rowIdx + 1);
-            result.coords.conservativeResize(
-              static_cast<Eigen::Index>(rowIdx + 1) * 3);
-            result.nx.resize(rowIdx + 1, 0);
-            result.ny.resize(rowIdx + 1, 0);
-            result.nz.resize(rowIdx + 1, 0);
-          }
-          if (readExtraAtom) {
-            for (const DumpAtomColumn& col : plan.columns) {
-              if (col.extraVec != nullptr) {
-                col.extraVec->resize(rowIdx + 1);
-              }
-            }
-          }
-          std::string errMsg;
-          if (!parseTextAtomRowAt(
-                plan, cleanedAtomLine, rowIdx, readAtom, result, errMsg)) {
-            throw std::runtime_error(errMsg);
-          }
-          ++rowIdx;
-        }
+        parseUncountedAtomRows(
+          plan,
+          readAtom,
+          result,
+          [&](std::string_view& line) -> bool {
+            return pylimer_tools::utils::nextLineView(cursor, end, line);
+          },
+          [&](const std::string_view line) { cursor = line.data(); });
       }
 
       result.hasAtoms = true;
@@ -2087,21 +2096,7 @@ DumpFileParser::readBinaryFrameSoAFromStream(
   result.hasAtomTypeColumn = plan.hasTypeCol;
   result.hasAtomPositionColumns = plan.hasXCol && plan.hasYCol && plan.hasZCol;
 
-  if (readAtom) {
-    result.ids.resize(nAtomsSz);
-    result.types.resize(nAtomsSz);
-    result.coords.resize(static_cast<Eigen::Index>(nAtomsSz) * 3);
-    result.nx.resize(nAtomsSz, 0);
-    result.ny.resize(nAtomsSz, 0);
-    result.nz.resize(nAtomsSz, 0);
-  }
-  if (readExtraAtom) {
-    for (const DumpAtomColumn& col : plan.columns) {
-      if (col.extraVec != nullptr) {
-        col.extraVec->resize(nAtomsSz);
-      }
-    }
-  }
+  resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
   size_t atomCursorIdx = 0;
   const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
@@ -2359,21 +2354,7 @@ DumpFileParser::readTextFrameSoAFromStream(
         plan.hasXCol && plan.hasYCol && plan.hasZCol;
 
       if (hasNumAtoms) {
-        if (readAtom) {
-          result.ids.resize(nAtomsSz);
-          result.types.resize(nAtomsSz);
-          result.coords.resize(static_cast<Eigen::Index>(nAtomsSz) * 3);
-          result.nx.resize(nAtomsSz, 0);
-          result.ny.resize(nAtomsSz, 0);
-          result.nz.resize(nAtomsSz, 0);
-        }
-        if (readExtraAtom) {
-          for (const DumpAtomColumn& col : plan.columns) {
-            if (col.extraVec != nullptr) {
-              col.extraVec->resize(nAtomsSz);
-            }
-          }
-        }
+        resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
         const size_t rowsRead = reader.parseRows(
           nAtomsSz,
@@ -2387,40 +2368,14 @@ DumpFileParser::readTextFrameSoAFromStream(
         RUNTIME_EXP_IFN(rowsRead == nAtomsSz,
                         "File ended before all atoms could be read");
       } else {
-        size_t rowIdx = 0;
-        std::string_view lineView;
-        while (reader.nextRawLine(lineView)) {
-          const std::string_view cleanedAtomLine = trimDumpKeyView(lineView);
-          if (cleanedAtomLine.empty()) {
-            continue;
-          }
-          if (cleanedAtomLine.starts_with("ITEM:")) {
-            reader.pushBackLine(lineView);
-            break;
-          }
-          if (readAtom) {
-            result.ids.resize(rowIdx + 1);
-            result.types.resize(rowIdx + 1);
-            result.coords.conservativeResize(
-              static_cast<Eigen::Index>(rowIdx + 1) * 3);
-            result.nx.resize(rowIdx + 1, 0);
-            result.ny.resize(rowIdx + 1, 0);
-            result.nz.resize(rowIdx + 1, 0);
-          }
-          if (readExtraAtom) {
-            for (const DumpAtomColumn& col : plan.columns) {
-              if (col.extraVec != nullptr) {
-                col.extraVec->resize(rowIdx + 1);
-              }
-            }
-          }
-          std::string errMsg;
-          if (!parseTextAtomRowAt(
-                plan, cleanedAtomLine, rowIdx, readAtom, result, errMsg)) {
-            throw std::runtime_error(errMsg);
-          }
-          ++rowIdx;
-        }
+        parseUncountedAtomRows(
+          plan,
+          readAtom,
+          result,
+          [&](std::string_view& line) -> bool {
+            return reader.nextRawLine(line);
+          },
+          [&](const std::string_view line) { reader.pushBackLine(line); });
       }
 
       result.hasAtoms = true;

@@ -1,6 +1,5 @@
 import math
 from enum import Enum
-from typing import Optional, Union
 
 import pint
 from pint import Quantity, UnitRegistry
@@ -134,7 +133,7 @@ class Parameters:
     def get_base_distance_units(self) -> pint.Quantity:
         return self.get("distance_units")
 
-    def get_entanglement_density(self, g_e: Optional[pint.Quantity] = None) -> float:
+    def get_entanglement_density(self, g_e: pint.Quantity | None = None) -> float:
         """
         Returns the number of entanglements per unit volume of this particular parameter set.
 
@@ -194,7 +193,7 @@ def assemble_gaussian_parameters_from_kuhn(
     density: Quantity,
     entanglement_modulus: Quantity,
     characteristic_ratio: Quantity,
-    temperature: Union[Quantity, None] = None,
+    temperature: Quantity | None = None,
     name: str = "",
 ) -> Parameters:
     """
@@ -282,12 +281,12 @@ def get_kg_lj_parameters_for_polymer(polymer_name: str) -> Parameters:
             "C_inf": row["C_inf"] * ureg(""),
         },
         ureg,
-        name="kg-lj-{}".format(polymer_name),
+        name=f"kg-lj-{polymer_name}",
     )
 
 
 def get_kuhn_parameters_for_polymer(
-    polymer_name: str, ureg: Union[UnitRegistry, None] = None
+    polymer_name: str, ureg: UnitRegistry | None = None
 ) -> Parameters:
     """
     Returns a Parameters object containing
@@ -320,12 +319,12 @@ def get_kuhn_parameters_for_polymer(
             "distance_units": 1 * ureg.nanometer,
         },
         ureg,
-        name="kuhn-si-{}".format(polymer_name),
+        name=f"kuhn-si-{polymer_name}",
     )
 
 
 def get_gaussian_parameters_for_polymer(
-    polymer_name: str, ureg: Union[UnitRegistry, None] = None
+    polymer_name: str, ureg: UnitRegistry | None = None
 ) -> Parameters:
     """
     Returns a Parameters object containing
@@ -354,7 +353,7 @@ def get_gaussian_parameters_for_polymer(
         entanglement_modulus=ge_1,
         characteristic_ratio=characteristic_ratio,
         temperature=temperature,
-        name="si-{}".format(polymer_name),
+        name=f"si-{polymer_name}",
     )
 
 

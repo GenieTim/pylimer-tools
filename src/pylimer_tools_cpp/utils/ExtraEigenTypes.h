@@ -33,17 +33,7 @@ bool
 operator==(const Eigen::DenseBase<Derived>& eigenVec,
            const std::vector<T>& stdVec)
 {
-  if (eigenVec.size() != static_cast<Eigen::Index>(stdVec.size())) {
-    return false;
-  }
-
-  for (Eigen::Index i = 0; i < eigenVec.size(); ++i) {
-    if (eigenVec(i) != stdVec[static_cast<size_t>(i)]) {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::equal(eigenVec, stdVec);
 }
 
 template<typename Derived>

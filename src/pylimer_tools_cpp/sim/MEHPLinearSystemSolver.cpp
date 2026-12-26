@@ -81,6 +81,11 @@ namespace {
     return gradScratch.norm();
   }
 
+  /**
+   * @brief Assemble the force balance `L * X = constants`, where L is the
+   * (positive semi-definite) graph Laplacian weighted with the spring
+   * constants.
+   */
   void assembleLinearSystem(const MEHPNetwork& net,
                             const double kappa,
                             const bool is2D,
@@ -107,14 +112,14 @@ namespace {
       const Eigen::Index idxB = static_cast<Eigen::Index>(idxBInt);
       const double multiplier = kappa / net.springContourLength[sIdx];
 
-      triplets.emplace_back(idxAInt, idxBInt, multiplier);
-      triplets.emplace_back(idxBInt, idxAInt, multiplier);
-      diagonal[idxA] -= multiplier;
-      diagonal[idxB] -= multiplier;
+      triplets.emplace_back(idxAInt, idxBInt, -multiplier);
+      triplets.emplace_back(idxBInt, idxAInt, -multiplier);
+      diagonal[idxA] += multiplier;
+      diagonal[idxB] += multiplier;
 
       const Eigen::Vector3d offset = net.springBoxOffset.segment<3>(3 * sIdx);
-      constants.segment<3>(3 * idxA) -= offset * multiplier;
-      constants.segment<3>(3 * idxB) += offset * multiplier;
+      constants.segment<3>(3 * idxA) += offset * multiplier;
+      constants.segment<3>(3 * idxB) -= offset * multiplier;
     }
 
     if (is2D && nLinks > 0) {
@@ -143,10 +148,10 @@ namespace {
     for (const BrokenSpringInfo& bs : brokenUpdates) {
       const Eigen::Index idxA = static_cast<Eigen::Index>(bs.idxA);
       const Eigen::Index idxB = static_cast<Eigen::Index>(bs.idxB);
-      sysMatrix.coeffRef(idxA, idxB) -= bs.multiplier;
-      sysMatrix.coeffRef(idxB, idxA) -= bs.multiplier;
-      sysMatrix.coeffRef(idxA, idxA) += bs.multiplier;
-      sysMatrix.coeffRef(idxB, idxB) += bs.multiplier;
+      sysMatrix.coeffRef(idxA, idxB) += bs.multiplier;
+      sysMatrix.coeffRef(idxB, idxA) += bs.multiplier;
+      sysMatrix.coeffRef(idxA, idxA) -= bs.multiplier;
+      sysMatrix.coeffRef(idxB, idxB) -= bs.multiplier;
     }
   }
 
@@ -183,7 +188,7 @@ namespace {
   {
     RUNTIME_EXP(std::string(action) + " with solver " +
                 std::to_string(effectiveSolverChoice) + " (" +
-                SLESolverNames[effectiveSolverChoice] +
+                std::string(SLESolverNames[effectiveSolverChoice]) +
                 "). Solver info: " + std::to_string(info));
   }
 
@@ -276,15 +281,13 @@ namespace {
       return Eigen::VectorXd::Zero(constants.size());
     }
 
-    // assembleLinearSystem produces the singular -L * X = constants; solve the
-    // equivalent positive definite system instead
-    Eigen::SparseMatrix<double> laplacian = -sysMatrix;
-    const Eigen::VectorXd diag = laplacian.diagonal();
+    // the Laplacian is singular; solve the equivalent positive definite system
     std::vector<std::vector<size_t>> components;
-    pylimer_tools::utils::computeConnectedComponents(laplacian, components);
-    pinComponents(laplacian, components);
+    pylimer_tools::utils::computeConnectedComponents(sysMatrix, components);
+    Eigen::SparseMatrix<double> pinnedMatrix = sysMatrix;
+    pinComponents(pinnedMatrix, components);
 
-    solver.compute(laplacian);
+    solver.compute(pinnedMatrix);
     if (solver.info() != Eigen::Success) {
       throwSolverFailure("System matrix computation failed",
                          effectiveSolverChoice,
@@ -293,14 +296,14 @@ namespace {
 
     const int numCols = is2D ? 2 : 3;
     const Eigen::MatrixXd rhs =
-      -unpackVectorToMatrixX3(constants, nLinks).leftCols(numCols);
+      unpackVectorToMatrixX3(constants, nLinks).leftCols(numCols);
     Eigen::MatrixXd solCols = solver.solve(rhs);
     if (solver.info() != Eigen::Success) {
       throwSolverFailure(
         "System could not be solved", effectiveSolverChoice, solver.info());
     }
     restoreJacobiCgTranslations(
-      diag,
+      sysMatrix.diagonal(),
       components,
       unpackVectorToMatrixX3(initialSolution, nLinks).leftCols(numCols),
       solCols);
@@ -549,24 +552,19 @@ namespace {
     }
 
     const int numCols = is2D ? 2 : 3;
-    const Eigen::MatrixX3d rawRhs = unpackVectorToMatrixX3(constants, nLinks);
-    const Eigen::MatrixX3d rawInit =
-      unpackVectorToMatrixX3(initialSolution, nLinks);
-
-    // assembleLinearSystem produces -L * X = constants; negate both to get
-    // SPSD +L * X = -constants.
-    const Eigen::SparseMatrix<double> posA = -sysMatrix;
-    const Eigen::MatrixXd posB = -rawRhs.leftCols(numCols);
-    const Eigen::MatrixXd initCols = rawInit.leftCols(numCols);
+    const Eigen::MatrixXd rhs =
+      unpackVectorToMatrixX3(constants, nLinks).leftCols(numCols);
+    const Eigen::MatrixXd initCols =
+      unpackVectorToMatrixX3(initialSolution, nLinks).leftCols(numCols);
     Eigen::MatrixXd solCols = initCols;
 
     pylimer_tools::utils::AMGSolver amgSolver;
-    amgSolver.compute(posA);
+    amgSolver.compute(sysMatrix);
 
     int amgIters = 0;
     const double tol = std::max(residualReduction, 1e-15);
     const bool converged =
-      amgSolver.solve(posB,
+      amgSolver.solve(rhs,
                       solCols,
                       tol,
                       maxIterations,
@@ -574,8 +572,9 @@ namespace {
                       /*projectPerComponentZeroModes=*/true);
 
     std::vector<std::vector<size_t>> components;
-    pylimer_tools::utils::computeConnectedComponents(posA, components);
-    restoreJacobiCgTranslations(posA.diagonal(), components, initCols, solCols);
+    pylimer_tools::utils::computeConnectedComponents(sysMatrix, components);
+    restoreJacobiCgTranslations(
+      sysMatrix.diagonal(), components, initCols, solCols);
 
     iterationsDone += static_cast<size_t>(amgIters);
     exitReason = converged ? ExitReason::X_TOLERANCE : ExitReason::MAX_STEPS;
@@ -819,10 +818,9 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
         break;
       }
       case SLESolver::CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY: {
-        Eigen::ConjugateGradient<
-          Eigen::SparseMatrix<double>,
-          Eigen::Lower | Eigen::Upper,
-          Eigen::IncompleteCholesky<double, Eigen::Lower | Eigen::Upper>>
+        Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
+                                 Eigen::Lower | Eigen::Upper,
+                                 Eigen::IncompleteCholesky<double>>
           solver;
         finalCoordinates = solveIterativeScalar(solver,
                                                 sysMatrix,
@@ -1040,7 +1038,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
         break;
 #else
         throw std::invalid_argument(
-          SLESolverNames[effectiveSolverChoice] +
+          std::string(SLESolverNames[effectiveSolverChoice]) +
           " solver is only available on Apple platforms.");
 #endif
       }
@@ -1112,7 +1110,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
         this->config.nonConvergenceBehaviour ==
           NonConvergenceBehaviour::THROW) {
       throw std::runtime_error(
-        "Linear solver " + SLESolverNames[effectiveSolverChoice] +
+        "Linear solver " + std::string(SLESolverNames[effectiveSolverChoice]) +
         " did not converge within " +
         std::to_string(this->config.maxIterations) +
         " iterations. Increase maxIterations or residualReduction, use another "

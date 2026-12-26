@@ -854,17 +854,25 @@ kernel void dpd_deform_positions_count_cells(
                             static_cast<float>(v[2]));
   }
 
+  /** The 3-vector at the given index of x, y, z, x, ..., padded with zero. */
+  inline simd_float4 toPaddedSimdFloat4(const Eigen::VectorXd& vectors,
+                                        const Eigen::Index idx)
+  {
+    return simd_make_float4(toSimdFloat3(vectors.segment<3>(3 * idx)), 0.0f);
+  }
+
+  /** The buffer's float4 elements as columns. */
+  inline Eigen::Map<const Eigen::Matrix4Xf> mapFloat4Buffer(
+    id<MTLBuffer> buffer,
+    const Eigen::Index numElements)
+  {
+    return { static_cast<const float*>([buffer contents]), 4, numElements };
+  }
+
   inline simd_float3x3 toSimdFloat3x3(const Eigen::Matrix3d& m)
   {
-    return simd_matrix(simd_make_float3(static_cast<float>(m(0, 0)),
-                                        static_cast<float>(m(1, 0)),
-                                        static_cast<float>(m(2, 0))),
-                       simd_make_float3(static_cast<float>(m(0, 1)),
-                                        static_cast<float>(m(1, 1)),
-                                        static_cast<float>(m(2, 1))),
-                       simd_make_float3(static_cast<float>(m(0, 2)),
-                                        static_cast<float>(m(1, 2)),
-                                        static_cast<float>(m(2, 2))));
+    return simd_matrix(
+      toSimdFloat3(m.col(0)), toSimdFloat3(m.col(1)), toSimdFloat3(m.col(2)));
   }
 
   /** The box images of a bond offset, which is always a lattice vector. */
@@ -943,12 +951,8 @@ kernel void dpd_deform_positions_count_cells(
     out.HredInv = toSimdFloat3x3(box.getReducedInverseCellMatrix());
     out.origin = toSimdFloat3(box.getOrigin());
     const Eigen::Array3d boxL = box.getL();
-    out.boxL = simd_make_float3(static_cast<float>(boxL[0]),
-                                static_cast<float>(boxL[1]),
-                                static_cast<float>(boxL[2]));
-    out.invBoxL = simd_make_float3(static_cast<float>(1.0 / boxL[0]),
-                                   static_cast<float>(1.0 / boxL[1]),
-                                   static_cast<float>(1.0 / boxL[2]));
+    out.boxL = toSimdFloat3(boxL.matrix());
+    out.invBoxL = toSimdFloat3((1.0 / boxL).matrix());
     out.nCells = simd_make_uint3(static_cast<uint32_t>(dims[0]),
                                  static_cast<uint32_t>(dims[1]),
                                  static_cast<uint32_t>(dims[2]));
@@ -960,11 +964,8 @@ kernel void dpd_deform_positions_count_cells(
     const std::array<double, 13>& voronoiHalfNormSq =
       box.getVoronoiHalfNormSq();
     for (size_t idx = 0; idx < 13; ++idx) {
-      const Eigen::Vector3d& w = voronoiVecs[idx];
       out.voronoiVecs[idx] =
-        simd_make_float4(static_cast<float>(w[0]),
-                         static_cast<float>(w[1]),
-                         static_cast<float>(w[2]),
+        simd_make_float4(toSimdFloat3(voronoiVecs[idx]),
                          static_cast<float>(voronoiHalfNormSq[idx]));
     }
     out.safeInscribedRadiusSq =
@@ -1013,32 +1014,24 @@ kernel void dpd_deform_positions_count_cells(
                                           const double volume)
   {
     const float* const ptr = static_cast<const float*>([bufPartial contents]);
-    double sxx = 0.0;
-    double syy = 0.0;
-    double szz = 0.0;
-    double sxy = 0.0;
-    double sxz = 0.0;
-    double syz = 0.0;
-    for (uint32_t t = 0; t < numTgs; ++t) {
-      const uint32_t base = t * 6u;
-      sxx += static_cast<double>(ptr[base + 0u]);
-      syy += static_cast<double>(ptr[base + 1u]);
-      szz += static_cast<double>(ptr[base + 2u]);
-      sxy += static_cast<double>(ptr[base + 3u]);
-      sxz += static_cast<double>(ptr[base + 4u]);
-      syz += static_cast<double>(ptr[base + 5u]);
-    }
+    // xx, yy, zz, xy, xz, yz per threadgroup
+    const Eigen::Vector<double, 6> sum =
+      Eigen::Map<const Eigen::Matrix<float, 6, Eigen::Dynamic>>(
+        ptr, 6, static_cast<Eigen::Index>(numTgs))
+        .cast<double>()
+        .rowwise()
+        .sum();
     const double invV = 1.0 / volume;
     Eigen::Matrix3d m = Eigen::Matrix3d::Zero();
-    m(0, 0) = sxx * invV;
-    m(1, 1) = syy * invV;
-    m(2, 2) = szz * invV;
-    m(0, 1) = sxy * invV;
-    m(1, 0) = sxy * invV;
-    m(0, 2) = sxz * invV;
-    m(2, 0) = sxz * invV;
-    m(1, 2) = syz * invV;
-    m(2, 1) = syz * invV;
+    m(0, 0) = sum[0] * invV;
+    m(1, 1) = sum[1] * invV;
+    m(2, 2) = sum[2] * invV;
+    m(0, 1) = sum[3] * invV;
+    m(1, 0) = sum[3] * invV;
+    m(0, 2) = sum[4] * invV;
+    m(2, 0) = sum[4] * invV;
+    m(1, 2) = sum[5] * invV;
+    m(2, 1) = sum[5] * invV;
     return m;
   }
 
@@ -2115,9 +2108,6 @@ MetalDPDBackend::uploadState(const Eigen::VectorXd& coordinates,
     static_cast<simd_float4*>([this->impl->bufForces contents]);
 
   const double* const cData = coordinates.data();
-  const double* const vData = velocities.data();
-  const double* const vpData = velocitiesPlus.data();
-  const double* const fData = forces.data();
 
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(static) if (nAtomsIdx > 16384)
@@ -2144,18 +2134,9 @@ MetalDPDBackend::uploadState(const Eigen::VectorXd& coordinates,
                                 static_cast<float>(wz),
                                 0.0f);
     imgPtr[i] = simd_make_int4(nx, ny, nz, 0);
-    velPtr[i] = simd_make_float4(static_cast<float>(vData[base + 0]),
-                                 static_cast<float>(vData[base + 1]),
-                                 static_cast<float>(vData[base + 2]),
-                                 0.0f);
-    vpPtr[i] = simd_make_float4(static_cast<float>(vpData[base + 0]),
-                                static_cast<float>(vpData[base + 1]),
-                                static_cast<float>(vpData[base + 2]),
-                                0.0f);
-    fPtr[i] = simd_make_float4(static_cast<float>(fData[base + 0]),
-                               static_cast<float>(fData[base + 1]),
-                               static_cast<float>(fData[base + 2]),
-                               0.0f);
+    velPtr[i] = toPaddedSimdFloat4(velocities, i);
+    vpPtr[i] = toPaddedSimdFloat4(velocitiesPlus, i);
+    fPtr[i] = toPaddedSimdFloat4(forces, i);
   }
 }
 
@@ -2265,14 +2246,12 @@ MetalDPDBackend::uploadPairRepulsion(const std::vector<int>& atomTypeIdx,
   }
   this->impl->bufPairATable =
     utils::makeSharedBuffer(device, nTypes * nTypes * sizeof(float));
-  float* const tablePtr =
-    static_cast<float*>([this->impl->bufPairATable contents]);
-  for (size_t a = 0; a < nTypes; ++a) {
-    for (size_t b = 0; b < nTypes; ++b) {
-      tablePtr[a * nTypes + b] = static_cast<float>(
-        table(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(b)));
-    }
-  }
+  // the kernel indexes the table in row-major order
+  Eigen::Map<
+    Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(
+    static_cast<float*>([this->impl->bufPairATable contents]),
+    table.rows(),
+    table.cols()) = table.cast<float>();
   this->impl->numPairTypes = static_cast<uint32_t>(nTypes);
 }
 
@@ -2707,17 +2686,13 @@ namespace {
     if (nAtoms == 0) {
       return;
     }
-    const simd_float4* const src =
-      static_cast<const simd_float4*>([buffer contents]);
-    double* const dst = out.data();
+    const Eigen::Map<const Eigen::Matrix4Xf> src =
+      mapFloat4Buffer(buffer, nAtoms);
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(static) if (nAtoms > 16384)
 #endif
     for (Eigen::Index i = 0; i < nAtoms; ++i) {
-      const simd_float4 v = src[i];
-      dst[3 * i + 0] = static_cast<double>(v.x);
-      dst[3 * i + 1] = static_cast<double>(v.y);
-      dst[3 * i + 2] = static_cast<double>(v.z);
+      out.segment<3>(3 * i) = src.col(i).head<3>().cast<double>();
     }
   }
 } // namespace
@@ -2750,10 +2725,7 @@ MetalDPDBackend::addToForces(const Eigen::VectorXd& forceDelta)
 #pragma omp parallel for schedule(static) if (nAtomsIdx > 16384)
 #endif
   for (Eigen::Index i = 0; i < nAtomsIdx; ++i) {
-    fPtr[i] += simd_make_float4(static_cast<float>(forceDelta[3 * i + 0]),
-                                static_cast<float>(forceDelta[3 * i + 1]),
-                                static_cast<float>(forceDelta[3 * i + 2]),
-                                0.0f);
+    fPtr[i] += toPaddedSimdFloat4(forceDelta, i);
   }
 }
 
@@ -2777,30 +2749,21 @@ MetalDPDBackend::downloadCoordinatesOnly(
     return;
   }
 
-  const simd_float4* const wpPtr =
-    static_cast<const simd_float4*>([this->impl->bufWrappedPos contents]);
-  const simd_int4* const imgPtr =
-    static_cast<const simd_int4*>([this->impl->bufImageFlags contents]);
+  const Eigen::Map<const Eigen::Matrix4Xf> wrapped =
+    mapFloat4Buffer(this->impl->bufWrappedPos, nAtomsIdx);
+  const Eigen::Map<const Eigen::Matrix4Xi> images(
+    static_cast<const int*>([this->impl->bufImageFlags contents]),
+    4,
+    nAtomsIdx);
   const Eigen::Matrix3d& H = box.getCellMatrix();
-  double* const cData = coordinates.data();
 
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(static) if (nAtomsIdx > 16384)
 #endif
   for (Eigen::Index i = 0; i < nAtomsIdx; ++i) {
-    const Eigen::Index base = 3 * i;
-    const simd_float4 w = wpPtr[i];
-    const simd_int4 n = imgPtr[i];
-    const Eigen::Vector3d wVec(static_cast<double>(w.x),
-                               static_cast<double>(w.y),
-                               static_cast<double>(w.z));
-    const Eigen::Vector3d nVec(static_cast<double>(n.x),
-                               static_cast<double>(n.y),
-                               static_cast<double>(n.z));
-    const Eigen::Vector3d u = wVec + H * nVec;
-    cData[base + 0] = u[0];
-    cData[base + 1] = u[1];
-    cData[base + 2] = u[2];
+    const Eigen::Vector3d w = wrapped.col(i).head<3>().cast<double>();
+    const Eigen::Vector3d n = images.col(i).head<3>().cast<double>();
+    coordinates.segment<3>(3 * i) = w + H * n;
   }
 }
 

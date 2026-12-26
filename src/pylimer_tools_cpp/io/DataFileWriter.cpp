@@ -25,15 +25,6 @@ namespace {
   constexpr size_t PARALLEL_WRITE_THRESHOLD = 10000;
   constexpr size_t WRITE_IO_BUFFER_SIZE = 4 * 1024 * 1024;
 
-  template<typename T>
-  inline void appendInt(std::string& out, const T value)
-  {
-    char buf[32];
-    const std::to_chars_result res =
-      std::to_chars(buf, buf + sizeof(buf), value);
-    out.append(buf, static_cast<size_t>(res.ptr - buf));
-  }
-
   inline void appendDouble(std::string& out, const double value)
   {
     appendDoubleGeneral(out, value, std::numeric_limits<double>::digits10 + 1);
@@ -553,13 +544,13 @@ DataFileWriter::writeAtoms(std::ostream& file)
 
         switch (col.fieldType) {
           case FT::ATOM_ID:
-            appendInt(outBuf, atomId);
+            appendInteger(outBuf, atomId);
             break;
           case FT::MOLECULE_ID:
-            appendInt(outBuf, item.moleculeIdx);
+            appendInteger(outBuf, item.moleculeIdx);
             break;
           case FT::ATOM_TYPE:
-            appendInt(outBuf, atomType);
+            appendInteger(outBuf, atomType);
             break;
           case FT::X:
             appendDouble(outBuf, x);
@@ -571,13 +562,13 @@ DataFileWriter::writeAtoms(std::ostream& file)
             appendDouble(outBuf, z);
             break;
           case FT::NX:
-            appendInt(outBuf, nx);
+            appendInteger(outBuf, nx);
             break;
           case FT::NY:
-            appendInt(outBuf, ny);
+            appendInteger(outBuf, ny);
             break;
           case FT::NZ:
-            appendInt(outBuf, nz);
+            appendInteger(outBuf, nz);
             break;
           default:
             throw std::logic_error("Unhandled core field type in writeAtom.");
@@ -606,12 +597,13 @@ DataFileWriter::writeToFile(const std::string& filePath)
 #endif
 
   const size_t nrOfAtoms = this->universe.getNrOfAtoms();
-  const std::vector<int> allAtomTypes = this->universe.getAtomTypes();
   const std::map<int, double> masses = this->universe.getMasses();
 
-  int nrOfAtomTypes = pylimer_tools::utils::max_element<int>(allAtomTypes, 0);
-  for (const std::pair<const int, double>& massPair : masses) {
-    nrOfAtomTypes = std::max(nrOfAtomTypes, massPair.first);
+  int nrOfAtomTypes =
+    pylimer_tools::utils::max_element(this->universe.atoms().types, 0);
+  if (!masses.empty()) {
+    // the masses are sorted by atom type
+    nrOfAtomTypes = std::max(nrOfAtomTypes, masses.rbegin()->first);
   }
   if (nrOfAtomTypes < 1 && (nrOfAtoms > 0 || !masses.empty())) {
     nrOfAtomTypes = 1;
@@ -744,7 +736,8 @@ DataFileWriter::writeToFile(const std::string& filePath)
     writeFormattedRows(
       file, nrOfAtoms, 64, [&](const size_t i, std::string& outBuf) {
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(atomIds[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(atomIds[i])));
         outBuf.push_back('\t');
         appendDouble(outBuf, vx[i]);
         outBuf.push_back('\t');
@@ -766,13 +759,15 @@ DataFileWriter::writeToFile(const std::string& filePath)
           bondType = 1;
         }
         outBuf.push_back('\t');
-        appendInt(outBuf, i + 1);
+        appendInteger(outBuf, i + 1);
         outBuf.push_back('\t');
-        appendInt(outBuf, bondType);
+        appendInteger(outBuf, bondType);
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(bondFrom[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(bondFrom[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(bondTo[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(bondTo[i])));
         outBuf.push_back('\n');
       });
     file << '\n';
@@ -789,15 +784,18 @@ DataFileWriter::writeToFile(const std::string& filePath)
     writeFormattedRows(
       file, nrOfAngles, 40, [&](const size_t i, std::string& outBuf) {
         outBuf.push_back('\t');
-        appendInt(outBuf, i + 1);
+        appendInteger(outBuf, i + 1);
         outBuf.push_back('\t');
-        appendInt(outBuf, angleTypes[i]);
+        appendInteger(outBuf, angleTypes[i]);
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleFrom[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(angleFrom[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleVia[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(angleVia[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf, this->mapAtomId(static_cast<long int>(angleTo[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(angleTo[i])));
         outBuf.push_back('\n');
       });
     file << '\n';
@@ -819,21 +817,21 @@ DataFileWriter::writeToFile(const std::string& filePath)
     writeFormattedRows(
       file, nrOfDihedrals, 48, [&](const size_t i, std::string& outBuf) {
         outBuf.push_back('\t');
-        appendInt(outBuf, i + 1);
+        appendInteger(outBuf, i + 1);
         outBuf.push_back('\t');
-        appendInt(outBuf, dihedralTypes[i]);
+        appendInteger(outBuf, dihedralTypes[i]);
         outBuf.push_back('\t');
-        appendInt(outBuf,
-                  this->mapAtomId(static_cast<long int>(dihedralFrom[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(dihedralFrom[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf,
-                  this->mapAtomId(static_cast<long int>(dihedralVia1[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(dihedralVia1[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf,
-                  this->mapAtomId(static_cast<long int>(dihedralVia2[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(dihedralVia2[i])));
         outBuf.push_back('\t');
-        appendInt(outBuf,
-                  this->mapAtomId(static_cast<long int>(dihedralTo[i])));
+        appendInteger(outBuf,
+                      this->mapAtomId(static_cast<long int>(dihedralTo[i])));
         outBuf.push_back('\n');
       });
     file << '\n';

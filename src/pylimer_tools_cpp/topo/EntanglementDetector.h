@@ -5,6 +5,7 @@
 #include "../entities/Universe.h"
 #include "../sim/MCSimulator.h"
 #include "../sim/MEHPUtilityStructures.h"
+#include "../utils/StringUtils.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Dense>
 #include <algorithm>
@@ -31,8 +32,7 @@ enum class EntanglementFilteringMode
 inline EntanglementFilteringMode
 parseEntanglementFilteringMode(const std::string& str)
 {
-  std::string s = str;
-  std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+  const std::string s = pylimer_tools::utils::toLowerCase(str);
   if (s == "prune_upfront" || s == "prune" || s == "active_only") {
     return EntanglementFilteringMode::PRUNE_UPFRONT;
   }
@@ -476,8 +476,7 @@ enum class LoopCycleMode
 inline LoopCycleMode
 parseLoopCycleMode(const std::string& str)
 {
-  std::string s = str;
-  std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+  const std::string s = pylimer_tools::utils::toLowerCase(str);
   if (s == "minimum_cycle_basis" || s == "mcb" || s == "basis") {
     return LoopCycleMode::MINIMUM_CYCLE_BASIS;
   }

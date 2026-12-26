@@ -15,6 +15,7 @@
 #include "../sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../sim/MEHPSolver.h"
 #include "../sim/RouseBrownianSimulator.h"
+#include "GilRelease.h"
 
 #include <algorithm>
 #include <cassert>
@@ -29,12 +30,14 @@
 #include <pybind11/stl.h>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 
 using namespace pylimer_tools::sim;
+using pylimer_tools::bindings::ReleaseGil;
 
 namespace pylimer_tools::sim::mehp {
 /**
@@ -196,6 +199,29 @@ public:
     return MEHPForceEvaluator::evaluateStressTensor(
       net, springVectors, volume, is2D);
   }
+
+  // Not overridable in Python. The default implementations call a Python method
+  // for each spring: hold the GIL for the whole loop, as re-acquiring it each
+  // time can take a full switch interval (5 ms) if other threads are busy.
+  [[nodiscard]] Eigen::VectorXd evaluateNetworkHessianVectorProduct(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const Eigen::VectorXd& v,
+    const bool is2D) const override
+  {
+    const py::gil_scoped_acquire gil;
+    return MEHPForceEvaluator::evaluateNetworkHessianVectorProduct(
+      net, u, v, is2D);
+  }
+
+  [[nodiscard]] std::vector<Eigen::Matrix3d> evaluateNetworkBlockDiagonal(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const bool is2D) const override
+  {
+    const py::gil_scoped_acquire gil;
+    return MEHPForceEvaluator::evaluateNetworkBlockDiagonal(net, u, is2D);
+  }
 };
 } // namespace pylimer_tools::sim::mehp
 
@@ -215,11 +241,28 @@ throwPendingPythonError()
   throw py::error_already_set();
 }
 
+/**
+ * @brief Callbacks for solvers and simulators running without the GIL.
+ *
+ * They ask as often as in every iteration, but acquiring the GIL can take a
+ * full switch interval (5 ms) if other threads are busy. Thus, check only now
+ * and then.
+ */
 [[nodiscard]] pylimer_tools::sim::mehp::MEHPSolveCallbacks
 makePythonInterruptCallbacks()
 {
   pylimer_tools::sim::mehp::MEHPSolveCallbacks callbacks;
-  callbacks.shouldInterrupt = pythonSignalPending;
+  callbacks.shouldInterrupt =
+    [lastCheckTime = std::chrono::steady_clock::now()]() mutable -> bool {
+    constexpr std::chrono::milliseconds maxTimeBetweenChecks{ 100 };
+    const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+    if (now - lastCheckTime < maxTimeBetweenChecks) {
+      return false;
+    }
+    lastCheckTime = now;
+    return pythonSignalPending();
+  };
   callbacks.cleanupInterrupt = throwPendingPythonError;
   return callbacks;
 }
@@ -233,9 +276,9 @@ auto
 interruptible(Result (RouseBrownianSimulator::*method)(Args...))
 {
   return [method](RouseBrownianSimulator& simulator, Args... args) -> Result {
-    simulator.setPollCallback([]() {
-      if (pythonSignalPending()) {
-        throwPendingPythonError();
+    simulator.setPollCallback([callbacks = makePythonInterruptCallbacks()]() {
+      if (callbacks.shouldInterrupt()) {
+        callbacks.cleanupInterrupt();
       }
     });
     const py::gil_scoped_release release;
@@ -307,12 +350,15 @@ solveWithPythonDisplacements(
   const bool is2D)
 {
   InPlaceDisplacements displacements(u);
-  const pylimer_tools::sim::mehp::MEHPSolveResult result =
-    solver.solve(net,
-                 displacements.get(),
-                 forceEvaluator,
-                 is2D,
-                 makePythonInterruptCallbacks());
+  pylimer_tools::sim::mehp::MEHPSolveResult result;
+  {
+    const py::gil_scoped_release release;
+    result = solver.solve(net,
+                          displacements.get(),
+                          forceEvaluator,
+                          is2D,
+                          makePythonInterruptCallbacks());
+  }
   displacements.writeBack();
   return result;
 }
@@ -365,6 +411,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
          py::arg("clamp_alpha") = false)
     .def(randomAddName,
          &mehp::MEHPSimulator::randomlyAddSlipLinks,
+         ReleaseGil(),
          "Randomly sample and insert slip-links on the current network.",
          py::arg("nr_of_entanglements_to_sample"),
          py::arg("cutoff") = 2.0,
@@ -676,6 +723,7 @@ the simulation or optimization procedure.)pbdoc")
     .def_static(
       "from_universe",
       &mehp::MEHPNetwork::fromUniverse,
+      ReleaseGil(),
       R"pbdoc(
         Build a canonical MEHPNetwork from an atomistic Universe using DFS strand contraction.
 
@@ -702,6 +750,7 @@ the simulation or optimization procedure.)pbdoc")
       py::arg("assume_box_large_enough") = false)
     .def_static("from_universe_with_random_entanglements",
                 &mehp::MEHPNetwork::fromUniverseWithRandomEntanglements,
+                ReleaseGil(),
                 R"pbdoc(
         Sample random entanglements from an atomistic Universe and build a canonical MEHPNetwork.
 
@@ -740,6 +789,7 @@ the simulation or optimization procedure.)pbdoc")
     .def_static(
       "from_crosslinker_universe",
       &mehp::MEHPNetwork::fromCrosslinkerUniverse,
+      ReleaseGil(),
       R"pbdoc(
         Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
 
@@ -1017,17 +1067,19 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPNetwork& net,
          const Eigen::VectorXd& springVectors,
          const bool is2D,
-         const bool computeGradient) -> py::tuple {
+         const bool computeGradient)
+        -> std::pair<double, std::optional<Eigen::VectorXd>> {
+        std::optional<Eigen::VectorXd> gradient;
         if (computeGradient) {
-          Eigen::VectorXd gradVec =
+          gradient =
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
-          const double energy = self.evaluateNetworkEnergyAndGradient(
-            net, springVectors, is2D, gradVec.data());
-          return py::make_tuple(energy, gradVec);
         }
         const double energy = self.evaluateNetworkEnergyAndGradient(
-          net, springVectors, is2D, nullptr);
-        return py::make_tuple(energy, py::none());
+          net,
+          springVectors,
+          is2D,
+          gradient.has_value() ? gradient->data() : nullptr);
+        return { energy, std::move(gradient) };
       },
       R"pbdoc(
         Evaluate total network elastic energy and optional link gradient.
@@ -1512,6 +1564,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("assume_box_large_enough") = false)
     .def_static("construct_with_random_entanglements",
                 &mehp::MEHPSimulator::constructWithRandomEntanglements,
+                ReleaseGil(),
                 "Construct MEHPSimulator from a Universe with randomly sampled "
                 "entanglements.",
                 py::arg("universe"),
@@ -1608,12 +1661,14 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       [](mehp::MEHPSimulator& self) {
         return self.run(makePythonInterruptCallbacks());
       },
+      ReleaseGil(),
       "Auto-select and run the default linear or nonlinear solver.")
     .def(
       "run",
       [](mehp::MEHPSimulator& self, const mehp::MEHPSolver& solver) {
         return self.run(solver, makePythonInterruptCallbacks());
       },
+      ReleaseGil(),
       "Execute mechanical equilibrium solving using the provided MEHPSolver.",
       py::arg("solver"))
     .def(
@@ -1622,6 +1677,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPLinearSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      ReleaseGil(),
       "Execute LinearSystemMEHPSolver with the given configuration.",
       py::arg("config"))
     .def(
@@ -1630,6 +1686,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPSlipLinkSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      ReleaseGil(),
       "Execute SlipLinkRelaxationSolver with the given configuration.",
       py::arg("config"))
     .def(
@@ -1638,6 +1695,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const mehp::MEHPNonlinearSolverConfig& config) {
         return self.run(config, makePythonInterruptCallbacks());
       },
+      ReleaseGil(),
       "Execute NonlinearOptimizationSolver with the given configuration.",
       py::arg("config"))
     // Network & Diagnostic Getters
@@ -2044,30 +2102,13 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
         if (dt.has_value()) {
           sim.configTimeStep(*dt);
         }
-        // Check for signals every 64 steps, or every 100 ms if steps are slow
-        constexpr long int maxStepsBetweenChecks = 64;
-        constexpr std::chrono::milliseconds maxTimeBetweenChecks{ 100 };
-        long int lastCheckedStep = sim.getCurrentTimestep();
-        std::chrono::steady_clock::time_point lastCheckTime =
-          std::chrono::steady_clock::now();
-
+        const mehp::MEHPSolveCallbacks callbacks =
+          makePythonInterruptCallbacks();
         const py::gil_scoped_release release;
-        sim.runSimulation(
-          nSteps,
-          withMC,
-          [&]() {
-            const std::chrono::steady_clock::time_point now =
-              std::chrono::steady_clock::now();
-            if (sim.getCurrentTimestep() - lastCheckedStep <
-                  maxStepsBetweenChecks &&
-                now - lastCheckTime < maxTimeBetweenChecks) {
-              return false;
-            }
-            lastCheckedStep = sim.getCurrentTimestep();
-            lastCheckTime = now;
-            return pythonSignalPending();
-          },
-          throwPendingPythonError);
+        sim.runSimulation(nSteps,
+                          withMC,
+                          callbacks.shouldInterrupt,
+                          callbacks.cleanupInterrupt);
       },
       R"pbdoc(
           Run the simulation for a number of steps.
@@ -3244,21 +3285,21 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("end_to_end_node_b") = std::nullopt)
     .def_static("compute_msd",
                 &RouseBrownianSimulator::computeMSD,
-                py::call_guard<py::gil_scoped_release>(),
+                ReleaseGil(),
                 "Compute bead mean-squared displacement from a trajectory of "
                 "(N, 3) position matrices.",
                 py::arg("trajectory"),
                 py::arg("time_averaged") = false)
     .def_static("compute_center_of_mass_msd",
                 &RouseBrownianSimulator::computeCenterOfMassMSD,
-                py::call_guard<py::gil_scoped_release>(),
+                ReleaseGil(),
                 "Compute center-of-mass mean-squared displacement from a "
                 "trajectory of (N, 3) position matrices.",
                 py::arg("trajectory"),
                 py::arg("time_averaged") = false)
     .def_static("compute_end_to_end_autocorrelation",
                 &RouseBrownianSimulator::computeEndToEndAutocorrelation,
-                py::call_guard<py::gil_scoped_release>(),
+                ReleaseGil(),
                 "Compute normalized end-to-end vector autocorrelation from a "
                 "trajectory of (N, 3) position matrices (node_b=None defaults "
                 "to N - 1).",

@@ -36,7 +36,7 @@ def read_avg_file(filename: PathLike) -> pd.DataFrame:
     if cache_content is not None:
         return cache_content
     data_frames = []
-    with open(filename_str, "r") as f:
+    with open(filename_str) as f:
         first_line_split = f.readline().removeprefix("#").strip().split()
         min_nr_of_columns = min(3, len(first_line_split))
         data = []

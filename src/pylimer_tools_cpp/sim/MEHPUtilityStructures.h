@@ -41,12 +41,6 @@ enum StructureSimplificationMode
 #undef X
 };
 
-inline const std::string StructureSimplificationModeNames[] = {
-#define X(e, s) s,
-  STRUCTURE_SIMPLIFICATION_MODES
-#undef X
-};
-
 #define LINK_SWAPPING_MODES                                                    \
   X(NO_SWAPPING, "No Swapping")                                                \
   X(SLIPLINKS_ONLY, "Sliplinks only")                                          \
@@ -64,12 +58,6 @@ enum LinkSwappingMode
 #undef X
 };
 
-inline const std::string LinkSwappingModeNames[] = {
-#define X(e, s) s,
-  LINK_SWAPPING_MODES
-#undef X
-};
-
 #define EXIT_REASONS                                                           \
   X(UNSET, "Unset")                                                            \
   X(F_TOLERANCE, "F (force) tolerance reached")                                \
@@ -83,12 +71,6 @@ inline const std::string LinkSwappingModeNames[] = {
 enum ExitReason
 {
 #define X(e, s) e,
-  EXIT_REASONS
-#undef X
-};
-
-inline const std::string ExitReasonNames[] = {
-#define X(e, s) s,
   EXIT_REASONS
 #undef X
 };
@@ -137,17 +119,17 @@ enum SLESolver
 #undef X
 };
 
-inline const std::string SLESolverNames[] = {
+inline constexpr auto SLESolverNames = std::to_array<std::string_view>({
 #define X(e, s) s,
   SLE_SOLVERS
 #undef X
-};
+});
 
-inline const SLESolver allSLESolvers[] = {
+inline constexpr auto allSLESolvers = std::to_array<SLESolver>({
 #define X(e, s) SLESolver::e,
   SLE_SOLVERS
 #undef X
-};
+});
 
 /**
  * @brief Representation of topological entanglements in an MEHP network.

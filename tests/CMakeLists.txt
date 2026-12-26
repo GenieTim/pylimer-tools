@@ -1,7 +1,5 @@
-cmake_minimum_required(VERSION 3.15.0)
+cmake_minimum_required(VERSION 3.30)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
-cmake_policy(SET CMP0077 NEW)
 
 project(pylimer_tests VERSION "0.1.15" LANGUAGES CXX C)
 
@@ -23,6 +21,18 @@ option(CODE_COVERAGE "Collect coverage from test library" OFF)
 option(LEAK_ANALYSIS "Check for memory leaks in the test" OFF)
 option(WITH_ERROR "Throw errors when compiling" OFF)
 
+# load test package
+Include(FetchContent)
+
+FetchContent_Declare(
+        Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.16.1
+)
+
+FetchContent_MakeAvailable(Catch2)
+
+# set after loading Catch2, such that it is not compiled with these flags
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -pedantic")
 
 if (WITH_ERROR)
@@ -43,16 +53,6 @@ if (CMAKE_COMPILER_IS_GNUCXX)
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3 -g")
 endif ()
 
-# load test package
-Include(FetchContent)
-
-FetchContent_Declare(
-        Catch2
-        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG v3.16.1
-)
-
-FetchContent_MakeAvailable(Catch2)
 add_compile_definitions(PYLIMER_TEST_FIXTURES_DIR="${CMAKE_CURRENT_LIST_DIR}/pylimer_tools/fixtures")
 
 if (CODE_COVERAGE)
@@ -131,6 +131,7 @@ endif ()
 
 target_link_libraries(test_sources
         PRIVATE
+        pylimer_compiler_flags
         Catch2::Catch2
         pylimer_tools
         Eigen3::Eigen
@@ -145,6 +146,7 @@ add_dependencies(pylimer_tests test_sources)
 
 target_link_libraries(pylimer_tests
         PRIVATE
+        pylimer_compiler_flags
         Catch2::Catch2WithMain
         test_sources
         pylimer_tools

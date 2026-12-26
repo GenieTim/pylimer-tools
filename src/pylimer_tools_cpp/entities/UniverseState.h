@@ -79,51 +79,33 @@ struct AtomTable
   [[nodiscard]] std::vector<T> getPropertyValues(
     const std::string_view name) const
   {
-    const size_t n = this->ids.size();
-    std::vector<T> result;
-    result.reserve(n);
+    const auto castAll = [](const auto& column) {
+      return std::vector<T>(column.begin(), column.end());
+    };
 
     if (name == "id") {
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(this->ids[i]));
-      }
-      return result;
+      return castAll(this->ids);
     }
     if (name == "type") {
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(this->types[i]));
-      }
-      return result;
+      return castAll(this->types);
     }
     if (name == "x" || name == "y" || name == "z") {
-      if (static_cast<size_t>(this->coords.size()) != n * 3) {
+      const Eigen::Index n = static_cast<Eigen::Index>(this->ids.size());
+      if (this->coords.size() != n * 3) {
         throw std::runtime_error(
           "AtomTable invariant violated: coords size does not match 3 * N.");
       }
-      const Eigen::Index offset = (name == "x") ? 0 : ((name == "y") ? 1 : 2);
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(
-          this->coords[static_cast<Eigen::Index>(i) * 3 + offset]));
-      }
-      return result;
+      const Eigen::Index row = (name == "x") ? 0 : ((name == "y") ? 1 : 2);
+      return castAll(this->coords.reshaped(3, n).row(row));
     }
     if (name == "nx") {
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(this->nx[i]));
-      }
-      return result;
+      return castAll(this->nx);
     }
     if (name == "ny") {
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(this->ny[i]));
-      }
-      return result;
+      return castAll(this->ny);
     }
     if (name == "nz") {
-      for (size_t i = 0; i < n; ++i) {
-        result.push_back(static_cast<T>(this->nz[i]));
-      }
-      return result;
+      return castAll(this->nz);
     }
 
     const StringUnorderedMap<std::vector<double>>::const_iterator it =
@@ -132,11 +114,7 @@ struct AtomTable
       throw std::invalid_argument("Vertex property '" + std::string(name) +
                                   "' does not exist.");
     }
-    const std::vector<double>& col = it->second;
-    for (size_t i = 0; i < col.size(); ++i) {
-      result.push_back(static_cast<T>(col[i]));
-    }
-    return result;
+    return castAll(it->second);
   }
 
   void setPropertyValue(VertexIdx v, std::string_view name, double val);

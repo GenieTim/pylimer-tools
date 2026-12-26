@@ -5,7 +5,7 @@
 # The library is linked against Python bindings and used in tests.
 # ==============================================================================
 
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.30)
 
 # Core library definition
 project(pylimer_tools_core VERSION ${CMAKE_PROJECT_VERSION} LANGUAGES CXX)
@@ -71,6 +71,8 @@ target_link_libraries(pylimer_tools
         Eigen3::Eigen
         amgcl
         fast_float
+    PRIVATE
+        pylimer_compiler_flags
 )
 
 # Add explicit dependencies to ensure proper build order
@@ -100,54 +102,6 @@ target_include_directories(pylimer_tools
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
-
-# ==============================================================================
-# Filesystem library detection (for C++17/20 compatibility)
-# ==============================================================================
-
-# Modern approach: Check if std::filesystem is available without extra linking
-include(CheckCXXSourceCompiles)
-
-set(TEST_FILESYSTEM_CODE "
-#include <filesystem>
-int main() {
-    std::filesystem::path p(\"/tmp\");
-    return p.string().length();
-}")
-
-# First try without any additional libraries
-check_cxx_source_compiles("${TEST_FILESYSTEM_CODE}" STD_FS_NO_LIB_NEEDED)
-
-if (NOT STD_FS_NO_LIB_NEEDED AND NOT MSVC)
-    # Try with stdc++fs
-    set(CMAKE_REQUIRED_LIBRARIES stdc++fs)
-    check_cxx_source_compiles("${TEST_FILESYSTEM_CODE}" STD_FS_NEEDS_STDCXXFS)
-    
-    if (NOT STD_FS_NEEDS_STDCXXFS)
-        # Try with c++fs
-        set(CMAKE_REQUIRED_LIBRARIES c++fs)
-        check_cxx_source_compiles("${TEST_FILESYSTEM_CODE}" STD_FS_NEEDS_CXXFS)
-    endif ()
-    
-    # Reset CMAKE_REQUIRED_LIBRARIES
-    unset(CMAKE_REQUIRED_LIBRARIES)
-endif ()
-
-# Set the appropriate filesystem library
-if (STD_FS_NEEDS_STDCXXFS)
-    set(STD_FS_LIB stdc++fs)
-    message(STATUS "Using stdc++fs for std::filesystem")
-elseif (STD_FS_NEEDS_CXXFS)
-    set(STD_FS_LIB c++fs)
-    message(STATUS "Using c++fs for std::filesystem")
-else ()
-    set(STD_FS_LIB "")
-    message(STATUS "std::filesystem available without additional linking")
-endif ()
-
-if (STD_FS_LIB)
-    target_link_libraries(pylimer_tools PRIVATE ${STD_FS_LIB})
-endif ()
 
 # ==============================================================================
 # Optional features and dependencies

@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <charconv>
 #include <cstdint>
 #include <map>
 #include <numeric>
@@ -270,14 +269,11 @@ Molecule::getKey() const
       }
       std::sort(ids.begin(), ids.end());
       this->key_.reserve(ids.size() * 8);
-      char buf[32];
       for (size_t i = 0; i < ids.size(); ++i) {
         if (i > 0) {
           this->key_.push_back('-');
         }
-        const std::to_chars_result res =
-          std::to_chars(buf, buf + sizeof(buf), ids[i]);
-        this->key_.append(buf, res.ptr);
+        pylimer_tools::utils::appendInteger(this->key_, ids[i]);
       }
     }
     this->keyInitialized_ = true;
@@ -587,9 +583,7 @@ Molecule::buildLocalCsr(const bool includeSelfLoops) const
       ++csr.offsets[static_cast<size_t>(lv) + 1];
     }
   }
-  for (size_t i = 0; i < nV; ++i) {
-    csr.offsets[i + 1] += csr.offsets[i];
-  }
+  std::partial_sum(csr.offsets.begin(), csr.offsets.end(), csr.offsets.begin());
 
   csr.neighbors.resize(csr.offsets[nV]);
   std::vector<uint32_t> writePos = csr.offsets;
@@ -711,9 +705,8 @@ Molecule::getVerticesLinedUp(const int crossLinkerType,
       (!this->closesLoop_ || this->type_ != MoleculeType::PRIMARY_LOOP ||
        crossLinkerType == this->orderedForCrosslinkerType_)) {
     results.reserve(nrOfAtoms + (closeLoop && this->closesLoop_ ? 1 : 0));
-    for (size_t i = 0; i < nrOfAtoms; ++i) {
-      results.push_back(static_cast<VertexIdx>(i));
-    }
+    results.resize(nrOfAtoms);
+    std::iota(results.begin(), results.end(), VertexIdx{ 0 });
     if (closeLoop && this->closesLoop_) {
       results.push_back(0);
     }
@@ -972,11 +965,12 @@ Molecule::computeSquaredRadiusOfGyration() const
 
   const AtomTable& atoms = st.atoms;
   const Box& box = st.box;
-  // Throw before entering the parallel loops, which exceptions cannot leave
-  for (const VertexIdx gv : this->vertices_) {
-    static_cast<void>(
-      massOfType(st.massPerType, static_cast<int>(atoms.types[gv])));
-  }
+  // Throws if a mass is missing, i.e., must not happen in the parallel loops
+  Eigen::VectorXd masses(static_cast<Eigen::Index>(nAtoms));
+  std::ranges::transform(
+    this->vertices_, masses.begin(), [&](const VertexIdx gv) {
+      return massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
+    });
 
   double sumX = 0.0;
   double sumY = 0.0;
@@ -989,8 +983,7 @@ Molecule::computeSquaredRadiusOfGyration() const
 #endif
   for (size_t i = 0; i < nAtoms; ++i) {
     const VertexIdx gv = this->vertices_[i];
-    const double mass =
-      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
+    const double mass = masses[static_cast<Eigen::Index>(i)];
     const Eigen::Vector3d pos = atoms.unwrappedPosition(gv, box);
     sumX += mass * pos[0];
     sumY += mass * pos[1];
@@ -1013,8 +1006,7 @@ Molecule::computeSquaredRadiusOfGyration() const
 #endif
   for (size_t i = 0; i < nAtoms; ++i) {
     const VertexIdx gv = this->vertices_[i];
-    const double mass =
-      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
+    const double mass = masses[static_cast<Eigen::Index>(i)];
     const Eigen::Vector3d diff =
       atoms.unwrappedPosition(gv, box) - centerOfMass;
     rg2 += invTotalMass * mass * diff.squaredNorm();
@@ -1041,37 +1033,27 @@ Molecule::computeSquaredRadiusOfGyrationWithDerivedImageFlags() const
   const Eigen::VectorXd assumedCoordinates =
     this->getAssumedVertexCoordinates(st.box, vertices);
 
-  double totalMass = 0.0;
-  Eigen::Vector3d weightedCoordSum = Eigen::Vector3d::Zero();
-  for (size_t i = 0; i < vertices.size(); ++i) {
-    const VertexIdx gv = this->vertices_[vertices[i]];
-    const double mass =
-      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
-    totalMass += mass;
-    weightedCoordSum +=
-      mass * assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i));
-  }
-
+  const Eigen::Index nVertices = static_cast<Eigen::Index>(vertices.size());
+  Eigen::VectorXd masses(nVertices);
+  std::ranges::transform(
+    vertices, masses.begin(), [&](const VertexIdx localIdx) {
+      return massOfType(
+        st.massPerType,
+        static_cast<int>(atoms.types[this->vertices_[localIdx]]));
+    });
+  const double totalMass = masses.sum();
   if (totalMass <= 0.0) {
     throw std::runtime_error(
       "Cannot compute radius of gyration with non-positive total mass.");
   }
 
-  const Eigen::Vector3d centerOfMass = weightedCoordSum / totalMass;
-  const double invTotalMass = 1.0 / totalMass;
-
-  double rg2 = 0.0;
-  for (size_t i = 0; i < vertices.size(); ++i) {
-    const VertexIdx gv = this->vertices_[vertices[i]];
-    const double mass =
-      massOfType(st.massPerType, static_cast<int>(atoms.types[gv]));
-    const Eigen::Vector3d diff =
-      assumedCoordinates.segment<3>(static_cast<Eigen::Index>(3 * i)) -
-      centerOfMass;
-    rg2 += invTotalMass * mass * diff.squaredNorm();
-  }
-
-  return rg2;
+  const auto positions = assumedCoordinates.reshaped(3, nVertices);
+  const Eigen::Vector3d centerOfMass = (positions * masses) / totalMass;
+  return (positions.colwise() - centerOfMass)
+           .colwise()
+           .squaredNorm()
+           .dot(masses) /
+         totalMass;
 }
 
 Eigen::Vector3d
@@ -1086,16 +1068,12 @@ Molecule::getOverallBondSum(const int crossLinkerType,
   const Box& box = this->getBox();
   const Eigen::VectorXd alignedCoordinates =
     this->getAssumedVertexCoordinates(box, alignedVertices);
-  Eigen::Vector3d result = Eigen::Vector3d::Zero();
-  for (Eigen::Index i = 1;
-       i < static_cast<Eigen::Index>(alignedVertices.size());
-       ++i) {
-    Eigen::Vector3d distance = alignedCoordinates.segment<3>(i * 3) -
-                               alignedCoordinates.segment<3>((i - 1) * 3);
-    box.handlePBC(distance);
-    result += distance;
-  }
-  return result;
+  const Eigen::Index nBonds =
+    static_cast<Eigen::Index>(alignedVertices.size()) - 1;
+  Eigen::VectorXd distances =
+    alignedCoordinates.tail(3 * nBonds) - alignedCoordinates.head(3 * nBonds);
+  box.handlePBC(distances);
+  return distances.reshaped(3, nBonds).rowwise().sum();
 }
 
 Eigen::Vector3d

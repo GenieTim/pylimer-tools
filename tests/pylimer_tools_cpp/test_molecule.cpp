@@ -3,6 +3,7 @@
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
@@ -578,4 +579,71 @@ TEST_CASE("Molecule::getOverallBondSumFromTo and getNrOfBondsFromTo handle "
             .getOverallBondSumFromTo(1, 1, -1, true)
             .isApprox(Eigen::Vector3d::Zero(), 1e-12));
   }
+}
+
+TEST_CASE("Molecules sum minimum-image bonds in triclinic boxes",
+          "[entity][Molecule]")
+{
+  const pe::Box box(0.0, 6.0, 0.0, 5.0, 0.0, 4.0, 1.5, -1.0, 0.8);
+  pe::Universe universe(box);
+  // a chain spanning the box several times, given in wrapped coordinates
+  const Eigen::Vector3d bond(1.1, 0.7, -0.9);
+  std::vector<pe::AtomId> ids;
+  std::array<std::vector<double>, 3> wrapped;
+  std::array<std::vector<int>, 3> images;
+  for (int i = 0; i < 20; ++i) {
+    const Eigen::Vector3d position = i * bond;
+    Eigen::Vector3d w = Eigen::Vector3d::Zero();
+    Eigen::Vector3i n = Eigen::Vector3i::Zero();
+    box.wrapCoordinatesWithImageFlags(position[0],
+                                      position[1],
+                                      position[2],
+                                      w[0],
+                                      w[1],
+                                      w[2],
+                                      n[0],
+                                      n[1],
+                                      n[2]);
+    ids.push_back(i + 1);
+    for (size_t d = 0; d < 3; ++d) {
+      wrapped[d].push_back(w[static_cast<Eigen::Index>(d)]);
+      images[d].push_back(n[static_cast<Eigen::Index>(d)]);
+    }
+  }
+  std::vector<int> types(20);
+  for (size_t i = 0; i < types.size(); ++i) {
+    types[i] = static_cast<int>(i % 2) + 1;
+  }
+  universe.addAtoms(ids,
+                    types,
+                    wrapped[0],
+                    wrapped[1],
+                    wrapped[2],
+                    images[0],
+                    images[1],
+                    images[2]);
+  universe.addBonds(std::vector<pe::AtomId>(ids.begin(), ids.end() - 1),
+                    std::vector<pe::AtomId>(ids.begin() + 1, ids.end()));
+  universe.setMasses({ { 1, 1.5 }, { 2, 0.5 } });
+
+  const std::vector<pe::Molecule> molecules = universe.getMolecules();
+  REQUIRE(molecules.size() == 1);
+  CHECK((molecules[0].getOverallBondSum() - 19.0 * bond).norm() < 1e-12);
+
+  double massSum = 0.0;
+  double firstMoment = 0.0;
+  double secondMoment = 0.0;
+  for (int i = 0; i < 20; ++i) {
+    const double mass = i % 2 == 0 ? 1.5 : 0.5;
+    massSum += mass;
+    firstMoment += mass * i;
+    secondMoment += mass * i * i;
+  }
+  const double mean = firstMoment / massSum;
+  const double expected =
+    (secondMoment / massSum - mean * mean) * bond.squaredNorm();
+  CHECK_THAT(molecules[0].computeSquaredRadiusOfGyration(),
+             Catch::Matchers::WithinRel(expected, 1e-12));
+  CHECK_THAT(molecules[0].computeSquaredRadiusOfGyrationWithDerivedImageFlags(),
+             Catch::Matchers::WithinRel(expected, 1e-12));
 }

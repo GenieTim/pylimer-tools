@@ -1141,7 +1141,7 @@ init_pylimer_bound_universe(py::module_& m)
       [](const pylimer_tools::entities::Universe& u,
          const int crosslinkerType,
          const bool deriveImageFlags) {
-        py::dict result;
+        py::typing::Dict<py::str, Eigen::Vector3d> result;
         for (const std::pair<std::string, Eigen::Vector3d>& entry :
              pylimer_tools::calc::computeEndToEndVectorsByMoleculeKey(
                u, crosslinkerType, deriveImageFlags)) {
@@ -1412,10 +1412,14 @@ init_pylimer_bound_universe(py::module_& m)
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const Universe& u) {
-        return py::make_tuple(pylimer_tools::utils::serializeToString(u));
+        return py::make_tuple(
+          py::bytes(pylimer_tools::utils::serializeToString(u)));
       },
-      [](py::tuple t) {
-        std::string in = t[0].cast<std::string>();
+      [](const py::tuple& t) {
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid pickle state for Universe.");
+        }
+        const std::string in = t[0].cast<std::string>();
         Universe u;
         pylimer_tools::utils::deserializeFromString(u, in);
         return u;

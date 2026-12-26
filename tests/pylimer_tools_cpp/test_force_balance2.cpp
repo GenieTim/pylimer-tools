@@ -5832,6 +5832,54 @@ TEST_CASE("MEHP direct solvers agree with the default on generated networks",
   }
 }
 
+TEST_CASE("MEHP incomplete Cholesky preconditioner agrees with a direct solve",
+          "[MEHPSimulator][MCUniverseGenerator]")
+{
+  // breaking springs updates the matrix and right-hand side in-place
+  const double springBreakingLength = GENERATE(-1.0, 0.2);
+  CAPTURE(springBreakingLength);
+
+  constexpr int nrOfStrands = 2000;
+  constexpr int beadsPerStrand = 20;
+  const double boxLength =
+    std::cbrt(nrOfStrands * (beadsPerStrand + 0.5) / 0.85);
+  pu::MCUniverseGenerator generator(boxLength, boxLength, boxLength);
+  generator.setSeed(2024);
+  generator.addCrosslinkers(nrOfStrands / 2, 4, 2);
+  generator.addStrands(nrOfStrands, beadsPerStrand);
+  generator.linkStrandsToConversion(0.9);
+  const pcm::MEHPNetwork network = generator.getMEHPNetwork();
+
+  pcm::MEHPLinearSolverConfig cfg;
+  cfg.residualReduction = 1e-12;
+  cfg.springBreakingLength = springBreakingLength;
+  cfg.inPlaceRebuildThreshold = -1.0;
+
+  cfg.solver = pcm::SLESolver::SIMPLICIAL_LDLT;
+  pcm::MEHPSimulator reference(network);
+  reference.run(cfg);
+
+  cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT_IDENTITY;
+  pcm::MEHPSimulator unpreconditioned(network);
+  const pcm::MEHPSolveResult unpreconditionedResult = unpreconditioned.run(cfg);
+
+  cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY;
+  pcm::MEHPSimulator sim(network);
+  const pcm::MEHPSolveResult result = sim.run(cfg);
+
+  CHECK(result.exitReason == pcm::ExitReason::X_TOLERANCE);
+  CHECK(result.residual < 1e-8);
+  REQUIRE(sim.getNrOfSprings() == reference.getNrOfSprings());
+  CHECK((sim.getStressTensor() - reference.getStressTensor())
+          .cwiseAbs()
+          .maxCoeff() < 1e-10);
+  CHECK((sim.getGammaFactors(1.0) - reference.getGammaFactors(1.0))
+          .cwiseAbs()
+          .maxCoeff() < 1e-7);
+  // the preconditioner has to actually approximate the inverse of the matrix
+  CHECK(result.nrOfIterations < unpreconditionedResult.nrOfIterations / 2);
+}
+
 TEST_CASE("MEHPForceEvaluator Hessian-vector product and block diagonal",
           "[analysis][MEHPSimulator][NonGaussianSpringForceEvaluator]")
 {

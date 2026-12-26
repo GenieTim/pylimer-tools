@@ -57,19 +57,14 @@ jobs:
           python-version: "3.13"
           cache: "pip"
 
-      - name: Cache build dependencies
+      # No restore-keys: the build reuses whatever is there, also if it is outdated
+      - name: Cache vendored libraries
         uses: actions/cache@v6
         with:
           path: |
-            ~/.cache/pip
-            ./_skbuild
-            ./vendor/nlopt
-            ./vendor/nlopt-skbuild
-            ./vendor/cereal
-            ./vendor/cereal-skbuild
-          key: ${{ runner.os }}-docs-build-3.13-${{ hashFiles('**/requirements.txt', 'CMakeLists.txt', 'setup.py', 'vendor/**', 'src/**') }}
-          restore-keys: |
-            ${{ runner.os }}-docs-build-3.13-
+            ./vendor/nlopt-skbuild-*
+            ./vendor/cereal-skbuild-*
+          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
 
       - name: Cache Sphinx-Gallery outputs
         uses: actions/cache@v6
@@ -117,9 +112,6 @@ jobs:
 
       - name: Install Dependencies
         run: pip install -r requirements.txt
-
-      - name: Install dev dependencies
-        run: sudo apt-get install bison flex
 
       - name: Install pylimer-tools
         run: python -m pip install .

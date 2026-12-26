@@ -1,4 +1,4 @@
-name: flake8 Lint
+name: Ruff Lint
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
       - "tests/**.py"
       - "bin/**.py"
       - "setup.py"
-      - ".flake8"
+      - "pyproject.toml"
       - ".github/workflows/check-python-codestyle.yml"
   pull_request:
     paths:
@@ -15,28 +15,19 @@ on:
       - "tests/**.py"
       - "bin/**.py"
       - "setup.py"
-      - ".flake8"
+      - "pyproject.toml"
       - ".github/workflows/check-python-codestyle.yml"
 
 jobs:
-  flake8-lint:
+  ruff-lint:
     runs-on: ubuntu-latest
     name: Lint
     steps:
       - name: Check out source repository
         uses: actions/checkout@v7
 
-      - name: Set up Python environment
-        uses: actions/setup-python@v7
+      # The rules are configured in pyproject.toml
+      - name: Ruff Lint
+        uses: astral-sh/ruff-action@v4.1.0
         with:
-          python-version: "3.11"
-          cache: "pip"
-
-      - name: flake8 Lint
-        uses: py-actions/flake8@v2
-        with:
-          ignore: "W605,W503,W504,E704"
-          max-line-length: "150"
-          exclude: "src/pylimer_tools_cpp/__init__.py"
-          path: "src"
-          plugins: "pep8-naming"
+          src: "src/pylimer_tools"

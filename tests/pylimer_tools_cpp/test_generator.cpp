@@ -25,6 +25,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <numbers>
 #include <set>
@@ -3828,4 +3829,14 @@ TEST_CASE("MCUniverseGenerator supports EXACT_GAUSSIAN equilibration mode",
   pu::MCUniverseGenerator copy(gen);
   CHECK(copy.getChainEquilibrationMode() ==
         pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN);
+}
+
+TEST_CASE("The number of beads may exceed the range of int",
+          "[MCUniverseGenerator]")
+{
+  constexpr int maxInt = std::numeric_limits<int>::max();
+  pu::MCUniverseGenerator generator(10., 10., 10.);
+  // enough strands for std::reduce to add pairs of them (as int)
+  generator.addStrands(9, maxInt);
+  CHECK(generator.getCurrentNrOfAtoms() == 9 * static_cast<size_t>(maxInt));
 }

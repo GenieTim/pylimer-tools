@@ -563,7 +563,7 @@ class Box:
         """
         Provides support for pickling.
         """
-    def adjust_positions_to(self, positions: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def adjust_positions_to(self, positions: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
               Affinely map flattened 3N point positions from this box to new_box.
         
@@ -571,7 +571,7 @@ class Box:
               :param new_box: Target Box
               :return: Affinely transformed positions
         """
-    def adjust_vectors_to(self, vectors: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def adjust_vectors_to(self, vectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], new_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
               Linearly map flattened 3N displacement/offset vectors from this box to new_box.
         
@@ -587,7 +587,7 @@ class Box:
         
                   :param F: 3x3 deformation gradient matrix with positive determinant
         """
-    def apply_pbc(self, distances: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def apply_pbc(self, distances: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
               Apply periodic boundary conditions (PBC): wrap distances into the Voronoi minimum-image cell.
               
@@ -3241,7 +3241,7 @@ class MEHPForceEvaluator:
         """
         Evaluate per-link 3x3 diagonal blocks of the network Hessian.
         """
-    def evaluate_network_energy_and_gradient(self, net: MEHPNetwork, spring_vectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False, compute_gradient: bool = True) -> tuple:
+    def evaluate_network_energy_and_gradient(self, net: MEHPNetwork, spring_vectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], is_2d: bool = False, compute_gradient: bool = True) -> tuple[float, typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"] | None]:
         """
                 Evaluate total network elastic energy and optional link gradient.
         
@@ -5849,7 +5849,7 @@ class Universe:
         """
                Access an atom by its vertex index.
         """
-    def __getstate__(self) -> tuple[str]:
+    def __getstate__(self) -> tuple[bytes]:
         ...
     @typing.overload
     def __init__(self, box: Box) -> None:
@@ -6079,7 +6079,7 @@ class Universe:
                       shorter than half the box. If False, use the stored image flags.
                   :return: Array of shape (number of matching strands, 3)
         """
-    def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> dict:
+    def compute_end_to_end_vectors_by_key(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, derive_image_flags: bool = True) -> dict[str, typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]]:
         """
                   Compute the end-to-end vector of every strand between two crosslinkers,
                   including primary loops, by a key which is unique for each strand and

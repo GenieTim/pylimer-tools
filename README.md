@@ -54,7 +54,7 @@ A selection of features includes:
 
 ### Requirements
 
-Python >= 3.9.
+Python >= 3.10.
 
 ### Stable Release
 
@@ -68,7 +68,7 @@ pip install pylimer-tools
 
 #### Requirements
 
-Build requires CMake, a C++20 compiler, and (optionally) Ninja for faster builds.
+Build requires CMake >= 3.30, a C++20 compiler, and (optionally) Ninja for faster builds.
 
 #### Build
 

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <queue>
 #include <stdexcept>
 #include <utility>
@@ -278,9 +279,7 @@ namespace {
     }
 
     std::vector<uint32_t> rawOffsets(static_cast<size_t>(nVerts) + 1, 0);
-    for (entities::VertexIdx u = 0; u < nVerts; ++u) {
-      rawOffsets[u + 1] = rawOffsets[u] + rawDeg[u];
-    }
+    std::partial_sum(rawDeg.begin(), rawDeg.end(), rawOffsets.begin() + 1);
 
     const uint32_t totalHalfEdges = rawOffsets[nVerts];
     std::vector<std::pair<entities::VertexIdx, entities::EdgeIdx>> rawAdj(
@@ -566,9 +565,7 @@ namespace {
     }
 
     result.offsets.resize(static_cast<size_t>(nJ) + 1, 0);
-    for (entities::VertexIdx u = 0; u < nJ; ++u) {
-      result.offsets[u + 1] = result.offsets[u] + deg[u];
-    }
+    std::partial_sum(deg.begin(), deg.end(), result.offsets.begin() + 1);
     result.adj.resize(result.offsets[nJ]);
 
     std::vector<uint32_t> writePos = result.offsets;
@@ -729,9 +726,8 @@ namespace {
       }
 
       bg.offsets.resize(static_cast<size_t>(nLocal) + 1, 0);
-      for (entities::VertexIdx localIdx = 0; localIdx < nLocal; ++localIdx) {
-        bg.offsets[localIdx + 1] = bg.offsets[localIdx] + localDeg[localIdx];
-      }
+      std::partial_sum(
+        localDeg.begin(), localDeg.end(), bg.offsets.begin() + 1);
       bg.adj.resize(bg.offsets[nLocal]);
 
       writePos.assign(bg.offsets.begin(),

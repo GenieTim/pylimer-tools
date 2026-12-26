@@ -5,6 +5,7 @@
 #include "../topo/EntanglementDetector.h"
 #include "../topo/ResistanceDistanceAnalysis.h"
 #include "../utils/CrosslinkerUniverseStats.h"
+#include "GilRelease.h"
 
 #include <pybind11/eigen.h>
 #include <pybind11/native_enum.h>
@@ -15,6 +16,7 @@ namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 
 using namespace pylimer_tools::topo::entanglement_detection;
+using pylimer_tools::bindings::ReleaseGil;
 
 // namespace pylimer_tools::calc {
 void
@@ -181,6 +183,7 @@ init_pylimer_bound_topo(py::module_& m)
                           int,
                           pylimer_tools::sim::ChainEquilibrationMode>(
           &randomlyFindEntanglementsOnDemand),
+        ReleaseGil(),
         R"pbdoc(
     Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
     using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
@@ -240,6 +243,7 @@ init_pylimer_bound_topo(py::module_& m)
                                                nMcSteps,
                                                equilibrationMode);
     },
+    ReleaseGil(),
     py::arg("crosslinker_universe"),
     py::arg("box"),
     py::arg("nr_of_samples"),
@@ -268,6 +272,7 @@ init_pylimer_bound_topo(py::module_& m)
                       const int,
                       const bool,
                       EntanglementFilteringMode>(&randomlyFindEntanglements),
+    ReleaseGil(),
     R"pbdoc(
     Randomly find pairs of atoms that are close together and could be entanglements.
 
@@ -308,6 +313,7 @@ init_pylimer_bound_topo(py::module_& m)
                           int,
                           pylimer_tools::sim::ChainEquilibrationMode>(
           &randomlyFindEntanglementsOnDemand),
+        ReleaseGil(),
         py::arg("box"),
         py::arg("crosslinker_universe"),
         py::arg("nr_of_samples"),
@@ -349,6 +355,7 @@ init_pylimer_bound_topo(py::module_& m)
                                                nMcSteps,
                                                equilibrationMode);
     },
+    ReleaseGil(),
     py::arg("crosslinker_universe"),
     py::arg("box"),
     py::arg("nr_of_samples"),
@@ -377,6 +384,7 @@ init_pylimer_bound_topo(py::module_& m)
                       const int,
                       const bool,
                       EntanglementFilteringMode>(&randomlyFindEntanglements),
+    ReleaseGil(),
     "Alias for randomly_sample_entanglements (v2 has been unified into "
     "standard method).",
     py::arg("universe"),
@@ -432,6 +440,7 @@ init_pylimer_bound_topo(py::module_& m)
 
   m.def("detect_loop_entanglements",
         &detectLoopEntanglements,
+        ReleaseGil(),
         R"pbdoc(
     Detect non-unraveling topological entanglements across a Universe by
     extracting contractible polymer cycles, computing signed Gauss linking
@@ -497,43 +506,27 @@ init_pylimer_bound_topo(py::module_& m)
            :param universe: Universe instance
          )pbdoc",
          py::arg("universe"))
-    .def_static(
-      "from_matrix",
-      [](const Eigen::SparseMatrix<double>& L) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::fromMatrix(L)));
-      },
-      R"pbdoc(
+    .def_static("from_matrix",
+                &pylimer_tools::topo::ResistanceDistanceAnalysis::fromMatrix,
+                R"pbdoc(
         Construct a ResistanceDistanceAnalysis instance from a sparse graph Laplacian matrix L.
 
         :param L: Symmetric positive semidefinite graph Laplacian matrix
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
-      py::arg("L"))
-    .def_static(
-      "from_universe",
-      [](const pe::Universe& universe) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::fromUniverse(
-              universe)));
-      },
-      R"pbdoc(
+                py::arg("L"))
+    .def_static("from_universe",
+                &pylimer_tools::topo::ResistanceDistanceAnalysis::fromUniverse,
+                R"pbdoc(
         Construct a ResistanceDistanceAnalysis instance from a Universe's atom-bond graph.
 
         :param universe: Universe instance
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
-      py::arg("universe"))
+                py::arg("universe"))
     .def_static(
       "create_linear_chain",
-      [](size_t num_nodes) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::createLinearChain(
-              num_nodes)));
-      },
+      &pylimer_tools::topo::ResistanceDistanceAnalysis::createLinearChain,
       R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a linear chain of num_nodes nodes.
 
@@ -541,29 +534,18 @@ init_pylimer_bound_topo(py::module_& m)
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
       py::arg("num_nodes"))
-    .def_static(
-      "create_ring",
-      [](size_t num_nodes) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::createRing(
-              num_nodes)));
-      },
-      R"pbdoc(
+    .def_static("create_ring",
+                &pylimer_tools::topo::ResistanceDistanceAnalysis::createRing,
+                R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a ring graph of num_nodes nodes.
 
         :param num_nodes: Number of nodes in the ring (at least 3)
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
-      py::arg("num_nodes"))
+                py::arg("num_nodes"))
     .def_static(
       "create_complete",
-      [](size_t num_nodes) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::createComplete(
-              num_nodes)));
-      },
+      &pylimer_tools::topo::ResistanceDistanceAnalysis::createComplete,
       R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a complete graph K_N.
 
@@ -571,23 +553,17 @@ init_pylimer_bound_topo(py::module_& m)
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
       py::arg("num_nodes"))
-    .def_static(
-      "create_star",
-      [](size_t num_arms, size_t arm_length) {
-        return std::unique_ptr<pylimer_tools::topo::ResistanceDistanceAnalysis>(
-          new pylimer_tools::topo::ResistanceDistanceAnalysis(
-            pylimer_tools::topo::ResistanceDistanceAnalysis::createStar(
-              num_arms, arm_length)));
-      },
-      R"pbdoc(
+    .def_static("create_star",
+                &pylimer_tools::topo::ResistanceDistanceAnalysis::createStar,
+                R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a star graph.
 
         :param num_arms: Number of arms (at least 2)
         :param arm_length: Number of edges per arm (defaults to 1)
         :return: ResistanceDistanceAnalysis instance
       )pbdoc",
-      py::arg("num_arms"),
-      py::arg("arm_length") = 1)
+                py::arg("num_arms"),
+                py::arg("arm_length") = 1)
     .def("get_nr_of_nodes",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::getNrOfNodes,
          R"pbdoc(
@@ -649,6 +625,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_effective_resistance",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeEffectiveResistance,
+         ReleaseGil(),
          R"pbdoc(
            Compute the effective resistance between nodes i and j.
 
@@ -661,6 +638,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_effective_resistance_batched",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeEffectiveResistanceBatched,
+         ReleaseGil(),
          R"pbdoc(
            Compute the effective resistance for a batch of node pairs using chunked multi-RHS solves.
 
@@ -674,6 +652,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_all_pairs_effective_resistance",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeAllPairsEffectiveResistance,
+         ReleaseGil(),
          R"pbdoc(
            Compute the N x N symmetric matrix of all-pairs effective resistances.
 
@@ -685,6 +664,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_moore_penrose_pseudo_inverse",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeMoorePenrosePseudoInverse,
+         ReleaseGil(),
          R"pbdoc(
            Compute the Moore-Penrose pseudo-inverse L^+ of the graph Laplacian.
 
@@ -695,6 +675,7 @@ init_pylimer_bound_topo(py::module_& m)
            pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("solve_identity_chunked",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::solveIdentityChunked,
+         ReleaseGil(),
          R"pbdoc(
            Solve L_pinned * X = I in multi-column chunks.
 
@@ -706,6 +687,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def(
       "compute_kirchhoff_index",
       &pylimer_tools::topo::ResistanceDistanceAnalysis::computeKirchhoffIndex,
+      ReleaseGil(),
       R"pbdoc(
         Compute the Kirchhoff index K(G) = sum_{i < j} R_ij without allocating the full N x N matrix.
 
@@ -717,6 +699,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_kirchhoff_index_spectral",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeKirchhoffIndexSpectral,
+         ReleaseGil(),
          R"pbdoc(
            Compute the Kirchhoff index from the non-zero eigenvalues of the Laplacian.
 
@@ -725,6 +708,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_total_resistance_per_node",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeTotalResistancePerNode,
+         ReleaseGil(),
          R"pbdoc(
            Compute the sum of effective resistances from each node to all other nodes.
 
@@ -736,6 +720,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_resistance_centrality",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeResistanceCentrality,
+         ReleaseGil(),
          R"pbdoc(
            Compute the resistance centrality (N - 1) / sum_{j != i} R_ij for each node.
 
@@ -746,6 +731,7 @@ init_pylimer_bound_topo(py::module_& m)
            pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
     .def("compute_commute_time",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::computeCommuteTime,
+         ReleaseGil(),
          R"pbdoc(
            Compute the random-walk commute time C_ij = 2 * M * R_ij between nodes i and j.
 
@@ -758,6 +744,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def("compute_all_pairs_commute_time",
          &pylimer_tools::topo::ResistanceDistanceAnalysis::
            computeAllPairsCommuteTime,
+         ReleaseGil(),
          R"pbdoc(
            Compute the N x N matrix of all-pairs random-walk commute times.
 

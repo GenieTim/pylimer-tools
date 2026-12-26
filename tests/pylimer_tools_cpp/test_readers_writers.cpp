@@ -3005,6 +3005,112 @@ runCompressedDataAndDumpTests(const std::string& ext,
 }
 } // namespace
 
+TEST_CASE("Dump frames without a number of atoms are read completely",
+          "[io][DumpFileParser][CompressedStream]")
+{
+  const bool compressed = GENERATE(false, true);
+  CAPTURE(compressed);
+#ifndef PYLIMER_HAS_ZLIB
+  if (compressed) {
+    SKIP("Built without zlib support.");
+  }
+#endif
+
+  // around the growth steps of the buffers; the last one is a large frame
+  const std::vector<size_t> nAtomsPerFrame = { 1, 0, 1023, 1024, 1025, 20000 };
+  std::string dump;
+  for (size_t frame = 0; frame < nAtomsPerFrame.size(); ++frame) {
+    dump += "ITEM: TIMESTEP\n" + std::to_string(frame) +
+            "\nITEM: BOX BOUNDS pp pp pp\n0 50\n0 50\n0 50\n"
+            "ITEM: ATOMS id type x y z ix vx\n";
+    for (size_t i = 0; i < nAtomsPerFrame[frame]; ++i) {
+      const std::string id = std::to_string(i + 1);
+      dump += id + " 2 " + id + ".5 2.0 3.0 -1 " + id + ".25\n";
+      if (i == 500) {
+        dump += "\n"; // blank lines are skipped
+      }
+    }
+  }
+
+  const ScopedTempDir tmp(std::string("pylimer_uncounted_dump_") +
+                          (compressed ? "gz" : "plain"));
+  const std::string path =
+    (tmp.dir / (compressed ? "dump.lammpstrj.gz" : "dump.lammpstrj")).string();
+  if (compressed) {
+    writeCompressedBytes(path, dump, pu::CompressionFormat::GZIP);
+  } else {
+    std::ofstream(path, std::ios::binary) << dump;
+  }
+
+  pu::DumpFileParser parser(path);
+  REQUIRE(parser.getLength() == nAtomsPerFrame.size());
+  for (size_t frame = 0; frame < nAtomsPerFrame.size(); ++frame) {
+    CAPTURE(frame);
+    const size_t nAtoms = nAtomsPerFrame[frame];
+    const pu::DumpFrameSoA soa =
+      parser.readDumpFrameSoA(frame,
+                              pu::ReadableDumpFileSections::TIMESTEP |
+                                pu::ReadableDumpFileSections::ATOM |
+                                pu::ReadableDumpFileSections::EXTRA_ATOM);
+    CHECK(soa.timestep == static_cast<long int>(frame));
+    REQUIRE(soa.ids.size() == nAtoms);
+    REQUIRE(soa.types.size() == nAtoms);
+    REQUIRE(soa.coords.size() == static_cast<Eigen::Index>(3 * nAtoms));
+    CHECK(soa.nx == std::vector<int32_t>(nAtoms, -1));
+    CHECK(soa.ny == std::vector<int32_t>(nAtoms, 0));
+    CHECK(soa.nz == std::vector<int32_t>(nAtoms, 0));
+    const std::vector<double>& vx = soa.extraProps.at("vx");
+    REQUIRE(vx.size() == nAtoms);
+    size_t nWrong = 0;
+    for (size_t i = 0; i < nAtoms; ++i) {
+      const double id = static_cast<double>(i + 1);
+      const Eigen::Vector3d expected(id + 0.5, 2.0, 3.0);
+      const bool ok =
+        soa.ids[i] == static_cast<pe::AtomId>(i + 1) && soa.types[i] == 2 &&
+        soa.coords.segment<3>(3 * static_cast<Eigen::Index>(i)) == expected &&
+        vx[i] == id + 0.25;
+      nWrong += ok ? 0 : 1;
+    }
+    CHECK(nWrong == 0);
+  }
+}
+
+TEST_CASE("The number of atom types covers both atoms and masses",
+          "[io][DataFileWriter]")
+{
+  const ScopedTempDir tmp("pylimer_nr_of_atom_types");
+  const std::string path = (tmp.dir / "types.data").string();
+  const auto writtenNrOfAtomTypes = [&](pe::Universe& universe) -> int {
+    pu::DataFileWriter writer(universe);
+    writer.writeToFile(path);
+    std::ifstream file(path);
+    std::string line;
+    while (std::getline(file, line)) {
+      const size_t pos = line.find(" atom types");
+      if (pos != std::string::npos) {
+        return std::stoi(line.substr(0, pos));
+      }
+    }
+    return -1;
+  };
+
+  pe::Universe universe(10., 10., 10.);
+  CHECK(writtenNrOfAtomTypes(universe) == 0);
+  universe.setMasses({ { 1, 1. }, { 2, 1. } });
+  CHECK(writtenNrOfAtomTypes(universe) == 2);
+  universe.addAtoms({ 1, 2 },
+                    { 3, 1 },
+                    { 1., 2. },
+                    { 1., 2. },
+                    { 1., 2. },
+                    { 0, 0 },
+                    { 0, 0 },
+                    { 0, 0 });
+  CHECK(writtenNrOfAtomTypes(universe) == 3);
+  universe.setMasses({ { 1, 1. }, { 5, 1. } });
+  CHECK(writtenNrOfAtomTypes(universe) == 5);
+}
+
 #ifdef PYLIMER_HAS_ZLIB
 TEST_CASE("Compressed gzip (.gz) data and dump I/O works",
           "[utils][io][compression][gzip]")

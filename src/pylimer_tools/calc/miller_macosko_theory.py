@@ -33,7 +33,8 @@ from collections import deque
 import graphlib
 import math
 import warnings
-from typing import Any, Callable, List, NamedTuple, Optional, Union
+from typing import Any, NamedTuple
+from collections.abc import Callable
 
 import pint
 
@@ -91,7 +92,7 @@ def _compute_effective_junction_factor(f: int, alpha: float) -> float:
 
 
 def _compute_thermal_energy(
-    temperature: Union[pint.Quantity, None], ureg: pint.UnitRegistry
+    temperature: pint.Quantity | None, ureg: pint.UnitRegistry
 ) -> pint.Quantity:
     """Compute k_B * T, with a default temperature of 25 °C."""
     if temperature is None:
@@ -100,25 +101,25 @@ def _compute_thermal_energy(
     return (1 * ureg.boltzmann_constant * temperature.to("kelvin")).to("joule")
 
 
-def _is_unreacted(network: Union[Universe, None], p: Union[float, None]) -> bool:
+def _is_unreacted(network: Universe | None, p: float | None) -> bool:
     """Whether nothing has reacted according to the network, and no conversion says otherwise."""
     return network is not None and not p and network.get_nr_of_bonds() == 0
 
 
 def predict_shear_modulus(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     *,
     g_e_1: pint.Quantity,
-    ureg: Union[pint.UnitRegistry, None] = None,
-    unit_style: Union[None, UnitStyle] = None,
-    crosslinker_type: Union[int, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    f: Union[int, None] = None,
-    nu: Union[pint.Quantity, None] = None,
-    temperature: Union[pint.Quantity, None] = None,
-    functionality_per_type: Union[dict, None] = None,
-    b2: Union[float, None] = None,
+    ureg: pint.UnitRegistry | None = None,
+    unit_style: None | UnitStyle = None,
+    crosslinker_type: int | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    f: int | None = None,
+    nu: pint.Quantity | None = None,
+    temperature: pint.Quantity | None = None,
+    functionality_per_type: dict | None = None,
+    b2: float | None = None,
 ) -> pint.Quantity:
     """
     Predict the shear modulus using MMT Analysis.
@@ -152,9 +153,9 @@ def predict_shear_modulus(
 
 def _predict_number_density(
     given_parameters: dict[str, Any], weight: Callable[[int], float]
-) -> Union[float, pint.Quantity]:
+) -> float | pint.Quantity:
     """Compute [A_f]_0 * sum_{m=3}^f weight(m) * P(X_{m,f}) for the number density predictors."""
-    network: Union[Universe, None] = given_parameters["network"]
+    network: Universe | None = given_parameters["network"]
     concentration = given_parameters["crosslinker_number_density"]
     if network is None:
         if concentration is None:
@@ -179,14 +180,14 @@ def _predict_number_density(
 
 
 def predict_number_density_of_junction_points(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    b2: Union[float, None] = None,
-    crosslinker_number_density: Union[float, pint.Quantity, None] = None,
-) -> Union[float, pint.Quantity]:
+    functionality_per_type: dict | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    b2: float | None = None,
+    crosslinker_number_density: float | pint.Quantity | None = None,
+) -> float | pint.Quantity:
     """
     Compute the number density of elastically effective junction points using MMT,
     :math:`\\mu = [A_f]_0 \\sum_{m=3}^{f} P(X_{m,f})`.
@@ -211,14 +212,14 @@ def predict_number_density_of_junction_points(
 
 
 def predict_number_density_of_network_strands(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    b2: Union[float, None] = None,
-    crosslinker_number_density: Union[float, pint.Quantity, None] = None,
-) -> Union[float, pint.Quantity]:
+    functionality_per_type: dict | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    b2: float | None = None,
+    crosslinker_number_density: float | pint.Quantity | None = None,
+) -> float | pint.Quantity:
     """
     Compute the number density of elastically effective network strands using MMT,
     :math:`\\nu = [A_f]_0 \\sum_{m=3}^{f} \\frac{m}{2} P(X_{m,f})`.
@@ -243,13 +244,13 @@ def predict_number_density_of_network_strands(
 
 
 def compute_weight_fraction_of_dangling_chains(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    weight_fractions: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    b2: Union[float, None] = None,
+    functionality_per_type: dict | None = None,
+    weight_fractions: dict | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    b2: float | None = None,
 ) -> float:
     """
     Compute the weight fraction of dangling (pendant) strands in infinite network
@@ -312,22 +313,22 @@ def compute_weight_fraction_of_dangling_chains(
             w_dangling += 0.0
         else:
             raise NotImplementedError(
-                "Currently, only monomeric, bifunctional, and junction functionalities are supported, {} given.".format(
-                    functionality_per_type[atom_type]
-                )
+                "Currently, only monomeric, bifunctional, and junction "
+                "functionalities are supported, "
+                f"{functionality_per_type[atom_type]} given."
             )
 
     return w_dangling
 
 
 def compute_weight_fraction_of_backbone(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    weight_fractions: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    b2: Union[float, None] = None,
+    functionality_per_type: dict | None = None,
+    weight_fractions: dict | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    b2: float | None = None,
 ) -> float:
     """
     Compute the weight fraction of the backbone (elastically effective) strands in an infinite network
@@ -378,22 +379,22 @@ def compute_weight_fraction_of_backbone(
             w_elastic += 0.0
         else:
             raise NotImplementedError(
-                "Currently, only monomeric, bifunctional, and junction functionalities are supported, {} given.".format(
-                    functionality_per_type[atom_type]
-                )
+                "Currently, only monomeric, bifunctional, and junction "
+                "functionalities are supported, "
+                f"{functionality_per_type[atom_type]} given."
             )
 
     return w_elastic
 
 
 def compute_weight_fraction_of_soluble_material(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    weight_fractions: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    b2: Union[float, None] = None,
+    functionality_per_type: dict | None = None,
+    weight_fractions: dict | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    b2: float | None = None,
 ) -> float:
     """
     Compute the weight fraction of soluble material by MMT.
@@ -462,9 +463,7 @@ def compute_weight_fraction_of_soluble_material_from_weight_fractions(
     :raises ValueError: If ``g`` is not 2
     """
     if g != 2:
-        raise ValueError(
-            "Only chains of functionality g = 2 are supported, got {}.".format(g)
-        )
+        raise ValueError(f"Only chains of functionality g = 2 are supported, got {g}.")
     alpha, _ = compute_miller_macosko_probabilities(r, p, f)
     return w_f * (alpha**f) + w_g * ((r * p * (alpha ** (f - 1)) + 1 - r * p) ** g)
 
@@ -509,7 +508,7 @@ def compute_miller_macosko_probabilities(
     :raises ValueError: If a parameter is out of range
     """
     if not 0.0 <= b2 <= 1.0:
-        raise ValueError("b2 must be in [0, 1], got b2 = {}".format(b2))
+        raise ValueError(f"b2 must be in [0, 1], got b2 = {b2}")
     # Validate parameters and clamp tiny floating-point overshoot at p == p_max
     p = _validate_r_and_p(r, p, f)
     f = int(f)
@@ -551,19 +550,19 @@ def compute_miller_macosko_probabilities(
 
 
 def compute_modulus_decomposition(
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     *,
     g_e_1: pint.Quantity,
-    ureg: Union[pint.UnitRegistry, None] = None,
-    unit_style: Union[None, UnitStyle] = None,
-    crosslinker_type: Union[int, None] = None,
-    r: Union[float, None] = None,
-    p: Union[float, None] = None,
-    f: Union[int, None] = None,
-    nu: Union[pint.Quantity, None] = None,
-    temperature: Union[pint.Quantity, None] = None,
-    functionality_per_type: Union[dict, None] = None,
-    b2: Union[float, None] = None,
+    ureg: pint.UnitRegistry | None = None,
+    unit_style: None | UnitStyle = None,
+    crosslinker_type: int | None = None,
+    r: float | None = None,
+    p: float | None = None,
+    f: int | None = None,
+    nu: pint.Quantity | None = None,
+    temperature: pint.Quantity | None = None,
+    functionality_per_type: dict | None = None,
+    b2: float | None = None,
 ) -> ModulusDecomposition:
     """
     Compute four different estimates of the plateau modulus, using MMT, ANM and PNM.
@@ -644,7 +643,7 @@ def compute_extracted_modulus(
     w_sol: float,
     xlink_concentration_0: pint.Quantity,
     ureg: pint.UnitRegistry,
-    temperature: Union[pint.Quantity, None] = None,
+    temperature: pint.Quantity | None = None,
     b2: float = 1.0,
 ) -> pint.Quantity:
     """
@@ -664,9 +663,7 @@ def compute_extracted_modulus(
     :raises ValueError: If a parameter is out of range, or has the wrong dimensionality
     """
     if not 0 <= w_sol < 1:
-        raise ValueError(
-            "The soluble fraction w_sol must be in [0, 1), got {}.".format(w_sol)
-        )
+        raise ValueError(f"The soluble fraction w_sol must be in [0, 1), got {w_sol}.")
 
     junction_part = (1 - w_sol) ** (-1 / 3) * compute_junction_modulus(
         p=p,
@@ -689,13 +686,13 @@ def compute_extracted_modulus(
 
 def compute_entanglement_modulus(
     g_e_1: pint.Quantity,
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    p: Union[float, None] = None,
-    r: Union[float, None] = None,
-    f: Union[int, None] = None,
-    b2: Union[float, None] = None,
-    beta: Union[float, None] = None,
+    p: float | None = None,
+    r: float | None = None,
+    f: int | None = None,
+    b2: float | None = None,
+    beta: float | None = None,
 ) -> pint.Quantity:
     """
     Compute MMT's entanglement contribution to the equilibrium shear modulus, given by
@@ -729,8 +726,8 @@ def compute_junction_modulus(
     xlink_concentration_0: pint.Quantity,
     ureg: pint.UnitRegistry,
     f: int,
-    temperature: Union[pint.Quantity, None] = None,
-    b2: Union[float, None] = None,
+    temperature: pint.Quantity | None = None,
+    b2: float | None = None,
 ) -> pint.Quantity:
     """
     Compute MMT's junction modulus, given by
@@ -752,9 +749,7 @@ def compute_junction_modulus(
     )
     if not xlink_concentration_0.magnitude >= 0:
         raise ValueError(
-            "xlink_concentration_0 must not be negative, got {}.".format(
-                xlink_concentration_0
-            )
+            f"xlink_concentration_0 must not be negative, got {xlink_concentration_0}."
         )
     if b2 is None:
         b2 = 1.0
@@ -772,7 +767,7 @@ def compute_junction_modulus(
 
 def _validate_probability(value: float, name: str) -> None:
     if not 0 <= value <= 1:
-        raise ValueError("{} must be between 0 and 1, got {}.".format(name, value))
+        raise ValueError(f"{name} must be between 0 and 1, got {value}.")
 
 
 def compute_trapping_factor(beta: float) -> float:
@@ -811,9 +806,7 @@ def compute_probability_that_crosslink_is_effective(
     f = functionality_of_monomer
     m = expected_degree_of_effect
     if not 0 <= m <= f:
-        raise ValueError(
-            "expected_degree_of_effect must be in [0, {}], got {}.".format(f, m)
-        )
+        raise ValueError(f"expected_degree_of_effect must be in [0, {f}], got {m}.")
     alpha = p_f_a_out
     return math.comb(f, m) * (alpha ** (f - m)) * ((1.0 - alpha) ** m)
 
@@ -851,9 +844,7 @@ def compute_probability_that_crosslink_with_degree_is_dangling(
     f = functionality_of_monomer
     i = degree_of_ineffectiveness
     if not 0 <= i <= f - 2:
-        raise ValueError(
-            "degree_of_ineffectiveness must be in [0, {}], got {}.".format(f - 2, i)
-        )
+        raise ValueError(f"degree_of_ineffectiveness must be in [0, {f - 2}], got {i}.")
     alpha = p_f_a_out
     # NOTE: verify that the last exponent is f - m, rather than f - 1 as in
     # the paper
@@ -937,23 +928,21 @@ def predict_maximum_p(r: float, f: int, b2: float = 1.0) -> float:
     """
     if not r >= 0:
         raise ValueError(
-            "The stoichiometric imbalance `r` must not be negative, got {}".format(r)
+            f"The stoichiometric imbalance `r` must not be negative, got {r}"
         )
     if not f > 0:
-        raise ValueError(
-            "The crosslinker functionality `f` must be positive, got {}".format(f)
-        )
+        raise ValueError(f"The crosslinker functionality `f` must be positive, got {f}")
     return 1.0 if r <= 1 else 1.0 / r
 
 
 def predict_p_from_w_sol(
     w_sol: float,
-    network: Union[Universe, None] = None,
+    network: Universe | None = None,
     crosslinker_type: int = 2,
-    functionality_per_type: Union[dict, None] = None,
-    weight_fractions: Union[dict, None] = None,
-    r: Union[float, None] = None,
-    b2: Union[float, None] = None,
+    functionality_per_type: dict | None = None,
+    weight_fractions: dict | None = None,
+    r: float | None = None,
+    b2: float | None = None,
 ) -> float:
     """
     Compute the crosslinker conversion :math:`p_A` based on the weight fraction of soluble material.
@@ -985,9 +974,8 @@ def predict_p_from_w_sol(
     p_max = predict_maximum_p(r=r, f=f_crosslinker, b2=b2)
     if math.isinf(p_gel):
         raise ValueError(
-            "Gelation is not possible for r = {}, f = {}, b2 = {} (p_max = {}).".format(
-                r, f_crosslinker, b2, p_max
-            )
+            f"Gelation is not possible for r = {r}, f = {f_crosslinker}, b2 = {b2} "
+            f"(p_max = {p_max})."
         )
 
     def compute_wsol(p_val: float) -> float:
@@ -1009,9 +997,8 @@ def predict_p_from_w_sol(
         return p_max
     if w_sol < w_max or w_sol > w_gel:
         raise ValueError(
-            "Target w_sol = {} is outside the achievable range [{}, {}] for p in [{}, {}].".format(
-                w_sol, w_max, w_gel, p_gel, p_max
-            )
+            f"Target w_sol = {w_sol} is outside the achievable range [{w_max}, "
+            f"{w_gel}] for p in [{p_gel}, {p_max}]."
         )
 
     try:
@@ -1051,26 +1038,23 @@ def _validate_r_and_p(r: float, p: float, f: int) -> float:
     """
     if not (p >= 0 and math.isfinite(p)):
         raise ValueError(
-            "The crosslinker conversion `p` must be >= 0 and finite, got {}".format(p)
+            f"The crosslinker conversion `p` must be >= 0 and finite, got {p}"
         )
     if not (r >= 0 and math.isfinite(r)):
         raise ValueError(
-            "The stoichiometric imbalance `r` must be >= 0 and finite, got {}".format(r)
+            f"The stoichiometric imbalance `r` must be >= 0 and finite, got {r}"
         )
     if f < 2 or f != int(f):
         raise ValueError(
-            "The crosslinker functionality `f` must be an integer >= 2, got {}".format(
-                f
-            )
+            f"The crosslinker functionality `f` must be an integer >= 2, got {f}"
         )
     p_max = predict_maximum_p(r=r, f=f)
     if p > p_max:
         if math.isclose(p, p_max, rel_tol=1e-12, abs_tol=1e-12):
             return p_max
         raise ValueError(
-            "For a system with r = {} and f = {}, p (in terms of crosslinkers) must be <= {}, {} given.".format(
-                r, f, p_max, p
-            )
+            f"For a system with r = {r} and f = {f}, p (in terms of crosslinkers) "
+            f"must be <= {p_max}, {p} given."
         )
     return p
 
@@ -1083,9 +1067,9 @@ class _ParamValidatorAssembler:
     def __init__(
         self,
         param_name: str,
-        param_func: Optional[Callable[[dict[str, Any]], Any]],
+        param_func: Callable[[dict[str, Any]], Any] | None,
         param_validator: Callable[[Any], bool],
-        dependencies: List[str],
+        dependencies: list[str],
     ):
         self.param_name = param_name
         self.param_func = param_func
@@ -1275,7 +1259,7 @@ _validator_per_name = {v.param_name: v for v in _validators_assembler}
 
 
 def _compute_validate_parameters(
-    given_parameters: dict[str, Any], required_parameters: List[str]
+    given_parameters: dict[str, Any], required_parameters: list[str]
 ) -> dict[str, Any]:
     """
     Compute missing parameters (e.g. from ``network``) and validate parameters.
@@ -1290,9 +1274,8 @@ def _compute_validate_parameters(
             given_parameters[param_name]
         ):
             raise ValueError(
-                "Invalid value for parameter '{}' (got {}).".format(
-                    param_name, given_parameters[param_name]
-                )
+                f"Invalid value for parameter '{param_name}' (got "
+                f"{given_parameters[param_name]})."
             )
 
     # first, validate existing required parameters

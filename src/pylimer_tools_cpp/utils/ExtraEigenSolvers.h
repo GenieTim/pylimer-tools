@@ -252,6 +252,9 @@ gradientDescentHeavyBallBarzilaiBorwein(
     nullptr,
   const double momentumCoeff = 0.7)
 {
+  if (std::isnan(momentumCoeff)) {
+    throw std::invalid_argument("The momentum coefficient must not be NaN.");
+  }
   iteration = 0;
   Eigen::VectorXd x =
     initialX.size() == b.size()
@@ -260,8 +263,7 @@ gradientDescentHeavyBallBarzilaiBorwein(
   Eigen::VectorXd gradient = A * x - b;  // Compute initial gradient
   double alpha = learningRate;           // Initial step size
   Eigen::VectorXd momentum = Eigen::VectorXd::Zero(b.size()); // Previous step
-  const double beta =
-    std::max(0.0, std::min(momentumCoeff, 0.99)); // Clamp momentum
+  const double beta = std::clamp(momentumCoeff, 0.0, 0.99);
 
   double gradientNorm = gradient.norm();
   const double initialNorm =

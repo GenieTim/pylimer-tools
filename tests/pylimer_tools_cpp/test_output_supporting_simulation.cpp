@@ -5,11 +5,14 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
 #include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -520,4 +523,60 @@ TEST_CASE("OutputSupportingSimulation averages a partial window over the "
   CHECK(std::stod(first[1]) == Catch::Approx(7.0));
   CHECK(second[0] == "20");
   CHECK(std::stod(second[1]) == Catch::Approx(15.5));
+}
+
+TEST_CASE("OutputSupportingSimulation writes the expected text",
+          "[analysis][OutputSupportingSimulation]")
+{
+  const std::filesystem::path tmpDir = std::filesystem::temp_directory_path();
+  const std::string fStep = (tmpDir / "pylimer_oss_text_step.txt").string();
+  const std::string fAvg = (tmpDir / "pylimer_oss_text_avg.txt").string();
+  const std::string fCorr = (tmpDir / "pylimer_oss_text_corr.txt").string();
+  const TempFileGuard cleanup({ fStep, fAvg, fCorr });
+
+  MockOutputSimulation sim;
+  sim.residual = 1.0 / 3.0;
+  sim.volume = 1e20;
+  sim.gamma = -1.5e-7;
+  sim.numShifts = -12;
+
+  ps::OutputConfiguration cfg;
+  cfg.outputEvery = 2;
+  cfg.useEvery = 1;
+  cfg.doubleValues = { ps::ComputedDoubleValues::RESIDUAL,
+                       ps::ComputedDoubleValues::VOLUME,
+                       ps::ComputedDoubleValues::GAMMA };
+  cfg.filename = fCorr;
+  sim.configAutoCorrelatorOutput({ cfg });
+  cfg.intValues = { ps::ComputedIntValues::STEP,
+                    ps::ComputedIntValues::NUM_SHIFT };
+  cfg.filename = fStep;
+  sim.configStepOutput({ cfg });
+  cfg.filename = fAvg;
+  sim.configAverageOutput({ cfg });
+
+  sim.exposePrepareAllOutputs();
+  sim.exposeHandleOutput(1);
+  sim.exposeHandleOutput(2);
+
+  sim.residual = std::numeric_limits<double>::infinity();
+  CHECK_THROWS_WITH(
+    sim.exposeHandleOutput(4),
+    Catch::Matchers::StartsWith("Expect output quantities to be finite, found "
+                                "inf for property Residual."));
+  sim.exposeCloseAllOutputs();
+
+  CHECK(readLines(fStep) ==
+        std::vector<std::string>{ "Step\tnumShift\tResidual\tVolume\tGamma",
+                                  "2\t-12\t0.333333333333333\t1e+20\t"
+                                  "-1.5e-07" });
+  CHECK(readLines(fAvg) ==
+        std::vector<std::string>{
+          "OutputStep\tStep\tnumShift\tResidual\tVolume\tGamma",
+          "2\t1.5\t-12\t0.333333333333333\t1e+20\t-1.5e-07" });
+  const std::vector<std::string> correlation = readLines(fCorr);
+  REQUIRE(correlation.size() >= 3);
+  CHECK(correlation[0] == "Step\tResidual\tVolume\tGamma");
+  CHECK(correlation[1] == "# TimeStep 2");
+  CHECK(correlation[2] == "0\t0.111111111111111\t1e+40\t2.25e-14");
 }

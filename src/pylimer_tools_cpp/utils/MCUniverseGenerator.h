@@ -19,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -194,7 +195,7 @@ public:
                          std::isfinite(Lz) && Lx > 0. && Ly > 0. && Lz > 0.,
                        "Box lengths must be positive and finite.");
     std::random_device rd{};
-    this->maxDistanceProvider.reset(new NoMaxDistanceProvider());
+    this->maxDistanceProvider = std::make_unique<NoMaxDistanceProvider>();
     this->rng = std::mt19937(rd());
     this->strandSeedRng = std::mt19937(rd());
     this->distX = std::uniform_real_distribution<double>(0.0, Lx);

@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "./utilityMacros.h"
@@ -243,19 +244,19 @@ template<typename T>
 std::string
 serializeToString(const T& obj)
 {
-  std::stringstream os;
+  std::ostringstream os;
   {
     cereal::BinaryOutputArchive oarchive(os);
     oarchive(obj);
   }
-  return os.str();
+  return std::move(os).str();
 }
 
 template<typename T>
 void
 deserializeFromString(T& obj, const std::string& in)
 {
-  std::stringstream is(in);
+  std::istringstream is(in);
   cereal::BinaryInputArchive iarchive(is);
   iarchive(obj);
 }

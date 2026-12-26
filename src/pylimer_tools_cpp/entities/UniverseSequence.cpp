@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -567,9 +568,7 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     atoms.ids = std::move(frame.ids);
   } else {
     atoms.ids.resize(nAtoms);
-    for (size_t j = 0; j < nAtoms; ++j) {
-      atoms.ids[j] = static_cast<AtomId>(j);
-    }
+    std::iota(atoms.ids.begin(), atoms.ids.end(), AtomId{ 0 });
   }
 
   if (hasAtomTypes) {
@@ -1166,9 +1165,7 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
   if (std::adjacent_find(timeSteps.begin(),
                          timeSteps.end(),
                          std::not_equal_to<long int>()) == timeSteps.end()) {
-    for (size_t i = 0; i < timeSteps.size(); ++i) {
-      timeSteps[i] = static_cast<long int>(i);
-    }
+    std::iota(timeSteps.begin(), timeSteps.end(), 0L);
   }
 
   return computePairwiseMsdMeans(coordinates,

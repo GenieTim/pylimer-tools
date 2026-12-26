@@ -15,15 +15,16 @@ import stat
 import tempfile
 import time
 import warnings
-from typing import Any, List, NamedTuple, Optional, Sequence, Tuple, Union
+from typing import Any, NamedTuple
+from collections.abc import Sequence
 
 from pylimer_tools import __version__
 
-PathLike = Union[str, os.PathLike[str]]
+PathLike = str | os.PathLike[str]
 
 # Part of the cache's file name: entries written by another version of the cache format,
 # or by another version of the readers, are never loaded.
-_CACHE_VERSION: str = "2-{}".format(__version__)
+_CACHE_VERSION: str = f"2-{__version__}"
 
 # Coarsest resolution of modification times of the common file systems (FAT).
 _MTIME_RESOLUTION_NS: int = 2_000_000_000
@@ -35,7 +36,7 @@ class FileFingerprint(NamedTuple):
     """
 
     #: Per file: size, modification time, change time and inode; ``None`` for a missing file
-    states: Tuple[Optional[Tuple[int, int, int, int]], ...]
+    states: tuple[tuple[int, int, int, int] | None, ...]
     #: When the states were determined, in nanoseconds since the epoch
     taken_at_ns: int
 
@@ -56,8 +57,8 @@ class FileFingerprint(NamedTuple):
 
 
 def _normalize_files(
-    file: Union[PathLike, Sequence[PathLike], None],
-) -> List[str]:
+    file: PathLike | Sequence[PathLike] | None,
+) -> list[str]:
     """
     Resolve the file(s) to a sorted list of absolute paths without symbolic links.
     """
@@ -68,7 +69,7 @@ def _normalize_files(
 
 
 def get_file_fingerprint(
-    file: Union[PathLike, Sequence[PathLike], None],
+    file: PathLike | Sequence[PathLike] | None,
 ) -> FileFingerprint:
     """
     Determine the current state of the file(s).
@@ -81,7 +82,7 @@ def get_file_fingerprint(
     :return: The fingerprint
     """
     taken_at_ns = time.time_ns()
-    states: List[Optional[Tuple[int, int, int, int]]] = []
+    states: list[tuple[int, int, int, int] | None] = []
     for path in _normalize_files(file):
         try:
             info = os.stat(path)
@@ -98,7 +99,7 @@ def _get_default_cache_dir() -> str:
     """
     # Windows has neither user ids nor a temporary directory shared among users
     user = str(os.getuid()) if hasattr(os, "getuid") else "user"
-    return os.path.join(tempfile.gettempdir(), "pylimer-tools-cache-{}".format(user))
+    return os.path.join(tempfile.gettempdir(), f"pylimer-tools-cache-{user}")
 
 
 def _ensure_private_directory(directory: str) -> None:
@@ -114,24 +115,23 @@ def _ensure_private_directory(directory: str) -> None:
     # not following symbolic links: another user could have placed one in the shared parent
     info = os.lstat(directory)
     if not stat.S_ISDIR(info.st_mode):
-        raise PermissionError(
-            "The cache directory {} is not a directory.".format(directory)
-        )
+        raise PermissionError(f"The cache directory {directory} is not a directory.")
     if hasattr(os, "getuid") and (
         info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077
     ):
         raise PermissionError(
-            "The cache directory {} is owned by, or accessible to, other users. "
-            "Check its content and remove it to enable caching.".format(directory)
+            f"The cache directory {directory} is owned by, or accessible to, other "
+            "users. "
+            "Check its content and remove it to enable caching."
         )
 
 
 def do_cache(
     obj: Any,
-    file: Union[PathLike, Sequence[PathLike], None],
+    file: PathLike | Sequence[PathLike] | None,
     suffix: str,
-    tmp_dir: Optional[PathLike] = None,
-    fingerprint: Optional[FileFingerprint] = None,
+    tmp_dir: PathLike | None = None,
+    fingerprint: FileFingerprint | None = None,
 ) -> None:
     """
     Store the object in the cache.
@@ -152,7 +152,7 @@ def do_cache(
         fingerprint = get_file_fingerprint(file)
     cache_file_name = get_cache_file_name(file, suffix, tmp_dir)
     cache_dir = os.path.dirname(cache_file_name)
-    tmp_file_name: Optional[str] = None
+    tmp_file_name: str | None = None
     try:
         if tmp_dir is None:
             _ensure_private_directory(cache_dir)
@@ -165,7 +165,7 @@ def do_cache(
         os.replace(tmp_file_name, cache_file_name)
         tmp_file_name = None
     except OSError as e:
-        warnings.warn("Writing the cache for {} failed: {}".format(file, e))
+        warnings.warn(f"Writing the cache for {file} failed: {e}")
     finally:
         if tmp_file_name is not None:
             try:
@@ -175,10 +175,10 @@ def do_cache(
 
 
 def load_cache(
-    file: Union[PathLike, Sequence[PathLike], None],
+    file: PathLike | Sequence[PathLike] | None,
     suffix: str,
     disable_warnings: bool = False,
-    tmp_dir: Optional[PathLike] = None,
+    tmp_dir: PathLike | None = None,
     anyway: bool = False,
 ) -> Any:
     """
@@ -214,7 +214,7 @@ def load_cache(
             return pickle.load(cache_file)
     # A damaged pickle can raise nearly any exception. The cache is never essential.
     except Exception as e:
-        warnings.warn("Loading the cache for {} failed: {!r}".format(file, e))
+        warnings.warn(f"Loading the cache for {file} failed: {e!r}")
     return None
 
 
@@ -226,7 +226,7 @@ class CacheEntry:
     a file that changes while being read is not mistaken for current later on.
     """
 
-    def __init__(self, file: Union[PathLike, Sequence[PathLike]], suffix: str) -> None:
+    def __init__(self, file: PathLike | Sequence[PathLike], suffix: str) -> None:
         """
         :param file: The file(s) that will be read
         :param suffix: Distinguishes different objects cached for the same file
@@ -245,9 +245,9 @@ class CacheEntry:
 
 
 def get_cache_file_name(
-    file: Union[PathLike, Sequence[PathLike], None],
+    file: PathLike | Sequence[PathLike] | None,
     suffix: str,
-    tmp_dir: Optional[PathLike] = None,
+    tmp_dir: PathLike | None = None,
 ) -> str:
     """
     Get the name and path of a cache file. Internal method.

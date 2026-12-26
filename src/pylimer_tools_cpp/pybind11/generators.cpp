@@ -6,6 +6,7 @@
 #include "../utils/CrosslinkerUniverseStats.h"
 #include "../utils/MCUniverseGenerator.h"
 #include "../utils/RandomWalker.h"
+#include "GilRelease.h"
 
 #include <pybind11/eigen.h>
 #include <pybind11/functional.h>
@@ -18,11 +19,12 @@
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 using namespace pylimer_tools::utils;
+using pylimer_tools::bindings::ReleaseGil;
 
 void
 init_pylimer_bound_generators(py::module_& m)
 {
-  py::class_<MaxDistanceProvider, std::shared_ptr<MaxDistanceProvider>>(
+  py::class_<MaxDistanceProvider, py::smart_holder>(
     m, "MaxDistanceProvider", R"pbdoc(
      A generic implementation of a class, that shall provide a maximum distance for the MC sampling.
      Pass an instance to :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider`.
@@ -37,9 +39,7 @@ init_pylimer_bound_generators(py::module_& m)
          )pbdoc",
          py::arg("N"));
 
-  py::class_<LinearMaxDistanceProvider,
-             MaxDistanceProvider,
-             std::shared_ptr<LinearMaxDistanceProvider>>(
+  py::class_<LinearMaxDistanceProvider, MaxDistanceProvider, py::smart_holder>(
     m, "LinearMaxDistanceProvider", R"pbdoc(
     For MC generation, converts the :math:`N` to a maximum distance within which to sample.
     The distance will be calculated as :math:`N \times \text{max_distance_multiplier}`.
@@ -68,9 +68,7 @@ init_pylimer_bound_generators(py::module_& m)
          :return: String representation
          )pbdoc");
 
-  py::class_<ZScoreMaxDistanceProvider,
-             MaxDistanceProvider,
-             std::shared_ptr<ZScoreMaxDistanceProvider>>(
+  py::class_<ZScoreMaxDistanceProvider, MaxDistanceProvider, py::smart_holder>(
     m, "ZScoreMaxDistanceProvider", R"pbdoc(
      For MC generation, converts the :math:`N` to a maximum distance within which to sample.
      The distance will be calculated as :math:`\text{std_multiplier} \times \sqrt{N \times \text{in_sqrt_multiplier}}`.
@@ -105,9 +103,7 @@ init_pylimer_bound_generators(py::module_& m)
          :return: String representation
          )pbdoc");
 
-  py::class_<NoMaxDistanceProvider,
-             MaxDistanceProvider,
-             std::shared_ptr<NoMaxDistanceProvider>>(
+  py::class_<NoMaxDistanceProvider, MaxDistanceProvider, py::smart_holder>(
     m, "NoMaxDistanceProvider", R"pbdoc(
     For MC generation, to disable the neighbour list usage.
 
@@ -367,6 +363,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("crosslinker_type") = 2)
     .def("add_crosslinkers",
          &MCUniverseGenerator::addCrosslinkers,
+         ReleaseGil(),
          R"pbdoc(
             Add crosslinkers at random positions.
 
@@ -383,6 +380,7 @@ init_pylimer_bound_generators(py::module_& m)
                    "PositionDistribution.WHITE_NOISE"))
     .def("add_randomly_functionalized_strands",
          &MCUniverseGenerator::addRandomlyFunctionalizedStrands,
+         ReleaseGil(),
          R"pbdoc(
           Add strands with randomly distributed crosslinkers in between.
 
@@ -405,6 +403,7 @@ init_pylimer_bound_generators(py::module_& m)
                    "PositionDistribution.WHITE_NOISE"))
     .def("add_regularly_spaced_functionalized_strands",
          &MCUniverseGenerator::addRegularlySpacedFunctionalizedStrands,
+         ReleaseGil(),
          R"pbdoc(
           Add strands with regularly spaced crosslinkers in between.
 
@@ -478,6 +477,7 @@ init_pylimer_bound_generators(py::module_& m)
                    "PositionDistribution.WHITE_NOISE"))
     .def("add_end_functionalized_strands",
          &MCUniverseGenerator::addCrosslinkStrands,
+         ReleaseGil(),
          R"pbdoc(
             Add strands with crosslinkers at the ends.
 
@@ -539,6 +539,7 @@ init_pylimer_bound_generators(py::module_& m)
     .def("add_star_crosslinkers",
          py::overload_cast<int, int, int, int, int, PositionDistribution>(
            &MCUniverseGenerator::addStarCrosslinkers),
+         ReleaseGil(),
          R"pbdoc(
          Add star-like crosslinkers with pre-connected strands (useful e.g. for tetra-PEG networks).
          Each star crosslinker will have the specified functionality with strands already attached.
@@ -594,6 +595,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("link_idx"))
     .def("link_strands_to_conversion",
          &MCUniverseGenerator::linkStrandsToConversion,
+         ReleaseGil(),
          R"pbdoc(
             Actually link the previously added strands to the previously added crosslinkers,
             until a certain crosslink conversion is reached.
@@ -606,6 +608,7 @@ init_pylimer_bound_generators(py::module_& m)
     .def("link_strands_to_soluble_fraction",
          py::overload_cast<double, double>(
            &MCUniverseGenerator::linkStrandsToSolubleFraction),
+         ReleaseGil(),
          R"pbdoc(
             Actually link the previously added strands to the previously added crosslinkers,
             until a certain soluble fraction is reached.
@@ -663,6 +666,7 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg("c_infinity") = 1.0)
     .def("link_strands_to_strands_to_conversion",
          &MCUniverseGenerator::linkStrandsToStrandsToConversion,
+         ReleaseGil(),
          R"pbdoc(
          Link free strand ends to each other until target conversion is reached.
          Partners are chosen like in :meth:`~pylimer_tools_cpp.MCUniverseGenerator.link_strand_to_strand`.
@@ -689,6 +693,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("c_infinity") = 1.0)
     .def("remove_soluble_fraction",
          &MCUniverseGenerator::removeSolubleFraction,
+         ReleaseGil(),
          R"pbdoc(
             Remove soluble fraction (as determined by phantom force relaxation) of the strands and crosslinks.
 
@@ -697,6 +702,7 @@ init_pylimer_bound_generators(py::module_& m)
          py::arg("rescale_box") = true)
     .def("relax_crosslinks",
          &MCUniverseGenerator::relaxCrosslinks,
+         ReleaseGil(),
          R"pbdoc(
          Run force relaxation with the crosslinkers and their strands,
          to have the crosslinks in their statistically most probable position.
@@ -738,6 +744,7 @@ init_pylimer_bound_generators(py::module_& m)
          )pbdoc")
     .def("get_universe",
          &MCUniverseGenerator::getUniverse,
+         ReleaseGil(),
          R"pbdoc(
             Fetch the current (or final) state of the universe.
 
@@ -824,6 +831,7 @@ init_pylimer_bound_generators(py::module_& m)
         const std::string&,
         pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode>(
         &MCUniverseGenerator::sampleEntanglements, py::const_),
+      ReleaseGil(),
       R"pbdoc(
          Sample entanglements directly from the generator's CrosslinkerUniverse
          using per-strand bounding boxes and on-demand Brownian bridge bead
@@ -851,6 +859,7 @@ init_pylimer_bound_generators(py::module_& m)
     .def(
       "get_mehp_network",
       &MCUniverseGenerator::getMEHPNetwork,
+      ReleaseGil(),
       R"pbdoc(
          Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
 
@@ -880,6 +889,7 @@ init_pylimer_bound_generators(py::module_& m)
         int,
         bool,
         bool>(&MCUniverseGenerator::getMEHPSimulator, py::const_),
+      ReleaseGil(),
       R"pbdoc(
       Construct a unified MEHPSimulator from the current simplified universe and optional pre-sampled entanglements,
       bypassing the creation of a Universe.
@@ -918,6 +928,7 @@ init_pylimer_bound_generators(py::module_& m)
            std::shared_ptr<pylimer_tools::sim::mehp::MEHPForceEvaluator>,
            bool,
            int>(&MCUniverseGenerator::getMEHPSimulator, py::const_),
+         ReleaseGil(),
          R"pbdoc(
       Sample random entanglements from the simplified universe and construct a unified MEHPSimulator,
       bypassing the creation of a Universe.

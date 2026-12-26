@@ -10,6 +10,8 @@ if (NOT DEFINED eigen_LOADED)
                 Eigen
                 URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
                 URL_HASH SHA256=e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec
+                # neither build nor install Eigen along with this project
+                EXCLUDE_FROM_ALL
         )
         set(EIGEN_BUILD_DOC OFF)
         set(EIGEN_BUILD_PKGCONFIG OFF)

@@ -700,3 +700,80 @@ TEST_CASE("Universe Cereal round-trip preserves triclinic box, 64-bit IDs, "
   CHECK(std::isnan(restoredD.getProperty("weight")));
 }
 #endif
+
+TEST_CASE("Universe equality handles non-finite and mismatching values",
+          "[entity][Universe]")
+{
+  const double inf = std::numeric_limits<double>::infinity();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const auto makeUniverse = [](const std::vector<pe::AtomId>& ids,
+                               const std::vector<double>& x,
+                               const std::vector<double>& charge) {
+    const std::vector<int> ones(ids.size(), 1);
+    pe::Universe universe(10.0, 10.0, 10.0);
+    universe.addAtoms(
+      ids, ones, x, x, x, ones, ones, ones, { { "q", charge } });
+    return universe;
+  };
+
+  for (const std::vector<pe::AtomId>& otherIds :
+       { std::vector<pe::AtomId>{ 1, 2 }, std::vector<pe::AtomId>{ 2, 1 } }) {
+    // with the ids reordered, the values belong to other atoms
+    const bool swapped = otherIds.front() != 1;
+    const auto pick = [swapped](const double first, const double second) {
+      return swapped ? std::vector<double>{ second, first }
+                     : std::vector<double>{ first, second };
+    };
+    const pe::Universe reference =
+      makeUniverse({ 1, 2 }, { 1., inf }, { nan, 2. });
+    CHECK(reference == makeUniverse(otherIds, pick(1., inf), pick(nan, 2.)));
+    CHECK(reference ==
+          makeUniverse(otherIds, pick(1. + 1e-13, inf), pick(nan, 2.)));
+    CHECK(reference !=
+          makeUniverse(otherIds, pick(1. + 1e-9, inf), pick(nan, 2.)));
+    CHECK(reference != makeUniverse(otherIds, pick(1., -inf), pick(nan, 2.)));
+    CHECK(reference != makeUniverse(otherIds, pick(1., inf), pick(0., 2.)));
+
+    // unlike missing properties, NaN coordinates are never equal
+    const pe::Universe invalid =
+      makeUniverse({ 1, 2 }, { 1., nan }, { 1., 2. });
+    CHECK(invalid != makeUniverse(otherIds, pick(1., nan), pick(1., 2.)));
+  }
+  CHECK(makeUniverse({ 1, 2 }, { 1., 2. }, { 1., 2. }) !=
+        makeUniverse({ 1 }, { 1. }, { 1. }));
+}
+
+TEST_CASE("Universe bulk coordinate operations match those per atom",
+          "[entity][Universe]")
+{
+  const pe::Box box(0.0, 10.0, 0.0, 8.0, 0.0, 6.0, 1.5, -2.0, 0.5);
+  pe::Universe universe(box);
+  universe.addAtoms({ 3, 1, 7 },
+                    { 1, 2, 3 },
+                    { 1., 2., 3. },
+                    { 4., 5., 6. },
+                    { 0.5, 1.5, 2.5 },
+                    { 0, -1, 2 },
+                    { 3, 0, -2 },
+                    { 1, -4, 0 });
+
+  Eigen::MatrixX3d displacements(3, 3);
+  displacements << 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9;
+  universe.displaceAtoms(displacements);
+  CHECK(universe.getPropertyValues<double>("x") ==
+        std::vector<double>{ 1. + 0.1, 2. + 0.4, 3. + 0.7 });
+  CHECK(universe.getPropertyValues<double>("y") ==
+        std::vector<double>{ 4. + 0.2, 5. + 0.5, 6. + 0.8 });
+  CHECK(universe.getPropertyValues<double>("z") ==
+        std::vector<double>{ 0.5 + 0.3, 1.5 + 0.6, 2.5 + 0.9 });
+  CHECK(universe.getPropertyValues<int>("ny") == std::vector<int>{ 3, 0, -2 });
+  CHECK(universe.getPropertyValues<double>("id") ==
+        std::vector<double>{ 3., 1., 7. });
+
+  const Eigen::VectorXd unwrapped = universe.getUnwrappedVertexCoordinates(box);
+  REQUIRE(unwrapped.size() == 9);
+  for (pe::VertexIdx v = 0; v < 3; ++v) {
+    CHECK(unwrapped.segment<3>(3 * static_cast<Eigen::Index>(v)) ==
+          universe.getUnwrappedPositionVectorForVertex(v, box));
+  }
+}

@@ -155,6 +155,31 @@ class TestEntityCalculations(unittest.TestCase):
                 0.0, np.mean(universe.get_molecules(-1)[0].compute_bond_lengths())
             )
 
+    def test_box_vector_methods_accept_any_layout_and_keep_the_input(self) -> None:
+        box = Box(10.0, 10.0, 10.0)
+        new_box = Box(11.0, 9.0, 10.5)
+        buffer = np.linspace(-20.0, 20.0, 24)
+        contiguous = buffer[::2].copy()
+        read_only = contiguous.copy()
+        read_only.setflags(write=False)
+        for method in (
+            lambda values: box.adjust_positions_to(values, new_box),
+            lambda values: box.adjust_vectors_to(values, new_box),
+            box.apply_pbc,
+            box.get_offset,
+        ):
+            expected = method(contiguous)
+            np.testing.assert_array_equal(contiguous, buffer[::2])
+            for values in (buffer[::2], read_only, contiguous.tolist()):
+                np.testing.assert_array_equal(method(values), expected)
+            np.testing.assert_array_equal(buffer, np.linspace(-20.0, 20.0, 24))
+            integers = np.arange(12)
+            np.testing.assert_array_equal(
+                method(integers), method(integers.astype(np.float64))
+            )
+            with self.assertRaises(TypeError):
+                method(contiguous.reshape(-1, 3))
+
     def test_triclinic_box_pickle_and_universe_operations(self) -> None:
         b_ortho = Box(10.0, 10.0, 10.0)
         b_tri = Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 2.5, -1.5, 1.0)

@@ -9,18 +9,7 @@
 # - Optional features: code coverage, memory leak analysis
 # ==============================================================================
 
-cmake_minimum_required(VERSION 3.30.0)
-
-# Modern CMake policies for better behavior
-if (POLICY CMP0025)
-    cmake_policy(SET CMP0025 NEW)  # Fix CMAKE_CXX_STANDARD behavior on macOS
-endif ()
-if (POLICY CMP0054)
-    cmake_policy(SET CMP0054 NEW)  # Only interpret if() arguments as variables or keywords when unquoted
-endif ()
-if (POLICY CMP0074)
-    cmake_policy(SET CMP0074 NEW)  # find_package() uses PackageName_ROOT variables
-endif ()
+cmake_minimum_required(VERSION 3.30)
 
 # Function to get version from our Python script
 function(get_version_from_script VERSION_VAR)
@@ -218,7 +207,7 @@ if (NOT BUILDING_WITH_PYODIDE)
 endif ()
 
 # Link against the main library
-target_link_libraries(pylimer_tools_cpp PRIVATE pylimer_tools)
+target_link_libraries(pylimer_tools_cpp PRIVATE pylimer_compiler_flags pylimer_tools)
 
 # Ensure the Python module gets all the dependency include directories
 target_include_directories(pylimer_tools_cpp
@@ -249,11 +238,6 @@ target_compile_definitions(pylimer_tools_cpp PRIVATE VERSION_INFO=${PROJECT_VERS
 include(${CMAKE_CURRENT_LIST_DIR}/vendor/myCompilerDefaultFlags.cmake)
 if (COMMAND OUTPUT_FLAGS)
     OUTPUT_FLAGS(pylimer_tools_cpp)
-endif ()
-
-# Platform-specific linking (only link std::filesystem library if detected as needed)
-if (STD_FS_LIB)
-    target_link_libraries(pylimer_tools_cpp PRIVATE ${STD_FS_LIB})
 endif ()
 
 # Installation

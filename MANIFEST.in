@@ -1,6 +1,6 @@
 include _version.txt
 include CMakeLists.txt
-include py.typed
+include src/pylimer_tools/py.typed
 include pyproject.toml
 include README.md
 include setup.py

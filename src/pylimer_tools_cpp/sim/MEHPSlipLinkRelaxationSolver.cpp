@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <deque>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -17,7 +16,7 @@ namespace {
 
   constexpr size_t kDefaultSimplificationFrequency = 10;
   constexpr int kMaxInnerIterations = 50;
-  constexpr size_t kAndersonWindowSize = 6;
+  constexpr Eigen::Index kAndersonWindowSize = 6;
   // Reduction of the force residual demanded from each linear solve while
   // slip-links are sliding. Larger values save PCG iterations, but let the
   // iteration settle further from the equilibrium found by exact solves.
@@ -45,21 +44,63 @@ namespace {
     vec.reshaped(3, static_cast<Eigen::Index>(nrOfLinks)).row(2).setZero();
   }
 
+  /**
+   * @brief The latest fixed-point iterations u -> g(u), as changes of the
+   * outputs g and of the residuals f = g(u) - u.
+   */
   struct AndersonAccelerationState
   {
     bool hasPrev = false;
-    Eigen::VectorXd uPrev;
+    Eigen::VectorXd gPrev;
     Eigen::VectorXd fPrev;
-    std::deque<Eigen::VectorXd> deltaU;
-    std::deque<Eigen::VectorXd> deltaF;
+    // Ring buffers with one column per stored iteration, in the same (but not
+    // chronological) order, which the least-squares problem does not depend on
+    Eigen::MatrixXd deltaG;
+    Eigen::MatrixXd deltaF;
+    /** deltaF^T * deltaF */
+    Eigen::Matrix<double, kAndersonWindowSize, kAndersonWindowSize> gram;
+    Eigen::Index nrOfColumns = 0;
+    Eigen::Index nextColumn = 0;
 
     void reset()
     {
       hasPrev = false;
-      uPrev.resize(0);
-      fPrev.resize(0);
-      deltaU.clear();
-      deltaF.clear();
+      nrOfColumns = 0;
+      nextColumn = 0;
+    }
+
+    /** Append the differences to the previous iteration, if there is any */
+    void pushDifferences(const Eigen::VectorXd& g, const Eigen::VectorXd& f)
+    {
+      if (!hasPrev) {
+        return;
+      }
+      if (gPrev.size() != g.size()) {
+        reset();
+        return;
+      }
+      if (deltaF.rows() != f.size()) {
+        deltaG.resize(g.size(), kAndersonWindowSize);
+        deltaF.resize(f.size(), kAndersonWindowSize);
+      }
+      const Eigen::Index column = nextColumn;
+      deltaG.col(column) = g - gPrev;
+      deltaF.col(column) = f - fPrev;
+      nextColumn = (column + 1) % kAndersonWindowSize;
+      nrOfColumns = std::min(nrOfColumns + 1, kAndersonWindowSize);
+
+      // all other products are unchanged
+      gram.col(column).head(nrOfColumns).noalias() =
+        deltaF.leftCols(nrOfColumns).transpose() * deltaF.col(column);
+      gram.row(column).head(nrOfColumns) =
+        gram.col(column).head(nrOfColumns).transpose();
+    }
+
+    void remember(const Eigen::VectorXd& g, const Eigen::VectorXd& f)
+    {
+      gPrev = g;
+      fPrev = f;
+      hasPrev = true;
     }
   };
 
@@ -73,54 +114,29 @@ namespace {
   {
     outFCurr = gOut - u;
     zeroZComponentsIf2D(outFCurr, nrOfLinks, is2D);
+    aaState.pushDifferences(gOut, outFCurr);
 
-    if (aaState.hasPrev && aaState.uPrev.size() == u.size() &&
-        aaState.fPrev.size() == outFCurr.size()) {
-      aaState.deltaU.push_back(u - aaState.uPrev);
-      aaState.deltaF.push_back(outFCurr - aaState.fPrev);
-      if (aaState.deltaU.size() > kAndersonWindowSize) {
-        aaState.deltaU.pop_front();
-        aaState.deltaF.pop_front();
-      }
-    }
-
-    const size_t mK = aaState.deltaF.size();
     outCandidate = gOut;
+    const Eigen::Index mK = aaState.nrOfColumns;
     if (mK == 0) {
       return false;
     }
 
-    const Eigen::Index mIdx = static_cast<Eigen::Index>(mK);
-    Eigen::MatrixXd gram = Eigen::MatrixXd::Zero(mIdx, mIdx);
-    Eigen::VectorXd rhsVec = Eigen::VectorXd::Zero(mIdx);
-    for (size_t i = 0; i < mK; ++i) {
-      const Eigen::Index ii = static_cast<Eigen::Index>(i);
-      rhsVec(ii) = aaState.deltaF[i].dot(outFCurr);
-      for (size_t j = i; j < mK; ++j) {
-        const Eigen::Index jj = static_cast<Eigen::Index>(j);
-        const double dotVal = aaState.deltaF[i].dot(aaState.deltaF[j]);
-        gram(ii, jj) = dotVal;
-        gram(jj, ii) = dotVal;
-      }
-    }
-    const double maxDiag =
-      (mIdx > 0) ? std::max(1e-30, gram.diagonal().maxCoeff()) : 1.0;
-    gram.diagonal().array() += 1e-10 * maxDiag;
+    Eigen::MatrixXd gram = aaState.gram.topLeftCorner(mK, mK);
+    gram.diagonal().array() +=
+      1e-10 * std::max(1e-30, gram.diagonal().maxCoeff());
 
     const Eigen::LDLT<Eigen::MatrixXd> ldlt(gram);
     if (ldlt.info() == Eigen::Success) {
-      const Eigen::VectorXd gamma = ldlt.solve(rhsVec);
+      const Eigen::VectorXd gamma =
+        ldlt.solve(aaState.deltaF.leftCols(mK).transpose() * outFCurr);
       if (gamma.allFinite() && gamma.cwiseAbs().maxCoeff() <= 100.0) {
-        Eigen::VectorXd uCand = gOut;
-        for (size_t i = 0; i < mK; ++i) {
-          const double gCoeff = gamma(static_cast<Eigen::Index>(i));
-          uCand.noalias() -= gCoeff * (aaState.deltaU[i] + aaState.deltaF[i]);
-        }
-        zeroZComponentsIf2D(uCand, nrOfLinks, is2D);
-        if (uCand.allFinite()) {
-          outCandidate = std::move(uCand);
+        outCandidate.noalias() -= aaState.deltaG.leftCols(mK) * gamma;
+        zeroZComponentsIf2D(outCandidate, nrOfLinks, is2D);
+        if (outCandidate.allFinite()) {
           return true;
         }
+        outCandidate = gOut;
       }
     }
     aaState.reset();
@@ -390,9 +406,7 @@ namespace {
                                           oneOverSpringPartitionUpperLimit,
                                           forcesScratch);
       } else {
-        aaState.uPrev = u;
-        aaState.fPrev = fCurr;
-        aaState.hasPrev = true;
+        aaState.remember(gOut, fCurr);
       }
     } else {
       nextRes =
@@ -416,9 +430,7 @@ namespace {
                                           oneOverSpringPartitionUpperLimit,
                                           forcesScratch);
       } else {
-        aaState.uPrev = u;
-        aaState.fPrev = fCurr;
-        aaState.hasPrev = true;
+        aaState.remember(gOut, fCurr);
       }
     }
 
@@ -569,11 +581,7 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
     return result;
   }
 
-  if (is2D) {
-    for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
-      u[3 * static_cast<Eigen::Index>(linkIdx) + 2] = 0.0;
-    }
-  }
+  zeroZComponentsIf2D(u, net.nrOfLinks, is2D);
 
   // 3. Zero spring constant implies zero forces everywhere
   if (kappa == 0.0) {
@@ -725,13 +733,11 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
         const bool contourSizeChanged =
           (lastAmgContourLengths.size() != net.springContourLength.size());
         if (!contourSizeChanged && lastAmgContourLengths.size() > 0) {
-          for (Eigen::Index s = 0; s < net.springContourLength.size(); ++s) {
-            const double curLen = net.springContourLength[s];
-            const double oldLen = lastAmgContourLengths[s];
-            const double denom = std::max({ curLen, oldLen, 1e-15 });
-            maxContourRelChange =
-              std::max(maxContourRelChange, std::abs(curLen - oldLen) / denom);
-          }
+          const auto current = net.springContourLength.array();
+          const auto previous = lastAmgContourLengths.array();
+          maxContourRelChange =
+            ((current - previous).abs() / current.max(previous).max(1e-15))
+              .maxCoeff();
         }
         const double contourRebuildTol = 1e-12;
         const bool shouldRecomputeAmg =
@@ -760,12 +766,10 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
             amgNeedsRebuild = false;
           }
 
-          Eigen::MatrixXd xCoords(nLinks, numCols);
-          for (Eigen::Index i = 0; i < nLinks; ++i) {
-            for (int c = 0; c < numCols; ++c) {
-              xCoords(i, c) = net.coordinates[3 * i + c] + u[3 * i + c];
-            }
-          }
+          Eigen::MatrixXd xCoords = (net.coordinates + u)
+                                      .reshaped(3, nLinks)
+                                      .topRows(numCols)
+                                      .transpose();
 
           double amgTol = 0.0;
           if (!useSlidingPass) {
@@ -796,14 +800,9 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
                           amgIters,
                           /*projectPerComponentZeroModes=*/true);
 
-          for (Eigen::Index i = 0; i < nLinks; ++i) {
-            for (int c = 0; c < numCols; ++c) {
-              gOut[3 * i + c] = xCoords(i, c) - net.coordinates[3 * i + c];
-            }
-            if (is2D) {
-              gOut[3 * i + 2] = 0.0;
-            }
-          }
+          gOut.reshaped(3, nLinks).topRows(numCols) = xCoords.transpose();
+          gOut -= net.coordinates;
+          zeroZComponentsIf2D(gOut, net.nrOfLinks, is2D);
         }
 
         if (useSlidingPass) {

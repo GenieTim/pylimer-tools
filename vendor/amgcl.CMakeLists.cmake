@@ -5,16 +5,14 @@ message(STATUS "Using FetchContent to load amgcl")
 FetchContent_Declare(
         amgcl
         GIT_REPOSITORY https://github.com/ddemidov/amgcl.git
-        GIT_TAG 1.4.4
+        GIT_TAG 1.5.1
         GIT_SHALLOW TRUE
         GIT_SUBMODULES ""
+        # Only the headers are needed: a directory without a CMakeLists.txt
+        # makes FetchContent skip amgcl's own build configuration
+        SOURCE_SUBDIR headers-only
 )
-
-FetchContent_GetProperties(amgcl)
-if (NOT amgcl_POPULATED)
-    cmake_policy(SET CMP0169 OLD)
-    FetchContent_Populate(amgcl)
-endif ()
+FetchContent_MakeAvailable(amgcl)
 
 set(amgcl_INCLUDE_DIRS "${amgcl_SOURCE_DIR}")
 

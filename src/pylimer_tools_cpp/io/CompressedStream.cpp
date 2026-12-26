@@ -480,7 +480,7 @@ struct CompressedOutputStream::Impl
 #endif
 
 #ifdef PYLIMER_HAS_ZSTD
-  ZSTD_CStream* zstdCtx = nullptr;
+  ZSTD_CCtx* zstdCtx = nullptr;
 #endif
 
   void releaseResources() noexcept
@@ -493,7 +493,7 @@ struct CompressedOutputStream::Impl
 #endif
 #ifdef PYLIMER_HAS_ZSTD
     if (this->zstdCtx != nullptr) {
-      ZSTD_freeCStream(this->zstdCtx);
+      ZSTD_freeCCtx(this->zstdCtx);
       this->zstdCtx = nullptr;
     }
 #endif
@@ -565,18 +565,11 @@ CompressedOutputStream::CompressedOutputStream(const std::string& filePath,
 #ifdef PYLIMER_HAS_ZSTD
     this->impl->outBuf.resize(
       std::max<size_t>(IO_CHUNK_SIZE, ZSTD_CStreamOutSize()));
-    this->impl->zstdCtx = ZSTD_createCStream();
+    this->impl->zstdCtx = ZSTD_createCCtx();
     if (this->impl->zstdCtx == nullptr) {
       throw std::runtime_error("Failed to allocate zstd compression context "
                                "for '" +
                                filePath + "'.");
-    }
-    const size_t initRet = ZSTD_initCStream(this->impl->zstdCtx, 0);
-    if (ZSTD_isError(initRet) != 0) {
-      throw std::runtime_error("Failed to initialize zstd compression stream "
-                               "for '" +
-                               filePath +
-                               "': " + std::string(ZSTD_getErrorName(initRet)));
     }
     if (level != 0) {
       const size_t setRet = ZSTD_CCtx_setParameter(

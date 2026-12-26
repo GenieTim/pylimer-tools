@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 import math
 import warnings
-from typing import TYPE_CHECKING, Tuple, Union
+from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
@@ -342,12 +342,10 @@ def compute_mean_end_to_end_distances(
         and value: The norm of the mean end-to-end vector (not the mean of the norms)
     :rtype: dict[str, float]
     """
-    return {
-        key: math.hypot(*vector)
-        for key, vector in compute_mean_end_to_end_vectors(
-            networks, crosslinker_type
-        ).items()
-    }
+    mean_vectors = compute_mean_end_to_end_vectors(networks, crosslinker_type)
+    # the shape is ambiguous without any strands
+    stacked_vectors = np.array(list(mean_vectors.values())).reshape(-1, 3)
+    return dict(zip(mean_vectors, np.linalg.norm(stacked_vectors, axis=1).tolist()))
 
 
 def compute_mean_end_to_end_vectors(
@@ -452,7 +450,7 @@ def compute_crosslinker_conversion(
             return 0.0
 
     if f is None or f <= 0.0 or not math.isfinite(f):
-        raise ValueError("Crosslinker functionality = {} is not reasonable.".format(f))
+        raise ValueError(f"Crosslinker functionality = {f} is not reasonable.")
 
     return compute_effective_crosslinker_functionality(network, crosslinker_type) / f
 
@@ -510,7 +508,7 @@ def measure_weight_fraction_of_backbone(
     network: Universe,
     crosslinker_type: int = 2,
     rel_tol: float = 0.5,
-    abs_tol: Union[float, None] = None,
+    abs_tol: float | None = None,
 ) -> float:
     """
     Compute the weight fraction of network backbone in infinite network,
@@ -536,7 +534,7 @@ def measure_weight_fraction_of_backbone(
 
 def measure_weight_fraction_of_dangling_chains(
     network: Universe, crosslinker_type: int = 2
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Compute the weight fraction of dangling strands in infinite network
 
@@ -555,7 +553,7 @@ def measure_weight_fraction_of_dangling_chains(
 
 
 def measure_weight_fraction_of_soluble_material(
-    network: Universe, rel_tol: float = 0.5, abs_tol: Union[float, None] = None
+    network: Universe, rel_tol: float = 0.5, abs_tol: float | None = None
 ) -> float:
     """
     Compute the weight fraction of soluble material by counting.
@@ -584,7 +582,7 @@ def measure_lower_bound_weight_fraction_of_soluble_material(
     network: Universe,
     crosslinker_type: int = 2,
     rel_tol: float = 0.75,
-    abs_tol: Union[float, None] = None,
+    abs_tol: float | None = None,
 ) -> float:
     """
     Compute a lower bound on the weight fraction of soluble material by counting.

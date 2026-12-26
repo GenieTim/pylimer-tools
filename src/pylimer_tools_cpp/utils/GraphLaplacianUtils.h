@@ -168,6 +168,45 @@ collectDiagonalPointers(Eigen::SparseMatrix<double>& mat)
 }
 
 /**
+ * @brief The matrix `mat - sigma * I` for changing shifts sigma.
+ *
+ * It stores its whole diagonal, i.e., its sparsity pattern does not depend on
+ * the shift, and a symbolic factorization can be reused.
+ */
+class ShiftedMatrix
+{
+public:
+  explicit ShiftedMatrix(const Eigen::SparseMatrix<double>& mat)
+    : shifted_(scaleAndShiftDiagonal(mat, 1.0, 0.0))
+    , unshiftedDiagonal_(shifted_.diagonal())
+    , diagonalPointers_(collectDiagonalPointers(shifted_))
+  {
+  }
+
+  // the pointers refer to the values of `shifted_`
+  ShiftedMatrix(const ShiftedMatrix&) = delete;
+  ShiftedMatrix& operator=(const ShiftedMatrix&) = delete;
+
+  void setShift(const double sigma)
+  {
+    for (size_t i = 0; i < diagonalPointers_.size(); ++i) {
+      *diagonalPointers_[i] =
+        unshiftedDiagonal_[static_cast<Eigen::Index>(i)] - sigma;
+    }
+  }
+
+  [[nodiscard]] const Eigen::SparseMatrix<double>& matrix() const
+  {
+    return shifted_;
+  }
+
+private:
+  Eigen::SparseMatrix<double> shifted_;
+  Eigen::VectorXd unshiftedDiagonal_;
+  std::vector<double*> diagonalPointers_;
+};
+
+/**
  * @brief Whether a square sparse matrix is symmetric up to roundoff.
  */
 inline bool

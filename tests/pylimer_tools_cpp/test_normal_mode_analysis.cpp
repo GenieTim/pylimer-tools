@@ -24,6 +24,8 @@
 #include <numbers>
 #include <numeric>
 #include <random>
+#include <string_view>
+#include <vector>
 
 namespace pc = pylimer_tools::calc;
 namespace pe = pylimer_tools::entities;
@@ -323,8 +325,8 @@ TEST_CASE("NormalModeAnalyzer solvers give consistent eigenvalues",
   const pc::NormalModeSolver solver =
     GENERATE(from_range(pc::allNormalModeSolvers));
   const bool withDecomposition = GENERATE(false, true);
-  const std::string& solverName =
-    pc::NormalModeSolverNames[static_cast<int>(solver)];
+  const std::string_view solverName =
+    pc::NormalModeSolverNames[static_cast<size_t>(solver)];
   CAPTURE(solverName, withDecomposition);
 #ifndef USE_CUDA
   if (solver == pc::NormalModeSolver::CUDA) {
@@ -1469,4 +1471,80 @@ TEST_CASE("NormalModeAnalyzer keeps positive couplings within one component",
   REQUIRE(evals.size() == 2);
   CHECK_THAT(evals[0], Catch::Matchers::WithinAbs(1.0, 1e-12));
   CHECK_THAT(evals[1], Catch::Matchers::WithinAbs(3.0, 1e-12));
+}
+
+TEST_CASE("Shift-invert operators can be reused with several shifts",
+          "[analysis][NormalModeAnalyzer]")
+{
+  // the adjacency matrix of a chain, without any stored diagonal entry
+  const Eigen::Index n = 25;
+  std::vector<Eigen::Triplet<double>> triplets;
+  for (Eigen::Index i = 0; i + 1 < n; ++i) {
+    triplets.emplace_back(i, i + 1, 1.0);
+    triplets.emplace_back(i + 1, i, 1.0);
+  }
+  Eigen::SparseMatrix<double> mat(n, n);
+  mat.setFromTriplets(triplets.begin(), triplets.end());
+  const Eigen::VectorXd x = Eigen::VectorXd::LinSpaced(n, -1.0, 2.0);
+
+  const auto checkShifts = [&](auto& op) {
+    // incl. a repeated shift, and 0.1 inside the spectrum
+    for (const double sigma : { -2.5, 0.1, 3.0, -2.5 }) {
+      CAPTURE(sigma);
+      op.set_shift(sigma);
+      Eigen::VectorXd y(n);
+      op.perform_op(x.data(), y.data());
+      const Eigen::VectorXd residual = mat * y - sigma * y - x;
+      CHECK(residual.norm() < 1e-9 * (1.0 + y.norm()));
+    }
+  };
+  pc::EigenShiftInvertOp eigenOp(mat);
+  checkShifts(eigenOp);
+#ifdef __APPLE__
+  pc::AccelerateShiftInvertOp accelerateOp(mat);
+  checkShifts(accelerateOp);
+#endif
+}
+
+TEST_CASE("NormalModeAnalyzer returns the lowest eigenpairs in order",
+          "[analysis][NormalModeAnalyzer]")
+{
+  // a chain and a ring, which is solved as one matrix with numModes
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  appendChain(from, to, 0, 40);
+  appendChain(from, to, 40, 30);
+  from.push_back(69);
+  to.push_back(40);
+  const pc::NormalModeAnalyzer nma(from, to);
+
+  const pc::NormalModeSpectrum all = nma.solveExact();
+  const pc::NormalModeSpectrum lowest =
+    nma.solveExact(pc::NormalModeSolver::AUTO, true, true, 7);
+  const Eigen::VectorXd& evals = lowest.getEigenvalues();
+  REQUIRE(evals.size() == 7);
+  CHECK(std::is_sorted(evals.begin(), evals.end()));
+  CHECK((evals - all.getEigenvalues().head(7)).norm() < 1e-8);
+
+  const Eigen::MatrixXd evecs = lowest.getEigenvectors().value();
+  REQUIRE(evecs.cols() == 7);
+  CHECK((nma.getMatrix() * evecs - evecs * evals.asDiagonal()).norm() < 1e-7);
+}
+
+TEST_CASE("computeJacksonKernel matches its definition",
+          "[analysis][NormalModeAnalyzer]")
+{
+  const size_t numMoments = GENERATE(0, 1, 2, 65);
+  CAPTURE(numMoments);
+  const Eigen::VectorXd kernel = pc::computeJacksonKernel(numMoments);
+  REQUIRE(kernel.size() == static_cast<Eigen::Index>(numMoments));
+  const double q = std::numbers::pi / (static_cast<double>(numMoments) + 1.0);
+  for (Eigen::Index i = 0; i < kernel.size(); ++i) {
+    const double m = static_cast<double>(i);
+    const double expected =
+      ((static_cast<double>(numMoments) - m + 1.0) * std::cos(q * m) +
+       std::sin(q * m) / std::tan(q)) /
+      (static_cast<double>(numMoments) + 1.0);
+    CHECK_THAT(kernel[i], Catch::Matchers::WithinAbs(expected, 1e-13));
+  }
 }

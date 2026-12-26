@@ -137,7 +137,6 @@ vendor/*-skbuild*
 
 # build targets
 coverage.html
-_skbuild
 
 _cmake_test_compile
 

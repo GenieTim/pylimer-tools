@@ -2866,23 +2866,17 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
               return a.sortedStrands < b.sortedStrands;
             });
 
-  std::vector<IndexedCandidate> deduped;
-  deduped.reserve(uniqueCandidates.size());
-  for (size_t i = 0; i < uniqueCandidates.size(); ++i) {
-    if (i > 0 && uniqueCandidates[i].sortedStrands ==
-                   uniqueCandidates[i - 1].sortedStrands) {
-      continue;
-    }
-    deduped.push_back(std::move(uniqueCandidates[i]));
-  }
+  const auto duplicates =
+    std::ranges::unique(uniqueCandidates, {}, &IndexedCandidate::sortedStrands);
+  uniqueCandidates.erase(duplicates.begin(), duplicates.end());
 
   // Apply GF(2) Minimum Cycle Basis filtering if requested
   std::vector<CandidateCycle> selectedCycles;
-  selectedCycles.reserve(deduped.size());
+  selectedCycles.reserve(uniqueCandidates.size());
   if (cycleMode == LoopCycleMode::MINIMUM_CYCLE_BASIS) {
     std::unordered_map<size_t, std::vector<size_t>> pivotByStrand;
     std::vector<size_t> nextRow;
-    for (IndexedCandidate& ic : deduped) {
+    for (IndexedCandidate& ic : uniqueCandidates) {
       if (ic.sortedStrands.size() == 1) {
         pivotByStrand[ic.sortedStrands[0]] = ic.sortedStrands;
         selectedCycles.push_back(std::move(ic.cycle));
@@ -2912,7 +2906,7 @@ detectLoopEntanglements(const pylimer_tools::entities::Universe& universe,
       }
     }
   } else {
-    for (IndexedCandidate& ic : deduped) {
+    for (IndexedCandidate& ic : uniqueCandidates) {
       selectedCycles.push_back(std::move(ic.cycle));
     }
   }

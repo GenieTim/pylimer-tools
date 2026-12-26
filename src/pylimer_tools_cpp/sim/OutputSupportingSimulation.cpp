@@ -1,17 +1,24 @@
 #include "OutputSupportingSimulation.h"
+#include "../utils/StringUtils.h"
 #include <array>
-#include <charconv>
 
 namespace pylimer_tools::sim {
 
 namespace {
-  std::string formatDouble(const double val)
+  using pylimer_tools::utils::appendInteger;
+
+  void appendDouble(std::string& target, const double val)
   {
-    // 15 significant digits need at most 22 characters, hence cannot fail
-    std::array<char, 32> buf{};
-    const std::to_chars_result res = std::to_chars(
-      buf.data(), buf.data() + buf.size(), val, std::chars_format::general, 15);
-    return std::string(buf.data(), res.ptr);
+    pylimer_tools::utils::appendDoubleGeneral(target, val, 15);
+  }
+
+  /** The message for an output quantity that is not finite. */
+  std::string describeNonFinite(const double val, const std::string_view name)
+  {
+    std::string message = "Expect output quantities to be finite, found ";
+    appendDouble(message, val);
+    message.append(" for property ").append(name).append(".");
+    return message;
   }
 } // namespace
 
@@ -94,7 +101,8 @@ OutputSupportingSimulation::openFilesOutputHeader(
       switch (val) {
         default:
           numComputes += 1;
-          thisFileOutputBuffer += ComputedIntValuesNames[toIndex(val)] + "\t";
+          thisFileOutputBuffer += ComputedIntValuesNames[toIndex(val)];
+          thisFileOutputBuffer += '\t';
       }
     }
     for (const ComputedDoubleValues val : oc.doubleValues) {
@@ -112,8 +120,8 @@ OutputSupportingSimulation::openFilesOutputHeader(
           break;
         default:
           numComputes += 1;
-          thisFileOutputBuffer +=
-            ComputedDoubleValuesNames[toIndex(val)] + "\t";
+          thisFileOutputBuffer += ComputedDoubleValuesNames[toIndex(val)];
+          thisFileOutputBuffer += '\t';
       }
     }
 
@@ -295,14 +303,15 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
       if (currentStep % oc.outputEvery == 0) {
         // output & start again
         assert(streamIdx < this->outputStreams.size());
-        outputBuffer +=
-          std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]);
+        appendInteger(outputBuffer,
+                      intvalues[toIndex(ComputedIntValues::STEP)]);
         // a window may hold fewer than outputEvery / useEvery samples, e.g.
         // if the averaging was configured in the middle of a run
         const double numSamples =
           static_cast<double>(this->averageSampleCounts[configIdx]);
         for (size_t i = previousAverageIdx; i < averagesIdx; ++i) {
-          outputBuffer += "\t" + formatDouble(runningAverages[i] / numSamples);
+          outputBuffer += '\t';
+          appendDouble(outputBuffer, runningAverages[i] / numSamples);
           runningAverages[i] = 0.;
         }
         this->averageSampleCounts[configIdx] = 0;
@@ -322,11 +331,10 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
     if ((currentStep % oc.useEvery) == 0) {
       for (const ComputedDoubleValues cv : oc.doubleValues) {
         assert(autocorrelator_idx < this->autocorrelators.size());
-        RUNTIME_EXP_IFN(std::isfinite(doublevalues[toIndex(cv)]),
-                        "Expect output quantities to be finite, found " +
-                          formatDouble(doublevalues[toIndex(cv)]) +
-                          " for property " +
-                          ComputedDoubleValuesNames[toIndex(cv)] + ".");
+        RUNTIME_EXP_IFN(
+          std::isfinite(doublevalues[toIndex(cv)]),
+          describeNonFinite(doublevalues[toIndex(cv)],
+                            ComputedDoubleValuesNames[toIndex(cv)]));
         this->autocorrelators[autocorrelator_idx].add(
           doublevalues[toIndex(cv)]);
         autocorrelator_idx += 1;
@@ -336,9 +344,9 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
     }
     if (currentStep % oc.outputEvery == 0 && !oc.doubleValues.empty()) {
       assert(streamIdx < this->outputStreams.size());
-      outputBuffer +=
-        "# TimeStep " +
-        std::to_string(intvalues[toIndex(ComputedIntValues::STEP)]) + "\n";
+      outputBuffer += "# TimeStep ";
+      appendInteger(outputBuffer, intvalues[toIndex(ComputedIntValues::STEP)]);
+      outputBuffer += '\n';
       std::vector<pylimer_tools::calc::Correlator::Result> results;
       results.reserve(oc.doubleValues.size());
       for (size_t offset = 0; offset < oc.doubleValues.size(); ++offset) {
@@ -352,12 +360,14 @@ OutputSupportingSimulation::handleOutput(const long int currentStep)
       RUNTIME_EXP_IFN(nrOfLags > 0, "Expected more than 0 correlator results.");
 
       for (Eigen::Index output_idx = 0; output_idx < nrOfLags; ++output_idx) {
-        outputBuffer += formatDouble(results.front().times[output_idx] *
-                                     static_cast<double>(oc.useEvery));
+        appendDouble(outputBuffer,
+                     results.front().times[output_idx] *
+                       static_cast<double>(oc.useEvery));
         for (const pylimer_tools::calc::Correlator::Result& result : results) {
-          outputBuffer += "\t" + formatDouble(result.correlation[output_idx]);
+          outputBuffer += '\t';
+          appendDouble(outputBuffer, result.correlation[output_idx]);
         }
-        outputBuffer += "\n";
+        outputBuffer += '\n';
       }
       (*(this->outputStreams[streamIdx])) << outputBuffer << std::flush;
       outputBuffer.clear();
@@ -388,22 +398,13 @@ OutputSupportingSimulation::doOutputValues(
   assert(streamIdx < this->outputStreams.size());
   assert(doubleValues.size() == NUM_COMPUTABLE_DOUBLE_VALUES);
   for (const ComputedIntValues val : oc.intValues) {
-    RUNTIME_EXP_IFN(std::isfinite(static_cast<double>(intValues[toIndex(val)])),
-                    "Expect output quantities to be finite, found " +
-                      std::to_string(intValues[toIndex(val)]) +
-                      " for property " + ComputedIntValuesNames[toIndex(val)] +
-                      ".");
-    switch (val) {
-      default:
-        outputBuffer += std::to_string(intValues[toIndex(val)]) + "\t";
-    }
+    appendInteger(outputBuffer, intValues[toIndex(val)]);
+    outputBuffer += '\t';
   }
   for (const ComputedDoubleValues val : oc.doubleValues) {
     RUNTIME_EXP_IFN(std::isfinite(doubleValues[toIndex(val)]),
-                    "Expect output quantities to be finite, found " +
-                      formatDouble(doubleValues[toIndex(val)]) +
-                      " for property " +
-                      ComputedDoubleValuesNames[toIndex(val)] + ".");
+                    describeNonFinite(doubleValues[toIndex(val)],
+                                      ComputedDoubleValuesNames[toIndex(val)]));
     switch (val) {
       case ComputedDoubleValues::MSD: {
         // compute MSD
@@ -425,14 +426,15 @@ OutputSupportingSimulation::doOutputValues(
               (this->msdOrigins[msdIdx] - relCoords(nIndices)).squaredNorm() /
               (static_cast<double>(this->msdMeasuredIndices[msdIdx].size()) /
                3.);
-            outputBuffer += formatDouble(result) + "\t";
+            appendDouble(outputBuffer, result);
+            outputBuffer += '\t';
           }
         }
         break;
       }
       default:
-        outputBuffer += //"(" + std::to_string(toIndex(val)) + ")" +
-          formatDouble(doubleValues[toIndex(val)]) + "\t";
+        appendDouble(outputBuffer, doubleValues[toIndex(val)]);
+        outputBuffer += '\t';
     }
   }
   if (!outputBuffer.empty()) {
@@ -456,26 +458,17 @@ OutputSupportingSimulation::updateValuesRequiredEvery()
     &this->outputAverageConfigs,
     &this->outputAutoCorrelationConfigs
   };
+  // gcd(x, 0) == x, i.e., the initial zeros are neutral
   for (const std::vector<OutputConfiguration>* const configSet :
        allConfigSets) {
     for (const OutputConfiguration& c : *configSet) {
       for (const ComputedDoubleValues v : c.doubleValues) {
-        const size_t idx = toIndex(v);
-        if (this->doubleValueRequiredEvery[idx] == 0) {
-          this->doubleValueRequiredEvery[idx] = c.useEvery;
-        } else {
-          this->doubleValueRequiredEvery[idx] =
-            std::gcd(c.useEvery, this->doubleValueRequiredEvery[idx]);
-        }
+        int& requiredEvery = this->doubleValueRequiredEvery[toIndex(v)];
+        requiredEvery = std::gcd(c.useEvery, requiredEvery);
       }
       for (const ComputedIntValues i : c.intValues) {
-        const size_t idx = toIndex(i);
-        if (this->intValueRequiredEvery[idx] == 0) {
-          this->intValueRequiredEvery[idx] = c.useEvery;
-        } else {
-          this->intValueRequiredEvery[idx] =
-            std::gcd(c.useEvery, this->intValueRequiredEvery[idx]);
-        }
+        int& requiredEvery = this->intValueRequiredEvery[toIndex(i)];
+        requiredEvery = std::gcd(c.useEvery, requiredEvery);
       }
     }
   }
@@ -487,13 +480,9 @@ OutputSupportingSimulation::updateValuesRequiredEvery()
     ComputedDoubleValues::STRESS_NXZ, ComputedDoubleValues::PRESSURE
   };
   for (const ComputedDoubleValues v : stressTensorRequiringValues) {
-    const int reqEvery = this->doubleValueRequiredEvery[toIndex(v)];
-    if (this->requireStressTensorEvery == 0) {
-      this->requireStressTensorEvery = reqEvery;
-    } else {
-      this->requireStressTensorEvery =
-        std::gcd(this->requireStressTensorEvery, reqEvery);
-    }
+    this->requireStressTensorEvery =
+      std::gcd(this->requireStressTensorEvery,
+               this->doubleValueRequiredEvery[toIndex(v)]);
   }
   // similarly for the bond length
   this->requireBondLenEvery = std::gcd(

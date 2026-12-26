@@ -9,19 +9,21 @@
 #include "../utils/GraphLaplacianUtils.h"
 #include <Eigen/AccelerateSupport>
 #include <Eigen/Sparse>
-#include <algorithm>
 #include <optional>
 #include <stdexcept>
-#include <vector>
 
 namespace pylimer_tools::calc {
 
 struct AccelerateShiftInvertOp::Impl
 {
-  Eigen::Index n = 0;
-  Eigen::SparseMatrix<double> shifted = Eigen::SparseMatrix<double>();
-  Eigen::VectorXd origDiag = Eigen::VectorXd();
-  std::vector<double*> diagValPtrs = {};
+  explicit Impl(const Eigen::SparseMatrix<double>& mat)
+    : n(mat.rows())
+    , shifted(mat)
+  {
+  }
+
+  Eigen::Index n;
+  pylimer_tools::utils::ShiftedMatrix shifted;
 
   Eigen::AccelerateLLT<Eigen::SparseMatrix<double>> llt =
     Eigen::AccelerateLLT<Eigen::SparseMatrix<double>>();
@@ -47,17 +49,8 @@ struct AccelerateShiftInvertOp::Impl
 
 AccelerateShiftInvertOp::AccelerateShiftInvertOp(
   const Eigen::SparseMatrix<double>& mat)
-  : impl_(std::make_unique<Impl>())
+  : impl_(std::make_unique<Impl>(mat))
 {
-  if (mat.rows() != mat.cols()) {
-    throw std::invalid_argument("AccelerateShiftInvertOp: matrix must be "
-                                "square");
-  }
-  impl_->n = mat.rows();
-  impl_->shifted = pylimer_tools::utils::scaleAndShiftDiagonal(mat, 1.0, 0.0);
-  impl_->origDiag = impl_->shifted.diagonal();
-  impl_->diagValPtrs =
-    pylimer_tools::utils::collectDiagonalPointers(impl_->shifted);
 }
 
 AccelerateShiftInvertOp::~AccelerateShiftInvertOp() = default;
@@ -84,21 +77,19 @@ AccelerateShiftInvertOp::cols() const
 void
 AccelerateShiftInvertOp::set_shift(const double sigma)
 {
-  for (Eigen::Index i = 0; i < impl_->n; ++i) {
-    *impl_->diagValPtrs[static_cast<size_t>(i)] = impl_->origDiag[i] - sigma;
-  }
+  impl_->shifted.setShift(sigma);
 
   // info() reports the last operation, hence it must not be queried before
   // factorizing: that would report the failure of a previous shift
   const auto factorize = [this](auto& solver, std::optional<bool>& analyzed) {
     if (!analyzed.has_value()) {
-      solver.analyzePattern(impl_->shifted);
+      solver.analyzePattern(impl_->shifted.matrix());
       analyzed = solver.info() == Eigen::Success;
     }
     if (!*analyzed) {
       return false;
     }
-    solver.factorize(impl_->shifted);
+    solver.factorize(impl_->shifted.matrix());
     return solver.info() == Eigen::Success;
   };
 
@@ -126,24 +117,24 @@ AccelerateShiftInvertOp::perform_op(const double* x_in, double* y_out) const
   if (impl_->n == 0) {
     return;
   }
-  Eigen::VectorXd rhs = Eigen::Map<const Eigen::VectorXd>(x_in, impl_->n);
-  Eigen::VectorXd sol(impl_->n);
+  const Eigen::Map<const Eigen::VectorXd> rhs(x_in, impl_->n);
+  Eigen::Map<Eigen::VectorXd> sol(y_out, impl_->n);
 
   switch (impl_->active) {
     case Impl::ActiveFactor::LLT:
-      sol = impl_->llt.solve(rhs);
+      sol.noalias() = impl_->llt.solve(rhs);
       if (impl_->llt.info() != Eigen::Success) {
         throw std::runtime_error("AccelerateShiftInvertOp: LLT solve failed");
       }
       break;
     case Impl::ActiveFactor::LDLT:
-      sol = impl_->ldlt.solve(rhs);
+      sol.noalias() = impl_->ldlt.solve(rhs);
       if (impl_->ldlt.info() != Eigen::Success) {
         throw std::runtime_error("AccelerateShiftInvertOp: LDLT solve failed");
       }
       break;
     case Impl::ActiveFactor::LDLT_TPP:
-      sol = impl_->ldltTpp.solve(rhs);
+      sol.noalias() = impl_->ldltTpp.solve(rhs);
       if (impl_->ldltTpp.info() != Eigen::Success) {
         throw std::runtime_error(
           "AccelerateShiftInvertOp: LDLTTPP solve failed");
@@ -153,8 +144,6 @@ AccelerateShiftInvertOp::perform_op(const double* x_in, double* y_out) const
       throw std::runtime_error(
         "AccelerateShiftInvertOp: perform_op called before set_shift");
   }
-
-  std::copy_n(sol.data(), impl_->n, y_out);
 }
 
 } // namespace pylimer_tools::calc

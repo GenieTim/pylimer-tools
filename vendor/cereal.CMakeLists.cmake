@@ -22,8 +22,10 @@ if (NOT DEFINED cereal_LOADED)
     else ()
         ExternalProject_Add(cerealLib
                 GIT_REPOSITORY https://github.com/GenieTim/cereal.git # https://github.com/USCiLab/cereal.git
+                # A shallow clone could not check out this commit anymore
+                # once the branch has moved on
+                GIT_TAG 8a8ef6bd5e5416de839f1fb164b734292d2641e4
                 GIT_SUBMODULES_RECURSE ON
-                GIT_SHALLOW ON
                 UPDATE_COMMAND ""
                 PREFIX ${cereal_PREFIX_PATH}
                 INSTALL_DIR ${cereal_PREFIX_PATH}/cerealLib-install
@@ -35,11 +37,6 @@ if (NOT DEFINED cereal_LOADED)
                     -DJUST_INSTALL_CEREAL=ON
                     -DSKIP_PORTABILITY_TEST=ON
                     -DBUILD_TESTS=OFF
-                    -Dcereal_GUILE=OFF
-                    -Dcereal_OCTAVE=OFF
-                    -Dcereal_MATLAB=OFF
-                    -Dcereal_SWIG=OFF
-                    -Dcereal_PYTHON=OFF
                     -DBUILD_SHARED_LIBS=OFF
         )
     endif ()

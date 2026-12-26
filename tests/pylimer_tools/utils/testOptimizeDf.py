@@ -110,6 +110,32 @@ class TestOptimizeDf(PandasComparingTestCase):
         reducedDf = reduce_mem_usage(df, obj_to_category=True)
         self.assertEqual(reducedDf["categoryThingy"].dtype, "category")
 
+    def test_only_columns_of_one_type_become_categories(self) -> None:
+        nr_of_rows = 20
+        columns: dict[str, tuple[list[object], bool]] = {
+            "strings": (["a", "b"], True),
+            "strings_and_none": (["a", None], True),
+            "ints": ([1, 2], True),
+            "tuples": ([(1,), (2,)], True),
+            "int_and_bool": ([1, True], False),
+            "int_and_float": ([1, 1.0], False),
+            "int_and_string": ([1, "1"], False),
+            "int_and_numpy_int": ([1, np.int64(1)], False),
+        }
+        df = pd.DataFrame(
+            {
+                name: pd.Series(values * (nr_of_rows // 2), dtype=object)
+                for name, (values, _) in columns.items()
+            }
+        )
+        reduced = reduce_mem_usage(df, obj_to_category=True)
+        for name, (values, is_category) in columns.items():
+            with self.subTest(column=name):
+                self.assertEqual(reduced[name].dtype == "category", is_category)
+                self.assertListEqual(
+                    reduced[name].dropna().tolist(), df[name].dropna().tolist()
+                )
+
     def testDatetimeFeatures(self):
         df = pd.DataFrame({"dateThingy": ["2022-08-12", "2021-07-13"]})
         optimizedDf = reduce_mem_usage(df, datetime_features=["dateThingy"])

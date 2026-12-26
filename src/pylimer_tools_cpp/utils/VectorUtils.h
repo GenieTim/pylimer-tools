@@ -4,13 +4,15 @@
 #include "utilityMacros.h"
 #include <Eigen/Dense>
 #include <algorithm>
+#include <cassert>
 #include <cmath>
-#include <concepts>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <ranges>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace pylimer_tools::utils {
@@ -202,41 +204,6 @@ segmentwise_norm(const Eigen::Ref<const Eigen::VectorXd>& vecs,
 }
 
 /**
- * @brief Calculates the maximum Euclidean norm among all segments of a
- * vector.
- *
- * This function divides the input vector into segments of a specified size
- * and calculates the Euclidean norm (L2 norm) of each segment. It then
- * returns the maximum norm value found across all segments.
- *
- * @param vecs The input vector to be segmented and processed.
- * @param segmentSize The size of each segment. Default is 3, which is common
- *                    for 3D vectors.
- * @return double The maximum norm value among all segments.
- * @throws std::invalid_argument If segmentSize is not positive or if the
- * input vector's size is not a multiple of segmentSize.
- */
-static inline double
-segmentwise_norm_max(const Eigen::Ref<const Eigen::VectorXd>& vecs,
-                     const size_t segmentSize = 3)
-{
-  INVALIDARG_EXP_IFN(segmentSize > 0, "Segmentwise requires a usable size");
-  const size_t vecSize = static_cast<size_t>(vecs.size());
-  INVALIDARG_EXP_IFN(vecSize % segmentSize == 0,
-                     "The size of the supplied vector, " +
-                       std::to_string(vecSize) +
-                       " is not a multiple of the segment size, " +
-                       std::to_string(segmentSize) + ".");
-  if (vecSize == 0) {
-    return 0.;
-  }
-  const Eigen::Index segIdx = static_cast<Eigen::Index>(segmentSize);
-  const Eigen::Index nSegments =
-    static_cast<Eigen::Index>(vecSize / segmentSize);
-  return vecs.reshaped(segIdx, nSegments).colwise().norm().maxCoeff();
-}
-
-/**
  * @brief Calculates the mean Euclidean norm of all segments of a vector.
  *
  * This function divides the input vector into segments of a specified size
@@ -271,61 +238,28 @@ segmentwise_norm_mean(const Eigen::Ref<const Eigen::VectorXd>& vecs,
 }
 
 /**
- * @brief Checks if all components of a vector are finite numbers.
+ * @brief Move the elements that are kept to the front, in order.
  *
- * This function iterates through each element of the input vector and checks
- * if it is a finite number (not infinity or NaN) using std::isfinite.
- * It returns false as soon as a non-finite element is encountered.
- *
- * @tparam IN The type of the vector or vector-like container.
- * @param vec The vector or vector-like container to check.
- * @return true If all elements in the vector are finite numbers.
- * @return false If at least one element in the vector is not a finite number.
+ * @param data the first of the `size` elements
+ * @param size the number of elements
+ * @param indicesToRemove the indices of the elements to drop: sorted
+ * descending, unique, and all less than `size`
  */
-
-// For Eigen types
-template<typename IN>
-  requires requires(const IN& v) {
-    { v.allFinite() } -> std::convertible_to<bool>;
-  }
-static inline bool
-all_components_finite(const IN& vec)
-{
-  return vec.allFinite();
-}
-
-// For std::vector types
-template<typename IN>
-  requires requires { typename IN::value_type; } &&
-           std::same_as<IN, std::vector<typename IN::value_type>>
-static inline bool
-all_components_finite(const IN& vec)
-{
-  return std::ranges::all_of(
-    vec, [](const typename IN::value_type& val) { return std::isfinite(val); });
-}
-
-/**
- * @brief Remove a row from an Eigen vector
- *
- * @param vec
- * @param rowToRemove
- */
-template<typename Derived>
+template<typename T>
 static inline void
-removeRow(Eigen::PlainObjectBase<Derived>& vec,
-          unsigned int rowToRemove,
-          bool noResize = false)
+compactKeptElements(T* const data,
+                    const size_t size,
+                    const std::vector<size_t>& indicesToRemove)
 {
-  INVALIDARG_EXP_IFN(vec.size() > rowToRemove,
-                     "Cannot remove row " + std::to_string(rowToRemove) +
-                       " from vector with size " + std::to_string(vec.size()) +
-                       "!");
-  const Eigen::Index numRows = vec.size() - 1;
-  vec.segment(rowToRemove, numRows - rowToRemove) =
-    vec.segment(rowToRemove + 1, numRows - rowToRemove);
-  if (!noResize) {
-    vec.conservativeResize(numRows);
+  if (indicesToRemove.empty()) {
+    return;
+  }
+  assert(std::ranges::is_sorted(indicesToRemove, std::greater_equal<size_t>()));
+  T* out = data + indicesToRemove.back();
+  for (size_t j = indicesToRemove.size(); j-- > 0;) {
+    T* const keptBegin = data + indicesToRemove[j] + 1;
+    T* const keptEnd = data + (j > 0 ? indicesToRemove[j - 1] : size);
+    out = std::move(keptBegin, keptEnd, out);
   }
 }
 
@@ -350,11 +284,31 @@ removeRows(Eigen::PlainObjectBase<Derived>& vec,
       std::to_string(rowToStartRemove) + " from vector with size " +
       std::to_string(vec.size()) + "!");
   const Eigen::Index numRows = vec.size() - nrRemoved;
-  vec.segment(firstRemoved, numRows - firstRemoved) =
-    vec.segment(firstRemoved + nrRemoved, numRows - firstRemoved);
+  // std::copy rather than a segment assignment, as the two ranges overlap
+  // (copying a range onto itself is not allowed)
+  if (nrRemoved > 0) {
+    std::copy(vec.data() + firstRemoved + nrRemoved,
+              vec.data() + vec.size(),
+              vec.data() + firstRemoved);
+  }
   if (!noResize) {
     vec.conservativeResize(numRows);
   }
+}
+
+/**
+ * @brief Remove a row from an Eigen vector
+ *
+ * @param vec
+ * @param rowToRemove
+ */
+template<typename Derived>
+static inline void
+removeRow(Eigen::PlainObjectBase<Derived>& vec,
+          unsigned int rowToRemove,
+          bool noResize = false)
+{
+  removeRows(vec, rowToRemove, 1, noResize);
 }
 
 /**
@@ -391,15 +345,8 @@ removeRows(Eigen::PlainObjectBase<Derived>& vec,
     throw std::out_of_range("Index out of range");
   }
 
-  size_t j = 0;
-  for (size_t i = 0; i < static_cast<size_t>(vec.size()); ++i) {
-    if (j < indicesToRemove.size() &&
-        i == indicesToRemove[indicesToRemove.size() - j - 1]) {
-      ++j;
-    } else {
-      vec[static_cast<Eigen::Index>(i - j)] = vec[static_cast<Eigen::Index>(i)];
-    }
-  }
+  compactKeptElements(
+    vec.data(), static_cast<size_t>(vec.size()), indicesToRemove);
 
   vec.conservativeResize(static_cast<Eigen::Index>(
     static_cast<size_t>(vec.size()) - indicesToRemove.size()));
@@ -441,15 +388,7 @@ removeRows(std::vector<T>& vec,
                             std::to_string(vec.size()) + ".");
   }
 
-  size_t j = 0;
-  for (size_t i = 0; i < vec.size(); ++i) {
-    if (j < indicesToRemove.size() &&
-        i == indicesToRemove[indicesToRemove.size() - j - 1]) {
-      ++j;
-    } else {
-      vec[i - j] = vec[i];
-    }
-  }
+  compactKeptElements(vec.data(), vec.size(), indicesToRemove);
 
   vec.resize(vec.size() - indicesToRemove.size());
 }

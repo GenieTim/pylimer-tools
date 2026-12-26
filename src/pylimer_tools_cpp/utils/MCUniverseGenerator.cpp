@@ -134,8 +134,6 @@ MCUniverseGenerator::getUniverse() const
   ys.reserve(nrOfAtoms);
   std::vector<double> zs;
   zs.reserve(nrOfAtoms);
-  std::vector<pylimer_tools::entities::AtomId> ids;
-  ids.reserve(nrOfAtoms);
   std::vector<int> types;
   types.reserve(nrOfAtoms);
 
@@ -148,7 +146,6 @@ MCUniverseGenerator::getUniverse() const
   // Add the crosslinkers
   pylimer_tools::entities::AtomId currentId = 1;
   for (size_t i = 0; i < nCrosslinks; ++i) {
-    ids.push_back(currentId);
     xs.push_back(this->simplifiedUniverse.xlinkX[i]);
     ys.push_back(this->simplifiedUniverse.xlinkY[i]);
     zs.push_back(this->simplifiedUniverse.xlinkZ[i]);
@@ -223,14 +220,12 @@ MCUniverseGenerator::getUniverse() const
   // directly into their final slots. The result is thus independent of the
   // number of threads.
   const size_t nTotalAtoms = strandBeadOffset[nStrands];
-  ids.resize(nTotalAtoms);
+  std::vector<pylimer_tools::entities::AtomId> ids(nTotalAtoms);
+  std::iota(ids.begin(), ids.end(), pylimer_tools::entities::AtomId{ 1 });
   types.resize(nTotalAtoms);
   xs.resize(nTotalAtoms);
   ys.resize(nTotalAtoms);
   zs.resize(nTotalAtoms);
-  for (size_t i = nCrosslinks; i < nTotalAtoms; ++i) {
-    ids[i] = static_cast<pylimer_tools::entities::AtomId>(i + 1);
-  }
 
   pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
 #ifdef OPENMP_FOUND
@@ -1249,7 +1244,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
             targetStep = kEst;
             phase = Phase::MEHP_EVAL_EST;
           } else {
-            targetStep = estLo + (estHi - estLo) / 2;
+            targetStep = std::midpoint(estLo, estHi);
             phase = Phase::EST_BISECT;
             return BackTrackStatus::TRACK_BACKWARD;
           }
@@ -1279,7 +1274,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
             return BackTrackStatus::TRACK_FORWARD;
           }
         } else {
-          targetStep = estLo + (estHi - estLo) / 2;
+          targetStep = std::midpoint(estLo, estHi);
           return (done < targetStep) ? BackTrackStatus::TRACK_FORWARD
                                      : BackTrackStatus::TRACK_BACKWARD;
         }
@@ -1323,7 +1318,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
             phase = Phase::MEHP_FORWARD_EXP;
             return BackTrackStatus::TRACK_FORWARD;
           }
-          targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+          targetStep = std::midpoint(mehpLo, mehpHi);
           phase = Phase::MEHP_BISECT;
           return BackTrackStatus::TRACK_FORWARD;
         }
@@ -1342,7 +1337,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
           if (mehpHi - mehpLo <= 1) {
             return BackTrackStatus::STOP;
           }
-          targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+          targetStep = std::midpoint(mehpLo, mehpHi);
           phase = Phase::MEHP_BISECT;
           return BackTrackStatus::TRACK_BACKWARD;
         }
@@ -1373,7 +1368,7 @@ MCUniverseGenerator::linkStrandsToSolubleFraction(double targetSolubleFraction,
         phase = Phase::MEHP_FORWARD_EXP;
         return BackTrackStatus::TRACK_FORWARD;
       }
-      targetStep = mehpLo + (mehpHi - mehpLo) / 2;
+      targetStep = std::midpoint(mehpLo, mehpHi);
       return (done < targetStep) ? BackTrackStatus::TRACK_FORWARD
                                  : BackTrackStatus::TRACK_BACKWARD;
     },
@@ -1507,12 +1502,7 @@ MCUniverseGenerator::removeCrosslinks(const std::vector<bool>& toRemove)
 void
 MCUniverseGenerator::removeSolubleFraction(const bool rescale)
 {
-  const size_t nCrosslinks = this->simplifiedUniverse.xlinkTypes.size();
-  const size_t nAtomsTotal = static_cast<size_t>(std::reduce(
-                               this->simplifiedUniverse.beadsInStrand.begin(),
-                               this->simplifiedUniverse.beadsInStrand.end(),
-                               0)) +
-                             nCrosslinks;
+  const size_t nAtomsTotal = this->getCurrentNrOfAtoms();
 
   // first, remove already the strands that we know will not be relevant
   std::vector<bool> isFreeStrand(this->simplifiedUniverse.strandFrom.size());
@@ -1562,12 +1552,7 @@ MCUniverseGenerator::removeSolubleFraction(const bool rescale)
 
   // finally, rescale the box if requested
   if (rescale) {
-    const size_t newNrOfAtoms =
-      static_cast<size_t>(
-        std::reduce(this->simplifiedUniverse.beadsInStrand.begin(),
-                    this->simplifiedUniverse.beadsInStrand.end(),
-                    0)) +
-      this->simplifiedUniverse.xlinkTypes.size();
+    const size_t newNrOfAtoms = this->getCurrentNrOfAtoms();
     const double scalingFactor = std::cbrt(static_cast<double>(newNrOfAtoms) /
                                            static_cast<double>(nAtomsTotal));
     this->box.applyDeformationGradient(scalingFactor *
@@ -1740,12 +1725,10 @@ MCUniverseGenerator::relaxCrosslinks(const bool assumeBoxLargeEnough)
 size_t
 MCUniverseGenerator::getCurrentNrOfAtoms() const
 {
-  const size_t nAtomsTotal = static_cast<size_t>(std::reduce(
-                               this->simplifiedUniverse.beadsInStrand.begin(),
-                               this->simplifiedUniverse.beadsInStrand.end(),
-                               0)) +
-                             this->simplifiedUniverse.xlinkTypes.size();
-  return nAtomsTotal;
+  // not std::reduce, which may add elements to each other, as int: overflow
+  return std::accumulate(this->simplifiedUniverse.beadsInStrand.begin(),
+                         this->simplifiedUniverse.beadsInStrand.end(),
+                         this->simplifiedUniverse.xlinkTypes.size());
 }
 
 size_t
@@ -1825,9 +1808,9 @@ MCUniverseGenerator::validateInternalState() const
   const long int nCrosslinks =
     static_cast<long int>(this->simplifiedUniverse.xlinkX.size());
   const long int nrOfAvailableSites =
-    std::reduce(this->remainingCrossLinkerFunctionality.begin(),
-                this->remainingCrossLinkerFunctionality.end(),
-                0);
+    std::accumulate(this->remainingCrossLinkerFunctionality.begin(),
+                    this->remainingCrossLinkerFunctionality.end(),
+                    0L);
 
   RUNTIME_EXP_IFN(this->nrOfAvailableCrosslinkSites == nrOfAvailableSites,
                   "Inconsistent nr of crosslink sites.");

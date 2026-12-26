@@ -4,6 +4,7 @@
 #include "../calc/Correlator.h"
 #include "../calc/NormalModeAnalyzer.h"
 #include "../entities/Universe.h"
+#include "GilRelease.h"
 
 #include <pybind11/eigen.h>
 #include <pybind11/native_enum.h>
@@ -16,6 +17,7 @@ namespace pe = pylimer_tools::entities;
 namespace calc = pylimer_tools::calc;
 
 using namespace pylimer_tools::calc;
+using pylimer_tools::bindings::ReleaseGil;
 
 void
 init_pylimer_bound_calc(py::module_& m)
@@ -421,6 +423,7 @@ init_pylimer_bound_calc(py::module_& m)
       "contributes one zero mode; pinned components have none.")
     .def("solve_exact",
          &NormalModeAnalyzer::solveExact,
+         ReleaseGil(),
          R"pbdoc(
          Compute exact eigenvalues (and optionally eigenvectors).
 
@@ -445,6 +448,7 @@ init_pylimer_bound_calc(py::module_& m)
       [](const NormalModeAnalyzer& self, const py::none&) {
         return self.solveApprox();
       },
+      ReleaseGil(),
       R"pbdoc(
       Compute an approximate / stochastic normal mode spectrum, automatically
       choosing the method and its configuration.
@@ -455,6 +459,7 @@ init_pylimer_bound_calc(py::module_& m)
     .def("solve_approx",
          py::overload_cast<const SLQConfig&>(&NormalModeAnalyzer::solveApprox,
                                              py::const_),
+         ReleaseGil(),
          R"pbdoc(
       Compute an approximate normal mode spectrum using stochastic Lanczos
       quadrature.
@@ -466,6 +471,7 @@ init_pylimer_bound_calc(py::module_& m)
     .def("solve_approx",
          py::overload_cast<const HybridConfig&>(
            &NormalModeAnalyzer::solveApprox, py::const_),
+         ReleaseGil(),
          R"pbdoc(
       Compute an approximate normal mode spectrum, combining exact slow modes
       with a stochastic estimate of the remaining ones.
@@ -477,6 +483,7 @@ init_pylimer_bound_calc(py::module_& m)
     .def("solve_approx",
          py::overload_cast<const KPMConfig&>(&NormalModeAnalyzer::solveApprox,
                                              py::const_),
+         ReleaseGil(),
          R"pbdoc(
       Compute an approximate normal mode spectrum using the kernel polynomial
       method.
@@ -487,6 +494,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("config"))
     .def("chebyshev_moments",
          &NormalModeAnalyzer::chebyshevMoments,
+         ReleaseGil(),
          R"pbdoc(
          Compute Jackson-damped Chebyshev moments using KPM.
 
@@ -504,6 +512,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg_v("config", KPMConfig{}, "KPMConfig()"))
     .def("density_of_states",
          &NormalModeAnalyzer::densityOfStates,
+         ReleaseGil(),
          R"pbdoc(
          Compute continuous density of states (DOS) on lambda_grid using KPM.
 

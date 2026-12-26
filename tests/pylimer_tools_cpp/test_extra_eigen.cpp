@@ -541,3 +541,29 @@ TEST_CASE("SparseLDLTSolver backends and cost analysis", "[Eigen][SparseLDLT]")
   CHECK(pu::analyzeCholeskyCost(A, cost->factorNonZeros).has_value());
   CHECK_FALSE(pu::analyzeCholeskyCost(A, cost->factorNonZeros - 1).has_value());
 }
+
+TEST_CASE("The heavy ball momentum is limited to its valid range",
+          "[ExtraEigen][ExtraEigenSolvers]")
+{
+  const Eigen::MatrixXd A = Eigen::Vector3d(1., 2., 4.).asDiagonal();
+  const Eigen::VectorXd b = Eigen::Vector3d(1., 1., 1.);
+  const auto solve = [&](const double momentumCoeff) -> Eigen::VectorXd {
+    int iteration = 0;
+    return pylimer_tools::utils::gradientDescentHeavyBallBarzilaiBorwein(
+      A,
+      b,
+      0.1,
+      1e-10,
+      1000,
+      iteration,
+      Eigen::VectorXd(),
+      -1.0,
+      nullptr,
+      momentumCoeff);
+  };
+  CHECK(solve(-1.) == solve(0.));
+  CHECK(solve(2.) == solve(0.99));
+  CHECK(solve(0.7).isApprox(Eigen::Vector3d(1., 0.5, 0.25), 1e-8));
+  CHECK_THROWS_AS(solve(std::numeric_limits<double>::quiet_NaN()),
+                  std::invalid_argument);
+}

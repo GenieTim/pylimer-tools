@@ -49,6 +49,9 @@
   - The linear solver is chosen automatically by default (`RouseSolverType.AUTO`) instead of always being `DIRECT_LDLT`.
   - A `Universe` whose image flags are all zero is unwrapped along its bonds. Pass `unwrap_mode=RouseUnwrapMode.IMAGE_FLAGS` for the previous behaviour, and `RouseUnwrapMode.BOND_CONTOUR` for universes whose non-zero flags do not match their bonds.
 - C++: `AMGConfig::maxCoarseningRatio` is removed, `preSmoothingSteps`/`postSmoothingSteps` are replaced by `smoothingSteps`. `gradientDescent*` moved from `Eigen` to `pylimer_tools::utils`.
+- Python 3.10 or newer, and CMake 3.30 or newer to build from source, are required. The `test` extra is removed.
+- `read_averages_file` splits at any whitespace by default (`sep=r"\s+"`) instead of at single spaces, which shifted the columns of aligned files.
+- C++: `segmentwise_norm_max`, `all_components_finite` and `split(string, char)` are removed. `removeRows` requires indices flagged as sorted and unique to be so. The right-hand side passed to `MEHPNetwork::removeSpringsAndCollectMatrixUpdates` belongs to the positive Laplacian.
 
 ### New Features
 - `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. Support depends on zlib and libzstd being available at build time (#15).
@@ -74,6 +77,8 @@
 - `pylimer_tools.calc` exports its submodules, `pylimer_tools.utils` its functions. The nomenclature defines $r$, $p_A$, $p_\min$, $f$ and $b_2$.
 - `RouseUnwrapMode`, `RouseSolverType.AUTO` and `RouseBrownianSimulator.get_effective_solver_type()`; `RouseSimulationResult` can be pickled.
 - `DPDSimulator` and `RouseBrownianSimulator` runs can be interrupted with Ctrl+C.
+- Long-running methods of `MEHPSimulator`, `MEHPSolver`, `NormalModeAnalyzer`, `ResistanceDistanceAnalysis`, `MCUniverseGenerator` and the entanglement detection release the GIL. Do not modify an object in one thread while a method of it runs in another. `MEHPSimulator` runs can be interrupted with Ctrl+C.
+- The package is marked as typed (`py.typed`), and wheels are built for Python 3.13 and 3.14.
 
 ### Bug Fixes
 - `compute_bond_vectors` ignored the periodic boundary conditions.
@@ -102,6 +107,11 @@
 - `RouseBrownianSimulator` started with bonds as long as the box for chains that cross the periodic boundary without image flags, and a failed conjugate gradient step left partially updated positions.
 - Gradient descent solvers reported a non-finite residual as converged.
 - The direct solvers of `LinearSystemMEHPSolver` (`SLESolver.SIMPLICIAL_LLT`, `SIMPLICIAL_LDLT`, `SPARSE_LU`, `ACCELERATE_LLT`) failed on most networks, since the linear system is singular. They now fix one link per connected component. Direct solvers also yield the same link positions as `CONJUGATE_GRADIENT`, instead of shifting whole components.
+- `detect_loop_entanglements` with `LoopCycleMode.MINIMAL_PER_STRAND` counted cycles of several strands once per strand. The number of cycles, linked pairs and intersections can be lower than before. The cache of the PDMS loop entanglement example is recomputed accordingly: the mode finds at most 20 % more cycles than `MINIMUM_CYCLE_BASIS` there, instead of 4 to 6 times as many.
+- Pickling a `Universe` raised a `UnicodeDecodeError`.
+- `read_multi_section_separated_value_file` failed for integer columns that are missing in some sections or continue with decimals, and did not recognise exponents with a plus sign as numbers.
+- `MCUniverseGenerator` miscounted the atoms of systems with more than 2^31 beads.
+- Installing with `pip` built with `RelWithDebInfo` instead of `Release`.
 
 ### Performance
 - Normal mode analysis with `HybridConfig` solves small components densely without full-length vectors: 600 chains of 50 beads take 0.15 s and 19 MB instead of about 4 s and more than 8 GB.
@@ -117,6 +127,8 @@
 - `DPDSimulator` bond forces on the CPU are multithreaded, about 3.5 times faster and need about a third of the memory (1e6 beads). Runs are reproducible for a fixed number of threads.
 - Stoichiometric imbalance, extent of reaction and strand counts are about 3 times faster, and the statistics of `pylimer-analyse-networks` about 8 times (1e6 atoms).
 - `RouseBrownianSimulator` steps are 2 to 4 times faster with conjugate gradient, and about 2 times with LDLT on large networks on macOS. The AMG solver holds about 40 % less memory.
+- `SLESolver.CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY` needs about 7 times fewer iterations (1e5 strands: 0.43 s instead of 2.8 s), as the preconditioner is computed from a positive matrix.
+- The spectral Kirchhoff index is 4 to 8 times faster, dump files without a number of atoms are read about 2 times faster, atom properties of a `Universe` are 3 to 20 times faster to access, and the Anderson acceleration of `SlipLinkRelaxationSolver` has less overhead.
 
 ## v0.9.0
 

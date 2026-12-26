@@ -110,6 +110,29 @@ Universe::clearCaches() const
   this->cachedMolecules_.clear();
 }
 
+namespace {
+  constexpr double kEqualityTolerance = 1e-12;
+
+  /**
+   * @brief Like APPROX_EQUAL for each coefficient of two equally sized arrays,
+   * i.e., equal infinities are equal, whereas NaN never is.
+   */
+  template<typename DerivedA, typename DerivedB>
+  bool allApproxEqual(const Eigen::ArrayBase<DerivedA>& a,
+                      const Eigen::ArrayBase<DerivedB>& b)
+  {
+    return ((a + kEqualityTolerance >= b) && (a - kEqualityTolerance <= b))
+      .all();
+  }
+
+  /** Missing property values are NaN, and equal to each other. */
+  bool propertiesEqual(const double a, const double b)
+  {
+    return (std::isnan(a) && std::isnan(b)) ||
+           APPROX_EQUAL(a, b, kEqualityTolerance);
+  }
+} // namespace
+
 bool
 Universe::operator==(const Universe& other) const
 {
@@ -141,10 +164,8 @@ Universe::operator==(const Universe& other) const
         la.nz != ra.nz) {
       return false;
     }
-    for (Eigen::Index i = 0; i < la.coords.size(); ++i) {
-      if (!APPROX_EQUAL(la.coords[i], ra.coords[i], 1e-12)) {
-        return false;
-      }
+    if (!allApproxEqual(la.coords.array(), ra.coords.array())) {
+      return false;
     }
     for (const std::pair<const std::string, std::vector<double>>& entry :
          la.extraProps) {
@@ -154,15 +175,8 @@ Universe::operator==(const Universe& other) const
           it->second.size() != entry.second.size()) {
         return false;
       }
-      const std::vector<double>& lCol = entry.second;
-      const std::vector<double>& rCol = it->second;
-      for (size_t i = 0; i < lCol.size(); ++i) {
-        if (std::isnan(lCol[i]) && std::isnan(rCol[i])) {
-          continue;
-        }
-        if (!APPROX_EQUAL(lCol[i], rCol[i], 1e-12)) {
-          return false;
-        }
+      if (!std::ranges::equal(entry.second, it->second, propertiesEqual)) {
+        return false;
       }
     }
   } else {
@@ -193,19 +207,13 @@ Universe::operator==(const Universe& other) const
       }
       const Eigen::Index lBase = static_cast<Eigen::Index>(i) * 3;
       const Eigen::Index rBase = static_cast<Eigen::Index>(rIdx) * 3;
-      if (!APPROX_EQUAL(la.coords[lBase], ra.coords[rBase], 1e-12) ||
-          !APPROX_EQUAL(la.coords[lBase + 1], ra.coords[rBase + 1], 1e-12) ||
-          !APPROX_EQUAL(la.coords[lBase + 2], ra.coords[rBase + 2], 1e-12)) {
+      if (!allApproxEqual(la.coords.segment<3>(lBase).array(),
+                          ra.coords.segment<3>(rBase).array())) {
         return false;
       }
       for (const std::pair<const std::vector<double>*,
                            const std::vector<double>*>& colPair : propCols) {
-        const double lv = (*colPair.first)[i];
-        const double rv = (*colPair.second)[rIdx];
-        if (std::isnan(lv) && std::isnan(rv)) {
-          continue;
-        }
-        if (!APPROX_EQUAL(lv, rv, 1e-12)) {
+        if (!propertiesEqual((*colPair.first)[i], (*colPair.second)[rIdx])) {
           return false;
         }
       }
@@ -326,19 +334,11 @@ Universe::addAtoms(
   const size_t oldN = atoms.size();
   const size_t newN = oldN + nNewAtoms;
 
-  atoms.ids.reserve(newN);
-  atoms.types.reserve(newN);
-  atoms.nx.reserve(newN);
-  atoms.ny.reserve(newN);
-  atoms.nz.reserve(newN);
-
   atoms.ids.insert(atoms.ids.end(), ids.begin(), ids.end());
-  for (size_t i = 0; i < nNewAtoms; ++i) {
-    atoms.types.push_back(static_cast<int32_t>(types[i]));
-    atoms.nx.push_back(static_cast<int32_t>(nx[i]));
-    atoms.ny.push_back(static_cast<int32_t>(ny[i]));
-    atoms.nz.push_back(static_cast<int32_t>(nz[i]));
-  }
+  atoms.types.insert(atoms.types.end(), types.begin(), types.end());
+  atoms.nx.insert(atoms.nx.end(), nx.begin(), nx.end());
+  atoms.ny.insert(atoms.ny.end(), ny.begin(), ny.end());
+  atoms.nz.insert(atoms.nz.end(), nz.begin(), nz.end());
 
   atoms.coords.conservativeResize(static_cast<Eigen::Index>(newN * 3));
   for (size_t i = 0; i < nNewAtoms; ++i) {
@@ -588,13 +588,8 @@ Universe::displaceAtoms(const Eigen::Ref<const Eigen::MatrixX3d>& displacements)
                        std::to_string(this->getNrOfAtoms()) + "), got " +
                        std::to_string(displacements.rows()) + ".");
   UniverseState& state = this->ensureUnique();
-  Eigen::VectorXd& coords = state.atoms.coords;
-  const Eigen::Index nAtoms = displacements.rows();
-  for (Eigen::Index i = 0; i < nAtoms; ++i) {
-    coords[3 * i] += displacements(i, 0);
-    coords[3 * i + 1] += displacements(i, 1);
-    coords[3 * i + 2] += displacements(i, 2);
-  }
+  state.atoms.coords.reshaped(3, displacements.rows()) +=
+    displacements.transpose();
 }
 
 void
@@ -842,10 +837,7 @@ Universe::addAngles(const std::vector<AtomId>& from,
   angles.from.insert(angles.from.end(), from.begin(), from.end());
   angles.via.insert(angles.via.end(), via.begin(), via.end());
   angles.to.insert(angles.to.end(), to.begin(), to.end());
-  angles.type.reserve(angles.type.size() + types.size());
-  for (const int t : types) {
-    angles.type.push_back(static_cast<int32_t>(t));
-  }
+  angles.type.insert(angles.type.end(), types.begin(), types.end());
 }
 
 void
@@ -872,10 +864,7 @@ Universe::addDihedralAngles(const std::vector<AtomId>& from,
   dihedrals.via1.insert(dihedrals.via1.end(), via1.begin(), via1.end());
   dihedrals.via2.insert(dihedrals.via2.end(), via2.begin(), via2.end());
   dihedrals.to.insert(dihedrals.to.end(), to.begin(), to.end());
-  dihedrals.type.reserve(dihedrals.type.size() + types.size());
-  for (const int t : types) {
-    dihedrals.type.push_back(static_cast<int64_t>(t));
-  }
+  dihedrals.type.insert(dihedrals.type.end(), types.begin(), types.end());
 }
 
 void
@@ -1270,8 +1259,11 @@ Universe::getUnwrappedVertexCoordinates(const Box& box) const
   const size_t nAtoms = atoms.size();
   Eigen::VectorXd results(static_cast<Eigen::Index>(nAtoms * 3));
   for (size_t i = 0; i < nAtoms; ++i) {
-    results.segment<3>(static_cast<Eigen::Index>(i) * 3) =
-      atoms.unwrappedPosition(static_cast<VertexIdx>(i), box);
+    const Eigen::Index base = static_cast<Eigen::Index>(i) * 3;
+    // twice as fast as calling atoms.unwrappedPosition(), which is not inlined
+    results.segment<3>(base) =
+      atoms.coords.segment<3>(base) +
+      box.getImageOffset(atoms.nx[i], atoms.ny[i], atoms.nz[i]);
   }
   return results;
 }

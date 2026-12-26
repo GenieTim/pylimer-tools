@@ -44,6 +44,17 @@ TEST_CASE("CsvTokenizer works", "[utils][StringUtil]")
   nSplit = pu::split(split, "test\ttest2", "\t");
   REQUIRE(nSplit == 2);
 
+  // empty tokens are dropped, except for the last one
+  using Tokens = std::vector<std::string>;
+  CHECK(pu::split(split, "a,,b", ",") == 2);
+  CHECK(split == Tokens{ "a", "b" });
+  CHECK(pu::split(split, ",a,", ",") == 2);
+  CHECK(split == Tokens{ "a", "" });
+  CHECK(pu::split(split, "", ",") == 1);
+  CHECK(split == Tokens{ "" });
+  CHECK(pu::split(split, "a, b,c, d", ", ") == 3);
+  CHECK(split == Tokens{ "a", "b,c", "d" });
+
   // Empty and whitespace-only strings do not throw on construction
   const pu::CsvTokenizer emptyTk("");
   CHECK(emptyTk.getLength() == 0);
@@ -328,8 +339,6 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   REQUIRE_FALSE(pu::isUpper(""));
   REQUIRE(pu::contains("TEST", "ES"));
   REQUIRE_FALSE(pu::contains("TEST", "es"));
-  REQUIRE(pu::ltrim("  test  ") == "test  ");
-  REQUIRE(pu::rtrim("  test  ") == "  test");
   REQUIRE(pu::trim("  test ") == "test");
   REQUIRE(pu::truncateAtFirst("__test__", "_") == "");
   REQUIRE(pu::truncateAtFirst("test__", "_") == "test");
@@ -364,4 +373,60 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
     std::chrono::hours(1) + std::chrono::minutes(2) + std::chrono::seconds(3) +
     std::chrono::milliseconds(45);
   CHECK(pu::duration_to_string(dur) == "1:02:03.045");
+}
+
+TEST_CASE("parseNumericToken handles integer limits and leading characters",
+          "[utils][StringUtil]")
+{
+  SECTION("Limits are parsed exactly, anything beyond is rejected")
+  {
+    using Limits = std::numeric_limits<int64_t>;
+    for (const int64_t expected : { Limits::min(), Limits::max() }) {
+      const std::string text = std::to_string(expected);
+      std::string_view view(text);
+      int64_t value = 7;
+      REQUIRE(pu::parseNumericToken(view, value));
+      CHECK(value == expected);
+      CHECK(view.empty());
+    }
+    for (const char* const token : { "9223372036854775808",
+                                     "-9223372036854775809",
+                                     "18446744073709551617",
+                                     "55340232221128654849" }) {
+      CAPTURE(token);
+      std::string_view view(token);
+      int64_t value = 7;
+      CHECK_FALSE(pu::parseNumericToken(view, value));
+      CHECK(value == 7);
+    }
+    std::string_view beyondInt("2147483648");
+    int intValue = 7;
+    CHECK_FALSE(pu::parseNumericToken(beyondInt, intValue));
+    CHECK(intValue == 7);
+  }
+
+  SECTION("Leading whitespace, plus signs and zeros")
+  {
+    std::string_view view(" \t\r\n\f\v+0012 +.5# comment");
+    int intValue = 0;
+    double doubleValue = 0.;
+    REQUIRE(pu::parseNumericToken(view, intValue));
+    CHECK(intValue == 12);
+    REQUIRE(pu::parseNumericToken(view, doubleValue));
+    CHECK(doubleValue == 0.5);
+    CHECK(view == "# comment");
+  }
+
+  SECTION("Rejected integers leave the output and the cursor untouched")
+  {
+    for (const char* const token :
+         { "", "  ", "+", "-", "+-1", "++1", "+ 1", "1.0", "1e3", "nan" }) {
+      CAPTURE(token);
+      std::string_view view(token);
+      int value = 7;
+      CHECK_FALSE(pu::parseNumericToken(view, value));
+      CHECK(value == 7);
+      CHECK(view == token);
+    }
+  }
 }

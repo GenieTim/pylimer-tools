@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -404,7 +405,7 @@ getAtomStyleDescriptor(const AtomStyle style)
 }
 
 inline AtomFieldDescriptor
-buildHybridAtomStyleDescriptor(const std::vector<AtomStyle>& subStyles)
+buildHybridAtomStyleDescriptor(const std::span<const AtomStyle> subStyles)
 {
   using FT = AtomFieldDescriptor::FieldType;
 
@@ -460,9 +461,8 @@ resolveAtomStyleDescriptor(const std::vector<AtomStyle>& atomStyles,
   }
   const AtomStyle primaryStyle = atomStyles[0];
   if (primaryStyle == AtomStyle::HYBRID) {
-    const std::vector<AtomStyle> subStyles(atomStyles.begin() + 1,
-                                           atomStyles.end());
-    hybridStorage.emplace(buildHybridAtomStyleDescriptor(subStyles));
+    hybridStorage.emplace(
+      buildHybridAtomStyleDescriptor(std::span(atomStyles).subspan(1)));
     return *hybridStorage;
   }
   return getAtomStyleDescriptor(primaryStyle);

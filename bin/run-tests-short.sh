@@ -34,13 +34,6 @@ run_timed() {
 
 # First, run cpp tests (build them first) if enabled
 if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
-  # pip/skbuild uses ninja as a generator,
-  # however, it uses a bundled one in a virtual env
-  # therefore, we need to delete vendor caches
-  if [ -d "_skbuild" ]; then
-    rm -rf ./_skbuild
-  fi
-
   # Cleanup stale coverage files
   cd "$ROOT_DIR" || exit 2
   find . -name "*.gcda" -delete

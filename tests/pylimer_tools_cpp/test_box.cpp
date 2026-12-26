@@ -766,3 +766,38 @@ TEST_CASE("Box general triclinic, Voronoi PBC, and deformations",
     }
   }
 }
+
+TEST_CASE("Box geometry matches the lattice vectors of general cells",
+          "[entity][Box][header_tests]")
+{
+  Eigen::Matrix3d H;
+  H << 8.0, 1.5, -2.0, 0.5, 6.0, 1.0, -1.0, 0.7, 5.0;
+  const pe::Box box(H, Eigen::Vector3d(1.0, -2.0, 3.0));
+
+  const Eigen::Array3d edges = box.getEdgeLengths();
+  const Eigen::Array3d thicknesses = box.getPerpendicularThicknesses();
+  for (Eigen::Index i = 0; i < 3; ++i) {
+    CHECK_THAT(edges[i], Catch::Matchers::WithinRel(H.col(i).norm(), 1e-14));
+    const Eigen::Vector3d a = H.col((i + 1) % 3);
+    const Eigen::Vector3d b = H.col((i + 2) % 3);
+    CHECK_THAT(
+      thicknesses[i],
+      Catch::Matchers::WithinRel(H.determinant() / a.cross(b).norm(), 1e-12));
+  }
+
+  // tight bounds: the origin plus the negative/positive entries of each row
+  const pe::Box bounds = box.getBoundingBox();
+  CHECK_THAT(bounds.getLowX(), Catch::Matchers::WithinRel(-1.0, 1e-14));
+  CHECK_THAT(bounds.getHighX(), Catch::Matchers::WithinRel(10.5, 1e-14));
+  CHECK_THAT(bounds.getLowY(), Catch::Matchers::WithinRel(-2.0, 1e-14));
+  CHECK_THAT(bounds.getHighY(), Catch::Matchers::WithinRel(5.5, 1e-14));
+  CHECK_THAT(bounds.getLowZ(), Catch::Matchers::WithinRel(2.0, 1e-14));
+  CHECK_THAT(bounds.getHighZ(), Catch::Matchers::WithinRel(8.7, 1e-14));
+
+  Eigen::VectorXd offsets(9);
+  offsets << box.getImageOffset(1, -2, 3), Eigen::Vector3d::Zero(),
+    box.getImageOffset(0, 1, -1);
+  CHECK(box.isValidOffset(offsets));
+  offsets[7] += 0.1;
+  CHECK_FALSE(box.isValidOffset(offsets));
+}

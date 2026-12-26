@@ -109,18 +109,19 @@ private:
   [[nodiscard]] Eigen::VectorXd computeMinimumImageOffsets(
     const Eigen::Ref<const Eigen::VectorXd>& distanceVec) const;
 
+  [[nodiscard]] bool hasPosDiag() const
+  {
+    return (this->cellMatrix.diagonal().array() > 0.0).all();
+  }
+
   [[nodiscard]] bool isUpperTriangularWithPosDiag() const
   {
-    return this->cellMatrix(1, 0) == 0.0 && this->cellMatrix(2, 0) == 0.0 &&
-           this->cellMatrix(2, 1) == 0.0 && this->cellMatrix(0, 0) > 0.0 &&
-           this->cellMatrix(1, 1) > 0.0 && this->cellMatrix(2, 2) > 0.0;
+    return this->hasPosDiag() && this->cellMatrix.isUpperTriangular(0.0);
   }
 
   [[nodiscard]] bool isLowerTriangularWithPosDiag() const
   {
-    return this->cellMatrix(0, 1) == 0.0 && this->cellMatrix(0, 2) == 0.0 &&
-           this->cellMatrix(1, 2) == 0.0 && this->cellMatrix(0, 0) > 0.0 &&
-           this->cellMatrix(1, 1) > 0.0 && this->cellMatrix(2, 2) > 0.0;
+    return this->hasPosDiag() && this->cellMatrix.isLowerTriangular(0.0);
   }
 
   static void polarDecomposition(const Eigen::Matrix3d& H,
@@ -295,15 +296,11 @@ public:
   }
   [[nodiscard]] Eigen::Array3d getEdgeLengths() const
   {
-    return Eigen::Array3d(this->cellMatrix.col(0).norm(),
-                          this->cellMatrix.col(1).norm(),
-                          this->cellMatrix.col(2).norm());
+    return this->cellMatrix.colwise().norm().transpose().array();
   }
   [[nodiscard]] Eigen::Array3d getPerpendicularThicknesses() const
   {
-    return Eigen::Array3d(1.0 / this->cellMatrixInv.row(0).norm(),
-                          1.0 / this->cellMatrixInv.row(1).norm(),
-                          1.0 / this->cellMatrixInv.row(2).norm());
+    return 1.0 / this->cellMatrixInv.rowwise().norm().array();
   }
   [[nodiscard]] const Eigen::Array3d& getReducedPerpendicularThicknesses()
     const noexcept
@@ -556,12 +553,10 @@ public:
     if (this->orthogonal) {
       return { *this };
     }
-    Eigen::Vector3d lo = this->loCoords.matrix();
-    Eigen::Vector3d hi = this->loCoords.matrix();
-    for (Eigen::Index col = 0; col < 3; ++col) {
-      lo += this->cellMatrix.col(col).cwiseMin(0.0);
-      hi += this->cellMatrix.col(col).cwiseMax(0.0);
-    }
+    const Eigen::Vector3d lo =
+      this->loCoords.matrix() + this->cellMatrix.cwiseMin(0.0).rowwise().sum();
+    const Eigen::Vector3d hi =
+      this->loCoords.matrix() + this->cellMatrix.cwiseMax(0.0).rowwise().sum();
     return { lo[0], hi[0], lo[1], hi[1], lo[2], hi[2] };
   }
 };

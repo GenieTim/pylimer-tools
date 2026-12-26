@@ -8,9 +8,10 @@
 #import <simd/simd.h>
 
 #include <algorithm>
+#include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -1320,6 +1321,16 @@ private:
 };
 
 /**
+ * @brief View the first `size` entries of a shared buffer of floats.
+ */
+[[nodiscard]] static Eigen::Map<Eigen::VectorXf>
+mapFloats(const id<MTLBuffer> buffer, const Eigen::Index size)
+{
+  return Eigen::Map<Eigen::VectorXf>(static_cast<float*>([buffer contents]),
+                                     size);
+}
+
+/**
  * @brief The mutable buffers and matrix cache of one solve at a time.
  */
 class MetalFBSWorkspace
@@ -1354,11 +1365,7 @@ public:
     uint64_t h1 = 0;
     uint64_t h2 = 0;
 
-    bool operator==(const MatrixFingerprint& other) const
-    {
-      return rows == other.rows && cols == other.cols && nnz == other.nnz &&
-             h1 == other.h1 && h2 == other.h2;
-    }
+    bool operator==(const MatrixFingerprint&) const = default;
   };
 
   static uint64_t mixHash64(uint64_t k)
@@ -1402,8 +1409,7 @@ public:
       if (val == 0.0) {
         val = 0.0; // canonicalize -0.0
       }
-      uint64_t bits = 0;
-      std::memcpy(&bits, &val, sizeof(bits));
+      const uint64_t bits = std::bit_cast<uint64_t>(val);
       h1 ^= col;
       h1 *= 0x100000001b3ULL;
       h1 ^= bits;
@@ -1469,9 +1475,7 @@ public:
     uint32_t* const rowPtrsMem = static_cast<uint32_t*>([bufRowPtr contents]);
     const Eigen::SparseMatrix<double>::StorageIndex* const outerPtr =
       A.outerIndexPtr();
-    for (size_t i = 0; i <= numRows; ++i) {
-      rowPtrsMem[i] = static_cast<uint32_t>(outerPtr[i]);
-    }
+    std::copy_n(outerPtr, numRows + 1, rowPtrsMem);
 
     uint32_t* const colIdxMem = static_cast<uint32_t*>([bufColIdx contents]);
     float* const valuesMem = static_cast<float*>([bufValues contents]);
@@ -1514,8 +1518,7 @@ public:
       [enc endEncoding];
       commitAndWait(cmd);
     } else {
-      float* const invDMem = static_cast<float*>([bufInvDiag contents]);
-      std::fill_n(invDMem, numRows, 1.0f);
+      mapFloats(bufInvDiag, numRows).setOnes();
     }
 
     cachedInvDiagValid = true;
@@ -1537,8 +1540,7 @@ public:
     // Metal buffers cannot be empty
     ensureCommonVectorBuffers(
       std::max<size_t>(static_cast<size_t>(coordinates.size()), 1));
-    Eigen::Map<Eigen::VectorXf>(static_cast<float*>([bufX contents]),
-                                coordinates.size()) = coordinates.cast<float>();
+    mapFloats(bufX, coordinates.size()) = coordinates.cast<float>();
   }
 
   void ensureCgBuffers(size_t N, size_t numTgs)
@@ -2053,14 +2055,7 @@ namespace {
       id<MTLBuffer> bufPartial = ws.getBufPartial();
       id<MTLBuffer> bufState = ws.getBufCGState();
 
-      float* bMem = static_cast<float*>([bufB contents]);
-      for (uint32_t i = 0; i < N; ++i) {
-        bMem[i] = static_cast<float>(b[i]);
-      }
-
-      float* xPtr = static_cast<float*>([bufX contents]);
-      float* rPtr = static_cast<float*>([bufR contents]);
-      float* pPtr = static_cast<float*>([bufP contents]);
+      mapFloats(bufB, N) = b.cast<float>();
 
       double avgEntriesPerRow =
         static_cast<double>(nnz) / static_cast<double>(numNodes);
@@ -2085,8 +2080,7 @@ namespace {
       ws.ensureInvDiagForMatrix(numNodes, useJacobi);
 
       if (initialX.size() == N) {
-        for (uint32_t i = 0; i < N; ++i)
-          xPtr[i] = static_cast<float>(initialX[i]);
+        mapFloats(bufX, N) = initialX.cast<float>();
 
         // r = b - A*x using 3-RHS stateless SpMM
         id<MTLCommandBuffer> cmd = [queue commandBuffer];
@@ -2103,16 +2097,10 @@ namespace {
         [enc endEncoding];
         commitAndWait(cmd);
 
-        float* apPtr = static_cast<float*>([bufAp contents]);
-        for (uint32_t i = 0; i < N; ++i) {
-          float val = bMem[i] - apPtr[i];
-          rPtr[i] = val;
-          pPtr[i] = val;
-        }
+        mapFloats(bufR, N) = mapFloats(bufB, N) - mapFloats(bufAp, N);
       } else {
-        std::memset(xPtr, 0, sizeof(float) * N);
-        std::memcpy(rPtr, bMem, sizeof(float) * N);
-        std::memcpy(pPtr, bMem, sizeof(float) * N);
+        mapFloats(bufX, N).setZero();
+        mapFloats(bufR, N) = mapFloats(bufB, N);
       }
 
       // Initial preconditioner & rho calculation: z = invDiag * r, rho = dot(r,
@@ -2146,21 +2134,15 @@ namespace {
         commitAndWait(cmd);
       }
 
-      float* parts = static_cast<float*>([bufPartial contents]);
-      float initial_rho = 0.0f;
-      for (uint32_t i = 0; i < num_tgs; ++i)
-        initial_rho += parts[i];
+      const float initial_rho = mapFloats(bufPartial, num_tgs).sum();
 
       if (std::abs(initial_rho) < 1e-24f) {
         return { initialX.size() == N ? initialX : Eigen::VectorXd::Zero(N),
                  0 };
       }
 
-      // Copy z to p for initial search direction if Jacobi is enabled
-      if (useJacobi) {
-        float* zPtr = static_cast<float*>([bufZ contents]);
-        std::memcpy(pPtr, zPtr, sizeof(float) * N);
-      }
+      // initial search direction
+      mapFloats(bufP, N) = mapFloats(useJacobi ? bufZ : bufR, N);
 
       const double gpuFloat32Tol = std::max(tolerance, 1e-5);
       CGState* statePtr = static_cast<CGState*>([bufState contents]);
@@ -2296,8 +2278,7 @@ namespace {
         commitAndWait(cmd);
       }
 
-      const float* const finalXPtr = static_cast<const float*>([bufX contents]);
-      return { Eigen::Map<const Eigen::VectorXf>(finalXPtr, N).cast<double>(),
+      return { mapFloats(bufX, N).cast<double>(),
                static_cast<int>(statePtr->iter) };
     }
   }
@@ -2566,14 +2547,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
     id<MTLBuffer> bufPartial = ws.getBufPartial();
     id<MTLBuffer> bufState = ws.getBufCGState();
 
-    float* bMem = static_cast<float*>([bufB contents]);
-    for (uint32_t i = 0; i < N; ++i) {
-      bMem[i] = static_cast<float>(b[i]);
-    }
-
-    float* xPtr = static_cast<float*>([bufX contents]);
-    float* rPtr = static_cast<float*>([bufR contents]);
-    float* pPtr = static_cast<float*>([bufP contents]);
+    mapFloats(bufB, N) = b.cast<float>();
 
     uint32_t totalSpmvThreads = N * 8;
 
@@ -2581,8 +2555,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
     ws.ensureInvDiagForMatrix(N, useJacobi);
 
     if (initialX.size() == n) {
-      for (uint32_t i = 0; i < N; ++i)
-        xPtr[i] = static_cast<float>(initialX[i]);
+      mapFloats(bufX, N) = initialX.cast<float>();
 
       // r = b - A*x
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
@@ -2599,16 +2572,10 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
       [enc endEncoding];
       commitAndWait(cmd);
 
-      float* apPtr = static_cast<float*>([bufAp contents]);
-      for (uint32_t i = 0; i < N; ++i) {
-        float val = bMem[i] - apPtr[i];
-        rPtr[i] = val;
-        pPtr[i] = val;
-      }
+      mapFloats(bufR, N) = mapFloats(bufB, N) - mapFloats(bufAp, N);
     } else {
-      std::memset(xPtr, 0, sizeof(float) * N);
-      std::memcpy(rPtr, bMem, sizeof(float) * N);
-      std::memcpy(pPtr, bMem, sizeof(float) * N);
+      mapFloats(bufX, N).setZero();
+      mapFloats(bufR, N) = mapFloats(bufB, N);
     }
 
     // Initial preconditioner & rho calculation: z = invDiag * r, rho = dot(r,
@@ -2642,20 +2609,15 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
       commitAndWait(cmd);
     }
 
-    float* parts = static_cast<float*>([bufPartial contents]);
-    float initial_rho = 0.0f;
-    for (uint32_t i = 0; i < num_tgs; ++i)
-      initial_rho += parts[i];
+    const float initial_rho = mapFloats(bufPartial, num_tgs).sum();
 
     if (std::abs(initial_rho) < 1e-24f) {
       iterationsDone = 0;
       return initialX.size() == n ? initialX : Eigen::VectorXd::Zero(n);
     }
 
-    if (useJacobi) {
-      float* zPtr = static_cast<float*>([bufZ contents]);
-      std::memcpy(pPtr, zPtr, sizeof(float) * N);
-    }
+    // initial search direction
+    mapFloats(bufP, N) = mapFloats(useJacobi ? bufZ : bufR, N);
 
     const double gpuFloat32Tol = std::max(tolerance, 1e-5);
     CGState* statePtr = static_cast<CGState*>([bufState contents]);
@@ -2787,11 +2749,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
     }
 
     iterationsDone = static_cast<int>(statePtr->iter);
-    float* finalXPtr = static_cast<float*>([bufX contents]);
-    Eigen::VectorXd res(n);
-    for (uint32_t i = 0; i < N; ++i) {
-      res[i] = static_cast<double>(finalXPtr[i]);
-    }
+    Eigen::VectorXd res = mapFloats(bufX, N).cast<double>();
 
     if (enableCpuFallback && !(relativeResidual(A, b, res) <= tolerance)) {
       Eigen::MatrixXd xCols = res;
@@ -2899,10 +2857,10 @@ namespace {
       result.totalFlagged = countersMem[2];
 
       if (result.totalFlagged > 0) {
-        uint32_t* flagsMem = static_cast<uint32_t*>([bufFlags contents]);
-        for (size_t s = 0; s < springData.numSprings; ++s) {
-          result.springFlags[s] = flagsMem[s];
-        }
+        const uint32_t* const flagsMem =
+          static_cast<const uint32_t*>([bufFlags contents]);
+        std::copy_n(
+          flagsMem, springData.numSprings, result.springFlags.begin());
       }
 
       return result;
@@ -2956,10 +2914,7 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufX = ws.getBufX();
     id<MTLBuffer> bufAp = ws.getBufAp();
 
-    float* xPtr = static_cast<float*>([bufX contents]);
-    for (uint32_t i = 0; i < N; ++i) {
-      xPtr[i] = static_cast<float>(x[i]);
-    }
+    mapFloats(bufX, N) = x.cast<float>();
 
     id<MTLComputePipelineState> pipe = nil;
     uint32_t width = coopWidth;
@@ -2991,12 +2946,7 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
     [enc endEncoding];
     commitAndWait(cmd);
 
-    float* apPtr = static_cast<float*>([bufAp contents]);
-    Eigen::VectorXd y(N);
-    for (uint32_t i = 0; i < N; ++i) {
-      y[i] = static_cast<double>(apPtr[i]);
-    }
-    return y;
+    return mapFloats(bufAp, N).cast<double>();
   }
 }
 
@@ -3035,9 +2985,7 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
     ws.ensureCgBuffers(N, (numNodes + tg_size - 1) / tg_size);
     id<MTLBuffer> bufX = ws.getBufX();
     id<MTLBuffer> bufAp = ws.getBufAp();
-    float* xPtr = static_cast<float*>([bufX contents]);
-    for (uint32_t i = 0; i < N; ++i)
-      xPtr[i] = static_cast<float>(x[i]);
+    mapFloats(bufX, N) = x.cast<float>();
 
     auto measureWidth = [&](id<MTLComputePipelineState> pipe,
                             uint32_t width) -> double {
@@ -3114,10 +3062,7 @@ spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x)
     id<MTLBuffer> bufX = ws.getBufX();
     id<MTLBuffer> bufAp = ws.getBufAp();
 
-    float* xPtr = static_cast<float*>([bufX contents]);
-    for (uint32_t i = 0; i < N; ++i) {
-      xPtr[i] = static_cast<float>(x[i]);
-    }
+    mapFloats(bufX, N) = x.cast<float>();
 
     uint32_t totalSpmvThreads = N * 8;
     id<MTLCommandBuffer> cmd = [queue commandBuffer];
@@ -3134,12 +3079,7 @@ spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x)
     [enc endEncoding];
     commitAndWait(cmd);
 
-    float* apPtr = static_cast<float*>([bufAp contents]);
-    Eigen::VectorXd y(N);
-    for (uint32_t i = 0; i < N; ++i) {
-      y[i] = static_cast<double>(apPtr[i]);
-    }
-    return y;
+    return mapFloats(bufAp, N).cast<double>();
   }
 }
 
@@ -3181,9 +3121,7 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     ws.ensureCgBuffers(N, (numNodes + tg_size - 1) / tg_size);
     id<MTLBuffer> bufX = ws.getBufX();
     id<MTLBuffer> bufAp = ws.getBufAp();
-    float* xPtr = static_cast<float*>([bufX contents]);
-    for (uint32_t i = 0; i < N; ++i)
-      xPtr[i] = 1.0f;
+    mapFloats(bufX, N).setOnes();
 
     const double avgEntries3D =
       (numNodes > 0)
@@ -3335,6 +3273,8 @@ spmvMetal3DHybrid(const Eigen::SparseMatrix<double>& scalarA,
   Eigen::Index numNodesIndex = scalarA.rows();
   uint32_t numNodes = static_cast<uint32_t>(numNodesIndex);
   uint32_t N = numNodes * 3;
+  RUNTIME_EXP_IFN(static_cast<size_t>(x.size()) == static_cast<size_t>(N),
+                  "Vector x size must equal scalarA.rows() * 3 for 3D SpMV");
   if (numNodes == 0)
     return Eigen::VectorXd::Zero(0);
 
@@ -3354,9 +3294,7 @@ spmvMetal3DHybrid(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufIn = ws.getBufB();
     id<MTLBuffer> bufOut = ws.getBufX();
 
-    float* inMem = static_cast<float*>([bufIn contents]);
-    for (uint32_t i = 0; i < N; ++i)
-      inMem[i] = static_cast<float>(x[i]);
+    mapFloats(bufIn, N) = x.cast<float>();
 
     id<MTLCommandBuffer> cmd = [queue commandBuffer];
     id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
@@ -3364,11 +3302,7 @@ spmvMetal3DHybrid(const Eigen::SparseMatrix<double>& scalarA,
     [enc endEncoding];
     commitAndWait(cmd);
 
-    float* outMem = static_cast<float*>([bufOut contents]);
-    Eigen::VectorXd y(N);
-    for (uint32_t i = 0; i < N; ++i)
-      y[i] = static_cast<double>(outMem[i]);
-    return y;
+    return mapFloats(bufOut, N).cast<double>();
   }
 }
 
@@ -3405,9 +3339,7 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufIn = ws.getBufB();
     id<MTLBuffer> bufOut = ws.getBufX();
 
-    float* inMem = static_cast<float*>([bufIn contents]);
-    for (uint32_t i = 0; i < N; ++i)
-      inMem[i] = 1.0f;
+    mapFloats(bufIn, N).setOnes();
 
     // Warmup
     for (int rep = 0; rep < 5; ++rep) {

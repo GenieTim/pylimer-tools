@@ -640,8 +640,9 @@ struct MEHPNetwork
    * @brief Remove specified springs without renumbering link indices and
    * collect `BrokenSpringInfo` records for in-place CSR matrix updates.
    *
-   * If @p constants is non-null (sized `3 * nrOfLinks`), its RHS force-balance
-   * entries are also updated in-place to subtract removed box-offset terms.
+   * If @p constants is non-null (sized `3 * nrOfLinks`), the right-hand side of
+   * the force balance `L * X = constants` (with the positive semi-definite
+   * graph Laplacian `L`), the removed box-offset terms are subtracted, too.
    *
    * @param springIndicesToRemove Spring indices to remove
    * @param kappa Spring stiffness scale factor

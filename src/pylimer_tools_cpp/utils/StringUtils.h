@@ -85,9 +85,9 @@ isUpper(const std::string& str)
 }
 
 static inline bool
-contains(const std::string& haystack, const std::string& needle)
+contains(const std::string_view haystack, const std::string_view needle)
 {
-  return haystack.find(needle) != std::string::npos;
+  return haystack.find(needle) != std::string_view::npos;
 }
 
 template<class T, class A>
@@ -107,33 +107,12 @@ join(const A& begin, const A& end, const T& t)
 }
 
 inline constexpr std::string_view WHITESPACE_VIEW = " \n\r\t\f\v";
-static const std::string WHITESPACE = " \n\r\t\f\v";
-
-static inline std::string
-ltrim(const std::string& s)
-{
-  const size_t start = s.find_first_not_of(WHITESPACE_VIEW);
-  return (start == std::string::npos) ? "" : s.substr(start);
-}
-
-static inline std::string
-rtrim(const std::string& s)
-{
-  const size_t end = s.find_last_not_of(WHITESPACE_VIEW);
-  return (end == std::string::npos) ? "" : s.substr(0, end + 1);
-}
-
-static inline std::string
-trim(const std::string& s)
-{
-  return rtrim(ltrim(s));
-}
 
 /**
  * @brief Drop the first occurrence of `needle` and everything after it.
  */
 static inline std::string
-truncateAtFirst(std::string haystack, const std::string& needle)
+truncateAtFirst(std::string haystack, const std::string_view needle)
 {
   const size_t pos = haystack.find(needle);
   if (pos != std::string::npos) {
@@ -170,6 +149,12 @@ trimWhitespaceView(std::string_view sv)
   }
   const size_t end = sv.find_last_not_of(WHITESPACE_VIEW);
   return sv.substr(start, end - start + 1);
+}
+
+static inline std::string
+trim(const std::string_view s)
+{
+  return std::string(trimWhitespaceView(s));
 }
 
 static inline void
@@ -288,20 +273,6 @@ trimLineOmitComment(const char* line)
   return std::string(trimLineOmitCommentView(std::string_view(line)));
 }
 
-static inline std::vector<std::string>
-split(const std::string& s, const char delim)
-{
-  std::vector<std::string> result;
-  std::stringstream ss(s);
-  std::string item;
-
-  while (getline(ss, item, delim)) {
-    result.push_back(item);
-  }
-
-  return result;
-}
-
 /**
  * @brief Split `s` at each `delimiter`, dropping empty tokens except for the
  * last one.
@@ -311,36 +282,34 @@ split(const std::string& s, const char delim)
  */
 static inline int
 split(std::vector<std::string>& res,
-      const std::string& s,
-      const std::string& delimiter)
+      const std::string_view s,
+      const std::string_view delimiter)
 {
   if (delimiter.empty()) {
     throw std::invalid_argument("Cannot split at an empty delimiter.");
   }
-  size_t pos_start = 0, pos_end, delim_len = delimiter.length();
-  std::string token;
-
-  size_t res_idx = 0;
-  while ((pos_end = s.find(delimiter, pos_start)) != std::string::npos) {
-    token = s.substr(pos_start, pos_end - pos_start);
-    pos_start = pos_end + delim_len;
-    if (!token.empty()) {
-      if (res_idx >= res.size()) {
-        res.push_back(token);
-      } else {
-        res[res_idx] = token;
-      }
-      res_idx += 1;
+  size_t nTokens = 0;
+  // assign to the existing strings where possible, to reuse their memory
+  const auto addToken = [&res, &nTokens](const std::string_view token) {
+    if (nTokens < res.size()) {
+      res[nTokens] = token;
+    } else {
+      res.emplace_back(token);
     }
+    ++nTokens;
+  };
+
+  size_t start = 0;
+  size_t end = 0;
+  while ((end = s.find(delimiter, start)) != std::string_view::npos) {
+    if (end > start) {
+      addToken(s.substr(start, end - start));
+    }
+    start = end + delimiter.size();
   }
-  if (res_idx >= res.size()) {
-    res.push_back(s.substr(pos_start));
-  } else {
-    res[res_idx] = s.substr(pos_start);
-  }
-  res_idx += 1;
-  res.resize(res_idx);
-  return static_cast<int>(res_idx);
+  addToken(s.substr(start));
+  res.resize(nTokens);
+  return static_cast<int>(nTokens);
 }
 
 inline bool
@@ -388,6 +357,27 @@ hasRemainingTokens(const std::string_view sv)
   return cursor < end && *cursor != '#';
 }
 
+/** @brief ASCII lowercase copy; safe for bytes outside of the ASCII range. */
+inline std::string
+toLowerCase(std::string str)
+{
+  std::ranges::transform(str, str.begin(), [](const unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
+  return str;
+}
+
+/** @brief Append the decimal representation of an integer. */
+template<std::integral T>
+inline void
+appendInteger(std::string& out, const T value)
+{
+  // 64 bits need at most 20 characters, hence cannot fail
+  char buf[32];
+  const std::to_chars_result res = std::to_chars(buf, buf + sizeof(buf), value);
+  out.append(buf, static_cast<size_t>(res.ptr - buf));
+}
+
 /**
  * @brief Append `value` formatted like printf's `%.<precision>g`, independent
  * of the locale.
@@ -422,31 +412,23 @@ parseNumericToken(
   static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
                 "parseNumericToken requires a numeric arithmetic type");
 
-  const char* scan = p;
-  skipWhitespace(scan, end);
-  if (scan >= end) {
+  // LAMMPS inputs may contain a leading '+', which from_chars rejects by
+  // default
+  constexpr fast_float::parse_options options(
+    fast_float::chars_format::general |
+    fast_float::chars_format::allow_leading_plus |
+    fast_float::chars_format::skip_white_space);
+  // fast_float has no long double support; parse those at double precision.
+  using Parsed = std::conditional_t<std::is_same_v<T, long double>, double, T>;
+  Parsed val{};
+  const fast_float::from_chars_result res =
+    fast_float::from_chars_advanced(p, end, val, options);
+  if (res.ec == std::errc::invalid_argument ||
+      (res.ptr != end && !isNumericTokenBoundary(*res.ptr))) {
     return false;
   }
 
-  // std::from_chars and fast_float reject a leading '+', whereas LAMMPS inputs
-  // may contain it. Strip a single leading '+' only when followed by a valid
-  // non-sign, non-whitespace character.
-  if (*scan == '+' && scan + 1 < end && scan[1] != '-' && scan[1] != '+' &&
-      !isWhitespace(scan[1])) {
-    ++scan;
-  }
-
   if constexpr (std::is_floating_point_v<T>) {
-    // fast_float has no long double support; parse those at double precision.
-    using Parsed =
-      std::conditional_t<std::is_same_v<T, long double>, double, T>;
-    Parsed val{};
-    const fast_float::from_chars_result res =
-      fast_float::from_chars(scan, end, val);
-    if (res.ec == std::errc::invalid_argument ||
-        (res.ptr != end && !isNumericTokenBoundary(*res.ptr))) {
-      return false;
-    }
     if (res.ec == std::errc::result_out_of_range) {
       // val is +-0 on underflow (accepted) and +-inf on overflow (rejected)
       if (val != static_cast<Parsed>(0)) {
@@ -457,20 +439,12 @@ parseNumericToken(
                  std::isnan(val))) {
       return false;
     }
-    out = static_cast<T>(val);
-    p = res.ptr;
-    return true;
-  } else {
-    T val{};
-    const std::from_chars_result res = std::from_chars(scan, end, val, 10);
-    if (res.ec != std::errc{} ||
-        (res.ptr != end && !isNumericTokenBoundary(*res.ptr))) {
-      return false;
-    }
-    out = val;
-    p = res.ptr;
-    return true;
+  } else if (res.ec != std::errc{}) {
+    return false;
   }
+  out = static_cast<T>(val);
+  p = res.ptr;
+  return true;
 }
 
 template<typename T>

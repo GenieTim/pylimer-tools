@@ -9,8 +9,6 @@ properties of the networks, and outputs statistics such as bond lengths,
 end-to-end distances, and stoichiometric imbalances.
 """
 
-from typing import Tuple
-
 import click
 import numpy as np
 
@@ -52,7 +50,7 @@ from pylimer_tools_cpp import (
     help="Type of parameters to use for the polymer model.",
 )
 def cli(
-    files: Tuple[str, ...],
+    files: tuple[str, ...],
     crosslinker_type: int,
     polymer_name: str,
     parameter_type: str,
@@ -63,7 +61,7 @@ def cli(
     Arguments:
       - files: list of files to read
     """
-    click.echo("Processing {} files".format(len(files)))
+    click.echo(f"Processing {len(files)} files")
     params = get_parameters_for_polymer(
         polymer_name=polymer_name,
         parameter_type=ParameterType[parameter_type.upper()],
@@ -174,13 +172,9 @@ def cli(
         click.echo(
             "Shear Modulus [MPa]: {:.2f}".format(
                 params.get_gamma_conversion_factor().to("MPa").magnitude
-                * sum(
-                    mehp.get_gamma_factors(
-                        params.get("R02")
-                        .to(params.get("distance_units") ** 2)
-                        .magnitude
-                    )
-                )
+                * mehp.get_gamma_factors(
+                    params.get("R02").to(params.get("distance_units") ** 2).magnitude
+                ).sum()
                 / universe.get_volume()
             )
         )

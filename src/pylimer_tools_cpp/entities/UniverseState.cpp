@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <utility>
 
 namespace pylimer_tools::entities {
@@ -358,9 +359,8 @@ BondGraph::ensureCsr() const
     }
   }
 
-  for (size_t i = 0; i < nV; ++i) {
-    this->csrOffsets[i + 1] += this->csrOffsets[i];
-  }
+  std::partial_sum(
+    this->csrOffsets.begin(), this->csrOffsets.end(), this->csrOffsets.begin());
 
   const size_t totalEntries = static_cast<size_t>(this->csrOffsets[nV]);
   this->csrNeighbors.resize(totalEntries);

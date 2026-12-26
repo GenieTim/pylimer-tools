@@ -1,5 +1,5 @@
 import warnings
-from typing import Any, Optional, TypeVar
+from typing import Any, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -58,9 +58,9 @@ def get_tail(
     """
     for name, value in (("percentage", percentage), ("max_percentage", max_percentage)):
         if not 0 <= value <= 1:
-            raise ValueError("{} must be in [0, 1], got {}.".format(name, value))
+            raise ValueError(f"{name} must be in [0, 1], got {value}.")
     if min_n < 0:
-        raise ValueError("min_n must not be negative, got {}.".format(min_n))
+        raise ValueError(f"min_n must not be negative, got {min_n}.")
     n_total = len(data)  # type: ignore[arg-type]
     # the small offset prevents that, e.g., int(0.29 * 100) results in 28
     tail_n = int(min(max(min_n, percentage * n_total), max_percentage * n_total) + 1e-9)
@@ -74,7 +74,7 @@ def get_tail(
 def unify_data_stepsizes(
     data: DataFrameLike,
     key: str,
-    step_size: Optional[float] = None,
+    step_size: float | None = None,
     max_expected_step_size: float = 100,
     tolerance: float = 1e-6,
 ) -> DataFrameLike:
@@ -100,7 +100,7 @@ def unify_data_stepsizes(
     - ideal step-size is max step difference. Breaks e.g. if there is one big gap
     """
     if not 0 <= tolerance < 0.5:
-        raise ValueError("tolerance must be in [0, 0.5), got {}.".format(tolerance))
+        raise ValueError(f"tolerance must be in [0, 0.5), got {tolerance}.")
     is_polars = hasattr(data, "filter") and not isinstance(data, pd.DataFrame)
     values: Any = data[key]  # type: ignore[index]
     eps = float(np.finfo(np.float64).eps)
@@ -125,13 +125,12 @@ def unify_data_stepsizes(
     if pd.isna(step_size) or step_size == 0:
         return data
     if step_size < 0:
-        raise ValueError("step_size must be positive, got {}.".format(step_size))
+        raise ValueError(f"step_size must be positive, got {step_size}.")
 
     if step_size > max_expected_step_size:
         warnings.warn(
-            "Step size {} unexpectedly large, with max expected {}".format(
-                step_size, max_expected_step_size
-            )
+            f"Step size {step_size} unexpectedly large, with max expected "
+            f"{max_expected_step_size}"
         )
 
     is_integer_column = (
