@@ -65,6 +65,58 @@ Polymer-Specific Terms
 **End-to-End Distance**
     The Euclidean distance between the two terminal atoms of a linear polymer chain.
 
+.. _nomenclature_stoichiometry:
+
+Stoichiometry & Conversion
+--------------------------
+
+These symbols describe end-linked networks of :math:`A_f` crosslinkers with bifunctional (:math:`B_2`)
+and monofunctional (:math:`B_1`) strands, in which :math:`A` sites react with :math:`B` sites only.
+They are used, e.g., in :mod:`pylimer_tools.calc.miller_macosko_theory`,
+:mod:`pylimer_tools.calc.stoichiometric_relationships` and :mod:`pylimer_tools.calc.structure_analysis`.
+Square brackets with an index 0 denote initial concentrations, before the reaction.
+
+**Crosslinker Functionality** :math:`f`
+    The number of reactive sites of a crosslinker, whether they have reacted or not.
+    Computed from a structure, it is the maximum functionality observed among the crosslinkers, which is
+    too low if none of them has reacted completely.
+
+**Stoichiometric Imbalance** :math:`r`
+    The number of reactive sites of the crosslinkers, divided by the number of reactive sites of the strands,
+
+    .. math::
+        r = \frac{f [A_f]_0}{2 [B_2]_0 + [B_1]_0}
+
+    :math:`r > 1` means an excess of crosslinkers.
+    See :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`.
+
+**Crosslinker Conversion** :math:`p_A` (:math:`p`)
+    The fraction of the crosslinkers' reactive sites that have reacted.
+    Since every bond consumes one site of each kind, the conversion of the strands' sites is :math:`p_B = r p_A`,
+    and :math:`p_A \in [0, \min(1, 1/r)]`.
+    All functions in :mod:`pylimer_tools.calc.miller_macosko_theory` expect this conversion as ``p``.
+    See :func:`~pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion`.
+
+**Extent of Reaction** :math:`p_{\min}`
+    The conversion of the *minority* species, i.e., the number of bonds formed divided by the
+    maximum number of bonds that can be formed,
+
+    .. math::
+        p_{\min} = \max(p_A, p_B) = \max(1, r) \, p_A \in [0, 1]
+
+    It equals :math:`p_A` for :math:`r \leq 1` only.
+    See :func:`~pylimer_tools.calc.structure_analysis.compute_extent_of_reaction`.
+
+**Fraction of Bifunctional Reactive Sites** :math:`b_2`
+    The fraction of the strands' reactive sites that belong to bifunctional strands,
+
+    .. math::
+        b_2 = \frac{2 [B_2]_0}{2 [B_2]_0 + [B_1]_0}
+
+    :math:`b_2 = 1` means that there are no monofunctional strands.
+    It is not the number fraction of bifunctional strands, which is :math:`b_2 / (2 - b_2)`
+    (:func:`~pylimer_tools.calc.stoichiometric_relationships.compute_number_fractions`).
+
 .. _nomenclature_entanglements:
 
 Entanglement & Force Balance Terms

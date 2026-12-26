@@ -404,6 +404,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -411,11 +412,13 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -514,8 +517,8 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.from_universe" title="pylimer_tools_cpp.NormalModeAnalyzer.from_universe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_universe</span></code></a>(universe[, entanglements])</p></td>
 <td><p>Construct a NormalModeAnalyzer from a Universe's atom-bond graph.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve_approx</span></code></a>(self[, config])</p></td>
-<td><p>Compute an approximate / stochastic normal mode spectrum.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve_approx</span></code></a>(*args, **kwargs)</p></td>
+<td><p>Overloaded function.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact" title="pylimer_tools_cpp.NormalModeAnalyzer.solve_exact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve_exact</span></code></a>(self[, solver, ...])</p></td>
 <td><p>Compute exact eigenvalues (and optionally eigenvectors).</p></td>
@@ -616,16 +619,63 @@ given by atom IDs (not vertex indices), e.g.
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx">
-<span class="sig-name descname"><span class="pre">solve_approx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><span class="pre">pylimer_tools_cpp.NormalModeAnalyzer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><span class="pre">pylimer_tools_cpp.SLQConfig</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig" title="pylimer_tools_cpp.HybridConfig"><span class="pre">pylimer_tools_cpp.HybridConfig</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><span class="pre">pylimer_tools_cpp.KPMConfig</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum" title="pylimer_tools_cpp.NormalModeSpectrum"><span class="pre">pylimer_tools_cpp.NormalModeSpectrum</span></a></span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="Link to this definition">¶</a></dt>
-<dd><p>Compute an approximate / stochastic normal mode spectrum.</p>
+<span class="sig-name descname"><span class="pre">solve_approx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx" title="Link to this definition">¶</a></dt>
+<dd><p>Overloaded function.</p>
+<ol class="arabic">
+<li><p>solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: None = None) -&gt; pylimer_tools_cpp.NormalModeSpectrum</p>
+<blockquote>
+<div><p>Compute an approximate / stochastic normal mode spectrum, automatically
+choosing the method and its configuration.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.solve_approx.params.config"></span><strong>config</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx.params.config">¶</a> – SLQConfig, HybridConfig, KPMConfig, or None for AUTO</p>
+<dt class="field-odd">return<span class="colon">:</span></dt>
+<dd class="field-odd"><p>NormalModeSpectrum instance</p>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
+</dl>
+</div></blockquote>
+</li>
+<li><p>solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.SLQConfig) -&gt; pylimer_tools_cpp.NormalModeSpectrum</p>
+<blockquote>
+<div><p>Compute an approximate normal mode spectrum using stochastic Lanczos
+quadrature.</p>
+<dl class="field-list simple">
+<dt class="field-odd">param config<span class="colon">:</span></dt>
+<dd class="field-odd"><p>SLQConfig instance</p>
+</dd>
+<dt class="field-even">return<span class="colon">:</span></dt>
 <dd class="field-even"><p>NormalModeSpectrum instance</p>
 </dd>
 </dl>
+</div></blockquote>
+</li>
+<li><p>solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.HybridConfig) -&gt; pylimer_tools_cpp.NormalModeSpectrum</p>
+<blockquote>
+<div><p>Compute an approximate normal mode spectrum, combining exact slow modes
+with a stochastic estimate of the remaining ones.</p>
+<dl class="field-list simple">
+<dt class="field-odd">param config<span class="colon">:</span></dt>
+<dd class="field-odd"><p>HybridConfig instance</p>
+</dd>
+<dt class="field-even">return<span class="colon">:</span></dt>
+<dd class="field-even"><p>NormalModeSpectrum instance</p>
+</dd>
+</dl>
+</div></blockquote>
+</li>
+<li><p>solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.KPMConfig) -&gt; pylimer_tools_cpp.NormalModeSpectrum</p>
+<blockquote>
+<div><p>Compute an approximate normal mode spectrum using the kernel polynomial
+method.</p>
+<dl class="field-list simple">
+<dt class="field-odd">param config<span class="colon">:</span></dt>
+<dd class="field-odd"><p>KPMConfig instance</p>
+</dd>
+<dt class="field-even">return<span class="colon">:</span></dt>
+<dd class="field-even"><p>NormalModeSpectrum instance</p>
+</dd>
+</dl>
+</div></blockquote>
+</li>
+</ol>
 </dd></dl>
 
 <dl class="py method">

@@ -386,6 +386,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -393,11 +394,13 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -446,7 +449,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.utils.cache_utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">PathLike</span><span class="p">,</span> <span class="n">do_cache</span><span class="p">,</span> <span class="n">load_cache</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.utils.cache_utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">CacheEntry</span><span class="p">,</span> <span class="n">PathLike</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.utils.data_utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_to_numeric_ignore_compat</span>
 
 
@@ -466,20 +469,26 @@
 <span class="sd">    :rtype: pd.DataFrame</span>
 
 <span class="sd">    :note: The function automatically filters out lines containing "-nan" values,</span>
-<span class="sd">           null characters, or fewer than 3 columns.</span>
+<span class="sd">           null characters, or fewer than 3 columns (2, if the file has only 2).</span>
 <span class="sd">    :note: The returned DataFrame is grouped by OutputStep, keeping only the last</span>
 <span class="sd">           entry for each step.</span>
 <span class="sd">    """</span>
     <span class="n">filename_str</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
-    <span class="n">cache</span> <span class="o">=</span> <span class="n">load_cache</span><span class="p">(</span><span class="n">filename_str</span><span class="p">,</span> <span class="s2">"my-avg"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">cache</span>
+    <span class="n">cache</span> <span class="o">=</span> <span class="n">CacheEntry</span><span class="p">(</span><span class="n">filename_str</span><span class="p">,</span> <span class="s2">"my-avg"</span><span class="p">)</span>
+    <span class="n">cache_content</span> <span class="o">=</span> <span class="n">cache</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">cache_content</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cache_content</span>
     <span class="n">data_frames</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename_str</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
         <span class="n">first_line_split</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="n">min_nr_of_columns</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">first_line_split</span><span class="p">))</span>
         <span class="n">data</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
-            <span class="k">if</span> <span class="s2">"-nan"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"-nan"</span> <span class="ow">in</span> <span class="n">line</span>
+                <span class="ow">or</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">line</span>
+                <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&lt;</span> <span class="n">min_nr_of_columns</span>
+            <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">stripped_line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">stripped_line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">first_line_split</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
@@ -494,7 +503,7 @@
     <span class="n">result</span> <span class="o">=</span> <span class="n">apply_to_numeric_ignore_compat</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"OutputStep"</span><span class="p">,</span> <span class="n">as_index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">last</span><span class="p">()</span>
     <span class="k">assert</span> <span class="ow">not</span> <span class="n">result</span><span class="p">[</span><span class="s2">"OutputStep"</span><span class="p">]</span><span class="o">.</span><span class="n">duplicated</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
-    <span class="n">do_cache</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">filename_str</span><span class="p">,</span> <span class="s2">"my-avg"</span><span class="p">)</span>
+    <span class="n">cache</span><span class="o">.</span><span class="n">store</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
 
 </pre></div>

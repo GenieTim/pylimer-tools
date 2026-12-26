@@ -35,4 +35,4 @@ Sampled simulation times.
 
 #### trajectory
 
-List of (N, 3) position matrices if save_trajectory was enabled.
+List of (N, 3) position matrices if save_trajectory was enabled. These are read-only views that keep the result alive, not copies.

@@ -28,11 +28,13 @@ DPDSimulator
       ~DPDSimulator.config_num_steps_mc
       ~DPDSimulator.config_pair_a
       ~DPDSimulator.config_pair_virial_contribution
+      ~DPDSimulator.config_print_timings
       ~DPDSimulator.config_restart_output
       ~DPDSimulator.config_shift_one_at_a_time
       ~DPDSimulator.config_shift_possibility_empty
       ~DPDSimulator.config_sigma
       ~DPDSimulator.config_slip_spring_collapse_handling
+      ~DPDSimulator.config_slip_spring_relocation_acceptance
       ~DPDSimulator.config_slipspring_high_cutoff
       ~DPDSimulator.config_slipspring_low_cutoff
       ~DPDSimulator.config_spring_constant
@@ -40,7 +42,9 @@ DPDSimulator
       ~DPDSimulator.config_time_step
       ~DPDSimulator.config_timestep
       ~DPDSimulator.config_verlet_skin
+      ~DPDSimulator.config_verlet_skin_mode
       ~DPDSimulator.create_slip_springs
+      ~DPDSimulator.deform_box_immediately
       ~DPDSimulator.get_a
       ~DPDSimulator.get_backend
       ~DPDSimulator.get_bond_lengths
@@ -60,15 +64,18 @@ DPDSimulator
       ~DPDSimulator.get_nr_of_slip_springs
       ~DPDSimulator.get_nr_of_steps_dpd
       ~DPDSimulator.get_nr_of_steps_mc
+      ~DPDSimulator.get_num_omp_threads
       ~DPDSimulator.get_num_relocations
       ~DPDSimulator.get_num_shifts
       ~DPDSimulator.get_pair_a
       ~DPDSimulator.get_pair_virial_contribution
+      ~DPDSimulator.get_print_timings
       ~DPDSimulator.get_shift_one_at_a_time
       ~DPDSimulator.get_shift_possibility_empty
       ~DPDSimulator.get_sigma
       ~DPDSimulator.get_slip_spring_bond_type
       ~DPDSimulator.get_slip_spring_collapse_handling
+      ~DPDSimulator.get_slip_spring_relocation_acceptance
       ~DPDSimulator.get_spring_constant
       ~DPDSimulator.get_stress_tensor
       ~DPDSimulator.get_target_kbt
@@ -78,13 +85,16 @@ DPDSimulator
       ~DPDSimulator.get_velocities
       ~DPDSimulator.get_verlet_rebuild_count
       ~DPDSimulator.get_verlet_skin
+      ~DPDSimulator.get_verlet_skin_mode
       ~DPDSimulator.get_volume
       ~DPDSimulator.is_metal_available
       ~DPDSimulator.read_restart_file
       ~DPDSimulator.refresh_current_state
       ~DPDSimulator.relocate_slip_springs
+      ~DPDSimulator.reseed_randomness
       ~DPDSimulator.reset_metal_profile_timings
       ~DPDSimulator.run_simulation
+      ~DPDSimulator.set_num_omp_threads
       ~DPDSimulator.shift_slip_springs
       ~DPDSimulator.start_measuring_msd_for_atoms
       ~DPDSimulator.validate_neighbour_list
@@ -111,11 +121,13 @@ DPDSimulator
    .. automethod:: config_num_steps_mc
    .. automethod:: config_pair_a
    .. automethod:: config_pair_virial_contribution
+   .. automethod:: config_print_timings
    .. automethod:: config_restart_output
    .. automethod:: config_shift_one_at_a_time
    .. automethod:: config_shift_possibility_empty
    .. automethod:: config_sigma
    .. automethod:: config_slip_spring_collapse_handling
+   .. automethod:: config_slip_spring_relocation_acceptance
    .. automethod:: config_slipspring_high_cutoff
    .. automethod:: config_slipspring_low_cutoff
    .. automethod:: config_spring_constant
@@ -123,7 +135,9 @@ DPDSimulator
    .. automethod:: config_time_step
    .. automethod:: config_timestep
    .. automethod:: config_verlet_skin
+   .. automethod:: config_verlet_skin_mode
    .. automethod:: create_slip_springs
+   .. automethod:: deform_box_immediately
    .. automethod:: get_a
    .. automethod:: get_backend
    .. automethod:: get_bond_lengths
@@ -143,15 +157,18 @@ DPDSimulator
    .. automethod:: get_nr_of_slip_springs
    .. automethod:: get_nr_of_steps_dpd
    .. automethod:: get_nr_of_steps_mc
+   .. automethod:: get_num_omp_threads
    .. automethod:: get_num_relocations
    .. automethod:: get_num_shifts
    .. automethod:: get_pair_a
    .. automethod:: get_pair_virial_contribution
+   .. automethod:: get_print_timings
    .. automethod:: get_shift_one_at_a_time
    .. automethod:: get_shift_possibility_empty
    .. automethod:: get_sigma
    .. automethod:: get_slip_spring_bond_type
    .. automethod:: get_slip_spring_collapse_handling
+   .. automethod:: get_slip_spring_relocation_acceptance
    .. automethod:: get_spring_constant
    .. automethod:: get_stress_tensor
    .. automethod:: get_target_kbt
@@ -161,13 +178,16 @@ DPDSimulator
    .. automethod:: get_velocities
    .. automethod:: get_verlet_rebuild_count
    .. automethod:: get_verlet_skin
+   .. automethod:: get_verlet_skin_mode
    .. automethod:: get_volume
    .. automethod:: is_metal_available
    .. automethod:: read_restart_file
    .. automethod:: refresh_current_state
    .. automethod:: relocate_slip_springs
+   .. automethod:: reseed_randomness
    .. automethod:: reset_metal_profile_timings
    .. automethod:: run_simulation
+   .. automethod:: set_num_omp_threads
    .. automethod:: shift_slip_springs
    .. automethod:: start_measuring_msd_for_atoms
    .. automethod:: validate_neighbour_list

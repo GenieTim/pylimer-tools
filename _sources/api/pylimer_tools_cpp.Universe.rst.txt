@@ -17,6 +17,7 @@ Universe
       ~Universe.add_dihedral_angles
       ~Universe.clear_caches
       ~Universe.compute_angles
+      ~Universe.compute_backbone_weight_fraction
       ~Universe.compute_bond_displacements
       ~Universe.compute_bond_length_stats
       ~Universe.compute_bond_lengths
@@ -43,9 +44,12 @@ Universe
       ~Universe.contract_vertices_along_bond_type
       ~Universe.count_atom_types
       ~Universe.count_atoms_in_skin_distance
+      ~Universe.count_bonds_between_crosslinkers_and_strands
       ~Universe.count_loop_lengths
+      ~Universe.count_strands_by_functionality
       ~Universe.detect_angles
       ~Universe.detect_dihedral_angles
+      ~Universe.determine_chain_functionality_per_type
       ~Universe.determine_effective_functionality_per_type
       ~Universe.determine_functionality_per_type
       ~Universe.displace_atoms
@@ -72,6 +76,7 @@ Universe
       ~Universe.get_edge_ids_from
       ~Universe.get_edge_ids_from_to
       ~Universe.get_edges
+      ~Universe.get_functionalities_of_type
       ~Universe.get_masses
       ~Universe.get_molecules
       ~Universe.get_network_of_crosslinker
@@ -121,6 +126,7 @@ Universe
    .. automethod:: add_dihedral_angles
    .. automethod:: clear_caches
    .. automethod:: compute_angles
+   .. automethod:: compute_backbone_weight_fraction
    .. automethod:: compute_bond_displacements
    .. automethod:: compute_bond_length_stats
    .. automethod:: compute_bond_lengths
@@ -147,9 +153,12 @@ Universe
    .. automethod:: contract_vertices_along_bond_type
    .. automethod:: count_atom_types
    .. automethod:: count_atoms_in_skin_distance
+   .. automethod:: count_bonds_between_crosslinkers_and_strands
    .. automethod:: count_loop_lengths
+   .. automethod:: count_strands_by_functionality
    .. automethod:: detect_angles
    .. automethod:: detect_dihedral_angles
+   .. automethod:: determine_chain_functionality_per_type
    .. automethod:: determine_effective_functionality_per_type
    .. automethod:: determine_functionality_per_type
    .. automethod:: displace_atoms
@@ -176,6 +185,7 @@ Universe
    .. automethod:: get_edge_ids_from
    .. automethod:: get_edge_ids_from_to
    .. automethod:: get_edges
+   .. automethod:: get_functionalities_of_type
    .. automethod:: get_masses
    .. automethod:: get_molecules
    .. automethod:: get_network_of_crosslinker

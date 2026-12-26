@@ -82,6 +82,7 @@
 - [RouseBrownianSimulator](pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
 - [RouseSolverType](pylimer_tools_cpp.RouseSolverType.html.md): Bases: Enum
+- [RouseUnwrapMode](pylimer_tools_cpp.RouseUnwrapMode.html.md): Bases: Enum
 - [SLESolver](pylimer_tools_cpp.SLESolver.html.md): Bases: Enum
 - [SLQConfig](pylimer_tools_cpp.SLQConfig.html.md): Bases: pybind11_object
 - [ShearPlane](pylimer_tools_cpp.ShearPlane.html.md): Bases: Enum
@@ -89,11 +90,13 @@
 - [SlipLinkRelaxationSolver](pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
 - [SlipSpringCollapseHandling](pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
+- [SlipSpringRelocationAcceptance](pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md): Bases: Enum
 - [StrandCategory](pylimer_tools_cpp.StrandCategory.html.md): Bases: Enum
 - [StrandPairEntanglements](pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
 - [StructureSimplificationMode](pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
 - [Universe](pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
 - [UniverseSequence](pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
+- [VerletSkinMode](pylimer_tools_cpp.VerletSkinMode.html.md): Bases: Enum
 - [ZScoreMaxDistanceProvider](pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
 
 ## Optional

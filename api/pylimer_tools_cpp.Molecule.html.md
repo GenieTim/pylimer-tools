@@ -38,7 +38,7 @@ Construct a copy of a molecule.
 | [`get_bonds`](#pylimer_tools_cpp.Molecule.get_bonds)(self)                                                   | Get all bonds.                                                                                                                         |
 | [`get_edge_ids_from`](#pylimer_tools_cpp.Molecule.get_edge_ids_from)(self, vertex_id)                                | Get the edge IDs incident to a specific vertex.                                                                                        |
 | [`get_edge_ids_from_to`](#pylimer_tools_cpp.Molecule.get_edge_ids_from_to)(self, vertex_id_from, ...)                   | Get the edge IDs of the edges between two specific vertices.                                                                           |
-| [`get_edges`](#pylimer_tools_cpp.Molecule.get_edges)(self)                                                   | Get all bonds.                                                                                                                         |
+| [`get_edges`](#pylimer_tools_cpp.Molecule.get_edges)(self)                                                   | Get all edges.                                                                                                                         |
 | [`get_key`](#pylimer_tools_cpp.Molecule.get_key)(self)                                                     | Get a unique identifier for this molecule.                                                                                             |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.Molecule.get_nr_of_atoms)(self)                                             | Count and return the number of atoms associated with this molecule.                                                                    |
 | [`get_nr_of_bonds`](#pylimer_tools_cpp.Molecule.get_nr_of_bonds)(self)                                             | Count and return the number of bonds associated with this molecule.                                                                    |
@@ -49,7 +49,7 @@ Construct a copy of a molecule.
 
 ### Methods Documentation
 
-#### compute_bond_lengths(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
+#### compute_bond_lengths(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → numpy.typing.NDArray[numpy.float64]
 
 Compute the length of each bond in the molecule, respecting periodic boundaries.
 
@@ -268,9 +268,9 @@ to start with the crosslink.
 * **Returns:**
   List of atoms in connected order
 
-#### get_bonds(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### get_bonds(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
 
-Get all bonds. Returns a dict with three properties: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
+Get all bonds. Returns a dict of integer arrays: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
 
 * **Returns:**
   Dictionary with bond information
@@ -294,9 +294,9 @@ Get the edge IDs of the edges between two specific vertices.
 * **Returns:**
   Vector of edge IDs between the specified vertices
 
-#### get_edges(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]]
+#### get_edges(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
 
-Get all bonds. Returns a dict with three properties: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
+Get all edges. Returns a dict of integer arrays: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
 The order is not necessarily related to any structural property.
 
 #### NOTE

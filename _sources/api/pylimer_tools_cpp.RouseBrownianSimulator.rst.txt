@@ -24,6 +24,7 @@ RouseBrownianSimulator
       ~RouseBrownianSimulator.get_cg_tolerance
       ~RouseBrownianSimulator.get_diffusion_coefficient
       ~RouseBrownianSimulator.get_dt
+      ~RouseBrownianSimulator.get_effective_solver_type
       ~RouseBrownianSimulator.get_end_to_end_distance
       ~RouseBrownianSimulator.get_end_to_end_vector
       ~RouseBrownianSimulator.get_gamma
@@ -74,6 +75,7 @@ RouseBrownianSimulator
    .. automethod:: get_cg_tolerance
    .. automethod:: get_diffusion_coefficient
    .. automethod:: get_dt
+   .. automethod:: get_effective_solver_type
    .. automethod:: get_end_to_end_distance
    .. automethod:: get_end_to_end_vector
    .. automethod:: get_gamma

@@ -386,6 +386,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -393,11 +394,13 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -443,50 +446,80 @@
 <span class="sd">of reactive sites in B2 among all reactive sites in a mixture of B1 and B2.</span>
 <span class="sd">"""</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">pint</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pint</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.utils.unit_utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_quantity</span>
+
+
+<div class="viewcode-block" id="StrandFractions">
+<a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.StrandFractions">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">StrandFractions</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Fractions of the bifunctional and monofunctional strands. They add up to one.</span>
+<span class="sd">    """</span>
+
+    <span class="c1">#: Fraction of the bifunctional (:math:`B_2`) strands</span>
+    <span class="n">bifunctional</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="c1">#: Fraction of the monofunctional (:math:`B_1`) strands</span>
+    <span class="n">monofunctional</span><span class="p">:</span> <span class="nb">float</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_b2</span><span class="p">(</span><span class="n">b2</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"b2 must be between 0 and 1, got </span><span class="si">{}</span><span class="s2">."</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">b2</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_molecular_weight</span><span class="p">(</span><span class="n">mw</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
+    <span class="n">validate_quantity</span><span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="s2">"[mass]/[substance]"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mw</span><span class="o">.</span><span class="n">magnitude</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">mw</span><span class="o">.</span><span class="n">magnitude</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"</span><span class="si">{}</span><span class="s2"> must be positive and finite, got </span><span class="si">{}</span><span class="s2">."</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">mw</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">mw</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_are_monofunctional_strands_absent</span><span class="p">(</span>
+    <span class="n">mw_monofunctional</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Whether no molecular weight is given for monofunctional strands.</span>
+
+<span class="sd">    :raises ValueError: If it is not given even though `b2` implies such strands</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">mw_monofunctional</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">magnitude</span><span class="p">)</span> <span class="ow">and</span> <span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">magnitude</span> <span class="o">!=</span> <span class="mi">0</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">b2</span> <span class="o">!=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"If no monofunctional strands are present, b2 must be 1.0, got </span><span class="si">{}</span><span class="s2">."</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                <span class="n">b2</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="kc">True</span>
 
 
 <div class="viewcode-block" id="compute_number_fractions">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.compute_number_fractions">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_number_fractions</span><span class="p">(</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StrandFractions</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the number fractions of bifunctional and monofunctional strands.</span>
 
+<span class="sd">    From :math:`b_2 = 2 n_{B_2} / (n_{B_1} + 2 n_{B_2})` follows</span>
+<span class="sd">    :math:`x_{B_2} = n_{B_2} / (n_{B_1} + n_{B_2}) = b_2 / (2 - b_2)`.</span>
+
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2</span>
-<span class="sd">    :return: A tuple containing the number fractions (x_bifunctional, x_monofunctional)</span>
-<span class="sd">    :rtype: tuple[float, float]</span>
+<span class="sd">    :return: The number fractions (x_bifunctional, x_monofunctional)</span>
+<span class="sd">    :raises ValueError: If b2 is not in [0, 1]</span>
 <span class="sd">    """</span>
-    <span class="k">assert</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"b2 must be between 0 and 1."</span>
-
-    <span class="n">n_total_strands</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="mf">1e3</span>  <span class="c1"># irrelevant, cancels out, but makes the calculation easier to read</span>
-    <span class="p">)</span>
-<span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    b2 = (2 * n_bifunctional) / (n_monofunctional + 2 * n_bifunctional)</span>
-<span class="sd">    n_total = n_bifunctional + n_monofunctional</span>
-<span class="sd">    """</span>
-    <span class="n">n_bifunctional</span> <span class="o">=</span> <span class="o">-</span><span class="n">b2</span> <span class="o">*</span> <span class="n">n_total_strands</span> <span class="o">/</span> <span class="p">(</span><span class="o">-</span><span class="mi">2</span> <span class="o">+</span> <span class="n">b2</span><span class="p">)</span>
-    <span class="n">n_monofunctional</span> <span class="o">=</span> <span class="n">n_total_strands</span> <span class="o">-</span> <span class="n">n_bifunctional</span>
-    <span class="k">assert</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
-        <span class="n">n_monofunctional</span><span class="p">,</span>
-        <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="n">n_total_strands</span> <span class="o">+</span> <span class="n">b2</span> <span class="o">*</span> <span class="n">n_total_strands</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="o">-</span><span class="mi">2</span> <span class="o">+</span> <span class="n">b2</span><span class="p">),</span>
-        <span class="n">abs_tol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span>
-    <span class="p">)</span>
-
-    <span class="n">bifunctional_fraction</span> <span class="o">=</span> <span class="n">n_bifunctional</span> <span class="o">/</span> <span class="n">n_total_strands</span>
-    <span class="n">monofunctional_fraction</span> <span class="o">=</span> <span class="n">n_monofunctional</span> <span class="o">/</span> <span class="n">n_total_strands</span>
-
-    <span class="k">assert</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
-        <span class="n">bifunctional_fraction</span> <span class="o">+</span> <span class="n">monofunctional_fraction</span><span class="p">,</span>
-        <span class="mf">1.0</span><span class="p">,</span>
-        <span class="n">abs_tol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span>
-    <span class="p">)</span>
-
-    <span class="k">return</span> <span class="n">bifunctional_fraction</span><span class="p">,</span> <span class="n">monofunctional_fraction</span></div>
+    <span class="n">_validate_b2</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">StrandFractions</span><span class="p">(</span>
+        <span class="n">bifunctional</span><span class="o">=</span><span class="n">b2</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">-</span> <span class="n">b2</span><span class="p">),</span> <span class="n">monofunctional</span><span class="o">=</span><span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">b2</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">-</span> <span class="n">b2</span><span class="p">)</span>
+    <span class="p">)</span></div>
 
 
 
@@ -499,31 +532,44 @@
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the strand number density of the polymer network.</span>
+<span class="sd">    Compute the number of strands per volume of the polymer network,</span>
 
-<span class="sd">    :param mw_bifunctional: The molecular weight of the bifunctional strands</span>
-<span class="sd">    :param density: The density of the polymer network</span>
+<span class="sd">    .. math::</span>
+<span class="sd">        \\nu = \\frac{\\rho N_A}{\\langle M \\rangle_n}</span>
+<span class="sd">        = \\frac{\\rho N_A}{x_{B_2} M_{B_2} + x_{B_1} M_{B_1}}</span>
+
+<span class="sd">    with the number fractions :math:`x` of the strands. The mass of the crosslinkers is neglected.</span>
+
+<span class="sd">    :param mw_bifunctional: The molecular weight of the bifunctional strands, in [mass]/[substance]</span>
+<span class="sd">    :param density: The mass density of the polymer network</span>
 <span class="sd">    :param mw_monofunctional: The molecular weight of the monofunctional strands. None if not present</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2</span>
-<span class="sd">    :return: The strand number density</span>
-<span class="sd">    :rtype: pint.Quantity</span>
+<span class="sd">    :return: The number density of all strands (:math:`B_2` and :math:`B_1`), in 1/nm^3</span>
+<span class="sd">    :raises ValueError: If a parameter is out of range or has the wrong dimensionality</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="p">(</span>
-        <span class="n">mw_monofunctional</span> <span class="ow">is</span> <span class="kc">None</span>
-        <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">magnitude</span><span class="p">)</span>
-        <span class="ow">or</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">magnitude</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-    <span class="p">):</span>
-        <span class="k">assert</span> <span class="n">b2</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"If no monofunctional strands are present, b2 must be 1.0."</span>
-        <span class="k">return</span> <span class="n">density</span> <span class="o">/</span> <span class="n">mw_bifunctional</span>
+    <span class="n">_validate_b2</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+    <span class="n">_validate_molecular_weight</span><span class="p">(</span><span class="n">mw_bifunctional</span><span class="p">,</span> <span class="s2">"mw_bifunctional"</span><span class="p">)</span>
+    <span class="n">ureg</span> <span class="o">=</span> <span class="n">mw_bifunctional</span><span class="o">.</span><span class="n">_REGISTRY</span>
+    <span class="n">density</span> <span class="o">=</span> <span class="n">validate_quantity</span><span class="p">(</span><span class="n">density</span><span class="p">,</span> <span class="s2">"[mass]/[volume]"</span><span class="p">,</span> <span class="s2">"density"</span><span class="p">,</span> <span class="n">ureg</span><span class="p">)</span>
 
-    <span class="n">bifunctional_fraction</span><span class="p">,</span> <span class="n">monofunctional_fraction</span> <span class="o">=</span> <span class="n">compute_number_fractions</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+    <span class="n">mean_mw</span> <span class="o">=</span> <span class="n">mw_bifunctional</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_are_monofunctional_strands_absent</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="p">,</span> <span class="n">b2</span><span class="p">):</span>
+        <span class="n">mw_monofunctional</span> <span class="o">=</span> <span class="n">validate_quantity</span><span class="p">(</span>
+            <span class="n">_validate_molecular_weight</span><span class="p">(</span>
+                <span class="n">cast</span><span class="p">(</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="n">mw_monofunctional</span><span class="p">),</span> <span class="s2">"mw_monofunctional"</span>
+            <span class="p">),</span>
+            <span class="s2">"[mass]/[substance]"</span><span class="p">,</span>
+            <span class="s2">"mw_monofunctional"</span><span class="p">,</span>
+            <span class="n">ureg</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">x_bifunctional</span><span class="p">,</span> <span class="n">x_monofunctional</span> <span class="o">=</span> <span class="n">compute_number_fractions</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+        <span class="n">mean_mw</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">x_bifunctional</span> <span class="o">*</span> <span class="n">mw_bifunctional</span> <span class="o">+</span> <span class="n">x_monofunctional</span> <span class="o">*</span> <span class="n">mw_monofunctional</span>
+        <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">cast</span><span class="p">(</span>
         <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span>
-        <span class="p">(</span>
-            <span class="n">bifunctional_fraction</span> <span class="o">*</span> <span class="n">density</span> <span class="o">/</span> <span class="n">mw_bifunctional</span>
-            <span class="o">+</span> <span class="n">monofunctional_fraction</span> <span class="o">*</span> <span class="n">density</span> <span class="o">/</span> <span class="n">mw_monofunctional</span>
-        <span class="p">),</span>
+        <span class="p">(</span><span class="n">density</span> <span class="o">/</span> <span class="n">mean_mw</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">avogadro_constant</span><span class="p">))</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"1/nanometer**3"</span><span class="p">),</span>
     <span class="p">)</span></div>
 
 
@@ -534,35 +580,34 @@
     <span class="n">mw_bifunctional</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span>
     <span class="n">mw_monofunctional</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StrandFractions</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the weight fractions of bifunctional and monofunctional strands.</span>
-<span class="sd">    Makes some assumptions, e.g. the same density for both types of strands.</span>
 
-<span class="sd">    :param mw_bifunctional: The molecular weight of the bifunctional strands</span>
+<span class="sd">    :param mw_bifunctional: The molecular weight of the bifunctional strands, in [mass]/[substance]</span>
 <span class="sd">    :param mw_monofunctional: The molecular weight of the monofunctional strands. None if not present</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites in a mixture of B1 and B2</span>
-<span class="sd">    :return: A tuple containing the weight fractions (w_bifunctional, w_monofunctional)</span>
-<span class="sd">    :rtype: tuple[float, float]</span>
+<span class="sd">    :return: The weight fractions (w_bifunctional, w_monofunctional)</span>
+<span class="sd">    :raises ValueError: If a parameter is out of range or has the wrong dimensionality</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">mw_monofunctional</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">magnitude</span><span class="p">):</span>
-        <span class="k">assert</span> <span class="n">b2</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"If no monofunctional strands are present, b2 must be 1.0."</span>
-        <span class="k">return</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span>
+    <span class="n">_validate_b2</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+    <span class="n">_validate_molecular_weight</span><span class="p">(</span><span class="n">mw_bifunctional</span><span class="p">,</span> <span class="s2">"mw_bifunctional"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_are_monofunctional_strands_absent</span><span class="p">(</span><span class="n">mw_monofunctional</span><span class="p">,</span> <span class="n">b2</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">StrandFractions</span><span class="p">(</span><span class="n">bifunctional</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">monofunctional</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">_validate_molecular_weight</span><span class="p">(</span>
+        <span class="n">cast</span><span class="p">(</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="n">mw_monofunctional</span><span class="p">),</span> <span class="s2">"mw_monofunctional"</span>
+    <span class="p">)</span>
 
-    <span class="k">assert</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"b2 must be between 0 and 1."</span>
-
-    <span class="n">bifunctional_fraction</span><span class="p">,</span> <span class="n">monofunctional_fraction</span> <span class="o">=</span> <span class="n">compute_number_fractions</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
-
-    <span class="n">mass_bifunctional</span> <span class="o">=</span> <span class="n">bifunctional_fraction</span> <span class="o">*</span> <span class="n">mw_bifunctional</span><span class="o">.</span><span class="n">magnitude</span>
+    <span class="n">x_bifunctional</span><span class="p">,</span> <span class="n">x_monofunctional</span> <span class="o">=</span> <span class="n">compute_number_fractions</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span>
+    <span class="n">mass_bifunctional</span> <span class="o">=</span> <span class="n">x_bifunctional</span> <span class="o">*</span> <span class="n">mw_bifunctional</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"g/mol"</span><span class="p">)</span><span class="o">.</span><span class="n">magnitude</span>
     <span class="n">mass_monofunctional</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">monofunctional_fraction</span> <span class="o">*</span> <span class="n">mw_monofunctional</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">mw_bifunctional</span><span class="o">.</span><span class="n">units</span><span class="p">)</span><span class="o">.</span><span class="n">magnitude</span>
+        <span class="n">x_monofunctional</span> <span class="o">*</span> <span class="n">cast</span><span class="p">(</span><span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">,</span> <span class="n">mw_monofunctional</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"g/mol"</span><span class="p">)</span><span class="o">.</span><span class="n">magnitude</span>
     <span class="p">)</span>
     <span class="n">total_mass</span> <span class="o">=</span> <span class="n">mass_bifunctional</span> <span class="o">+</span> <span class="n">mass_monofunctional</span>
-
-    <span class="n">w_bifunctional</span> <span class="o">=</span> <span class="n">mass_bifunctional</span> <span class="o">/</span> <span class="n">total_mass</span>
-    <span class="n">w_monofunctional</span> <span class="o">=</span> <span class="n">mass_monofunctional</span> <span class="o">/</span> <span class="n">total_mass</span>
-
-    <span class="k">return</span> <span class="n">w_bifunctional</span><span class="p">,</span> <span class="n">w_monofunctional</span></div>
+    <span class="k">return</span> <span class="n">StrandFractions</span><span class="p">(</span>
+        <span class="n">bifunctional</span><span class="o">=</span><span class="n">mass_bifunctional</span> <span class="o">/</span> <span class="n">total_mass</span><span class="p">,</span>
+        <span class="n">monofunctional</span><span class="o">=</span><span class="n">mass_monofunctional</span> <span class="o">/</span> <span class="n">total_mass</span><span class="p">,</span>
+    <span class="p">)</span></div>
 
 </pre></div>
         </article>

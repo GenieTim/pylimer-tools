@@ -386,6 +386,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -393,11 +394,13 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -438,6 +441,20 @@
           <h1>Source code for pylimer_tools.calc.structure_analysis</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""</span>
 <span class="sd">This module provides functions to compute various quantities related to polymer networks from their structure.</span>
+
+<span class="sd">.. note::</span>
+<span class="sd">    Two quantities are commonly called :math:`p`. With :math:`N_A` reactive sites on</span>
+<span class="sd">    the crosslinkers, :math:`N_B` on the strands, and :math:`r = N_A / N_B`</span>
+<span class="sd">    (:func:`compute_stoichiometric_imbalance`):</span>
+
+<span class="sd">    - The crosslinker conversion :math:`p_A` (:func:`compute_crosslinker_conversion`) is the</span>
+<span class="sd">      fraction of the crosslinker sites that have reacted. It cannot exceed :math:`\\min(1, 1/r)`.</span>
+<span class="sd">      This is the :math:`p` of :mod:`pylimer_tools.calc.miller_macosko_theory`.</span>
+<span class="sd">    - The extent of reaction (:func:`compute_extent_of_reaction`) is the fraction of the sites of</span>
+<span class="sd">      the minority species that have reacted, i.e.,</span>
+<span class="sd">      :math:`\\max(p_A, p_B) = p_A \\max(1, r)` with :math:`p_B = r p_A`. It reaches 1 for any :math:`r`.</span>
+
+<span class="sd">    They are equal for :math:`r \\leq 1` only, as long as crosslinkers do not bond to each other directly.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -448,9 +465,10 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Molecule</span><span class="p">,</span> <span class="n">Universe</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Universe</span>
 
 
 <div class="viewcode-block" id="determine_chain_functionality_per_type">
@@ -492,41 +510,7 @@
 <span class="sd">    :return: Dictionary mapping atom type to its chain/crosslinker functionality</span>
 <span class="sd">    :rtype: dict[int, int]</span>
 <span class="sd">    """</span>
-    <span class="n">bead_func</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">determine_functionality_per_type</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">network</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">bead_func</span>
-
-    <span class="n">chains</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">get_chains_with_crosslinker</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="o">=</span><span class="n">crosslinker_type</span><span class="p">)</span>
-    <span class="n">max_xlink_bonds_per_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">total_xlink_bonds</span> <span class="o">=</span> <span class="mi">0</span>
-
-    <span class="k">for</span> <span class="n">chain</span> <span class="ow">in</span> <span class="n">chains</span><span class="p">:</span>
-        <span class="n">xlink_atoms</span> <span class="o">=</span> <span class="n">chain</span><span class="o">.</span><span class="n">get_atoms_by_type</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span>
-        <span class="n">n_xlink_bonds</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
-            <span class="mi">1</span>
-            <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">xlink_atoms</span>
-            <span class="k">for</span> <span class="n">nbr</span> <span class="ow">in</span> <span class="n">chain</span><span class="o">.</span><span class="n">get_atoms_connected_to</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">nbr</span><span class="o">.</span><span class="n">get_type</span><span class="p">()</span> <span class="o">!=</span> <span class="n">crosslinker_type</span>
-        <span class="p">)</span>
-        <span class="n">total_xlink_bonds</span> <span class="o">+=</span> <span class="n">n_xlink_bonds</span>
-        <span class="k">for</span> <span class="n">atype</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">chain</span><span class="o">.</span><span class="n">get_atom_types</span><span class="p">()):</span>
-            <span class="k">if</span> <span class="n">atype</span> <span class="o">!=</span> <span class="n">crosslinker_type</span><span class="p">:</span>
-                <span class="k">if</span> <span class="p">(</span>
-                    <span class="n">atype</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">max_xlink_bonds_per_type</span>
-                    <span class="ow">or</span> <span class="n">n_xlink_bonds</span> <span class="o">&gt;</span> <span class="n">max_xlink_bonds_per_type</span><span class="p">[</span><span class="n">atype</span><span class="p">]</span>
-                <span class="p">):</span>
-                    <span class="n">max_xlink_bonds_per_type</span><span class="p">[</span><span class="n">atype</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_xlink_bonds</span>
-
-    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">atype</span><span class="p">,</span> <span class="n">deg</span> <span class="ow">in</span> <span class="n">bead_func</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">if</span> <span class="n">atype</span> <span class="o">==</span> <span class="n">crosslinker_type</span><span class="p">:</span>
-            <span class="n">result</span><span class="p">[</span><span class="n">atype</span><span class="p">]</span> <span class="o">=</span> <span class="n">deg</span>
-        <span class="k">elif</span> <span class="n">total_xlink_bonds</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">result</span><span class="p">[</span><span class="n">atype</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">result</span><span class="p">[</span><span class="n">atype</span><span class="p">]</span> <span class="o">=</span> <span class="n">max_xlink_bonds_per_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">atype</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-
-    <span class="k">return</span> <span class="n">result</span></div>
+    <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">determine_chain_functionality_per_type</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span></div>
 
 
 
@@ -576,30 +560,6 @@
     <span class="k">return</span> <span class="n">resolved</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_get_strand_functionality</span><span class="p">(</span>
-    <span class="n">strand</span><span class="p">:</span> <span class="n">Molecule</span><span class="p">,</span>
-    <span class="n">functionality_per_type</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
-    <span class="n">ignore_types_set</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Determine the number of reactive sites (functionality) of a single strand.</span>
-
-<span class="sd">    Strands composed solely of ignored atom types contribute 0.</span>
-<span class="sd">    """</span>
-    <span class="n">atom_types</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">strand</span><span class="o">.</span><span class="n">get_atom_types</span><span class="p">())</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">atom_types</span> <span class="ow">or</span> <span class="n">atom_types</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">ignore_types_set</span><span class="p">):</span>
-        <span class="k">return</span> <span class="mi">0</span>
-    <span class="n">relevant_types</span> <span class="o">=</span> <span class="n">atom_types</span> <span class="o">-</span> <span class="n">ignore_types_set</span>
-    <span class="n">funcs</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="nb">int</span><span class="p">(</span><span class="n">functionality_per_type</span><span class="p">[</span><span class="n">t</span><span class="p">])</span>
-        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">relevant_types</span>
-        <span class="k">if</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">functionality_per_type</span> <span class="ow">and</span> <span class="n">functionality_per_type</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-    <span class="p">]</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">funcs</span><span class="p">:</span>
-        <span class="k">return</span> <span class="mi">2</span>
-    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">funcs</span><span class="p">)</span>
-
-
 <div class="viewcode-block" id="count_strands_by_functionality">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.count_strands_by_functionality">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">count_strands_by_functionality</span><span class="p">(</span>
@@ -622,16 +582,13 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">network</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{}</span>
-    <span class="n">chain_func_per_type</span> <span class="o">=</span> <span class="n">_resolve_chain_functionality_per_type</span><span class="p">(</span>
-        <span class="n">network</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">,</span> <span class="n">functionality_per_type</span>
-    <span class="p">)</span>
-    <span class="n">ignore_types_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ignore_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">ignore_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="n">ignore_types_set</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span>
-    <span class="n">counts_by_func</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">strand</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">get_molecules</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">):</span>
-        <span class="n">func</span> <span class="o">=</span> <span class="n">_get_strand_functionality</span><span class="p">(</span><span class="n">strand</span><span class="p">,</span> <span class="n">chain_func_per_type</span><span class="p">,</span> <span class="n">ignore_types_set</span><span class="p">)</span>
-        <span class="n">counts_by_func</span><span class="p">[</span><span class="n">func</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts_by_func</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
-    <span class="k">return</span> <span class="n">counts_by_func</span></div>
+    <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">count_strands_by_functionality</span><span class="p">(</span>
+        <span class="n">crosslinker_type</span><span class="p">,</span>
+        <span class="n">_resolve_chain_functionality_per_type</span><span class="p">(</span>
+            <span class="n">network</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">,</span> <span class="n">functionality_per_type</span>
+        <span class="p">),</span>
+        <span class="nb">list</span><span class="p">(</span><span class="n">ignore_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">ignore_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[],</span>
+    <span class="p">)</span></div>
 
 
 
@@ -721,10 +678,14 @@
     <span class="n">ignore_types</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the extent of polymerization reaction</span>
-<span class="sd">    (nr. of formed bonds in reaction / max. nr. of bonds formable)</span>
+<span class="sd">    Compute the extent of the polymerization reaction</span>
+<span class="sd">    (nr. of formed bonds in reaction / max. nr. of bonds formable), i.e.,</span>
+<span class="sd">    the conversion of the minority species, :math:`\\max(p_A, p_B)`.</span>
 
 <span class="sd">    .. note::</span>
+<span class="sd">        - This is not the :math:`p` of the functions in :mod:`pylimer_tools.calc.miller_macosko_theory`:</span>
+<span class="sd">          those expect the crosslinker conversion :math:`p_A`, see :func:`compute_crosslinker_conversion`,</span>
+<span class="sd">          which is smaller by the factor :math:`r` if there is an excess of crosslinkers (:math:`r &gt; 1`).</span>
 <span class="sd">        - if your system has a non-integer number of possible bonds (e.g. one site non-bonded),</span>
 <span class="sd">          this will not be rounded/respected in any way</span>
 <span class="sd">        - Monofunctional (:math:`B_1`) and solvent (:math:`B_0`) chains are accounted for</span>
@@ -743,8 +704,7 @@
     <span class="k">if</span> <span class="n">network</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="mf">1.0</span>
 
-    <span class="n">crosslinks</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">get_atoms_by_type</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span>
-    <span class="n">num_crosslinkers</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">crosslinks</span><span class="p">)</span>
+    <span class="n">num_crosslinkers</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">count_atom_types</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">num_crosslinkers</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="mf">0.0</span>
 
@@ -759,9 +719,6 @@
         <span class="n">functionality_per_type</span><span class="p">,</span>
         <span class="n">warn_missing_crosslinker</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">ignore_types_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ignore_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">ignore_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="n">ignore_types_set</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span>
-
     <span class="n">strand_counts</span> <span class="o">=</span> <span class="n">count_strands_by_functionality</span><span class="p">(</span>
         <span class="n">network</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">,</span> <span class="n">chain_func_per_type</span><span class="p">,</span> <span class="n">ignore_types</span>
     <span class="p">)</span>
@@ -769,15 +726,9 @@
         <span class="n">func</span> <span class="o">*</span> <span class="n">cnt</span> <span class="k">for</span> <span class="n">func</span><span class="p">,</span> <span class="n">cnt</span> <span class="ow">in</span> <span class="n">strand_counts</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">func</span> <span class="o">&gt;</span> <span class="mi">0</span>
     <span class="p">)</span>
 
-    <span class="n">actually_formed_bonds</span> <span class="o">=</span> <span class="mi">0</span>
-    <span class="k">for</span> <span class="n">crosslink</span> <span class="ow">in</span> <span class="n">crosslinks</span><span class="p">:</span>
-        <span class="n">connected_to</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">get_atoms_connected_to</span><span class="p">(</span><span class="n">atom</span><span class="o">=</span><span class="n">crosslink</span><span class="p">)</span>
-        <span class="n">actually_formed_bonds</span> <span class="o">+=</span> <span class="nb">sum</span><span class="p">(</span>
-            <span class="mi">1</span>
-            <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">connected_to</span>
-            <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">get_type</span><span class="p">()</span> <span class="o">!=</span> <span class="n">crosslinker_type</span> <span class="ow">and</span> <span class="n">a</span><span class="o">.</span><span class="n">get_type</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_types_set</span>
-        <span class="p">)</span>
-
+    <span class="n">actually_formed_bonds</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">count_bonds_between_crosslinkers_and_strands</span><span class="p">(</span>
+        <span class="n">crosslinker_type</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">ignore_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">ignore_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="p">)</span>
     <span class="n">crosslinker_formable_bonds</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">num_crosslinkers</span> <span class="o">*</span> <span class="n">chain_func_per_type</span><span class="p">[</span><span class="n">crosslinker_type</span><span class="p">]</span>
     <span class="p">)</span>
@@ -836,23 +787,25 @@
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_mean_end_to_end_distances">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_mean_end_to_end_distances</span><span class="p">(</span>
     <span class="n">networks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Universe</span><span class="p">],</span> <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the mean end to end distance between each pair of (indirectly) connected crosslinker</span>
+<span class="sd">    Compute the norm of the mean end-to-end vector of each strand between two crosslinkers.</span>
 
 <span class="sd">    :param networks: The different configurations of the polymer network to do the computation for</span>
 <span class="sd">    :type networks: Sequence[Universe]</span>
 <span class="sd">    :param crosslinker_type: The atom type to compute the in-between vectors for</span>
 <span class="sd">    :type crosslinker_type: int</span>
 
-<span class="sd">    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: The norm of the mean difference vector</span>
-<span class="sd">    :rtype: dict</span>
+<span class="sd">    :return: a dictionary with the same keys as :func:`compute_end_to_end_vectors`,</span>
+<span class="sd">        and value: The norm of the mean end-to-end vector (not the mean of the norms)</span>
+<span class="sd">    :rtype: dict[str, float]</span>
 <span class="sd">    """</span>
-    <span class="n">r_tau_vectors</span> <span class="o">=</span> <span class="n">compute_mean_end_to_end_vectors</span><span class="p">(</span><span class="n">networks</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">r_tau_vectors</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{}</span>
-
-    <span class="k">return</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">vector</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">vector</span> <span class="ow">in</span> <span class="n">r_tau_vectors</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">key</span><span class="p">:</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">vector</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">vector</span> <span class="ow">in</span> <span class="n">compute_mean_end_to_end_vectors</span><span class="p">(</span>
+            <span class="n">networks</span><span class="p">,</span> <span class="n">crosslinker_type</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span></div>
 
 
 
@@ -860,72 +813,66 @@
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_mean_end_to_end_vectors">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_mean_end_to_end_vectors</span><span class="p">(</span>
     <span class="n">networks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Universe</span><span class="p">],</span> <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">npt</span><span class="o">.</span><span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the mean end to end vectors between each pair of (indirectly) connected crosslinker</span>
+<span class="sd">    Compute the mean end-to-end vector of each strand between two crosslinkers</span>
+<span class="sd">    over several configurations, e.g., the frames of a trajectory.</span>
 
 <span class="sd">    :param networks: The different configurations of the polymer network to do the computation for</span>
 <span class="sd">    :type networks: Sequence[Universe]</span>
 <span class="sd">    :param crosslinker_type: The atom type to compute the in-between vectors for</span>
 <span class="sd">    :type crosslinker_type: int</span>
 
-<span class="sd">    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: Their mean distance difference vector</span>
-<span class="sd">    :rtype: dict</span>
+<span class="sd">    :return: a dictionary with the same keys as :func:`compute_end_to_end_vectors`,</span>
+<span class="sd">        and value: The mean end-to-end vector</span>
+<span class="sd">    :rtype: dict[str, numpy.ndarray]</span>
+<span class="sd">    :raises ValueError: If the strands are not the same in all configurations</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">networks</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{}</span>
-    <span class="n">end_to_end_vectors</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">key_counts</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">divider</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">networks</span><span class="p">)</span>
-    <span class="n">iteration</span> <span class="o">=</span> <span class="mi">0</span>
-    <span class="k">for</span> <span class="n">network</span> <span class="ow">in</span> <span class="n">networks</span><span class="p">:</span>
-        <span class="n">current_end_to_end_vectors</span> <span class="o">=</span> <span class="n">compute_end_to_end_vectors</span><span class="p">(</span>
-            <span class="n">network</span><span class="p">,</span> <span class="n">crosslinker_type</span>
-        <span class="p">)</span>
-        <span class="c1"># the mean calculation in this for loop</span>
-        <span class="c1"># trades some memory for performance</span>
-        <span class="c1"># there are still many performance and memory</span>
-        <span class="c1"># improvements possible</span>
-        <span class="c1"># (e.g. computing connectivity only once, storing it only once, ....)</span>
-        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">current_end_to_end_vectors</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">end_to_end_vectors</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">iteration</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                        <span class="s2">"Found molecule </span><span class="si">{}</span><span class="s2"> in network </span><span class="si">{}</span><span class="s2">, but not in previous"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-                            <span class="n">key</span><span class="p">,</span> <span class="n">iteration</span>
-                        <span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="n">end_to_end_vectors</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
-                <span class="n">key_counts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
-                <span class="n">end_to_end_vectors</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="n">i</span><span class="p">]</span> <span class="o">+=</span> <span class="p">(</span>
-                    <span class="n">current_end_to_end_vectors</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">divider</span>
-                <span class="p">)</span>
-            <span class="n">key_counts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
-        <span class="n">iteration</span> <span class="o">+=</span> <span class="mi">1</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key_counts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">c</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">networks</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">key_counts</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"The networks contain different molecules."</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">end_to_end_vectors</span></div>
+    <span class="n">first_vectors</span> <span class="o">=</span> <span class="n">compute_end_to_end_vectors</span><span class="p">(</span><span class="n">networks</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">crosslinker_type</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="n">first_vectors</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+    <span class="c1"># the shape is ambiguous without any strands</span>
+    <span class="n">vector_sum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">first_vectors</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">networks</span><span class="p">)):</span>
+        <span class="n">vectors</span> <span class="o">=</span> <span class="n">compute_end_to_end_vectors</span><span class="p">(</span><span class="n">networks</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">crosslinker_type</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">vectors</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">!=</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The strands of network </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> are not the same as those of the first network."</span>
+            <span class="p">)</span>
+        <span class="n">vector_sum</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">vectors</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">vector_sum</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">networks</span><span class="p">)))</span></div>
 
 
 
 <div class="viewcode-block" id="compute_end_to_end_vectors">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_end_to_end_vectors">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_end_to_end_vectors</span><span class="p">(</span><span class="n">network</span><span class="p">:</span> <span class="n">Universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_end_to_end_vectors</span><span class="p">(</span>
+    <span class="n">network</span><span class="p">:</span> <span class="n">Universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">npt</span><span class="o">.</span><span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the end to end vectors between each pair of (indirectly) connected crosslinker</span>
+<span class="sd">    Compute the end-to-end vector of each strand between two crosslinkers.</span>
+
+<span class="sd">    The vectors are the sum of the bond vectors along the strand, which requires</span>
+<span class="sd">    all bonds (but not the strands) to be shorter than half the box.</span>
+<span class="sd">    Primary loops are included. Their vector is zero,</span>
+<span class="sd">    unless they wind around the periodic box. Dangling and free chains are not.</span>
+
+<span class="sd">    The vectors point from the crosslinker with the lower ID to the other one.</span>
+<span class="sd">    Primary loops are walked starting with the neighbour of the crosslinker</span>
+<span class="sd">    that has the lower atom ID. This keeps the directions consistent between timesteps.</span>
 
 <span class="sd">    :param network: The polymer network to do the computation for</span>
 <span class="sd">    :type network: Universe</span>
 <span class="sd">    :param crosslinker_type: The atom type to compute the in-between vectors for</span>
 <span class="sd">    :type crosslinker_type: int</span>
 
-<span class="sd">    :return: a dictionary with key: "{atom1.name}+{atom2.name}" and value: Their difference vector</span>
-<span class="sd">    :rtype: dict</span>
+<span class="sd">    :return: a dictionary with key: the sorted IDs of all atoms of the strand, joined by "-"</span>
+<span class="sd">        (see :meth:`pylimer_tools_cpp.Molecule.get_key`), and value: The end-to-end vector.</span>
+<span class="sd">        Parallel strands without beads have the same atoms; from the second one on,</span>
+<span class="sd">        "#2", "#3", ... is appended to their key.</span>
+<span class="sd">    :rtype: dict[str, numpy.ndarray]</span>
 <span class="sd">    """</span>
-    <span class="c1"># dangling, free chains and loops are irrelevant for our purposes;</span>
-    <span class="c1"># the vectors point from the crosslinker with the lower ID to the other one,</span>
-    <span class="c1"># which keeps the vector directions consistent between timesteps</span>
     <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">compute_end_to_end_vectors_by_key</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span></div>
 
 
@@ -939,8 +886,12 @@
     <span class="n">functionality_per_type</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the extent of reaction of the crosslinkers</span>
-<span class="sd">    (actual functionality divided by target functionality)</span>
+<span class="sd">    Compute the crosslinker conversion :math:`p_A`</span>
+<span class="sd">    (actual functionality of the crosslinkers divided by their target functionality).</span>
+
+<span class="sd">    This is the :math:`p` of the functions in :mod:`pylimer_tools.calc.miller_macosko_theory`.</span>
+<span class="sd">    With an excess of crosslinkers (:math:`r &gt; 1`), it cannot exceed :math:`1/r`, in contrast to</span>
+<span class="sd">    the extent of reaction, see :func:`compute_extent_of_reaction`.</span>
 
 <span class="sd">    :param network: The polymer network to do the computation for</span>
 <span class="sd">    :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network</span>
@@ -1003,7 +954,7 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the functionality of every crosslinker in the network</span>
 
-<span class="sd">    Bonds of a crosslinker with itself are not counted, consistent with</span>
+<span class="sd">    Bonds of a crosslinker with itself are not counted, parallel bonds are counted individually, consistent with</span>
 <span class="sd">    :meth:`pylimer_tools_cpp.Universe.determine_effective_functionality_per_type`</span>
 <span class="sd">    (see the definition of functionality in the nomenclature).</span>
 
@@ -1012,19 +963,7 @@
 <span class="sd">    :return: The functionality of every crosslinker</span>
 <span class="sd">    :rtype: list[int]</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">network</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">[]</span>
-    <span class="n">bonds</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">get_bonds</span><span class="p">()</span>
-    <span class="n">is_self_bond</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">bonds</span><span class="p">[</span><span class="s2">"bond_from"</span><span class="p">],</span> <span class="n">bonds</span><span class="p">[</span><span class="s2">"bond_to"</span><span class="p">])</span>
-    <span class="n">bond_ends</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">bonds</span><span class="p">[</span><span class="s2">"bond_from"</span><span class="p">],</span> <span class="n">bonds</span><span class="p">[</span><span class="s2">"bond_to"</span><span class="p">]])</span>
-    <span class="n">atom_ids</span><span class="p">,</span> <span class="n">functionalities</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
-        <span class="n">bond_ends</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">is_self_bond</span><span class="p">,</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">return_counts</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span>
-    <span class="n">functionality_by_id</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">atom_ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">functionalities</span><span class="o">.</span><span class="n">tolist</span><span class="p">()))</span>
-    <span class="k">return</span> <span class="p">[</span>
-        <span class="n">functionality_by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">junction</span><span class="o">.</span><span class="n">get_id</span><span class="p">(),</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">junction</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">get_atoms_by_type</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span>
-    <span class="p">]</span></div>
+    <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">get_functionalities_of_type</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span></div>
 
 
 
@@ -1047,30 +986,31 @@
 <div class="viewcode-block" id="measure_weight_fraction_of_backbone">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.measure_weight_fraction_of_backbone">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">measure_weight_fraction_of_backbone</span><span class="p">(</span>
-    <span class="n">network</span><span class="p">:</span> <span class="n">Universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">network</span><span class="p">:</span> <span class="n">Universe</span><span class="p">,</span>
+    <span class="n">crosslinker_type</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="n">rel_tol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
+    <span class="n">abs_tol</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the weight fraction of network backbone in infinite network</span>
+<span class="sd">    Compute the weight fraction of network backbone in infinite network,</span>
+<span class="sd">    i.e., of everything that is neither dangling nor soluble.</span>
+
+<span class="sd">    Dangling chains of soluble clusters are subtracted only once.</span>
 
 <span class="sd">    :param network: The network to compute the weight fraction for</span>
 <span class="sd">    :param crosslinker_type: The atom type to use to split the molecules</span>
-<span class="sd">    :return: 1 - weightDangling/weightTotal - weightSoluble/weightTotal</span>
+<span class="sd">    :param rel_tol: The fraction of the maximum cluster weight that counts as soluble. Ignored if abs_tol is specified</span>
+<span class="sd">    :param abs_tol: The weight from which on a cluster is not soluble anymore</span>
+<span class="sd">    :return: The weight fraction, between 0 and 1. 0 for an empty network, 1 if the total weight is 0</span>
 <span class="sd">    :rtype: float</span>
 
 <span class="sd">    See also:</span>
 <span class="sd">      - :func:`pylimer_tools.calc.structure_analysis.measure_weight_fraction_of_dangling_chains()`</span>
 <span class="sd">      - :func:`pylimer_tools.calc.structure_analysis.measure_weight_fraction_of_soluble_material()`</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">network</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">return</span> <span class="mf">0.0</span>
-
-    <span class="n">weight_fraction_dangling</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">measure_weight_fraction_of_dangling_chains</span><span class="p">(</span>
-        <span class="n">network</span><span class="p">,</span> <span class="n">crosslinker_type</span>
-    <span class="p">)</span>
-
-    <span class="n">weight_fraction_soluble</span> <span class="o">=</span> <span class="n">measure_weight_fraction_of_soluble_material</span><span class="p">(</span><span class="n">network</span><span class="p">)</span>
-
-    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">weight_fraction_dangling</span> <span class="o">-</span> <span class="n">weight_fraction_soluble</span></div>
+    <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">compute_backbone_weight_fraction</span><span class="p">(</span>
+        <span class="n">crosslinker_type</span><span class="p">,</span> <span class="n">soluble_rel_tol</span><span class="o">=</span><span class="n">rel_tol</span><span class="p">,</span> <span class="n">soluble_abs_tol</span><span class="o">=</span><span class="n">abs_tol</span>
+    <span class="p">)</span></div>
 
 
 
@@ -1085,6 +1025,8 @@
 <span class="sd">    .. note::</span>
 <span class="sd">        Currently, only primary dangling chains are taken into account.</span>
 <span class="sd">        There are other methods that incorporate more.</span>
+<span class="sd">        The crosslinker of a dangling chain counts as dangling.</span>
+<span class="sd">        Dangling chains of soluble clusters are included.</span>
 
 <span class="sd">    :param network: The network to compute the weight fraction for</span>
 <span class="sd">    :param crosslinker_type: The atom type to use to split the molecules</span>

@@ -73,16 +73,12 @@ Network saved to temporary file: simple_crosslinked_network.data
 We analyze and visualize the effective functionality of the crosslinker
 nodes after linking:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 62-96 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 62-92 -->
 ```Python
 from collections import Counter
 import matplotlib.pyplot as plt
 
-crosslinkers = universe.get_atoms_by_type(2)
-degrees = universe.get_vertex_degrees()
-func_counts = Counter(
-    degrees[universe.get_vertex_idx_by_atom_id(a.get_id())] for a in crosslinkers
-)
+func_counts = Counter(universe.get_functionalities_of_type(2).tolist())
 
 plt.figure(figsize=(6, 4))
 labels = [f"{k}-functional" for k in sorted(func_counts.keys())]
@@ -113,6 +109,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.056 seconds)
+**Total running time of the script:** (0 minutes 0.100 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-simple-crosslinked-network-py"></a>

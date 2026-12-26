@@ -85,9 +85,9 @@
 - [Acknowledgements](acknowledgements.html.md): Please refer to the CITATION.cff file,
 - [src](modules.html.md): &#42; pylimer_tools package
 - [pylimer_tools package](pylimer_tools.html.md): &#42; pylimer_tools.calc package
-- [pylimer_tools.calc package](pylimer_tools.calc.html.md): This module is deprecated.
+- [pylimer_tools.calc package](pylimer_tools.calc.html.md): This module provides access to various computations introduced in the Miller-Macosko theory.
 - [pylimer_tools.io package](pylimer_tools.io.html.md): Bases: Enum
-- [pylimer_tools.utils package](pylimer_tools.utils.html.md): Store the object in the cache.
+- [pylimer_tools.utils package](pylimer_tools.utils.html.md): Cache the results of slow computations on files, e.g., of parsing large simulation outputs.
 - [pylimer_tools_cpp package](pylimer_tools_cpp.html.md): A collection of utility python functions for handling LAMMPS output and polymers in Python.
 - [detect_loop_entanglements](api/pylimer_tools_cpp.detect_loop_entanglements.html.md): Detect non-unraveling topological entanglements across a Universe by
 - [do_linear_walk_chain_from_to](api/pylimer_tools_cpp.do_linear_walk_chain_from_to.html.md): Get coordinates linearly interpolated from one point to another (both exclusive).
@@ -165,6 +165,7 @@
 - [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
 - [RouseSolverType](api/pylimer_tools_cpp.RouseSolverType.html.md): Bases: Enum
+- [RouseUnwrapMode](api/pylimer_tools_cpp.RouseUnwrapMode.html.md): Bases: Enum
 - [SLESolver](api/pylimer_tools_cpp.SLESolver.html.md): Bases: Enum
 - [SLQConfig](api/pylimer_tools_cpp.SLQConfig.html.md): Bases: pybind11_object
 - [ShearPlane](api/pylimer_tools_cpp.ShearPlane.html.md): Bases: Enum
@@ -172,21 +173,23 @@
 - [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
 - [SlipSpringCollapseHandling](api/pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
+- [SlipSpringRelocationAcceptance](api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md): Bases: Enum
 - [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: Enum
 - [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
 - [StructureSimplificationMode](api/pylimer_tools_cpp.StructureSimplificationMode.html.md): Bases: Enum
 - [Universe](api/pylimer_tools_cpp.Universe.html.md): Bases: pybind11_object
 - [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
+- [VerletSkinMode](api/pylimer_tools_cpp.VerletSkinMode.html.md): Bases: Enum
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:11.745 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:07.569 total execution time for 14 files from auto_examples/force_balance:
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.373 total execution time for 10 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:31.305 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.142 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:02.481 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:20.929 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:14.004 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:07.682 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:49.623 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:02.020 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:04.144 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:02.550 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:04.580 total execution time for 3 files from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:04.751 total execution time for 8 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:08.059 total execution time for 3 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

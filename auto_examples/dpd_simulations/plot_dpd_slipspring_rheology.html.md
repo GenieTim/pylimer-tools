@@ -152,7 +152,7 @@ print(
 ```
 
 ```none
-Demo melt (N_atoms=1125, SS=225): G_GK(0)=16.898, NMA modes=1125, static MEHP plateau=0.4767
+Demo melt (N_atoms=1125, SS=225): G_GK(0)=15.769, NMA modes=1125, static MEHP plateau=0.4888
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 146-151 -->
@@ -270,13 +270,13 @@ def _plot_band(
 
 ```none
                    Condition    <T>  <b^2> G_MEHP [kBT / r_c^3] G_deform(t>250) [kBT / r_c^3]
-         Melt (no SS, Rouse) 1.0015 1.6392    0.0000 +/- 0.0000             0.0118 +/- 0.0329
-         Melt + SS (MC=True) 1.0001 1.6337    0.5201 +/- 0.0160             0.1057 +/- 0.0549
-Melt + SS (MC=False, frozen)      — 1.6267                    —             0.5181 +/- 0.0626
-    Network (no SS, phantom) 1.0015 1.6313    0.0094 +/- 0.0023             0.0486 +/- 0.0432
-  Network + SS (reloc=False) 1.0003 1.6397    0.5533 +/- 0.0105             0.2482 +/- 0.0752
-   Network + SS (reloc=True)      — 1.6436    0.5896 +/- 0.0192             0.1338 +/- 0.0409
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
+         Melt (no SS, Rouse) 1.0009 1.6455    0.0000 +/- 0.0000             0.0141 +/- 0.0224
+         Melt + SS (MC=True) 1.0005 1.6659    0.5149 +/- 0.0179             0.0828 +/- 0.0335
+Melt + SS (MC=False, frozen)      — 1.6601                    —             0.5042 +/- 0.0720
+    Network (no SS, phantom) 1.0021 1.6245    0.0097 +/- 0.0018             0.0263 +/- 0.0323
+  Network + SS (reloc=False) 1.0003 1.6366    0.5562 +/- 0.0192             0.2556 +/- 0.0769
+   Network + SS (reloc=True)      — 1.6337    0.6060 +/- 0.0321             0.1581 +/- 0.0652
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-26).
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 249-262 -->
@@ -603,6 +603,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.946 seconds)
+**Total running time of the script:** (0 minutes 1.757 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>

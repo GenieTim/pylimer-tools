@@ -28,10 +28,18 @@ pylimer\_tools.utils.optimize_dataframe module
    :undoc-members:
    :show-inheritance:
 
-Module contents
----------------
+pylimer\_tools.utils.unit_utility module
+----------------------------------------
 
-.. automodule:: pylimer_tools.utils
+.. automodule:: pylimer_tools.utils.unit_utility
    :members:
    :undoc-members:
    :show-inheritance:
+
+Module contents
+---------------
+
+The functions of the modules above can also be imported from this package directly.
+
+.. automodule:: pylimer_tools.utils
+   :no-members:

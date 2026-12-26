@@ -4,7 +4,12 @@
 
 Bases: [`IntEnum`](https://docs.python.org/3/library/enum.html#enum.IntEnum)
 
-Floating point output quantities
+Floating point output quantities.
+
+The sign of the `PRESSURE` and `STRESS_*` quantities differs between the simulators:
+[`DPDSimulator`](pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) reports the pressure tensor $\mathbf{P} = -\boldsymbol{\sigma}$
+(positive in compression), [`MEHPSimulator`](pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) the Cauchy stress
+$+\boldsymbol{\sigma}$ (positive in tension).
 
 ### Attributes Summary
 

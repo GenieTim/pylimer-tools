@@ -97,7 +97,7 @@ Crosslinker Functionality Distribution
 We analyze and visualize the effective functionality of the crosslinker
 nodes after linking:
 
-.. GENERATED FROM PYTHON SOURCE LINES 62-96
+.. GENERATED FROM PYTHON SOURCE LINES 62-92
 
 .. code-block:: Python
 
@@ -105,11 +105,7 @@ nodes after linking:
     from collections import Counter
     import matplotlib.pyplot as plt
 
-    crosslinkers = universe.get_atoms_by_type(2)
-    degrees = universe.get_vertex_degrees()
-    func_counts = Counter(
-        degrees[universe.get_vertex_idx_by_atom_id(a.get_id())] for a in crosslinkers
-    )
+    func_counts = Counter(universe.get_functionalities_of_type(2).tolist())
 
     plt.figure(figsize=(6, 4))
     labels = [f"{k}-functional" for k in sorted(func_counts.keys())]
@@ -150,7 +146,7 @@ nodes after linking:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.056 seconds)
+   **Total running time of the script:** (0 minutes 0.100 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_simple_crosslinked_network.py:

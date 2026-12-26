@@ -12,6 +12,9 @@ To create a custom force evaluator in Python, subclass this class and implement:
 - [`evaluate_spring_energy()`](#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_energy): Compute strain energy for one spring
 - [`evaluate_spring_force()`](#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_spring_force): Compute force vector for one spring
 
+The `net` passed to overridden methods is only valid during the call; the
+(read-only) arrays may be kept.
+
 ### Methods Summary
 
 | [`evaluate_network_block_diagonal`](#pylimer_tools_cpp.MEHPForceEvaluator.evaluate_network_block_diagonal)(self, net, u)    | Evaluate per-link 3x3 diagonal blocks of the network Hessian.               |

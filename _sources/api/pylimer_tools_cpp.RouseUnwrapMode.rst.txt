@@ -1,0 +1,21 @@
+RouseUnwrapMode
+===============
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: RouseUnwrapMode
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~RouseUnwrapMode.AUTO
+      ~RouseUnwrapMode.BOND_CONTOUR
+      ~RouseUnwrapMode.IMAGE_FLAGS
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: AUTO
+   .. autoattribute:: BOND_CONTOUR
+   .. autoattribute:: IMAGE_FLAGS

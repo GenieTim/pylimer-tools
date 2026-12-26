@@ -46,9 +46,10 @@ dpd_simulator = DPDSimulator(
     seed="12345",  # Set a random seed for reproducibility*
 )
 # %%
-# Note that the random seed does not guarantee the same results across different runs,
-# as the DPD algorithm is inherently stochastic and will produce different results
-# if you use more than one processor.
+# Note that the same seed only gives the same results for the same number of threads,
+# as each OpenMP thread draws from its own stream of random numbers.
+# Use :meth:`~pylimer_tools_cpp.DPDSimulator.set_num_omp_threads` or
+# ``OMP_NUM_THREADS`` to fix it.
 
 # Randomly sample slip-springs
 dpd_simulator.create_slip_springs(num=100)
@@ -66,9 +67,9 @@ with tempfile.TemporaryDirectory() as tmpdir:
     step_output_config.double_values = [
         ComputedDoubleValues.TEMPERATURE,  # Output the temperature
         ComputedDoubleValues.PRESSURE,  # Output the pressure
-        ComputedDoubleValues.STRESS_XX,  # Output the xx component of the stress tensor
-        ComputedDoubleValues.STRESS_YY,  # Output the yy component of the stress tensor
-        ComputedDoubleValues.STRESS_ZZ,  # Output the zz component of the stress tensor
+        ComputedDoubleValues.STRESS_XX,  # Output the xx component of the pressure tensor
+        ComputedDoubleValues.STRESS_YY,  # Output the yy component of the pressure tensor
+        ComputedDoubleValues.STRESS_ZZ,  # Output the zz component of the pressure tensor
     ]
     step_output_config.output_every = 10  # Output every 10 steps
     step_output_config.filename = str(step_output_path)
@@ -100,23 +101,23 @@ with tempfile.TemporaryDirectory() as tmpdir:
     # Read the output files and plot the diagonal stress components and
     # thermodynamic observables
     df = pd.read_csv(step_output_path, sep=r"\s+")
-    avg_df = pd.read_csv(
-        avg_output_path,
-        sep=r"\s+",
-        comment="#",
-        names=["OutputStep", "Step", "Temperature", "Pressure"],
-    )
+    avg_df = pd.read_csv(avg_output_path, sep=r"\s+")
+
+# %%
+# The stress columns of the :class:`~pylimer_tools_cpp.DPDSimulator` hold the pressure
+# tensor :math:`\mathbf{P} = -\boldsymbol{\sigma}`, i.e., they are positive in
+# compression, and the pressure is the mean of the three diagonal components.
 
 fig, ax = plt.subplots(figsize=(7, 4.5))
 for col, label in [
-    ("Stress[0,0]", r"$\sigma_{xx}$"),
-    ("Stress[1,1]", r"$\sigma_{yy}$"),
-    ("Stress[2,2]", r"$\sigma_{zz}$"),
+    ("Stress[0,0]", r"$P_{xx}$"),
+    ("Stress[1,1]", r"$P_{yy}$"),
+    ("Stress[2,2]", r"$P_{zz}$"),
 ]:
     ax.plot(df["Step"], df[col], label=label)
 ax.set_xlabel("Step")
-ax.set_ylabel("Stress [DPD units]")
-ax.set_title("Diagonal Stress Tensor Components")
+ax.set_ylabel("Pressure tensor [DPD units]")
+ax.set_title("Diagonal Pressure Tensor Components")
 ax.grid(True, linestyle="--", alpha=0.5)
 ax.legend()
 plt.tight_layout()

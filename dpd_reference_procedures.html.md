@@ -28,9 +28,22 @@ The simulator has the same conventions:
   Groot and Warren [[GW97](acknowledgements.html.md#id26)] with parameter $\lambda$
   ([`config_lambda()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_lambda)).
 - The stress tensor is reported as the pressure tensor $\mathbf{P} = -\boldsymbol{\sigma}$,
-  including the kinetic, bond, slip-spring and pair-force virial contributions.
-- Slip-spring Monte Carlo moves use the Metropolis criterion at the thermostat
-  temperature $k_B T = \sigma^2 / (2\gamma)$.
+  including the kinetic, bond, slip-spring and pair-force virial contributions. This also
+  holds for the output columns of `ComputedDoubleValues.STRESS_XX` etc.: they are positive
+  in compression, whereas [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) writes the Cauchy stress
+  $+\boldsymbol{\sigma}$ (positive in tension) to the same columns.
+- Changed force-field parameters take effect from the first step of the next
+  [`run_simulation()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.run_simulation) on, for which the forces are
+  re-evaluated. If bonds or slip-springs change, only their own contribution to the forces is
+  exchanged, so that frequent Monte Carlo sequences do not disturb the thermostat.
+- Runs with the same seed are reproducible for a fixed number of threads
+  ([`set_num_omp_threads()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.set_num_omp_threads)) on the CPU, as each thread has
+  its own stream of random numbers. The Metal backend sums in single precision and in varying
+  order, i.e., repeated runs diverge slowly.
+- Slip-spring Monte Carlo moves use the Metropolis–Hastings criterion at the thermostat
+  temperature $k_B T = \sigma^2 / (2\gamma)$, see [Acceptance of slip-spring moves](#dpd-slip-spring-acceptance).
+  With $\sigma = \gamma = 0$, there is no thermostat, and the instantaneous kinetic
+  temperature is used instead.
   With `with_MC=True`, one MC sequence (one relocation sweep, then
   [`config_num_steps_mc()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc) shift sweeps) runs
   whenever the global time step is a multiple of
@@ -100,14 +113,14 @@ the bond-length statistics with and without the rest length.
 
 The simulator follows Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)] by default:
 
-| Ingredient                                                                       | Configuration                                                                                                                                         |
-|----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| $a = 25$, $\sigma = 3$, $k = 2$, $\Delta t = 0.06$, $\rho = 3$                   | defaults                                                                                                                                              |
-| slip-springs created between beads at $r_c/2 < r \le 2 r_c$                      | `config_slipspring_low_cutoff(0.5)`, `config_slipspring_high_cutoff(2.0)` (defaults);<br/>`create_slip_springs(300)` for 3000 beads ($N_e \approx 5$) |
-| shift move: both ends hop to a random neighbour along the chain, Metropolis test | `config_shift_one_at_a_time(False)`, `config_shift_possibility_empty(True)` (defaults)                                                                |
-| a slip-spring collapsing onto one bead is re-created at random                   | `config_slip_spring_collapse_handling(SlipSpringCollapseHandling.RELOCATE_RANDOMLY)` (default)                                                        |
-| relocation of slip-springs at chain ends to new chain ends, Metropolis test      | automatic in each MC sequence                                                                                                                         |
-| 500 DPD steps, then one relocation sweep and 500 shift sweeps                    | `config_num_steps_dpd(500)`, `config_num_steps_mc(500)` (defaults), `run_simulation(n, with_MC=True)`                                                 |
+| Ingredient                                                                       | Configuration                                                                                                                                                                                                                                         |
+|----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| $a = 25$, $\sigma = 3$, $k = 2$, $\Delta t = 0.06$, $\rho = 3$                   | defaults                                                                                                                                                                                                                                              |
+| slip-springs created between beads at $r_c/2 < r \le 2 r_c$                      | `config_slipspring_low_cutoff(0.5)`, `config_slipspring_high_cutoff(2.0)` (defaults);<br/>`create_slip_springs(300)` for 3000 beads ($N_e \approx 5$)                                                                                                 |
+| shift move: both ends hop to a random neighbour along the chain, Metropolis test | `config_shift_one_at_a_time(False)`, `config_shift_possibility_empty(True)` (defaults)                                                                                                                                                                |
+| a slip-spring collapsing onto one bead is re-created at random                   | `config_slip_spring_collapse_handling(SlipSpringCollapseHandling.RELOCATE_RANDOMLY)` (default)                                                                                                                                                        |
+| relocation of slip-springs at chain ends to new chain ends, Metropolis test      | automatic in each MC sequence;<br/>`config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)`<br/>for the acceptance rule of the paper, see [Acceptance of slip-spring moves](#dpd-slip-spring-acceptance) |
+| 500 DPD steps, then one relocation sweep and 500 shift sweeps                    | `config_num_steps_dpd(500)`, `config_num_steps_mc(500)` (defaults), `run_simulation(n, with_MC=True)`                                                                                                                                                 |
 
 A slip-spring that connects two beads that are already bonded (or already
 connected by another slip-spring) exerts no force; its energy still enters the
@@ -166,6 +179,61 @@ stretch the resulting networks uniaxially.
 Molecules for `allow_intramolecular=False` are the connected components of the
 bonds when the simulator is constructed, i.e., the original chains, so step 2 still
 forbids links within one chain after step 1 has joined chains together.
+
+<a id="dpd-slip-spring-acceptance"></a>
+
+## Acceptance of slip-spring moves
+
+At fixed bead positions, the slip-springs should sample the canonical distribution
+$\pi \propto \exp(-U / k_B T)$ over all pairs of admissible beads. A move from
+$x$ to $y$ that is proposed with probability $q(x \to y)$ satisfies
+detailed balance if it is accepted with the probability (Metropolis–Hastings)
+
+$$
+\min\left(1, \frac{q(y \to x)}{q(x \to y)}
+\exp\left(-\frac{U(y) - U(x)}{k_B T}\right)\right).
+$$
+
+**Shift.** An end on a bead with two bonds hops to either neighbour with probability 1/2.
+With `config_shift_possibility_empty(True)` (default), an end on a chain end hops to its
+only neighbour with probability 1/2, too, and stays otherwise. The proposal is then symmetric,
+and the ratio is 1. With `False`, it always hops, i.e., $q = 1$ towards the chain
+interior and $q = 1/2$ back. The acceptance includes the resulting factor of 1/2 or 2,
+respectively, for each of the ends that are moved.
+
+**Relocation.** A slip-spring with an end on one of the $N_e$ chain ends is proposed to
+connect a new pair of beads: a chain end $e$ drawn uniformly, and one of the
+$n(e)$ admissible beads at a distance $r_\mathrm{low} < r \le r_\mathrm{high}$
+from it. The proposal does not depend on the current pair. As a pair $(a, b)$ can be
+drawn from either side,
+
+$$
+q(a, b) = \frac{1}{N_e} \left(\frac{[a\ \text{is a chain end}]}{n(a)} +
+\frac{[b\ \text{is a chain end}]}{n(b)}\right)
+$$
+
+if the length of the pair is within the two cut-offs, and $q(a, b) = 0$ otherwise.
+The ratio $q(\text{old}) / q(\text{new})$ is not 1: it is larger for a new pair with many
+possible partners. In particular, a slip-spring that was stretched beyond
+$r_\mathrm{high}$ or contracted below $r_\mathrm{low}$ must not relocate, since
+the reverse move can never be proposed.
+
+The Metropolis test of the published procedures omits this ratio. It favours beads with few
+possible partners, and depletes the slip-springs outside of the cut-offs. For
+$k = 2$, about 12 % of all slip-springs of a melt are shorter than 0.5 or longer than 2 at
+equilibrium. Select `SlipSpringRelocationAcceptance.METROPOLIS` to follow the papers
+literally.
+
+Two moves have no reverse, whatever the acceptance rule, and violate detailed balance by
+construction:
+
+- `SlipSpringCollapseHandling.RELOCATE_RANDOMLY` (default, as published by
+  Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)]) re-creates a slip-spring elsewhere. Use `REJECT`
+  for strict detailed balance.
+- During crosslinking, a bead may gain a third bond while it carries a slip-spring. The
+  slip-spring can leave this bead, along any of its bonds, but not return. Slip-springs on
+  beads of the crosslinker type are also relocated; those on other branched beads are only
+  shifted.
 
 ## Observables
 

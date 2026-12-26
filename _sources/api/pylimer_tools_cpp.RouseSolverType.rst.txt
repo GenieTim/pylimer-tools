@@ -10,12 +10,14 @@ RouseSolverType
 
    .. autosummary::
 
+      ~RouseSolverType.AUTO
       ~RouseSolverType.CONJUGATE_GRADIENT
       ~RouseSolverType.DIRECT_LDLT
       ~RouseSolverType.DIRECT_LLT
 
    .. rubric:: Attributes Documentation
 
+   .. autoattribute:: AUTO
    .. autoattribute:: CONJUGATE_GRADIENT
    .. autoattribute:: DIRECT_LDLT
    .. autoattribute:: DIRECT_LLT

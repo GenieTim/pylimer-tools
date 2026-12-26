@@ -20,7 +20,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="pylimer_tools_cpp.RouseSolverType.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="SLESolver" href="pylimer_tools_cpp.SLESolver.html"><link rel="prev" title="RouseSimulationResult" href="pylimer_tools_cpp.RouseSimulationResult.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="RouseUnwrapMode" href="pylimer_tools_cpp.RouseUnwrapMode.html"><link rel="prev" title="RouseSimulationResult" href="pylimer_tools_cpp.RouseSimulationResult.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>RouseSolverType - pylimer-tools</title>
@@ -404,6 +404,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -411,11 +412,13 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -474,13 +477,16 @@
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT" title="pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.AUTO" title="pylimer_tools_cpp.RouseSolverType.AUTO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUTO</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT" title="pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DIRECT_LDLT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT" title="pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONJUGATE_GRADIENT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LLT" title="pylimer_tools_cpp.RouseSolverType.DIRECT_LLT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DIRECT_LLT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT" title="pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DIRECT_LDLT</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LLT" title="pylimer_tools_cpp.RouseSolverType.DIRECT_LLT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DIRECT_LLT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -488,18 +494,23 @@
 </div>
 <p class="rubric">Attributes Documentation</p>
 <dl class="py attribute">
+<dt class="sig sig-object py" id="pylimer_tools_cpp.RouseSolverType.AUTO">
+<span class="sig-name descname"><span class="pre">AUTO</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.AUTO" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT">
-<span class="sig-name descname"><span class="pre">CONJUGATE_GRADIENT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">CONJUGATE_GRADIENT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT">
-<span class="sig-name descname"><span class="pre">DIRECT_LDLT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">DIRECT_LDLT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pylimer_tools_cpp.RouseSolverType.DIRECT_LLT">
-<span class="sig-name descname"><span class="pre">DIRECT_LLT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LLT" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">DIRECT_LLT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LLT" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -511,12 +522,12 @@
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="pylimer_tools_cpp.SLESolver.html">
+          <a class="next-page" href="pylimer_tools_cpp.RouseUnwrapMode.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">SLESolver</div>
+                <div class="title">RouseUnwrapMode</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -563,6 +574,7 @@
             <ul>
 <li><a class="reference internal" href="#">RouseSolverType</a><ul>
 <li><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType"><code class="docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a><ul>
+<li><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.AUTO"><code class="docutils literal notranslate"><span class="pre">RouseSolverType.AUTO</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.CONJUGATE_GRADIENT"><code class="docutils literal notranslate"><span class="pre">RouseSolverType.CONJUGATE_GRADIENT</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LDLT"><code class="docutils literal notranslate"><span class="pre">RouseSolverType.DIRECT_LDLT</span></code></a></li>
 <li><a class="reference internal" href="#pylimer_tools_cpp.RouseSolverType.DIRECT_LLT"><code class="docutils literal notranslate"><span class="pre">RouseSolverType.DIRECT_LLT</span></code></a></li>

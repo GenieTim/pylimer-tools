@@ -1,0 +1,19 @@
+VerletSkinMode
+==============
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: VerletSkinMode
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~VerletSkinMode.AUTO
+      ~VerletSkinMode.FIXED
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: AUTO
+   .. autoattribute:: FIXED

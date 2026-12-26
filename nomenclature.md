@@ -61,6 +61,63 @@ Understanding these terms is crucial for effective use of the library.
 **End-to-End Distance**
 : The Euclidean distance between the two terminal atoms of a linear polymer chain.
 
+<a id="nomenclature-stoichiometry"></a>
+
+## Stoichiometry & Conversion
+
+These symbols describe end-linked networks of $A_f$ crosslinkers with bifunctional ($B_2$)
+and monofunctional ($B_1$) strands, in which $A$ sites react with $B$ sites only.
+They are used, e.g., in [`pylimer_tools.calc.miller_macosko_theory`](pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_theory),
+[`pylimer_tools.calc.stoichiometric_relationships`](pylimer_tools.calc.md#module-pylimer_tools.calc.stoichiometric_relationships) and [`pylimer_tools.calc.structure_analysis`](pylimer_tools.calc.md#module-pylimer_tools.calc.structure_analysis).
+Square brackets with an index 0 denote initial concentrations, before the reaction.
+
+**Crosslinker Functionality** $f$
+: The number of reactive sites of a crosslinker, whether they have reacted or not.
+  Computed from a structure, it is the maximum functionality observed among the crosslinkers, which is
+  too low if none of them has reacted completely.
+
+**Stoichiometric Imbalance** $r$
+: The number of reactive sites of the crosslinkers, divided by the number of reactive sites of the strands,
+  <br/>
+  $$
+  r = \frac{f [A_f]_0}{2 [B_2]_0 + [B_1]_0}
+  <br/>
+  $$
+  <br/>
+  $r > 1$ means an excess of crosslinkers.
+  See [`compute_stoichiometric_imbalance()`](pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance).
+
+**Crosslinker Conversion** $p_A$ ($p$)
+: The fraction of the crosslinkers’ reactive sites that have reacted.
+  Since every bond consumes one site of each kind, the conversion of the strands’ sites is $p_B = r p_A$,
+  and $p_A \in [0, \min(1, 1/r)]$.
+  All functions in [`pylimer_tools.calc.miller_macosko_theory`](pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_theory) expect this conversion as `p`.
+  See [`compute_crosslinker_conversion()`](pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion).
+
+**Extent of Reaction** $p_{\min}$
+: The conversion of the *minority* species, i.e., the number of bonds formed divided by the
+  maximum number of bonds that can be formed,
+  <br/>
+  $$
+  p_{\min} = \max(p_A, p_B) = \max(1, r) \, p_A \in [0, 1]
+  <br/>
+  $$
+  <br/>
+  It equals $p_A$ for $r \leq 1$ only.
+  See [`compute_extent_of_reaction()`](pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_extent_of_reaction).
+
+**Fraction of Bifunctional Reactive Sites** $b_2$
+: The fraction of the strands’ reactive sites that belong to bifunctional strands,
+  <br/>
+  $$
+  b_2 = \frac{2 [B_2]_0}{2 [B_2]_0 + [B_1]_0}
+  <br/>
+  $$
+  <br/>
+  $b_2 = 1$ means that there are no monofunctional strands.
+  It is not the number fraction of bifunctional strands, which is $b_2 / (2 - b_2)$
+  ([`compute_number_fractions()`](pylimer_tools.calc.md#pylimer_tools.calc.stoichiometric_relationships.compute_number_fractions)).
+
 <a id="nomenclature-entanglements"></a>
 
 ## Entanglement & Force Balance Terms

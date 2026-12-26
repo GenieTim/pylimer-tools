@@ -406,6 +406,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -413,11 +414,13 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -572,7 +575,7 @@
 <td><p>Hardware compute backend for approximate spectral methods.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ComputedDoubleValues.html#pylimer_tools_cpp.ComputedDoubleValues" title="pylimer_tools_cpp.ComputedDoubleValues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ComputedDoubleValues</span></code></a>(*values)</p></td>
-<td><p>Floating point output quantities</p></td>
+<td><p>Floating point output quantities.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ComputedIntValues.html#pylimer_tools_cpp.ComputedIntValues" title="pylimer_tools_cpp.ComputedIntValues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ComputedIntValues</span></code></a>(*values)</p></td>
 <td><p>Integer output quantities</p></td>
@@ -724,26 +727,32 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html#pylimer_tools_cpp.RouseSolverType" title="pylimer_tools_cpp.RouseSolverType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseSolverType</span></code></a>(*values)</p></td>
 <td><p>Linear solver algorithm for implicit Rouse/Brownian time-stepping.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html#pylimer_tools_cpp.RouseUnwrapMode" title="pylimer_tools_cpp.RouseUnwrapMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RouseUnwrapMode</span></code></a>(*values)</p></td>
+<td><p>How to get free-space coordinates from the wrapped ones of a Universe.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver" title="pylimer_tools_cpp.SLESolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLESolver</span></code></a>(*values)</p></td>
 <td><p>Solver for sparse linear equation systems.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>(self[, num_steps, ...])</p></td>
 <td><p>Configuration for Stochastic Lanczos Quadrature (SLQ).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html#pylimer_tools_cpp.ShearPlane" title="pylimer_tools_cpp.ShearPlane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ShearPlane</span></code></a>(*values)</p></td>
 <td><p>Simple shear planes specifying displaced axis followed by gradient axis.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod" title="pylimer_tools_cpp.SlipLinkRelaxationMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationMethod</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod" title="pylimer_tools_cpp.SlipLinkRelaxationMethod"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationMethod</span></code></a>(*values)</p></td>
 <td><p>Coordinate/partition update strategy for slip-link relaxation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>(self[, config])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>(self[, config])</p></td>
 <td><p>Iterative alternating coordinate and contour-partition relaxation solver for slip-link networks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode" title="pylimer_tools_cpp.SlipMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipMode</span></code></a>(*values)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode" title="pylimer_tools_cpp.SlipMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipMode</span></code></a>(*values)</p></td>
 <td><p>Mobility of entanglement links along polymer strands.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling" title="pylimer_tools_cpp.SlipSpringCollapseHandling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling</span></code></a>(*values)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling" title="pylimer_tools_cpp.SlipSpringCollapseHandling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling</span></code></a>(*values)</p></td>
 <td><p>How a slip-spring shift move that would place both slip-spring ends on the same bead is treated.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html#pylimer_tools_cpp.SlipSpringRelocationAcceptance" title="pylimer_tools_cpp.SlipSpringRelocationAcceptance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlipSpringRelocationAcceptance</span></code></a>(*values)</p></td>
+<td><p>Acceptance rule of the slip-spring relocation move.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html#pylimer_tools_cpp.StrandCategory" title="pylimer_tools_cpp.StrandCategory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StrandCategory</span></code></a>(*values)</p></td>
 <td><p>Topological category of a strand in a CrosslinkerUniverse.</p></td>
@@ -760,7 +769,10 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence" title="pylimer_tools_cpp.UniverseSequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UniverseSequence</span></code></a>(self)</p></td>
 <td><p>This class represents a sequence of Universes, with the Universe's data only being read on request.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html#pylimer_tools_cpp.ZScoreMaxDistanceProvider" title="pylimer_tools_cpp.ZScoreMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ZScoreMaxDistanceProvider</span></code></a>(self, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html#pylimer_tools_cpp.VerletSkinMode" title="pylimer_tools_cpp.VerletSkinMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">VerletSkinMode</span></code></a>(*values)</p></td>
+<td><p>How the Verlet neighbour-list skin distance is chosen.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html#pylimer_tools_cpp.ZScoreMaxDistanceProvider" title="pylimer_tools_cpp.ZScoreMaxDistanceProvider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ZScoreMaxDistanceProvider</span></code></a>(self, ...)</p></td>
 <td><p>For MC generation, converts the <span class="math notranslate nohighlight">\(N\)</span> to a maximum distance within which to sample.</p></td>
 </tr>
 </tbody>

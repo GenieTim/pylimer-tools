@@ -30,7 +30,7 @@ Initialize the NormalModeAnalyzer from bond/spring edge lists.
 | [`density_of_states`](#pylimer_tools_cpp.NormalModeAnalyzer.density_of_states)(self, lambda_grid[, config]) | Compute continuous density of states (DOS) on lambda_grid using KPM.                 |
 | [`from_matrix`](#pylimer_tools_cpp.NormalModeAnalyzer.from_matrix)(matrix)                            | Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix. |
 | [`from_universe`](#pylimer_tools_cpp.NormalModeAnalyzer.from_universe)(universe[, entanglements])       | Construct a NormalModeAnalyzer from a Universe's atom-bond graph.                    |
-| [`solve_approx`](#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx)(self[, config])                   | Compute an approximate / stochastic normal mode spectrum.                            |
+| [`solve_approx`](#pylimer_tools_cpp.NormalModeAnalyzer.solve_approx)(\*args, \*\*kwargs)               | Overloaded function.                                                                 |
 | [`solve_exact`](#pylimer_tools_cpp.NormalModeAnalyzer.solve_exact)(self[, solver, ...])               | Compute exact eigenvalues (and optionally eigenvectors).                             |
 
 ### Attributes Documentation
@@ -97,14 +97,36 @@ Construct a NormalModeAnalyzer from a Universe’s atom-bond graph.
 * **Returns:**
   NormalModeAnalyzer instance
 
-#### solve_approx(self: [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer), config: [pylimer_tools_cpp.SLQConfig](pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig) | [pylimer_tools_cpp.HybridConfig](pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig) | [pylimer_tools_cpp.KPMConfig](pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [pylimer_tools_cpp.NormalModeSpectrum](pylimer_tools_cpp.NormalModeSpectrum.html.md#pylimer_tools_cpp.NormalModeSpectrum)
+#### solve_approx(\*args, \*\*kwargs)
 
-Compute an approximate / stochastic normal mode spectrum.
+Overloaded function.
 
-* **Parameters:**
-  **config** – SLQConfig, HybridConfig, KPMConfig, or None for AUTO
-* **Returns:**
-  NormalModeSpectrum instance
+1. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: None = None) -> pylimer_tools_cpp.NormalModeSpectrum
+   > Compute an approximate / stochastic normal mode spectrum, automatically
+   > choosing the method and its configuration.
+   > * **return:**
+   >   NormalModeSpectrum instance
+2. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.SLQConfig) -> pylimer_tools_cpp.NormalModeSpectrum
+   > Compute an approximate normal mode spectrum using stochastic Lanczos
+   > quadrature.
+   > * **param config:**
+   >   SLQConfig instance
+   > * **return:**
+   >   NormalModeSpectrum instance
+3. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.HybridConfig) -> pylimer_tools_cpp.NormalModeSpectrum
+   > Compute an approximate normal mode spectrum, combining exact slow modes
+   > with a stochastic estimate of the remaining ones.
+   > * **param config:**
+   >   HybridConfig instance
+   > * **return:**
+   >   NormalModeSpectrum instance
+4. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.KPMConfig) -> pylimer_tools_cpp.NormalModeSpectrum
+   > Compute an approximate normal mode spectrum using the kernel polynomial
+   > method.
+   > * **param config:**
+   >   KPMConfig instance
+   > * **return:**
+   >   NormalModeSpectrum instance
 
 #### solve_exact(self: [pylimer_tools_cpp.NormalModeAnalyzer](#pylimer_tools_cpp.NormalModeAnalyzer), solver: [pylimer_tools_cpp.NormalModeSolver](pylimer_tools_cpp.NormalModeSolver.html.md#pylimer_tools_cpp.NormalModeSolver) = NormalModeSolver.AUTO, compute_eigenvectors: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, decompose_components: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, num_modes: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [pylimer_tools_cpp.NormalModeSpectrum](pylimer_tools_cpp.NormalModeSpectrum.html.md#pylimer_tools_cpp.NormalModeSpectrum)
 

@@ -406,6 +406,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -413,11 +414,13 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -540,9 +543,25 @@ above the target only if there are no more strand ends to link.</p>
 displacements are evaluated directly in Cartesian free space without minimum-image wrapping
 or tracked periodic box offsets.</p></li>
 <li><p><strong>Universe initialization</strong>: When constructing from a <a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe" title="pylimer_tools_cpp.Universe"><code class="xref py py-class docutils literal notranslate"><span class="pre">Universe</span></code></a>
-(via constructor or <code class="docutils literal notranslate"><span class="pre">from_universe</span></code>), unwrapped vertex coordinates are extracted whenever
-periodic image flags (<code class="docutils literal notranslate"><span class="pre">nx</span></code>, <code class="docutils literal notranslate"><span class="pre">ny</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>) are present; otherwise, wrapped vertex
-coordinates are used directly as free-space positions.</p></li>
+(via constructor or <code class="docutils literal notranslate"><span class="pre">from_universe</span></code>), the coordinates are unwrapped once, according to
+<a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html#pylimer_tools_cpp.RouseUnwrapMode" title="pylimer_tools_cpp.RouseUnwrapMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">RouseUnwrapMode</span></code></a>:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">IMAGE_FLAGS</span></code> trusts the periodic image flags (<code class="docutils literal notranslate"><span class="pre">nx</span></code>, <code class="docutils literal notranslate"><span class="pre">ny</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>). Bonds can then be
+longer than half the box length, but the flags have to be right for every bond. They are not
+for bonds formed between different periodic images, e.g. during the curing with
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDSimulator</span></code></a>: choose <code class="docutils literal notranslate"><span class="pre">BOND_CONTOUR</span></code> for these.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BOND_CONTOUR</span></code> ignores the flags and walks along the bonds of each molecule, starting from
+its first atom. This assumes that all bonds are shorter than half the box length.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AUTO</span></code> (the default) uses the image flags if any of them is non-zero in the whole universe.
+If all are zero, they are considered missing, and the bonds are followed. Pass
+<code class="docutils literal notranslate"><span class="pre">IMAGE_FLAGS</span></code> if the flags are zero on purpose and there are bonds longer than half the box.</p></li>
+</ul>
+</li>
+<li><p><strong>Structures connected to their own periodic images</strong>: percolating networks and box-spanning
+loops cannot be represented in free space. Some of their bonds (with <code class="docutils literal notranslate"><span class="pre">BOND_CONTOUR</span></code>, one per
+independent box-spanning cycle) start out stretched by about the box length, and contract, as
+nothing holds the structure at the size of the box. Use
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDSimulator</span></code></a> or <a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> for these.</p></li>
 <li><p><strong>0-based vertex indexing</strong>: Edge lists, node queries (such as <code class="docutils literal notranslate"><span class="pre">end_to_end_node_a</span></code> /
 <code class="docutils literal notranslate"><span class="pre">end_to_end_node_b</span></code>), and <code class="docutils literal notranslate"><span class="pre">Universe</span></code> bond extraction use contiguous 0-based graph
 vertex indices <span class="math notranslate nohighlight">\([0, N - 1]\)</span> (not 1-based LAMMPS atom IDs).</p></li>

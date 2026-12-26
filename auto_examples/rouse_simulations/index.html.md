@@ -22,7 +22,7 @@ $\boldsymbol{\xi}_t$ has i.i.d. standard normal entries. All three Cartesian
 coordinates share a single sparse factorization of
 $\mathbf{A} = \mathbf{I} + \Delta t \frac{k}{\gamma} \mathbf{L}$, configurable
 through [`RouseSolverType`](../../api/pylimer_tools_cpp.RouseSolverType.html.md#pylimer_tools_cpp.RouseSolverType) (direct sparse LDLT, direct sparse
-LLT, or iterative Conjugate Gradient).
+LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 

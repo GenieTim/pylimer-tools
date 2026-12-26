@@ -296,7 +296,7 @@ $\boldsymbol{\xi}_t$ has i.i.d. standard normal entries. All three Cartesian
 coordinates share a single sparse factorization of
 $\mathbf{A} = \mathbf{I} + \Delta t \frac{k}{\gamma} \mathbf{L}$, configurable
 through [`RouseSolverType`](../api/pylimer_tools_cpp.RouseSolverType.html.md#pylimer_tools_cpp.RouseSolverType) (direct sparse LDLT, direct sparse
-LLT, or iterative Conjugate Gradient).
+LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 
@@ -337,7 +337,7 @@ If you want even more control, you could assemble your own decomposition algorit
 
 See [Decompose/Split Structure](structure_analysis/plot_decompose_structure.html.md) for network decomposition examples,
 [End-to-End Distribution](structure_analysis/plot_end_to_end_distribution.html.md) for computing chain end-to-end distance distributions, and
-[Extract Synthesis Parameters](structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via `compute_stoichiometric_imbalance()`, `compute_crosslinker_conversion()`, and [`determine_functionality_per_type()`](../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+[Extract Synthesis Parameters](structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
 ### Finding Loops
 

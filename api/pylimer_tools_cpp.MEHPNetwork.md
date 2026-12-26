@@ -150,9 +150,17 @@ Overloaded function.
 
 Affinely deform network coordinates and baked box offsets to target_box.
 
-1. deform_to(self: pylimer_tools_cpp.MEHPNetwork, target_box: pylimer_tools_cpp.Box, u: object) -> None
+1. deform_to(self: pylimer_tools_cpp.MEHPNetwork, target_box: pylimer_tools_cpp.Box, u: numpy.typing.NDArray[numpy.float64]) -> None
 
 Affinely deform network coordinates, displacements u, and baked box offsets to target_box.
+
+* **Parameters:**
+  **u** – Displacements (writeable, one-dimensional float64 array), updated in-place.
+  If links are removed, the leading `3 * net.nr_of_links` entries are the
+  displacements of the remaining links, and all others are set to NaN.
+* **Raises:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If `u` is not a float64 array
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If `u` is read-only or not one-dimensional
 
 #### evaluate_spring_lengths(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[m, 1]']
 
@@ -256,9 +264,17 @@ Compute per-spring directional Gamma factors `r_{i,dir}^2 / (N_i * b02)` along C
 
 Return all active spring indices incident to link_idx.
 
-#### simplify(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [object](https://docs.python.org/3/builtins/functions.html#object), mode: [pylimer_tools_cpp.StructureSimplificationMode](pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode), tolerance: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-09, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0) → [int](https://docs.python.org/3/builtins/functions.html#int)
+#### simplify(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: numpy.typing.NDArray[numpy.float64], mode: [pylimer_tools_cpp.StructureSimplificationMode](pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode), tolerance: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1e-09, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, breaking_length: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1.0) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Run iterative topology simplification until convergence.
+
+* **Parameters:**
+  **u** – Displacements (writeable, one-dimensional float64 array), updated in-place.
+  If links are removed, the leading `3 * net.nr_of_links` entries are the
+  displacements of the remaining links, and all others are set to NaN.
+* **Raises:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If `u` is not a float64 array
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If `u` is read-only or not one-dimensional
 
 #### validate(self: [pylimer_tools_cpp.MEHPNetwork](#pylimer_tools_cpp.MEHPNetwork), u: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'] = array([], dtype=float64)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

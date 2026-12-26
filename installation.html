@@ -406,6 +406,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -413,11 +414,13 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -491,19 +494,34 @@ since 2009) is required. For older CPUs, install from source with
 <p>Before installing from source, ensure you have the following development tools:</p>
 <p><strong>On macOS/Linux:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Install git and build tools</span>
-<span class="c1"># On macOS (using Homebrew):</span>
-brew<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>cmake<span class="w"> </span>bison<span class="w"> </span>flex<span class="w"> </span>python3
+<span class="c1"># On macOS (using Homebrew; libomp enables multi-threading):</span>
+brew<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>cmake<span class="w"> </span>libomp<span class="w"> </span>python3
 
 <span class="c1"># On Ubuntu/Debian:</span>
 sudo<span class="w"> </span>apt-get<span class="w"> </span>update
-sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>build-essential<span class="w"> </span>cmake<span class="w"> </span>python3-dev<span class="w"> </span>bison<span class="w"> </span>flex
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>build-essential<span class="w"> </span>cmake<span class="w"> </span>python3-dev
 
 <span class="c1"># On CentOS/RHEL/Fedora:</span>
-sudo<span class="w"> </span>yum<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>gcc-c++<span class="w"> </span>cmake<span class="w"> </span>python3-devel<span class="w"> </span>bison<span class="w"> </span>flex
+sudo<span class="w"> </span>yum<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>gcc-c++<span class="w"> </span>cmake<span class="w"> </span>python3-devel
 <span class="c1"># or for newer versions:</span>
-sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>gcc-c++<span class="w"> </span>cmake<span class="w"> </span>python3-devel<span class="w"> </span>bison<span class="w"> </span>flex
+sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>gcc-c++<span class="w"> </span>cmake<span class="w"> </span>python3-devel
 </pre></div>
 </div>
+<p>CMake 3.30 or newer is needed; <code class="docutils literal notranslate"><span class="pre">pip</span></code> provides it during the installation if
+the one of your system is older.</p>
+<p>Optionally, install zlib and libzstd to read and write compressed files
+(<code class="docutils literal notranslate"><span class="pre">.gz</span></code> and <code class="docutils literal notranslate"><span class="pre">.zst</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># On macOS (zlib is part of the system):</span>
+brew<span class="w"> </span>install<span class="w"> </span>zstd
+
+<span class="c1"># On Ubuntu/Debian:</span>
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>zlib1g-dev<span class="w"> </span>libzstd-dev
+
+<span class="c1"># On CentOS/RHEL/Fedora:</span>
+sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>zlib-devel<span class="w"> </span>libzstd-devel
+</pre></div>
+</div>
+<p>The remaining C++ dependencies are downloaded during the build.</p>
 <p><strong>On Windows:</strong></p>
 <ol class="arabic simple">
 <li><p>Install <a class="reference external" href="https://visualstudio.microsoft.com/vs/community/">Visual Studio Community</a> with C++ development tools</p></li>
@@ -515,7 +533,7 @@ sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> <
 <h3>Installation from Source<a class="headerlink" href="#installation-from-source" title="Link to this heading">¶</a></h3>
 <ol class="arabic">
 <li><p><strong>Clone the repository:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/GenieTim/pylimer-tools.git
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>--recurse-submodules<span class="w"> </span>https://github.com/GenieTim/pylimer-tools.git
 <span class="nb">cd</span><span class="w"> </span>pylimer-tools
 </pre></div>
 </div>

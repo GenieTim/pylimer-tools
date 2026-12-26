@@ -41,11 +41,13 @@ Overloaded function.
    >   Temperature
    > * **param dt:**
    >   Integration time step
-3. \_\_init_\_(self: pylimer_tools_cpp.RouseBrownianSimulator, universe: pylimer_tools_cpp.Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01) -> None
+3. \_\_init_\_(self: pylimer_tools_cpp.RouseBrownianSimulator, universe: pylimer_tools_cpp.Universe, gamma: typing.SupportsFloat | typing.SupportsIndex = 1.0, k: typing.SupportsFloat | typing.SupportsIndex = 1.0, T: typing.SupportsFloat | typing.SupportsIndex = 1.0, dt: typing.SupportsFloat | typing.SupportsIndex = 0.01, unwrap_mode: pylimer_tools_cpp.RouseUnwrapMode = RouseUnwrapMode.AUTO) -> None
    > Construct from a Universe’s atom-bond graph and initial coordinates.
-   > Initializes unwrapped coordinates when image flags are present;
-   > subsequent dynamics run in free space without periodic boundary
-   > conditions.
+   > The coordinates are unwrapped once, as the dynamics run in free space
+   > without periodic boundary conditions. Structures that are connected
+   > to their own periodic images (percolating networks, box-spanning
+   > loops) have no equivalent in free space: some of their bonds start
+   > out stretched by about the box length, and contract.
    > * **param universe:**
    >   Universe instance
    > * **param gamma:**
@@ -56,6 +58,8 @@ Overloaded function.
    >   Temperature
    > * **param dt:**
    >   Integration time step
+   > * **param unwrap_mode:**
+   >   How to unwrap the coordinates
 
 ### Methods Summary
 
@@ -68,12 +72,13 @@ Overloaded function.
 | [`create_ring`](#pylimer_tools_cpp.RouseBrownianSimulator.create_ring)(num_nodes[, gamma, k, T, dt])         | Create a RouseBrownianSimulator for a ring polymer of num_nodes beads.                                                                      |
 | [`create_star`](#pylimer_tools_cpp.RouseBrownianSimulator.create_star)(num_arms[, arm_length, gamma, ...])   | Create a RouseBrownianSimulator for a star polymer with num_arms arms of arm_length bonds each.                                             |
 | [`from_matrix`](#pylimer_tools_cpp.RouseBrownianSimulator.from_matrix)(L[, gamma, k, T, dt])                 | Create a RouseBrownianSimulator from a sparse graph Laplacian matrix L.                                                                     |
-| [`from_universe`](#pylimer_tools_cpp.RouseBrownianSimulator.from_universe)(universe[, gamma, k, T, dt])        | Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph and coordinates.                                                  |
+| [`from_universe`](#pylimer_tools_cpp.RouseBrownianSimulator.from_universe)(universe[, gamma, k, T, dt, ...])   | Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph and coordinates.                                                  |
 | [`get_center_of_mass`](#pylimer_tools_cpp.RouseBrownianSimulator.get_center_of_mass)(self)                          | Compute the 3D center of mass of all nodes.                                                                                                 |
 | [`get_cg_max_iterations`](#pylimer_tools_cpp.RouseBrownianSimulator.get_cg_max_iterations)(self)                       | Get the maximum iteration limit for Conjugate Gradient solves.                                                                              |
 | [`get_cg_tolerance`](#pylimer_tools_cpp.RouseBrownianSimulator.get_cg_tolerance)(self)                            | Get the relative residual tolerance for Conjugate Gradient solves.                                                                          |
 | [`get_diffusion_coefficient`](#pylimer_tools_cpp.RouseBrownianSimulator.get_diffusion_coefficient)(self)                   | Get the bead diffusion coefficient D = kB \* T / gamma.                                                                                     |
 | [`get_dt`](#pylimer_tools_cpp.RouseBrownianSimulator.get_dt)(self)                                      | Get the integration time step dt.                                                                                                           |
+| [`get_effective_solver_type`](#pylimer_tools_cpp.RouseBrownianSimulator.get_effective_solver_type)(self)                   | Get the linear solver type used with the current parameters, i.e., with AUTO resolved.                                                      |
 | [`get_end_to_end_distance`](#pylimer_tools_cpp.RouseBrownianSimulator.get_end_to_end_distance)(self[, node_a, node_b])   | Compute the Euclidean distance between node_a and node_b (None defaults to N - 1).                                                          |
 | [`get_end_to_end_vector`](#pylimer_tools_cpp.RouseBrownianSimulator.get_end_to_end_vector)(self[, node_a, node_b])     | Compute the 3D vector from node_a to node_b (None defaults to N - 1).                                                                       |
 | [`get_gamma`](#pylimer_tools_cpp.RouseBrownianSimulator.get_gamma)(self)                                   | Get the friction coefficient gamma.                                                                                                         |
@@ -86,7 +91,7 @@ Overloaded function.
 | [`get_potential_energy`](#pylimer_tools_cpp.RouseBrownianSimulator.get_potential_energy)(self)                        | Compute the harmonic spring potential energy of the current configuration.                                                                  |
 | [`get_radius_of_gyration`](#pylimer_tools_cpp.RouseBrownianSimulator.get_radius_of_gyration)(self)                      | Compute the radius of gyration of the current bead configuration.                                                                           |
 | [`get_shifted_matrix`](#pylimer_tools_cpp.RouseBrownianSimulator.get_shifted_matrix)(self)                          | Get the shifted implicit stepping matrix A = I + dt \* (k / gamma) \* L.                                                                    |
-| [`get_solver_type`](#pylimer_tools_cpp.RouseBrownianSimulator.get_solver_type)(self)                             | Get the active linear solver type.                                                                                                          |
+| [`get_solver_type`](#pylimer_tools_cpp.RouseBrownianSimulator.get_solver_type)(self)                             | Get the selected linear solver type (possibly AUTO).                                                                                        |
 | [`get_temperature`](#pylimer_tools_cpp.RouseBrownianSimulator.get_temperature)(self)                             | Get the temperature T.                                                                                                                      |
 | [`initialize_linear_positions`](#pylimer_tools_cpp.RouseBrownianSimulator.initialize_linear_positions)(self[, ...])          | Initialize bead positions spaced along a Cartesian axis (Axis.X, Axis.Y, or Axis.Z).                                                        |
 | [`initialize_random_walk`](#pylimer_tools_cpp.RouseBrownianSimulator.initialize_random_walk)(self[, bond_length, seed]) | Initialize bead positions as a 3D random walk.                                                                                              |
@@ -160,14 +165,14 @@ Create a RouseBrownianSimulator from a sparse graph Laplacian matrix L.
 * **Returns:**
   RouseBrownianSimulator instance
 
-#### *static* from_universe(universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), gamma: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, k: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, T: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.01) → [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)
+#### *static* from_universe(universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), gamma: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, k: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, T: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0, dt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.01, unwrap_mode: [pylimer_tools_cpp.RouseUnwrapMode](pylimer_tools_cpp.RouseUnwrapMode.md#pylimer_tools_cpp.RouseUnwrapMode) = RouseUnwrapMode.AUTO) → [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)
 
 Create a RouseBrownianSimulator from a Universe’s 0-based atom-bond graph
 and coordinates.
 
-Initializes unwrapped coordinates if image flags (`nx`, `ny`, `nz`)
-are present; subsequent dynamics run in unbounded 3D free space without
-periodic boundary conditions or minimum-image wrapping.
+The coordinates are unwrapped once, see the constructor; the dynamics run
+in unbounded 3D free space without periodic boundary conditions or
+minimum-image wrapping.
 
 * **Parameters:**
   * **universe** – Universe instance
@@ -175,6 +180,7 @@ periodic boundary conditions or minimum-image wrapping.
   * **k** – Hookean spring constant
   * **T** – Temperature
   * **dt** – Integration time step
+  * **unwrap_mode** – How to unwrap the coordinates
 * **Returns:**
   RouseBrownianSimulator instance
 
@@ -197,6 +203,10 @@ Get the bead diffusion coefficient D = kB \* T / gamma.
 #### get_dt(self: [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Get the integration time step dt.
+
+#### get_effective_solver_type(self: [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)) → [pylimer_tools_cpp.RouseSolverType](pylimer_tools_cpp.RouseSolverType.md#pylimer_tools_cpp.RouseSolverType)
+
+Get the linear solver type used with the current parameters, i.e., with AUTO resolved.
 
 #### get_end_to_end_distance(self: [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator), node_a: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0, node_b: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -248,7 +258,7 @@ Get the shifted implicit stepping matrix A = I + dt \* (k / gamma) \* L.
 
 #### get_solver_type(self: [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)) → [pylimer_tools_cpp.RouseSolverType](pylimer_tools_cpp.RouseSolverType.md#pylimer_tools_cpp.RouseSolverType)
 
-Get the active linear solver type.
+Get the selected linear solver type (possibly AUTO).
 
 #### get_temperature(self: [pylimer_tools_cpp.RouseBrownianSimulator](#pylimer_tools_cpp.RouseBrownianSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 

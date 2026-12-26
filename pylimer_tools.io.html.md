@@ -169,7 +169,7 @@ when reading a file with different header sections in them.
     Can be a string, a list of strings, or None if you want to try the detection.
   * **texts_to_read** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – The number of times to expect the header
   * **min_line_len** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – The minimal length of a line to be accepted as data
-  * **use_cache** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to use cache or not (though it will be written anyway).
+  * **use_cache** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to read from the cache or not (though it will be written anyway).
     The cache is not read if the file changed meanwhile.
   * **lines_to_read_to_detect_header** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – The number of lines to read when trying to detect headers
   * **lines_to_read_till_header** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – The number of lines that are acceptable to skip
@@ -385,7 +385,7 @@ The function also caches results to improve performance on subsequent reads.
   pd.DataFrame
 * **Note:**
   The function automatically filters out lines containing “-nan” values,
-  null characters, or fewer than 3 columns.
+  null characters, or fewer than 3 columns (2, if the file has only 2).
 * **Note:**
   The returned DataFrame is grouped by OutputStep, keeping only the last
   entry for each step.

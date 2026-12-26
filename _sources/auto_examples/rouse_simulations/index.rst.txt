@@ -25,7 +25,7 @@ where :math:`k` is the spring constant, :math:`\gamma` is the bead friction coef
 coordinates share a single sparse factorization of
 :math:`\mathbf{A} = \mathbf{I} + \Delta t \frac{k}{\gamma} \mathbf{L}`, configurable
 through :class:`~pylimer_tools_cpp.RouseSolverType` (direct sparse LDLT, direct sparse
-LLT, or iterative Conjugate Gradient).
+LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 

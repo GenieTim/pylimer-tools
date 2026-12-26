@@ -1,0 +1,19 @@
+SlipSpringRelocationAcceptance
+==============================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipSpringRelocationAcceptance
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipSpringRelocationAcceptance.METROPOLIS
+      ~SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: METROPOLIS
+   .. autoattribute:: METROPOLIS_HASTINGS

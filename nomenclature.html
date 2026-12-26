@@ -406,6 +406,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -413,11 +414,13 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -521,6 +524,52 @@ counts it twice.</p>
 <dt><strong>Radius of Gyration</strong></dt><dd><p>A measure of the spatial extent of a polymer chain, calculated as the root-mean-square distance from the center of mass.</p>
 </dd>
 <dt><strong>End-to-End Distance</strong></dt><dd><p>The Euclidean distance between the two terminal atoms of a linear polymer chain.</p>
+</dd>
+</dl>
+</section>
+<section id="stoichiometry-conversion">
+<span id="nomenclature-stoichiometry"></span><h2>Stoichiometry &amp; Conversion<a class="headerlink" href="#stoichiometry-conversion" title="Link to this heading">¶</a></h2>
+<p>These symbols describe end-linked networks of <span class="math notranslate nohighlight">\(A_f\)</span> crosslinkers with bifunctional (<span class="math notranslate nohighlight">\(B_2\)</span>)
+and monofunctional (<span class="math notranslate nohighlight">\(B_1\)</span>) strands, in which <span class="math notranslate nohighlight">\(A\)</span> sites react with <span class="math notranslate nohighlight">\(B\)</span> sites only.
+They are used, e.g., in <a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_theory" title="pylimer_tools.calc.miller_macosko_theory"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pylimer_tools.calc.miller_macosko_theory</span></code></a>,
+<a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.stoichiometric_relationships" title="pylimer_tools.calc.stoichiometric_relationships"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pylimer_tools.calc.stoichiometric_relationships</span></code></a> and <a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.structure_analysis" title="pylimer_tools.calc.structure_analysis"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pylimer_tools.calc.structure_analysis</span></code></a>.
+Square brackets with an index 0 denote initial concentrations, before the reaction.</p>
+<dl>
+<dt><strong>Crosslinker Functionality</strong> <span class="math notranslate nohighlight">\(f\)</span></dt><dd><p>The number of reactive sites of a crosslinker, whether they have reacted or not.
+Computed from a structure, it is the maximum functionality observed among the crosslinkers, which is
+too low if none of them has reacted completely.</p>
+</dd>
+<dt><strong>Stoichiometric Imbalance</strong> <span class="math notranslate nohighlight">\(r\)</span></dt><dd><p>The number of reactive sites of the crosslinkers, divided by the number of reactive sites of the strands,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[r = \frac{f [A_f]_0}{2 [B_2]_0 + [B_1]_0}\]</div>
+</div>
+<p><span class="math notranslate nohighlight">\(r &gt; 1\)</span> means an excess of crosslinkers.
+See <a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance" title="pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_stoichiometric_imbalance()</span></code></a>.</p>
+</dd>
+<dt><strong>Crosslinker Conversion</strong> <span class="math notranslate nohighlight">\(p_A\)</span> (<span class="math notranslate nohighlight">\(p\)</span>)</dt><dd><p>The fraction of the crosslinkers’ reactive sites that have reacted.
+Since every bond consumes one site of each kind, the conversion of the strands’ sites is <span class="math notranslate nohighlight">\(p_B = r p_A\)</span>,
+and <span class="math notranslate nohighlight">\(p_A \in [0, \min(1, 1/r)]\)</span>.
+All functions in <a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_theory" title="pylimer_tools.calc.miller_macosko_theory"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pylimer_tools.calc.miller_macosko_theory</span></code></a> expect this conversion as <code class="docutils literal notranslate"><span class="pre">p</span></code>.
+See <a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion" title="pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_crosslinker_conversion()</span></code></a>.</p>
+</dd>
+<dt><strong>Extent of Reaction</strong> <span class="math notranslate nohighlight">\(p_{\min}\)</span></dt><dd><p>The conversion of the <em>minority</em> species, i.e., the number of bonds formed divided by the
+maximum number of bonds that can be formed,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[p_{\min} = \max(p_A, p_B) = \max(1, r) \, p_A \in [0, 1]\]</div>
+</div>
+<p>It equals <span class="math notranslate nohighlight">\(p_A\)</span> for <span class="math notranslate nohighlight">\(r \leq 1\)</span> only.
+See <a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_extent_of_reaction" title="pylimer_tools.calc.structure_analysis.compute_extent_of_reaction"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_extent_of_reaction()</span></code></a>.</p>
+</dd>
+<dt><strong>Fraction of Bifunctional Reactive Sites</strong> <span class="math notranslate nohighlight">\(b_2\)</span></dt><dd><p>The fraction of the strands’ reactive sites that belong to bifunctional strands,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[b_2 = \frac{2 [B_2]_0}{2 [B_2]_0 + [B_1]_0}\]</div>
+</div>
+<p><span class="math notranslate nohighlight">\(b_2 = 1\)</span> means that there are no monofunctional strands.
+It is not the number fraction of bifunctional strands, which is <span class="math notranslate nohighlight">\(b_2 / (2 - b_2)\)</span>
+(<a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.compute_number_fractions" title="pylimer_tools.calc.stoichiometric_relationships.compute_number_fractions"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_number_fractions()</span></code></a>).</p>
 </dd>
 </dl>
 </section>
@@ -677,6 +726,7 @@ Such a trajectory could be found stored in a LAMMPS dump file.</p>
 <li><a class="reference internal" href="#core-entities">Core Entities</a></li>
 <li><a class="reference internal" href="#graph-theory-terms">Graph Theory Terms</a></li>
 <li><a class="reference internal" href="#polymer-specific-terms">Polymer-Specific Terms</a></li>
+<li><a class="reference internal" href="#stoichiometry-conversion">Stoichiometry &amp; Conversion</a></li>
 <li><a class="reference internal" href="#entanglement-force-balance-terms">Entanglement &amp; Force Balance Terms</a></li>
 <li><a class="reference internal" href="#mass-vs-weight-terminology">Mass vs. Weight Terminology</a></li>
 <li><a class="reference internal" href="#file-format-terms">File Format Terms</a></li>
@@ -703,5 +753,6 @@ Such a trajectory could be found stored in a LAMMPS dump file.</p>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=f281be69"></script>
     <script src="_static/sg-tags.js?v=d80f6fa4"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     </body>
 </html>

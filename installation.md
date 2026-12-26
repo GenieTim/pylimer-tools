@@ -31,18 +31,37 @@ Before installing from source, ensure you have the following development tools:
 
 ```bash
 # Install git and build tools
-# On macOS (using Homebrew):
-brew install git cmake bison flex python3
+# On macOS (using Homebrew; libomp enables multi-threading):
+brew install git cmake libomp python3
 
 # On Ubuntu/Debian:
 sudo apt-get update
-sudo apt-get install git build-essential cmake python3-dev bison flex
+sudo apt-get install git build-essential cmake python3-dev
 
 # On CentOS/RHEL/Fedora:
-sudo yum install git gcc-c++ cmake python3-devel bison flex
+sudo yum install git gcc-c++ cmake python3-devel
 # or for newer versions:
-sudo dnf install git gcc-c++ cmake python3-devel bison flex
+sudo dnf install git gcc-c++ cmake python3-devel
 ```
+
+CMake 3.30 or newer is needed; `pip` provides it during the installation if
+the one of your system is older.
+
+Optionally, install zlib and libzstd to read and write compressed files
+(`.gz` and `.zst`):
+
+```bash
+# On macOS (zlib is part of the system):
+brew install zstd
+
+# On Ubuntu/Debian:
+sudo apt-get install zlib1g-dev libzstd-dev
+
+# On CentOS/RHEL/Fedora:
+sudo dnf install zlib-devel libzstd-devel
+```
+
+The remaining C++ dependencies are downloaded during the build.
 
 **On Windows:**
 
@@ -54,7 +73,7 @@ sudo dnf install git gcc-c++ cmake python3-devel bison flex
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/GenieTim/pylimer-tools.git
+   git clone --recurse-submodules https://github.com/GenieTim/pylimer-tools.git
    cd pylimer-tools
    ```
 2. **Install in development mode:**

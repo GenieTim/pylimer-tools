@@ -406,6 +406,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSolverType.html">RouseSolverType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html">RouseUnwrapMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html">SLESolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SLQConfig.html">SLQConfig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ShearPlane.html">ShearPlane</a></li>
@@ -413,11 +414,13 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html">ZScoreMaxDistanceProvider</a></li>
 </ul>
 </li>
@@ -492,9 +495,22 @@ applies to covalent bonds only; slip-springs always have <span class="math notra
 <span class="bibtex-citation" id="id2">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> with parameter <span class="math notranslate nohighlight">\(\lambda\)</span>
 (<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_lambda" title="pylimer_tools_cpp.DPDSimulator.config_lambda"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_lambda()</span></code></a>).</p></li>
 <li><p>The stress tensor is reported as the pressure tensor <span class="math notranslate nohighlight">\(\mathbf{P} = -\boldsymbol{\sigma}\)</span>,
-including the kinetic, bond, slip-spring and pair-force virial contributions.</p></li>
-<li><p>Slip-spring Monte Carlo moves use the Metropolis criterion at the thermostat
-temperature <span class="math notranslate nohighlight">\(k_B T = \sigma^2 / (2\gamma)\)</span>.
+including the kinetic, bond, slip-spring and pair-force virial contributions. This also
+holds for the output columns of <code class="docutils literal notranslate"><span class="pre">ComputedDoubleValues.STRESS_XX</span></code> etc.: they are positive
+in compression, whereas <a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> writes the Cauchy stress
+<span class="math notranslate nohighlight">\(+\boldsymbol{\sigma}\)</span> (positive in tension) to the same columns.</p></li>
+<li><p>Changed force-field parameters take effect from the first step of the next
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_simulation" title="pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run_simulation()</span></code></a> on, for which the forces are
+re-evaluated. If bonds or slip-springs change, only their own contribution to the forces is
+exchanged, so that frequent Monte Carlo sequences do not disturb the thermostat.</p></li>
+<li><p>Runs with the same seed are reproducible for a fixed number of threads
+(<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.set_num_omp_threads" title="pylimer_tools_cpp.DPDSimulator.set_num_omp_threads"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_num_omp_threads()</span></code></a>) on the CPU, as each thread has
+its own stream of random numbers. The Metal backend sums in single precision and in varying
+order, i.e., repeated runs diverge slowly.</p></li>
+<li><p>Slip-spring Monte Carlo moves use the Metropolis–Hastings criterion at the thermostat
+temperature <span class="math notranslate nohighlight">\(k_B T = \sigma^2 / (2\gamma)\)</span>, see <a class="reference internal" href="#dpd-slip-spring-acceptance"><span class="std std-ref">Acceptance of slip-spring moves</span></a>.
+With <span class="math notranslate nohighlight">\(\sigma = \gamma = 0\)</span>, there is no thermostat, and the instantaneous kinetic
+temperature is used instead.
 With <code class="docutils literal notranslate"><span class="pre">with_MC=True</span></code>, one MC sequence (one relocation sweep, then
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_mc"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_num_steps_mc()</span></code></a> shift sweeps) runs
 whenever the global time step is a multiple of
@@ -610,7 +626,9 @@ the bond-length statistics with and without the rest length.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_collapse_handling(SlipSpringCollapseHandling.RELOCATE_RANDOMLY)</span></code> (default)</p></td>
 </tr>
 <tr class="row-even"><td><p>relocation of slip-springs at chain ends to new chain ends, Metropolis test</p></td>
-<td><p>automatic in each MC sequence</p></td>
+<td><p>automatic in each MC sequence;
+<code class="docutils literal notranslate"><span class="pre">config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)</span></code>
+for the acceptance rule of the paper, see <a class="reference internal" href="#dpd-slip-spring-acceptance"><span class="std std-ref">Acceptance of slip-spring moves</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>500 DPD steps, then one relocation sweep and 500 shift sweeps</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_num_steps_dpd(500)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_num_steps_mc(500)</span></code> (defaults), <code class="docutils literal notranslate"><span class="pre">run_simulation(n,</span> <span class="pre">with_MC=True)</span></code></p></td>
@@ -701,6 +719,55 @@ stretch the resulting networks uniaxially.</p>
 bonds when the simulator is constructed, i.e., the original chains, so step 2 still
 forbids links within one chain after step 1 has joined chains together.</p>
 </section>
+<section id="acceptance-of-slip-spring-moves">
+<span id="dpd-slip-spring-acceptance"></span><h2>Acceptance of slip-spring moves<a class="headerlink" href="#acceptance-of-slip-spring-moves" title="Link to this heading">¶</a></h2>
+<p>At fixed bead positions, the slip-springs should sample the canonical distribution
+<span class="math notranslate nohighlight">\(\pi \propto \exp(-U / k_B T)\)</span> over all pairs of admissible beads. A move from
+<span class="math notranslate nohighlight">\(x\)</span> to <span class="math notranslate nohighlight">\(y\)</span> that is proposed with probability <span class="math notranslate nohighlight">\(q(x \to y)\)</span> satisfies
+detailed balance if it is accepted with the probability (Metropolis–Hastings)</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\min\left(1, \frac{q(y \to x)}{q(x \to y)}
+\exp\left(-\frac{U(y) - U(x)}{k_B T}\right)\right).\]</div>
+</div>
+<p><strong>Shift.</strong> An end on a bead with two bonds hops to either neighbour with probability 1/2.
+With <code class="docutils literal notranslate"><span class="pre">config_shift_possibility_empty(True)</span></code> (default), an end on a chain end hops to its
+only neighbour with probability 1/2, too, and stays otherwise. The proposal is then symmetric,
+and the ratio is 1. With <code class="docutils literal notranslate"><span class="pre">False</span></code>, it always hops, i.e., <span class="math notranslate nohighlight">\(q = 1\)</span> towards the chain
+interior and <span class="math notranslate nohighlight">\(q = 1/2\)</span> back. The acceptance includes the resulting factor of 1/2 or 2,
+respectively, for each of the ends that are moved.</p>
+<p><strong>Relocation.</strong> A slip-spring with an end on one of the <span class="math notranslate nohighlight">\(N_e\)</span> chain ends is proposed to
+connect a new pair of beads: a chain end <span class="math notranslate nohighlight">\(e\)</span> drawn uniformly, and one of the
+<span class="math notranslate nohighlight">\(n(e)\)</span> admissible beads at a distance <span class="math notranslate nohighlight">\(r_\mathrm{low} &lt; r \le r_\mathrm{high}\)</span>
+from it. The proposal does not depend on the current pair. As a pair <span class="math notranslate nohighlight">\((a, b)\)</span> can be
+drawn from either side,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[q(a, b) = \frac{1}{N_e} \left(\frac{[a\ \text{is a chain end}]}{n(a)} +
+\frac{[b\ \text{is a chain end}]}{n(b)}\right)\]</div>
+</div>
+<p>if the length of the pair is within the two cut-offs, and <span class="math notranslate nohighlight">\(q(a, b) = 0\)</span> otherwise.
+The ratio <span class="math notranslate nohighlight">\(q(\text{old}) / q(\text{new})\)</span> is not 1: it is larger for a new pair with many
+possible partners. In particular, a slip-spring that was stretched beyond
+<span class="math notranslate nohighlight">\(r_\mathrm{high}\)</span> or contracted below <span class="math notranslate nohighlight">\(r_\mathrm{low}\)</span> must not relocate, since
+the reverse move can never be proposed.</p>
+<p>The Metropolis test of the published procedures omits this ratio. It favours beads with few
+possible partners, and depletes the slip-springs outside of the cut-offs. For
+<span class="math notranslate nohighlight">\(k = 2\)</span>, about 12 % of all slip-springs of a melt are shorter than 0.5 or longer than 2 at
+equilibrium. Select <code class="docutils literal notranslate"><span class="pre">SlipSpringRelocationAcceptance.METROPOLIS</span></code> to follow the papers
+literally.</p>
+<p>Two moves have no reverse, whatever the acceptance rule, and violate detailed balance by
+construction:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling.RELOCATE_RANDOMLY</span></code> (default, as published by
+<span class="bibtex-citation" id="id12">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>) re-creates a slip-spring elsewhere. Use <code class="docutils literal notranslate"><span class="pre">REJECT</span></code>
+for strict detailed balance.</p></li>
+<li><p>During crosslinking, a bead may gain a third bond while it carries a slip-spring. The
+slip-spring can leave this bead, along any of its bonds, but not return. Slip-springs on
+beads of the crosslinker type are also relocated; those on other branched beads are only
+shifted.</p></li>
+</ul>
+</section>
 <section id="observables">
 <h2>Observables<a class="headerlink" href="#observables" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -710,7 +777,7 @@ forbids links within one chain after step 1 has joined chains together.</p>
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_average_output" title="pylimer_tools_cpp.DPDSimulator.config_average_output"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_average_output()</span></code></a>.</p></li>
 <li><p>Shear stress relaxation modulus <span class="math notranslate nohighlight">\(G(t)\)</span> via Green–Kubo:
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output" title="pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_auto_correlator_output()</span></code></a> on the
-off-diagonal stress components (multi-tau correlator, <span class="bibtex-citation" id="id12">Ramírez <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id4" title="Jorge Ramírez, Sathish K. Sukumaran, Bart Vorselaars, and Alexei E. Likhtman. Efficient on the fly calculation of time correlation functions in computer simulations. The Journal of Chemical Physics, 133(15):154103, October 2010. doi:10.1063/1.3491098.">RamirezSVL10</a>]</span>),
+off-diagonal stress components (multi-tau correlator, <span class="bibtex-citation" id="id13">Ramírez <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id4" title="Jorge Ramírez, Sathish K. Sukumaran, Bart Vorselaars, and Alexei E. Likhtman. Efficient on the fly calculation of time correlation functions in computer simulations. The Journal of Chemical Physics, 133(15):154103, October 2010. doi:10.1063/1.3491098.">RamirezSVL10</a>]</span>),
 as in <a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html"><span class="doc">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</span></a>.</p></li>
 <li><p>Mean squared displacement of selected beads (e.g. the middle beads, <span class="math notranslate nohighlight">\(g_1\)</span>):
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms" title="pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start_measuring_msd_for_atoms()</span></code></a> and
@@ -726,7 +793,7 @@ methods, or <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulat
 <h2>Known limitations<a class="headerlink" href="#known-limitations" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>The cut-off radius and bead mass are fixed to 1.</p></li>
-<li><p>The random numbers are uniformly distributed (as in <span class="bibtex-citation" id="id13">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span>),
+<li><p>The random numbers are uniformly distributed (as in <span class="bibtex-citation" id="id14">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span>),
 not Gaussian.</p></li>
 <li><p>There is no grand-canonical slip-spring ensemble (see Masubuchi et al. above), and
 no DPD-VV integrator (see Nikunen et al. above).</p></li>
@@ -795,6 +862,7 @@ no DPD-VV integrator (see Nikunen et al. above).</p></li>
 <li><a class="reference internal" href="#langeloth-et-al-2013-slip-springs-in-a-melt">Langeloth et al. (2013): slip-springs in a melt</a></li>
 <li><a class="reference internal" href="#masubuchi-et-al-2016-slip-springs-in-solution">Masubuchi et al. (2016): slip-springs in solution</a></li>
 <li><a class="reference internal" href="#schneider-et-al-2021-slip-springs-in-elastomers">Schneider et al. (2021): slip-springs in elastomers</a></li>
+<li><a class="reference internal" href="#acceptance-of-slip-spring-moves">Acceptance of slip-spring moves</a></li>
 <li><a class="reference internal" href="#observables">Observables</a></li>
 <li><a class="reference internal" href="#known-limitations">Known limitations</a></li>
 </ul>
