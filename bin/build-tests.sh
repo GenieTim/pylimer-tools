@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.." || exit 10
 ROOT_DIR=$(pwd)
 
-bash "$ROOT_DIR/bin/config-tests-build.sh"
+bash "$ROOT_DIR/bin/config-tests-build.sh" || exit 9
 
 echo "======== Configuration done ========"
 

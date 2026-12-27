@@ -19,6 +19,7 @@
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <set>

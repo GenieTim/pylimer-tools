@@ -17,8 +17,8 @@ run_timed() {
   start_time=$(date +%s.%N)
   echo "##[group]Running $name: $*"
   time "$@"
-  local exit_code
-  exit_code=$?
+  # In one statement: a separate `local` would reset $?
+  local exit_code=$?
   local end_time
   end_time=$(date +%s.%N)
   local elapsed
@@ -38,6 +38,8 @@ if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
   cd "$ROOT_DIR" || exit 2
   find . -name "*.gcda" -delete
   find . -name "*.gcno" -delete
+  # tests/build is cached in CI: do not judge the log of an earlier run
+  rm -f "$ROOT_DIR"/tests/build/*_test_output.log.txt
 
   export WITH_ERROR=0
   run_timed "Build Tests" "$ROOT_DIR/bin/build-tests.sh" || exit 3
@@ -52,7 +54,7 @@ if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
   ls ./*
   echo "======== Starting gcov ========"
   find . -name "*Universe.cpp.gcov" -exec cat {} \;
-  MallocNanoZone=0 ASAN_OPTIONS=detect_leaks=1:detect_container_overflow=0:strict_string_checks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1 LSAN_OPTIONS=suppressions=$ROOT_DIR/tests/lsan.supp run_timed "Run Tests (gcov)" "$GENERATOR_BIN" pylimer_tests-gcov
+  MallocNanoZone=0 ASAN_OPTIONS=detect_leaks=1:detect_container_overflow=0:strict_string_checks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1 LSAN_OPTIONS=suppressions=$ROOT_DIR/tests/lsan.supp run_timed "Run Tests (gcov)" "$GENERATOR_BIN" pylimer_tests-gcov || echo "WARNING: test or coverage target failed, see the log below"
   find . -name "*Universe.cpp.gcov" -exec cat {} \;
   echo "========== /ran gcov =========="
   echo "======= Analyzing output ======"
@@ -63,6 +65,11 @@ if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
     echo "==== /$of ===="
     if grep -q "FAILED:" "$of"; then
       echo "!!!!! TESTS FAILED !!!!!"
+      exit 6
+    fi
+    # The summary is missing if the tests crashed or did not run
+    if ! grep -qE "^(All tests passed|test cases:)" "$of"; then
+      echo "!!!!! TESTS DID NOT FINISH !!!!!"
       exit 6
     fi
   done

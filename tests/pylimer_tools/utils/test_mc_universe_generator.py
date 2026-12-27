@@ -85,9 +85,15 @@ class TestMCUniverseGeneratorBindings(unittest.TestCase):
             univ_stats.mean_squared_bond_length,
             places=10,
         )
+        # Besides the solvent chains, strands without any linked end are free, too.
+        # Their number depends on the standard library's random distributions.
+        nr_of_free_chains = generator.compute_end_to_end_stats(
+            StrandCategory.FREE_CHAIN
+        ).nr_of_strands
+        self.assertGreaterEqual(nr_of_free_chains, 5)
         self.assertEqual(
             restored.compute_end_to_end_stats(StrandCategory.FREE_CHAIN).nr_of_strands,
-            5,
+            nr_of_free_chains,
         )
 
     def test_link_strands_to_soluble_fraction(self) -> None:
