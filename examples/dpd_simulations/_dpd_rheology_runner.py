@@ -130,7 +130,9 @@ _CONDITION_SPECS: Tuple[_ConditionSpec, ...] = (
     ),
 )
 
-# Physical and simulation defaults (matching standard Langeloth/Schneider DPD parameters)
+# Physical and simulation defaults. The force field is that of Langeloth et al. and
+# Schneider et al.; the time step is smaller (0.06 there), and there are twice as many
+# slip-springs per bead (0.1 there), to see their effect in short chains.
 _RHO_BEAD: float = 3.0
 _DPD_A: float = 25.0
 _DPD_SIGMA: float = 3.0

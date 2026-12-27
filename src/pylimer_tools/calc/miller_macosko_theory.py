@@ -12,7 +12,13 @@ and :cite:t:`tsimouri_comparison_2024`.
 Caution:
       Not all systems are supported yet.
       In particular, for most methods, only A_f and B_2 is supported.
-      Also, the systems are mostly assumed to be end-linked and monodisperse.
+      Also, the systems are mostly assumed to be end-linked and monodisperse,
+      and all reactive sites of a kind to be equally reactive.
+      See :mod:`~pylimer_tools.calc.miller_macosko_generalizations` for mixtures of any functionalities,
+      average molar masses before the gel point, the composition of the sol, and
+      the unequal reactivity of :cite:t:`miller_average_1978`,
+      and :ref:`miller_macosko_theory` for the equations of the original publications,
+      including their misprints.
 
 .. note::
     Throughout this module, the conversion ``p`` is the *crosslinker conversion*
@@ -55,9 +61,9 @@ class MillerMacoskoProbabilities(NamedTuple):
     Probabilities that looking out from a reactive site leads to a finite chain.
     """
 
-    #: :math:`\\alpha = P(F_A^{out})`, looking out from a site of a crosslinker
+    #: :math:`\alpha = P(F_A^{out})`, looking out from a site of a crosslinker
     p_f_a_out: float
-    #: :math:`\\beta = P(F_B^{out})`, looking out from a site of a strand
+    #: :math:`\beta = P(F_B^{out})`, looking out from a site of a strand
     p_f_b_out: float
 
 
@@ -70,9 +76,9 @@ class ModulusDecomposition(NamedTuple):
     g_mmt_phantom: pint.Quantity
     #: The entanglement contribution to the MMT modulus
     g_mmt_entanglement: pint.Quantity
-    #: The ideal affine network model (ANM) estimate, :math:`\\nu_{B_2} k_B T`
+    #: The ideal affine network model (ANM) estimate, :math:`\nu_{B_2} k_B T`
     g_anm: pint.Quantity
-    #: The ideal phantom network model (PNM) estimate, :math:`(1 - 2/f) \\nu_{B_2} k_B T`
+    #: The ideal phantom network model (PNM) estimate, :math:`(1 - 2/f) \nu_{B_2} k_B T`
     g_pnm: pint.Quantity
 
 
@@ -120,15 +126,20 @@ def predict_shear_modulus(
     temperature: pint.Quantity | None = None,
     functionality_per_type: dict | None = None,
     b2: float | None = None,
+    w_bifunctional: float | None = None,
 ) -> pint.Quantity:
     """
     Predict the shear modulus using MMT Analysis.
 
     Source:
-      - :cite:t:`gusev_molecular_2022`
+      - Eqs. 12, 18, 21 and 22 in :cite:t:`gusev_molecular_2022`
+      - Eq. 1 in :cite:t:`tsimouri_comparison_2024`
 
     For the parameters, see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition`.
 
+    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see
+        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from
+        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.
     :return: G: The predicted shear modulus, in MPa
 
     ToDo:
@@ -147,6 +158,7 @@ def predict_shear_modulus(
         temperature=temperature,
         functionality_per_type=functionality_per_type,
         b2=b2,
+        w_bifunctional=w_bifunctional,
     )
     return decomposition.g_mmt_phantom + decomposition.g_mmt_entanglement
 
@@ -162,8 +174,6 @@ def _predict_number_density(
             raise ValueError(
                 "Either network or crosslinker_number_density must be specified."
             )
-        if given_parameters["b2"] is None:
-            given_parameters = {**given_parameters, "b2": 1.0}
     else:
         crosslinker_type = given_parameters["crosslinker_type"]
         if concentration is None:
@@ -194,6 +204,7 @@ def predict_number_density_of_junction_points(
 
     Source:
       - Eq. 45 in :cite:t:`miller_new_1976a` (for :math:`P(X_{m,f})`)
+      - Eq. 49 in :cite:t:`miller_new_1976a`, Eq. 20 in :cite:t:`tsimouri_comparison_2024`
       - :cite:t:`aoyama_nonlinear_2021a` (see supporting information for the formulae for f = 3 and f = 4)
 
     :param network: The network to compute the number density for
@@ -226,7 +237,13 @@ def predict_number_density_of_network_strands(
 
     Source:
       - Eq. 45 in :cite:t:`miller_new_1976a` (for :math:`P(X_{m,f})`)
+      - Eq. 19 in :cite:t:`tsimouri_comparison_2024`
       - :cite:t:`aoyama_nonlinear_2021a` (see supporting information for the formulae for f = 3 and f = 4)
+
+    .. note::
+        Eq. 51 in :cite:t:`miller_new_1976a` weights with :math:`(m - 2)/2` instead, i.e., it is
+        :math:`\\nu - \\mu`, the difference to
+        :func:`~pylimer_tools.calc.miller_macosko_theory.predict_number_density_of_junction_points`.
 
     :param network: The network to compute the number density for
     :param crosslinker_type: The atom type to use to split the molecules
@@ -257,6 +274,9 @@ def compute_weight_fraction_of_dangling_chains(
 
     Source:
       - Eq. 6.4 in :cite:t:`miller_calculation_1979`
+      - Eq. 23 in :cite:t:`gusev_molecular_2022` (for the strands only)
+
+    The mass of a crosslinker is assumed to be in its arms, :math:`M_A = M_{A_f} / f`.
 
     :param network: The network to compute the weight fraction for
     :param crosslinker_type: The atom type to use to split the molecules
@@ -265,7 +285,8 @@ def compute_weight_fraction_of_dangling_chains(
     :param r: The stoichiometric imbalance
     :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
+        otherwise inferred from ``network``.
     :return: weightFraction :math:`\\Phi_d = w_p`: weightDangling/weightTotal
     """
     if _is_unreacted(network, p):
@@ -333,6 +354,11 @@ def compute_weight_fraction_of_backbone(
     """
     Compute the weight fraction of the backbone (elastically effective) strands in an infinite network
 
+    Source:
+      - Eq. 6.6 in :cite:t:`miller_calculation_1979`
+
+    The mass of a crosslinker is assumed to be in its arms, :math:`M_A = M_{A_f} / f`.
+
     :param network: The polymer network to do the computation for
     :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network
     :param functionality_per_type: a dictionary with key: atom type, and value: functionality atoms with this type.
@@ -340,7 +366,8 @@ def compute_weight_fraction_of_backbone(
     :param r: The stoichiometric imbalance
     :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
+        otherwise inferred from ``network``.
     :return: :math:`\\Phi_{el} = w_e`: weight fraction of network backbone
     """
     if _is_unreacted(network, p):
@@ -400,7 +427,8 @@ def compute_weight_fraction_of_soluble_material(
     Compute the weight fraction of soluble material by MMT.
 
     Source:
-      - :cite:t:`patel_elastic_1992`
+      - Eq. 39 in :cite:t:`miller_new_1976a`
+      - Eq. A1 in :cite:t:`patel_elastic_1992` (with monofunctional chains)
       - :cite:t:`aoyama_nonlinear_2021a`
 
     :param network: The polymer network to do the computation for
@@ -412,7 +440,8 @@ def compute_weight_fraction_of_soluble_material(
     :param r: The stoichiometric imbalance
     :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
+        otherwise inferred from ``network``.
     :return: :math:`W_{sol}` (float): The weight fraction of soluble material according to MMT.
     """
     if _is_unreacted(network, p):
@@ -468,54 +497,13 @@ def compute_weight_fraction_of_soluble_material_from_weight_fractions(
     return w_f * (alpha**f) + w_g * ((r * p * (alpha ** (f - 1)) + 1 - r * p) ** g)
 
 
-def compute_miller_macosko_probabilities(
-    r: float, p: float, f: int, b2: float = 1.0
-) -> MillerMacoskoProbabilities:
+def _solve_recursion(k: float, f: int) -> float:
     """
-    Compute Macosko and Miller's probabilities :math:`P(F_A)` and :math:`P(F_B)`
-    i.e., the probability that a randomly chosen A (crosslink) or B (strand-end),
-    respectively, is the start of a finite chain.
-
-    With :math:`K = r p^2 b_2`, the recursion of the theory is
-    :math:`K \\alpha^{f-1} - \\alpha + 1 - K = 0`. It always has the trivial root
-    :math:`\\alpha = 1`. Dividing by :math:`(\\alpha - 1)` leaves
-
-    .. math::
-        K \\sum_{k=0}^{f-2} \\alpha^k = 1
-
-    whose left-hand side increases strictly with :math:`\\alpha`. Thus, there is exactly
-    one root in :math:`[0, 1)` beyond the gel point, i.e. for :math:`K (f - 1) > 1`, and none otherwise:
-    then, all chains are finite, and both probabilities are 1.
-
-    Sources:
-        - :cite:t:`macosko_new_1976`
-        - :cite:t:`miller_new_1976a`
-        - :cite:t:`patel_elastic_1992` (with monofunctional chains, f = 4)
-        - :cite:t:`urayama_damping_2004` (with monofunctional chains, f = 3)
-
-    .. note::
-        Currently, only systems with B_2, B_1 and A_f are supported.
-        If you have a system with other functionality distributions,
-        you would need to implement these formulas yourselves.
-
-    :param r: The stoichiometric imbalance
-    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
-    :param f: The functionality of the crosslinker
-    :param b2: The fraction of reactive B sites belonging to bifunctional chains;
-            defaults to 1.0 for no monofunctional chains (`0.0` for pure :math:`B_1`).
-            Can be computed e.g. as :math:`b_2 = \\frac{2 \\cdot [B_2]}{[B_1] + 2 \\cdot [B_2]}`
-    :return: The probabilities :math:`\\alpha = P(F_A)` and :math:`\\beta = P(F_B)`
-    :raises ValueError: If a parameter is out of range
+    Compute the smallest root :math:`\\alpha` in [0, 1] of :math:`k \\alpha^{f-1} - \\alpha + 1 - k = 0`,
+    see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities`.
     """
-    if not 0.0 <= b2 <= 1.0:
-        raise ValueError(f"b2 must be in [0, 1], got b2 = {b2}")
-    # Validate parameters and clamp tiny floating-point overshoot at p == p_max
-    p = _validate_r_and_p(r, p, f)
-    f = int(f)
-
-    k = r * p * p * b2
     if k * (f - 1) <= 1.0:
-        return MillerMacoskoProbabilities(1.0, 1.0)
+        return 1.0
 
     if k >= 1.0:
         alpha = 0.0
@@ -543,7 +531,54 @@ def compute_miller_macosko_probabilities(
             optimize.brentq(deflated_polynomial, 0.0, 1.0, xtol=1e-15, maxiter=200)
         )
     # rounding only: the root is in [0, 1)
-    alpha = max(0.0, min(alpha, 1.0))
+    return max(0.0, min(alpha, 1.0))
+
+
+def compute_miller_macosko_probabilities(
+    r: float, p: float, f: int, b2: float = 1.0
+) -> MillerMacoskoProbabilities:
+    """
+    Compute Macosko and Miller's probabilities :math:`P(F_A)` and :math:`P(F_B)`
+    i.e., the probability that a randomly chosen A (crosslink) or B (strand-end),
+    respectively, is the start of a finite chain.
+
+    With :math:`K = r p^2 b_2`, the recursion of the theory is
+    :math:`K \\alpha^{f-1} - \\alpha + 1 - K = 0`. It always has the trivial root
+    :math:`\\alpha = 1`. Dividing by :math:`(\\alpha - 1)` leaves
+
+    .. math::
+        K \\sum_{k=0}^{f-2} \\alpha^k = 1
+
+    whose left-hand side increases strictly with :math:`\\alpha`. Thus, there is exactly
+    one root in :math:`[0, 1)` beyond the gel point, i.e. for :math:`K (f - 1) > 1`, and none otherwise:
+    then, all chains are finite, and both probabilities are 1.
+
+    Sources:
+        - Eqs. 11 to 16 in :cite:t:`miller_new_1976a`
+        - :cite:t:`patel_elastic_1992` (with monofunctional chains, f = 4)
+        - :cite:t:`urayama_damping_2004` (with monofunctional chains, f = 3)
+
+    .. note::
+        Currently, only systems with B_2, B_1 and A_f are supported.
+        For other functionality distributions, see
+        :func:`~pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities`.
+
+    :param r: The stoichiometric imbalance
+    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
+    :param f: The functionality of the crosslinker
+    :param b2: The fraction of reactive B sites belonging to bifunctional chains;
+            defaults to 1.0 for no monofunctional chains (`0.0` for pure :math:`B_1`).
+            Can be computed e.g. as :math:`b_2 = \\frac{2 \\cdot [B_2]}{[B_1] + 2 \\cdot [B_2]}`
+    :return: The probabilities :math:`\\alpha = P(F_A)` and :math:`\\beta = P(F_B)`
+    :raises ValueError: If a parameter is out of range
+    """
+    if not 0.0 <= b2 <= 1.0:
+        raise ValueError(f"b2 must be in [0, 1], got b2 = {b2}")
+    # Validate parameters and clamp tiny floating-point overshoot at p == p_max
+    p = _validate_r_and_p(r, p, f)
+    f = int(f)
+
+    alpha = _solve_recursion(r * p * p * b2, f)
     p_b = min(1.0, r * p)
     beta = p_b * alpha ** (f - 1) + (1.0 - p_b)
     return MillerMacoskoProbabilities(alpha, min(beta, 1.0))
@@ -563,6 +598,7 @@ def compute_modulus_decomposition(
     temperature: pint.Quantity | None = None,
     functionality_per_type: dict | None = None,
     b2: float | None = None,
+    w_bifunctional: float | None = None,
 ) -> ModulusDecomposition:
     """
     Compute four different estimates of the plateau modulus, using MMT, ANM and PNM.
@@ -586,6 +622,9 @@ def compute_modulus_decomposition(
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
         in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
         otherwise inferred from ``network``.
+    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see
+        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from
+        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.
     :return: The four estimates, in MPa: The phantom
         (see also :func:`pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus`)
         and the entanglement contribution to the MMT modulus, and the ideal ANM and PNM estimates.
@@ -604,12 +643,10 @@ def compute_modulus_decomposition(
     g_e_1 = validate_quantity(g_e_1, "[pressure]", "g_e_1", ureg)
     if nu is not None:
         nu = validate_quantity(nu, "1/[volume]", "nu", ureg)
-    if b2 is None and network is None:
-        b2 = 1.0
 
     param = _compute_validate_parameters(
         {**locals()},
-        ["f", "nu", "p_f_a_out", "p_f_b_out", "r", "b2"],
+        ["f", "nu", "p_f_a_out", "p_f_b_out", "r", "b2", "w_bifunctional"],
     )
     f, r, b2 = int(param["f"]), param["r"], param["b2"]
     # computed from the network, nu belongs to the registry of the unit style
@@ -628,8 +665,9 @@ def compute_modulus_decomposition(
     )
     return ModulusDecomposition(
         g_mmt_phantom=gamma_mmt * nu_kbt,
-        # entanglement part. TODO : check adjustment with r
-        g_mmt_entanglement=compute_entanglement_modulus(g_e_1, beta=param["p_f_b_out"]),
+        g_mmt_entanglement=compute_entanglement_modulus(
+            g_e_1, beta=param["p_f_b_out"], w_bifunctional=param["w_bifunctional"]
+        ),
         g_anm=g_anm,
         g_pnm=g_pnm,
     )
@@ -645,20 +683,32 @@ def compute_extracted_modulus(
     ureg: pint.UnitRegistry,
     temperature: pint.Quantity | None = None,
     b2: float = 1.0,
+    w_bifunctional: float | None = None,
 ) -> pint.Quantity:
     """
-    Compute MMT's modulus, assuming the solvent is removed
+    Compute MMT's modulus, assuming the soluble fraction is removed,
+
+    .. math::
+        G = (1 - W_{sol})^{-1/3} G_{junctions} + (1 - W_{sol})^{-2} T_e G_e(1)
+
+    where all parameters refer to the network before the extraction.
+
+    Source:
+      - Eq. 3 in :cite:t:`tsimouri_comparison_2024`
 
     :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
     :param r: The stoichiometric imbalance
     :param f: The functionality of the crosslinkers
     :param g_e_1: The melt entanglement modulus :math:`G_e(1) = k_B T \\epsilon_e`
     :param w_sol: The soluble fraction (to be removed)
-    :param xlink_concentration_0: [A_f]_0, in 1/volume units
+    :param xlink_concentration_0: [A_f]_0 before the extraction, in 1/volume units
     :param ureg: The unit registry to use
     :param temperature: The temperature; defaults to room temperature (25 °C)
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
         in a mixture of B1 and B2
+    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see
+        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred
+        from ``b2`` for strands of equal molar mass.
     :return: The modulus of the extracted network, in MPa
     :raises ValueError: If a parameter is out of range, or has the wrong dimensionality
     """
@@ -680,6 +730,7 @@ def compute_extracted_modulus(
         f=f,
         g_e_1=validate_quantity(g_e_1, "[pressure]", "g_e_1", ureg),
         b2=b2,
+        w_bifunctional=w_bifunctional,
     )
     return junction_part + entanglement_part
 
@@ -693,10 +744,15 @@ def compute_entanglement_modulus(
     f: int | None = None,
     b2: float | None = None,
     beta: float | None = None,
+    w_bifunctional: float | None = None,
 ) -> pint.Quantity:
     """
     Compute MMT's entanglement contribution to the equilibrium shear modulus, given by
     :math:`k_B T \\epsilon_e T_e`.
+
+    Source:
+      - Eq. 52 in :cite:t:`miller_new_1976a`
+      - Eq. 21 in :cite:t:`gusev_molecular_2022`
 
     :param g_e_1: The melt entanglement modulus :math:`G_e(1) = k_B T \\epsilon_e`
     :param network: The polymer network to do the computation for
@@ -705,19 +761,23 @@ def compute_entanglement_modulus(
     :param r: The stoichiometric imbalance
     :param f: The functionality of the crosslinkers
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
+        otherwise inferred from ``network``.
     :param beta: :math:`P(F_b^{out})`, optional
+    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see
+        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from
+        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.
     :returns: :math:`T_e \\cdot G_e(1)`, in MPa
     """
     validate_quantity(g_e_1, "[pressure]", "g_e_1")
-    if beta is None:
-        param = _compute_validate_parameters(
-            {**locals()},
-            ["p_f_b_out"],
-        )
-        beta = param["p_f_b_out"]
+    param = _compute_validate_parameters(
+        {**locals(), "p_f_b_out": beta},
+        ["p_f_b_out", "w_bifunctional"],
+    )
 
-    return compute_trapping_factor(beta=beta) * g_e_1.to("MPa")
+    return compute_trapping_factor(
+        param["p_f_b_out"], param["w_bifunctional"]
+    ) * g_e_1.to("MPa")
 
 
 def compute_junction_modulus(
@@ -733,6 +793,11 @@ def compute_junction_modulus(
     Compute MMT's junction modulus, given by
     :math:`G_{junctions} = k_B T [A_f]_0 \\sum_{m=3}^{f} \\frac{m-2}{2} P(X_{m,f})`.
 
+    Source:
+      - Eqs. 51 and 54 in :cite:t:`miller_new_1976a`
+      - Eq. 18 in :cite:t:`gusev_molecular_2022`
+      - Eq. 4 in :cite:t:`tsimouri_comparison_2024`
+
     :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`
     :param r: The stoichiometric imbalance
     :param xlink_concentration_0: [A_f]_0, in 1/volume units
@@ -740,7 +805,7 @@ def compute_junction_modulus(
     :param f: The functionality of the crosslinkers
     :param temperature: The temperature; defaults to room temperature (25 °C)
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0
     :return: The junction modulus contribution, in MPa
     :raises ValueError: If a parameter is out of range, or has the wrong dimensionality
     """
@@ -751,8 +816,6 @@ def compute_junction_modulus(
         raise ValueError(
             f"xlink_concentration_0 must not be negative, got {xlink_concentration_0}."
         )
-    if b2 is None:
-        b2 = 1.0
     param = _compute_validate_parameters(
         {**locals()},
         ["p_f_a_out"],
@@ -770,20 +833,33 @@ def _validate_probability(value: float, name: str) -> None:
         raise ValueError(f"{name} must be between 0 and 1, got {value}.")
 
 
-def compute_trapping_factor(beta: float) -> float:
+def compute_trapping_factor(beta: float, w_bifunctional: float = 1.0) -> float:
     """
-    Compute the Langley trapping factor :math:`T_e`.
+    Compute the Langley trapping factor :math:`T_e = p_{el}^2`, i.e., the probability that
+    all four paths leading away from an entanglement of two strands lead to the infinite network,
 
-    Literature: :cite:t:`langley_elastically_1968`
+    .. math::
+        T_e = \\left[w_{B_2} (1 - P(F_B^{out}))^2\\right]^2
+
+    Literature:
+        - :cite:t:`langley_elastically_1968`
+        - Eqs. 53 and 55 in :cite:t:`miller_new_1976a`
+        - Eqs. 21 and 22 in :cite:t:`gusev_molecular_2022`
+
+    Without monofunctional strands, :math:`1 - P(F_B^{out}) = (1 - P(F_A^{out})) / p_A` for any :math:`r`.
+    The prefactor :math:`1 / (rp)` in Eq. 14 of :cite:t:`tsimouri_comparison_2024` is a misprint of :math:`1 / p`.
 
     :param beta: :math:`P(F_b^{out})`, see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities()`
+    :param w_bifunctional: The weight fraction of the bifunctional strands :math:`w_{B_2}` among all strands, see
+        :func:`~pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions`.
+        Entanglements with monofunctional strands are never trapped. The default of 1.0 is
+        only correct if there are none, since they cannot be inferred from ``beta``.
     :return: The Langley trapping factor
     """
     _validate_probability(beta, "beta")
-    # for long B2s reacting with small A_fs
-    return (1 - beta) ** 4
-    # pel = ((1 / (p)) * (1 - alpha)) ** 2
-    # return pel**2
+    _validate_probability(w_bifunctional, "w_bifunctional")
+    # for long strands reacting with small A_fs
+    return (w_bifunctional * (1 - beta) ** 2) ** 2
 
 
 def compute_probability_that_crosslink_is_effective(
@@ -846,8 +922,7 @@ def compute_probability_that_crosslink_with_degree_is_dangling(
     if not 0 <= i <= f - 2:
         raise ValueError(f"degree_of_ineffectiveness must be in [0, {f - 2}], got {i}.")
     alpha = p_f_a_out
-    # NOTE: verify that the last exponent is f - m, rather than f - 1 as in
-    # the paper
+    # The exponent f - 1 printed in Eq. 6.3 is a misprint: the probabilities would not add up to 1
     return math.comb(f, i) * (alpha ** (i)) * ((1.0 - alpha) ** (f - i))
 
 
@@ -889,12 +964,22 @@ def compute_probability_that_bifunctional_monomer_is_dangling(
     return math.comb(2, 1) * (p_f_b_out) * (1.0 - p_f_b_out)
 
 
+def _limit_gelation_point(p_gel: float, r: float) -> float:
+    """Replace a gelation point by infinity if it is more than the maximum conversion, up to rounding."""
+    p_max = predict_maximum_p(r=r, f=2)
+    if math.isclose(p_gel, p_max, rel_tol=1e-12):
+        return p_max
+    return p_gel if p_gel < p_max else math.inf
+
+
 def predict_gelation_point(r: float, f: int, b2: float = 1.0) -> float:
     """
     Compute the gelation point :math:`p_{gel}` as theoretically predicted
     (gelation point = critical crosslinker conversion for gelation)
 
     Source:
+      - Eq. 41 in :cite:t:`macosko_new_1976` (with :math:`g_e - 1 = b_2`)
+      - Eq. 27 in :cite:t:`miller_new_1976a`
       - :cite:t:`venkataraman_critical_1989`
 
     :param r: The stoichiometric imbalance of reactants (see: :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`)
@@ -903,14 +988,13 @@ def predict_gelation_point(r: float, f: int, b2: float = 1.0) -> float:
         in a mixture of B1 and B2
     :return: p_gel: The critical crosslinker conversion :math:`p_A` for gelation, or ``math.inf`` if gelation
         is impossible, i.e., if it would require more than the maximum conversion :math:`\\min(1, 1/r)`
+    :raises ValueError: If ``b2`` is not in [0, 1]
     """
-    if r <= 0 or f <= 1 or b2 <= 0:
+    _validate_probability(b2, "b2")
+    if r <= 0 or f <= 1 or b2 == 0:
         return math.inf
     p_gel = math.sqrt(1 / (r * (f - 1) * b2))
-    p_max = predict_maximum_p(r=r, f=f)
-    if math.isclose(p_gel, p_max, rel_tol=1e-12):
-        return p_max
-    return p_gel if p_gel < p_max else math.inf
+    return _limit_gelation_point(p_gel, r)
 
 
 def predict_maximum_p(r: float, f: int, b2: float = 1.0) -> float:
@@ -954,8 +1038,12 @@ def predict_p_from_w_sol(
     :param weight_fractions: a dictionary with the weight fraction of each type of atom
     :param r: The stoichiometric imbalance
     :param b2: The mole fraction of reactive sites in B2 among all reactive sites
-        in a mixture of B1 and B2
+        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,
+        otherwise inferred from ``network``.
     :return: The crosslinker conversion :math:`p_A`
+    :raises ValueError: If gelation is not possible, or no conversion leads to ``w_sol``. The latter happens
+        for measurements below the soluble fraction at the maximum conversion;
+        :cite:t:`tsimouri_comparison_2024` use the maximum conversion for these.
     """
     param = _compute_validate_parameters(
         {**locals()},
@@ -1070,11 +1158,13 @@ class _ParamValidatorAssembler:
         param_func: Callable[[dict[str, Any]], Any] | None,
         param_validator: Callable[[Any], bool],
         dependencies: list[str],
+        default_func: Callable[[dict[str, Any]], Any] | None = None,
     ):
         self.param_name = param_name
         self.param_func = param_func
         self.param_validator = param_validator
         self.dependencies = dependencies
+        self.default_func = default_func
 
 
 """
@@ -1086,6 +1176,7 @@ Each validator assembler contains:
 - param_func: A function that computes the parameter value from other parameters
 - param_validator: A function that validates the parameter value
 - dependencies: A list of parameter names that the parameter depends on
+- default_func: Optional; a function that provides the value if there is no network to compute it from
 
 This list is used by the _compute_validate_parameters function to automatically
 compute missing parameters and validate existing ones
@@ -1162,6 +1253,52 @@ def _compute_b2_from_cached(p: dict[str, Any]) -> float:
     return (2 * n_bi) / total_sites
 
 
+def _get_default_b2(given_parameters: dict[str, Any]) -> float:
+    """
+    The b2 to use if there is no network to infer it from.
+
+    :raises ValueError: If there are monofunctional strands, for which there is no sensible default
+    """
+    functionalities = given_parameters.get("functionality_per_type") or {}
+    weight_fractions = given_parameters.get("weight_fractions") or {}
+    if any(
+        functionality == 1 and weight_fractions.get(atom_type, 1.0) > 0
+        for atom_type, functionality in functionalities.items()
+    ):
+        raise ValueError(
+            "b2 must be specified if there are monofunctional strands but no network."
+        )
+    return 1.0
+
+
+def _compute_w_bifunctional(p: dict[str, Any]) -> float:
+    """Compute the weight fraction of the bifunctional strands among all strands, including solvent."""
+    strand_weights = {
+        atom_type: weight
+        for atom_type, weight in p["weight_fractions"].items()
+        if atom_type != p["crosslinker_type"]
+    }
+    total = sum(strand_weights.values())
+    if total == 0:
+        return 1.0
+    return (
+        sum(
+            weight
+            for atom_type, weight in strand_weights.items()
+            if p["functionality_per_type"][atom_type] == 2
+        )
+        / total
+    )
+
+
+def _get_default_w_bifunctional(given_parameters: dict[str, Any]) -> float:
+    """The weight fraction of the bifunctional strands if all strands have the same molar mass."""
+    b2 = given_parameters.get("b2")
+    if b2 is None:
+        b2 = _get_default_b2(given_parameters)
+    return compute_number_fractions(b2).bifunctional
+
+
 def _compute_reactive_strand_number_density(p: dict[str, Any]) -> pint.Quantity:
     """Compute reactive strand number density ([B_2]_0 + [B_1]_0) / V, excluding solvent (B_0)."""
     network: Universe = p["network"]
@@ -1225,6 +1362,14 @@ _validators_assembler = [
         _compute_b2_from_cached,
         lambda b2: 0 <= b2 <= 1,
         ["network", "crosslinker_type", "functionality_per_type"],
+        default_func=_get_default_b2,
+    ),
+    _ParamValidatorAssembler(
+        "w_bifunctional",
+        _compute_w_bifunctional,
+        lambda w: 0 <= w <= 1,
+        ["network", "crosslinker_type", "functionality_per_type", "weight_fractions"],
+        default_func=_get_default_w_bifunctional,
     ),
     _ParamValidatorAssembler(
         "p_f_a_out",
@@ -1277,6 +1422,11 @@ def _compute_validate_parameters(
                 f"Invalid value for parameter '{param_name}' (got "
                 f"{given_parameters[param_name]})."
             )
+
+    p_given = given_parameters.get("p")
+    if p_given is not None and math.isclose(p_given, 1.0, rel_tol=1e-12):
+        # rounding only
+        given_parameters["p"] = min(p_given, 1.0)
 
     # first, validate existing required parameters
     present = [d for d in required_parameters if _param_is_ready(d)]
@@ -1344,6 +1494,9 @@ def _compute_validate_parameters(
         spec = _validator_per_name.get(param)
         if spec is None or spec.param_func is None:
             missing_inputs.append(param)
+            continue
+        if spec.default_func is not None and not _param_is_ready("network"):
+            given_parameters[param] = spec.default_func(given_parameters)
             continue
         ts.add(param, *(d for d in spec.dependencies if not _param_is_ready(d)))
         for dep in spec.dependencies:

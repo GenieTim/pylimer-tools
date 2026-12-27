@@ -27,6 +27,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -112,6 +113,80 @@ namespace dpd {
   };
 
   /**
+   * @brief Which slip-springs exert a force if several bonds connect the same
+   * two beads. The slip-spring Monte Carlo moves always use the energy of the
+   * slip-spring.
+   */
+  enum class SlipSpringRedundancyHandling : int
+  {
+    /** A slip-spring parallel to a covalent bond or to another slip-spring
+     * exerts no force, as described by Schneider et al. (2021). */
+    NO_FORCE = 0,
+    /** Every slip-spring exerts its force, as in Langeloth et al. (2013) and
+     * Masubuchi et al. (2016). The beads and the slip-springs then sample the
+     * same energy. */
+    FULL_FORCE = 1
+  };
+
+  /**
+   * @brief Which beads of a network slip-springs stay away from.
+   *
+   * Beads of the crosslinker type and beads with more than two covalent bonds
+   * never admit a slip-spring end.
+   */
+  enum class SlipSpringCrosslinkHandling : int
+  {
+    /** Exclude the beads above only. A chain end that was linked to another
+     * chain has two bonds, i.e., slip-springs may sit on it, and pass it. */
+    EXCLUDE_BRANCH_POINTS = 0,
+    /** Also exclude both beads of each bond formed since the construction of
+     * the simulator, and never move along these bonds, as described by
+     * Schneider et al. (2021). */
+    EXCLUDE_CROSSLINKED_BEADS = 1
+  };
+
+  /**
+   * @brief The ensemble and kinetics of the slip-springs.
+   */
+  enum class SlipSpringEnsemble : int
+  {
+    /** Fixed number of slip-springs, with Metropolis relocation and shift
+     * sweeps (Langeloth et al., 2013). */
+    CANONICAL = 0,
+    /** Fluctuating number of slip-springs at a given fugacity: Glauber hops
+     * along the chains, creation and destruction at the chain ends (Uneyama &
+     * Masubuchi, 2012; Masubuchi et al., 2016). Both ends may be on the same
+     * bead. */
+    GRAND_CANONICAL = 1
+  };
+
+  /**
+   * @brief The time integration scheme.
+   */
+  enum class DPDIntegrator : int
+  {
+    /** Modified velocity-Verlet scheme with parameter lambda (Groot & Warren,
+     * 1997). */
+    GROOT_WARREN = 0,
+    /** Velocity-Verlet that re-evaluates the dissipative forces with the
+     * velocities at the end of each step (DPD-VV, Besold et al., 2000). Lambda
+     * is not used. */
+    DPD_VV = 1
+  };
+
+  /**
+   * @brief The distribution of the random pair forces (zero mean, unit
+   * variance).
+   */
+  enum class RandomForceDistribution : int
+  {
+    /** As used by Groot & Warren (1997). */
+    UNIFORM = 0,
+    /** As used by e.g. Nikunen et al. (2007). */
+    GAUSSIAN = 1
+  };
+
+  /**
    * @brief How the Verlet neighbour-list skin distance is chosen.
    */
   enum class VerletSkinMode : int
@@ -191,6 +266,16 @@ namespace dpd {
       SlipSpringCollapseHandling::RELOCATE_RANDOMLY;
     SlipSpringRelocationAcceptance slipSpringRelocationAcceptance =
       SlipSpringRelocationAcceptance::METROPOLIS_HASTINGS;
+    SlipSpringRedundancyHandling slipSpringRedundancyHandling =
+      SlipSpringRedundancyHandling::NO_FORCE;
+    SlipSpringCrosslinkHandling slipSpringCrosslinkHandling =
+      SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS;
+    SlipSpringEnsemble slipSpringEnsemble = SlipSpringEnsemble::CANONICAL;
+    double slipSpringFugacity = 0.0;
+    double slipSpringHopProbability = 0.06;
+    DPDIntegrator integrator = DPDIntegrator::GROOT_WARREN;
+    RandomForceDistribution randomForceDistribution =
+      RandomForceDistribution::UNIFORM;
     bool printTimings = false;
     PairVirialContribution pairVirialContribution =
       PairVirialContribution::ALL_PAIR_FORCES;
@@ -242,6 +327,9 @@ namespace dpd {
     // universe structure
     int numAtoms = 0;
     int numBonds = 0;
+    // covalent bonds at construction; later ones are appended, i.e., have
+    // larger indices, and count as crosslinks
+    int numInitialBonds = 0;
     int numSlipSprings = 0;
     pylimer_tools::entities::Box box;
     pylimer_tools::entities::Box deformationTargetBox;
@@ -417,6 +505,50 @@ namespace dpd {
       return std::span<const uint32_t>(this->covalentBondIndices.data() + start,
                                        static_cast<size_t>(end - start));
     }
+    /** The bead at the other end of a bond or slip-spring of @p atomIdx. */
+    [[nodiscard]] size_t otherBondEnd(const Eigen::Index bondIdx,
+                                      const size_t atomIdx) const
+    {
+      const int atomInt = static_cast<int>(atomIdx);
+      const int partnerA = this->bondPartnersA[bondIdx];
+      const int partnerB = this->bondPartnersB[bondIdx];
+      assert(partnerA == atomInt || partnerB == atomInt);
+      return static_cast<size_t>(partnerA == atomInt ? partnerB : partnerA);
+    }
+    /** Whether a bond of this bead was formed after the construction. */
+    [[nodiscard]] bool hasFormedBond(const size_t atomIdx) const noexcept
+    {
+      const std::span<const uint32_t> bonds = this->covalentBondsOf(atomIdx);
+      return !bonds.empty() &&
+             bonds.back() >= static_cast<uint32_t>(this->numInitialBonds);
+    }
+    /** The bonds along which a slip-spring end may leave a bead. */
+    [[nodiscard]] std::span<const uint32_t> slipSpringRailsOf(
+      const size_t atomIdx) const;
+    /** The number of equally likely outcomes of a Metropolis shift proposal,
+     * including the one to stay on a chain end, if enabled. */
+    [[nodiscard]] size_t numRailOutcomes(const size_t atomIdx) const
+    {
+      const size_t numRails = this->slipSpringRailsOf(atomIdx).size();
+      return (numRails == 1 && this->shiftPossibilityEmpty) ? 2 : numRails;
+    }
+    /** One step of a slip-spring end to a neighbouring bead. */
+    struct RailStep
+    {
+      size_t newPartner;
+      Eigen::Vector3d deltaR;
+      Eigen::Vector3d deltaOffset;
+    };
+    [[nodiscard]] RailStep computeRailStep(const size_t partner,
+                                           const uint32_t railBond) const;
+    /** The vector of a slip-spring after a step of one of its ends. */
+    [[nodiscard]] Eigen::Vector3d vectorAfterStep(
+      const Eigen::Vector3d& vectorNow,
+      const bool moveFirstEnd,
+      const RailStep& step) const;
+    void applyRailStep(const size_t springIdx,
+                       const bool moveFirstEnd,
+                       const RailStep& step);
     void ensureNeighbourListCurrent();
     [[nodiscard]] double resolveEffectiveVerletSkin(
       const double timeStep,
@@ -455,14 +587,76 @@ namespace dpd {
     const std::vector<size_t>& getAnchorCandidates();
     /** Whether a slip-spring end may sit on this bead: a non-crosslinker
      * chain bead with one or two covalent bonds (excludes free solvent beads
-     * and branch points). */
+     * and branch points), see also SlipSpringCrosslinkHandling. */
     bool isSlipSpringAnchorCandidate(const size_t atomIdx) const
     {
       const int f =
         this->idxFunctionalities[static_cast<Eigen::Index>(atomIdx)];
       return this->atomTypes[atomIdx] != this->crossLinkerType && f >= 1 &&
-             f <= 2;
+             f <= 2 &&
+             !(this->slipSpringCrosslinkHandling ==
+                 SlipSpringCrosslinkHandling::EXCLUDE_CROSSLINKED_BEADS &&
+               this->hasFormedBond(atomIdx));
     }
+    static constexpr bool metalSupports(
+      const DPDIntegrator integrator,
+      const RandomForceDistribution distribution) noexcept
+    {
+      return integrator == DPDIntegrator::GROOT_WARREN &&
+             distribution == RandomForceDistribution::UNIFORM;
+    }
+    static void requireBackendSupport(
+      const DPDBackend backend,
+      const DPDIntegrator integrator,
+      const RandomForceDistribution distribution)
+    {
+      INVALIDARG_EXP_IFN(
+        backend != DPDBackend::METAL || metalSupports(integrator, distribution),
+        "The Metal backend only supports the Groot-Warren integrator and "
+        "uniformly distributed random forces.");
+    }
+
+    /**
+     * @brief Add the pair forces to @p forces and their (not normalised)
+     * virial to @p virial.
+     *
+     * With @p DissipativeOnly, only the friction for the given velocities times
+     * @p velocityScale is evaluated, for the pair list of the preceding full
+     * evaluation. @p velocities and @p forces may be the same vector.
+     */
+    template<bool DissipativeOnly>
+    void accumulatePairForces(Eigen::VectorXd& forces,
+                              Eigen::Matrix3d& virial,
+                              const Eigen::VectorXd& velocities,
+                              const double timeStep,
+                              const double cutoff,
+                              const double velocityScale = 1.0);
+
+    /** Resize all arrays with one entry per bond and slip-spring. */
+    void resizeBondArrays(const Eigen::Index numTotal);
+    /** Resize all arrays with entries per slip-spring only. */
+    void resizeSlipSpringArrays(const size_t numSlip);
+
+    // grand-canonical slip-spring kinetics
+    struct SlipSpringKineticsCounts
+    {
+      long int hops = 0;
+      long int created = 0;
+    };
+    SlipSpringKineticsCounts runSlipSpringKineticsImpl(const long int nSteps,
+                                                       const double kbT);
+    bool attemptGlauberHop(const size_t springIdx,
+                           const bool moveFirstEnd,
+                           const double kbT);
+    void destroySlipSpringsAtChainEnds();
+    /** Remove a slip-spring (0-based among them); the last one takes its place.
+     * The caller has to shrink the bond arrays afterwards. */
+    void removeSlipSpring(const int slipSpringIdx);
+    int createSlipSpringsAtChainEnds(const double kbT);
+    /** Whether a new slip-spring between the two beads can have this vector,
+     * i.e., it is not longer than the high cutoff, and to the closest periodic
+     * image. */
+    bool isWithinCaptureRadius(const Eigen::Vector3d& bondVector) const;
     void finishSimulationRun(const long int nSteps,
                              const bool wasInterrupted,
                              const std::function<void()>& cleanupInterrupt,
@@ -676,6 +870,19 @@ namespace dpd {
      * @return Number of successful relocation moves performed
      */
     int relocateSlipSprings(const double kbT = 1.);
+
+    /**
+     * @brief Perform steps of the grand-canonical slip-spring kinetics at fixed
+     * bead positions: Glauber hops of all ends, then destruction, then creation
+     * at the chain ends.
+     *
+     * With z the fugacity, the stationary distribution of the slip-springs is
+     * z^Z / Z! * exp(-U / k_B T) over all pairs of beads and both orientations.
+     *
+     * @return Number of hops performed
+     */
+    long int runSlipSpringKinetics(const long int nSteps = 1,
+                                   const double kbT = 1.);
 
     ////////////////////////////////////////////////////////////////
     // configuration
@@ -957,7 +1164,8 @@ namespace dpd {
      * @brief Configure the repulsion a_ij between two atom types
      *
      * Enables e.g. the Flory–Huggins mapping of Groot & Warren (1997),
-     * a_ij = a_ii + 3.27 chi_ij at rho = 3. The value is symmetric in the two
+     * a_ij = a_ii + 3.50 chi_ij for single beads and a_ii + 3.27 chi_ij for
+     * chains at rho = 3. The value is symmetric in the two
      * types and overrides the global A for this pair.
      *
      * @param typeI First atom type
@@ -1015,6 +1223,116 @@ namespace dpd {
     SlipSpringRelocationAcceptance getSlipSpringRelocationAcceptance() const
     {
       return this->slipSpringRelocationAcceptance;
+    }
+
+    /**
+     * @brief Configure whether slip-springs parallel to another bond exert
+     * forces
+     */
+    void configSlipSpringRedundancyHandling(
+      const SlipSpringRedundancyHandling handling =
+        SlipSpringRedundancyHandling::NO_FORCE);
+
+    SlipSpringRedundancyHandling getSlipSpringRedundancyHandling() const
+    {
+      return this->slipSpringRedundancyHandling;
+    }
+
+    /**
+     * @brief Configure whether slip-springs avoid the beads linked by bonds
+     * that were formed since the construction of the simulator
+     */
+    void configSlipSpringCrosslinkHandling(
+      const SlipSpringCrosslinkHandling handling =
+        SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS)
+    {
+      this->slipSpringCrosslinkHandling = handling;
+      this->anchorCandidatesValid = false;
+      this->rebuildRelocationTargets();
+    }
+
+    SlipSpringCrosslinkHandling getSlipSpringCrosslinkHandling() const
+    {
+      return this->slipSpringCrosslinkHandling;
+    }
+
+    /**
+     * @brief Configure whether the number of slip-springs is fixed or
+     * fluctuates
+     *
+     * The grand-canonical ensemble creates slip-springs up to the high
+     * slip-spring cutoff; the low cutoff is not used.
+     */
+    void configSlipSpringEnsemble(
+      const SlipSpringEnsemble ensemble = SlipSpringEnsemble::CANONICAL)
+    {
+      this->slipSpringEnsemble = ensemble;
+    }
+
+    SlipSpringEnsemble getSlipSpringEnsemble() const
+    {
+      return this->slipSpringEnsemble;
+    }
+
+    /**
+     * @brief Configure the fugacity exp(nu / k_B T) of the slip-springs in the
+     * grand-canonical ensemble
+     */
+    void configSlipSpringFugacity(const double fugacity)
+    {
+      INVALIDARG_EXP_IFN(std::isfinite(fugacity) && fugacity >= 0.0,
+                         "The fugacity must be finite and non-negative.");
+      this->slipSpringFugacity = fugacity;
+    }
+
+    double getSlipSpringFugacity() const { return this->slipSpringFugacity; }
+
+    /**
+     * @brief Configure the probability k_B T dt / (zeta_s r_c^2) for a
+     * slip-spring end to hop to a given neighbour within one step of the
+     * grand-canonical kinetics, if the energy does not change
+     */
+    void configSlipSpringHopProbability(const double probability = 0.06)
+    {
+      // up to twice this value, for each of two neighbours
+      INVALIDARG_EXP_IFN(std::isfinite(probability) && probability > 0.0 &&
+                           probability <= 0.25,
+                         "The hop probability must be within (0, 0.25].");
+      this->slipSpringHopProbability = probability;
+    }
+
+    double getSlipSpringHopProbability() const
+    {
+      return this->slipSpringHopProbability;
+    }
+
+    /**
+     * @brief Configure the time integration scheme
+     */
+    void configIntegrator(
+      const DPDIntegrator newIntegrator = DPDIntegrator::GROOT_WARREN)
+    {
+      requireBackendSupport(
+        this->backend, newIntegrator, this->randomForceDistribution);
+      this->integrator = newIntegrator;
+    }
+
+    DPDIntegrator getIntegrator() const { return this->integrator; }
+
+    /**
+     * @brief Configure the distribution of the random pair forces
+     */
+    void configRandomForceDistribution(
+      const RandomForceDistribution distribution =
+        RandomForceDistribution::UNIFORM)
+    {
+      requireBackendSupport(this->backend, this->integrator, distribution);
+      this->randomForceDistribution = distribution;
+    }
+
+    RandomForceDistribution getRandomForceDistribution() const
+    {
+      return this->randomForceDistribution;
     }
 
     /**
@@ -1173,8 +1491,8 @@ namespace dpd {
     /**
      * @brief Determine which slip-springs exert forces.
      *
-     * "slip springs connecting two already bonded beads do not contribute in
-     * the DPD steps"
+     * See SlipSpringRedundancyHandling. A slip-spring with both ends on the
+     * same bead has no net force, and is only active with FULL_FORCE.
      */
     void resetSlipSpringActivity();
 
@@ -1467,7 +1785,7 @@ namespace dpd {
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version)
     {
-      RUNTIME_EXP_IFN(version >= 12,
+      RUNTIME_EXP_IFN(version >= 13,
                       "This DPDSimulator was serialized by an earlier version "
                       "of pylimer-tools, and cannot be loaded anymore.");
       ar(cereal::virtual_base_class<OutputSupportingSimulation>(this));
@@ -1479,6 +1797,13 @@ namespace dpd {
          shiftOneAtATime,
          slipSpringCollapseHandling,
          slipSpringRelocationAcceptance,
+         slipSpringRedundancyHandling,
+         slipSpringCrosslinkHandling,
+         slipSpringEnsemble,
+         slipSpringFugacity,
+         slipSpringHopProbability,
+         integrator,
+         randomForceDistribution,
          crossLinkerType,
          slipspringBondType,
          lowCutoff,
@@ -1530,6 +1855,7 @@ namespace dpd {
       // run draws the same relocation candidates as an uninterrupted one
       ar(numAtoms,
          numBonds,
+         numInitialBonds,
          numSlipSprings,
          box,
          deformationTargetBox,
@@ -1631,11 +1957,7 @@ namespace dpd {
     int collectSlipSpringPartnerCandidates(const size_t centerAtom,
                                            Eigen::ArrayXi& neighbours,
                                            std::vector<size_t>& candidates);
-
-    bool proposeRailStep(const size_t partner,
-                         size_t& newPartner,
-                         Eigen::Vector3d& deltaR,
-                         Eigen::Vector3d& deltaOffset);
+    std::optional<RailStep> proposeRailStep(const size_t partner);
 
     void setSlipSpringPartners(
       const size_t springIdx,
@@ -1676,7 +1998,7 @@ CEREAL_REGISTER_TYPE(pylimer_tools::sim::dpd::DPDSimulator);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(
   pylimer_tools::sim::OutputSupportingSimulation,
   pylimer_tools::sim::dpd::DPDSimulator);
-CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 12);
+CEREAL_CLASS_VERSION(pylimer_tools::sim::dpd::DPDSimulator, 13);
 #endif
 
 #endif

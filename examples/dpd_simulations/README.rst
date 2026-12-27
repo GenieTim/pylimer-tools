@@ -24,7 +24,7 @@ Available Examples
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` —
   Stiff bonds with a rest length
   (:meth:`~pylimer_tools_cpp.DPDSimulator.config_bond_rest_length`) that make
-  chains uncrossable, reproducing the bond-length statistics of
+  chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   :cite:t:`nikunen_reptational_2007`.
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_simulation` — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged

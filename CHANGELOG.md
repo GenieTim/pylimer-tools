@@ -28,6 +28,7 @@
   - Slip-spring relocation uses the Metropolis–Hastings criterion by default; `config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)` selects the published rule, which violates detailed balance.
   - Timings are only printed after `config_print_timings()`.
   - Restart files of earlier versions cannot be read anymore.
+  - `config_allow_relocation_in_network(True)` also applies next to beads with more than two bonds, instead of next to beads of the crosslinker type only. It had no effect on networks from `config_bond_formation` without such beads.
   - Invalid values for lambda, the spring constant, the restart output and the MSD atom lists are rejected.
   - C++: `addBond(s)` is renamed to `addEdge(s)` since it takes vertex indices, `resetBondDuplicationPenalty` to `resetSlipSpringActivity`.
 - The header of average output files starts with `OutputStep` instead of `# OutputStep`. `read_avg_file`, `read_averages_file` and `AveFileReader` read both.
@@ -38,6 +39,8 @@
   - `predict_number_density_of_junction_points` and `predict_number_density_of_network_strands` use the crosslinkers per volume of the network if `crosslinker_number_density` is omitted, instead of their weight fraction; `r` and `p` precede `b2` in the former.
   - `predict_gelation_point` returns `math.inf` if gelation is unreachable, `predict_maximum_p` returns 1.0 instead of `None` for `r = 0`, and `compute_entanglement_modulus` has no `temperature` argument anymore.
   - Invalid arguments raise a `ValueError` instead of an `AssertionError`.
+  - `predict_gelation_point` rejects `b2` outside [0, 1].
+  - The entanglement modulus with monofunctional strands or solvent (all functions that compute it) is lower than before, since entanglements with these are never trapped: $T_e = w_{B_2}^2 (1 - \beta)^4$. The weight fraction $w_{B_2}$ of the bifunctional strands is inferred from the network, or from `b2` for strands of equal molar mass. Pass `w_bifunctional` to set it, or `w_bifunctional=1.0` for the previous behaviour. `compute_trapping_factor` cannot infer it, i.e., needs `w_bifunctional`.
 - `Universe.compute_end_to_end_vectors_by_key()` and the end-to-end functions of `structure_analysis` follow the strands bead by bead instead of using the minimum image, and include primary loops. Parallel strands without beads get the key suffixes `#2`, `#3`, etc. Mean vectors are NumPy arrays.
 - `pylimer-analyse-networks` prints the crosslinker conversion $p_A$ and the extent of reaction $\max(p_A, p_B)$ with labels.
 - `optimize`, `optimize_floats`, `optimize_ints` and `optimize_objects` are merged into `reduce_mem_usage`, which returns a copy and preserves all values by default; see `allow_float32`, `allow_unsigned` and `inplace`.
@@ -66,11 +69,17 @@
   - `config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)` for the conservative-force pressure of Groot & Warren (1997).
   - `config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)` to discard shift moves that put both slip-spring ends on one bead (Schneider et al., 2021); the default keeps re-creating the slip-spring at random (Langeloth et al., 2013).
   - `config_bond_formation(..., allow_intramolecular=False)` forms bonds only between different original molecules (Schneider et al., 2021).
+  - `config_slip_spring_ensemble(SlipSpringEnsemble.GRAND_CANONICAL)` lets the number of slip-springs fluctuate at a given fugacity, with Glauber hops, and creation and destruction at the chain ends (Masubuchi et al., 2016). See `config_slip_spring_fugacity()`, `config_slip_spring_hop_probability()` and `run_slip_spring_kinetics()`.
+  - `config_integrator(DPDIntegrator.DPD_VV)` and `config_random_force_distribution(RandomForceDistribution.GAUSSIAN)` (Nikunen et al., 2007), on the CPU only.
+  - `config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.FULL_FORCE)` lets slip-springs parallel to other bonds exert their force (Langeloth et al., 2013).
+  - `config_slip_spring_crosslink_handling(SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS)` keeps slip-springs off both beads of each formed bond, and on their chains (Schneider et al., 2021).
 - `Universe.displace_atoms()` displaces all atoms at once; `Universe.compute_end_to_end_vectors_by_key()` returns the strand end-to-end vectors by molecule key (used by `compute_end_to_end_vectors` and `pylimer-displace-randomly`).
 - `BatchedCorrelator` correlates many synchronized signals at once, with the same results as one `Correlator` per signal (#14).
 - `Universe.compute_dangling_chain_weight_fraction()` and `Universe.compute_lower_bound_soluble_weight_fraction()`, used by the corresponding functions in `structure_analysis` (#14).
 - `MCUniverseGenerator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)` samples Gaussian chains exactly instead of equilibrating them with Metropolis steps. The functions `sample_strand_beads_on_demand`, `randomly_sample_entanglements` and `randomly_sample_entanglements_on_demand` offer it as `equilibration_mode` (#13).
 - `DPDSimulator`: `set_num_omp_threads()`, `deform_box_immediately()`, `reseed_randomness()`, `config_verlet_skin_mode()`, `config_print_timings()` and pickle support. `run_simulation` releases the GIL.
+- `pylimer_tools.calc.miller_macosko_generalizations`: mixtures of species of any functionality, $M_n$ and $M_w$ before the gel point, the composition of the sol, and strands with ends of unequal reactivity. A new docs page and a gallery example relate the functions to the equations of the original publications, and list their misprints.
+- `b2` defaults to 1 in all functions of `miller_macosko_theory` if there is neither a network nor a monofunctional strand type.
 - Miller–Macosko number densities for any crosslinker functionality, from `r` and `p` alone, and named tuples for results with several values.
 - `Universe.get_functionalities_of_type()`, `determine_chain_functionality_per_type()`, `count_strands_by_functionality()`, `count_bonds_between_crosslinkers_and_strands()` and `compute_backbone_weight_fraction()`.
 - `MEHPSolver.solve` and `MEHPNetwork.simplify` report displacements also if links are removed: those of the remaining links come first, the rest of `u` is NaN.

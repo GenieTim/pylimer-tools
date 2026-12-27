@@ -30,7 +30,7 @@ Student's :math:`t` confidence intervals), we investigate four regimes:
    and a :math:`5\times` diluted precursor across :math:`p \in [0.50, 0.95]`, and
 4. **Monofunctional chains (:math:`b_2 < 1`) & post-extraction deswelling**,
    comparing :func:`~pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus`
-   and :cite:t:`patel_elastic_1992` trapping against
+   and entanglement trapping with the dilution by :math:`B_1` chains against
    :meth:`~pylimer_tools_cpp.MCUniverseGenerator.remove_soluble_fraction`.
 """
 
@@ -455,14 +455,13 @@ plt.show()
 # :math:`G_{\text{ph}}` unchanged) and concentrating trapped entanglements by
 # :math:`(1 - w_{\text{sol}})^{-2}` (:func:`~pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus`).
 #
-# Notably, comparing MMT against MC + MEHP exposes an important implementation
-# distinction: ``pylimer-tools``'s
-# :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`
-# computes :math:`T_e = (1 - \beta)^4` assuming long :math:`B_2` chains without
-# the polymer weight-fraction dilution factor :math:`w_{B_2}^2` derived by
-# :cite:t:`patel_elastic_1992`. Including :math:`w_{B_2}^2 (1 - \beta)^4` brings
+# Entanglements with :math:`B_1` chains are never trapped. Thus, the trapping factor
+# (:cite:t:`langley_elastically_1968`) is :math:`T_e = w_{B_2}^2 (1 - \beta)^4`, with the
+# weight fraction :math:`w_{B_2}` of the :math:`B_2` chains among all chains (argument
+# ``w_bifunctional``, by default inferred from :math:`b_2` or the network). It brings
 # the analytical entanglement prediction into quantitative agreement with
-# spatial MC + MEHP across the full :math:`b_2` range.
+# spatial MC + MEHP across the full :math:`b_2` range, whereas :math:`(1 - \beta)^4` alone,
+# i.e., ``w_bifunctional=1.0``, overestimates the modulus.
 
 fig4, (ax4_mod, ax4_frac) = plt.subplots(1, 2, figsize=(12, 4.8))
 
@@ -474,7 +473,7 @@ ax4_mod.plot(
     "--",
     color="#999999",
     linewidth=1.6,
-    label=r"MMT Built-in Pre ($T_e=(1-\beta)^4$)",
+    label=r"MMT, No Dilution, Pre ($T_e=(1-\beta)^4$)",
 )
 ax4_mod.plot(
     b2_vals,
@@ -482,7 +481,7 @@ ax4_mod.plot(
     "-.",
     color="#636363",
     linewidth=1.6,
-    label=r"MMT Built-in Extracted",
+    label=r"MMT, No Dilution, Extracted",
 )
 ax4_mod.plot(
     b2_vals,
@@ -490,7 +489,7 @@ ax4_mod.plot(
     "--",
     color="#1b7837",
     linewidth=2.0,
-    label=r"MMT + Patel Pre ($w_{B_2}^2(1-\beta)^4$)",
+    label=r"MMT Pre ($T_e=w_{B_2}^2(1-\beta)^4$)",
 )
 ax4_mod.plot(
     b2_vals,
@@ -498,7 +497,7 @@ ax4_mod.plot(
     ":",
     color="#00441b",
     linewidth=2.0,
-    label=r"MMT + Patel Extracted",
+    label=r"MMT Extracted",
 )
 ax4_mod.plot(
     b2_vals,
@@ -603,12 +602,10 @@ plt.show()
 #   crosslinker arms, shift :math:`p_c^{\text{eff}}` upward, and depress
 #   :math:`G_{\text{ph}}` below MMT.
 # - **Entanglement trapping & :math:`b_2 < 1` dilution prefactors**:
-#   While :func:`~pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition`
-#   and :func:`~pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus`
-#   use the exact crosslinker density :math:`[A_f]_0 = \frac{2 r}{f (2 - b_2)}\,\nu`
-#   (for reactive strand density :math:`\nu = [B_2]_0 + [B_1]_0`),
-#   :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`
-#   evaluates :math:`(1 - \beta)^4` without the :math:`w_{B_2}^2` dilution
-#   prefactor of :cite:t:`patel_elastic_1992`.
+#   Both the crosslinker density :math:`[A_f]_0 = \frac{2 r}{f (2 - b_2)}\,\nu`
+#   (for reactive strand density :math:`\nu = [B_2]_0 + [B_1]_0`) and the trapping factor
+#   :math:`T_e = w_{B_2}^2 (1 - \beta)^4` depend on the fraction of :math:`B_1` chains;
+#   :func:`~pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition`
+#   accounts for both.
 
 print(format_benchmark_footnote(data))

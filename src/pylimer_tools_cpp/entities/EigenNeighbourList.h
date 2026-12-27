@@ -193,6 +193,14 @@ namespace entities {
       bool expectDefault = false) const;
 
     /**
+     * @brief The number of indices that getIndicesCloseToCoordinates() returns
+     * for the same arguments, without collecting them
+     */
+    int countIndicesCloseToCoordinates(
+      const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+      const double upperCutoff) const;
+
+    /**
      * @brief Get neighbour indices strictly higher than `source` whose PBC
      * distance to `source` is strictly less than `queryCutoff`
      * (`dist.squaredNorm() < queryCutoff * queryCutoff`)

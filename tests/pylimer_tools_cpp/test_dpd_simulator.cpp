@@ -2565,6 +2565,20 @@ checkNextStepUsesCurrentForces(pcd::DPDSimulator& sim,
   CHECK((sim.getCoordinates() - expected).cwiseAbs().maxCoeff() < 1e-10);
 }
 
+double
+sampleMeanTemperature(pcd::DPDSimulator& sim,
+                      const int numSamples,
+                      const long int stepsPerSample,
+                      const bool withMC)
+{
+  double meanTemperature = 0.0;
+  for (int i = 0; i < numSamples; ++i) {
+    sim.runSimulation(stepsPerSample, withMC);
+    meanTemperature += sim.getTemperature() / numSamples;
+  }
+  return meanTemperature;
+}
+
 /** Total variation distance between sampled and expected state probabilities,
  * where the states are identified by the length of a slip-spring. */
 double
@@ -2695,12 +2709,7 @@ TEST_CASE("DPD Simulator keeps the temperature if the bonds change every step",
   sim.configNumStepsMC(1);
   sim.createSlipSprings(100);
   sim.runSimulation(200, true);
-  double meanTemperature = 0.0;
-  const int numSamples = 200;
-  for (int i = 0; i < numSamples; ++i) {
-    sim.runSimulation(2, true);
-    meanTemperature += sim.getTemperature() / numSamples;
-  }
+  const double meanTemperature = sampleMeanTemperature(sim, 200, 2, true);
   CHECK_THAT(meanTemperature, Catch::Matchers::WithinAbs(1.0, 0.06));
 }
 
@@ -2895,18 +2904,24 @@ TEST_CASE("DPD Simulator slip-spring moves obey detailed balance",
     u.addBonds({ 1, 2, 4, 5 }, { 2, 3, 5, 6 });
     u.addBonds(1, { 1 }, { 4 }, { 9 });
     pcd::DPDSimulator sim(u, 2, 9, false, "shift_balance");
-    sim.configShiftOneAtATime(true);
-    sim.configShiftPossibilityEmpty(GENERATE(true, false));
+    const bool oneAtATime = GENERATE(true, false);
+    const bool possibilityEmpty = GENERATE(true, false);
+    sim.configShiftOneAtATime(oneAtATime);
+    sim.configShiftPossibilityEmpty(possibilityEmpty);
 
     std::map<long int, double> energyOfState;
     for (size_t i = 0; i < 3; ++i) {
       for (size_t j = 3; j < 6; ++j) {
+        // moving both ends at once conserves the parity of the sum of indices
+        if (!oneAtATime && (i + j) % 2 == 0) {
+          continue;
+        }
         const double r =
           Eigen::Vector3d(xs[i] - xs[j], ys[i] - ys[j], zs[i] - zs[j]).norm();
         energyOfState[stateOfLength(r)] = 0.5 * sim.getSpringConstant() * r * r;
       }
     }
-    REQUIRE(energyOfState.size() == 9);
+    REQUIRE(energyOfState.size() == (oneAtATime ? 9 : 5));
     std::map<long int, int> counts;
     for (int i = 0; i < numSamples; ++i) {
       sim.shiftSlipSprings(1.0);
@@ -3038,4 +3053,381 @@ TEST_CASE("DPD Simulator can return to the automatic Verlet skin",
   CHECK(sim.getVerletSkin() == 0.0);
   sim.configVerletSkinMode(pcd::VerletSkinMode::AUTO);
   CHECK(sim.getVerletSkin() == automatic);
+}
+
+TEST_CASE("DPD Simulator grand-canonical slip-springs follow their equilibrium "
+          "distribution",
+          "[analysis][DPDSimulator]")
+{
+  // at fixed positions, the number of slip-springs is Poisson distributed with
+  // <Z> = z * (N_a + 2 * sum_{i<j} exp(-U_ij / k_B T)) for N_a admissible beads
+  const int numStrands = 4;
+  const int numBeads = 4;
+  pe::Universe u = buildStrandsTestUniverse(numStrands, numBeads);
+  // solvent does not carry slip-springs
+  u.addAtoms({ 1001, 1002, 1003 },
+             { 1, 1, 1 },
+             { 1.0, 4.0, 6.0 },
+             { 1.0, 4.0, 6.0 },
+             { 1.0, 4.0, 6.0 },
+             { 0, 0, 0 },
+             { 0, 0, 0 },
+             { 0, 0, 0 });
+  pcd::DPDSimulator sim(u, 2, 9, false, "grand_canonical");
+  const double fugacity = 0.1;
+  const double kbT = 1.3;
+  sim.configSlipSpringEnsemble(pcd::SlipSpringEnsemble::GRAND_CANONICAL);
+  sim.configSlipSpringFugacity(fugacity);
+  sim.configSlipspringHighCutoff(3.0);
+  // the distribution does not depend on the rate
+  sim.configSlipSpringHopProbability(GENERATE(0.06, 0.25));
+
+  const Eigen::Index numAnchors = numStrands * numBeads;
+  const Eigen::VectorXd coords = sim.getCoordinates();
+  double pairSum = 0.0;
+  for (Eigen::Index i = 0; i < numAnchors; ++i) {
+    for (Eigen::Index j = i + 1; j < numAnchors; ++j) {
+      Eigen::Vector3d r = coords.segment<3>(3 * i) - coords.segment<3>(3 * j);
+      u.getBox().handlePBC(r);
+      pairSum +=
+        std::exp(-0.5 * sim.getSpringConstant() * r.squaredNorm() / kbT);
+    }
+  }
+  const double expectedOnOneBead = fugacity * static_cast<double>(numAnchors);
+  const double expectedTotal = expectedOnOneBead + 2.0 * fugacity * pairSum;
+  REQUIRE(expectedTotal > 1.5 * expectedOnOneBead);
+
+  sim.runSlipSpringKinetics(500, kbT);
+  const int numSamples = 30000;
+  double sum = 0.0;
+  double sumSquared = 0.0;
+  double sumOnOneBead = 0.0;
+  for (int i = 0; i < numSamples; ++i) {
+    sim.runSlipSpringKinetics(5, kbT);
+    const double z = static_cast<double>(sim.getNumSlipSprings());
+    sum += z;
+    sumSquared += z * z;
+    for (size_t s = 0; s < sim.getNumSlipSprings(); ++s) {
+      const int bond = static_cast<int>(sim.getNumBonds() + s);
+      sumOnOneBead += sim.computeBondLength(bond) == 0.0 ? 1.0 : 0.0;
+    }
+    if (i % 1000 == 0) {
+      REQUIRE_NOTHROW(sim.validateState());
+    }
+  }
+  const double mean = sum / numSamples;
+  const double variance = sumSquared / numSamples - mean * mean;
+  CHECK_THAT(mean, Catch::Matchers::WithinRel(expectedTotal, 0.04));
+  CHECK_THAT(variance, Catch::Matchers::WithinRel(expectedTotal, 0.08));
+  CHECK_THAT(sumOnOneBead / numSamples,
+             Catch::Matchers::WithinRel(expectedOnOneBead, 0.06));
+
+  // without a supply, all slip-springs vanish
+  sim.configSlipSpringFugacity(0.0);
+  sim.runSlipSpringKinetics(20000, kbT);
+  CHECK(sim.getNumSlipSprings() == 0);
+  CHECK_NOTHROW(sim.validateState());
+}
+
+TEST_CASE("DPD Simulator runs with grand-canonical slip-springs",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(150, 10), 2, 9, false, "grand_canonical_run");
+  sim.configSlipSpringEnsemble(pcd::SlipSpringEnsemble::GRAND_CANONICAL);
+  sim.configSlipSpringRedundancyHandling(
+    GENERATE(pcd::SlipSpringRedundancyHandling::NO_FORCE,
+             pcd::SlipSpringRedundancyHandling::FULL_FORCE));
+  sim.configSlipSpringFugacity(0.01);
+  sim.configSlipspringHighCutoff(3.0);
+  sim.configNumStepsDPD(1);
+  sim.configNumStepsMC(1);
+  sim.configTimeStep(0.04);
+  REQUIRE(sim.getNumSlipSprings() == 0);
+  sim.runSimulation(300, true);
+  CHECK(sim.getNumSlipSprings() > 20);
+  const double meanTemperature = sampleMeanTemperature(sim, 100, 3, true);
+  CHECK_NOTHROW(sim.validateState());
+  CHECK_THAT(meanTemperature, Catch::Matchers::WithinAbs(1.0, 0.08));
+
+  // back to a fixed number, which removes those with both ends on one bead
+  const size_t numSlipSprings = sim.getNumSlipSprings();
+  sim.configSlipSpringEnsemble(pcd::SlipSpringEnsemble::CANONICAL);
+  sim.runSimulation(5, true);
+  CHECK(sim.getNumSlipSprings() == numSlipSprings);
+  CHECK(sim.getBondLengths().minCoeff() > 0.0);
+  CHECK_NOTHROW(sim.validateState());
+}
+
+TEST_CASE("DPD Simulator DPD-VV evaluates the friction at the final velocities",
+          "[analysis][DPDSimulator]")
+{
+  const double dt = GENERATE(0.01, 0.05); // with and without Verlet list
+  const int numThreads = GENERATE(1, 3);
+  const pe::Universe u = buildStrandsTestUniverse(60, 10);
+  pcd::DPDSimulator sim(u, 2, 9, false, "dpd_vv");
+  sim.configSigma(0.0);
+  sim.configGamma(4.5); // friction, but no noise
+  sim.configTimeStep(dt);
+#ifdef OPENMP_FOUND
+  sim.setNumOmpThreads(numThreads);
+#endif
+  sim.configIntegrator(pcd::DPDIntegrator::DPD_VV);
+  pcd::DPDSimulator evaluator(sim);
+  pcd::DPDPerformanceTimer timer;
+
+  Eigen::VectorXd r = sim.getCoordinates();
+  Eigen::VectorXd v = sim.getVelocities();
+  Eigen::VectorXd f = Eigen::VectorXd::Zero(r.size());
+  Eigen::Matrix3d stress;
+  evaluator.computeForces(f, stress, r, v, timer, dt);
+  const int numSteps = 10;
+  for (int i = 0; i < numSteps; ++i) {
+    v += 0.5 * dt * f;
+    r += dt * v;
+    evaluator.computeForces(f, stress, r, v, timer, dt);
+    v += 0.5 * dt * f;
+    evaluator.computeForces(f, stress, r, v, timer, dt);
+  }
+  for (Eigen::Index i = 0; i < v.size() / 3; ++i) {
+    stress +=
+      v.segment<3>(3 * i) * v.segment<3>(3 * i).transpose() / sim.getVolume();
+  }
+
+  pcd::DPDSimulator grootWarren(sim);
+  grootWarren.configIntegrator(pcd::DPDIntegrator::GROOT_WARREN);
+  grootWarren.configLambda(0.5);
+  sim.runSimulation(numSteps, false);
+  CHECK((sim.getCoordinates() - r).cwiseAbs().maxCoeff() < 1e-10);
+  CHECK((sim.getVelocities() - v).cwiseAbs().maxCoeff() < 1e-9);
+  CHECK((sim.getStressTensor() - stress).cwiseAbs().maxCoeff() < 1e-9);
+
+  grootWarren.runSimulation(numSteps, false);
+  CHECK((grootWarren.getVelocities() - v).cwiseAbs().maxCoeff() > 1e-6);
+}
+
+TEST_CASE("DPD Simulator integrators and noise keep the temperature",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(150, 10), 2, 9, false, "integrator_temperature");
+  sim.configTimeStep(0.03);
+  sim.configLambda(0.5);
+  sim.configIntegrator(
+    GENERATE(pcd::DPDIntegrator::GROOT_WARREN, pcd::DPDIntegrator::DPD_VV));
+  sim.configRandomForceDistribution(
+    GENERATE(pcd::RandomForceDistribution::UNIFORM,
+             pcd::RandomForceDistribution::GAUSSIAN));
+  sim.runSimulation(300, false);
+  const double meanTemperature = sampleMeanTemperature(sim, 200, 2, false);
+  CHECK_THAT(meanTemperature, Catch::Matchers::WithinAbs(1.015, 0.05));
+}
+
+TEST_CASE("DPD Simulator random forces have the configured distribution",
+          "[analysis][DPDSimulator]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2 },
+             { 1, 1 },
+             { 1.0, 1.5 },
+             { 1.0, 1.0 },
+             { 1.0, 1.0 },
+             { 0, 0 },
+             { 0, 0 },
+             { 0, 0 });
+  pcd::DPDSimulator sim(u, 2, 9, false, "noise");
+  sim.configA(0.0);
+  sim.configSigma(1.0);
+  sim.configGamma(0.0);
+  sim.configTimeStep(1.0);
+  const bool gaussian = GENERATE(false, true);
+  sim.configRandomForceDistribution(gaussian
+                                      ? pcd::RandomForceDistribution::GAUSSIAN
+                                      : pcd::RandomForceDistribution::UNIFORM);
+  double m2 = 0.0;
+  double m4 = 0.0;
+  const int numSamples = 100000;
+  for (int i = 0; i < numSamples; ++i) {
+    // weight function: 1 - r = 0.5
+    const double theta = evaluateForces(sim).first[0] / 0.5;
+    m2 += theta * theta / numSamples;
+    m4 += std::pow(theta, 4) / numSamples;
+  }
+  CHECK_THAT(m2, Catch::Matchers::WithinAbs(1.0, 0.03));
+  CHECK_THAT(m4 / (m2 * m2),
+             Catch::Matchers::WithinAbs(gaussian ? 3.0 : 1.8, 0.12));
+}
+
+TEST_CASE("DPD Simulator redundant slip-springs exert forces on request",
+          "[analysis][DPDSimulator]")
+{
+  pe::Universe u(10.0, 10.0, 10.0);
+  u.addAtoms({ 1, 2 },
+             { 1, 1 },
+             { 1.0, 1.8 },
+             { 1.0, 1.0 },
+             { 1.0, 1.0 },
+             { 0, 0 },
+             { 0, 0 },
+             { 0, 0 });
+  u.addBonds({ 1 }, { 2 });
+  u.addBonds(1, { 1 }, { 2 }, { 9 });
+  pcd::DPDSimulator sim(u, 2, 9, false, "redundant");
+  sim.configA(0.0);
+  sim.configSigma(0.0);
+  const double bondForce = sim.getSpringConstant() * 0.8;
+  CHECK_THAT(evaluateForces(sim).first[0],
+             Catch::Matchers::WithinRel(bondForce, 1e-12));
+  sim.configSlipSpringRedundancyHandling(
+    pcd::SlipSpringRedundancyHandling::FULL_FORCE);
+  CHECK_THAT(evaluateForces(sim).first[0],
+             Catch::Matchers::WithinRel(2.0 * bondForce, 1e-12));
+  CHECK_NOTHROW(sim.validateState());
+  checkNextStepUsesCurrentForces(sim);
+  sim.configSlipSpringRedundancyHandling(
+    pcd::SlipSpringRedundancyHandling::NO_FORCE);
+  CHECK_NOTHROW(sim.validateState());
+  checkNextStepUsesCurrentForces(sim);
+}
+
+TEST_CASE("DPD Simulator keeps slip-springs off the crosslinked beads",
+          "[analysis][DPDSimulator]")
+{
+  // chain ends linked to other chains have two bonds only, i.e., slip-springs
+  // would otherwise sit on them, and pass to the other chain
+  const int numBeads = 10;
+  const pe::Universe u = buildStrandsTestUniverse(100, numBeads);
+  const auto countChainChanges =
+    [&](const pcd::SlipSpringCrosslinkHandling handling) {
+      pcd::DPDSimulator sim(u, 99, 9, false, "crosslinked_beads");
+      sim.configSlipSpringCollapseHandling(
+        pcd::SlipSpringCollapseHandling::REJECT);
+      sim.configSlipSpringCrosslinkHandling(handling);
+      REQUIRE(sim.createSlipSprings(100) == 100);
+      const pe::EdgeList before = sim.getUniverse(true).getEdges();
+      const size_t firstBefore = sim.getNumBonds();
+      sim.configBondFormation(120, { { 1, 3 } }, 1.5, 1, 1, 1, false);
+      while (sim.getNrOfBondsToForm() > 0) {
+        sim.attemptBondFormation();
+      }
+      REQUIRE_NOTHROW(sim.validateState());
+      const pe::EdgeList linked = sim.getUniverse(true).getEdges();
+      const size_t firstAfter = sim.getNumBonds();
+      std::set<long int> crosslinkedBeads;
+      for (size_t b = firstBefore; b < firstAfter; ++b) {
+        crosslinkedBeads.insert(static_cast<long int>(linked.from[b]));
+        crosslinkedBeads.insert(static_cast<long int>(linked.to[b]));
+      }
+
+      const auto endsOf = [&]() {
+        const pe::EdgeList edges = sim.getUniverse(true).getEdges();
+        std::vector<long int> ends;
+        for (size_t s = firstAfter; s < edges.from.size(); ++s) {
+          ends.push_back(static_cast<long int>(edges.from[s]));
+          ends.push_back(static_cast<long int>(edges.to[s]));
+        }
+        return ends;
+      };
+      int numChainChanges = 0;
+      int numMovesToCrosslinks = 0;
+      const std::vector<long int> initial = endsOf();
+      std::vector<long int> previous = initial;
+      for (int i = 0; i < 100; ++i) {
+        sim.shiftSlipSprings(1.0);
+        const std::vector<long int> current = endsOf();
+        for (size_t e = 0; e < current.size(); ++e) {
+          numChainChanges += current[e] / numBeads != previous[e] / numBeads;
+          numMovesToCrosslinks +=
+            current[e] != previous[e] && crosslinkedBeads.contains(current[e]);
+        }
+        previous = current;
+      }
+      CHECK(previous != initial);
+      CHECK_NOTHROW(sim.validateState());
+      return std::make_pair(numChainChanges, numMovesToCrosslinks);
+    };
+  const std::pair<int, int> branchPointsOnly =
+    countChainChanges(pcd::SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS);
+  CHECK(branchPointsOnly.second > 0);
+  const std::pair<int, int> allCrosslinks = countChainChanges(
+    pcd::SlipSpringCrosslinkHandling::EXCLUDE_CROSSLINKED_BEADS);
+  CHECK(allCrosslinks.first == 0);
+  CHECK(allCrosslinks.second == 0);
+}
+
+TEST_CASE("DPD Simulator relocates slip-springs next to formed crosslinks",
+          "[analysis][DPDSimulator]")
+{
+  const pcd::SlipSpringCrosslinkHandling handling =
+    GENERATE(pcd::SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS,
+             pcd::SlipSpringCrosslinkHandling::EXCLUDE_CROSSLINKED_BEADS);
+  // no bead has the crosslinker type
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(60, 6), 99, 9, false, "network_relocation");
+  sim.configSlipSpringCrosslinkHandling(handling);
+  REQUIRE(sim.createSlipSprings(80) == 80);
+  sim.configBondFormation(150, { { 1, 3 } }, 2.0, 1, 1, 1);
+  for (int i = 0; i < 100 && sim.getNrOfBondsToForm() > 0; ++i) {
+    sim.attemptBondFormation();
+  }
+  sim.configAllowRelocationInNetwork(true);
+  CHECK_NOTHROW(sim.validateState());
+  CHECK(sim.relocateSlipSprings(10.0) > 0);
+  // also up to date for bonds that are formed later
+  sim.configBondFormation(10, { { 1, 3 } }, 2.0, 1, 1, 1);
+  sim.attemptBondFormation();
+  CHECK_NOTHROW(sim.validateState());
+}
+
+#ifdef CEREALIZABLE
+TEST_CASE("DPD Simulator restarts keep the options of the reference papers",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(
+    buildStrandsTestUniverse(40, 8), 99, 9, false, "option_restart");
+#ifdef OPENMP_FOUND
+  sim.setNumOmpThreads(1);
+#endif
+  sim.configIntegrator(pcd::DPDIntegrator::DPD_VV);
+  sim.configRandomForceDistribution(pcd::RandomForceDistribution::GAUSSIAN);
+  sim.configSlipSpringEnsemble(pcd::SlipSpringEnsemble::GRAND_CANONICAL);
+  sim.configSlipSpringFugacity(0.02);
+  sim.configSlipSpringHopProbability(0.1);
+  sim.configSlipSpringRedundancyHandling(
+    pcd::SlipSpringRedundancyHandling::FULL_FORCE);
+  sim.configSlipSpringCrosslinkHandling(
+    pcd::SlipSpringCrosslinkHandling::EXCLUDE_CROSSLINKED_BEADS);
+  sim.configBondFormation(20, { { 1, 3 } }, 1.5, 1, 1, 1);
+  sim.configNumStepsDPD(2);
+  sim.configNumStepsMC(3);
+  sim.runSimulation(20, true);
+  pcd::DPDSimulator loaded =
+    pcd::DPDSimulator::readRestartString(pu::serializeToString(sim));
+  CHECK_NOTHROW(loaded.validateState());
+  CHECK(loaded.getIntegrator() == sim.getIntegrator());
+  CHECK(loaded.getSlipSpringFugacity() == sim.getSlipSpringFugacity());
+  sim.runSimulation(20, true);
+  loaded.runSimulation(20, true);
+  CHECK(loaded.getNumSlipSprings() == sim.getNumSlipSprings());
+  CHECK((loaded.getCoordinates() - sim.getCoordinates()).isZero(0.0));
+}
+#endif
+
+TEST_CASE("DPD Simulator validates the options of the reference papers",
+          "[analysis][DPDSimulator]")
+{
+  pcd::DPDSimulator sim(buildStrandsTestUniverse(5, 4), 2, 9, false, "options");
+  for (const double invalid :
+       { std::numeric_limits<double>::quiet_NaN(), -0.1 }) {
+    CHECK_THROWS_AS(sim.configSlipSpringFugacity(invalid),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(sim.configSlipSpringHopProbability(invalid),
+                    std::invalid_argument);
+  }
+  CHECK_THROWS_AS(sim.configSlipSpringHopProbability(0.0),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(sim.configSlipSpringHopProbability(0.3),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(sim.runSlipSpringKinetics(-1), std::invalid_argument);
+  CHECK_THROWS_AS(sim.runSlipSpringKinetics(1, -1.0), std::invalid_argument);
 }

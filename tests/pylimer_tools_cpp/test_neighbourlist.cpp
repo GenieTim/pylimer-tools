@@ -202,6 +202,9 @@ TEST_CASE("EigenNeighbourList Works as intended",
                                                  expectDefaultCutoff);
 
     CHECK(nFound >= 3);
+    CHECK(neighbourList.countIndicesCloseToCoordinates(
+            coordinates.segment(3 * i, 3), factor * distanceBetweenAtoms) ==
+          nFound);
     // expect one of the neighbours to be itself, one before and one after
     bool foundItself = false;
     bool foundBefore = false;

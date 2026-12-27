@@ -13,8 +13,8 @@ This example checks the core DPD force field and integrator of
    conservative forces approaches :math:`p - \\rho k_B T = \\alpha a \\rho^2` with
    :math:`\\alpha \\approx 0.101` (their Eq. 16 and Fig. 4).
 3. **Flory–Huggins mapping**: per-type repulsions
-   :math:`a_{AB} = a_{AA} + 3.27 \\chi` (their Eq. 27 at :math:`\\rho = 3`) make an
-   A/B fluid demix once :math:`\\chi` is large enough.
+   :math:`a_{AB} = a_{AA} + \\chi / 0.286` (their Eq. 24 for single beads at
+   :math:`\\rho = 3`) make an A/B fluid demix once :math:`\\chi` is large enough.
 
 See :ref:`dpd_reference_procedures` for how the simulator maps to the
 procedures of other reference papers.
@@ -71,7 +71,7 @@ def run_and_average(sim: DPDSimulator, n_steps: int) -> tuple[float, float]:
 # 1. Temperature control
 # ----------------------
 #
-# A pure DPD fluid at :math:`\rho = 3` with the default :math:`a = 25`,
+# A pure DPD fluid at :math:`\rho = 4`, as in their Fig. 1, with the default :math:`a = 25`,
 # :math:`\sigma = 3` (and hence :math:`\gamma = 4.5`), equilibrated before
 # averaging. The target temperature is :math:`k_B T = \sigma^2 / (2\gamma) = 1`.
 
@@ -80,7 +80,7 @@ measured_kbt = {}
 for lam in (0.5, 0.65):
     measured_kbt[lam] = []
     for dt in time_steps:
-        sim = DPDSimulator(make_fluid(3.0, 6.0, seed=1), seed="gw_temperature")
+        sim = DPDSimulator(make_fluid(4.0, 6.0, seed=1), seed="gw_temperature")
         sim.config_lambda(lam)
         sim.config_time_step(dt)
         sim.run_simulation(300)
@@ -105,7 +105,8 @@ plt.show()
 # Groot & Warren evaluate the pressure from the conservative forces only, which
 # :meth:`~pylimer_tools_cpp.DPDSimulator.config_pair_virial_contribution` enables.
 # The excess pressure divided by :math:`a \rho^2` then approaches
-# :math:`\alpha \approx 0.101` for dense fluids.
+# :math:`\alpha \approx 0.101` for dense fluids. As for all their results other than the
+# temperature control, we use :math:`\lambda = 0.5` and :math:`\Delta t = 0.04`.
 
 densities = [2.0, 3.0, 4.0, 5.0, 6.0]
 repulsion = 15.0
@@ -113,6 +114,7 @@ alpha_eff = []
 for rho in densities:
     sim = DPDSimulator(make_fluid(rho, 5.0, seed=2), seed="gw_eos")
     sim.config_a(repulsion)
+    sim.config_lambda(0.5)
     sim.config_time_step(0.04)
     sim.config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)
     sim.run_simulation(300)
@@ -135,10 +137,11 @@ plt.show()
 #
 # Half of the beads are of type 1 (A), half of type 2 (B).
 # :meth:`~pylimer_tools_cpp.DPDSimulator.config_pair_a` raises the A–B
-# repulsion by :math:`3.27 \chi`. For monomers, the critical point is at
-# :math:`\chi = 2`. Below it, the fraction of unlike neighbours stays near
-# the random-mixing value of 1/2; above it, A and B separate and the fraction
-# drops.
+# repulsion by :math:`\chi / 0.286 \approx 3.50 \chi` (for chains, Groot & Warren find
+# :math:`3.27 \chi` instead). The critical point is at :math:`\chi = 2` in mean-field
+# theory; they obtain about 2.4 for single beads. Below it, the fraction of unlike
+# neighbours stays near the random-mixing value of 1/2; above it, A and B separate
+# and the fraction drops.
 
 
 def unlike_neighbour_fraction(
@@ -159,9 +162,10 @@ for chi in chi_values:
     universe = make_fluid(3.0, box_length, seed=3, n_types=2)
     types = np.array(universe.get_atom_types())
     sim = DPDSimulator(universe, crosslinker_type=99, seed="gw_mixture")
+    sim.config_lambda(0.5)
     sim.config_time_step(0.04)
     sim.config_a(25.0)
-    sim.config_pair_a(1, 2, 25.0 + 3.27 * chi)
+    sim.config_pair_a(1, 2, 25.0 + chi / 0.286)
     fractions = [unlike_neighbour_fraction(sim, types, box_length)]
     for _ in range(n_blocks):
         sim.run_simulation(steps_per_block)
@@ -170,7 +174,7 @@ for chi in chi_values:
     ax.plot(steps * 0.04, fractions, label=rf"$\chi = {chi:g}$")
 ax.set_xlabel(r"time $t$ [DPD units]")
 ax.set_ylabel("fraction of unlike neighbours")
-ax.set_title(r"A/B demixing with $a_{AB} = 25 + 3.27\,\chi$")
+ax.set_title(r"A/B demixing with $a_{AB} = 25 + \chi / 0.286$")
 ax.legend()
 plt.tight_layout()
 plt.show()

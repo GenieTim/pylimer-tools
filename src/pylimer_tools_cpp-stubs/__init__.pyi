@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'RouseUnwrapMode', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'SlipSpringRelocationAcceptance', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'VerletSkinMode', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDIntegrator', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'RandomForceDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'RouseUnwrapMode', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'SlipSpringCrosslinkHandling', 'SlipSpringEnsemble', 'SlipSpringRedundancyHandling', 'SlipSpringRelocationAcceptance', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'VerletSkinMode', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -1170,6 +1170,12 @@ class DPDBackend(enum.Enum):
     AUTO: typing.ClassVar[DPDBackend]  # value = <DPDBackend.AUTO: 2>
     CPU: typing.ClassVar[DPDBackend]  # value = <DPDBackend.CPU: 0>
     METAL: typing.ClassVar[DPDBackend]  # value = <DPDBackend.METAL: 1>
+class DPDIntegrator(enum.Enum):
+    """
+    The time integration scheme.
+    """
+    DPD_VV: typing.ClassVar[DPDIntegrator]  # value = <DPDIntegrator.DPD_VV: 1>
+    GROOT_WARREN: typing.ClassVar[DPDIntegrator]  # value = <DPDIntegrator.GROOT_WARREN: 0>
 class DPDSimulator:
     """
     
@@ -1229,7 +1235,9 @@ class DPDSimulator:
         """
                   Configure whether a relocation step may happen when a slip-spring has ended at a crosslink.
         
-                  Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
+                  If enabled, beads next to a crosslink act like chain ends: slip-springs on them may
+                  relocate, and may be relocated to them. Crosslinks are all beads that slip-springs
+                  cannot move to, see :meth:`config_slip_spring_crosslink_handling`.
         
                   :param allow_relocation_in_network: Whether to allow relocation in the network or not.
         """
@@ -1297,6 +1305,19 @@ class DPDSimulator:
         """
                   Configure the DPD dissipative friction parameter `\\gamma` independently of `\\sigma`.
         """
+    def config_integrator(self, integrator: DPDIntegrator = ...) -> None:
+        """
+                  Configure the time integration scheme.
+        
+                  :attr:`DPDIntegrator.DPD_VV` updates positions and velocities like
+                  :attr:`DPDIntegrator.GROOT_WARREN` with :math:`\\lambda = 1/2`, and then evaluates the
+                  dissipative forces again, with the new velocities. This costs a second pass over all
+                  pairs, without random numbers. :meth:`config_lambda` has no effect on it. It is not
+                  available on the Metal backend; :attr:`DPDBackend.AUTO` selects the CPU instead.
+        
+                  :param integrator: :attr:`DPDIntegrator.GROOT_WARREN` (default) or
+                      :attr:`DPDIntegrator.DPD_VV` (:cite:t:`nikunen_reptational_2007`)
+        """
     def config_lambda(self, l: typing.SupportsFloat | typing.SupportsIndex = 0.65) -> None:
         """
                   Configure the modified velocity verlet integration parameter `\\lambda`.
@@ -1325,8 +1346,9 @@ class DPDSimulator:
                   Configure the repulsion :math:`a_{ij}` between two atom types.
         
                   The value is symmetric in the two types and overrides `A` for this pair,
-                  e.g. to map a Flory–Huggins parameter via
-                  :math:`a_{ij} \\approx a_{ii} + 3.27 \\chi_{ij}` at :math:`\\rho = 3`
+                  e.g. to map a Flory–Huggins parameter at :math:`\\rho = 3` via
+                  :math:`a_{ij} \\approx a_{ii} + 3.50 \\chi_{ij}` for single beads, or
+                  :math:`a_{ij} \\approx a_{ii} + 3.27 \\chi_{ij}` for chains
                   (:cite:t:`groot_dissipative_1997`).
         
                   :param type_i: First atom type
@@ -1348,6 +1370,16 @@ class DPDSimulator:
         
                   :param enable: Whether to print the timings
         """
+    def config_random_force_distribution(self, distribution: RandomForceDistribution = ...) -> None:
+        """
+                  Configure the distribution of the random pair forces.
+        
+                  Gaussian random numbers are not available on the Metal backend.
+        
+                  :param distribution: :attr:`RandomForceDistribution.UNIFORM` (default,
+                      :cite:t:`groot_dissipative_1997`) or :attr:`RandomForceDistribution.GAUSSIAN`
+                      (:cite:t:`nikunen_reptational_2007`)
+        """
     def config_restart_output(self, file: str, output_every: typing.SupportsInt | typing.SupportsIndex = 50000) -> None:
         """
                   Set when to output a restart file.
@@ -1367,6 +1399,9 @@ class DPDSimulator:
         """
                   Configure whether the two ends of a slip-spring are shifted in two
                   separate moves (``True``) or in one combined move (``False``).
+        
+                  A combined move changes the sum of the two bead indices by 0 or 2, i.e., shifts
+                  alone never change whether it is even or odd.
         """
     def config_shift_possibility_empty(self, shift_possibility_empty: bool = True) -> None:
         """
@@ -1391,6 +1426,72 @@ class DPDSimulator:
                   :param handling: :attr:`SlipSpringCollapseHandling.RELOCATE_RANDOMLY` (default,
                       :cite:t:`langeloth_recovering_2013`) or :attr:`SlipSpringCollapseHandling.REJECT`
                       (:cite:t:`schneider_simulation_2021`)
+        """
+    def config_slip_spring_crosslink_handling(self, handling: SlipSpringCrosslinkHandling = ...) -> None:
+        """
+                  Configure which beads of a network slip-springs stay away from.
+        
+                  By default, these are beads of the crosslinker type and beads with more than two
+                  bonds. A chain end that was linked to another chain has two bonds only, i.e.,
+                  slip-springs may sit on it, and even pass to the other chain.
+                  ``EXCLUDE_CROSSLINKED_BEADS`` prevents both for all bonds formed since the
+                  simulator was constructed. A slip-spring that is on a bead when it is crosslinked
+                  can leave along the original chain, but not return.
+        
+                  :param handling: :attr:`SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS` (default)
+                      or :attr:`SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS`
+                      (:cite:t:`schneider_simulation_2021`)
+        """
+    def config_slip_spring_ensemble(self, ensemble: SlipSpringEnsemble = ...) -> None:
+        """
+                  Configure whether the number of slip-springs is fixed or fluctuates.
+        
+                  In the grand-canonical ensemble (:cite:t:`masubuchi_multichain_2016`), an MC sequence of
+                  ``run_simulation(..., with_MC=True)`` consists of :meth:`config_num_steps_mc` steps of
+                  :meth:`run_slip_spring_kinetics`. Use ``config_num_steps_dpd(1)`` and
+                  ``config_num_steps_mc(1)`` for one step of the kinetics per DPD step.
+                  Slip-springs are created up to a length of :meth:`config_slipspring_high_cutoff`.
+                  The low cut-off and the options for relocation, shifts and collapse are not used.
+                  :meth:`get_num_shifts` then counts the hops, and :meth:`get_num_relocations` the
+                  created slip-springs of the last MC sequence.
+        
+                  :param ensemble: :attr:`SlipSpringEnsemble.CANONICAL` (default) or
+                      :attr:`SlipSpringEnsemble.GRAND_CANONICAL`
+        """
+    def config_slip_spring_fugacity(self, fugacity: typing.SupportsFloat | typing.SupportsIndex) -> None:
+        """
+                  Configure the fugacity :math:`z = e^{\\nu / k_B T}` of the slip-springs in the
+                  grand-canonical ensemble, with the chemical potential :math:`\\nu`.
+        
+                  The mean number of slip-springs is proportional to it, if their effect on the
+                  bead positions is negligible. The default ``0`` creates none.
+        
+                  :param fugacity: The fugacity (must be ``>= 0``)
+        """
+    def config_slip_spring_hop_probability(self, probability: typing.SupportsFloat | typing.SupportsIndex = 0.06) -> None:
+        """
+                  Configure the mobility :math:`p_0 = k_B T \\Delta t / (\\zeta_s r_c^2)` of the
+                  slip-springs in the grand-canonical ensemble.
+        
+                  Within one step of the kinetics, an end hops to a given neighbour with the probability
+                  :math:`p_0 (1 - \\tanh(\\Delta U / 2 k_B T))`, i.e., :math:`p_0` if the energy does not
+                  change. Creation and destruction at the chain ends scale with :math:`p_0`, too, so that
+                  it does not affect the equilibrium.
+        
+                  :param probability: The probability :math:`p_0`, within ``(0, 0.25]``
+        """
+    def config_slip_spring_redundancy_handling(self, handling: SlipSpringRedundancyHandling = ...) -> None:
+        """
+                  Configure whether a slip-spring parallel to a covalent bond or to another
+                  slip-spring exerts a force.
+        
+                  The Monte Carlo moves use the energy of the slip-spring in either case, i.e.,
+                  only with ``FULL_FORCE`` do beads and slip-springs sample the same energy.
+        
+                  :param handling: :attr:`SlipSpringRedundancyHandling.NO_FORCE` (default,
+                      :cite:t:`schneider_simulation_2021`) or
+                      :attr:`SlipSpringRedundancyHandling.FULL_FORCE`
+                      (:cite:t:`langeloth_recovering_2013`, :cite:t:`masubuchi_multichain_2016`)
         """
     def config_slip_spring_relocation_acceptance(self, acceptance: SlipSpringRelocationAcceptance = ...) -> None:
         """
@@ -1514,6 +1615,10 @@ class DPDSimulator:
         
                   :return: Resolved :class:`DPDBackend` (``CPU`` or ``METAL``)
         """
+    def get_integrator(self) -> DPDIntegrator:
+        """
+                  Get the time integration scheme.
+        """
     def get_metal_gpu_kernel_ms(self) -> float:
         """
                   Get accumulated Metal GPU kernel execution time in milliseconds.
@@ -1592,6 +1697,10 @@ class DPDSimulator:
         """
                   Get whether :meth:`run_simulation` prints timings.
         """
+    def get_random_force_distribution(self) -> RandomForceDistribution:
+        """
+                  Get the distribution of the random pair forces.
+        """
     def get_shift_one_at_a_time(self) -> bool:
         """
                   Get whether slip-springs are shifted one at a time.
@@ -1617,6 +1726,26 @@ class DPDSimulator:
     def get_slip_spring_collapse_handling(self) -> SlipSpringCollapseHandling:
         """
                   Get how collapsing slip-spring shift moves are treated.
+        """
+    def get_slip_spring_crosslink_handling(self) -> SlipSpringCrosslinkHandling:
+        """
+                  Get which beads of a network slip-springs stay away from.
+        """
+    def get_slip_spring_ensemble(self) -> SlipSpringEnsemble:
+        """
+                  Get whether the number of slip-springs is fixed or fluctuates.
+        """
+    def get_slip_spring_fugacity(self) -> float:
+        """
+                  Get the fugacity of the slip-springs in the grand-canonical ensemble.
+        """
+    def get_slip_spring_hop_probability(self) -> float:
+        """
+                  Get the mobility of the slip-springs in the grand-canonical ensemble.
+        """
+    def get_slip_spring_redundancy_handling(self) -> SlipSpringRedundancyHandling:
+        """
+                  Get whether redundant slip-springs exert a force.
         """
     def get_slip_spring_relocation_acceptance(self) -> SlipSpringRelocationAcceptance:
         """
@@ -1729,6 +1858,15 @@ class DPDSimulator:
                   :param dt: Time step, as in :meth:`config_time_step` (``None``: keep the configured one)
                   :param with_MC: Whether to do a Monte Carlo sequence of slip-spring moves every
                       :meth:`config_num_steps_dpd` steps
+        """
+    def run_slip_spring_kinetics(self, num_steps: typing.SupportsInt | typing.SupportsIndex = 1, kbt: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> int:
+        """
+                  Perform steps of the grand-canonical slip-spring kinetics at fixed bead positions:
+                  hops of all ends, then destruction, then creation of slip-springs at the chain ends.
+        
+                  :param num_steps: Number of steps
+                  :param kbt: Thermal energy scale :math:`k_B T` (must be ``>= 0``)
+                  :return: Number of hops
         """
     def set_num_omp_threads(self, num_threads: typing.SupportsInt | typing.SupportsIndex) -> None:
         """
@@ -5052,6 +5190,12 @@ class PositionDistribution(enum.Enum):
     """
     BLUE_NOISE: typing.ClassVar[PositionDistribution]  # value = <PositionDistribution.BLUE_NOISE: 1>
     WHITE_NOISE: typing.ClassVar[PositionDistribution]  # value = <PositionDistribution.WHITE_NOISE: 0>
+class RandomForceDistribution(enum.Enum):
+    """
+    The distribution of the random pair forces, with zero mean and unit variance.
+    """
+    GAUSSIAN: typing.ClassVar[RandomForceDistribution]  # value = <RandomForceDistribution.GAUSSIAN: 1>
+    UNIFORM: typing.ClassVar[RandomForceDistribution]  # value = <RandomForceDistribution.UNIFORM: 0>
 class ResistanceDistanceAnalysis:
     """
     
@@ -5695,6 +5839,24 @@ class SlipSpringCollapseHandling(enum.Enum):
     """
     REJECT: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.REJECT: 1>
     RELOCATE_RANDOMLY: typing.ClassVar[SlipSpringCollapseHandling]  # value = <SlipSpringCollapseHandling.RELOCATE_RANDOMLY: 0>
+class SlipSpringCrosslinkHandling(enum.Enum):
+    """
+    Which beads of a network slip-springs stay away from, in addition to beads of the crosslinker type.
+    """
+    EXCLUDE_BRANCH_POINTS: typing.ClassVar[SlipSpringCrosslinkHandling]  # value = <SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS: 0>
+    EXCLUDE_CROSSLINKED_BEADS: typing.ClassVar[SlipSpringCrosslinkHandling]  # value = <SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS: 1>
+class SlipSpringEnsemble(enum.Enum):
+    """
+    The ensemble and kinetics of the slip-springs.
+    """
+    CANONICAL: typing.ClassVar[SlipSpringEnsemble]  # value = <SlipSpringEnsemble.CANONICAL: 0>
+    GRAND_CANONICAL: typing.ClassVar[SlipSpringEnsemble]  # value = <SlipSpringEnsemble.GRAND_CANONICAL: 1>
+class SlipSpringRedundancyHandling(enum.Enum):
+    """
+    Which slip-springs exert a force if several bonds connect the same two beads.
+    """
+    FULL_FORCE: typing.ClassVar[SlipSpringRedundancyHandling]  # value = <SlipSpringRedundancyHandling.FULL_FORCE: 1>
+    NO_FORCE: typing.ClassVar[SlipSpringRedundancyHandling]  # value = <SlipSpringRedundancyHandling.NO_FORCE: 0>
 class SlipSpringRelocationAcceptance(enum.Enum):
     """
     Acceptance rule of the slip-spring relocation move.

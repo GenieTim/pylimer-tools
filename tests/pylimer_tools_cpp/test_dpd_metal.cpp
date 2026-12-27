@@ -1572,3 +1572,75 @@ TEST_CASE("DPD Metal forces match the CPU on a grid of more than 2e6 cells",
   // the positions are only resolved to ~1e-5 in single precision
   CHECK((forcesCpu - forcesMetal).cwiseAbs().maxCoeff() < 2e-2);
 }
+
+TEST_CASE("DPD Metal backend refuses unsupported integrators and noise",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal is not available.");
+  }
+  pcd::DPDSimulator sim(loadMelt83Universe(), 2, 9, false, "unsupported");
+  sim.configBackend(pcd::DPDBackend::METAL);
+  CHECK_THROWS_AS(sim.configIntegrator(pcd::DPDIntegrator::DPD_VV),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(
+    sim.configRandomForceDistribution(pcd::RandomForceDistribution::GAUSSIAN),
+    std::invalid_argument);
+  sim.configBackend(pcd::DPDBackend::AUTO);
+  REQUIRE(sim.getEffectiveBackend() == pcd::DPDBackend::METAL);
+  sim.runSimulation(5, false);
+  sim.configIntegrator(pcd::DPDIntegrator::DPD_VV);
+  CHECK(sim.getEffectiveBackend() == pcd::DPDBackend::CPU);
+  CHECK_NOTHROW(sim.runSimulation(5, false));
+  CHECK_THROWS_AS(sim.configBackend(pcd::DPDBackend::METAL),
+                  std::invalid_argument);
+}
+
+TEST_CASE("DPD Metal supports grand-canonical slip-springs",
+          "[DPDSimulator][Metal]")
+{
+  if (!pcd::DPDSimulator::isMetalAvailable()) {
+    SKIP("Metal is not available.");
+  }
+  pcd::DPDSimulator sim(loadMelt83Universe(), 2, 9, false, "metal_gc");
+  sim.configBackend(pcd::DPDBackend::METAL);
+  sim.configSlipSpringEnsemble(pcd::SlipSpringEnsemble::GRAND_CANONICAL);
+  sim.configSlipSpringRedundancyHandling(
+    pcd::SlipSpringRedundancyHandling::FULL_FORCE);
+  sim.configSlipSpringFugacity(0.05);
+  sim.configSlipspringHighCutoff(3.0);
+  sim.configNumStepsDPD(2);
+  sim.configNumStepsMC(2);
+  sim.runSimulation(60, true);
+  CHECK(sim.getNumSlipSprings() > 10);
+  CHECK_NOTHROW(sim.validateState());
+
+  // the forces of the changed slip-springs match the ones on the CPU
+  sim.configSigma(0.0);
+  pcd::DPDSimulator cpu(sim);
+  cpu.configBackend(pcd::DPDBackend::CPU);
+  compareDeterministicForcesAndStress(cpu, sim);
+
+  // The GPU also handles that all slip-springs vanish. They are created at the
+  // positions at which they are destroyed: if the beads moved in between, some
+  // could not reach a chain end within the capture radius anymore. The chains
+  // are short, since the time to diffuse to their ends increases with their
+  // length
+  pcd::DPDSimulator emptied(
+    buildDenseGeneralBoxUniverse(pe::Box(4.0, 4.0, 4.0), "gc"),
+    2,
+    9,
+    false,
+    "metal_gc_empty");
+  emptied.configBackend(pcd::DPDBackend::METAL);
+  emptied.configSlipSpringFugacity(0.05);
+  emptied.configSlipspringHighCutoff(3.0);
+  emptied.configSlipSpringHopProbability(0.25);
+  emptied.runSlipSpringKinetics(20, 5.0);
+  CHECK(emptied.getNumSlipSprings() > 10);
+  emptied.refreshCurrentState();
+  emptied.configSlipSpringFugacity(0.0);
+  emptied.runSlipSpringKinetics(20000, 5.0);
+  CHECK(emptied.getNumSlipSprings() == 0);
+  CHECK_NOTHROW(emptied.runSimulation(3, false));
+}

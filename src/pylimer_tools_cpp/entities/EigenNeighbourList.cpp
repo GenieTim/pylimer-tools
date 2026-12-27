@@ -568,6 +568,34 @@ namespace entities {
     }
   }
 
+  int EigenNeighbourList::countIndicesCloseToCoordinates(
+    const Eigen::Ref<const Eigen::Vector3d>& coordinates,
+    const double upperCutoff) const
+  {
+    RUNTIME_EXP_IFN(
+      this->isInitialized(),
+      "EigenNeighbourList must be initialized before querying neighbours.");
+    INVALIDARG_EXP_IFN(std::isfinite(upperCutoff) && upperCutoff > 0.0,
+                       "Expected finite upper cutoff > 0., got " +
+                         std::to_string(upperCutoff) + ".");
+    INVALIDARG_EXP_IFN(coordinates.allFinite(),
+                       "Query coordinates must be finite.");
+    if (this->totalNrOfBuckets < 2) {
+      return static_cast<int>(this->flatBuckets.size());
+    }
+
+    size_t count = 0;
+    this->forEachStencilSlice(
+      coordinates,
+      upperCutoff,
+      APPROX_EQUAL(upperCutoff, this->cutoff, 1e-12),
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        count += this->bucketOffsets[lastBucketExcl] -
+                 this->bucketOffsets[firstBucket];
+      });
+    return static_cast<int>(count);
+  }
+
   int EigenNeighbourList::getHigherIndicesWithinCutoff(
     Eigen::ArrayXi& result,
     const Eigen::Ref<const Eigen::VectorXd>& coordinates,

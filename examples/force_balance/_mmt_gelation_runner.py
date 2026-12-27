@@ -258,6 +258,7 @@ def _compute_mmt_state(
         temperature=temperature,
         g_e_1=ge1,
         b2=b2,
+        w_bifunctional=1.0,  # without the dilution, for comparison
     )
     g_ph_val = float(g_mmt_ph.to("MPa").magnitude)
     g_en_val = float(g_mmt_en.to("MPa").magnitude)
@@ -310,28 +311,31 @@ def _compute_mmt_state(
         )
     )
 
-    # Patel et al. (1992) trapping factor includes w_B2^2 weight dilution of B2 chains
-    w_b2_polymer = n_b2 / (n_b2 + n_b1)
-    g_ent_patel = (w_b2_polymer**2) * g_en_val
-
-    g_ext_builtin = float(
-        mmt.compute_extracted_modulus(
-            p=p,
-            r=r,
-            f=f,
-            g_e_1=ge1,
-            w_sol=w_sol,
-            xlink_concentration_0=xlink_conc,
-            ureg=ureg,
-            temperature=temperature,
-            b2=b2,
+    def extracted_modulus(w_bifunctional: float | None = None) -> float:
+        return float(
+            mmt.compute_extracted_modulus(
+                p=p,
+                r=r,
+                f=f,
+                g_e_1=ge1,
+                w_sol=w_sol,
+                xlink_concentration_0=xlink_conc,
+                ureg=ureg,
+                temperature=temperature,
+                b2=b2,
+                w_bifunctional=w_bifunctional,
+            )
+            .to("MPa")
+            .magnitude
         )
-        .to("MPa")
-        .magnitude
+
+    # entanglements with B1 chains are never trapped: w_B2^2 weight dilution of B2 chains.
+    # This is the default for chains of equal length
+    g_ent_patel = float(
+        mmt.compute_entanglement_modulus(ge1, p=p, r=r, f=f, b2=b2).to("MPa").magnitude
     )
-    g_ext_patel = (1.0 - w_sol) ** (-1.0 / 3.0) * g_junc_exact + (1.0 - w_sol) ** (
-        -2.0
-    ) * g_ent_patel
+    g_ext_builtin = extracted_modulus(1.0)
+    g_ext_patel = extracted_modulus()
 
     return {
         "g_ph": g_ph_val,

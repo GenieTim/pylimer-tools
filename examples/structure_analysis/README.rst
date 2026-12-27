@@ -27,6 +27,14 @@ See :doc:`/auto_examples/structure_analysis/plot_decompose_structure` for networ
 :doc:`/auto_examples/structure_analysis/plot_end_to_end_distribution` for computing chain end-to-end distance distributions, and
 :doc:`/auto_examples/structure_analysis/plot_structure_analysis` for extracting synthesis parameters (:math:`r`, :math:`p`, :math:`f`) via :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`, :func:`~pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion`, and :meth:`~pylimer_tools_cpp.Universe.determine_functionality_per_type`.
 
+Miller–Macosko Theory
+~~~~~~~~~~~~~~~~~~~~~
+
+The structure of ideal, loop-free networks can be predicted from :math:`r`, :math:`p`, and :math:`f` with
+:mod:`~pylimer_tools.calc.miller_macosko_theory` and :mod:`~pylimer_tools.calc.miller_macosko_generalizations`.
+
+See :doc:`/auto_examples/structure_analysis/plot_miller_macosko_literature` for how to reproduce published computations.
+
 Finding Loops
 ~~~~~~~~~~~~~
 

@@ -2058,6 +2058,84 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
            "Use the energy difference only, as in the published procedures.")
     .finalize();
 
+  py::native_enum<dpd::SlipSpringRedundancyHandling>(
+    m,
+    "SlipSpringRedundancyHandling",
+    "enum.Enum",
+    "Which slip-springs exert a force if several bonds connect the same two "
+    "beads.")
+    .value(
+      "NO_FORCE",
+      dpd::SlipSpringRedundancyHandling::NO_FORCE,
+      "A slip-spring parallel to a covalent bond or to another slip-spring "
+      "exerts no force (Schneider et al., 2021).")
+    .value("FULL_FORCE",
+           dpd::SlipSpringRedundancyHandling::FULL_FORCE,
+           "Every slip-spring exerts its force (Langeloth et al., 2013; "
+           "Masubuchi et al., 2016).")
+    .finalize();
+
+  py::native_enum<dpd::SlipSpringCrosslinkHandling>(
+    m,
+    "SlipSpringCrosslinkHandling",
+    "enum.Enum",
+    "Which beads of a network slip-springs stay away from, in addition to "
+    "beads of the crosslinker type.")
+    .value("EXCLUDE_BRANCH_POINTS",
+           dpd::SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS,
+           "Beads with more than two covalent bonds.")
+    .value("EXCLUDE_CROSSLINKED_BEADS",
+           dpd::SlipSpringCrosslinkHandling::EXCLUDE_CROSSLINKED_BEADS,
+           "Also both beads of each bond formed since the simulator was "
+           "constructed. Slip-springs do not move along these bonds (Schneider "
+           "et al., 2021).")
+    .finalize();
+
+  py::native_enum<dpd::SlipSpringEnsemble>(
+    m,
+    "SlipSpringEnsemble",
+    "enum.Enum",
+    "The ensemble and kinetics of the slip-springs.")
+    .value("CANONICAL",
+           dpd::SlipSpringEnsemble::CANONICAL,
+           "Fixed number of slip-springs, moved by Metropolis relocation and "
+           "shift sweeps (Langeloth et al., 2013).")
+    .value(
+      "GRAND_CANONICAL",
+      dpd::SlipSpringEnsemble::GRAND_CANONICAL,
+      "Fluctuating number of slip-springs at a given fugacity, with Glauber "
+      "hops, and creation and destruction at the chain ends (Masubuchi et "
+      "al., 2016).")
+    .finalize();
+
+  py::native_enum<dpd::DPDIntegrator>(
+    m, "DPDIntegrator", "enum.Enum", "The time integration scheme.")
+    .value(
+      "GROOT_WARREN",
+      dpd::DPDIntegrator::GROOT_WARREN,
+      "Modified velocity-Verlet with the parameter lambda (Groot & Warren, "
+      "1997).")
+    .value(
+      "DPD_VV",
+      dpd::DPDIntegrator::DPD_VV,
+      "Velocity-Verlet that re-evaluates the dissipative forces at the end "
+      "of each step (Nikunen et al., 2007). CPU only.")
+    .finalize();
+
+  py::native_enum<dpd::RandomForceDistribution>(
+    m,
+    "RandomForceDistribution",
+    "enum.Enum",
+    "The distribution of the random pair forces, with zero mean and unit "
+    "variance.")
+    .value("UNIFORM",
+           dpd::RandomForceDistribution::UNIFORM,
+           "Uniform (Groot & Warren, 1997).")
+    .value("GAUSSIAN",
+           dpd::RandomForceDistribution::GAUSSIAN,
+           "Gaussian (Nikunen et al., 2007). CPU only.")
+    .finalize();
+
   py::native_enum<dpd::VerletSkinMode>(
     m,
     "VerletSkinMode",
@@ -2201,8 +2279,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
           Configure the repulsion :math:`a_{ij}` between two atom types.
 
           The value is symmetric in the two types and overrides `A` for this pair,
-          e.g. to map a Flory–Huggins parameter via
-          :math:`a_{ij} \approx a_{ii} + 3.27 \chi_{ij}` at :math:`\rho = 3`
+          e.g. to map a Flory–Huggins parameter at :math:`\rho = 3` via
+          :math:`a_{ij} \approx a_{ii} + 3.50 \chi_{ij}` for single beads, or
+          :math:`a_{ij} \approx a_{ii} + 3.27 \chi_{ij}` for chains
           (:cite:t:`groot_dissipative_1997`).
 
           :param type_i: First atom type
@@ -2276,6 +2355,157 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &dpd::DPDSimulator::getSlipSpringRelocationAcceptance,
          R"pbdoc(
           Get the acceptance rule of the slip-spring relocation move.
+     )pbdoc")
+    .def("config_slip_spring_redundancy_handling",
+         &dpd::DPDSimulator::configSlipSpringRedundancyHandling,
+         R"pbdoc(
+          Configure whether a slip-spring parallel to a covalent bond or to another
+          slip-spring exerts a force.
+
+          The Monte Carlo moves use the energy of the slip-spring in either case, i.e.,
+          only with ``FULL_FORCE`` do beads and slip-springs sample the same energy.
+
+          :param handling: :attr:`SlipSpringRedundancyHandling.NO_FORCE` (default,
+              :cite:t:`schneider_simulation_2021`) or
+              :attr:`SlipSpringRedundancyHandling.FULL_FORCE`
+              (:cite:t:`langeloth_recovering_2013`, :cite:t:`masubuchi_multichain_2016`)
+     )pbdoc",
+         py::arg("handling") = dpd::SlipSpringRedundancyHandling::NO_FORCE)
+    .def("get_slip_spring_redundancy_handling",
+         &dpd::DPDSimulator::getSlipSpringRedundancyHandling,
+         R"pbdoc(
+          Get whether redundant slip-springs exert a force.
+     )pbdoc")
+    .def("config_slip_spring_crosslink_handling",
+         &dpd::DPDSimulator::configSlipSpringCrosslinkHandling,
+         R"pbdoc(
+          Configure which beads of a network slip-springs stay away from.
+
+          By default, these are beads of the crosslinker type and beads with more than two
+          bonds. A chain end that was linked to another chain has two bonds only, i.e.,
+          slip-springs may sit on it, and even pass to the other chain.
+          ``EXCLUDE_CROSSLINKED_BEADS`` prevents both for all bonds formed since the
+          simulator was constructed. A slip-spring that is on a bead when it is crosslinked
+          can leave along the original chain, but not return.
+
+          :param handling: :attr:`SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS` (default)
+              or :attr:`SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS`
+              (:cite:t:`schneider_simulation_2021`)
+     )pbdoc",
+         py::arg("handling") =
+           dpd::SlipSpringCrosslinkHandling::EXCLUDE_BRANCH_POINTS)
+    .def("get_slip_spring_crosslink_handling",
+         &dpd::DPDSimulator::getSlipSpringCrosslinkHandling,
+         R"pbdoc(
+          Get which beads of a network slip-springs stay away from.
+     )pbdoc")
+    .def("config_slip_spring_ensemble",
+         &dpd::DPDSimulator::configSlipSpringEnsemble,
+         R"pbdoc(
+          Configure whether the number of slip-springs is fixed or fluctuates.
+
+          In the grand-canonical ensemble (:cite:t:`masubuchi_multichain_2016`), an MC sequence of
+          ``run_simulation(..., with_MC=True)`` consists of :meth:`config_num_steps_mc` steps of
+          :meth:`run_slip_spring_kinetics`. Use ``config_num_steps_dpd(1)`` and
+          ``config_num_steps_mc(1)`` for one step of the kinetics per DPD step.
+          Slip-springs are created up to a length of :meth:`config_slipspring_high_cutoff`.
+          The low cut-off and the options for relocation, shifts and collapse are not used.
+          :meth:`get_num_shifts` then counts the hops, and :meth:`get_num_relocations` the
+          created slip-springs of the last MC sequence.
+
+          :param ensemble: :attr:`SlipSpringEnsemble.CANONICAL` (default) or
+              :attr:`SlipSpringEnsemble.GRAND_CANONICAL`
+     )pbdoc",
+         py::arg("ensemble") = dpd::SlipSpringEnsemble::CANONICAL)
+    .def("get_slip_spring_ensemble",
+         &dpd::DPDSimulator::getSlipSpringEnsemble,
+         R"pbdoc(
+          Get whether the number of slip-springs is fixed or fluctuates.
+     )pbdoc")
+    .def("config_slip_spring_fugacity",
+         &dpd::DPDSimulator::configSlipSpringFugacity,
+         R"pbdoc(
+          Configure the fugacity :math:`z = e^{\nu / k_B T}` of the slip-springs in the
+          grand-canonical ensemble, with the chemical potential :math:`\nu`.
+
+          The mean number of slip-springs is proportional to it, if their effect on the
+          bead positions is negligible. The default ``0`` creates none.
+
+          :param fugacity: The fugacity (must be ``>= 0``)
+     )pbdoc",
+         py::arg("fugacity"))
+    .def("get_slip_spring_fugacity",
+         &dpd::DPDSimulator::getSlipSpringFugacity,
+         R"pbdoc(
+          Get the fugacity of the slip-springs in the grand-canonical ensemble.
+     )pbdoc")
+    .def("config_slip_spring_hop_probability",
+         &dpd::DPDSimulator::configSlipSpringHopProbability,
+         R"pbdoc(
+          Configure the mobility :math:`p_0 = k_B T \Delta t / (\zeta_s r_c^2)` of the
+          slip-springs in the grand-canonical ensemble.
+
+          Within one step of the kinetics, an end hops to a given neighbour with the probability
+          :math:`p_0 (1 - \tanh(\Delta U / 2 k_B T))`, i.e., :math:`p_0` if the energy does not
+          change. Creation and destruction at the chain ends scale with :math:`p_0`, too, so that
+          it does not affect the equilibrium.
+
+          :param probability: The probability :math:`p_0`, within ``(0, 0.25]``
+     )pbdoc",
+         py::arg("probability") = 0.06)
+    .def("get_slip_spring_hop_probability",
+         &dpd::DPDSimulator::getSlipSpringHopProbability,
+         R"pbdoc(
+          Get the mobility of the slip-springs in the grand-canonical ensemble.
+     )pbdoc")
+    .def("run_slip_spring_kinetics",
+         &dpd::DPDSimulator::runSlipSpringKinetics,
+         R"pbdoc(
+          Perform steps of the grand-canonical slip-spring kinetics at fixed bead positions:
+          hops of all ends, then destruction, then creation of slip-springs at the chain ends.
+
+          :param num_steps: Number of steps
+          :param kbt: Thermal energy scale :math:`k_B T` (must be ``>= 0``)
+          :return: Number of hops
+     )pbdoc",
+         py::arg("num_steps") = 1,
+         py::arg("kbt") = 1.0)
+    .def("config_integrator",
+         &dpd::DPDSimulator::configIntegrator,
+         R"pbdoc(
+          Configure the time integration scheme.
+
+          :attr:`DPDIntegrator.DPD_VV` updates positions and velocities like
+          :attr:`DPDIntegrator.GROOT_WARREN` with :math:`\lambda = 1/2`, and then evaluates the
+          dissipative forces again, with the new velocities. This costs a second pass over all
+          pairs, without random numbers. :meth:`config_lambda` has no effect on it. It is not
+          available on the Metal backend; :attr:`DPDBackend.AUTO` selects the CPU instead.
+
+          :param integrator: :attr:`DPDIntegrator.GROOT_WARREN` (default) or
+              :attr:`DPDIntegrator.DPD_VV` (:cite:t:`nikunen_reptational_2007`)
+     )pbdoc",
+         py::arg("integrator") = dpd::DPDIntegrator::GROOT_WARREN)
+    .def("get_integrator",
+         &dpd::DPDSimulator::getIntegrator,
+         R"pbdoc(
+          Get the time integration scheme.
+     )pbdoc")
+    .def("config_random_force_distribution",
+         &dpd::DPDSimulator::configRandomForceDistribution,
+         R"pbdoc(
+          Configure the distribution of the random pair forces.
+
+          Gaussian random numbers are not available on the Metal backend.
+
+          :param distribution: :attr:`RandomForceDistribution.UNIFORM` (default,
+              :cite:t:`groot_dissipative_1997`) or :attr:`RandomForceDistribution.GAUSSIAN`
+              (:cite:t:`nikunen_reptational_2007`)
+     )pbdoc",
+         py::arg("distribution") = dpd::RandomForceDistribution::UNIFORM)
+    .def("get_random_force_distribution",
+         &dpd::DPDSimulator::getRandomForceDistribution,
+         R"pbdoc(
+          Get the distribution of the random pair forces.
      )pbdoc")
     .def("config_print_timings",
          &dpd::DPDSimulator::configPrintTimings,
@@ -2474,6 +2704,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Configure whether the two ends of a slip-spring are shifted in two
           separate moves (``True``) or in one combined move (``False``).
+
+          A combined move changes the sum of the two bead indices by 0 or 2, i.e., shifts
+          alone never change whether it is even or odd.
          )pbdoc",
          py::arg("shift_one_at_a_time") = false)
     .def("config_num_steps_mc",
@@ -2546,7 +2779,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Configure whether a relocation step may happen when a slip-spring has ended at a crosslink.
 
-          Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
+          If enabled, beads next to a crosslink act like chain ends: slip-springs on them may
+          relocate, and may be relocated to them. Crosslinks are all beads that slip-springs
+          cannot move to, see :meth:`config_slip_spring_crosslink_handling`.
 
           :param allow_relocation_in_network: Whether to allow relocation in the network or not.
          )pbdoc",

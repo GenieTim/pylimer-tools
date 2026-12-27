@@ -17,9 +17,14 @@ import numpy as np
 from pylimer_tools_cpp import (
     Box,
     DPDBackend,
+    DPDIntegrator,
     DPDSimulator,
     PairVirialContribution,
+    RandomForceDistribution,
     SlipSpringCollapseHandling,
+    SlipSpringCrosslinkHandling,
+    SlipSpringEnsemble,
+    SlipSpringRedundancyHandling,
     SlipSpringRelocationAcceptance,
     Universe,
     VerletSkinMode,
@@ -394,6 +399,41 @@ class TestDPDSimulatorBindings(unittest.TestCase):
             trajectories.append(np.array(simulator.get_coordinates()))
         np.testing.assert_array_equal(trajectories[0], trajectories[1])
 
+    def test_reference_paper_options(self) -> None:
+        sim = DPDSimulator(_build_fluid(100, 6.0), crosslinker_type=99, seed="papers")
+        options = [
+            ("integrator", DPDIntegrator.DPD_VV),
+            ("random_force_distribution", RandomForceDistribution.GAUSSIAN),
+            ("slip_spring_ensemble", SlipSpringEnsemble.GRAND_CANONICAL),
+            (
+                "slip_spring_redundancy_handling",
+                SlipSpringRedundancyHandling.FULL_FORCE,
+            ),
+            (
+                "slip_spring_crosslink_handling",
+                SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS,
+            ),
+            ("slip_spring_fugacity", 0.05),
+            ("slip_spring_hop_probability", 0.1),
+        ]
+        for name, value in options:
+            getattr(sim, f"config_{name}")(value)
+            self.assertEqual(getattr(sim, f"get_{name}")(), value)
+        self.assertEqual(sim.get_nr_of_slip_springs(), 0)
+        sim.run_slip_spring_kinetics(num_steps=100, kbt=1.0)
+        self.assertGreater(sim.get_nr_of_slip_springs(), 0)
+        sim.config_num_steps_dpd(1)
+        sim.config_num_steps_mc(1)
+        sim.run_simulation(20, with_MC=True)
+        sim.validate_state()
+
+        restored = pickle.loads(pickle.dumps(sim))
+        for name, value in options:
+            self.assertEqual(getattr(restored, f"get_{name}")(), value)
+        self.assertEqual(
+            restored.get_nr_of_slip_springs(), sim.get_nr_of_slip_springs()
+        )
+
     def test_invalid_configuration(self) -> None:
         sim = DPDSimulator(_build_fluid(5, 5.0), seed="py_invalid")
         with self.assertRaises(ValueError):
@@ -402,6 +442,8 @@ class TestDPDSimulatorBindings(unittest.TestCase):
             sim.config_lambda(float("nan"))
         with self.assertRaises(ValueError):
             sim.config_spring_constant(-1.0)
+        with self.assertRaises(ValueError):
+            sim.config_slip_spring_hop_probability(0.5)
         sim.config_bond_formation(0, {})
         self.assertEqual(sim.get_nr_of_bonds_to_form(), 0)
 
