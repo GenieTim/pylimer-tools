@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_readers_writers_plot_pylimer_tools_output_reader.py:
 
 
-pylimer-tools Output Reader
-===========================
+Simulator Output Reader
+=======================
 
 Read output from pylimer-tools' own simulators.
 

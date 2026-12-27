@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py"></a>
 
-# Loop Finding and Analysis
+# Loop Analysis
 
 This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
 

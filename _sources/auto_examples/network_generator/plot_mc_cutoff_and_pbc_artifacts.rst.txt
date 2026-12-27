@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py:
 
 
-Algorithmic & PBC Failure Modes: ``MaxDistanceProvider`` Bias & ``assume_box_large_enough``
-===========================================================================================
+Cutoff & PBC Artifacts
+======================
 
 Accurate polymer network modeling requires not only physically sound force fields
 and topologies, but also awareness of two algorithmic shortcuts that trade
@@ -1094,7 +1094,7 @@ provenance of the cached timing measurements.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.180 seconds)
+   **Total running time of the script:** (0 minutes 1.070 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py:

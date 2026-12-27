@@ -2,8 +2,8 @@
 
 .. _sphx_glr_auto_examples_rouse_simulations:
 
-Rouse & Brownian Dynamics Simulations
--------------------------------------
+Rouse Simulations
+-----------------
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -63,7 +63,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics</div>
+      <div class="sphx-glr-thumbnail-title">Architecture & Resistance</div>
     </div>
 
 
@@ -80,7 +80,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Rouse & Brownian Dynamics Simulation</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to Rouse</div>
     </div>
 
 

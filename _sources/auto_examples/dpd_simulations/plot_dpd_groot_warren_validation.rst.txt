@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_dpd_simulations_plot_dpd_groot_warren_validation.py:
 
 
-DPD Fundamentals: Reproducing Groot & Warren (1997)
-===================================================
+Groot & Warren (1997)
+=====================
 
 This example checks the core DPD force field and integrator of
 :class:`~pylimer_tools_cpp.DPDSimulator` against three results of
@@ -265,7 +265,7 @@ and the fraction drops.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 6.489 seconds)
+   **Total running time of the script:** (0 minutes 6.867 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_groot_warren_validation.py:

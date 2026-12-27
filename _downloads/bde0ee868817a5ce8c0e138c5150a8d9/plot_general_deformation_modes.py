@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity
-=============================================================================
+Triclinic Deformations
+======================
 
 This example demonstrates general 3D affine and triclinic box deformations in
 :class:`~pylimer_tools_cpp.Box` and :class:`~pylimer_tools_cpp.MEHPSimulator`

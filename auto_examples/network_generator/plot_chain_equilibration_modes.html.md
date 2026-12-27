@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
 
-# Sampling Beads: Metropolis vs. Exact Gaussian Chains
+# Bead Sampling
 
 [`MCUniverseGenerator`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator) places the cross-linkers and
 links the strands first. The beads in between are only sampled when they are
@@ -113,17 +113,17 @@ for label, mode, n_steps in settings:
 
 ```none
                  mode    <b^2>  <b^4>/<b^2>^2  time [ms]
-  Metropolis, 0 steps   0.9998         1.5615       37.9
-  Metropolis, 1 steps   0.9995         1.5767       31.2
-  Metropolis, 2 steps   0.9993         1.5895       32.9
-  Metropolis, 5 steps   0.9992         1.6178       38.5
- Metropolis, 10 steps   0.9971         1.6445       50.9
- Metropolis, 20 steps   0.9989         1.6608       70.4
- Metropolis, 50 steps   1.0000         1.6657      134.2
-Metropolis, 100 steps   0.9989         1.6675      233.3
-Metropolis, 200 steps   0.9988         1.6689      431.0
-Metropolis, 500 steps   0.9978         1.6653     1008.2
-       Exact Gaussian   0.9991         1.6676       28.4
+  Metropolis, 0 steps   0.9998         1.5615       34.5
+  Metropolis, 1 steps   0.9995         1.5767       29.5
+  Metropolis, 2 steps   0.9993         1.5895       30.5
+  Metropolis, 5 steps   0.9992         1.6178       37.2
+ Metropolis, 10 steps   0.9971         1.6445       46.1
+ Metropolis, 20 steps   0.9989         1.6608       66.6
+ Metropolis, 50 steps   1.0000         1.6657      126.8
+Metropolis, 100 steps   0.9989         1.6675      221.1
+Metropolis, 200 steps   0.9988         1.6689      403.6
+Metropolis, 500 steps   0.9978         1.6653      967.1
+       Exact Gaussian   0.9991         1.6676       27.6
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
@@ -206,6 +206,6 @@ plt.show()
 - Quantities that depend on the cross-linkers and the connectivity only,
   such as the phantom modulus, do not depend on this choice.
 
-**Total running time of the script:** (0 minutes 2.345 seconds)
+**Total running time of the script:** (0 minutes 2.209 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>

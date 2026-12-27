@@ -51,7 +51,7 @@ print(f"Mean bond length: {np.mean(universe.compute_bond_lengths())} u")
 ## 💡 **Quick Navigation**
 
 - **New to pylimer-tools?** Start with [Installation Guide](installation.md) and [Getting Started Guide](usage.md)
-- **Working with files?** Check out [File I/O: Readers & Writers](auto_examples/readers_writers/index.md)
+- **Working with files?** Check out [Readers & Writers](auto_examples/readers_writers/index.md)
 - **Generating networks?** See [Network Generation](auto_examples/network_generator/index.md)
 - **Need examples?** Browse [Examples](auto_examples/index.md) for practical code samples
 - **Understanding limitations?** Review [Assumptions](assumptions.md) and [Nomenclature](nomenclature.md)

@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>
 
-# Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)
+# Nikunen et al. (2007)
 
 Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
 shows Rouse instead of reptation dynamics. Nikunen *et al.* [[NVK07](../../acknowledgements.md#id27)]
@@ -24,7 +24,7 @@ $\sigma = 3$, $\gamma = 4.5$) with
 the bond-length statistics with the values reported in the paper.
 
 Like the paper, it uses the DPD-VV integrator and Gaussian random numbers, see
-[Reproducing Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures).
+[Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 23-34 -->
 ```Python
@@ -127,6 +127,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.088 seconds)
+**Total running time of the script:** (0 minutes 3.994 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>

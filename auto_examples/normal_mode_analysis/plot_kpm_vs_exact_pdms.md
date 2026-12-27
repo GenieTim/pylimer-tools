@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
-# KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
+# KPM vs. Exact Eigenvalues
 
 Normal Mode Analysis (NMA) in [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer)
 predicts the linear viscoelastic storage modulus $G'(\omega)$ and loss
@@ -180,10 +180,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |   11.184 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.042 |   267.0x |                  1.17 |                10.00
-SLQ      |    0.045 |   246.1x |                  0.75 |                 2.17
-Hybrid   |    0.116 |    96.7x |                  0.39 |                 0.87
+Exact    |   10.357 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.040 |   259.1x |                  1.17 |                10.00
+SLQ      |    0.045 |   228.0x |                  0.75 |                 2.17
+Hybrid   |    0.120 |    86.3x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -375,6 +375,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 13.523 seconds)
+**Total running time of the script:** (0 minutes 12.479 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>

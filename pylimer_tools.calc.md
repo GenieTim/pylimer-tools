@@ -18,7 +18,7 @@ $A$ sites, $A$ sites react with $B$ sites only, and there are no loops in finite
 #### NOTE
 The homopolymerization of $A_f$, in which $A$ sites react with each other, is
 included: every bond is a massless, completely reacted $B_2$, of which there are
-$p / 2$ per $A$ site. See [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.md#miller-macosko-theory).
+$p / 2$ per $A$ site. See [Miller–Macosko Theory](miller_macosko_theory.md#miller-macosko-theory).
 
 ### *class* pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses(number_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), weight_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity))
 
@@ -290,7 +290,7 @@ and all reactive sites of a kind to be equally reactive.
 See [`miller_macosko_generalizations`](#module-pylimer_tools.calc.miller_macosko_generalizations) for mixtures of any functionalities,
 average molar masses before the gel point, the composition of the sol, and
 the unequal reactivity of Miller and Macosko [[MM78](acknowledgements.md#id15)],
-and [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.md#miller-macosko-theory) for the equations of the original publications,
+and [Miller–Macosko Theory](miller_macosko_theory.md#miller-macosko-theory) for the equations of the original publications,
 including their misprints.
 
 #### NOTE

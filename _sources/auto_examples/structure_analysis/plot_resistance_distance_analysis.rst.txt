@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_structure_analysis_plot_resistance_distance_analysis.py:
 
 
-Topological Resistance Distance & Commute Time Analysis
-=======================================================
+Resistance Distance
+===================
 
 This example demonstrates how to use
 :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis` to analyze the
@@ -724,16 +724,16 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
     Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
     Evaluated 1540 crosslinker pairs (56 crosslinkers):
-      Individual solves: 0.87 ms
-      Batched multi-RHS: 0.39 ms (speedup: 2.22x)
+      Individual solves: 1.02 ms
+      Batched multi-RHS: 0.32 ms (speedup: 3.18x)
       Max difference:    0.00e+00
 
     All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-      Pairwise loop (44,850 pairs):   47.81 ms
-      All-pairs chunk_size=1:         0.35 ms
-      All-pairs chunk_size=128:       0.48 ms (vs loop: 100.4x, vs chunk=1: 0.74x, max diff: 0.00e+00)
-      Kirchhoff spectral (O(N^3)):    4.18 ms
-      Kirchhoff fast (chunked):       0.06 ms (speedup: 73.0x, |diff|: 3.37e-07)
+      Pairwise loop (44,850 pairs):   48.89 ms
+      All-pairs chunk_size=1:         0.34 ms
+      All-pairs chunk_size=128:       0.47 ms (vs loop: 103.9x, vs chunk=1: 0.72x, max diff: 0.00e+00)
+      Kirchhoff spectral (O(N^3)):    4.36 ms
+      Kirchhoff fast (chunked):       0.05 ms (speedup: 96.1x, |diff|: 3.37e-07)
 
 
 
@@ -741,7 +741,7 @@ crosslinkers, and benchmark multi-RHS batching and chunked solves.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.805 seconds)
+   **Total running time of the script:** (0 minutes 0.800 seconds)
 
 
 .. _sphx_glr_download_auto_examples_structure_analysis_plot_resistance_distance_analysis.py:

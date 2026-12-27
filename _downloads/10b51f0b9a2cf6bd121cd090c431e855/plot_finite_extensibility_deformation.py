@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Finite Extensibility & Large-Strain Stiffening
-==============================================
+Finite Extensibility
+====================
 
 This example investigates finite-chain extensibility and large-strain stiffening in
 end-linked PDMS networks using :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator`

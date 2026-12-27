@@ -1,6 +1,6 @@
 """
-Loop Finding and Analysis
-=========================
+Loop Analysis
+=============
 
 This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
 """

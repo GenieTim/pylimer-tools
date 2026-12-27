@@ -8,7 +8,7 @@ Dissipative particle dynamics (DPD, Groot and Warren [[GW97](../acknowledgements
 slip-springs as presented by Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.html.md#id11)]
 and Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.html.md#id10)].
 
-See [Reproducing Published DPD Procedures](../dpd_reference_procedures.html.md#dpd-reference-procedures) for how to configure it for the procedures
+See [Published DPD Procedures](../dpd_reference_procedures.html.md#dpd-reference-procedures) for how to configure it for the procedures
 of these and other reference papers.
 
 Get an instance of this class
@@ -433,7 +433,7 @@ only with `FULL_FORCE` do beads and slip-springs sample the same energy.
 
 Configure the acceptance rule of the slip-spring relocation move.
 
-See [Reproducing Published DPD Procedures](../dpd_reference_procedures.html.md#dpd-reference-procedures) for its derivation.
+See [Published DPD Procedures](../dpd_reference_procedures.html.md#dpd-reference-procedures) for its derivation.
 
 * **Parameters:**
   **acceptance** – [`SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS`](pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md#pylimer_tools_cpp.SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS) (default),

@@ -2,8 +2,8 @@
 
 .. _sphx_glr_auto_examples_dpd_simulations:
 
-Dissipative Particle Dynamics (DPD) Simulations
------------------------------------------------
+DPD Simulations
+---------------
 
 ``pylimer-tools`` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
@@ -76,7 +76,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</div>
+      <div class="sphx-glr-thumbnail-title">Nikunen et al. (2007)</div>
     </div>
 
 
@@ -93,7 +93,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to DPD</div>
     </div>
 
 
@@ -110,7 +110,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Fundamentals: Reproducing Groot & Warren (1997)</div>
+      <div class="sphx-glr-thumbnail-title">Groot & Warren (1997)</div>
     </div>
 
 
@@ -127,7 +127,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Simple Shear & Triclinic Deformation Rheology</div>
+      <div class="sphx-glr-thumbnail-title">Shear Deformation</div>
     </div>
 
 
@@ -144,7 +144,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</div>
+      <div class="sphx-glr-thumbnail-title">Slip-Spring Rheology</div>
     </div>
 
 
@@ -161,7 +161,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</div>
+      <div class="sphx-glr-thumbnail-title">DPD Curing vs. MC Linking</div>
     </div>
 
 

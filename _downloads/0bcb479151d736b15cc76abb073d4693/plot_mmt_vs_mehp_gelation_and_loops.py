@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes
-============================================================================
+MMT vs. MEHP
+============
 
 Miller--Macosko recursive probability theory (MMT, :cite:t:`macosko_new_1976`,
 :cite:t:`miller_new_1976a`, :cite:t:`miller_calculation_1979`) provides closed-form

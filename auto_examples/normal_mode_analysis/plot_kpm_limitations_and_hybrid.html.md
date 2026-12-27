@@ -6,11 +6,11 @@
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
-# When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig
+# Limitations of KPM
 
 While the Kernel Polynomial Method ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig)) reproduces
 viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked
-polymer networks ([KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
+polymer networks ([KPM vs. Exact Eigenvalues](plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
 resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](../../acknowledgements.html.md#id7)]). Specifically:
 
 1. **Finite resolution of the Jackson kernel**: KPM projects the zero modes of the
@@ -684,6 +684,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 3.138 seconds)
+**Total running time of the script:** (0 minutes 2.930 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>

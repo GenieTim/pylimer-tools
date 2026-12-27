@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>
 
-# Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations
+# Topology & Viscoelasticity
 
 What topological features most strongly govern a polymer network’s equilibrium
 shear modulus $G_{\text{eq}}$, storage modulus $G'(\omega)$, and
@@ -720,6 +720,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-18).
 ```
 
-**Total running time of the script:** (0 minutes 1.702 seconds)
+**Total running time of the script:** (0 minutes 1.660 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>

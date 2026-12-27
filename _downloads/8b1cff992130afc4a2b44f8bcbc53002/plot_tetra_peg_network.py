@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Tetra-PEG Network Generation
-=============================
+Tetra-PEG Network
+=================
 
 This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
 network using the :meth:`~pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers`

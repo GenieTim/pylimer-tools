@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
 
-# Strand Vector Autocorrelation & Pair Distances
+# Strand Autocorrelation
 
 This example demonstrates the pair-vector trajectory methods of
 [`UniverseSequence`](../../api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence):
@@ -268,6 +268,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 2.780 seconds)
+**Total running time of the script:** (0 minutes 2.718 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>

@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
-# Custom Crosslinking Callbacks
+# Crosslinking Callbacks
 
 This example demonstrates how to use the [`link_strands_callback()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_callback)
 method to create custom crosslinking procedures
@@ -159,6 +159,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.273 seconds)
+**Total running time of the script:** (0 minutes 0.266 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>

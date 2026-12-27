@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
-# Finite Extensibility & Large-Strain Stiffening
+# Finite Extensibility
 
 This example investigates finite-chain extensibility and large-strain stiffening in
 end-linked PDMS networks using [`NonGaussianSpringForceEvaluator`](../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator)
@@ -737,6 +737,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.099 seconds)
+**Total running time of the script:** (0 minutes 1.045 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>

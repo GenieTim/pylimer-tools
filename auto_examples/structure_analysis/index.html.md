@@ -23,16 +23,16 @@ pylimer-tools also provides a more advanced method for decomposing networks:
 
 If you want even more control, you could assemble your own decomposition algorithm using the [`Universe`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) class and its methods, such as [`get_atoms_connected_to()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.get_atoms_connected_to).
 
-See [Decompose/Split Structure](plot_decompose_structure.html.md) for network decomposition examples,
+See [Structure Decomposition](plot_decompose_structure.html.md) for network decomposition examples,
 [End-to-End Distribution](plot_end_to_end_distribution.html.md) for computing chain end-to-end distance distributions, and
-[Extract Synthesis Parameters](plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+[Synthesis Parameters](plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
 ## Miller–Macosko Theory
 
 The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
 [`miller_macosko_theory`](../../pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](../../pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_generalizations).
 
-See [Reproducing Published Miller–Macosko Computations](plot_miller_macosko_literature.html.md) for how to reproduce published computations.
+See [Published MMT Results](plot_miller_macosko_literature.html.md) for how to reproduce published computations.
 
 ## Finding Loops
 
@@ -42,7 +42,7 @@ If you want to count the number of loops present in the network, as a function o
 
 Finally, to find the shortest loop a specific atom is involved in, you can use the [`find_minimal_order_loop_from()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.find_minimal_order_loop_from) method.
 
-See [Loop Finding and Analysis](plot_loop_analysis.html.md) for an interactive demonstration.
+See [Loop Analysis](plot_loop_analysis.html.md) for an interactive demonstration.
 
 #### CAUTION
 There are exponentially many paths between two crosslinkers of a network,
@@ -62,7 +62,7 @@ boundary conditions (PBC). As a result, it cannot distinguish a local
 (non-PBC, zero-tension) loop from a PBC-spanning (elastically active) loop.
 (Note that in an entangled network, even a non-PBC primary loop can become
 elastically active if an entanglement or slip-link is associated with it.)
-See [Topological Leaf Pruning vs. PBC-Aware Force Balance](plot_topological_leaf_pruning_vs_pbc.html.md)
+See [Leaf Pruning & PBC](plot_topological_leaf_pruning_vs_pbc.html.md)
 for a side-by-side comparison with PBC- and/or entanglement-aware force-balance relaxation
 ([`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)).
 
@@ -75,9 +75,9 @@ $\mathbf{L}^+$, random-walk commute times $C_{ij}$, and node resistance
 centralities directly from a [`Universe`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe), sparse graph
 Laplacian matrix, or weighted edge list.
 
-See [Topological Resistance Distance & Commute Time Analysis](plot_resistance_distance_analysis.html.md) for
+See [Resistance Distance](plot_resistance_distance_analysis.html.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks, and
-[Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
+[Resistance vs. Stress](plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
 of Foster’s edge leverage ($w_s R_{AB}$) and node resistance centrality against
 [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) force-balance load bearing in defect-rich networks.
 
@@ -94,7 +94,7 @@ zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
 returns [`LoopEntanglementResult`](../../api/pylimer_tools_cpp.LoopEntanglementResult.html.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
 [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
 
-See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.html.md)
+See [Entanglement Detection](plot_loop_entanglement_detection_pdms.html.md)
 for geometric motif verification and a quantitative comparison against realistic
 PDMS entanglement densities and shear moduli.
 

@@ -135,7 +135,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Decompose/Split Structure</div>
+      <div class="sphx-glr-thumbnail-title">Structure Decomposition</div>
     </div>
 
 
@@ -169,7 +169,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Loop Finding and Analysis</div>
+      <div class="sphx-glr-thumbnail-title">Loop Analysis</div>
     </div>
 
 
@@ -186,7 +186,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Extract Synthesis Parameters</div>
+      <div class="sphx-glr-thumbnail-title">Synthesis Parameters</div>
     </div>
 
 
@@ -203,7 +203,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+      <div class="sphx-glr-thumbnail-title">Leaf Pruning & PBC</div>
     </div>
 
 
@@ -220,7 +220,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Reproducing Published Miller--Macosko Computations</div>
+      <div class="sphx-glr-thumbnail-title">Published MMT Results</div>
     </div>
 
 
@@ -237,7 +237,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Detection</div>
     </div>
 
 
@@ -254,7 +254,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Resistance Distance & Commute Time Analysis</div>
+      <div class="sphx-glr-thumbnail-title">Resistance Distance</div>
     </div>
 
 
@@ -271,7 +271,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</div>
+      <div class="sphx-glr-thumbnail-title">Resistance vs. Stress</div>
     </div>
 
 

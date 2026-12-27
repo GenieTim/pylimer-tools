@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_force_balance_plot_slipping_vs_fixed_links.py:
 
 
-Slipping vs. Fixed Entanglement Links
-=====================================
+Slipping vs. Fixed Links
+========================
 
 In :class:`~pylimer_tools_cpp.MEHPSimulator` (:cite:t:`gusev_numerical_2019`, :cite:t:`bernhard_phantom_2025`)
 with :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver` (:class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`),
@@ -180,7 +180,7 @@ relaxation iterations.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.237 seconds)
+   **Total running time of the script:** (0 minutes 0.220 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_slipping_vs_fixed_links.py:

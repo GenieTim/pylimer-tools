@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
-# Decompose/Split Structure
+# Structure Decomposition
 
 This example demonstrates how to decompose a crosslinked polymer network into chains
 and analyze its structure using pylimer-tools.
@@ -75,6 +75,6 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.039 seconds)
+**Total running time of the script:** (0 minutes 0.030 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-decompose-structure-py"></a>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Extract Synthesis Parameters
-============================
+Synthesis Parameters
+====================
 
 This example demonstrates how to analyze the structure of a crosslinked polymer network
 to get the stoichiometric imbalance :math:`r`,

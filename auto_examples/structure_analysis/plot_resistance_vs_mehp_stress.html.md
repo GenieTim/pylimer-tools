@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
-# Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks
+# Resistance vs. Stress
 
 How accurately can **purely topological** descriptors derived from the
 strand-level weighted graph Laplacian $\mathbf{L}$ predict spatial
@@ -769,6 +769,6 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.004 seconds)
+**Total running time of the script:** (0 minutes 0.978 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>

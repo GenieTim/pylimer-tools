@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
-# Rouse & Brownian Dynamics Simulation
+# Introduction to Rouse
 
 This example demonstrates how to use
 [`RouseBrownianSimulator`](../../api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator) to simulate overdamped
@@ -627,6 +627,6 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 0.940 seconds)
+**Total running time of the script:** (0 minutes 0.921 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>

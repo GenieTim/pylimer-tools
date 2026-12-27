@@ -3,14 +3,14 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta property="og:title" content="File I/O: Readers & Writers" />
+<meta property="og:title" content="Readers & Writers" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/auto_examples/readers_writers/index.html" />
 <meta property="og:site_name" content="pylimer-tools" />
 <meta property="og:description" content="pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows. The library supports four ma..." />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
-<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_readers_writers_index_72b3c308.png" />
+<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_readers_writers_index_8198eb12.png" />
 <meta property="og:image:alt" content="pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows. The library supports four ma..." />
 <meta name="description" content="pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows. The library supports four ma..." />
 <meta name="twitter:card" content="summary_large_image" />
@@ -22,10 +22,10 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="index.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="pylimer-tools Output Reader" href="plot_pylimer_tools_output_reader.html"><link rel="prev" title="Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Simulator Output Reader" href="plot_pylimer_tools_output_reader.html"><link rel="prev" title="Topology &amp; Viscoelasticity" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>File I/O: Readers &amp; Writers - pylimer-tools</title>
+        <title>Readers &amp; Writers - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/graphviz.css?v=4ae1632d" />
@@ -227,58 +227,58 @@
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../assumptions.html">Assumptions</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2 has-children"><a class="reference internal" href="../dpd_simulations/index.html">Dissipative Particle Dynamics (DPD) Simulations</a><input aria-label="Toggle navigation of Dissipative Particle Dynamics (DPD) Simulations" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_nikunen_bond_rest_length.html">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_simulation.html">DPD Simulations</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_groot_warren_validation.html">DPD Fundamentals: Reproducing Groot &amp; Warren (1997)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_shear_deformation.html">DPD Simple Shear &amp; Triclinic Deformation Rheology</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_slipspring_rheology.html">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../dpd_simulations/index.html">DPD Simulations</a><input aria-label="Toggle navigation of DPD Simulations" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_nikunen_bond_rest_length.html">Nikunen et al. (2007)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_simulation.html">Introduction to DPD</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_groot_warren_validation.html">Groot &amp; Warren (1997)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_shear_deformation.html">Shear Deformation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_slipspring_rheology.html">Slip-Spring Rheology</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">DPD Curing vs. MC Linking</a></li>
 </ul>
 </li>
-<li class="toctree-l2 has-children"><a class="reference internal" href="../force_balance/index.html">Force Balance, Maximum Entropy Homogenization Procedures</a><input aria-label="Toggle navigation of Force Balance, Maximum Entropy Homogenization Procedures" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_entanglement_link_vs_spring.html">Entanglement Links vs. Springs</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../force_balance/index.html">Force Balance &amp; MEHP</a><input aria-label="Toggle navigation of Force Balance &amp; MEHP" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_entanglement_link_vs_spring.html">Entanglement Models</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_polydispersity_study.html">Polydispersity Study</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_sampling_cutoff_effect.html">Sampling Cut-Off Effect</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_slipping_vs_fixed_links.html">Slipping vs. Fixed Entanglement Links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_slipping_vs_fixed_links.html">Slipping vs. Fixed Links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_inactive_removal_and_sampling.html">Inactive Removal &amp; Sampling</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_entanglement_sampling_comparison.html">Entanglement Sampling Methods</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_representative_volume_pdms.html">Representative Volume Study for PDMS Networks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_entanglement_sampling_comparison.html">Entanglement Sampling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_representative_volume_pdms.html">Representative Volume</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_fb_deformation_exp.html">Deformation Experiment</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_relaxation.html">MEHP Force Relaxation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_force_balance.html">Force Balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_general_deformation_modes.html">General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_mmt_vs_mehp_gelation_and_loops.html">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_multichemistry_and_coarse_graining.html">Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_finite_extensibility_deformation.html">Finite Extensibility &amp; Large-Strain Stiffening</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_general_deformation_modes.html">Triclinic Deformations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_mmt_vs_mehp_gelation_and_loops.html">MMT vs. MEHP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_multichemistry_and_coarse_graining.html">Coarse-Graining</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../force_balance/plot_finite_extensibility_deformation.html">Finite Extensibility</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../network_generator/index.html">Network Generation</a><input aria-label="Toggle navigation of Network Generation" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_polydisperse_system.html">Polydisperse Network</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_simple_crosslinked_network.html">Simple Crosslinked Network</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_add_angles.html">Adding Topology Information</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_add_angles.html">Topology Information</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_multi_component_system.html">Multi-Component System</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_chain_equilibration_modes.html">Sampling Beads: Metropolis vs. Exact Gaussian Chains</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Vulcanized Network</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_custom_crosslinking_callback.html">Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_chain_equilibration_modes.html">Bead Sampling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_tetra_peg_network.html">Tetra-PEG Network</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Cutoff &amp; PBC Artifacts</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../normal_mode_analysis/index.html">Normal Mode Analysis</a><input aria-label="Toggle navigation of Normal Mode Analysis" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Introduction to NMA</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM vs. Exact Eigenvalues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">Limitations of KPM</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topology &amp; Viscoelasticity</a></li>
 </ul>
 </li>
-<li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" checked="" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="plot_pylimer_tools_output_reader.html">pylimer-tools Output Reader</a></li>
+<li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" checked="" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_histogram_reader.html">Histogram Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
@@ -293,27 +293,27 @@
 <li class="toctree-l3"><a class="reference internal" href="plot_data_file_writer.html">Data File Writer</a></li>
 </ul>
 </li>
-<li class="toctree-l2 has-children"><a class="reference internal" href="../rouse_simulations/index.html">Rouse &amp; Brownian Dynamics Simulations</a><input aria-label="Toggle navigation of Rouse &amp; Brownian Dynamics Simulations" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_topologies_and_resistance.html">Polymer Architectures &amp; Resistance-Fluctuation Duality in Rouse Dynamics</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_brownian_simulation.html">Rouse &amp; Brownian Dynamics Simulation</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../rouse_simulations/index.html">Rouse Simulations</a><input aria-label="Toggle navigation of Rouse Simulations" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_topologies_and_resistance.html">Architecture &amp; Resistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_brownian_simulation.html">Introduction to Rouse</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../structure_analysis/index.html">Structure Analysis</a><input aria-label="Toggle navigation of Structure Analysis" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_decompose_structure.html">Decompose/Split Structure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_decompose_structure.html">Structure Decomposition</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_end_to_end_distribution.html">End-to-End Distribution</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Synthesis Parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Leaf Pruning &amp; PBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_miller_macosko_literature.html">Published MMT Results</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Entanglement Detection</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_distance_analysis.html">Resistance Distance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">Resistance vs. Stress</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Vector Autocorrelation &amp; Pair Distances</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Autocorrelation</a></li>
 </ul>
 </li>
 </ul>
@@ -475,8 +475,8 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="file-i-o-readers-writers">
-<span id="sphx-glr-auto-examples-readers-writers"></span><h1>File I/O: Readers &amp; Writers<a class="headerlink" href="#file-i-o-readers-writers" title="Link to this heading">¶</a></h1>
+          <section id="readers-writers">
+<span id="sphx-glr-auto-examples-readers-writers"></span><h1>Readers &amp; Writers<a class="headerlink" href="#readers-writers" title="Link to this heading">¶</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">pylimer-tools</span></code> provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.</p>
 <p>The library supports four main file I/O workflows:</p>
 <ol class="arabic simple">
@@ -505,7 +505,7 @@
 <li><p><strong>Time-Averaged Data Reader</strong> (<code class="docutils literal notranslate"><span class="pre">plot_time_averaged_data_reader.py</span></code>): Read scalar and sectioned vector outputs from <code class="docutils literal notranslate"><span class="pre">fix</span> <span class="pre">ave/time</span></code> via <code class="docutils literal notranslate"><span class="pre">read_averages_file</span></code>.</p></li>
 <li><p><strong>Correlated Averages Reader</strong> (<code class="docutils literal notranslate"><span class="pre">plot_correlated_averages_reader.py</span></code>): Load autocorrelation outputs from <code class="docutils literal notranslate"><span class="pre">fix</span> <span class="pre">ave/correlate</span></code> and <code class="docutils literal notranslate"><span class="pre">fix</span> <span class="pre">ave/correlate/long</span></code>.</p></li>
 <li><p><strong>Histogram Reader</strong> (<code class="docutils literal notranslate"><span class="pre">plot_histogram_reader.py</span></code>): Parse and plot histogram outputs from <code class="docutils literal notranslate"><span class="pre">fix</span> <span class="pre">ave/hist</span></code>.</p></li>
-<li><p><strong>pylimer-tools Output Reader</strong> (<code class="docutils literal notranslate"><span class="pre">plot_pylimer_tools_output_reader.py</span></code>): Read averaged simulation outputs produced by <code class="docutils literal notranslate"><span class="pre">pylimer-tools</span></code> simulators via <code class="docutils literal notranslate"><span class="pre">read_avg_file</span></code>.</p></li>
+<li><p><strong>Simulator Output Reader</strong> (<code class="docutils literal notranslate"><span class="pre">plot_pylimer_tools_output_reader.py</span></code>): Read averaged simulation outputs produced by <code class="docutils literal notranslate"><span class="pre">pylimer-tools</span></code> simulators via <code class="docutils literal notranslate"><span class="pre">read_avg_file</span></code>.</p></li>
 </ul>
 <p><strong>Caching &amp; Units</strong></p>
 <ul class="simple">
@@ -513,8 +513,8 @@
 <li><p><strong>Unit Conversion</strong> (<code class="docutils literal notranslate"><span class="pre">plot_unit_conversion.py</span></code>): Convert between LAMMPS unit styles (<code class="docutils literal notranslate"><span class="pre">real</span></code>, <code class="docutils literal notranslate"><span class="pre">metal</span></code>, <code class="docutils literal notranslate"><span class="pre">si</span></code>, <code class="docutils literal notranslate"><span class="pre">nano</span></code>, <code class="docutils literal notranslate"><span class="pre">lj</span></code>) and SI units via <code class="docutils literal notranslate"><span class="pre">UnitStyleFactory</span></code>.</p></li>
 </ul>
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="Read output from pylimer-tools&#x27; own simulators."><img alt="" src="../../_images/sphx_glr_plot_pylimer_tools_output_reader_thumb.png" />
-<p><a class="reference internal" href="plot_pylimer_tools_output_reader.html"><span class="doc">pylimer-tools Output Reader</span></a></p>
-  <div class="sphx-glr-thumbnail-title">pylimer-tools Output Reader</div>
+<p><a class="reference internal" href="plot_pylimer_tools_output_reader.html"><span class="doc">Simulator Output Reader</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Simulator Output Reader</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Process histogram data from fix ave/hist commands."><img alt="" src="../../_images/sphx_glr_plot_histogram_reader_thumb.png" />
 <p><a class="reference internal" href="plot_histogram_reader.html"><span class="doc">Histogram Reader</span></a></p>
   <div class="sphx-glr-thumbnail-title">Histogram Reader</div>
@@ -566,7 +566,7 @@
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">pylimer-tools Output Reader</div>
+                <div class="title">Simulator Output Reader</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -577,7 +577,7 @@
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
+                <div class="title">Topology &amp; Viscoelasticity</div>
                 
               </div>
             </a>
@@ -611,7 +611,7 @@
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">File I/O: Readers &amp; Writers</a><ul>
+<li><a class="reference internal" href="#">Readers &amp; Writers</a><ul>
 <li><a class="reference internal" href="#examples-in-this-section">Examples in This Section</a></li>
 </ul>
 </li>

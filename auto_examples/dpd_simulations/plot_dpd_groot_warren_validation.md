@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
 
-# DPD Fundamentals: Reproducing Groot & Warren (1997)
+# Groot & Warren (1997)
 
 This example checks the core DPD force field and integrator of
 [`DPDSimulator`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) against three results of
@@ -22,7 +22,7 @@ Groot and Warren [[GW97](../../acknowledgements.md#id26)]:
    $a_{AB} = a_{AA} + \chi / 0.286$ (their Eq. 24 for single beads at
    $\rho = 3$) make an A/B fluid demix once $\chi$ is large enough.
 
-See [Reproducing Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures) for how the simulator maps to the
+See [Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures) for how the simulator maps to the
 procedures of other reference papers.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 22-70 -->
@@ -203,6 +203,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 6.489 seconds)
+**Total running time of the script:** (0 minutes 6.867 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>

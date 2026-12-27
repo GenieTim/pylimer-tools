@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py"></a>
 
-# pylimer-tools Output Reader
+# Simulator Output Reader
 
 Read output from pylimer-tools’ own simulators.
 

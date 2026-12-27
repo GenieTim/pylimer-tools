@@ -81,7 +81,7 @@ assert math.isclose(
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 76-80 -->
 
-Refer to [File I/O: Readers & Writers](../readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for how you can save the universe to a file.
+Refer to [Readers & Writers](../readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for how you can save the universe to a file.
 
 For now, we will show that this produces a variety of different strand
 lengths:

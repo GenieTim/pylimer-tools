@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-network-generator-plot-add-angles-py"></a>
 
-# Adding Topology Information
+# Topology Information
 
 The generated networks can include topological information.
 
@@ -133,6 +133,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.056 seconds)
+**Total running time of the script:** (0 minutes 0.051 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-add-angles-py"></a>

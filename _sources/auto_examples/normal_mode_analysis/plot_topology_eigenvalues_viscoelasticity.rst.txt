@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_normal_mode_analysis_plot_topology_eigenvalues_viscoelasticity.py:
 
 
-Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations
-==============================================================================
+Topology & Viscoelasticity
+==========================
 
 What topological features most strongly govern a polymer network's equilibrium
 shear modulus :math:`G_{\text{eq}}`, storage modulus :math:`G'(\omega)`, and
@@ -818,7 +818,7 @@ Benchmark Hardware
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.702 seconds)
+   **Total running time of the script:** (0 minutes 1.660 seconds)
 
 
 .. _sphx_glr_download_auto_examples_normal_mode_analysis_plot_topology_eigenvalues_viscoelasticity.py:

@@ -1,6 +1,6 @@
 r"""
-Entanglement Sampling Methods
-=============================
+Entanglement Sampling
+=====================
 
 In polymer network elasticity simulations using the Maximum Entropy Homogenization
 Procedure (MEHP) and Force Balance (:cite:t:`gusev_numerical_2019`, :cite:t:`bernhard_phantom_2025`),

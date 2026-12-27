@@ -7,16 +7,16 @@
 ## Pages in this subsection
 
 - [Structure Analysis](index.html.md): pylimer-tools offers various tools to manipulate and analyze the topology of polymer networks.
-- [Decompose/Split Structure](plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
+- [Structure Decomposition](plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
 - [End-to-End Distribution](plot_end_to_end_distribution.html.md): This example demonstrates how to analyze the end-to-end distribution of polymer chains
-- [Loop Finding and Analysis](plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
-- [Extract Synthesis Parameters](plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
-- [Topological Leaf Pruning vs. PBC-Aware Force Balance](plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
-- [Reproducing Published Miller–Macosko Computations](plot_miller_macosko_literature.html.md): This example reproduces computations of the original publications on the Miller–Macosko
-- [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
-- [Topological Resistance Distance &amp; Commute Time Analysis](plot_resistance_distance_analysis.html.md): This example demonstrates how to use
-- [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
-- [Computation times](sg_execution_times.html.md): 00:03.271 total execution time for 9 files from auto_examples/structure_analysis:
+- [Loop Analysis](plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
+- [Synthesis Parameters](plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
+- [Leaf Pruning &amp; PBC](plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
+- [Published MMT Results](plot_miller_macosko_literature.html.md): This example reproduces computations of the original publications on the Miller–Macosko
+- [Entanglement Detection](plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
+- [Resistance Distance](plot_resistance_distance_analysis.html.md): This example demonstrates how to use
+- [Resistance vs. Stress](plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
+- [Computation times](sg_execution_times.html.md): 00:03.220 total execution time for 9 files from auto_examples/structure_analysis:
 
 ## Optional
 

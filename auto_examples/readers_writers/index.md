@@ -1,6 +1,6 @@
 <a id="sphx-glr-auto-examples-readers-writers"></a>
 
-# File I/O: Readers & Writers
+# Readers & Writers
 
 `pylimer-tools` provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.
 
@@ -31,7 +31,7 @@ The library supports four main file I/O workflows:
 - **Time-Averaged Data Reader** (`plot_time_averaged_data_reader.py`): Read scalar and sectioned vector outputs from `fix ave/time` via `read_averages_file`.
 - **Correlated Averages Reader** (`plot_correlated_averages_reader.py`): Load autocorrelation outputs from `fix ave/correlate` and `fix ave/correlate/long`.
 - **Histogram Reader** (`plot_histogram_reader.py`): Parse and plot histogram outputs from `fix ave/hist`.
-- **pylimer-tools Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
+- **Simulator Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
 
 **Caching & Units**
 

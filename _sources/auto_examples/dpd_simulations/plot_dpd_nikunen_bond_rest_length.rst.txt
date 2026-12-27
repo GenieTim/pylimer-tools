@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_dpd_simulations_plot_dpd_nikunen_bond_rest_length.py:
 
 
-Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)
-=========================================================
+Nikunen et al. (2007)
+=====================
 
 Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
 shows Rouse instead of reptation dynamics. :cite:t:`nikunen_reptational_2007`
@@ -173,7 +173,7 @@ different model altogether.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 4.088 seconds)
+   **Total running time of the script:** (0 minutes 3.994 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_nikunen_bond_rest_length.py:

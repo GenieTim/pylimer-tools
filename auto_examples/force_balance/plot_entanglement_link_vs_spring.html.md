@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
-# Entanglement Links vs. Springs
+# Entanglement Models
 
 In [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) with [`LinearSystemMEHPSolver`](../../api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver)
 (Gusev [[Gus19](../../acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](../../acknowledgements.html.md#id12)]), users can choose between two representations
@@ -20,7 +20,7 @@ for sampled entanglements via `entanglement_mode`:
    $2 N_{\text{ent}}$ extra nodes and $N_{\text{ent}}$ extra springs.
 
 With [`LinearSystemMEHPSolver`](../../api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver), entanglements **do not slip** along the chain
-contour (see [Slipping vs. Fixed Entanglement Links](plot_slipping_vs_fixed_links.html.md) for dynamic contour slipping with
+contour (see [Slipping vs. Fixed Links](plot_slipping_vs_fixed_links.html.md) for dynamic contour slipping with
 [`MEHPSlipLinkSolverConfig`](../../api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 20-40 -->
@@ -120,6 +120,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.182 seconds)
+**Total running time of the script:** (0 minutes 0.177 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>

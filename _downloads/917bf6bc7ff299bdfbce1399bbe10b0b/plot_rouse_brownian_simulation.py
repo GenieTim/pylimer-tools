@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Rouse & Brownian Dynamics Simulation
-====================================
+Introduction to Rouse
+=====================
 
 This example demonstrates how to use
 :class:`~pylimer_tools_cpp.RouseBrownianSimulator` to simulate overdamped

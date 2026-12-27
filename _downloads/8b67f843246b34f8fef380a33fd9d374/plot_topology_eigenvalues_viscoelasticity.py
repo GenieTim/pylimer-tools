@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations
-==============================================================================
+Topology & Viscoelasticity
+==========================
 
 What topological features most strongly govern a polymer network's equilibrium
 shear modulus :math:`G_{\text{eq}}`, storage modulus :math:`G'(\omega)`, and

@@ -1,6 +1,6 @@
 """
-Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)
-=========================================================
+Nikunen et al. (2007)
+=====================
 
 Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
 shows Rouse instead of reptation dynamics. :cite:t:`nikunen_reptational_2007`

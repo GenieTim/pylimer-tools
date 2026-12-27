@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
-# Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes
+# MMT vs. MEHP
 
 Miller–Macosko recursive probability theory (MMT, Macosko and Miller [[MM76a](../../acknowledgements.md#id5)],
 Miller and Macosko [[MM76b](../../acknowledgements.md#id6)], Miller *et al.* [[MVM79](../../acknowledgements.md#id16)]) provides closed-form
@@ -661,6 +661,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.844 seconds)
+**Total running time of the script:** (0 minutes 0.775 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>

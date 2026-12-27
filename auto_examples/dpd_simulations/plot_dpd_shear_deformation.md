@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
-# DPD Simple Shear & Triclinic Deformation Rheology
+# Shear Deformation
 
 This example demonstrates simple shear and combined triclinic box deformations
 with [`DPDSimulator`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) using exact Voronoi minimum-image
@@ -243,6 +243,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.460 seconds)
+**Total running time of the script:** (0 minutes 0.423 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>

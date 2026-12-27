@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
-==========================================================================
+KPM vs. Exact Eigenvalues
+=========================
 
 Normal Mode Analysis (NMA) in :class:`~pylimer_tools_cpp.NormalModeAnalyzer`
 predicts the linear viscoelastic storage modulus :math:`G'(\omega)` and loss

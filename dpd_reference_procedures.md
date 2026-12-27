@@ -1,6 +1,6 @@
 <a id="dpd-reference-procedures"></a>
 
-# Reproducing Published DPD Procedures
+# Published DPD Procedures
 
 [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) implements dissipative particle dynamics
 (DPD) with optional slip-springs, dynamic bond formation, and box deformation.
@@ -91,7 +91,7 @@ $\rho = 3$, $\alpha$ is still about 10 % below its limit.
 Their absolute pressures at $\rho = 5$ do not agree with their own equation of state, and
 should not be used as a reference.
 
-See [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.md) for the
+See [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.md) for the
 temperature control, the equation of state, and a demixing A/B fluid.
 
 ## Nikunen, Vattulainen & Karttunen (2007): uncrossable chains without slip-springs
@@ -150,7 +150,7 @@ sim.run_simulation(n_steps=10_000_000)  # production
   [`get_bond_lengths()`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.get_bond_lengths). Both have small tails, so that the
   single smallest and largest values are not meaningful.
 
-See [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.md) for
+See [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.md) for
 the bond-length statistics with and without the rest length.
 
 ## Langeloth et al. (2013): slip-springs in a melt
@@ -394,7 +394,7 @@ $p_0$. The factor 2 is due to the two orders of the pair.
   The output is the plain correlation of the stress, i.e.,
   $G(t) = \frac{V}{3 k_B T} \sum_{\alpha\beta \in \{xy, xz, yz\}}
   \langle \sigma_{\alpha\beta}(t) \sigma_{\alpha\beta}(0) \rangle$. Sample every step
-  (`use_every = 1`), as in [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.md).
+  (`use_every = 1`), as in [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.md).
 - Mean squared displacement of selected beads (e.g. the middle beads, $g_1$):
   [`start_measuring_msd_for_atoms()`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms) and
   `ComputedDoubleValues.MSD`. Centre-of-mass MSDs and Rouse modes are computed from

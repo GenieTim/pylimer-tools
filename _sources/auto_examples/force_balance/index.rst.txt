@@ -2,8 +2,8 @@
 
 .. _sphx_glr_auto_examples_force_balance:
 
-Force Balance, Maximum Entropy Homogenization Procedures
---------------------------------------------------------
+Force Balance & MEHP
+--------------------
 
 pylimer-tools provides a unified implementation of the Force Balance :cite:p:`bernhard_phantom_2025`, Maximum Entropy Homogenization Procedure (MEHP) :cite:p:`gusev_numerical_2019` to reduce polymer networks to their minimum energy, maximum entropy homogenized state. 
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.
@@ -80,7 +80,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Entanglement Links vs. Springs</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Models</div>
     </div>
 
 
@@ -131,7 +131,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Entanglement Links</div>
+      <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Links</div>
     </div>
 
 
@@ -165,7 +165,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Entanglement Sampling Methods</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Sampling</div>
     </div>
 
 
@@ -182,7 +182,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Representative Volume Study for PDMS Networks</div>
+      <div class="sphx-glr-thumbnail-title">Representative Volume</div>
     </div>
 
 
@@ -250,7 +250,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
+      <div class="sphx-glr-thumbnail-title">Triclinic Deformations</div>
     </div>
 
 
@@ -267,7 +267,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes</div>
+      <div class="sphx-glr-thumbnail-title">MMT vs. MEHP</div>
     </div>
 
 
@@ -284,7 +284,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</div>
+      <div class="sphx-glr-thumbnail-title">Coarse-Graining</div>
     </div>
 
 
@@ -301,7 +301,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Finite Extensibility & Large-Strain Stiffening</div>
+      <div class="sphx-glr-thumbnail-title">Finite Extensibility</div>
     </div>
 
 

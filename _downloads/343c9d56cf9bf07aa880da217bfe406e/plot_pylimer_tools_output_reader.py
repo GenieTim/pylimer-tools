@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-pylimer-tools Output Reader
-===========================
+Simulator Output Reader
+=======================
 
 Read output from pylimer-tools' own simulators.
 

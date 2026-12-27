@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
-# Algorithmic & PBC Failure Modes: `MaxDistanceProvider` Bias & `assume_box_large_enough`
+# Cutoff & PBC Artifacts
 
 Accurate polymer network modeling requires not only physically sound force fields
 and topologies, but also awareness of two algorithmic shortcuts that trade
@@ -984,6 +984,6 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.180 seconds)
+**Total running time of the script:** (0 minutes 1.070 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>

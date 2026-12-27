@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
-# General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity
+# Triclinic Deformations
 
 This example demonstrates general 3D affine and triclinic box deformations in
 [`Box`](../../api/pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box) and [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator)
@@ -387,6 +387,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.545 seconds)
+**Total running time of the script:** (0 minutes 0.510 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>

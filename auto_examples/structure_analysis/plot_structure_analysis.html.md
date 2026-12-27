@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
-# Extract Synthesis Parameters
+# Synthesis Parameters
 
 This example demonstrates how to analyze the structure of a crosslinked polymer network
 to get the stoichiometric imbalance $r$,
@@ -78,6 +78,6 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.035 seconds)
+**Total running time of the script:** (0 minutes 0.034 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>

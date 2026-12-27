@@ -30,14 +30,14 @@ To recompute cached study data locally:
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Dissipative Particle Dynamics (DPD) Simulations
+## DPD Simulations
 
 `pylimer-tools` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
 dynamic crosslinking, and finite-strain box deformations.
 The implementation is based on Groot and Warren [[GW97](../acknowledgements.md#id26)],
 Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.md#id11)], Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.md#id10)], and
-Schneider and De Pablo [[SDP23](../acknowledgements.md#id9)]. [Reproducing Published DPD Procedures](../dpd_reference_procedures.md#dpd-reference-procedures) lists how to
+Schneider and De Pablo [[SDP23](../acknowledgements.md#id9)]. [Published DPD Procedures](../dpd_reference_procedures.md#dpd-reference-procedures) lists how to
 configure the simulator for the procedures of these and other reference papers
 (Nikunen *et al.* [[NVK07](../acknowledgements.md#id27)], Masubuchi *et al.* [[MLBohm+16](../acknowledgements.md#id28)]).
 
@@ -46,32 +46,32 @@ Refer to the full documentation of the DPD simulator in the
 
 ### Available Examples
 
-- [DPD Fundamentals: Reproducing Groot & Warren (1997)](dpd_simulations/plot_dpd_groot_warren_validation.md) —
+- [Groot & Warren (1997)](dpd_simulations/plot_dpd_groot_warren_validation.md) —
   Temperature control against the time step, the equation of state, and a
   demixing A/B fluid with per-type repulsions
   ([`config_pair_a()`](../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_pair_a)), as in
   Groot and Warren [[GW97](../acknowledgements.md#id26)].
-- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](dpd_simulations/plot_dpd_nikunen_bond_rest_length.md) —
+- [Nikunen et al. (2007)](dpd_simulations/plot_dpd_nikunen_bond_rest_length.md) —
   Stiff bonds with a rest length
   ([`config_bond_rest_length()`](../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)) that make
   chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   Nikunen *et al.* [[NVK07](../acknowledgements.md#id27)].
-- [DPD Simulations](dpd_simulations/plot_dpd_simulation.md) — Introductory
+- [Introduction to DPD](dpd_simulations/plot_dpd_simulation.md) — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
   thermodynamic/stress outputs and plotting diagonal stress components,
   temperature, and pressure.
-- [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](dpd_simulations/plot_dpd_slipspring_rheology.md) — Multi-scale
+- [Slip-Spring Rheology](dpd_simulations/plot_dpd_slipspring_rheology.md) — Multi-scale
   comparison of shear stress relaxation $G(t)$ across equilibrium
   Green–Kubo ([`Correlator`](../api/pylimer_tools_cpp.Correlator.md#pylimer_tools_cpp.Correlator)), uniaxial step/ramp
   deformation, and static-graph Normal Mode Analysis / MEHP force balance for
   entangled melts and crosslinked $f=4$ networks.
-- [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](dpd_simulations/plot_dpd_dynamic_curing_vs_mc.md) —
+- [DPD Curing vs. MC Linking](dpd_simulations/plot_dpd_dynamic_curing_vs_mc.md) —
   Comparison of in-situ DPD dynamic crosslinking
   ([`config_bond_formation()`](../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_bond_formation)) against
   instantaneous Monte Carlo synthesis ([`MCUniverseGenerator`](../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator))
   across curing kinetics, loop spectra, crosslink homogeneity, strand
   conformations, MEHP shear moduli, and OpenMP RNG determinism.
-- [DPD Simple Shear & Triclinic Deformation Rheology](dpd_simulations/plot_dpd_shear_deformation.md) — Simple
+- [Shear Deformation](dpd_simulations/plot_dpd_shear_deformation.md) — Simple
   shear ($\gamma = 1.0 > 0.5$) and combined $(xy, xz)$ triclinic
   box deformations using exact Voronoi minimum-image PBC and LLL-reduced
   neighbour lists, with Poynting normal stress $N_1(t)$ and cross-validation
@@ -80,7 +80,7 @@ Refer to the full documentation of the DPD simulator in the
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Force Balance, Maximum Entropy Homogenization Procedures
+## Force Balance & MEHP
 
 pylimer-tools provides a unified implementation of the Force Balance [[BG25](../acknowledgements.md#id12)], Maximum Entropy Homogenization Procedure (MEHP) [[Gus19](../acknowledgements.md#id8)] to reduce polymer networks to their minimum energy, maximum entropy homogenized state.
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.
@@ -118,17 +118,17 @@ See:
 - [Force Balance](force_balance/plot_force_balance.md) for an introductory walkthrough of loading a network, sampling static entanglement links, relaxing forces with [`LinearSystemMEHPSolver`](../api/pylimer_tools_cpp.LinearSystemMEHPSolver.md#pylimer_tools_cpp.LinearSystemMEHPSolver), and decomposing directional moduli against the phantom baseline,
 - [MEHP Force Relaxation](force_balance/plot_force_relaxation.md) for using interchangeable [`MEHPForceEvaluator`](../api/pylimer_tools_cpp.MEHPForceEvaluator.md#pylimer_tools_cpp.MEHPForceEvaluator) models (Hookean, inverse-Langevin, and custom Python evaluators) and solver strategies inside [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator),
 - [Deformation Experiment](force_balance/plot_fb_deformation_exp.md) for measuring the shear modulus via uniaxial deformation and Cauchy deviatoric stress as an alternative to equilibrium $\Gamma$ factors,
-- [Entanglement Sampling Methods](force_balance/plot_entanglement_sampling_comparison.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
-- [Entanglement Links vs. Springs](force_balance/plot_entanglement_link_vs_spring.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
-- [Slipping vs. Fixed Entanglement Links](force_balance/plot_slipping_vs_fixed_links.md) for a comparison of dynamic contour slipping ([`SLIDING`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
+- [Entanglement Sampling](force_balance/plot_entanglement_sampling_comparison.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
+- [Entanglement Models](force_balance/plot_entanglement_link_vs_spring.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](../api/pylimer_tools_cpp.EntanglementMode.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
+- [Slipping vs. Fixed Links](force_balance/plot_slipping_vs_fixed_links.md) for a comparison of dynamic contour slipping ([`SLIDING`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](../api/pylimer_tools_cpp.SlipMode.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
 - [Inactive Removal & Sampling](force_balance/plot_inactive_removal_and_sampling.md) for the removal of inactive strands/entanglements via [`StructureSimplificationMode`](../api/pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode) and the impact of pre-filtering dangling chains during entanglement sampling,
 - [Polydispersity Study](force_balance/plot_polydispersity_study.md) for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
 - [Sampling Cut-Off Effect](force_balance/plot_sampling_cutoff_effect.md) for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$,
-- [Representative Volume Study for PDMS Networks](force_balance/plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
-- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](force_balance/plot_mmt_vs_mehp_gelation_and_loops.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
-- [Finite Extensibility & Large-Strain Stiffening](force_balance/plot_finite_extensibility_deformation.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
-- [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](force_balance/plot_multichemistry_and_coarse_graining.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
-- [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](force_balance/plot_general_deformation_modes.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
+- [Representative Volume](force_balance/plot_representative_volume_pdms.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
+- [MMT vs. MEHP](force_balance/plot_mmt_vs_mehp_gelation_and_loops.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
+- [Finite Extensibility](force_balance/plot_finite_extensibility_deformation.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
+- [Coarse-Graining](force_balance/plot_multichemistry_and_coarse_graining.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
+- [Triclinic Deformations](force_balance/plot_general_deformation_modes.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -155,15 +155,15 @@ The initial method was introduced in Gusev [[Gus19](../acknowledgements.md#id8)]
 the current implementation is more powerful, as needed for Bernhard and Gusev [[BG25](../acknowledgements.md#id12)].
 
 - **Simple Crosslinked Network** (`plot_simple_crosslinked_network.py`): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
-- **Adding Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
 - **Multi-Component System** (`plot_multi_component_system.py`): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
 - **Polydisperse Network** (`plot_polydisperse_system.py`): Sampling log-normal strand lengths and verifying the realized polydispersity index.
-- **Tetra-PEG Network Generation** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
-- **Generate Vulcanized Networks** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
-- **Custom Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Tetra-PEG Network** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Vulcanized Network** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (`plot_monte_carlo_configuration.py`): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
-- **Sampling Beads** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
-- **Algorithmic & PBC Failure Modes** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
+- **Bead Sampling** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
+- **Cutoff & PBC Artifacts** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -177,20 +177,20 @@ The corresponding class is [`NormalModeAnalyzer`](../api/pylimer_tools_cpp.Norma
 
 ### Available Examples
 
-- [Normal Mode Analysis (NMA)](normal_mode_analysis/plot_normal_mode_analysis.md) — Introductory
+- [Introduction to NMA](normal_mode_analysis/plot_normal_mode_analysis.md) — Introductory
   comparison of exact eigenvalue decomposition against approximate spectral solvers
   ([`KPMConfig`](../api/pylimer_tools_cpp.KPMConfig.md#pylimer_tools_cpp.KPMConfig), [`SLQConfig`](../api/pylimer_tools_cpp.SLQConfig.md#pylimer_tools_cpp.SLQConfig),
   and [`HybridConfig`](../api/pylimer_tools_cpp.HybridConfig.md#pylimer_tools_cpp.HybridConfig)) on a sample polymer network.
-- [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](normal_mode_analysis/plot_kpm_vs_exact_pdms.md) — Large-scale
+- [KPM vs. Exact Eigenvalues](normal_mode_analysis/plot_kpm_vs_exact_pdms.md) — Large-scale
   comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
   decomposition across chain length, cross-link conversion, stoichiometry, and
   RVE box size for realistic PDMS networks with on-demand entanglement sampling.
-- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](normal_mode_analysis/plot_kpm_limitations_and_hybrid.md) — Analysis
+- [Limitations of KPM](normal_mode_analysis/plot_kpm_limitations_and_hybrid.md) — Analysis
   of KPM low-frequency failure modes near percolation and in dangling-brush
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](../api/pylimer_tools_cpp.HybridConfig.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator).
-- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.md) —
+- [Topology & Viscoelasticity](normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.md) —
   Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
   and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
   strand-length distribution), ensemble correlations between normal mode eigenvalues
@@ -235,7 +235,7 @@ and SLQ ([`solve_approx()`](../api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylim
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## File I/O: Readers & Writers
+## Readers & Writers
 
 `pylimer-tools` provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.
 
@@ -264,7 +264,7 @@ The library supports four main file I/O workflows:
 - **Time-Averaged Data Reader** (`plot_time_averaged_data_reader.py`): Read scalar and sectioned vector outputs from `fix ave/time` via `read_averages_file`.
 - **Correlated Averages Reader** (`plot_correlated_averages_reader.py`): Load autocorrelation outputs from `fix ave/correlate` and `fix ave/correlate/long`.
 - **Histogram Reader** (`plot_histogram_reader.py`): Parse and plot histogram outputs from `fix ave/hist`.
-- **pylimer-tools Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
+- **Simulator Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
 
 **Caching & Units**
 
@@ -274,7 +274,7 @@ The library supports four main file I/O workflows:
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Rouse & Brownian Dynamics Simulations
+## Rouse Simulations
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -300,11 +300,11 @@ LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 
-- [Rouse & Brownian Dynamics Simulation](rouse_simulations/plot_rouse_brownian_simulation.md) for
+- [Introduction to Rouse](rouse_simulations/plot_rouse_brownian_simulation.md) for
   deterministic normal-mode relaxation, linear solver comparison, external-force
   drift and creep/recoil, and stochastic Rouse MSD and end-to-end relaxation dynamics
   (including multi-tau analysis with [`Correlator`](../api/pylimer_tools_cpp.Correlator.md#pylimer_tools_cpp.Correlator)).
-- [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](rouse_simulations/plot_rouse_topologies_and_resistance.md) for
+- [Architecture & Resistance](rouse_simulations/plot_rouse_topologies_and_resistance.md) for
   dynamics across linear, ring, star, complete, and weighted topologies and the exact
   fluctuation-resistance duality connecting [`RouseBrownianSimulator`](../api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator)
   and [`ResistanceDistanceAnalysis`](../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.md#pylimer_tools_cpp.ResistanceDistanceAnalysis).
@@ -335,16 +335,16 @@ pylimer-tools also provides a more advanced method for decomposing networks:
 
 If you want even more control, you could assemble your own decomposition algorithm using the [`Universe`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe) class and its methods, such as [`get_atoms_connected_to()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.get_atoms_connected_to).
 
-See [Decompose/Split Structure](structure_analysis/plot_decompose_structure.md) for network decomposition examples,
+See [Structure Decomposition](structure_analysis/plot_decompose_structure.md) for network decomposition examples,
 [End-to-End Distribution](structure_analysis/plot_end_to_end_distribution.md) for computing chain end-to-end distance distributions, and
-[Extract Synthesis Parameters](structure_analysis/plot_structure_analysis.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+[Synthesis Parameters](structure_analysis/plot_structure_analysis.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
 ### Miller–Macosko Theory
 
 The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
 [`miller_macosko_theory`](../pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](../pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_generalizations).
 
-See [Reproducing Published Miller–Macosko Computations](structure_analysis/plot_miller_macosko_literature.md) for how to reproduce published computations.
+See [Published MMT Results](structure_analysis/plot_miller_macosko_literature.md) for how to reproduce published computations.
 
 ### Finding Loops
 
@@ -354,7 +354,7 @@ If you want to count the number of loops present in the network, as a function o
 
 Finally, to find the shortest loop a specific atom is involved in, you can use the [`find_minimal_order_loop_from()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.find_minimal_order_loop_from) method.
 
-See [Loop Finding and Analysis](structure_analysis/plot_loop_analysis.md) for an interactive demonstration.
+See [Loop Analysis](structure_analysis/plot_loop_analysis.md) for an interactive demonstration.
 
 #### CAUTION
 There are exponentially many paths between two crosslinkers of a network,
@@ -374,7 +374,7 @@ boundary conditions (PBC). As a result, it cannot distinguish a local
 (non-PBC, zero-tension) loop from a PBC-spanning (elastically active) loop.
 (Note that in an entangled network, even a non-PBC primary loop can become
 elastically active if an entanglement or slip-link is associated with it.)
-See [Topological Leaf Pruning vs. PBC-Aware Force Balance](structure_analysis/plot_topological_leaf_pruning_vs_pbc.md)
+See [Leaf Pruning & PBC](structure_analysis/plot_topological_leaf_pruning_vs_pbc.md)
 for a side-by-side comparison with PBC- and/or entanglement-aware force-balance relaxation
 ([`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator)).
 
@@ -387,9 +387,9 @@ $\mathbf{L}^+$, random-walk commute times $C_{ij}$, and node resistance
 centralities directly from a [`Universe`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), sparse graph
 Laplacian matrix, or weighted edge list.
 
-See [Topological Resistance Distance & Commute Time Analysis](structure_analysis/plot_resistance_distance_analysis.md) for
+See [Resistance Distance](structure_analysis/plot_resistance_distance_analysis.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks, and
-[Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](structure_analysis/plot_resistance_vs_mehp_stress.md) for a multi-seed comparison
+[Resistance vs. Stress](structure_analysis/plot_resistance_vs_mehp_stress.md) for a multi-seed comparison
 of Foster’s edge leverage ($w_s R_{AB}$) and node resistance centrality against
 [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) force-balance load bearing in defect-rich networks.
 
@@ -406,7 +406,7 @@ zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
 returns [`LoopEntanglementResult`](../api/pylimer_tools_cpp.LoopEntanglementResult.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
 [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator).
 
-See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](structure_analysis/plot_loop_entanglement_detection_pdms.md)
+See [Entanglement Detection](structure_analysis/plot_loop_entanglement_detection_pdms.md)
 for geometric motif verification and a quantitative comparison against realistic
 PDMS entanglement densities and shear moduli.
 
@@ -418,7 +418,7 @@ PDMS entanglement densities and shear moduli.
 `pylimer-tools` provides streaming tools for analyzing molecular dynamics trajectories of polymer networks and melts via [`UniverseSequence`](../api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence) and [`Universe`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe).
 
 - **Trajectory Analysis** (`plot_trajectory_analysis.py`): Compute mean-square displacement (MSD) with `compute_msd_for_atoms` and track radius of gyration $R_g(t)$ via lazy frame iteration (including a corrected `tidynamics` reference snippet).
-- **Strand Vector Autocorrelation & Pair Distances** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
+- **Strand Autocorrelation** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
 - **Multi-Tau Autocorrelation** (`plot_multi_tau_correlator.py`): Accumulate the autocorrelation of a scalar signal on the fly with [`Correlator`](../api/pylimer_tools_cpp.Correlator.md#pylimer_tools_cpp.Correlator).
 
 <!-- thumbnail-parent-div-open -->

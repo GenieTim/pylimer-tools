@@ -7,46 +7,46 @@
 ## Pages in this subsection
 
 - [Examples](index.html.md): The following gallery contains example scripts demonstrating the usage of various features in pylime...
-- [Dissipative Particle Dynamics (DPD) Simulations](dpd_simulations/index.html.md): pylimer-tools provides a framework for simulating coarse-grained polymer melts
-- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md): Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
-- [DPD Simulations](dpd_simulations/plot_dpd_simulation.html.md): This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-too...
-- [DPD Fundamentals: Reproducing Groot &amp; Warren (1997)](dpd_simulations/plot_dpd_groot_warren_validation.html.md): This example checks the core DPD force field and integrator of
-- [DPD Simple Shear &amp; Triclinic Deformation Rheology](dpd_simulations/plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
-- [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](dpd_simulations/plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
-- [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
-- [Force Balance, Maximum Entropy Homogenization Procedures](force_balance/index.html.md): pylimer-tools provides a unified implementation of the Force Balance &#91;BG25&#93;, Maximum Entropy Homogen...
-- [Entanglement Links vs. Springs](force_balance/plot_entanglement_link_vs_spring.html.md): In MEHPSimulator with LinearSystemMEHPSolver
+- [DPD Simulations](dpd_simulations/index.html.md): pylimer-tools provides a framework for simulating coarse-grained polymer melts
+- [Nikunen et al. (2007)](dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md): Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
+- [Introduction to DPD](dpd_simulations/plot_dpd_simulation.html.md): This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-too...
+- [Groot &amp; Warren (1997)](dpd_simulations/plot_dpd_groot_warren_validation.html.md): This example checks the core DPD force field and integrator of
+- [Shear Deformation](dpd_simulations/plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
+- [Slip-Spring Rheology](dpd_simulations/plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
+- [DPD Curing vs. MC Linking](dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
+- [Force Balance &amp; MEHP](force_balance/index.html.md): pylimer-tools provides a unified implementation of the Force Balance &#91;BG25&#93;, Maximum Entropy Homogen...
+- [Entanglement Models](force_balance/plot_entanglement_link_vs_spring.html.md): In MEHPSimulator with LinearSystemMEHPSolver
 - [Polydispersity Study](force_balance/plot_polydispersity_study.html.md): In this example, we study the effect of precursor strand length polydispersity
 - [Sampling Cut-Off Effect](force_balance/plot_sampling_cutoff_effect.html.md): In MEHP Force Balance (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;),
-- [Slipping vs. Fixed Entanglement Links](force_balance/plot_slipping_vs_fixed_links.html.md): In MEHPSimulator (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;)
+- [Slipping vs. Fixed Links](force_balance/plot_slipping_vs_fixed_links.html.md): In MEHPSimulator (Gusev &#91;Gus19&#93;, Bernhard and Gusev &#91;BG25&#93;)
 - [Inactive Removal &amp; Sampling](force_balance/plot_inactive_removal_and_sampling.html.md): Networks below full conversion contain dangling chains, sol fractions, and loops.
-- [Entanglement Sampling Methods](force_balance/plot_entanglement_sampling_comparison.html.md): In polymer network elasticity simulations using the Maximum Entropy Homogenization
-- [Representative Volume Study for PDMS Networks](force_balance/plot_representative_volume_pdms.html.md): When predicting the equilibrium shear modulus $G$ of polymer networks via
+- [Entanglement Sampling](force_balance/plot_entanglement_sampling_comparison.html.md): In polymer network elasticity simulations using the Maximum Entropy Homogenization
+- [Representative Volume](force_balance/plot_representative_volume_pdms.html.md): When predicting the equilibrium shear modulus $G$ of polymer networks via
 - [Deformation Experiment](force_balance/plot_fb_deformation_exp.html.md): This example shows how to use the MEHPSimulator class in a deformation experiment.
 - [MEHP Force Relaxation](force_balance/plot_force_relaxation.html.md): This example demonstrates how to use the unified
 - [Force Balance](force_balance/plot_force_balance.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
-- [General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity](force_balance/plot_general_deformation_modes.html.md): This example demonstrates general 3D affine and triclinic box deformations in
-- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes](force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Miller–Macosko recursive probability theory (MMT, Macosko and Miller &#91;MM76a&#93;,
-- [Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](force_balance/plot_multichemistry_and_coarse_graining.html.md): Real polymer elastomers span more than an order of magnitude in entanglement
-- [Finite Extensibility &amp; Large-Strain Stiffening](force_balance/plot_finite_extensibility_deformation.html.md): This example investigates finite-chain extensibility and large-strain stiffening in
+- [Triclinic Deformations](force_balance/plot_general_deformation_modes.html.md): This example demonstrates general 3D affine and triclinic box deformations in
+- [MMT vs. MEHP](force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Miller–Macosko recursive probability theory (MMT, Macosko and Miller &#91;MM76a&#93;,
+- [Coarse-Graining](force_balance/plot_multichemistry_and_coarse_graining.html.md): Real polymer elastomers span more than an order of magnitude in entanglement
+- [Finite Extensibility](force_balance/plot_finite_extensibility_deformation.html.md): This example investigates finite-chain extensibility and large-strain stiffening in
 - [Network Generation](network_generator/index.html.md): pylimer-tools includes a powerful Monte Carlo-based network generator for creating realistic polymer...
 - [Polydisperse Network](network_generator/plot_polydisperse_system.html.md): This example demonstrates how to use the MCUniverseGenerator
 - [Simple Crosslinked Network](network_generator/plot_simple_crosslinked_network.html.md): Here’s a minimal example of creating a crosslinked polymer network:
-- [Adding Topology Information](network_generator/plot_add_angles.html.md): The generated networks can include topological information.
+- [Topology Information](network_generator/plot_add_angles.html.md): The generated networks can include topological information.
 - [Multi-Component System](network_generator/plot_multi_component_system.html.md): Create complex systems with multiple components:
-- [Generate Vulcanized Networks](network_generator/plot_vulcanized_network.html.md): In this example, we create a vulcanized network using the pylimer-tools library.
-- [Custom Crosslinking Callbacks](network_generator/plot_custom_crosslinking_callback.html.md): This example demonstrates how to use the link_strands_callback()
-- [Sampling Beads: Metropolis vs. Exact Gaussian Chains](network_generator/plot_chain_equilibration_modes.html.md): MCUniverseGenerator places the cross-linkers and
+- [Vulcanized Network](network_generator/plot_vulcanized_network.html.md): In this example, we create a vulcanized network using the pylimer-tools library.
+- [Crosslinking Callbacks](network_generator/plot_custom_crosslinking_callback.html.md): This example demonstrates how to use the link_strands_callback()
+- [Bead Sampling](network_generator/plot_chain_equilibration_modes.html.md): MCUniverseGenerator places the cross-linkers and
 - [Monte Carlo Configuration](network_generator/plot_monte_carlo_configuration.html.md): Fine-tune the Monte Carlo network generation process in
-- [Tetra-PEG Network Generation](network_generator/plot_tetra_peg_network.html.md): This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
-- [Algorithmic &amp; PBC Failure Modes: &#96;MaxDistanceProvider&#96; Bias &amp; &#96;assume_box_large_enough&#96;](network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md): Accurate polymer network modeling requires not only physically sound force fields
+- [Tetra-PEG Network](network_generator/plot_tetra_peg_network.html.md): This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
+- [Cutoff &amp; PBC Artifacts](network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md): Accurate polymer network modeling requires not only physically sound force fields
 - [Normal Mode Analysis](normal_mode_analysis/index.html.md): pylimer-tools provides a normal mode analysis (NMA) implementation to predict the loss and storage m...
-- [Normal Mode Analysis (NMA)](normal_mode_analysis/plot_normal_mode_analysis.html.md): This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
-- [KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
-- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig](normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
-- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md): What topological features most strongly govern a polymer network’s equilibrium
-- [File I/O: Readers &amp; Writers](readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
-- [pylimer-tools Output Reader](readers_writers/plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
+- [Introduction to NMA](normal_mode_analysis/plot_normal_mode_analysis.html.md): This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
+- [KPM vs. Exact Eigenvalues](normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
+- [Limitations of KPM](normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
+- [Topology &amp; Viscoelasticity](normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md): What topological features most strongly govern a polymer network’s equilibrium
+- [Readers &amp; Writers](readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
+- [Simulator Output Reader](readers_writers/plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
 - [Histogram Reader](readers_writers/plot_histogram_reader.html.md): Process histogram data from fix ave/hist commands.
 - [Performance and Caching](readers_writers/plot_performance_caching.html.md): All readers support automatic caching for improved performance.
 - [Correlated Averages Reader](readers_writers/plot_correlated_averages_reader.html.md): Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.
@@ -59,32 +59,32 @@
 - [Streaming Dump File Reader](readers_writers/plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
 - [Data File Reader](readers_writers/plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
 - [Data File Writer](readers_writers/plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
-- [Rouse &amp; Brownian Dynamics Simulations](rouse_simulations/index.html.md): pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
-- [Polymer Architectures &amp; Resistance-Fluctuation Duality in Rouse Dynamics](rouse_simulations/plot_rouse_topologies_and_resistance.html.md): This example bridges RouseBrownianSimulator and
-- [Rouse &amp; Brownian Dynamics Simulation](rouse_simulations/plot_rouse_brownian_simulation.html.md): This example demonstrates how to use
+- [Rouse Simulations](rouse_simulations/index.html.md): pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
+- [Architecture &amp; Resistance](rouse_simulations/plot_rouse_topologies_and_resistance.html.md): This example bridges RouseBrownianSimulator and
+- [Introduction to Rouse](rouse_simulations/plot_rouse_brownian_simulation.html.md): This example demonstrates how to use
 - [Structure Analysis](structure_analysis/index.html.md): pylimer-tools offers various tools to manipulate and analyze the topology of polymer networks.
-- [Decompose/Split Structure](structure_analysis/plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
+- [Structure Decomposition](structure_analysis/plot_decompose_structure.html.md): This example demonstrates how to decompose a crosslinked polymer network into chains
 - [End-to-End Distribution](structure_analysis/plot_end_to_end_distribution.html.md): This example demonstrates how to analyze the end-to-end distribution of polymer chains
-- [Loop Finding and Analysis](structure_analysis/plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
-- [Extract Synthesis Parameters](structure_analysis/plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
-- [Topological Leaf Pruning vs. PBC-Aware Force Balance](structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
-- [Reproducing Published Miller–Macosko Computations](structure_analysis/plot_miller_macosko_literature.html.md): This example reproduces computations of the original publications on the Miller–Macosko
-- [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](structure_analysis/plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
-- [Topological Resistance Distance &amp; Commute Time Analysis](structure_analysis/plot_resistance_distance_analysis.html.md): This example demonstrates how to use
-- [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](structure_analysis/plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
+- [Loop Analysis](structure_analysis/plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
+- [Synthesis Parameters](structure_analysis/plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
+- [Leaf Pruning &amp; PBC](structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
+- [Published MMT Results](structure_analysis/plot_miller_macosko_literature.html.md): This example reproduces computations of the original publications on the Miller–Macosko
+- [Entanglement Detection](structure_analysis/plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
+- [Resistance Distance](structure_analysis/plot_resistance_distance_analysis.html.md): This example demonstrates how to use
+- [Resistance vs. Stress](structure_analysis/plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
 - [Trajectory Analysis](trajectory_analysis/index.html.md): pylimer-tools provides streaming tools for analyzing molecular dynamics trajectories of polymer netw...
 - [Multi-Tau Autocorrelation](trajectory_analysis/plot_multi_tau_correlator.html.md): Correlator computes the autocorrelation function
 - [Trajectory Analysis](trajectory_analysis/plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
-- [Strand Vector Autocorrelation &amp; Pair Distances](trajectory_analysis/plot_bond_vector_autocorrelation.html.md): This example demonstrates the pair-vector trajectory methods of
-- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:14.336 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](force_balance/sg_execution_times.html.md): 00:08.456 total execution time for 14 files from auto_examples/force_balance:
-- [Computation times](network_generator/sg_execution_times.html.md): 00:04.787 total execution time for 10 files from auto_examples/network_generator:
-- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:38.750 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Strand Autocorrelation](trajectory_analysis/plot_bond_vector_autocorrelation.html.md): This example demonstrates the pair-vector trajectory methods of
+- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:14.456 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](force_balance/sg_execution_times.html.md): 00:08.128 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](network_generator/sg_execution_times.html.md): 00:04.499 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:35.775 total execution time for 4 files from auto_examples/normal_mode_analysis:
 - [Computation times](readers_writers/sg_execution_times.html.md): 00:01.205 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:02.692 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:02.648 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](structure_analysis/sg_execution_times.html.md): 00:03.271 total execution time for 9 files from auto_examples/structure_analysis:
-- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:04.727 total execution time for 3 files from auto_examples/trajectory_analysis:
+- [Computation times](structure_analysis/sg_execution_times.html.md): 00:03.220 total execution time for 9 files from auto_examples/structure_analysis:
+- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:04.665 total execution time for 3 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

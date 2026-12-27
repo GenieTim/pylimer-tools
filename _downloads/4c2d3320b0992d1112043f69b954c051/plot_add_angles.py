@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Adding Topology Information
-===========================
+Topology Information
+====================
 
 The generated networks can include topological information.
 """

@@ -95,7 +95,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Normal Mode Analysis (NMA)</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to NMA</div>
     </div>
 
 
@@ -112,7 +112,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</div>
+      <div class="sphx-glr-thumbnail-title">KPM vs. Exact Eigenvalues</div>
     </div>
 
 
@@ -129,7 +129,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
+      <div class="sphx-glr-thumbnail-title">Limitations of KPM</div>
     </div>
 
 
@@ -146,7 +146,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
+      <div class="sphx-glr-thumbnail-title">Topology & Viscoelasticity</div>
     </div>
 
 

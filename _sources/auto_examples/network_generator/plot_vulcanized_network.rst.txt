@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_network_generator_plot_vulcanized_network.py:
 
 
-Generate Vulcanized Networks
-============================
+Vulcanized Network
+==================
 
 In this example, we create a vulcanized network using the `pylimer-tools` library.
 
@@ -163,7 +163,7 @@ lengths:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.278 seconds)
+   **Total running time of the script:** (0 minutes 0.259 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_vulcanized_network.py:

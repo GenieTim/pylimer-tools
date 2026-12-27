@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
-# DPD Simulations
+# Introduction to DPD
 
 This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools.
 
@@ -183,6 +183,6 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 1.604 seconds)
+**Total running time of the script:** (0 minutes 1.549 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>

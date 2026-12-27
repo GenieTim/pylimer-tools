@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
-# Entanglement Sampling Methods
+# Entanglement Sampling
 
 In polymer network elasticity simulations using the Maximum Entropy Homogenization
 Procedure (MEHP) and Force Balance (Gusev [[Gus19](../../acknowledgements.md#id8)], Bernhard and Gusev [[BG25](../../acknowledgements.md#id12)]),
@@ -225,6 +225,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 0.864 seconds)
+**Total running time of the script:** (0 minutes 0.829 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>

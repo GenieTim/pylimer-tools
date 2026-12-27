@@ -1,6 +1,6 @@
 <a id="sphx-glr-auto-examples-rouse-simulations"></a>
 
-# Rouse & Brownian Dynamics Simulations
+# Rouse Simulations
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -26,11 +26,11 @@ LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 
-- [Rouse & Brownian Dynamics Simulation](plot_rouse_brownian_simulation.md) for
+- [Introduction to Rouse](plot_rouse_brownian_simulation.md) for
   deterministic normal-mode relaxation, linear solver comparison, external-force
   drift and creep/recoil, and stochastic Rouse MSD and end-to-end relaxation dynamics
   (including multi-tau analysis with [`Correlator`](../../api/pylimer_tools_cpp.Correlator.md#pylimer_tools_cpp.Correlator)).
-- [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](plot_rouse_topologies_and_resistance.md) for
+- [Architecture & Resistance](plot_rouse_topologies_and_resistance.md) for
   dynamics across linear, ring, star, complete, and weighted topologies and the exact
   fluctuation-resistance duality connecting [`RouseBrownianSimulator`](../../api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator)
   and [`ResistanceDistanceAnalysis`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.md#pylimer_tools_cpp.ResistanceDistanceAnalysis).

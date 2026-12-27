@@ -9,20 +9,20 @@ The corresponding class is [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.No
 
 ## Available Examples
 
-- [Normal Mode Analysis (NMA)](plot_normal_mode_analysis.html.md) — Introductory
+- [Introduction to NMA](plot_normal_mode_analysis.html.md) — Introductory
   comparison of exact eigenvalue decomposition against approximate spectral solvers
   ([`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig), [`SLQConfig`](../../api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig),
   and [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig)) on a sample polymer network.
-- [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](plot_kpm_vs_exact_pdms.html.md) — Large-scale
+- [KPM vs. Exact Eigenvalues](plot_kpm_vs_exact_pdms.html.md) — Large-scale
   comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
   decomposition across chain length, cross-link conversion, stoichiometry, and
   RVE box size for realistic PDMS networks with on-demand entanglement sampling.
-- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](plot_kpm_limitations_and_hybrid.html.md) — Analysis
+- [Limitations of KPM](plot_kpm_limitations_and_hybrid.html.md) — Analysis
   of KPM low-frequency failure modes near percolation and in dangling-brush
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](../../api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
-- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](plot_topology_eigenvalues_viscoelasticity.html.md) —
+- [Topology & Viscoelasticity](plot_topology_eigenvalues_viscoelasticity.html.md) —
   Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
   and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
   strand-length distribution), ensemble correlations between normal mode eigenvalues

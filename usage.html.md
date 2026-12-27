@@ -152,7 +152,7 @@ writer.write_to_file("modified_system.data")
 ## Next Steps
 
 - Dive into the [Assumptions](assumptions.html.md) and [Nomenclature](nomenclature.html.md) for understanding the underlying concepts and terminology used in pylimer-tools
-- Explore the [File I/O: Readers & Writers](auto_examples/readers_writers/index.html.md) guide for detailed file I/O operations
+- Explore the [Readers & Writers](auto_examples/readers_writers/index.html.md) guide for detailed file I/O operations
 - Check out [Network Generation](auto_examples/network_generator/index.html.md) for creating custom polymer networks
 - See [Examples](auto_examples/index.html.md) for running simulations and computations with pylimer-tools
 - Review the [src](modules.html.md) for complete API reference

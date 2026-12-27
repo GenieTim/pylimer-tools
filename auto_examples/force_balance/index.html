@@ -3,14 +3,14 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta property="og:title" content="Force Balance, Maximum Entropy Homogenization Procedures" />
+<meta property="og:title" content="Force Balance & MEHP" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/auto_examples/force_balance/index.html" />
 <meta property="og:site_name" content="pylimer-tools" />
 <meta property="og:description" content="pylimer-tools provides a unified implementation of the Force Balance[ BG25], Maximum Entropy Homogenization Procedure (MEHP)[ Gus19] to reduce polymer networks to their minimum energy, maximum entr..." />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
-<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_force_balance_index_838985a1.png" />
+<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_auto_examples_force_balance_index_83b44fb2.png" />
 <meta property="og:image:alt" content="pylimer-tools provides a unified implementation of the Force Balance[ BG25], Maximum Entropy Homogenization Procedure (MEHP)[ Gus19] to reduce polymer networks to their minimum energy, maximum entr..." />
 <meta name="description" content="pylimer-tools provides a unified implementation of the Force Balance[ BG25], Maximum Entropy Homogenization Procedure (MEHP)[ Gus19] to reduce polymer networks to their minimum energy, maximum entr..." />
 <meta name="twitter:card" content="summary_large_image" />
@@ -22,10 +22,10 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="index.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Entanglement Links vs. Springs" href="plot_entanglement_link_vs_spring.html"><link rel="prev" title="In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Entanglement Models" href="plot_entanglement_link_vs_spring.html"><link rel="prev" title="DPD Curing vs. MC Linking" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Force Balance, Maximum Entropy Homogenization Procedures - pylimer-tools</title>
+        <title>Force Balance &amp; MEHP - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/graphviz.css?v=4ae1632d" />
@@ -227,58 +227,58 @@
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../assumptions.html">Assumptions</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2 has-children"><a class="reference internal" href="../dpd_simulations/index.html">Dissipative Particle Dynamics (DPD) Simulations</a><input aria-label="Toggle navigation of Dissipative Particle Dynamics (DPD) Simulations" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_nikunen_bond_rest_length.html">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_simulation.html">DPD Simulations</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_groot_warren_validation.html">DPD Fundamentals: Reproducing Groot &amp; Warren (1997)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_shear_deformation.html">DPD Simple Shear &amp; Triclinic Deformation Rheology</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_slipspring_rheology.html">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../dpd_simulations/index.html">DPD Simulations</a><input aria-label="Toggle navigation of DPD Simulations" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_nikunen_bond_rest_length.html">Nikunen et al. (2007)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_simulation.html">Introduction to DPD</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_groot_warren_validation.html">Groot &amp; Warren (1997)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_shear_deformation.html">Shear Deformation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_slipspring_rheology.html">Slip-Spring Rheology</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html">DPD Curing vs. MC Linking</a></li>
 </ul>
 </li>
-<li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">Force Balance, Maximum Entropy Homogenization Procedures</a><input aria-label="Toggle navigation of Force Balance, Maximum Entropy Homogenization Procedures" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="plot_entanglement_link_vs_spring.html">Entanglement Links vs. Springs</a></li>
+<li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">Force Balance &amp; MEHP</a><input aria-label="Toggle navigation of Force Balance &amp; MEHP" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="plot_entanglement_link_vs_spring.html">Entanglement Models</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_polydispersity_study.html">Polydispersity Study</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_sampling_cutoff_effect.html">Sampling Cut-Off Effect</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_slipping_vs_fixed_links.html">Slipping vs. Fixed Entanglement Links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_slipping_vs_fixed_links.html">Slipping vs. Fixed Links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_inactive_removal_and_sampling.html">Inactive Removal &amp; Sampling</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_entanglement_sampling_comparison.html">Entanglement Sampling Methods</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_representative_volume_pdms.html">Representative Volume Study for PDMS Networks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_entanglement_sampling_comparison.html">Entanglement Sampling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_representative_volume_pdms.html">Representative Volume</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_fb_deformation_exp.html">Deformation Experiment</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_force_relaxation.html">MEHP Force Relaxation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_force_balance.html">Force Balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_general_deformation_modes.html">General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html">Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_finite_extensibility_deformation.html">Finite Extensibility &amp; Large-Strain Stiffening</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_general_deformation_modes.html">Triclinic Deformations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html">MMT vs. MEHP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html">Coarse-Graining</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_finite_extensibility_deformation.html">Finite Extensibility</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../network_generator/index.html">Network Generation</a><input aria-label="Toggle navigation of Network Generation" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_polydisperse_system.html">Polydisperse Network</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_simple_crosslinked_network.html">Simple Crosslinked Network</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_add_angles.html">Adding Topology Information</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_add_angles.html">Topology Information</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_multi_component_system.html">Multi-Component System</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Generate Vulcanized Networks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_custom_crosslinking_callback.html">Custom Crosslinking Callbacks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_chain_equilibration_modes.html">Sampling Beads: Metropolis vs. Exact Gaussian Chains</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_vulcanized_network.html">Vulcanized Network</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_custom_crosslinking_callback.html">Crosslinking Callbacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_chain_equilibration_modes.html">Bead Sampling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_monte_carlo_configuration.html">Monte Carlo Configuration</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_tetra_peg_network.html">Tetra-PEG Network Generation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Algorithmic &amp; PBC Failure Modes: <code class="docutils literal notranslate"><span class="pre">MaxDistanceProvider</span></code> Bias &amp; <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_tetra_peg_network.html">Tetra-PEG Network</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../network_generator/plot_mc_cutoff_and_pbc_artifacts.html">Cutoff &amp; PBC Artifacts</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../normal_mode_analysis/index.html">Normal Mode Analysis</a><input aria-label="Toggle navigation of Normal Mode Analysis" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Normal Mode Analysis (NMA)</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM, SLQ &amp; Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes &amp; HybridConfig</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_normal_mode_analysis.html">Introduction to NMA</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_vs_exact_pdms.html">KPM vs. Exact Eigenvalues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_kpm_limitations_and_hybrid.html">Limitations of KPM</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html">Topology &amp; Viscoelasticity</a></li>
 </ul>
 </li>
-<li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">File I/O: Readers &amp; Writers</a><input aria-label="Toggle navigation of File I/O: Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_pylimer_tools_output_reader.html">pylimer-tools Output Reader</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_histogram_reader.html">Histogram Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
@@ -293,27 +293,27 @@
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_data_file_writer.html">Data File Writer</a></li>
 </ul>
 </li>
-<li class="toctree-l2 has-children"><a class="reference internal" href="../rouse_simulations/index.html">Rouse &amp; Brownian Dynamics Simulations</a><input aria-label="Toggle navigation of Rouse &amp; Brownian Dynamics Simulations" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_topologies_and_resistance.html">Polymer Architectures &amp; Resistance-Fluctuation Duality in Rouse Dynamics</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_brownian_simulation.html">Rouse &amp; Brownian Dynamics Simulation</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../rouse_simulations/index.html">Rouse Simulations</a><input aria-label="Toggle navigation of Rouse Simulations" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_topologies_and_resistance.html">Architecture &amp; Resistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../rouse_simulations/plot_rouse_brownian_simulation.html">Introduction to Rouse</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../structure_analysis/index.html">Structure Analysis</a><input aria-label="Toggle navigation of Structure Analysis" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_decompose_structure.html">Decompose/Split Structure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_decompose_structure.html">Structure Decomposition</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_end_to_end_distribution.html">End-to-End Distribution</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Synthesis Parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Leaf Pruning &amp; PBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_miller_macosko_literature.html">Published MMT Results</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Entanglement Detection</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_distance_analysis.html">Resistance Distance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">Resistance vs. Stress</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../trajectory_analysis/index.html">Trajectory Analysis</a><input aria-label="Toggle navigation of Trajectory Analysis" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_multi_tau_correlator.html">Multi-Tau Autocorrelation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_trajectory_analysis.html">Trajectory Analysis</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Vector Autocorrelation &amp; Pair Distances</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../trajectory_analysis/plot_bond_vector_autocorrelation.html">Strand Autocorrelation</a></li>
 </ul>
 </li>
 </ul>
@@ -475,8 +475,8 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="force-balance-maximum-entropy-homogenization-procedures">
-<span id="sphx-glr-auto-examples-force-balance"></span><h1>Force Balance, Maximum Entropy Homogenization Procedures<a class="headerlink" href="#force-balance-maximum-entropy-homogenization-procedures" title="Link to this heading">¶</a></h1>
+          <section id="force-balance-mehp">
+<span id="sphx-glr-auto-examples-force-balance"></span><h1>Force Balance &amp; MEHP<a class="headerlink" href="#force-balance-mehp" title="Link to this heading">¶</a></h1>
 <p>pylimer-tools provides a unified implementation of the Force Balance <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../acknowledgements.html#id12" title="Tim Bernhard and Andrei A. Gusev. Phantom force balance procedure for predicting the modulus of entangled polymer networks. ACS Polymers Au, 2025. doi:10.1021/acspolymersau.5c00036.">BG25</a>]</span>, Maximum Entropy Homogenization Procedure (MEHP) <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../acknowledgements.html#id8" title="Andrei A. Gusev. Numerical Estimates of the Topological Effects in the Elasticity of Gaussian Polymer Networks and Their Exact Theoretical Description. Macromolecules, 52(9):3244–3251, May 2019. doi:10.1021/acs.macromol.9b00262.">Gus19</a>]</span> to reduce polymer networks to their minimum energy, maximum entropy homogenized state.
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.</p>
 <p>The unified architecture coordinates a canonical <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork" title="pylimer_tools_cpp.MEHPNetwork"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPNetwork</span></code></a> (supporting phantom networks, fixed merged entanglement links via <a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS" title="pylimer_tools_cpp.EntanglementMode.MERGED_LINKS"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MERGED_LINKS</span></code></a>, and compliant coupling springs via <a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.SPRING" title="pylimer_tools_cpp.EntanglementMode.SPRING"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SPRING</span></code></a>), a stateless <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator" title="pylimer_tools_cpp.MEHPForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPForceEvaluator</span></code></a> (<a class="reference internal" href="../../api/pylimer_tools_cpp.HookeanForceEvaluator.html#pylimer_tools_cpp.HookeanForceEvaluator" title="pylimer_tools_cpp.HookeanForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">HookeanForceEvaluator</span></code></a>, <a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator" title="pylimer_tools_cpp.NonGaussianSpringForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">NonGaussianSpringForceEvaluator</span></code></a>, or custom Python subclasses), and interchangeable <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPSolver.html#pylimer_tools_cpp.MEHPSolver" title="pylimer_tools_cpp.MEHPSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSolver</span></code></a> strategies inside <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>:</p>
@@ -512,21 +512,21 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
 <li><p><a class="reference internal" href="plot_force_balance.html"><span class="doc">Force Balance</span></a> for an introductory walkthrough of loading a network, sampling static entanglement links, relaxing forces with <a class="reference internal" href="../../api/pylimer_tools_cpp.LinearSystemMEHPSolver.html#pylimer_tools_cpp.LinearSystemMEHPSolver" title="pylimer_tools_cpp.LinearSystemMEHPSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">LinearSystemMEHPSolver</span></code></a>, and decomposing directional moduli against the phantom baseline,</p></li>
 <li><p><a class="reference internal" href="plot_force_relaxation.html"><span class="doc">MEHP Force Relaxation</span></a> for using interchangeable <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPForceEvaluator.html#pylimer_tools_cpp.MEHPForceEvaluator" title="pylimer_tools_cpp.MEHPForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPForceEvaluator</span></code></a> models (Hookean, inverse-Langevin, and custom Python evaluators) and solver strategies inside <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a>,</p></li>
 <li><p><a class="reference internal" href="plot_fb_deformation_exp.html"><span class="doc">Deformation Experiment</span></a> for measuring the shear modulus via uniaxial deformation and Cauchy deviatoric stress as an alternative to equilibrium <span class="math notranslate nohighlight">\(\Gamma\)</span> factors,</p></li>
-<li><p><a class="reference internal" href="plot_entanglement_sampling_comparison.html"><span class="doc">Entanglement Sampling Methods</span></a> for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,</p></li>
-<li><p><a class="reference internal" href="plot_entanglement_link_vs_spring.html"><span class="doc">Entanglement Links vs. Springs</span></a> for the difference between modeling entanglements as rigid merged links (<a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS" title="pylimer_tools_cpp.EntanglementMode.MERGED_LINKS"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MERGED_LINKS</span></code></a>) versus compliant Hookean springs (<a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.SPRING" title="pylimer_tools_cpp.EntanglementMode.SPRING"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SPRING</span></code></a>),</p></li>
-<li><p><a class="reference internal" href="plot_slipping_vs_fixed_links.html"><span class="doc">Slipping vs. Fixed Entanglement Links</span></a> for a comparison of dynamic contour slipping (<a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode.SLIDING" title="pylimer_tools_cpp.SlipMode.SLIDING"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SLIDING</span></code></a>) versus fixed entanglement links (<a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode.FIXED" title="pylimer_tools_cpp.SlipMode.FIXED"><code class="xref py py-attr docutils literal notranslate"><span class="pre">FIXED</span></code></a>) using <a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>,</p></li>
+<li><p><a class="reference internal" href="plot_entanglement_sampling_comparison.html"><span class="doc">Entanglement Sampling</span></a> for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,</p></li>
+<li><p><a class="reference internal" href="plot_entanglement_link_vs_spring.html"><span class="doc">Entanglement Models</span></a> for the difference between modeling entanglements as rigid merged links (<a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS" title="pylimer_tools_cpp.EntanglementMode.MERGED_LINKS"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MERGED_LINKS</span></code></a>) versus compliant Hookean springs (<a class="reference internal" href="../../api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.SPRING" title="pylimer_tools_cpp.EntanglementMode.SPRING"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SPRING</span></code></a>),</p></li>
+<li><p><a class="reference internal" href="plot_slipping_vs_fixed_links.html"><span class="doc">Slipping vs. Fixed Links</span></a> for a comparison of dynamic contour slipping (<a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode.SLIDING" title="pylimer_tools_cpp.SlipMode.SLIDING"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SLIDING</span></code></a>) versus fixed entanglement links (<a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html#pylimer_tools_cpp.SlipMode.FIXED" title="pylimer_tools_cpp.SlipMode.FIXED"><code class="xref py py-attr docutils literal notranslate"><span class="pre">FIXED</span></code></a>) using <a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>,</p></li>
 <li><p><a class="reference internal" href="plot_inactive_removal_and_sampling.html"><span class="doc">Inactive Removal &amp; Sampling</span></a> for the removal of inactive strands/entanglements via <a class="reference internal" href="../../api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode" title="pylimer_tools_cpp.StructureSimplificationMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">StructureSimplificationMode</span></code></a> and the impact of pre-filtering dangling chains during entanglement sampling,</p></li>
 <li><p><a class="reference internal" href="plot_polydispersity_study.html"><span class="doc">Polydispersity Study</span></a> for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,</p></li>
 <li><p><a class="reference internal" href="plot_sampling_cutoff_effect.html"><span class="doc">Sampling Cut-Off Effect</span></a> for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length <span class="math notranslate nohighlight">\(N\)</span>, conversion <span class="math notranslate nohighlight">\(p\)</span>, and stoichiometric imbalance <span class="math notranslate nohighlight">\(r\)</span>,</p></li>
-<li><p><a class="reference internal" href="plot_representative_volume_pdms.html"><span class="doc">Representative Volume Study for PDMS Networks</span></a> for a representative volume element (RVE) study of realistic PDMS networks across chain length <span class="math notranslate nohighlight">\(N\)</span>, conversion <span class="math notranslate nohighlight">\(p\)</span>, stoichiometric imbalance <span class="math notranslate nohighlight">\(r\)</span>, and ensemble sample count,</p></li>
-<li><p><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html"><span class="doc">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes</span></a> for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,</p></li>
-<li><p><a class="reference internal" href="plot_finite_extensibility_deformation.html"><span class="doc">Finite Extensibility &amp; Large-Strain Stiffening</span></a> for large-strain stiffening and lock-up regularization using <a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator" title="pylimer_tools_cpp.NonGaussianSpringForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">NonGaussianSpringForceEvaluator</span></code></a> and custom regularized evaluators on unimodal vs. bimodal PDMS networks,</p></li>
-<li><p><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html"><span class="doc">Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</span></a> for universal <span class="math notranslate nohighlight">\(M_c / M_e\)</span> crossover scaling across five polymer chemistries and coarse-graining invariance across <code class="docutils literal notranslate"><span class="pre">GAUSSIAN</span></code>, <code class="docutils literal notranslate"><span class="pre">KUHN</span></code>, and <code class="docutils literal notranslate"><span class="pre">KG_LJ</span></code> parameterizations, and</p></li>
-<li><p><a class="reference internal" href="plot_general_deformation_modes.html"><span class="doc">General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity</span></a> for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and <span class="math notranslate nohighlight">\(SO(3)\)</span> material frame objectivity.</p></li>
+<li><p><a class="reference internal" href="plot_representative_volume_pdms.html"><span class="doc">Representative Volume</span></a> for a representative volume element (RVE) study of realistic PDMS networks across chain length <span class="math notranslate nohighlight">\(N\)</span>, conversion <span class="math notranslate nohighlight">\(p\)</span>, stoichiometric imbalance <span class="math notranslate nohighlight">\(r\)</span>, and ensemble sample count,</p></li>
+<li><p><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html"><span class="doc">MMT vs. MEHP</span></a> for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,</p></li>
+<li><p><a class="reference internal" href="plot_finite_extensibility_deformation.html"><span class="doc">Finite Extensibility</span></a> for large-strain stiffening and lock-up regularization using <a class="reference internal" href="../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html#pylimer_tools_cpp.NonGaussianSpringForceEvaluator" title="pylimer_tools_cpp.NonGaussianSpringForceEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">NonGaussianSpringForceEvaluator</span></code></a> and custom regularized evaluators on unimodal vs. bimodal PDMS networks,</p></li>
+<li><p><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html"><span class="doc">Coarse-Graining</span></a> for universal <span class="math notranslate nohighlight">\(M_c / M_e\)</span> crossover scaling across five polymer chemistries and coarse-graining invariance across <code class="docutils literal notranslate"><span class="pre">GAUSSIAN</span></code>, <code class="docutils literal notranslate"><span class="pre">KUHN</span></code>, and <code class="docutils literal notranslate"><span class="pre">KG_LJ</span></code> parameterizations, and</p></li>
+<li><p><a class="reference internal" href="plot_general_deformation_modes.html"><span class="doc">Triclinic Deformations</span></a> for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and <span class="math notranslate nohighlight">\(SO(3)\)</span> material frame objectivity.</p></li>
 </ul>
 <div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="In MEHPSimulator with LinearSystemMEHPSolver (gusev_numerical_2019, bernhard_phantom_2025), users can choose between two representations for sampled entanglements via entanglement_mode:"><img alt="" src="../../_images/sphx_glr_plot_entanglement_link_vs_spring_thumb.png" />
-<p><a class="reference internal" href="plot_entanglement_link_vs_spring.html"><span class="doc">Entanglement Links vs. Springs</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Entanglement Links vs. Springs</div>
+<p><a class="reference internal" href="plot_entanglement_link_vs_spring.html"><span class="doc">Entanglement Models</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Entanglement Models</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="In this example, we study the effect of precursor strand length polydispersity on the equilibrium shear modulus and topological network structure of end-linked polymer networks (tsimouri_monte_2021, bernhard_phantom_2025)."><img alt="" src="../../_images/sphx_glr_plot_polydispersity_study_thumb.png" />
 <p><a class="reference internal" href="plot_polydispersity_study.html"><span class="doc">Polydispersity Study</span></a></p>
   <div class="sphx-glr-thumbnail-title">Polydispersity Study</div>
@@ -534,17 +534,17 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
 <p><a class="reference internal" href="plot_sampling_cutoff_effect.html"><span class="doc">Sampling Cut-Off Effect</span></a></p>
   <div class="sphx-glr-thumbnail-title">Sampling Cut-Off Effect</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="In MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025) with SlipLinkRelaxationSolver (~pylimer_tools_cpp.MEHPSlipLinkSolverConfig), entanglement links can either remain frozen at their initial contour positions (~pylimer_tools_cpp.SlipMode.FIXED) or slide dynamically along the polymer strands to balance contour tension (~pylimer_tools_cpp.SlipMode.SLIDING)."><img alt="" src="../../_images/sphx_glr_plot_slipping_vs_fixed_links_thumb.png" />
-<p><a class="reference internal" href="plot_slipping_vs_fixed_links.html"><span class="doc">Slipping vs. Fixed Entanglement Links</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Entanglement Links</div>
+<p><a class="reference internal" href="plot_slipping_vs_fixed_links.html"><span class="doc">Slipping vs. Fixed Links</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Links</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Networks below full conversion contain dangling chains, sol fractions, and loops. In MEHPSimulator with fixed entanglements, links do not slip off chain ends, so two complementary controls prevent dangling arms from artificially stiffening the network:"><img alt="" src="../../_images/sphx_glr_plot_inactive_removal_and_sampling_thumb.png" />
 <p><a class="reference internal" href="plot_inactive_removal_and_sampling.html"><span class="doc">Inactive Removal &amp; Sampling</span></a></p>
   <div class="sphx-glr-thumbnail-title">Inactive Removal & Sampling</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="In polymer network elasticity simulations using the Maximum Entropy Homogenization Procedure (MEHP) and Force Balance (gusev_numerical_2019, bernhard_phantom_2025), entanglements are represented as localized topological constraints (entanglement links or springs)."><img alt="" src="../../_images/sphx_glr_plot_entanglement_sampling_comparison_thumb.png" />
-<p><a class="reference internal" href="plot_entanglement_sampling_comparison.html"><span class="doc">Entanglement Sampling Methods</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Entanglement Sampling Methods</div>
+<p><a class="reference internal" href="plot_entanglement_sampling_comparison.html"><span class="doc">Entanglement Sampling</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Entanglement Sampling</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="When predicting the equilibrium shear modulus G of polymer networks via Monte Carlo network generation (~pylimer_tools_cpp.MCUniverseGenerator), on-demand entanglement sampling (~pylimer_tools_cpp.MCUniverseGenerator.sample_entanglements), and MEHPSimulator (~pylimer_tools_cpp.LinearSystemMEHPSolver), the simulation box must be large enough to act as a Representative Volume Element (RVE)—avoiding both finite-size bias (e.g. periodic self-looping or insufficient topological sampling) and excessive sample-to-sample variance."><img alt="" src="../../_images/sphx_glr_plot_representative_volume_pdms_thumb.png" />
-<p><a class="reference internal" href="plot_representative_volume_pdms.html"><span class="doc">Representative Volume Study for PDMS Networks</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Representative Volume Study for PDMS Networks</div>
+<p><a class="reference internal" href="plot_representative_volume_pdms.html"><span class="doc">Representative Volume</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Representative Volume</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example shows how to use the MEHPSimulator class in a deformation experiment."><img alt="" src="../../_images/sphx_glr_plot_fb_deformation_exp_thumb.png" />
 <p><a class="reference internal" href="plot_fb_deformation_exp.html"><span class="doc">Deformation Experiment</span></a></p>
   <div class="sphx-glr-thumbnail-title">Deformation Experiment</div>
@@ -555,17 +555,17 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
 <p><a class="reference internal" href="plot_force_balance.html"><span class="doc">Force Balance</span></a></p>
   <div class="sphx-glr-thumbnail-title">Force Balance</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:"><img alt="" src="../../_images/sphx_glr_plot_general_deformation_modes_thumb.png" />
-<p><a class="reference internal" href="plot_general_deformation_modes.html"><span class="doc">General Triclinic Deformations: Simple Shear, Pure Shear &amp; Frame Objectivity</span></a></p>
-  <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
+<p><a class="reference internal" href="plot_general_deformation_modes.html"><span class="doc">Triclinic Deformations</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Triclinic Deformations</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Miller--Macosko recursive probability theory (MMT, macosko_new_1976, miller_new_1976a, miller_calculation_1979) provides closed-form mean-field predictions for the gelation threshold, soluble/dangling/active weight fractions, and equilibrium shear modulus of end-linked polymer networks (gusev_molecular_2022, tsimouri_comparison_2024). Because MMT treats the network as an infinite, loop-free Bethe tree, comparing its predictions against explicit 3D spatial networks generated with MCUniverseGenerator and evaluated with MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025) reveals both where mean-field theory excels and where spatial loops, dilution, and monofunctional dilution cause systematic deviations."><img alt="" src="../../_images/sphx_glr_plot_mmt_vs_mehp_gelation_and_loops_thumb.png" />
-<p><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html"><span class="doc">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation &amp; Loop Regimes</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes</div>
+<p><a class="reference internal" href="plot_mmt_vs_mehp_gelation_and_loops.html"><span class="doc">MMT vs. MEHP</span></a></p>
+  <div class="sphx-glr-thumbnail-title">MMT vs. MEHP</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="Real polymer elastomers span more than an order of magnitude in entanglement plateau modulus (G_e = 0.25\text{–}4.38\,\text{MPa}) and entanglement molar mass (M_e = \rho R T / G_e \approx 480\text{–}13{,}300\,\text{g/mol}). Using the Everaers et al. polymer property database bundled in pylimer_tools.io.bead_spring_parameter_provider together with MCUniverseGenerator and MEHPSimulator (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025), this example investigates two fundamental questions for predictive network modeling:"><img alt="" src="../../_images/sphx_glr_plot_multichemistry_and_coarse_graining_thumb.png" />
-<p><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html"><span class="doc">Multi-Chemistry Crossover &amp; Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</div>
+<p><a class="reference internal" href="plot_multichemistry_and_coarse_graining.html"><span class="doc">Coarse-Graining</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Coarse-Graining</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example investigates finite-chain extensibility and large-strain stiffening in end-linked PDMS networks using NonGaussianSpringForceEvaluator versus the Gaussian HookeanForceEvaluator inside the unified MEHPSimulator framework (gusev_numerical_2019, bernhard_phantom_2025, bernhard_pylimertools_2025)."><img alt="" src="../../_images/sphx_glr_plot_finite_extensibility_deformation_thumb.png" />
-<p><a class="reference internal" href="plot_finite_extensibility_deformation.html"><span class="doc">Finite Extensibility &amp; Large-Strain Stiffening</span></a></p>
-  <div class="sphx-glr-thumbnail-title">Finite Extensibility & Large-Strain Stiffening</div>
+<p><a class="reference internal" href="plot_finite_extensibility_deformation.html"><span class="doc">Finite Extensibility</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Finite Extensibility</div>
 </div></div><div class="toctree-wrapper compound">
 </div>
 </section>
@@ -581,7 +581,7 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Entanglement Links vs. Springs</div>
+                <div class="title">Entanglement Models</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -592,7 +592,7 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</div>
+                <div class="title">DPD Curing vs. MC Linking</div>
                 
               </div>
             </a>
@@ -626,7 +626,7 @@ networks) is recommended; <code class="docutils literal notranslate"><span class
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Force Balance, Maximum Entropy Homogenization Procedures</a><ul>
+<li><a class="reference internal" href="#">Force Balance &amp; MEHP</a><ul>
 <li><a class="reference internal" href="#sampling-entanglements">Sampling Entanglements</a></li>
 </ul>
 </li>

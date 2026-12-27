@@ -23,7 +23,7 @@ Fine-tune the Monte Carlo network generation process in
   retains $\approx 99.9994\%$ of equilibrium conformations).
 - **Bead equilibration**: [`config_nr_of_mc_steps()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
-  See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
+  See [Bead Sampling](plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 23-89 -->
 ```Python
@@ -99,7 +99,7 @@ def _measure_mc_configuration(
 We compare `disable_max_distance()` against `use_zscore_max_distance(3.0, <b^2>)`
 and loop-probability weighting across 1,500 short PDMS strands ($N = 15$).
 For a full multi-seed study on large networks, see
-[Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](plot_mc_cutoff_and_pbc_artifacts.html.md).
+[Cutoff & PBC Artifacts](plot_mc_cutoff_and_pbc_artifacts.html.md).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 96-207 -->
 ```Python

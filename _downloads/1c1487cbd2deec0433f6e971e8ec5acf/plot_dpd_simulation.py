@@ -1,6 +1,6 @@
 """
-DPD Simulations
-===============
+Introduction to DPD
+===================
 
 This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools.
 

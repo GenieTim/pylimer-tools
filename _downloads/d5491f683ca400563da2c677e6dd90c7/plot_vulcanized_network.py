@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Generate Vulcanized Networks
-============================
+Vulcanized Network
+==================
 
 In this example, we create a vulcanized network using the `pylimer-tools` library.
 """

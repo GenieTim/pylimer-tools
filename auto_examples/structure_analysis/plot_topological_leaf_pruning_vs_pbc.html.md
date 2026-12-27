@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
-# Topological Leaf Pruning vs. PBC-Aware Force Balance
+# Leaf Pruning & PBC
 
 [`peel_topological_leaves()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.peel_topological_leaves) and
 [`identify_active_atoms()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.identify_active_atoms) perform an iterative
@@ -210,6 +210,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.081 seconds)
+**Total running time of the script:** (0 minutes 0.085 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>

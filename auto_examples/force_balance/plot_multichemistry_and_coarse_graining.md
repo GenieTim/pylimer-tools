@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
-# Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)
+# Coarse-Graining
 
 Real polymer elastomers span more than an order of magnitude in entanglement
 plateau modulus ($G_e = 0.25\text{–}4.38\,\text{MPa}$) and entanglement
@@ -677,6 +677,6 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 1.584 seconds)
+**Total running time of the script:** (0 minutes 1.568 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>

@@ -1,11 +1,11 @@
 <a id="miller-macosko-theory"></a>
 
-# Miller–Macosko Theory: Published Equations & Misprints
+# Miller–Macosko Theory
 
 This page tells which function reproduces which equation of the original publications on the
 Miller–Macosko theory (MMT), how to translate the systems they describe into the parameters used here,
 and which of the printed equations are wrong.
-See [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for worked examples,
+See [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for worked examples,
 and [Stoichiometry & Conversion](nomenclature.html.md#nomenclature-stoichiometry) for the definitions of $r$, $p$ and $b_2$.
 In short, $p$ is always the conversion of the crosslinkers’ sites, $p_B = r p$.
 

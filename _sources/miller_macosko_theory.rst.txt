@@ -1,7 +1,7 @@
 .. _miller_macosko_theory:
 
-Miller–Macosko Theory: Published Equations & Misprints
-======================================================
+Miller–Macosko Theory
+=====================
 
 This page tells which function reproduces which equation of the original publications on the
 Miller–Macosko theory (MMT), how to translate the systems they describe into the parameters used here,

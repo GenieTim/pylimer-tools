@@ -50,8 +50,8 @@ To recompute cached study data locally:
 
     </div>
 
-Dissipative Particle Dynamics (DPD) Simulations
------------------------------------------------
+DPD Simulations
+---------------
 
 ``pylimer-tools`` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
@@ -124,7 +124,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</div>
+      <div class="sphx-glr-thumbnail-title">Nikunen et al. (2007)</div>
     </div>
 
 
@@ -141,7 +141,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Simulations</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to DPD</div>
     </div>
 
 
@@ -158,7 +158,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Fundamentals: Reproducing Groot & Warren (1997)</div>
+      <div class="sphx-glr-thumbnail-title">Groot & Warren (1997)</div>
     </div>
 
 
@@ -175,7 +175,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">DPD Simple Shear & Triclinic Deformation Rheology</div>
+      <div class="sphx-glr-thumbnail-title">Shear Deformation</div>
     </div>
 
 
@@ -192,7 +192,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</div>
+      <div class="sphx-glr-thumbnail-title">Slip-Spring Rheology</div>
     </div>
 
 
@@ -209,7 +209,7 @@ Available Examples
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis</div>
+      <div class="sphx-glr-thumbnail-title">DPD Curing vs. MC Linking</div>
     </div>
 
 
@@ -219,8 +219,8 @@ Available Examples
 
     </div>
 
-Force Balance, Maximum Entropy Homogenization Procedures
---------------------------------------------------------
+Force Balance & MEHP
+--------------------
 
 pylimer-tools provides a unified implementation of the Force Balance :cite:p:`bernhard_phantom_2025`, Maximum Entropy Homogenization Procedure (MEHP) :cite:p:`gusev_numerical_2019` to reduce polymer networks to their minimum energy, maximum entropy homogenized state. 
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.
@@ -297,7 +297,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Entanglement Links vs. Springs</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Models</div>
     </div>
 
 
@@ -348,7 +348,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Entanglement Links</div>
+      <div class="sphx-glr-thumbnail-title">Slipping vs. Fixed Links</div>
     </div>
 
 
@@ -382,7 +382,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Entanglement Sampling Methods</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Sampling</div>
     </div>
 
 
@@ -399,7 +399,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Representative Volume Study for PDMS Networks</div>
+      <div class="sphx-glr-thumbnail-title">Representative Volume</div>
     </div>
 
 
@@ -467,7 +467,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity</div>
+      <div class="sphx-glr-thumbnail-title">Triclinic Deformations</div>
     </div>
 
 
@@ -484,7 +484,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes</div>
+      <div class="sphx-glr-thumbnail-title">MMT vs. MEHP</div>
     </div>
 
 
@@ -501,7 +501,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)</div>
+      <div class="sphx-glr-thumbnail-title">Coarse-Graining</div>
     </div>
 
 
@@ -518,7 +518,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Finite Extensibility & Large-Strain Stiffening</div>
+      <div class="sphx-glr-thumbnail-title">Finite Extensibility</div>
     </div>
 
 
@@ -554,15 +554,15 @@ Examples in This Section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 - **Simple Crosslinked Network** (``plot_simple_crosslinked_network.py``): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
-- **Adding Topology Information** (``plot_add_angles.py``): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Topology Information** (``plot_add_angles.py``): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
 - **Multi-Component System** (``plot_multi_component_system.py``): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
 - **Polydisperse Network** (``plot_polydisperse_system.py``): Sampling log-normal strand lengths and verifying the realized polydispersity index.
-- **Tetra-PEG Network Generation** (``plot_tetra_peg_network.py``): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
-- **Generate Vulcanized Networks** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
-- **Custom Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Tetra-PEG Network** (``plot_tetra_peg_network.py``): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Vulcanized Network** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (``plot_monte_carlo_configuration.py``): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
-- **Sampling Beads** (``plot_chain_equilibration_modes.py``): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
-- **Algorithmic & PBC Failure Modes** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.
+- **Bead Sampling** (``plot_chain_equilibration_modes.py``): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
+- **Cutoff & PBC Artifacts** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.
 
 
 .. raw:: html
@@ -623,7 +623,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Adding Topology Information</div>
+      <div class="sphx-glr-thumbnail-title">Topology Information</div>
     </div>
 
 
@@ -657,7 +657,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Generate Vulcanized Networks</div>
+      <div class="sphx-glr-thumbnail-title">Vulcanized Network</div>
     </div>
 
 
@@ -674,7 +674,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Custom Crosslinking Callbacks</div>
+      <div class="sphx-glr-thumbnail-title">Crosslinking Callbacks</div>
     </div>
 
 
@@ -691,7 +691,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Sampling Beads: Metropolis vs. Exact Gaussian Chains</div>
+      <div class="sphx-glr-thumbnail-title">Bead Sampling</div>
     </div>
 
 
@@ -725,7 +725,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Tetra-PEG Network Generation</div>
+      <div class="sphx-glr-thumbnail-title">Tetra-PEG Network</div>
     </div>
 
 
@@ -742,7 +742,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough</div>
+      <div class="sphx-glr-thumbnail-title">Cutoff & PBC Artifacts</div>
     </div>
 
 
@@ -845,7 +845,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Normal Mode Analysis (NMA)</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to NMA</div>
     </div>
 
 
@@ -862,7 +862,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks</div>
+      <div class="sphx-glr-thumbnail-title">KPM vs. Exact Eigenvalues</div>
     </div>
 
 
@@ -879,7 +879,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig</div>
+      <div class="sphx-glr-thumbnail-title">Limitations of KPM</div>
     </div>
 
 
@@ -896,7 +896,7 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations</div>
+      <div class="sphx-glr-thumbnail-title">Topology & Viscoelasticity</div>
     </div>
 
 
@@ -906,8 +906,8 @@ AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers
 
     </div>
 
-File I/O: Readers & Writers
----------------------------
+Readers & Writers
+-----------------
 
 ``pylimer-tools`` provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.
 
@@ -939,7 +939,7 @@ Examples in This Section
 - **Time-Averaged Data Reader** (``plot_time_averaged_data_reader.py``): Read scalar and sectioned vector outputs from ``fix ave/time`` via ``read_averages_file``.
 - **Correlated Averages Reader** (``plot_correlated_averages_reader.py``): Load autocorrelation outputs from ``fix ave/correlate`` and ``fix ave/correlate/long``.
 - **Histogram Reader** (``plot_histogram_reader.py``): Parse and plot histogram outputs from ``fix ave/hist``.
-- **pylimer-tools Output Reader** (``plot_pylimer_tools_output_reader.py``): Read averaged simulation outputs produced by ``pylimer-tools`` simulators via ``read_avg_file``.
+- **Simulator Output Reader** (``plot_pylimer_tools_output_reader.py``): Read averaged simulation outputs produced by ``pylimer-tools`` simulators via ``read_avg_file``.
 
 **Caching & Units**
 
@@ -971,7 +971,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">pylimer-tools Output Reader</div>
+      <div class="sphx-glr-thumbnail-title">Simulator Output Reader</div>
     </div>
 
 
@@ -1185,8 +1185,8 @@ Examples in This Section
 
     </div>
 
-Rouse & Brownian Dynamics Simulations
--------------------------------------
+Rouse Simulations
+-----------------
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -1246,7 +1246,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics</div>
+      <div class="sphx-glr-thumbnail-title">Architecture & Resistance</div>
     </div>
 
 
@@ -1263,7 +1263,7 @@ See:
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Rouse & Brownian Dynamics Simulation</div>
+      <div class="sphx-glr-thumbnail-title">Introduction to Rouse</div>
     </div>
 
 
@@ -1406,7 +1406,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Decompose/Split Structure</div>
+      <div class="sphx-glr-thumbnail-title">Structure Decomposition</div>
     </div>
 
 
@@ -1440,7 +1440,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Loop Finding and Analysis</div>
+      <div class="sphx-glr-thumbnail-title">Loop Analysis</div>
     </div>
 
 
@@ -1457,7 +1457,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Extract Synthesis Parameters</div>
+      <div class="sphx-glr-thumbnail-title">Synthesis Parameters</div>
     </div>
 
 
@@ -1474,7 +1474,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+      <div class="sphx-glr-thumbnail-title">Leaf Pruning & PBC</div>
     </div>
 
 
@@ -1491,7 +1491,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Reproducing Published Miller--Macosko Computations</div>
+      <div class="sphx-glr-thumbnail-title">Published MMT Results</div>
     </div>
 
 
@@ -1508,7 +1508,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
+      <div class="sphx-glr-thumbnail-title">Entanglement Detection</div>
     </div>
 
 
@@ -1525,7 +1525,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Resistance Distance & Commute Time Analysis</div>
+      <div class="sphx-glr-thumbnail-title">Resistance Distance</div>
     </div>
 
 
@@ -1542,7 +1542,7 @@ PDMS entanglement densities and shear moduli.
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</div>
+      <div class="sphx-glr-thumbnail-title">Resistance vs. Stress</div>
     </div>
 
 
@@ -1561,7 +1561,7 @@ Examples in This Section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 - **Trajectory Analysis** (``plot_trajectory_analysis.py``): Compute mean-square displacement (MSD) with ``compute_msd_for_atoms`` and track radius of gyration :math:`R_g(t)` via lazy frame iteration (including a corrected ``tidynamics`` reference snippet).
-- **Strand Vector Autocorrelation & Pair Distances** (``plot_bond_vector_autocorrelation.py``): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with ``compute_distance_autocorrelation_from_to``, ``compute_vector_from_to_atoms``, and ``compute_distance_from_to_atoms``.
+- **Strand Autocorrelation** (``plot_bond_vector_autocorrelation.py``): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with ``compute_distance_autocorrelation_from_to``, ``compute_vector_from_to_atoms``, and ``compute_distance_from_to_atoms``.
 - **Multi-Tau Autocorrelation** (``plot_multi_tau_correlator.py``): Accumulate the autocorrelation of a scalar signal on the fly with :class:`~pylimer_tools_cpp.Correlator`.
 
 
@@ -1623,7 +1623,7 @@ Examples in This Section
 
 .. raw:: html
 
-      <div class="sphx-glr-thumbnail-title">Strand Vector Autocorrelation & Pair Distances</div>
+      <div class="sphx-glr-thumbnail-title">Strand Autocorrelation</div>
     </div>
 
 

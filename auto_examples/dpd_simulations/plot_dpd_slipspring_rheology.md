@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
-# Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network
+# Slip-Spring Rheology
 
 Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 mesoscopic dynamics and entangled polymer rheology (Langeloth *et al.* [[LMBohmMullerPlathe13](../../acknowledgements.md#id11)],
@@ -603,6 +603,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.049 seconds)
+**Total running time of the script:** (0 minutes 1.021 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>

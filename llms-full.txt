@@ -53,7 +53,7 @@ print(f"Mean bond length: {np.mean(universe.compute_bond_lengths())} u")
 ## 💡 **Quick Navigation**
 
 - **New to pylimer-tools?** Start with [Installation Guide](installation.html.md) and [Getting Started Guide](usage.html.md)
-- **Working with files?** Check out [File I/O: Readers & Writers](auto_examples/readers_writers/index.html.md)
+- **Working with files?** Check out [Readers & Writers](auto_examples/readers_writers/index.html.md)
 - **Generating networks?** See [Network Generation](auto_examples/network_generator/index.html.md)
 - **Need examples?** Browse [Examples](auto_examples/index.html.md) for practical code samples
 - **Understanding limitations?** Review [Assumptions](assumptions.html.md) and [Nomenclature](nomenclature.html.md)
@@ -384,7 +384,7 @@ writer.write_to_file("modified_system.data")
 ## Next Steps
 
 - Dive into the [Assumptions](assumptions.html.md) and [Nomenclature](nomenclature.html.md) for understanding the underlying concepts and terminology used in pylimer-tools
-- Explore the [File I/O: Readers & Writers](auto_examples/readers_writers/index.html.md) guide for detailed file I/O operations
+- Explore the [Readers & Writers](auto_examples/readers_writers/index.html.md) guide for detailed file I/O operations
 - Check out [Network Generation](auto_examples/network_generator/index.html.md) for creating custom polymer networks
 - See [Examples](auto_examples/index.html.md) for running simulations and computations with pylimer-tools
 - Review the [src](modules.html.md) for complete API reference
@@ -641,7 +641,7 @@ Purely topological utilities such as [`pylimer_tools_cpp.Universe.peel_topologic
 they retain all 2-core cycles (including local non-PBC loops, which can still become
 elastically active when an entanglement or slip-link is associated with them) and prune all
 crosslinker-less rings (even PBC-spanning ones). See
-[Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md) for an
+[Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md) for an
 example comparing topological leaf pruning with PBC-aware MEHP force balance.
 
 ## Network Generation with MCUniverseGenerator
@@ -651,7 +651,7 @@ example comparing topological leaf pruning with PBC-aware MEHP force balance.
 beads are sampled. By default (`METROPOLIS_MC` with 0 steps), the size of the strands is right,
 but the bond lengths are not distributed as in a Gaussian chain. `EXACT_GAUSSIAN` samples
 Gaussian chains directly, but uses $\langle b^2 \rangle$ only, so it does not suit bonds of
-(nearly) fixed length. See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for a comparison.
+(nearly) fixed length. See [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for a comparison.
 
 **Linking to a soluble fraction**:
 [`link_strands_to_soluble_fraction()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction) narrows down the
@@ -740,12 +740,12 @@ components have no zero mode.
 
 <a id="miller-macosko-theory"></a>
 
-# Miller–Macosko Theory: Published Equations & Misprints
+# Miller–Macosko Theory
 
 This page tells which function reproduces which equation of the original publications on the
 Miller–Macosko theory (MMT), how to translate the systems they describe into the parameters used here,
 and which of the printed equations are wrong.
-See [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for worked examples,
+See [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for worked examples,
 and [Stoichiometry & Conversion](nomenclature.html.md#nomenclature-stoichiometry) for the definitions of $r$, $p$ and $b_2$.
 In short, $p$ is always the conversion of the crosslinkers’ sites, $p_B = r p$.
 
@@ -816,7 +816,7 @@ The functions implement the corrected equations. $P$ is $P(F_A^{out})$.
 
 <a id="dpd-reference-procedures"></a>
 
-# Reproducing Published DPD Procedures
+# Published DPD Procedures
 
 [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) implements dissipative particle dynamics
 (DPD) with optional slip-springs, dynamic bond formation, and box deformation.
@@ -907,7 +907,7 @@ $\rho = 3$, $\alpha$ is still about 10 % below its limit.
 Their absolute pressures at $\rho = 5$ do not agree with their own equation of state, and
 should not be used as a reference.
 
-See [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) for the
+See [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) for the
 temperature control, the equation of state, and a demixing A/B fluid.
 
 ## Nikunen, Vattulainen & Karttunen (2007): uncrossable chains without slip-springs
@@ -966,7 +966,7 @@ sim.run_simulation(n_steps=10_000_000)  # production
   [`get_bond_lengths()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.get_bond_lengths). Both have small tails, so that the
   single smallest and largest values are not meaningful.
 
-See [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) for
+See [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) for
 the bond-length statistics with and without the rest length.
 
 ## Langeloth et al. (2013): slip-springs in a melt
@@ -1210,7 +1210,7 @@ $p_0$. The factor 2 is due to the two orders of the pair.
   The output is the plain correlation of the stress, i.e.,
   $G(t) = \frac{V}{3 k_B T} \sum_{\alpha\beta \in \{xy, xz, yz\}}
   \langle \sigma_{\alpha\beta}(t) \sigma_{\alpha\beta}(0) \rangle$. Sample every step
-  (`use_every = 1`), as in [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md).
+  (`use_every = 1`), as in [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md).
 - Mean squared displacement of selected beads (e.g. the middle beads, $g_1$):
   [`start_measuring_msd_for_atoms()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms) and
   `ComputedDoubleValues.MSD`. Centre-of-mass MSDs and Rouse modes are computed from
@@ -1270,7 +1270,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  aphma | pe413 | cispbd | ipp | app413 | pbd20 | sbr | pet | aps | apmma | pi7 | apea | app463 | pi20 | apva | pib413 | peo | pe | apma | pbd98 | pdms | p6n | pib | apoa | app | pi75 | pom | pi34 | pc | cispi | ptfe | apams | app348 | spp | pi50 | ips
+  pbd98 | apea | cispi | apma | apams | apoa | apva | pet | pi20 | ips | pom | app | pbd20 | peo | pib | app348 | aps | pib413 | app413 | pdms | app463 | aphma | p6n | ptfe | cispbd | apmma | spp | pi50 | pe413 | sbr | pi34 | pi7 | ipp | pe | pc | pi75
 
 ### --parameter-type <parameter_type>
 
@@ -1389,7 +1389,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  aphma | pe413 | cispbd | ipp | app413 | pbd20 | sbr | pet | aps | apmma | pi7 | apea | app463 | pi20 | apva | pib413 | peo | pe | apma | pbd98 | pdms | p6n | pib | apoa | app | pi75 | pom | pi34 | pc | cispi | ptfe | apams | app348 | spp | pi50 | ips
+  pbd98 | apea | cispi | apma | apams | apoa | apva | pet | pi20 | ips | pom | app | pbd20 | peo | pib | app348 | aps | pib413 | app413 | pdms | app463 | aphma | p6n | ptfe | cispbd | apmma | spp | pi50 | pe413 | sbr | pi34 | pi7 | ipp | pe | pc | pi75
 
 ### --parameter-type <parameter_type>
 
@@ -1490,14 +1490,14 @@ To recompute cached study data locally:
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Dissipative Particle Dynamics (DPD) Simulations
+## DPD Simulations
 
 `pylimer-tools` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
 dynamic crosslinking, and finite-strain box deformations.
 The implementation is based on Groot and Warren [[GW97](acknowledgements.html.md#id26)],
 Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)], Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](acknowledgements.html.md#id10)], and
-Schneider and De Pablo [[SDP23](acknowledgements.html.md#id9)]. [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) lists how to
+Schneider and De Pablo [[SDP23](acknowledgements.html.md#id9)]. [Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) lists how to
 configure the simulator for the procedures of these and other reference papers
 (Nikunen *et al.* [[NVK07](acknowledgements.html.md#id27)], Masubuchi *et al.* [[MLBohm+16](acknowledgements.html.md#id28)]).
 
@@ -1506,32 +1506,32 @@ Refer to the full documentation of the DPD simulator in the
 
 ### Available Examples
 
-- [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) —
+- [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) —
   Temperature control against the time step, the equation of state, and a
   demixing A/B fluid with per-type repulsions
   ([`config_pair_a()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_pair_a)), as in
   Groot and Warren [[GW97](acknowledgements.html.md#id26)].
-- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) —
+- [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) —
   Stiff bonds with a rest length
   ([`config_bond_rest_length()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)) that make
   chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   Nikunen *et al.* [[NVK07](acknowledgements.html.md#id27)].
-- [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md) — Introductory
+- [Introduction to DPD](auto_examples/dpd_simulations/plot_dpd_simulation.html.md) — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
   thermodynamic/stress outputs and plotting diagonal stress components,
   temperature, and pressure.
-- [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md) — Multi-scale
+- [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md) — Multi-scale
   comparison of shear stress relaxation $G(t)$ across equilibrium
   Green–Kubo ([`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)), uniaxial step/ramp
   deformation, and static-graph Normal Mode Analysis / MEHP force balance for
   entangled melts and crosslinked $f=4$ networks.
-- [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md) —
+- [DPD Curing vs. MC Linking](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md) —
   Comparison of in-situ DPD dynamic crosslinking
   ([`config_bond_formation()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_bond_formation)) against
   instantaneous Monte Carlo synthesis ([`MCUniverseGenerator`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator))
   across curing kinetics, loop spectra, crosslink homogeneity, strand
   conformations, MEHP shear moduli, and OpenMP RNG determinism.
-- [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md) — Simple
+- [Shear Deformation](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md) — Simple
   shear ($\gamma = 1.0 > 0.5$) and combined $(xy, xz)$ triclinic
   box deformations using exact Voronoi minimum-image PBC and LLL-reduced
   neighbour lists, with Poynting normal stress $N_1(t)$ and cross-validation
@@ -1540,7 +1540,7 @@ Refer to the full documentation of the DPD simulator in the
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Force Balance, Maximum Entropy Homogenization Procedures
+## Force Balance & MEHP
 
 pylimer-tools provides a unified implementation of the Force Balance [[BG25](acknowledgements.html.md#id12)], Maximum Entropy Homogenization Procedure (MEHP) [[Gus19](acknowledgements.html.md#id8)] to reduce polymer networks to their minimum energy, maximum entropy homogenized state.
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.
@@ -1578,17 +1578,17 @@ See:
 - [Force Balance](auto_examples/force_balance/plot_force_balance.html.md) for an introductory walkthrough of loading a network, sampling static entanglement links, relaxing forces with [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver), and decomposing directional moduli against the phantom baseline,
 - [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md) for using interchangeable [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) models (Hookean, inverse-Langevin, and custom Python evaluators) and solver strategies inside [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator),
 - [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md) for measuring the shear modulus via uniaxial deformation and Cauchy deviatoric stress as an alternative to equilibrium $\Gamma$ factors,
-- [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
-- [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
-- [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for a comparison of dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
+- [Entanglement Sampling](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
+- [Entanglement Models](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
+- [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for a comparison of dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
 - [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md) for the removal of inactive strands/entanglements via [`StructureSimplificationMode`](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) and the impact of pre-filtering dangling chains during entanglement sampling,
 - [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md) for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
 - [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md) for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$,
-- [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
-- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
-- [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
-- [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
-- [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
+- [Representative Volume](auto_examples/force_balance/plot_representative_volume_pdms.html.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
+- [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
+- [Finite Extensibility](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
+- [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
+- [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -1615,15 +1615,15 @@ The initial method was introduced in Gusev [[Gus19](acknowledgements.html.md#id8
 the current implementation is more powerful, as needed for Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)].
 
 - **Simple Crosslinked Network** (`plot_simple_crosslinked_network.py`): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
-- **Adding Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
 - **Multi-Component System** (`plot_multi_component_system.py`): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
 - **Polydisperse Network** (`plot_polydisperse_system.py`): Sampling log-normal strand lengths and verifying the realized polydispersity index.
-- **Tetra-PEG Network Generation** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
-- **Generate Vulcanized Networks** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
-- **Custom Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Tetra-PEG Network** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Vulcanized Network** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (`plot_monte_carlo_configuration.py`): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
-- **Sampling Beads** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
-- **Algorithmic & PBC Failure Modes** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
+- **Bead Sampling** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
+- **Cutoff & PBC Artifacts** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -1637,20 +1637,20 @@ The corresponding class is [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalMo
 
 ### Available Examples
 
-- [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md) — Introductory
+- [Introduction to NMA](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md) — Introductory
   comparison of exact eigenvalue decomposition against approximate spectral solvers
   ([`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig), [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig),
   and [`HybridConfig`](api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig)) on a sample polymer network.
-- [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) — Large-scale
+- [KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) — Large-scale
   comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
   decomposition across chain length, cross-link conversion, stoichiometry, and
   RVE box size for realistic PDMS networks with on-demand entanglement sampling.
-- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md) — Analysis
+- [Limitations of KPM](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md) — Analysis
   of KPM low-frequency failure modes near percolation and in dangling-brush
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
-- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md) —
+- [Topology & Viscoelasticity](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md) —
   Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
   and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
   strand-length distribution), ensemble correlations between normal mode eigenvalues
@@ -1695,7 +1695,7 @@ and SLQ ([`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pyl
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## File I/O: Readers & Writers
+## Readers & Writers
 
 `pylimer-tools` provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.
 
@@ -1724,7 +1724,7 @@ The library supports four main file I/O workflows:
 - **Time-Averaged Data Reader** (`plot_time_averaged_data_reader.py`): Read scalar and sectioned vector outputs from `fix ave/time` via `read_averages_file`.
 - **Correlated Averages Reader** (`plot_correlated_averages_reader.py`): Load autocorrelation outputs from `fix ave/correlate` and `fix ave/correlate/long`.
 - **Histogram Reader** (`plot_histogram_reader.py`): Parse and plot histogram outputs from `fix ave/hist`.
-- **pylimer-tools Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
+- **Simulator Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
 
 **Caching & Units**
 
@@ -1734,7 +1734,7 @@ The library supports four main file I/O workflows:
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
 
-## Rouse & Brownian Dynamics Simulations
+## Rouse Simulations
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -1760,11 +1760,11 @@ LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 
-- [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md) for
+- [Introduction to Rouse](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md) for
   deterministic normal-mode relaxation, linear solver comparison, external-force
   drift and creep/recoil, and stochastic Rouse MSD and end-to-end relaxation dynamics
   (including multi-tau analysis with [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)).
-- [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md) for
+- [Architecture & Resistance](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md) for
   dynamics across linear, ring, star, complete, and weighted topologies and the exact
   fluctuation-resistance duality connecting [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md#pylimer_tools_cpp.RouseBrownianSimulator)
   and [`ResistanceDistanceAnalysis`](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis).
@@ -1795,16 +1795,16 @@ pylimer-tools also provides a more advanced method for decomposing networks:
 
 If you want even more control, you could assemble your own decomposition algorithm using the [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) class and its methods, such as [`get_atoms_connected_to()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.get_atoms_connected_to).
 
-See [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md) for network decomposition examples,
+See [Structure Decomposition](auto_examples/structure_analysis/plot_decompose_structure.html.md) for network decomposition examples,
 [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md) for computing chain end-to-end distance distributions, and
-[Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+[Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
 ### Miller–Macosko Theory
 
 The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
 [`miller_macosko_theory`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_generalizations).
 
-See [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for how to reproduce published computations.
+See [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for how to reproduce published computations.
 
 ### Finding Loops
 
@@ -1814,7 +1814,7 @@ If you want to count the number of loops present in the network, as a function o
 
 Finally, to find the shortest loop a specific atom is involved in, you can use the [`find_minimal_order_loop_from()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.find_minimal_order_loop_from) method.
 
-See [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md) for an interactive demonstration.
+See [Loop Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md) for an interactive demonstration.
 
 #### CAUTION
 There are exponentially many paths between two crosslinkers of a network,
@@ -1834,7 +1834,7 @@ boundary conditions (PBC). As a result, it cannot distinguish a local
 (non-PBC, zero-tension) loop from a PBC-spanning (elastically active) loop.
 (Note that in an entangled network, even a non-PBC primary loop can become
 elastically active if an entanglement or slip-link is associated with it.)
-See [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md)
+See [Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md)
 for a side-by-side comparison with PBC- and/or entanglement-aware force-balance relaxation
 ([`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)).
 
@@ -1847,9 +1847,9 @@ $\mathbf{L}^+$, random-walk commute times $C_{ij}$, and node resistance
 centralities directly from a [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe), sparse graph
 Laplacian matrix, or weighted edge list.
 
-See [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md) for
+See [Resistance Distance](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks, and
-[Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
+[Resistance vs. Stress](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
 of Foster’s edge leverage ($w_s R_{AB}$) and node resistance centrality against
 [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) force-balance load bearing in defect-rich networks.
 
@@ -1866,7 +1866,7 @@ zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
 returns [`LoopEntanglementResult`](api/pylimer_tools_cpp.LoopEntanglementResult.html.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
 [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
 
-See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md)
+See [Entanglement Detection](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md)
 for geometric motif verification and a quantitative comparison against realistic
 PDMS entanglement densities and shear moduli.
 
@@ -1878,7 +1878,7 @@ PDMS entanglement densities and shear moduli.
 `pylimer-tools` provides streaming tools for analyzing molecular dynamics trajectories of polymer networks and melts via [`UniverseSequence`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence) and [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe).
 
 - **Trajectory Analysis** (`plot_trajectory_analysis.py`): Compute mean-square displacement (MSD) with `compute_msd_for_atoms` and track radius of gyration $R_g(t)$ via lazy frame iteration (including a corrected `tidynamics` reference snippet).
-- **Strand Vector Autocorrelation & Pair Distances** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
+- **Strand Autocorrelation** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
 - **Multi-Tau Autocorrelation** (`plot_multi_tau_correlator.py`): Accumulate the autocorrelation of a scalar signal on the fly with [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator).
 
 <!-- thumbnail-parent-div-open -->
@@ -1889,14 +1889,14 @@ PDMS entanglement densities and shear moduli.
 
 <a id="sphx-glr-auto-examples-dpd-simulations"></a>
 
-# Dissipative Particle Dynamics (DPD) Simulations
+# DPD Simulations
 
 `pylimer-tools` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,
 dynamic crosslinking, and finite-strain box deformations.
 The implementation is based on Groot and Warren [[GW97](acknowledgements.html.md#id26)],
 Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)], Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](acknowledgements.html.md#id10)], and
-Schneider and De Pablo [[SDP23](acknowledgements.html.md#id9)]. [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) lists how to
+Schneider and De Pablo [[SDP23](acknowledgements.html.md#id9)]. [Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) lists how to
 configure the simulator for the procedures of these and other reference papers
 (Nikunen *et al.* [[NVK07](acknowledgements.html.md#id27)], Masubuchi *et al.* [[MLBohm+16](acknowledgements.html.md#id28)]).
 
@@ -1905,32 +1905,32 @@ Refer to the full documentation of the DPD simulator in the
 
 ## Available Examples
 
-- [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) —
+- [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md) —
   Temperature control against the time step, the equation of state, and a
   demixing A/B fluid with per-type repulsions
   ([`config_pair_a()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_pair_a)), as in
   Groot and Warren [[GW97](acknowledgements.html.md#id26)].
-- [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) —
+- [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md) —
   Stiff bonds with a rest length
   ([`config_bond_rest_length()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)) that make
   chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   Nikunen *et al.* [[NVK07](acknowledgements.html.md#id27)].
-- [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md) — Introductory
+- [Introduction to DPD](auto_examples/dpd_simulations/plot_dpd_simulation.html.md) — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
   thermodynamic/stress outputs and plotting diagonal stress components,
   temperature, and pressure.
-- [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md) — Multi-scale
+- [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md) — Multi-scale
   comparison of shear stress relaxation $G(t)$ across equilibrium
   Green–Kubo ([`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)), uniaxial step/ramp
   deformation, and static-graph Normal Mode Analysis / MEHP force balance for
   entangled melts and crosslinked $f=4$ networks.
-- [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md) —
+- [DPD Curing vs. MC Linking](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md) —
   Comparison of in-situ DPD dynamic crosslinking
   ([`config_bond_formation()`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator.config_bond_formation)) against
   instantaneous Monte Carlo synthesis ([`MCUniverseGenerator`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator))
   across curing kinetics, loop spectra, crosslink homogeneity, strand
   conformations, MEHP shear moduli, and OpenMP RNG determinism.
-- [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md) — Simple
+- [Shear Deformation](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md) — Simple
   shear ($\gamma = 1.0 > 0.5$) and combined $(xy, xz)$ triclinic
   box deformations using exact Voronoi minimum-image PBC and LLL-reduced
   neighbour lists, with Poynting normal stress $N_1(t)$ and cross-validation
@@ -1950,7 +1950,7 @@ Refer to the full documentation of the DPD simulator in the
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>
 
-# Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)
+# Nikunen et al. (2007)
 
 Soft DPD beads let polymer chains pass through each other, so a plain DPD melt
 shows Rouse instead of reptation dynamics. Nikunen *et al.* [[NVK07](acknowledgements.html.md#id27)]
@@ -1968,7 +1968,7 @@ $\sigma = 3$, $\gamma = 4.5$) with
 the bond-length statistics with the values reported in the paper.
 
 Like the paper, it uses the DPD-VV integrator and Gaussian random numbers, see
-[Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures).
+[Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 23-34 -->
 ```Python
@@ -2071,7 +2071,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.088 seconds)
+**Total running time of the script:** (0 minutes 3.994 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>
 
@@ -2086,7 +2086,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
-# DPD Simulations
+# Introduction to DPD
 
 This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools.
 
@@ -2263,7 +2263,7 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 1.604 seconds)
+**Total running time of the script:** (0 minutes 1.549 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
@@ -2278,7 +2278,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
 
-# DPD Fundamentals: Reproducing Groot & Warren (1997)
+# Groot & Warren (1997)
 
 This example checks the core DPD force field and integrator of
 [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) against three results of
@@ -2294,7 +2294,7 @@ Groot and Warren [[GW97](acknowledgements.html.md#id26)]:
    $a_{AB} = a_{AA} + \chi / 0.286$ (their Eq. 24 for single beads at
    $\rho = 3$) make an A/B fluid demix once $\chi$ is large enough.
 
-See [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for how the simulator maps to the
+See [Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for how the simulator maps to the
 procedures of other reference papers.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 22-70 -->
@@ -2475,7 +2475,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 6.489 seconds)
+**Total running time of the script:** (0 minutes 6.867 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
 
@@ -2490,7 +2490,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
-# DPD Simple Shear & Triclinic Deformation Rheology
+# Shear Deformation
 
 This example demonstrates simple shear and combined triclinic box deformations
 with [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.html.md#pylimer_tools_cpp.DPDSimulator) using exact Voronoi minimum-image
@@ -2727,7 +2727,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.460 seconds)
+**Total running time of the script:** (0 minutes 0.423 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
@@ -2742,7 +2742,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
-# Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network
+# Slip-Spring Rheology
 
 Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 mesoscopic dynamics and entangled polymer rheology (Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)],
@@ -3339,7 +3339,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.049 seconds)
+**Total running time of the script:** (0 minutes 1.021 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
@@ -3354,7 +3354,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>
 
-# In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis
+# DPD Curing vs. MC Linking
 
 Polymer networks in `pylimer-tools` can be synthesized through two
 fundamentally different pathways:
@@ -4064,7 +4064,7 @@ print(summary_df.to_string(index=False))
 0.94    86.2          4.00         3.33      0.61     0.91      6.00     4.61    0.0552   0.0334     0.2304    0.1807
 ```
 
-**Total running time of the script:** (0 minutes 0.644 seconds)
+**Total running time of the script:** (0 minutes 0.601 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>
 
@@ -4073,7 +4073,7 @@ print(summary_df.to_string(index=False))
 
 <a id="sphx-glr-auto-examples-force-balance"></a>
 
-# Force Balance, Maximum Entropy Homogenization Procedures
+# Force Balance & MEHP
 
 pylimer-tools provides a unified implementation of the Force Balance [[BG25](acknowledgements.html.md#id12)], Maximum Entropy Homogenization Procedure (MEHP) [[Gus19](acknowledgements.html.md#id8)] to reduce polymer networks to their minimum energy, maximum entropy homogenized state.
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.
@@ -4111,17 +4111,17 @@ See:
 - [Force Balance](auto_examples/force_balance/plot_force_balance.html.md) for an introductory walkthrough of loading a network, sampling static entanglement links, relaxing forces with [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver), and decomposing directional moduli against the phantom baseline,
 - [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md) for using interchangeable [`MEHPForceEvaluator`](api/pylimer_tools_cpp.MEHPForceEvaluator.html.md#pylimer_tools_cpp.MEHPForceEvaluator) models (Hookean, inverse-Langevin, and custom Python evaluators) and solver strategies inside [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator),
 - [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md) for measuring the shear modulus via uniaxial deformation and Cauchy deviatoric stress as an alternative to equilibrium $\Gamma$ factors,
-- [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
-- [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
-- [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for a comparison of dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
+- [Entanglement Sampling](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md) for a detailed benchmark and comparison of discrete vs. on-demand sampling methods,
+- [Entanglement Models](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md) for the difference between modeling entanglements as rigid merged links ([`MERGED_LINKS`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS)) versus compliant Hookean springs ([`SPRING`](api/pylimer_tools_cpp.EntanglementMode.html.md#pylimer_tools_cpp.EntanglementMode.SPRING)),
+- [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for a comparison of dynamic contour slipping ([`SLIDING`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.SLIDING)) versus fixed entanglement links ([`FIXED`](api/pylimer_tools_cpp.SlipMode.html.md#pylimer_tools_cpp.SlipMode.FIXED)) using [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver),
 - [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md) for the removal of inactive strands/entanglements via [`StructureSimplificationMode`](api/pylimer_tools_cpp.StructureSimplificationMode.html.md#pylimer_tools_cpp.StructureSimplificationMode) and the impact of pre-filtering dangling chains during entanglement sampling,
 - [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md) for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
 - [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md) for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length $N$, conversion $p$, and stoichiometric imbalance $r$,
-- [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
-- [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
-- [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
-- [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
-- [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
+- [Representative Volume](auto_examples/force_balance/plot_representative_volume_pdms.html.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
+- [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
+- [Finite Extensibility](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
+- [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
+- [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -4137,7 +4137,7 @@ See:
 
 <a id="sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
-# Entanglement Links vs. Springs
+# Entanglement Models
 
 In [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) with [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver)
 (Gusev [[Gus19](acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)]), users can choose between two representations
@@ -4151,7 +4151,7 @@ for sampled entanglements via `entanglement_mode`:
    $2 N_{\text{ent}}$ extra nodes and $N_{\text{ent}}$ extra springs.
 
 With [`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.html.md#pylimer_tools_cpp.LinearSystemMEHPSolver), entanglements **do not slip** along the chain
-contour (see [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for dynamic contour slipping with
+contour (see [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md) for dynamic contour slipping with
 [`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 20-40 -->
@@ -4251,7 +4251,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.182 seconds)
+**Total running time of the script:** (0 minutes 0.177 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
@@ -4557,7 +4557,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 
 <a id="sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>
 
-# Slipping vs. Fixed Entanglement Links
+# Slipping vs. Fixed Links
 
 In [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) (Gusev [[Gus19](acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)])
 with [`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md#pylimer_tools_cpp.SlipLinkRelaxationSolver) ([`MEHPSlipLinkSolverConfig`](api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html.md#pylimer_tools_cpp.MEHPSlipLinkSolverConfig)),
@@ -4673,7 +4673,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.237 seconds)
+**Total running time of the script:** (0 minutes 0.220 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>
 
@@ -4857,7 +4857,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 
 <a id="sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
-# Entanglement Sampling Methods
+# Entanglement Sampling
 
 In polymer network elasticity simulations using the Maximum Entropy Homogenization
 Procedure (MEHP) and Force Balance (Gusev [[Gus19](acknowledgements.html.md#id8)], Bernhard and Gusev [[BG25](acknowledgements.html.md#id12)]),
@@ -5076,7 +5076,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 0.864 seconds)
+**Total running time of the script:** (0 minutes 0.829 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
@@ -5091,7 +5091,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Py
 
 <a id="sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
-# Representative Volume Study for PDMS Networks
+# Representative Volume
 
 When predicting the equilibrium shear modulus $G$ of polymer networks via
 Monte Carlo network generation ([`MCUniverseGenerator`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator)),
@@ -5297,7 +5297,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.390 seconds)
+**Total running time of the script:** (0 minutes 1.292 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
@@ -5948,7 +5948,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
-# General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity
+# Triclinic Deformations
 
 This example demonstrates general 3D affine and triclinic box deformations in
 [`Box`](api/pylimer_tools_cpp.Box.html.md#pylimer_tools_cpp.Box) and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)
@@ -6329,7 +6329,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.545 seconds)
+**Total running time of the script:** (0 minutes 0.510 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
@@ -6344,7 +6344,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
-# Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes
+# MMT vs. MEHP
 
 Miller–Macosko recursive probability theory (MMT, Macosko and Miller [[MM76a](acknowledgements.html.md#id5)],
 Miller and Macosko [[MM76b](acknowledgements.html.md#id6)], Miller *et al.* [[MVM79](acknowledgements.html.md#id16)]) provides closed-form
@@ -6999,7 +6999,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.844 seconds)
+**Total running time of the script:** (0 minutes 0.775 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
@@ -7014,7 +7014,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 
 <a id="sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
-# Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)
+# Coarse-Graining
 
 Real polymer elastomers span more than an order of magnitude in entanglement
 plateau modulus ($G_e = 0.25\text{–}4.38\,\text{MPa}$) and entanglement
@@ -7685,7 +7685,7 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 1.584 seconds)
+**Total running time of the script:** (0 minutes 1.568 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
@@ -7700,7 +7700,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 
 <a id="sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
-# Finite Extensibility & Large-Strain Stiffening
+# Finite Extensibility
 
 This example investigates finite-chain extensibility and large-strain stiffening in
 end-linked PDMS networks using [`NonGaussianSpringForceEvaluator`](api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator)
@@ -8431,7 +8431,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.099 seconds)
+**Total running time of the script:** (0 minutes 1.045 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
@@ -8464,15 +8464,15 @@ the current implementation is more powerful, as needed for Bernhard and Gusev [[
 ## Examples in This Section
 
 - **Simple Crosslinked Network** (`plot_simple_crosslinked_network.py`): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
-- **Adding Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Topology Information** (`plot_add_angles.py`): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
 - **Multi-Component System** (`plot_multi_component_system.py`): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
 - **Polydisperse Network** (`plot_polydisperse_system.py`): Sampling log-normal strand lengths and verifying the realized polydispersity index.
-- **Tetra-PEG Network Generation** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
-- **Generate Vulcanized Networks** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
-- **Custom Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Tetra-PEG Network** (`plot_tetra_peg_network.py`): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Vulcanized Network** (`plot_vulcanized_network.py`): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Crosslinking Callbacks** (`plot_custom_crosslinking_callback.py`): Using `link_strands_callback` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (`plot_monte_carlo_configuration.py`): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
-- **Sampling Beads** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
-- **Algorithmic & PBC Failure Modes** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
+- **Bead Sampling** (`plot_chain_equilibration_modes.py`): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
+- **Cutoff & PBC Artifacts** (`plot_mc_cutoff_and_pbc_artifacts.py`): Multi-seed ensemble study quantifying `MaxDistanceProvider` tail truncation and `assume_box_large_enough` minimum-image collapse.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->
@@ -8563,7 +8563,7 @@ assert math.isclose(
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 76-80 -->
 
-Refer to [File I/O: Readers & Writers](auto_examples/readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for how you can save the universe to a file.
+Refer to [Readers & Writers](auto_examples/readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for how you can save the universe to a file.
 
 For now, we will show that this produces a variety of different strand
 lengths:
@@ -8717,7 +8717,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-network-generator-plot-add-angles-py"></a>
 
-# Adding Topology Information
+# Topology Information
 
 The generated networks can include topological information.
 
@@ -8844,7 +8844,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.056 seconds)
+**Total running time of the script:** (0 minutes 0.051 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-add-angles-py"></a>
 
@@ -9019,7 +9019,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
-# Generate Vulcanized Networks
+# Vulcanized Network
 
 In this example, we create a vulcanized network using the pylimer-tools library.
 
@@ -9118,7 +9118,7 @@ Saved vulcanized network to temporary file: vulcanized_network.data
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 95-99 -->
 
-Refer to [File I/O: Readers & Writers](auto_examples/readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for more details on how you can save the universe to a file.
+Refer to [Readers & Writers](auto_examples/readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for more details on how you can save the universe to a file.
 
 For now, we will show that this produces a variety of different strand
 lengths:
@@ -9139,7 +9139,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.278 seconds)
+**Total running time of the script:** (0 minutes 0.259 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
@@ -9154,7 +9154,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
-# Custom Crosslinking Callbacks
+# Crosslinking Callbacks
 
 This example demonstrates how to use the [`link_strands_callback()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_callback)
 method to create custom crosslinking procedures
@@ -9307,7 +9307,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.273 seconds)
+**Total running time of the script:** (0 minutes 0.266 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
@@ -9322,7 +9322,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
 
-# Sampling Beads: Metropolis vs. Exact Gaussian Chains
+# Bead Sampling
 
 [`MCUniverseGenerator`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator) places the cross-linkers and
 links the strands first. The beads in between are only sampled when they are
@@ -9429,17 +9429,17 @@ for label, mode, n_steps in settings:
 
 ```none
                  mode    <b^2>  <b^4>/<b^2>^2  time [ms]
-  Metropolis, 0 steps   0.9998         1.5615       37.9
-  Metropolis, 1 steps   0.9995         1.5767       31.2
-  Metropolis, 2 steps   0.9993         1.5895       32.9
-  Metropolis, 5 steps   0.9992         1.6178       38.5
- Metropolis, 10 steps   0.9971         1.6445       50.9
- Metropolis, 20 steps   0.9989         1.6608       70.4
- Metropolis, 50 steps   1.0000         1.6657      134.2
-Metropolis, 100 steps   0.9989         1.6675      233.3
-Metropolis, 200 steps   0.9988         1.6689      431.0
-Metropolis, 500 steps   0.9978         1.6653     1008.2
-       Exact Gaussian   0.9991         1.6676       28.4
+  Metropolis, 0 steps   0.9998         1.5615       34.5
+  Metropolis, 1 steps   0.9995         1.5767       29.5
+  Metropolis, 2 steps   0.9993         1.5895       30.5
+  Metropolis, 5 steps   0.9992         1.6178       37.2
+ Metropolis, 10 steps   0.9971         1.6445       46.1
+ Metropolis, 20 steps   0.9989         1.6608       66.6
+ Metropolis, 50 steps   1.0000         1.6657      126.8
+Metropolis, 100 steps   0.9989         1.6675      221.1
+Metropolis, 200 steps   0.9988         1.6689      403.6
+Metropolis, 500 steps   0.9978         1.6653      967.1
+       Exact Gaussian   0.9991         1.6676       27.6
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
@@ -9522,7 +9522,7 @@ plt.show()
 - Quantities that depend on the cross-linkers and the connectivity only,
   such as the phantom modulus, do not depend on this choice.
 
-**Total running time of the script:** (0 minutes 2.345 seconds)
+**Total running time of the script:** (0 minutes 2.209 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
 
@@ -9554,7 +9554,7 @@ Fine-tune the Monte Carlo network generation process in
   retains $\approx 99.9994\%$ of equilibrium conformations).
 - **Bead equilibration**: [`config_nr_of_mc_steps()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.config_nr_of_mc_steps)
   adjusts optional Monte Carlo bead relaxation steps beyond the Brownian bridge.
-  See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
+  See [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for how to sample Gaussian chains without them.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 23-89 -->
 ```Python
@@ -9630,7 +9630,7 @@ def _measure_mc_configuration(
 We compare `disable_max_distance()` against `use_zscore_max_distance(3.0, <b^2>)`
 and loop-probability weighting across 1,500 short PDMS strands ($N = 15$).
 For a full multi-seed study on large networks, see
-[Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md).
+[Cutoff & PBC Artifacts](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 96-207 -->
 ```Python
@@ -9771,7 +9771,7 @@ z=3.0 (loops=0.0)     : time =   1.65 ms | primary loops =  0.00% | secondary lo
 
 <a id="sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 
-# Tetra-PEG Network Generation
+# Tetra-PEG Network
 
 This example demonstrates how to create a tetra-PEG (tetra-functional polyethylene glycol)
 network using the [`add_star_crosslinkers()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers)
@@ -9926,7 +9926,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-27 13:53:52.423247
+Starting tetra-PEG network generation at 2026-12-27 14:29:44.923678
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -9946,7 +9946,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-27 13:53:52.433983
+Network generation completed at 2026-12-27 14:29:44.929502
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -10017,7 +10017,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.067 seconds)
+**Total running time of the script:** (0 minutes 0.054 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 
@@ -10032,7 +10032,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
-# Algorithmic & PBC Failure Modes: `MaxDistanceProvider` Bias & `assume_box_large_enough`
+# Cutoff & PBC Artifacts
 
 Accurate polymer network modeling requires not only physically sound force fields
 and topologies, but also awareness of two algorithmic shortcuts that trade
@@ -11010,7 +11010,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.180 seconds)
+**Total running time of the script:** (0 minutes 1.070 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
@@ -11028,20 +11028,20 @@ The corresponding class is [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalMo
 
 ## Available Examples
 
-- [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md) — Introductory
+- [Introduction to NMA](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md) — Introductory
   comparison of exact eigenvalue decomposition against approximate spectral solvers
   ([`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig), [`SLQConfig`](api/pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig),
   and [`HybridConfig`](api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig)) on a sample polymer network.
-- [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) — Large-scale
+- [KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md) — Large-scale
   comparison of KPM, SLQ, and Hybrid approximations against full eigenvalue
   decomposition across chain length, cross-link conversion, stoichiometry, and
   RVE box size for realistic PDMS networks with on-demand entanglement sampling.
-- [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md) — Analysis
+- [Limitations of KPM](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md) — Analysis
   of KPM low-frequency failure modes near percolation and in dangling-brush
   topologies (Jackson-kernel smearing and eigenvector localization), recovery via
   [`HybridConfig`](api/pylimer_tools_cpp.HybridConfig.html.md#pylimer_tools_cpp.HybridConfig), and the physics boundary between NMA
   and [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
-- [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md) —
+- [Topology & Viscoelasticity](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md) —
   Quantitative factor decomposition of $G_{\text{eq}}$, $G'(\omega)$,
   and $G''(\omega)$ (entanglements, loops, dangling/free chains, and
   strand-length distribution), ensemble correlations between normal mode eigenvalues
@@ -11097,7 +11097,7 @@ and SLQ ([`solve_approx()`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pyl
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
-# Normal Mode Analysis (NMA)
+# Introduction to NMA
 
 This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
 to predict the loss and storage modulus of polymer networks using exact eigenvalue
@@ -11231,10 +11231,10 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   19.614    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.026  753.1x                 12.58                81.47                   4.59                 40.40
-   SLQ    0.053  369.3x                  1.50                35.77                   0.86                  8.06
-Hybrid    0.200   98.3x                  0.10                 0.48                   0.15                  0.58
+ Exact   17.988    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.024  764.1x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.051  355.5x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.192   93.6x                  0.10                 0.48                   0.15                  0.58
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 130-134 -->
@@ -11274,7 +11274,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 20.387 seconds)
+**Total running time of the script:** (0 minutes 18.706 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
@@ -11289,7 +11289,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
-# KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks
+# KPM vs. Exact Eigenvalues
 
 Normal Mode Analysis (NMA) in [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer)
 predicts the linear viscoelastic storage modulus $G'(\omega)$ and loss
@@ -11463,10 +11463,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |   11.184 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.042 |   267.0x |                  1.17 |                10.00
-SLQ      |    0.045 |   246.1x |                  0.75 |                 2.17
-Hybrid   |    0.116 |    96.7x |                  0.39 |                 0.87
+Exact    |   10.357 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.040 |   259.1x |                  1.17 |                10.00
+SLQ      |    0.045 |   228.0x |                  0.75 |                 2.17
+Hybrid   |    0.120 |    86.3x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -11658,7 +11658,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 13.523 seconds)
+**Total running time of the script:** (0 minutes 12.479 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
@@ -11673,11 +11673,11 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Py
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
-# When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig
+# Limitations of KPM
 
 While the Kernel Polynomial Method ([`KPMConfig`](api/pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig)) reproduces
 viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked
-polymer networks ([KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
+polymer networks ([KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md)), its Chebyshev expansion has fundamental
 resolution limits near $\lambda \to 0$ (Gusev and Bernhard [[GB24](acknowledgements.html.md#id7)]). Specifically:
 
 1. **Finite resolution of the Jackson kernel**: KPM projects the zero modes of the
@@ -12351,7 +12351,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 3.138 seconds)
+**Total running time of the script:** (0 minutes 2.930 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
@@ -12366,7 +12366,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Py
 
 <a id="sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>
 
-# Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations
+# Topology & Viscoelasticity
 
 What topological features most strongly govern a polymer network’s equilibrium
 shear modulus $G_{\text{eq}}$, storage modulus $G'(\omega)$, and
@@ -13080,7 +13080,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-18).
 ```
 
-**Total running time of the script:** (0 minutes 1.702 seconds)
+**Total running time of the script:** (0 minutes 1.660 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>
 
@@ -13089,7 +13089,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Py
 
 <a id="sphx-glr-auto-examples-readers-writers"></a>
 
-# File I/O: Readers & Writers
+# Readers & Writers
 
 `pylimer-tools` provides comprehensive support for reading and writing LAMMPS and simulator file formats, enabling seamless integration with molecular dynamics workflows.
 
@@ -13120,7 +13120,7 @@ The library supports four main file I/O workflows:
 - **Time-Averaged Data Reader** (`plot_time_averaged_data_reader.py`): Read scalar and sectioned vector outputs from `fix ave/time` via `read_averages_file`.
 - **Correlated Averages Reader** (`plot_correlated_averages_reader.py`): Load autocorrelation outputs from `fix ave/correlate` and `fix ave/correlate/long`.
 - **Histogram Reader** (`plot_histogram_reader.py`): Parse and plot histogram outputs from `fix ave/hist`.
-- **pylimer-tools Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
+- **Simulator Output Reader** (`plot_pylimer_tools_output_reader.py`): Read averaged simulation outputs produced by `pylimer-tools` simulators via `read_avg_file`.
 
 **Caching & Units**
 
@@ -13141,7 +13141,7 @@ The library supports four main file I/O workflows:
 
 <a id="sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py"></a>
 
-# pylimer-tools Output Reader
+# Simulator Output Reader
 
 Read output from pylimer-tools’ own simulators.
 
@@ -21701,7 +21701,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-rouse-simulations"></a>
 
-# Rouse & Brownian Dynamics Simulations
+# Rouse Simulations
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via
@@ -21727,11 +21727,11 @@ LLT, or iterative Conjugate Gradient; by default, it is chosen automatically).
 
 See:
 
-- [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md) for
+- [Introduction to Rouse](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md) for
   deterministic normal-mode relaxation, linear solver comparison, external-force
   drift and creep/recoil, and stochastic Rouse MSD and end-to-end relaxation dynamics
   (including multi-tau analysis with [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator)).
-- [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md) for
+- [Architecture & Resistance](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md) for
   dynamics across linear, ring, star, complete, and weighted topologies and the exact
   fluctuation-resistance duality connecting [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md#pylimer_tools_cpp.RouseBrownianSimulator)
   and [`ResistanceDistanceAnalysis`](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis).
@@ -21750,7 +21750,7 @@ See:
 
 <a id="sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
-# Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics
+# Architecture & Resistance
 
 This example bridges [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md#pylimer_tools_cpp.RouseBrownianSimulator) and
 [`ResistanceDistanceAnalysis`](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis), illustrating how
@@ -22203,7 +22203,7 @@ plt.show()
 Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 1.752 seconds)
+**Total running time of the script:** (0 minutes 1.727 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
@@ -22218,7 +22218,7 @@ Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs
 
 <a id="sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
-# Rouse & Brownian Dynamics Simulation
+# Introduction to Rouse
 
 This example demonstrates how to use
 [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md#pylimer_tools_cpp.RouseBrownianSimulator) to simulate overdamped
@@ -22839,7 +22839,7 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 0.940 seconds)
+**Total running time of the script:** (0 minutes 0.921 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
@@ -22871,16 +22871,16 @@ pylimer-tools also provides a more advanced method for decomposing networks:
 
 If you want even more control, you could assemble your own decomposition algorithm using the [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) class and its methods, such as [`get_atoms_connected_to()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.get_atoms_connected_to).
 
-See [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md) for network decomposition examples,
+See [Structure Decomposition](auto_examples/structure_analysis/plot_decompose_structure.html.md) for network decomposition examples,
 [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md) for computing chain end-to-end distance distributions, and
-[Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+[Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
 ## Miller–Macosko Theory
 
 The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
 [`miller_macosko_theory`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_generalizations).
 
-See [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for how to reproduce published computations.
+See [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md) for how to reproduce published computations.
 
 ## Finding Loops
 
@@ -22890,7 +22890,7 @@ If you want to count the number of loops present in the network, as a function o
 
 Finally, to find the shortest loop a specific atom is involved in, you can use the [`find_minimal_order_loop_from()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.find_minimal_order_loop_from) method.
 
-See [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md) for an interactive demonstration.
+See [Loop Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md) for an interactive demonstration.
 
 #### CAUTION
 There are exponentially many paths between two crosslinkers of a network,
@@ -22910,7 +22910,7 @@ boundary conditions (PBC). As a result, it cannot distinguish a local
 (non-PBC, zero-tension) loop from a PBC-spanning (elastically active) loop.
 (Note that in an entangled network, even a non-PBC primary loop can become
 elastically active if an entanglement or slip-link is associated with it.)
-See [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md)
+See [Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md)
 for a side-by-side comparison with PBC- and/or entanglement-aware force-balance relaxation
 ([`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator)).
 
@@ -22923,9 +22923,9 @@ $\mathbf{L}^+$, random-walk commute times $C_{ij}$, and node resistance
 centralities directly from a [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe), sparse graph
 Laplacian matrix, or weighted edge list.
 
-See [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md) for
+See [Resistance Distance](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md) for
 analytical verifications, matrix diagnostics, and performance benchmarks on crosslinked networks, and
-[Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
+[Resistance vs. Stress](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md) for a multi-seed comparison
 of Foster’s edge leverage ($w_s R_{AB}$) and node resistance centrality against
 [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) force-balance load bearing in defect-rich networks.
 
@@ -22942,7 +22942,7 @@ zero-linking pokes, deduplicates multi-cycle crossings per strand pair, and
 returns [`LoopEntanglementResult`](api/pylimer_tools_cpp.LoopEntanglementResult.html.md#pylimer_tools_cpp.LoopEntanglementResult) ready for
 [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator).
 
-See [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md)
+See [Entanglement Detection](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md)
 for geometric motif verification and a quantitative comparison against realistic
 PDMS entanglement densities and shear moduli.
 
@@ -22960,7 +22960,7 @@ PDMS entanglement densities and shear moduli.
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
-# Decompose/Split Structure
+# Structure Decomposition
 
 This example demonstrates how to decompose a crosslinked polymer network into chains
 and analyze its structure using pylimer-tools.
@@ -23029,7 +23029,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.039 seconds)
+**Total running time of the script:** (0 minutes 0.030 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
@@ -23125,7 +23125,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py"></a>
 
-# Loop Finding and Analysis
+# Loop Analysis
 
 This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
 
@@ -23209,7 +23209,7 @@ print(
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
-# Extract Synthesis Parameters
+# Synthesis Parameters
 
 This example demonstrates how to analyze the structure of a crosslinked polymer network
 to get the stoichiometric imbalance $r$,
@@ -23281,7 +23281,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.035 seconds)
+**Total running time of the script:** (0 minutes 0.034 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
@@ -23296,7 +23296,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
-# Topological Leaf Pruning vs. PBC-Aware Force Balance
+# Leaf Pruning & PBC
 
 [`peel_topological_leaves()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.peel_topological_leaves) and
 [`identify_active_atoms()`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.identify_active_atoms) perform an iterative
@@ -23500,7 +23500,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.081 seconds)
+**Total running time of the script:** (0 minutes 0.085 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
@@ -23515,7 +23515,7 @@ plt.show()
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>
 
-# Reproducing Published Miller–Macosko Computations
+# Published MMT Results
 
 This example reproduces computations of the original publications on the Miller–Macosko
 theory (MMT) with [`miller_macosko_theory`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and
@@ -23527,7 +23527,7 @@ theory (MMT) with [`miller_macosko_theory`](pylimer_tools.calc.html.md#module-py
 4. the modulus of ideal end-linked networks (Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]), and
 5. the modulus of extracted PDMS networks from their soluble fraction (Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]).
 
-See [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.html.md#miller-macosko-theory) for the list of all equations, including the misprinted ones.
+See [Miller–Macosko Theory](miller_macosko_theory.html.md#miller-macosko-theory) for the list of all equations, including the misprinted ones.
 
 Throughout, `p` is the conversion of the *crosslinkers’* reactive sites, and $r$ is the
 number of the crosslinkers’ sites divided by the number of the strands’ sites.
@@ -23835,7 +23835,7 @@ for r, soluble_fraction in ((1.420, 0.1076), (1.226, 0.0431), (1.090, 0.0189)):
 1.090   0.0189   0.8130    0.1970
 ```
 
-**Total running time of the script:** (0 minutes 0.431 seconds)
+**Total running time of the script:** (0 minutes 0.442 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>
 
@@ -23850,7 +23850,7 @@ for r, soluble_fraction in ((1.420, 0.1076), (1.226, 0.0431), (1.090, 0.0189)):
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
-# Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters
+# Entanglement Detection
 
 An entanglement that cannot unravel without chain scission or end-slippage
 must involve mutually linked polymer loops (nonzero topological Gauss linking
@@ -24411,7 +24411,7 @@ Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-26).
 ```
 
-**Total running time of the script:** (0 minutes 0.770 seconds)
+**Total running time of the script:** (0 minutes 0.743 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
@@ -24426,7 +24426,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Py
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
-# Topological Resistance Distance & Commute Time Analysis
+# Resistance Distance
 
 This example demonstrates how to use
 [`ResistanceDistanceAnalysis`](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md#pylimer_tools_cpp.ResistanceDistanceAnalysis) to analyze the
@@ -25070,19 +25070,19 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 0.87 ms
-  Batched multi-RHS: 0.39 ms (speedup: 2.22x)
+  Individual solves: 1.02 ms
+  Batched multi-RHS: 0.32 ms (speedup: 3.18x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   47.81 ms
-  All-pairs chunk_size=1:         0.35 ms
-  All-pairs chunk_size=128:       0.48 ms (vs loop: 100.4x, vs chunk=1: 0.74x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    4.18 ms
-  Kirchhoff fast (chunked):       0.06 ms (speedup: 73.0x, |diff|: 3.37e-07)
+  Pairwise loop (44,850 pairs):   48.89 ms
+  All-pairs chunk_size=1:         0.34 ms
+  All-pairs chunk_size=128:       0.47 ms (vs loop: 103.9x, vs chunk=1: 0.72x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    4.36 ms
+  Kirchhoff fast (chunked):       0.05 ms (speedup: 96.1x, |diff|: 3.37e-07)
 ```
 
-**Total running time of the script:** (0 minutes 0.805 seconds)
+**Total running time of the script:** (0 minutes 0.800 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
@@ -25097,7 +25097,7 @@ All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
-# Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks
+# Resistance vs. Stress
 
 How accurately can **purely topological** descriptors derived from the
 strand-level weighted graph Laplacian $\mathbf{L}$ predict spatial
@@ -25860,7 +25860,7 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.004 seconds)
+**Total running time of the script:** (0 minutes 0.978 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
@@ -25876,7 +25876,7 @@ Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), 
 ## Examples in This Section
 
 - **Trajectory Analysis** (`plot_trajectory_analysis.py`): Compute mean-square displacement (MSD) with `compute_msd_for_atoms` and track radius of gyration $R_g(t)$ via lazy frame iteration (including a corrected `tidynamics` reference snippet).
-- **Strand Vector Autocorrelation & Pair Distances** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
+- **Strand Autocorrelation** (`plot_bond_vector_autocorrelation.py`): Separate interior from PBC-wrapping bonded pairs and compute vector autocorrelations, unwrapped end-to-end vectors, and bond-length distributions with `compute_distance_autocorrelation_from_to`, `compute_vector_from_to_atoms`, and `compute_distance_from_to_atoms`.
 - **Multi-Tau Autocorrelation** (`plot_multi_tau_correlator.py`): Accumulate the autocorrelation of a scalar signal on the fly with [`Correlator`](api/pylimer_tools_cpp.Correlator.html.md#pylimer_tools_cpp.Correlator).
 
 <!-- thumbnail-parent-div-open -->
@@ -26126,7 +26126,7 @@ msd_result = np.mean(
 
 <a id="sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
 
-# Strand Vector Autocorrelation & Pair Distances
+# Strand Autocorrelation
 
 This example demonstrates the pair-vector trajectory methods of
 [`UniverseSequence`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence):
@@ -26388,7 +26388,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 2.780 seconds)
+**Total running time of the script:** (0 minutes 2.718 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
 
@@ -27189,7 +27189,7 @@ $A$ sites, $A$ sites react with $B$ sites only, and there are no loops in finite
 #### NOTE
 The homopolymerization of $A_f$, in which $A$ sites react with each other, is
 included: every bond is a massless, completely reacted $B_2$, of which there are
-$p / 2$ per $A$ site. See [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.html.md#miller-macosko-theory).
+$p / 2$ per $A$ site. See [Miller–Macosko Theory](miller_macosko_theory.html.md#miller-macosko-theory).
 
 ### *class* pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses(number_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), weight_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity))
 
@@ -27461,7 +27461,7 @@ and all reactive sites of a kind to be equally reactive.
 See [`miller_macosko_generalizations`](pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_generalizations) for mixtures of any functionalities,
 average molar masses before the gel point, the composition of the sol, and
 the unequal reactivity of Miller and Macosko [[MM78](acknowledgements.html.md#id15)],
-and [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.html.md#miller-macosko-theory) for the equations of the original publications,
+and [Miller–Macosko Theory](miller_macosko_theory.html.md#miller-macosko-theory) for the equations of the original publications,
 including their misprints.
 
 #### NOTE
@@ -31589,7 +31589,7 @@ Dissipative particle dynamics (DPD, Groot and Warren [[GW97](acknowledgements.ht
 slip-springs as presented by Langeloth *et al.* [[LMBohmMullerPlathe13](acknowledgements.html.md#id11)]
 and Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](acknowledgements.html.md#id10)].
 
-See [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for how to configure it for the procedures
+See [Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for how to configure it for the procedures
 of these and other reference papers.
 
 Get an instance of this class
@@ -32014,7 +32014,7 @@ only with `FULL_FORCE` do beads and slip-springs sample the same energy.
 
 Configure the acceptance rule of the slip-spring relocation move.
 
-See [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for its derivation.
+See [Published DPD Procedures](dpd_reference_procedures.html.md#dpd-reference-procedures) for its derivation.
 
 * **Parameters:**
   **acceptance** – [`SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS`](api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md#pylimer_tools_cpp.SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS) (default),
@@ -39836,16 +39836,16 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:14.336** total execution time for 6 files **from auto_examples/dpd_simulations**:
+**00:14.456** total execution time for 6 files **from auto_examples/dpd_simulations**:
 
-| Example                                                                                                                                                                                                                             | Time      |   Mem (MB) |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [DPD Fundamentals: Reproducing Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)               | 00:06.489 |          0 |
-| [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`)       | 00:04.088 |          0 |
-| [DPD Simulations](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                                                                             | 00:01.604 |          0 |
-| [Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)        | 00:01.049 |          0 |
-| [In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`) | 00:00.644 |          0 |
-| [DPD Simple Shear & Triclinic Deformation Rheology](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                             | 00:00.460 |          0 |
+| Example                                                                                                                                                                                   | Time      |   Mem (MB) |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)   | 00:06.867 |          0 |
+| [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`) | 00:03.994 |          0 |
+| [Introduction to DPD](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                               | 00:01.549 |          0 |
+| [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)            | 00:01.021 |          0 |
+| [DPD Curing vs. MC Linking](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`)     | 00:00.601 |          0 |
+| [Shear Deformation](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                   | 00:00.423 |          0 |
 
 
 # auto_examples/force_balance/sg_execution_times.html.md
@@ -39854,24 +39854,24 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:08.456** total execution time for 14 files **from auto_examples/force_balance**:
+**00:08.128** total execution time for 14 files **from auto_examples/force_balance**:
 
-| Example                                                                                                                                                                                                                                                            | Time      |   Mem (MB) |
-|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`) | 00:01.584 |          0 |
-| [Representative Volume Study for PDMS Networks](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)                                                        | 00:01.390 |          0 |
-| [Finite Extensibility & Large-Strain Stiffening](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)                                           | 00:01.099 |          0 |
-| [Entanglement Sampling Methods](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`)                                                            | 00:00.864 |          0 |
-| [Mean-Field Theory (MMT) vs. Spatial MC + MEHP Across Gelation & Loop Regimes](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)                 | 00:00.844 |          0 |
-| [General Triclinic Deformations: Simple Shear, Pure Shear & Frame Objectivity](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)                           | 00:00.545 |          0 |
-| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                                                                                      | 00:00.479 |          0 |
-| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`)                                                                    | 00:00.468 |          0 |
-| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                                                                                                  | 00:00.252 |          0 |
-| [Slipping vs. Fixed Entanglement Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                                                                      | 00:00.237 |          0 |
-| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                                                                                             | 00:00.192 |          0 |
-| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                                                                                    | 00:00.187 |          0 |
-| [Entanglement Links vs. Springs](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)                                                                     | 00:00.182 |          0 |
-| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                                                                                               | 00:00.133 |          0 |
+| Example                                                                                                                                                                                         | Time      |   Mem (MB) |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`)   | 00:01.568 |          0 |
+| [Representative Volume](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)             | 00:01.292 |          0 |
+| [Finite Extensibility](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)  | 00:01.045 |          0 |
+| [Entanglement Sampling](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`) | 00:00.829 |          0 |
+| [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)              | 00:00.775 |          0 |
+| [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)              | 00:00.510 |          0 |
+| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                   | 00:00.479 |          0 |
+| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`) | 00:00.468 |          0 |
+| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                               | 00:00.252 |          0 |
+| [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                | 00:00.220 |          0 |
+| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                          | 00:00.192 |          0 |
+| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                 | 00:00.187 |          0 |
+| [Entanglement Models](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)             | 00:00.177 |          0 |
+| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                            | 00:00.133 |          0 |
 
 
 # auto_examples/network_generator/sg_execution_times.html.md
@@ -39880,20 +39880,20 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:04.787** total execution time for 10 files **from auto_examples/network_generator**:
+**00:04.499** total execution time for 10 files **from auto_examples/network_generator**:
 
-| Example                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
-|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                                    | 00:02.345 |          0 |
-| [Algorithmic & PBC Failure Modes: MaxDistanceProvider Bias & assume_box_large_enough](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`) | 00:01.180 |          0 |
-| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)                                                               | 00:00.301 |          0 |
-| [Generate Vulcanized Networks](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                                                                          | 00:00.278 |          0 |
-| [Custom Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`)                                                     | 00:00.273 |          0 |
-| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                                                                                | 00:00.158 |          0 |
-| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)                                                                        | 00:00.069 |          0 |
-| [Tetra-PEG Network Generation](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                                                                            | 00:00.067 |          0 |
-| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`)                                                            | 00:00.061 |          0 |
-| [Adding Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                                                                           | 00:00.056 |          0 |
+| Example                                                                                                                                                                                      | Time      |   Mem (MB) |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                | 00:02.209 |          0 |
+| [Cutoff & PBC Artifacts](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`)   | 00:01.070 |          0 |
+| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)    | 00:00.301 |          0 |
+| [Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`) | 00:00.266 |          0 |
+| [Vulcanized Network](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                         | 00:00.259 |          0 |
+| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                     | 00:00.158 |          0 |
+| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)             | 00:00.069 |          0 |
+| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`) | 00:00.061 |          0 |
+| [Tetra-PEG Network](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                            | 00:00.054 |          0 |
+| [Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                       | 00:00.051 |          0 |
 
 
 # auto_examples/normal_mode_analysis/sg_execution_times.html.md
@@ -39902,14 +39902,14 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:38.750** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
+**00:35.775** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
 
-| Example                                                                                                                                                                                                                                                                 | Time      |   Mem (MB) |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Normal Mode Analysis (NMA)](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                                                                     | 00:20.387 |          0 |
-| [KPM, SLQ & Hybrid vs. Full Eigenvalue Normal Mode Analysis for PDMS Networks](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                         | 00:13.523 |          0 |
-| [When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                 | 00:03.138 |          0 |
-| [Topological Drivers of Viscoelasticity and Normal Mode Eigenvalue Correlations](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:01.702 |          0 |
+| Example                                                                                                                                                                                                             | Time      |   Mem (MB) |
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Introduction to NMA](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                        | 00:18.706 |          0 |
+| [KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                        | 00:12.479 |          0 |
+| [Limitations of KPM](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                             | 00:02.930 |          0 |
+| [Topology & Viscoelasticity](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:01.660 |          0 |
 
 
 # auto_examples/readers_writers/sg_execution_times.html.md
@@ -39933,7 +39933,7 @@ Get the maximum distance for a given N.
 | [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.061 |          0 |
 | [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.051 |          0 |
 | [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.040 |          0 |
-| [pylimer-tools Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)              | 00:00.032 |          0 |
+| [Simulator Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)                  | 00:00.032 |          0 |
 | [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.026 |          0 |
 
 
@@ -39943,12 +39943,12 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:02.692** total execution time for 2 files **from auto_examples/rouse_simulations**:
+**00:02.648** total execution time for 2 files **from auto_examples/rouse_simulations**:
 
-| Example                                                                                                                                                                                                                                              | Time      |   Mem (MB) |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:01.752 |          0 |
-| [Rouse & Brownian Dynamics Simulation](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                                                 | 00:00.940 |          0 |
+| Example                                                                                                                                                                                               | Time      |   Mem (MB) |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Architecture & Resistance](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:01.727 |          0 |
+| [Introduction to Rouse](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                 | 00:00.921 |          0 |
 
 
 # auto_examples/sg_execution_times.html.md
@@ -39970,19 +39970,19 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:03.271** total execution time for 9 files **from auto_examples/structure_analysis**:
+**00:03.220** total execution time for 9 files **from auto_examples/structure_analysis**:
 
-| Example                                                                                                                                                                                                                                                    | Time      |   Mem (MB) |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`) | 00:01.004 |          0 |
-| [Topological Resistance Distance & Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)                             | 00:00.805 |          0 |
-| [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`)      | 00:00.770 |          0 |
-| [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md#sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py) (`plot_miller_macosko_literature.py`)                                         | 00:00.431 |          0 |
-| [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)                          | 00:00.081 |          0 |
-| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                                                                       | 00:00.075 |          0 |
-| [Decompose/Split Structure](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                                                                             | 00:00.039 |          0 |
-| [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                                                                            | 00:00.035 |          0 |
-| [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                                                         | 00:00.034 |          0 |
+| Example                                                                                                                                                                                               | Time      |   Mem (MB) |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Resistance vs. Stress](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`)                | 00:00.978 |          0 |
+| [Resistance Distance](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)            | 00:00.800 |          0 |
+| [Entanglement Detection](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`) | 00:00.743 |          0 |
+| [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md#sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py) (`plot_miller_macosko_literature.py`)                | 00:00.442 |          0 |
+| [Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)       | 00:00.085 |          0 |
+| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                  | 00:00.075 |          0 |
+| [Loop Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                | 00:00.034 |          0 |
+| [Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                               | 00:00.034 |          0 |
+| [Structure Decomposition](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                          | 00:00.030 |          0 |
 
 
 # auto_examples/trajectory_analysis/sg_execution_times.html.md
@@ -39991,12 +39991,12 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:04.727** total execution time for 3 files **from auto_examples/trajectory_analysis**:
+**00:04.665** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
-| Example                                                                                                                                                                                                              | Time      |   Mem (MB) |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Strand Vector Autocorrelation & Pair Distances](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:02.780 |          0 |
-| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:01.759 |          0 |
-| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.188 |          0 |
+| Example                                                                                                                                                                                      | Time      |   Mem (MB) |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
+| [Strand Autocorrelation](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:02.718 |          0 |
+| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                    | 00:01.759 |          0 |
+| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)            | 00:00.188 |          0 |
 
 

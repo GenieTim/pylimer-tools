@@ -18,8 +18,8 @@
 .. _sphx_glr_auto_examples_trajectory_analysis_plot_bond_vector_autocorrelation.py:
 
 
-Strand Vector Autocorrelation & Pair Distances
-==============================================
+Strand Autocorrelation
+======================
 
 This example demonstrates the pair-vector trajectory methods of
 :class:`~pylimer_tools_cpp.UniverseSequence`:
@@ -325,7 +325,7 @@ artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.780 seconds)
+   **Total running time of the script:** (0 minutes 2.718 seconds)
 
 
 .. _sphx_glr_download_auto_examples_trajectory_analysis_plot_bond_vector_autocorrelation.py:

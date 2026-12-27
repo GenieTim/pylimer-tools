@@ -46,7 +46,7 @@ Purely topological utilities such as [`pylimer_tools_cpp.Universe.peel_topologic
 they retain all 2-core cycles (including local non-PBC loops, which can still become
 elastically active when an entanglement or slip-link is associated with them) and prune all
 crosslinker-less rings (even PBC-spanning ones). See
-[Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.md) for an
+[Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.md) for an
 example comparing topological leaf pruning with PBC-aware MEHP force balance.
 
 ## Network Generation with MCUniverseGenerator
@@ -56,7 +56,7 @@ example comparing topological leaf pruning with PBC-aware MEHP force balance.
 beads are sampled. By default (`METROPOLIS_MC` with 0 steps), the size of the strands is right,
 but the bond lengths are not distributed as in a Gaussian chain. `EXACT_GAUSSIAN` samples
 Gaussian chains directly, but uses $\langle b^2 \rangle$ only, so it does not suit bonds of
-(nearly) fixed length. See [Sampling Beads: Metropolis vs. Exact Gaussian Chains](auto_examples/network_generator/plot_chain_equilibration_modes.md) for a comparison.
+(nearly) fixed length. See [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.md) for a comparison.
 
 **Linking to a soluble fraction**:
 [`link_strands_to_soluble_fraction()`](api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction) narrows down the

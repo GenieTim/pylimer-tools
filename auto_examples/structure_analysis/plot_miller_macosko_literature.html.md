@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>
 
-# Reproducing Published Miller–Macosko Computations
+# Published MMT Results
 
 This example reproduces computations of the original publications on the Miller–Macosko
 theory (MMT) with [`miller_macosko_theory`](../../pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and
@@ -18,7 +18,7 @@ theory (MMT) with [`miller_macosko_theory`](../../pylimer_tools.calc.html.md#mod
 4. the modulus of ideal end-linked networks (Gusev and Schwarz [[GS22](../../acknowledgements.html.md#id21)]), and
 5. the modulus of extracted PDMS networks from their soluble fraction (Tsimouri *et al.* [[TSBG24](../../acknowledgements.html.md#id23)]).
 
-See [Miller–Macosko Theory: Published Equations & Misprints](../../miller_macosko_theory.html.md#miller-macosko-theory) for the list of all equations, including the misprinted ones.
+See [Miller–Macosko Theory](../../miller_macosko_theory.html.md#miller-macosko-theory) for the list of all equations, including the misprinted ones.
 
 Throughout, `p` is the conversion of the *crosslinkers’* reactive sites, and $r$ is the
 number of the crosslinkers’ sites divided by the number of the strands’ sites.
@@ -326,6 +326,6 @@ for r, soluble_fraction in ((1.420, 0.1076), (1.226, 0.0431), (1.090, 0.0189)):
 1.090   0.0189   0.8130    0.1970
 ```
 
-**Total running time of the script:** (0 minutes 0.431 seconds)
+**Total running time of the script:** (0 minutes 0.442 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>

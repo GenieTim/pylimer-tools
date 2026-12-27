@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters
-======================================================================
+Entanglement Detection
+======================
 
 An entanglement that cannot unravel without chain scission or end-slippage
 must involve mutually linked polymer loops (nonzero topological Gauss linking

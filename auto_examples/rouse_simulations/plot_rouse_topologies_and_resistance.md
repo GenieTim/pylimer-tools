@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
-# Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics
+# Architecture & Resistance
 
 This example bridges [`RouseBrownianSimulator`](../../api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator) and
 [`ResistanceDistanceAnalysis`](../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.md#pylimer_tools_cpp.ResistanceDistanceAnalysis), illustrating how
@@ -459,6 +459,6 @@ plt.show()
 Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 1.752 seconds)
+**Total running time of the script:** (0 minutes 1.727 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>

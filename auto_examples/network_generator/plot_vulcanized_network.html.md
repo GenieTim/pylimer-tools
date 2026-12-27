@@ -6,7 +6,7 @@
 
 <a id="sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
-# Generate Vulcanized Networks
+# Vulcanized Network
 
 In this example, we create a vulcanized network using the pylimer-tools library.
 
@@ -105,7 +105,7 @@ Saved vulcanized network to temporary file: vulcanized_network.data
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 95-99 -->
 
-Refer to [File I/O: Readers & Writers](../readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for more details on how you can save the universe to a file.
+Refer to [Readers & Writers](../readers_writers/index.html.md#sphx-glr-auto-examples-readers-writers) for more details on how you can save the universe to a file.
 
 For now, we will show that this produces a variety of different strand
 lengths:
@@ -126,6 +126,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.278 seconds)
+**Total running time of the script:** (0 minutes 0.259 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>
