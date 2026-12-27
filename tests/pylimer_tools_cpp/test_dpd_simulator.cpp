@@ -1545,21 +1545,26 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
                { 0, 0, 0, 0 },
                { 0, 0, 0, 0 });
 
+#ifdef OPENMP_FOUND
+    const int nrOfThreads = 2;
+#else
+    const int nrOfThreads = 1;
+#endif
     pcd::DPDSimulator simA(u, 2, 9, false, "");
     pcd::DPDSimulator simB(u, 2, 9, false, "");
     simA.configA(0.0);
     simB.configA(0.0);
     simA.configSigma(3.0);
     simB.configSigma(3.0);
-    simA.setNumOmpThreads(std::min(2, simA.getNumOmpThreads() > 0 ? 2 : 1));
-    simB.setNumOmpThreads(std::min(2, simB.getNumOmpThreads() > 0 ? 2 : 1));
+    simA.setNumOmpThreads(nrOfThreads);
+    simB.setNumOmpThreads(nrOfThreads);
     simA.runSimulation(5, false);
     simB.runSimulation(5, false);
     CHECK_FALSE(simA.getCoordinates().isApprox(simB.getCoordinates(), 1e-12));
 
 #ifdef CEREALIZABLE
     pcd::DPDSimulator simMulti(u, 2, 9, false, "");
-    simMulti.setNumOmpThreads(2);
+    simMulti.setNumOmpThreads(nrOfThreads);
     const std::string restartMultiFile =
       (std::filesystem::temp_directory_path() / "dpd_omp_multi_restart.bin")
         .string();
@@ -1567,7 +1572,7 @@ TEST_CASE("DPD Simulator regression tests for correctness fixes",
     pcd::DPDSimulator simMultiLoaded =
       pcd::DPDSimulator::readRestartFile(restartMultiFile);
     std::filesystem::remove(restartMultiFile);
-    CHECK(simMultiLoaded.getNumOmpThreads() == 2);
+    CHECK(simMultiLoaded.getNumOmpThreads() == nrOfThreads);
 
     pcd::DPDSimulator sim1(u, 2, 9, false, "omp_restart_seed");
     sim1.setNumOmpThreads(1);

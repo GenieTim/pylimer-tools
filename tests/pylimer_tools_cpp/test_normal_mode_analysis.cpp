@@ -534,6 +534,8 @@ TEST_CASE("NormalModeAnalyzer Metal KPM computes accurate Chebyshev moments",
   if (!pc::isMetalAvailable()) {
     SKIP("Metal GPU backend is not available on this device.");
   }
+#else
+  SKIP("Metal GPU backend is not compiled in.");
 #endif
   std::vector<size_t> springFrom;
   std::vector<size_t> springTo;
