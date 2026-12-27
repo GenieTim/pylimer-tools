@@ -140,10 +140,10 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   17.988    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.024  764.1x                 12.58                81.47                   4.59                 40.40
-   SLQ    0.051  355.5x                  1.50                35.77                   0.86                  8.06
-Hybrid    0.192   93.6x                  0.10                 0.48                   0.15                  0.58
+ Exact   23.731    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.033  712.6x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.069  346.2x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.257   92.3x                  0.10                 0.48                   0.15                  0.58
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 130-134 -->
@@ -183,6 +183,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 18.706 seconds)
+**Total running time of the script:** (0 minutes 24.737 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>

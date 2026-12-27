@@ -188,15 +188,15 @@
 - [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
 - [VerletSkinMode](api/pylimer_tools_cpp.VerletSkinMode.html.md): Bases: Enum
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:14.456 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:08.128 total execution time for 14 files from auto_examples/force_balance:
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.499 total execution time for 10 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:35.775 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.205 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:02.648 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:20.488 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:11.533 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:06.295 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:46.982 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.622 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.506 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.220 total execution time for 9 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:04.665 total execution time for 3 files from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:04.291 total execution time for 9 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:06.307 total execution time for 3 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

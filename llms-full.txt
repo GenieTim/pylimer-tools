@@ -1270,7 +1270,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pbd98 | apea | cispi | apma | apams | apoa | apva | pet | pi20 | ips | pom | app | pbd20 | peo | pib | app348 | aps | pib413 | app413 | pdms | app463 | aphma | p6n | ptfe | cispbd | apmma | spp | pi50 | pe413 | sbr | pi34 | pi7 | ipp | pe | pc | pi75
+  pib413 | p6n | pi7 | app348 | aphma | apoa | apma | pe | sbr | pom | pi75 | pib | aps | pdms | ipp | apmma | pi34 | pbd20 | apams | ips | peo | cispi | apva | pi20 | pbd98 | spp | app | ptfe | pc | cispbd | pe413 | pet | app463 | app413 | apea | pi50
 
 ### --parameter-type <parameter_type>
 
@@ -1389,7 +1389,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pbd98 | apea | cispi | apma | apams | apoa | apva | pet | pi20 | ips | pom | app | pbd20 | peo | pib | app348 | aps | pib413 | app413 | pdms | app463 | aphma | p6n | ptfe | cispbd | apmma | spp | pi50 | pe413 | sbr | pi34 | pi7 | ipp | pe | pc | pi75
+  pib413 | p6n | pi7 | app348 | aphma | apoa | apma | pe | sbr | pom | pi75 | pib | aps | pdms | ipp | apmma | pi34 | pbd20 | apams | ips | peo | cispi | apva | pi20 | pbd98 | spp | app | ptfe | pc | cispbd | pe413 | pet | app463 | app413 | apea | pi50
 
 ### --parameter-type <parameter_type>
 
@@ -2071,7 +2071,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 3.994 seconds)
+**Total running time of the script:** (0 minutes 6.350 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>
 
@@ -2263,7 +2263,7 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 1.549 seconds)
+**Total running time of the script:** (0 minutes 2.201 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>
 
@@ -2475,7 +2475,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 6.867 seconds)
+**Total running time of the script:** (0 minutes 9.044 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
 
@@ -2727,7 +2727,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.423 seconds)
+**Total running time of the script:** (0 minutes 0.570 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>
 
@@ -3339,7 +3339,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.021 seconds)
+**Total running time of the script:** (0 minutes 1.429 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
 
@@ -4064,7 +4064,7 @@ print(summary_df.to_string(index=False))
 0.94    86.2          4.00         3.33      0.61     0.91      6.00     4.61    0.0552   0.0334     0.2304    0.1807
 ```
 
-**Total running time of the script:** (0 minutes 0.601 seconds)
+**Total running time of the script:** (0 minutes 0.894 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>
 
@@ -4251,7 +4251,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.177 seconds)
+**Total running time of the script:** (0 minutes 0.252 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>
 
@@ -4380,7 +4380,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.192 seconds)
+**Total running time of the script:** (0 minutes 0.266 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-polydispersity-study-py"></a>
 
@@ -4542,7 +4542,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.479 seconds)
+**Total running time of the script:** (0 minutes 0.654 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>
 
@@ -4673,7 +4673,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.220 seconds)
+**Total running time of the script:** (0 minutes 0.318 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>
 
@@ -4842,7 +4842,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 0.468 seconds)
+**Total running time of the script:** (0 minutes 0.640 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>
 
@@ -5076,7 +5076,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-25).
 ```
 
-**Total running time of the script:** (0 minutes 0.829 seconds)
+**Total running time of the script:** (0 minutes 1.238 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-sampling-comparison-py"></a>
 
@@ -5297,7 +5297,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.292 seconds)
+**Total running time of the script:** (0 minutes 1.886 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>
 
@@ -5461,7 +5461,7 @@ Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
 manually, you can also use the stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.133 seconds)
+**Total running time of the script:** (0 minutes 0.173 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>
 
@@ -5640,7 +5640,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.187 seconds)
+**Total running time of the script:** (0 minutes 0.258 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-relaxation-py"></a>
 
@@ -5788,7 +5788,7 @@ mehp_phantom.run(linear_cfg)
 ```none
 Entangled final residual norm: 8.619e-08 (iterations: 178)
 
-<pylimer_tools_cpp.MEHPSolveResult object at 0x7fbb0f5f5ff0>
+<pylimer_tools_cpp.MEHPSolveResult object at 0x7f6ab94225f0>
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 122-130 -->
@@ -5933,7 +5933,7 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 0.252 seconds)
+**Total running time of the script:** (0 minutes 0.333 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-force-balance-py"></a>
 
@@ -6329,7 +6329,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.510 seconds)
+**Total running time of the script:** (0 minutes 0.733 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>
 
@@ -6999,7 +6999,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.775 seconds)
+**Total running time of the script:** (0 minutes 1.135 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>
 
@@ -7685,7 +7685,7 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 1.568 seconds)
+**Total running time of the script:** (0 minutes 2.155 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
 
@@ -8431,7 +8431,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.045 seconds)
+**Total running time of the script:** (0 minutes 1.491 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>
 
@@ -8584,7 +8584,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.158 seconds)
+**Total running time of the script:** (0 minutes 0.205 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-polydisperse-system-py"></a>
 
@@ -8702,7 +8702,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.061 seconds)
+**Total running time of the script:** (0 minutes 0.085 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-simple-crosslinked-network-py"></a>
 
@@ -8844,7 +8844,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.051 seconds)
+**Total running time of the script:** (0 minutes 0.073 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-add-angles-py"></a>
 
@@ -8946,11 +8946,11 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting network generation at 2026-12-27 13:53:48.084223
+Starting network generation at 2026-12-27 21:49:07.562397
 Adding crosslinkers...
 Adding solvent chains...
 Adding and linking polymer strands...
-Network generation completed at 2026-12-27 13:53:48.085124
+Network generation completed at 2026-12-27 21:49:07.563332
 Saved multi-component network to temporary file: multi_component_polymer_network.data
 ```
 
@@ -9004,7 +9004,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.069 seconds)
+**Total running time of the script:** (0 minutes 0.091 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-multi-component-system-py"></a>
 
@@ -9139,7 +9139,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.259 seconds)
+**Total running time of the script:** (0 minutes 0.380 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-vulcanized-network-py"></a>
 
@@ -9307,7 +9307,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.266 seconds)
+**Total running time of the script:** (0 minutes 0.358 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-custom-crosslinking-callback-py"></a>
 
@@ -9429,17 +9429,17 @@ for label, mode, n_steps in settings:
 
 ```none
                  mode    <b^2>  <b^4>/<b^2>^2  time [ms]
-  Metropolis, 0 steps   0.9998         1.5615       34.5
-  Metropolis, 1 steps   0.9995         1.5767       29.5
-  Metropolis, 2 steps   0.9993         1.5895       30.5
-  Metropolis, 5 steps   0.9992         1.6178       37.2
- Metropolis, 10 steps   0.9971         1.6445       46.1
- Metropolis, 20 steps   0.9989         1.6608       66.6
- Metropolis, 50 steps   1.0000         1.6657      126.8
-Metropolis, 100 steps   0.9989         1.6675      221.1
-Metropolis, 200 steps   0.9988         1.6689      403.6
-Metropolis, 500 steps   0.9978         1.6653      967.1
-       Exact Gaussian   0.9991         1.6676       27.6
+  Metropolis, 0 steps   0.9998         1.5615       41.2
+  Metropolis, 1 steps   0.9995         1.5767       36.4
+  Metropolis, 2 steps   0.9993         1.5895       37.4
+  Metropolis, 5 steps   0.9992         1.6178       45.8
+ Metropolis, 10 steps   0.9971         1.6445       59.2
+ Metropolis, 20 steps   0.9989         1.6608       89.6
+ Metropolis, 50 steps   1.0000         1.6657      167.4
+Metropolis, 100 steps   0.9989         1.6675      296.1
+Metropolis, 200 steps   0.9988         1.6689      553.2
+Metropolis, 500 steps   0.9978         1.6653     1307.4
+       Exact Gaussian   0.9991         1.6676       33.1
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
@@ -9522,7 +9522,7 @@ plt.show()
 - Quantities that depend on the cross-linkers and the connectivity only,
   such as the phantom modulus, do not depend on this choice.
 
-**Total running time of the script:** (0 minutes 2.209 seconds)
+**Total running time of the script:** (0 minutes 3.033 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>
 
@@ -9750,13 +9750,13 @@ plt.show()
 ```
 
 ```none
-No cutoff (loops=1.0) : time =  21.62 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   1.49 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   1.65 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   1.65 ms | primary loops =  0.00% | secondary loops =  0.00%
+No cutoff (loops=1.0) : time =  27.15 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   1.94 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   2.08 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   2.06 ms | primary loops =  0.00% | secondary loops =  0.00%
 ```
 
-**Total running time of the script:** (0 minutes 0.301 seconds)
+**Total running time of the script:** (0 minutes 0.403 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>
 
@@ -9926,7 +9926,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-27 14:29:44.923678
+Starting tetra-PEG network generation at 2026-12-27 21:49:12.539133
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -9946,7 +9946,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-27 14:29:44.929502
+Network generation completed at 2026-12-27 21:49:12.546195
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -10017,7 +10017,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.054 seconds)
+**Total running time of the script:** (0 minutes 0.077 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>
 
@@ -11010,7 +11010,7 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.070 seconds)
+**Total running time of the script:** (0 minutes 1.588 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>
 
@@ -11231,10 +11231,10 @@ print(summary_df.to_string(index=False))
 
 ```none
 Method Time [s] Speedup Mean Rel. Err. G' [%] Max Rel. Err. G' [%] Mean Rel. Err. G'' [%] Max Rel. Err. G'' [%]
- Exact   17.988    1.0x                  0.00                 0.00                   0.00                  0.00
-   KPM    0.024  764.1x                 12.58                81.47                   4.59                 40.40
-   SLQ    0.051  355.5x                  1.50                35.77                   0.86                  8.06
-Hybrid    0.192   93.6x                  0.10                 0.48                   0.15                  0.58
+ Exact   23.731    1.0x                  0.00                 0.00                   0.00                  0.00
+   KPM    0.033  712.6x                 12.58                81.47                   4.59                 40.40
+   SLQ    0.069  346.2x                  1.50                35.77                   0.86                  8.06
+Hybrid    0.257   92.3x                  0.10                 0.48                   0.15                  0.58
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 130-134 -->
@@ -11274,7 +11274,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 18.706 seconds)
+**Total running time of the script:** (0 minutes 24.737 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py"></a>
 
@@ -11463,10 +11463,10 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |   10.357 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.040 |   259.1x |                  1.17 |                10.00
-SLQ      |    0.045 |   228.0x |                  0.75 |                 2.17
-Hybrid   |    0.120 |    86.3x |                  0.39 |                 0.87
+Exact    |   13.451 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.051 |   266.3x |                  1.17 |                10.00
+SLQ      |    0.058 |   230.0x |                  0.75 |                 2.17
+Hybrid   |    0.149 |    90.4x |                  0.39 |                 0.87
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
@@ -11658,7 +11658,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 12.479 seconds)
+**Total running time of the script:** (0 minutes 16.218 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>
 
@@ -12351,7 +12351,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
 ```
 
-**Total running time of the script:** (0 minutes 2.930 seconds)
+**Total running time of the script:** (0 minutes 3.766 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>
 
@@ -13080,7 +13080,7 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-18).
 ```
 
-**Total running time of the script:** (0 minutes 1.660 seconds)
+**Total running time of the script:** (0 minutes 2.262 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py"></a>
 
@@ -13185,7 +13185,7 @@ plt.ylabel("Temperature")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.032 seconds)
+**Total running time of the script:** (0 minutes 0.040 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py"></a>
 
@@ -13237,7 +13237,7 @@ plt.title(f"Density Distribution at Step {final_timestep}")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.040 seconds)
+**Total running time of the script:** (0 minutes 0.051 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-histogram-reader-py"></a>
 
@@ -13304,7 +13304,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.026 seconds)
+**Total running time of the script:** (0 minutes 0.033 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>
 
@@ -13361,7 +13361,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.064 seconds)
+**Total running time of the script:** (0 minutes 0.089 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-correlated-averages-reader-py"></a>
 
@@ -13436,7 +13436,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.061 seconds)
+**Total running time of the script:** (0 minutes 0.084 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-log-thermo-file-reader-py"></a>
 
@@ -13517,7 +13517,7 @@ for timestep, group in sectioned_data.groupby("TimeStep"):
     print(f"Timestep {timestep}: {len(group)} data points")
 ```
 
-**Total running time of the script:** (0 minutes 0.064 seconds)
+**Total running time of the script:** (0 minutes 0.087 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-time-averaged-data-reader-py"></a>
 
@@ -13614,7 +13614,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.233 seconds)
+**Total running time of the script:** (0 minutes 0.311 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-unit-conversion-py"></a>
 
@@ -13700,7 +13700,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.051 seconds)
+**Total running time of the script:** (0 minutes 0.068 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-dump-file-reader-py"></a>
 
@@ -13792,7 +13792,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.085 seconds)
+**Total running time of the script:** (0 minutes 0.109 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py"></a>
 
@@ -13881,7 +13881,7 @@ plt.show()
 To convert it back to the molecule index relating to their current connectivity,
 simply repeat the process with `config_molecule_idx_for_swap(False)`
 
-**Total running time of the script:** (0 minutes 0.070 seconds)
+**Total running time of the script:** (0 minutes 0.091 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-convert-for-bond-swapping-py"></a>
 
@@ -21392,8 +21392,8 @@ Processing frame 74310 with 32 atoms
 Processing frame 74320 with 32 atoms
 
 --- Memory Usage Report ---
-Memory before processing: 445.05 MB
-Memory after processing:  445.05 MB
+Memory before processing: 406.42 MB
+Memory after processing:  406.42 MB
 Memory used by script:    0.00 MB
 ```
 
@@ -21426,7 +21426,7 @@ print(f"Dump file size:           {dump_file_size / (1024 * 1024):.2f} MB")
 Dump file size:           83.32 MB
 ```
 
-**Total running time of the script:** (0 minutes 0.286 seconds)
+**Total running time of the script:** (0 minutes 0.412 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py"></a>
 
@@ -21541,7 +21541,7 @@ If your data files don’t hint the atom style in the line that starts with “A
 you should specify it manually, see [`read()`](api/pylimer_tools_cpp.DataFileReader.html.md#pylimer_tools_cpp.DataFileReader.read)
 and [`set_data_file_atom_style()`](api/pylimer_tools_cpp.UniverseSequence.html.md#pylimer_tools_cpp.UniverseSequence.set_data_file_atom_style).
 
-**Total running time of the script:** (0 minutes 0.107 seconds)
+**Total running time of the script:** (0 minutes 0.135 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-reader-py"></a>
 
@@ -21692,7 +21692,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.086 seconds)
+**Total running time of the script:** (0 minutes 0.111 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py"></a>
 
@@ -22203,7 +22203,7 @@ plt.show()
 Crosslinked network (N=38, edges=40): mean relative error of <|r_i - r_CM|^2> vs (3 kB T / k) L^+_ii = 4.42%
 ```
 
-**Total running time of the script:** (0 minutes 1.727 seconds)
+**Total running time of the script:** (0 minutes 2.259 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py"></a>
 
@@ -22839,7 +22839,7 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 0.921 seconds)
+**Total running time of the script:** (0 minutes 1.247 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>
 
@@ -23029,7 +23029,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.030 seconds)
+**Total running time of the script:** (0 minutes 0.041 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-decompose-structure-py"></a>
 
@@ -23110,7 +23110,7 @@ plt.legend()
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.075 seconds)
+**Total running time of the script:** (0 minutes 0.096 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-end-to-end-distribution-py"></a>
 
@@ -23194,7 +23194,7 @@ print(
 )
 ```
 
-**Total running time of the script:** (0 minutes 0.034 seconds)
+**Total running time of the script:** (0 minutes 0.046 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-analysis-py"></a>
 
@@ -23281,7 +23281,7 @@ plt.ylabel("Count")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.034 seconds)
+**Total running time of the script:** (0 minutes 0.045 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-structure-analysis-py"></a>
 
@@ -23500,7 +23500,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.085 seconds)
+**Total running time of the script:** (0 minutes 0.115 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py"></a>
 
@@ -23835,7 +23835,7 @@ for r, soluble_fraction in ((1.420, 0.1076), (1.226, 0.0431), (1.090, 0.0189)):
 1.090   0.0189   0.8130    0.1970
 ```
 
-**Total running time of the script:** (0 minutes 0.442 seconds)
+**Total running time of the script:** (0 minutes 0.546 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>
 
@@ -24411,7 +24411,7 @@ Chain-length scan (L=20 nm, p=0.92, 5 seeds, 95% Student-t CI): rho_loop(d <= d_
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-26).
 ```
 
-**Total running time of the script:** (0 minutes 0.743 seconds)
+**Total running time of the script:** (0 minutes 0.979 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py"></a>
 
@@ -25070,19 +25070,19 @@ plt.show()
 ```none
 Loaded polymer network: 4590 atoms, 4600 bonds, 3 connected components (largest: 4542 atoms).
 Evaluated 1540 crosslinker pairs (56 crosslinkers):
-  Individual solves: 1.02 ms
-  Batched multi-RHS: 0.32 ms (speedup: 3.18x)
+  Individual solves: 1.19 ms
+  Batched multi-RHS: 0.39 ms (speedup: 3.06x)
   Max difference:    0.00e+00
 
 All-pairs & Kirchhoff benchmarks on 300-node crosslinked ring:
-  Pairwise loop (44,850 pairs):   48.89 ms
-  All-pairs chunk_size=1:         0.34 ms
-  All-pairs chunk_size=128:       0.47 ms (vs loop: 103.9x, vs chunk=1: 0.72x, max diff: 0.00e+00)
-  Kirchhoff spectral (O(N^3)):    4.36 ms
-  Kirchhoff fast (chunked):       0.05 ms (speedup: 96.1x, |diff|: 3.37e-07)
+  Pairwise loop (44,850 pairs):   64.80 ms
+  All-pairs chunk_size=1:         0.46 ms
+  All-pairs chunk_size=128:       0.57 ms (vs loop: 112.9x, vs chunk=1: 0.81x, max diff: 0.00e+00)
+  Kirchhoff spectral (O(N^3)):    5.19 ms
+  Kirchhoff fast (chunked):       0.06 ms (speedup: 85.4x, |diff|: 3.37e-07)
 ```
 
-**Total running time of the script:** (0 minutes 0.800 seconds)
+**Total running time of the script:** (0 minutes 1.084 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-distance-analysis-py"></a>
 
@@ -25860,7 +25860,7 @@ Bimodal + Defects (p=0.92, N=15/90):
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 0.978 seconds)
+**Total running time of the script:** (0 minutes 1.340 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py"></a>
 
@@ -25960,7 +25960,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.188 seconds)
+**Total running time of the script:** (0 minutes 0.247 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py"></a>
 
@@ -26111,7 +26111,7 @@ msd_result = np.mean(
 )
 ```
 
-**Total running time of the script:** (0 minutes 1.759 seconds)
+**Total running time of the script:** (0 minutes 2.265 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>
 
@@ -26388,7 +26388,7 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 2.718 seconds)
+**Total running time of the script:** (0 minutes 3.795 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py"></a>
 
@@ -39836,16 +39836,16 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:14.456** total execution time for 6 files **from auto_examples/dpd_simulations**:
+**00:20.488** total execution time for 6 files **from auto_examples/dpd_simulations**:
 
 | Example                                                                                                                                                                                   | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)   | 00:06.867 |          0 |
-| [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`) | 00:03.994 |          0 |
-| [Introduction to DPD](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                               | 00:01.549 |          0 |
-| [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)            | 00:01.021 |          0 |
-| [DPD Curing vs. MC Linking](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`)     | 00:00.601 |          0 |
-| [Shear Deformation](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                   | 00:00.423 |          0 |
+| [Groot & Warren (1997)](auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py) (`plot_dpd_groot_warren_validation.py`)   | 00:09.044 |          0 |
+| [Nikunen et al. (2007)](auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py) (`plot_dpd_nikunen_bond_rest_length.py`) | 00:06.350 |          0 |
+| [Introduction to DPD](auto_examples/dpd_simulations/plot_dpd_simulation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-simulation-py) (`plot_dpd_simulation.py`)                               | 00:02.201 |          0 |
+| [Slip-Spring Rheology](auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py) (`plot_dpd_slipspring_rheology.py`)            | 00:01.429 |          0 |
+| [DPD Curing vs. MC Linking](auto_examples/dpd_simulations/plot_dpd_dynamic_curing_vs_mc.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py) (`plot_dpd_dynamic_curing_vs_mc.py`)     | 00:00.894 |          0 |
+| [Shear Deformation](auto_examples/dpd_simulations/plot_dpd_shear_deformation.html.md#sphx-glr-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py) (`plot_dpd_shear_deformation.py`)                   | 00:00.570 |          0 |
 
 
 # auto_examples/force_balance/sg_execution_times.html.md
@@ -39854,24 +39854,24 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:08.128** total execution time for 14 files **from auto_examples/force_balance**:
+**00:11.533** total execution time for 14 files **from auto_examples/force_balance**:
 
 | Example                                                                                                                                                                                         | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`)   | 00:01.568 |          0 |
-| [Representative Volume](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)             | 00:01.292 |          0 |
-| [Finite Extensibility](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)  | 00:01.045 |          0 |
-| [Entanglement Sampling](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`) | 00:00.829 |          0 |
-| [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)              | 00:00.775 |          0 |
-| [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)              | 00:00.510 |          0 |
-| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                   | 00:00.479 |          0 |
-| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`) | 00:00.468 |          0 |
-| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                               | 00:00.252 |          0 |
-| [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                | 00:00.220 |          0 |
-| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                          | 00:00.192 |          0 |
-| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                 | 00:00.187 |          0 |
-| [Entanglement Models](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)             | 00:00.177 |          0 |
-| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                            | 00:00.133 |          0 |
+| [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md#sphx-glr-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py) (`plot_multichemistry_and_coarse_graining.py`)   | 00:02.155 |          0 |
+| [Representative Volume](auto_examples/force_balance/plot_representative_volume_pdms.html.md#sphx-glr-auto-examples-force-balance-plot-representative-volume-pdms-py) (`plot_representative_volume_pdms.py`)             | 00:01.886 |          0 |
+| [Finite Extensibility](auto_examples/force_balance/plot_finite_extensibility_deformation.html.md#sphx-glr-auto-examples-force-balance-plot-finite-extensibility-deformation-py) (`plot_finite_extensibility_deformation.py`)  | 00:01.491 |          0 |
+| [Entanglement Sampling](auto_examples/force_balance/plot_entanglement_sampling_comparison.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-sampling-comparison-py) (`plot_entanglement_sampling_comparison.py`) | 00:01.238 |          0 |
+| [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md#sphx-glr-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py) (`plot_mmt_vs_mehp_gelation_and_loops.py`)              | 00:01.135 |          0 |
+| [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md#sphx-glr-auto-examples-force-balance-plot-general-deformation-modes-py) (`plot_general_deformation_modes.py`)              | 00:00.733 |          0 |
+| [Sampling Cut-Off Effect](auto_examples/force_balance/plot_sampling_cutoff_effect.html.md#sphx-glr-auto-examples-force-balance-plot-sampling-cutoff-effect-py) (`plot_sampling_cutoff_effect.py`)                   | 00:00.654 |          0 |
+| [Inactive Removal & Sampling](auto_examples/force_balance/plot_inactive_removal_and_sampling.html.md#sphx-glr-auto-examples-force-balance-plot-inactive-removal-and-sampling-py) (`plot_inactive_removal_and_sampling.py`) | 00:00.640 |          0 |
+| [Force Balance](auto_examples/force_balance/plot_force_balance.html.md#sphx-glr-auto-examples-force-balance-plot-force-balance-py) (`plot_force_balance.py`)                                               | 00:00.333 |          0 |
+| [Slipping vs. Fixed Links](auto_examples/force_balance/plot_slipping_vs_fixed_links.html.md#sphx-glr-auto-examples-force-balance-plot-slipping-vs-fixed-links-py) (`plot_slipping_vs_fixed_links.py`)                | 00:00.318 |          0 |
+| [Polydispersity Study](auto_examples/force_balance/plot_polydispersity_study.html.md#sphx-glr-auto-examples-force-balance-plot-polydispersity-study-py) (`plot_polydispersity_study.py`)                          | 00:00.266 |          0 |
+| [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md#sphx-glr-auto-examples-force-balance-plot-force-relaxation-py) (`plot_force_relaxation.py`)                                 | 00:00.258 |          0 |
+| [Entanglement Models](auto_examples/force_balance/plot_entanglement_link_vs_spring.html.md#sphx-glr-auto-examples-force-balance-plot-entanglement-link-vs-spring-py) (`plot_entanglement_link_vs_spring.py`)             | 00:00.252 |          0 |
+| [Deformation Experiment](auto_examples/force_balance/plot_fb_deformation_exp.html.md#sphx-glr-auto-examples-force-balance-plot-fb-deformation-exp-py) (`plot_fb_deformation_exp.py`)                            | 00:00.173 |          0 |
 
 
 # auto_examples/network_generator/sg_execution_times.html.md
@@ -39880,20 +39880,20 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:04.499** total execution time for 10 files **from auto_examples/network_generator**:
+**00:06.295** total execution time for 10 files **from auto_examples/network_generator**:
 
 | Example                                                                                                                                                                                      | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                | 00:02.209 |          0 |
-| [Cutoff & PBC Artifacts](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`)   | 00:01.070 |          0 |
-| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)    | 00:00.301 |          0 |
-| [Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`) | 00:00.266 |          0 |
-| [Vulcanized Network](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                         | 00:00.259 |          0 |
-| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                     | 00:00.158 |          0 |
-| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)             | 00:00.069 |          0 |
-| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`) | 00:00.061 |          0 |
-| [Tetra-PEG Network](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                            | 00:00.054 |          0 |
-| [Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                       | 00:00.051 |          0 |
+| [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                | 00:03.033 |          0 |
+| [Cutoff & PBC Artifacts](auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts.html.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`)   | 00:01.588 |          0 |
+| [Monte Carlo Configuration](auto_examples/network_generator/plot_monte_carlo_configuration.html.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)    | 00:00.403 |          0 |
+| [Vulcanized Network](auto_examples/network_generator/plot_vulcanized_network.html.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                         | 00:00.380 |          0 |
+| [Crosslinking Callbacks](auto_examples/network_generator/plot_custom_crosslinking_callback.html.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`) | 00:00.358 |          0 |
+| [Polydisperse Network](auto_examples/network_generator/plot_polydisperse_system.html.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                     | 00:00.205 |          0 |
+| [Multi-Component System](auto_examples/network_generator/plot_multi_component_system.html.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)             | 00:00.091 |          0 |
+| [Simple Crosslinked Network](auto_examples/network_generator/plot_simple_crosslinked_network.html.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`) | 00:00.085 |          0 |
+| [Tetra-PEG Network](auto_examples/network_generator/plot_tetra_peg_network.html.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                            | 00:00.077 |          0 |
+| [Topology Information](auto_examples/network_generator/plot_add_angles.html.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                       | 00:00.073 |          0 |
 
 
 # auto_examples/normal_mode_analysis/sg_execution_times.html.md
@@ -39902,14 +39902,14 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:35.775** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
+**00:46.982** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
 
 | Example                                                                                                                                                                                                             | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Introduction to NMA](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                        | 00:18.706 |          0 |
-| [KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                        | 00:12.479 |          0 |
-| [Limitations of KPM](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                             | 00:02.930 |          0 |
-| [Topology & Viscoelasticity](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:01.660 |          0 |
+| [Introduction to NMA](auto_examples/normal_mode_analysis/plot_normal_mode_analysis.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                        | 00:24.737 |          0 |
+| [KPM vs. Exact Eigenvalues](auto_examples/normal_mode_analysis/plot_kpm_vs_exact_pdms.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                        | 00:16.218 |          0 |
+| [Limitations of KPM](auto_examples/normal_mode_analysis/plot_kpm_limitations_and_hybrid.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                             | 00:03.766 |          0 |
+| [Topology & Viscoelasticity](auto_examples/normal_mode_analysis/plot_topology_eigenvalues_viscoelasticity.html.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:02.262 |          0 |
 
 
 # auto_examples/readers_writers/sg_execution_times.html.md
@@ -39918,23 +39918,23 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:01.205** total execution time for 13 files **from auto_examples/readers_writers**:
+**00:01.622** total execution time for 13 files **from auto_examples/readers_writers**:
 
 | Example                                                                                                                                                                                                    | Time      |   Mem (MB) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.286 |          0 |
-| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.233 |          0 |
-| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.107 |          0 |
-| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.086 |          0 |
-| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.085 |          0 |
-| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.070 |          0 |
-| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.064 |          0 |
-| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.064 |          0 |
-| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.061 |          0 |
-| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.051 |          0 |
-| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.040 |          0 |
-| [Simulator Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)                  | 00:00.032 |          0 |
-| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.026 |          0 |
+| [Streaming Dump File Reader](auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html.md#sphx-glr-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py) (`plot_memory_efficient_dump_file_reading.py`) | 00:00.412 |          0 |
+| [Unit Conversion](auto_examples/readers_writers/plot_unit_conversion.html.md#sphx-glr-auto-examples-readers-writers-plot-unit-conversion-py) (`plot_unit_conversion.py`)                                                  | 00:00.311 |          0 |
+| [Data File Reader](auto_examples/readers_writers/plot_data_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-reader-py) (`plot_data_file_reader.py`)                                               | 00:00.135 |          0 |
+| [Data File Writer](auto_examples/readers_writers/plot_data_file_writer.html.md#sphx-glr-auto-examples-readers-writers-plot-data-file-writer-py) (`plot_data_file_writer.py`)                                               | 00:00.111 |          0 |
+| [Extract Trajectory Frame](auto_examples/readers_writers/plot_convert_trajectory_to_frame.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-trajectory-to-frame-py) (`plot_convert_trajectory_to_frame.py`)                 | 00:00.109 |          0 |
+| [Convert for Bond Swapping](auto_examples/readers_writers/plot_convert_for_bond_swapping.html.md#sphx-glr-auto-examples-readers-writers-plot-convert-for-bond-swapping-py) (`plot_convert_for_bond_swapping.py`)                    | 00:00.091 |          0 |
+| [Correlated Averages Reader](auto_examples/readers_writers/plot_correlated_averages_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-correlated-averages-reader-py) (`plot_correlated_averages_reader.py`)                 | 00:00.089 |          0 |
+| [Time-Averaged Data Reader](auto_examples/readers_writers/plot_time_averaged_data_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-time-averaged-data-reader-py) (`plot_time_averaged_data_reader.py`)                    | 00:00.087 |          0 |
+| [Log & Thermo File Reader](auto_examples/readers_writers/plot_log_thermo_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-log-thermo-file-reader-py) (`plot_log_thermo_file_reader.py`)                           | 00:00.084 |          0 |
+| [Dump File Reader](auto_examples/readers_writers/plot_dump_file_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-dump-file-reader-py) (`plot_dump_file_reader.py`)                                               | 00:00.068 |          0 |
+| [Histogram Reader](auto_examples/readers_writers/plot_histogram_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-histogram-reader-py) (`plot_histogram_reader.py`)                                               | 00:00.051 |          0 |
+| [Simulator Output Reader](auto_examples/readers_writers/plot_pylimer_tools_output_reader.html.md#sphx-glr-auto-examples-readers-writers-plot-pylimer-tools-output-reader-py) (`plot_pylimer_tools_output_reader.py`)                  | 00:00.040 |          0 |
+| [Performance and Caching](auto_examples/readers_writers/plot_performance_caching.html.md#sphx-glr-auto-examples-readers-writers-plot-performance-caching-py) (`plot_performance_caching.py`)                                  | 00:00.033 |          0 |
 
 
 # auto_examples/rouse_simulations/sg_execution_times.html.md
@@ -39943,12 +39943,12 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:02.648** total execution time for 2 files **from auto_examples/rouse_simulations**:
+**00:03.506** total execution time for 2 files **from auto_examples/rouse_simulations**:
 
 | Example                                                                                                                                                                                               | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Architecture & Resistance](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:01.727 |          0 |
-| [Introduction to Rouse](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                 | 00:00.921 |          0 |
+| [Architecture & Resistance](auto_examples/rouse_simulations/plot_rouse_topologies_and_resistance.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:02.259 |          0 |
+| [Introduction to Rouse](auto_examples/rouse_simulations/plot_rouse_brownian_simulation.html.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                 | 00:01.247 |          0 |
 
 
 # auto_examples/sg_execution_times.html.md
@@ -39970,19 +39970,19 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:03.220** total execution time for 9 files **from auto_examples/structure_analysis**:
+**00:04.291** total execution time for 9 files **from auto_examples/structure_analysis**:
 
 | Example                                                                                                                                                                                               | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Resistance vs. Stress](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`)                | 00:00.978 |          0 |
-| [Resistance Distance](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)            | 00:00.800 |          0 |
-| [Entanglement Detection](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`) | 00:00.743 |          0 |
-| [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md#sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py) (`plot_miller_macosko_literature.py`)                | 00:00.442 |          0 |
-| [Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)       | 00:00.085 |          0 |
-| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                  | 00:00.075 |          0 |
-| [Loop Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                | 00:00.034 |          0 |
-| [Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                               | 00:00.034 |          0 |
-| [Structure Decomposition](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                          | 00:00.030 |          0 |
+| [Resistance vs. Stress](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-vs-mehp-stress-py) (`plot_resistance_vs_mehp_stress.py`)                | 00:01.340 |          0 |
+| [Resistance Distance](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-resistance-distance-analysis-py) (`plot_resistance_distance_analysis.py`)            | 00:01.084 |          0 |
+| [Entanglement Detection](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-entanglement-detection-pdms-py) (`plot_loop_entanglement_detection_pdms.py`) | 00:00.979 |          0 |
+| [Published MMT Results](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md#sphx-glr-auto-examples-structure-analysis-plot-miller-macosko-literature-py) (`plot_miller_macosko_literature.py`)                | 00:00.546 |          0 |
+| [Leaf Pruning & PBC](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md#sphx-glr-auto-examples-structure-analysis-plot-topological-leaf-pruning-vs-pbc-py) (`plot_topological_leaf_pruning_vs_pbc.py`)       | 00:00.115 |          0 |
+| [End-to-End Distribution](auto_examples/structure_analysis/plot_end_to_end_distribution.html.md#sphx-glr-auto-examples-structure-analysis-plot-end-to-end-distribution-py) (`plot_end_to_end_distribution.py`)                  | 00:00.096 |          0 |
+| [Loop Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-loop-analysis-py) (`plot_loop_analysis.py`)                                                | 00:00.046 |          0 |
+| [Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md#sphx-glr-auto-examples-structure-analysis-plot-structure-analysis-py) (`plot_structure_analysis.py`)                               | 00:00.045 |          0 |
+| [Structure Decomposition](auto_examples/structure_analysis/plot_decompose_structure.html.md#sphx-glr-auto-examples-structure-analysis-plot-decompose-structure-py) (`plot_decompose_structure.py`)                          | 00:00.041 |          0 |
 
 
 # auto_examples/trajectory_analysis/sg_execution_times.html.md
@@ -39991,12 +39991,12 @@ Get the maximum distance for a given N.
 
 # Computation times
 
-**00:04.665** total execution time for 3 files **from auto_examples/trajectory_analysis**:
+**00:06.307** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
 | Example                                                                                                                                                                                      | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Strand Autocorrelation](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:02.718 |          0 |
-| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                    | 00:01.759 |          0 |
-| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)            | 00:00.188 |          0 |
+| [Strand Autocorrelation](auto_examples/trajectory_analysis/plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:03.795 |          0 |
+| [Trajectory Analysis](auto_examples/trajectory_analysis/plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                    | 00:02.265 |          0 |
+| [Multi-Tau Autocorrelation](auto_examples/trajectory_analysis/plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)            | 00:00.247 |          0 |
 
 

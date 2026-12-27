@@ -238,7 +238,7 @@ compression, and the pressure is the mean of the three diagonal components.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.549 seconds)
+   **Total running time of the script:** (0 minutes 2.201 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_simulation.py:
