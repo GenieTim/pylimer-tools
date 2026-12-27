@@ -132,10 +132,6 @@ sphinx_gallery_conf = {
     "show_signature": True,
     "backreferences_dir": "gen_modules/backreferences",
     "doc_module": ("pylimer_tools_cpp", "pylimer_tools"),
-    "reference_url": {
-        "pylimer_tools_cpp": None,
-        "pylimer_tools": None,
-    },
     "ignore_pattern": r"(^|[/\\])_.*\.py$",
 }
 
