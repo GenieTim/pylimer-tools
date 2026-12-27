@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Multi-Chemistry Crossover & Coarse-Graining Invariance (GAUSSIAN vs. KUHN vs. KG_LJ)
-====================================================================================
+Coarse-Graining
+===============
 
 Real polymer elastomers span more than an order of magnitude in entanglement
 plateau modulus (:math:`G_e = 0.25\text{–}4.38\,\text{MPa}`) and entanglement

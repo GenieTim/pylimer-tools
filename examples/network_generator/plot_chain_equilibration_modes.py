@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Sampling Beads: Metropolis vs. Exact Gaussian Chains
-====================================================
+Bead Sampling
+=============
 
 :class:`~pylimer_tools_cpp.MCUniverseGenerator` places the cross-linkers and
 links the strands first. The beads in between are only sampled when they are

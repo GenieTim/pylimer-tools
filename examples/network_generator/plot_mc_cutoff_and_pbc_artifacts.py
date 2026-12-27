@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Algorithmic & PBC Failure Modes: ``MaxDistanceProvider`` Bias & ``assume_box_large_enough``
-===========================================================================================
+Cutoff & PBC Artifacts
+======================
 
 Accurate polymer network modeling requires not only physically sound force fields
 and topologies, but also awareness of two algorithmic shortcuts that trade

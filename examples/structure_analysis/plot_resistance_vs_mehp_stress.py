@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks
-=========================================================================================
+Resistance vs. Stress
+=====================
 
 How accurately can **purely topological** descriptors derived from the
 strand-level weighted graph Laplacian :math:`\mathbf{L}` predict spatial

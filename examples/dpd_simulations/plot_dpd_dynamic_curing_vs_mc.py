@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-In-Situ DPD Dynamic Crosslinking vs. Instantaneous MC Network Synthesis
-=======================================================================
+DPD Curing vs. MC Linking
+=========================
 
 Polymer networks in ``pylimer-tools`` can be synthesized through two
 fundamentally different pathways:

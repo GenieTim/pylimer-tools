@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network
-==================================================================
+Slip-Spring Rheology
+====================
 
 Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 mesoscopic dynamics and entangled polymer rheology (:cite:t:`langeloth_recovering_2013`,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Reproducing Published Miller--Macosko Computations
-==================================================
+Published MMT Results
+=====================
 
 This example reproduces computations of the original publications on the Miller--Macosko
 theory (MMT) with :mod:`~pylimer_tools.calc.miller_macosko_theory` and

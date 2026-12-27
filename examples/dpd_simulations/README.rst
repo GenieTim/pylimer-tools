@@ -1,5 +1,5 @@
-Dissipative Particle Dynamics (DPD) Simulations
------------------------------------------------
+DPD Simulations
+---------------
 
 ``pylimer-tools`` provides a framework for simulating coarse-grained polymer melts
 and networks using Dissipative Particle Dynamics (DPD) with slip-springs,

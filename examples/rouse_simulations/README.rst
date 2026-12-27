@@ -1,5 +1,5 @@
-Rouse & Brownian Dynamics Simulations
--------------------------------------
+Rouse Simulations
+-----------------
 
 pylimer-tools provides an implicit time-stepping Rouse and Brownian dynamics
 simulator for polymer chains and general Hookean spring networks via

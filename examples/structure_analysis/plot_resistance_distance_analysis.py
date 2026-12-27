@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Topological Resistance Distance & Commute Time Analysis
-=======================================================
+Resistance Distance
+===================
 
 This example demonstrates how to use
 :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis` to analyze the

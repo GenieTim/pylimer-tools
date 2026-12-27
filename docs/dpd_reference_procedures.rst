@@ -1,7 +1,7 @@
 .. _dpd_reference_procedures:
 
-Reproducing Published DPD Procedures
-====================================
+Published DPD Procedures
+========================
 
 :class:`~pylimer_tools_cpp.DPDSimulator` implements dissipative particle dynamics
 (DPD) with optional slip-springs, dynamic bond formation, and box deformation.

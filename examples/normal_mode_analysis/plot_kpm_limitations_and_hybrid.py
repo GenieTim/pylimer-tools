@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-When KPM Fails in Normal Mode Analysis: Percolation, Dangling Modes & HybridConfig
-==================================================================================
+Limitations of KPM
+==================
 
 While the Kernel Polynomial Method (:class:`~pylimer_tools_cpp.KPMConfig`) reproduces
 viscoelastic moduli accurately across the transition and Rouse regimes of well-crosslinked

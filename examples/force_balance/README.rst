@@ -1,5 +1,5 @@
-Force Balance, Maximum Entropy Homogenization Procedures
---------------------------------------------------------
+Force Balance & MEHP
+--------------------
 
 pylimer-tools provides a unified implementation of the Force Balance :cite:p:`bernhard_phantom_2025`, Maximum Entropy Homogenization Procedure (MEHP) :cite:p:`gusev_numerical_2019` to reduce polymer networks to their minimum energy, maximum entropy homogenized state. 
 This is useful for predicting the (phantom) equilibrium shear modulus of the network.

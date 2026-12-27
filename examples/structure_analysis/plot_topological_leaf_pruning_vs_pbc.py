@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Topological Leaf Pruning vs. PBC-Aware Force Balance
-====================================================
+Leaf Pruning & PBC
+==================
 
 :func:`~pylimer_tools_cpp.Universe.peel_topological_leaves` and
 :func:`~pylimer_tools_cpp.Universe.identify_active_atoms` perform an iterative

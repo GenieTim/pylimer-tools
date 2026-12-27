@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Decompose/Split Structure
-=========================
+Structure Decomposition
+=======================
 
 This example demonstrates how to decompose a crosslinked polymer network into chains
 and analyze its structure using pylimer-tools.

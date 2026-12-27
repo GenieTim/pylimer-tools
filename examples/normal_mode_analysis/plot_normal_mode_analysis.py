@@ -1,6 +1,6 @@
 r"""
-Normal Mode Analysis (NMA)
-==========================
+Introduction to NMA
+===================
 
 This example demonstrates how to use the NormalModeAnalyzer in pylimer-tools
 to predict the loss and storage modulus of polymer networks using exact eigenvalue

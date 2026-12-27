@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Representative Volume Study for PDMS Networks
-=============================================
+Representative Volume
+=====================
 
 When predicting the equilibrium shear modulus :math:`G` of polymer networks via
 Monte Carlo network generation (:class:`~pylimer_tools_cpp.MCUniverseGenerator`),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
-Strand Vector Autocorrelation & Pair Distances
-==============================================
+Strand Autocorrelation
+======================
 
 This example demonstrates the pair-vector trajectory methods of
 :class:`~pylimer_tools_cpp.UniverseSequence`:

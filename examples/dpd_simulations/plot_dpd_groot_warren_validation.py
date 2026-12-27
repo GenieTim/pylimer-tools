@@ -1,6 +1,6 @@
 """
-DPD Fundamentals: Reproducing Groot & Warren (1997)
-===================================================
+Groot & Warren (1997)
+=====================
 
 This example checks the core DPD force field and integrator of
 :class:`~pylimer_tools_cpp.DPDSimulator` against three results of

@@ -1,6 +1,6 @@
 r"""
-Slipping vs. Fixed Entanglement Links
-=====================================
+Slipping vs. Fixed Links
+========================
 
 In :class:`~pylimer_tools_cpp.MEHPSimulator` (:cite:t:`gusev_numerical_2019`, :cite:t:`bernhard_phantom_2025`)
 with :class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver` (:class:`~pylimer_tools_cpp.MEHPSlipLinkSolverConfig`),

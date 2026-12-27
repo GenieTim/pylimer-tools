@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-DPD Simple Shear & Triclinic Deformation Rheology
-=================================================
+Shear Deformation
+=================
 
 This example demonstrates simple shear and combined triclinic box deformations
 with :class:`~pylimer_tools_cpp.DPDSimulator` using exact Voronoi minimum-image

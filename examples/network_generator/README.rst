@@ -24,12 +24,12 @@ Examples in This Section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 - **Simple Crosslinked Network** (``plot_simple_crosslinked_network.py``): Minimal end-linked polymer network generation, mass assignment, LAMMPS data export, and crosslinker functionality analysis.
-- **Adding Topology Information** (``plot_add_angles.py``): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
+- **Topology Information** (``plot_add_angles.py``): Automatic detection and addition of bond angles and dihedral angles prior to LAMMPS export.
 - **Multi-Component System** (``plot_multi_component_system.py``): Combining bifunctional strands, crosslinkers, solvent chains, and monofunctional chains in a single network.
 - **Polydisperse Network** (``plot_polydisperse_system.py``): Sampling log-normal strand lengths and verifying the realized polydispersity index.
-- **Tetra-PEG Network Generation** (``plot_tetra_peg_network.py``): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
-- **Generate Vulcanized Networks** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
-- **Custom Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
+- **Tetra-PEG Network** (``plot_tetra_peg_network.py``): Building star-polymer precursors and linking strand ends to form a tetra-PEG hydrogel/elastomer model.
+- **Vulcanized Network** (``plot_vulcanized_network.py``): Sampling random crosslinks on a polymer melt and contracting crosslink bonds to form vulcanized junctions.
+- **Crosslinking Callbacks** (``plot_custom_crosslinking_callback.py``): Using ``link_strands_callback`` to stop crosslinking dynamically based on conversion or soluble fraction.
 - **Monte Carlo Configuration** (``plot_monte_carlo_configuration.py``): Comparing spatial z-score cutoffs and primary/secondary loop probability weights on runtime and loop fractions.
-- **Sampling Beads** (``plot_chain_equilibration_modes.py``): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
-- **Algorithmic & PBC Failure Modes** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.
+- **Bead Sampling** (``plot_chain_equilibration_modes.py``): Bond length distribution and runtime of Metropolis steps compared with exact sampling of Gaussian chains.
+- **Cutoff & PBC Artifacts** (``plot_mc_cutoff_and_pbc_artifacts.py``): Multi-seed ensemble study quantifying ``MaxDistanceProvider`` tail truncation and ``assume_box_large_enough`` minimum-image collapse.

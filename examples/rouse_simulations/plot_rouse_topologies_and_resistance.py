@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-Polymer Architectures & Resistance-Fluctuation Duality in Rouse Dynamics
-========================================================================
+Architecture & Resistance
+=========================
 
 This example bridges :class:`~pylimer_tools_cpp.RouseBrownianSimulator` and
 :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis`, illustrating how

@@ -1,6 +1,6 @@
 r"""
-Entanglement Links vs. Springs
-==============================
+Entanglement Models
+===================
 
 In :class:`~pylimer_tools_cpp.MEHPSimulator` with :class:`~pylimer_tools_cpp.LinearSystemMEHPSolver`
 (:cite:t:`gusev_numerical_2019`, :cite:t:`bernhard_phantom_2025`), users can choose between two representations
