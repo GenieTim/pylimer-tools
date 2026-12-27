@@ -113,34 +113,22 @@ jobs:
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/test-results-action@v1
+        uses: codecov/codecov-action@v7
         with:
+          report_type: test_results
           token: ${{ secrets.CODECOV_TOKEN }}
           verbose: true # optional (default = false)
           directory: ./test-reports/
 
-      # Commit Coverage Badge if applicable
-      - name: Verify Changed files
+      - name: Commit and push changed coverage badges
         if: github.event_name != 'pull_request'
-        uses: tj-actions/verify-changed-files@v20
-        id: changed_files
-        with:
-          files: |
-            .github/coverage.svg
-            .github/cpp-coverage.svg
-
-      - name: Commit files
-        if: steps.changed_files.outputs.files_changed == 'true'
         run: |
+          git add .github/coverage.svg .github/cpp-coverage.svg
+          if git diff --cached --quiet; then
+            echo "The coverage badges did not change."
+            exit 0
+          fi
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add .github/coverage.svg
-          git add .github/cpp-coverage.svg
           git commit -m "Updated coverage badges [skip ci]"
-
-      - name: Push changes
-        if: steps.changed_files.outputs.files_changed == 'true'
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.github_token }}
-          branch: ${{ github.ref }}
+          git push origin "HEAD:$GITHUB_REF"
