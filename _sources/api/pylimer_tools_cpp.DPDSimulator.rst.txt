@@ -23,17 +23,24 @@ DPDSimulator
       ~DPDSimulator.config_bond_rest_length
       ~DPDSimulator.config_box_deformation
       ~DPDSimulator.config_gamma
+      ~DPDSimulator.config_integrator
       ~DPDSimulator.config_lambda
       ~DPDSimulator.config_num_steps_dpd
       ~DPDSimulator.config_num_steps_mc
       ~DPDSimulator.config_pair_a
       ~DPDSimulator.config_pair_virial_contribution
       ~DPDSimulator.config_print_timings
+      ~DPDSimulator.config_random_force_distribution
       ~DPDSimulator.config_restart_output
       ~DPDSimulator.config_shift_one_at_a_time
       ~DPDSimulator.config_shift_possibility_empty
       ~DPDSimulator.config_sigma
       ~DPDSimulator.config_slip_spring_collapse_handling
+      ~DPDSimulator.config_slip_spring_crosslink_handling
+      ~DPDSimulator.config_slip_spring_ensemble
+      ~DPDSimulator.config_slip_spring_fugacity
+      ~DPDSimulator.config_slip_spring_hop_probability
+      ~DPDSimulator.config_slip_spring_redundancy_handling
       ~DPDSimulator.config_slip_spring_relocation_acceptance
       ~DPDSimulator.config_slipspring_high_cutoff
       ~DPDSimulator.config_slipspring_low_cutoff
@@ -54,6 +61,7 @@ DPDSimulator
       ~DPDSimulator.get_current_timestep
       ~DPDSimulator.get_dpd_gamma
       ~DPDSimulator.get_effective_backend
+      ~DPDSimulator.get_integrator
       ~DPDSimulator.get_metal_gpu_kernel_ms
       ~DPDSimulator.get_metal_host_sync_ms
       ~DPDSimulator.get_nr_of_atoms
@@ -70,11 +78,17 @@ DPDSimulator
       ~DPDSimulator.get_pair_a
       ~DPDSimulator.get_pair_virial_contribution
       ~DPDSimulator.get_print_timings
+      ~DPDSimulator.get_random_force_distribution
       ~DPDSimulator.get_shift_one_at_a_time
       ~DPDSimulator.get_shift_possibility_empty
       ~DPDSimulator.get_sigma
       ~DPDSimulator.get_slip_spring_bond_type
       ~DPDSimulator.get_slip_spring_collapse_handling
+      ~DPDSimulator.get_slip_spring_crosslink_handling
+      ~DPDSimulator.get_slip_spring_ensemble
+      ~DPDSimulator.get_slip_spring_fugacity
+      ~DPDSimulator.get_slip_spring_hop_probability
+      ~DPDSimulator.get_slip_spring_redundancy_handling
       ~DPDSimulator.get_slip_spring_relocation_acceptance
       ~DPDSimulator.get_spring_constant
       ~DPDSimulator.get_stress_tensor
@@ -94,6 +108,7 @@ DPDSimulator
       ~DPDSimulator.reseed_randomness
       ~DPDSimulator.reset_metal_profile_timings
       ~DPDSimulator.run_simulation
+      ~DPDSimulator.run_slip_spring_kinetics
       ~DPDSimulator.set_num_omp_threads
       ~DPDSimulator.shift_slip_springs
       ~DPDSimulator.start_measuring_msd_for_atoms
@@ -116,17 +131,24 @@ DPDSimulator
    .. automethod:: config_bond_rest_length
    .. automethod:: config_box_deformation
    .. automethod:: config_gamma
+   .. automethod:: config_integrator
    .. automethod:: config_lambda
    .. automethod:: config_num_steps_dpd
    .. automethod:: config_num_steps_mc
    .. automethod:: config_pair_a
    .. automethod:: config_pair_virial_contribution
    .. automethod:: config_print_timings
+   .. automethod:: config_random_force_distribution
    .. automethod:: config_restart_output
    .. automethod:: config_shift_one_at_a_time
    .. automethod:: config_shift_possibility_empty
    .. automethod:: config_sigma
    .. automethod:: config_slip_spring_collapse_handling
+   .. automethod:: config_slip_spring_crosslink_handling
+   .. automethod:: config_slip_spring_ensemble
+   .. automethod:: config_slip_spring_fugacity
+   .. automethod:: config_slip_spring_hop_probability
+   .. automethod:: config_slip_spring_redundancy_handling
    .. automethod:: config_slip_spring_relocation_acceptance
    .. automethod:: config_slipspring_high_cutoff
    .. automethod:: config_slipspring_low_cutoff
@@ -147,6 +169,7 @@ DPDSimulator
    .. automethod:: get_current_timestep
    .. automethod:: get_dpd_gamma
    .. automethod:: get_effective_backend
+   .. automethod:: get_integrator
    .. automethod:: get_metal_gpu_kernel_ms
    .. automethod:: get_metal_host_sync_ms
    .. automethod:: get_nr_of_atoms
@@ -163,11 +186,17 @@ DPDSimulator
    .. automethod:: get_pair_a
    .. automethod:: get_pair_virial_contribution
    .. automethod:: get_print_timings
+   .. automethod:: get_random_force_distribution
    .. automethod:: get_shift_one_at_a_time
    .. automethod:: get_shift_possibility_empty
    .. automethod:: get_sigma
    .. automethod:: get_slip_spring_bond_type
    .. automethod:: get_slip_spring_collapse_handling
+   .. automethod:: get_slip_spring_crosslink_handling
+   .. automethod:: get_slip_spring_ensemble
+   .. automethod:: get_slip_spring_fugacity
+   .. automethod:: get_slip_spring_hop_probability
+   .. automethod:: get_slip_spring_redundancy_handling
    .. automethod:: get_slip_spring_relocation_acceptance
    .. automethod:: get_spring_constant
    .. automethod:: get_stress_tensor
@@ -187,6 +216,7 @@ DPDSimulator
    .. automethod:: reseed_randomness
    .. automethod:: reset_metal_profile_timings
    .. automethod:: run_simulation
+   .. automethod:: run_slip_spring_kinetics
    .. automethod:: set_num_omp_threads
    .. automethod:: shift_slip_springs
    .. automethod:: start_measuring_msd_for_atoms

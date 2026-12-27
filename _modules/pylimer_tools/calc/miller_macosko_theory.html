@@ -207,6 +207,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../auto_examples/index.html">Examples</a><input aria-label="Toggle navigation of Examples" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -283,6 +284,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -340,6 +342,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -382,6 +385,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -394,6 +398,9 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -453,7 +460,13 @@
 <span class="sd">Caution:</span>
 <span class="sd">      Not all systems are supported yet.</span>
 <span class="sd">      In particular, for most methods, only A_f and B_2 is supported.</span>
-<span class="sd">      Also, the systems are mostly assumed to be end-linked and monodisperse.</span>
+<span class="sd">      Also, the systems are mostly assumed to be end-linked and monodisperse,</span>
+<span class="sd">      and all reactive sites of a kind to be equally reactive.</span>
+<span class="sd">      See :mod:`~pylimer_tools.calc.miller_macosko_generalizations` for mixtures of any functionalities,</span>
+<span class="sd">      average molar masses before the gel point, the composition of the sol, and</span>
+<span class="sd">      the unequal reactivity of :cite:t:`miller_average_1978`,</span>
+<span class="sd">      and :ref:`miller_macosko_theory` for the equations of the original publications,</span>
+<span class="sd">      including their misprints.</span>
 
 <span class="sd">.. note::</span>
 <span class="sd">    Throughout this module, the conversion ``p`` is the *crosslinker conversion*</span>
@@ -498,9 +511,9 @@
 <span class="sd">    Probabilities that looking out from a reactive site leads to a finite chain.</span>
 <span class="sd">    """</span>
 
-    <span class="c1">#: :math:`\\alpha = P(F_A^{out})`, looking out from a site of a crosslinker</span>
+    <span class="c1">#: :math:`\alpha = P(F_A^{out})`, looking out from a site of a crosslinker</span>
     <span class="n">p_f_a_out</span><span class="p">:</span> <span class="nb">float</span>
-    <span class="c1">#: :math:`\\beta = P(F_B^{out})`, looking out from a site of a strand</span>
+    <span class="c1">#: :math:`\beta = P(F_B^{out})`, looking out from a site of a strand</span>
     <span class="n">p_f_b_out</span><span class="p">:</span> <span class="nb">float</span></div>
 
 
@@ -516,9 +529,9 @@
     <span class="n">g_mmt_phantom</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span>
     <span class="c1">#: The entanglement contribution to the MMT modulus</span>
     <span class="n">g_mmt_entanglement</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span>
-    <span class="c1">#: The ideal affine network model (ANM) estimate, :math:`\\nu_{B_2} k_B T`</span>
+    <span class="c1">#: The ideal affine network model (ANM) estimate, :math:`\nu_{B_2} k_B T`</span>
     <span class="n">g_anm</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span>
-    <span class="c1">#: The ideal phantom network model (PNM) estimate, :math:`(1 - 2/f) \\nu_{B_2} k_B T`</span>
+    <span class="c1">#: The ideal phantom network model (PNM) estimate, :math:`(1 - 2/f) \nu_{B_2} k_B T`</span>
     <span class="n">g_pnm</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span></div>
 
 
@@ -569,15 +582,20 @@
     <span class="n">temperature</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">functionality_per_type</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">w_bifunctional</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Predict the shear modulus using MMT Analysis.</span>
 
 <span class="sd">    Source:</span>
-<span class="sd">      - :cite:t:`gusev_molecular_2022`</span>
+<span class="sd">      - Eqs. 12, 18, 21 and 22 in :cite:t:`gusev_molecular_2022`</span>
+<span class="sd">      - Eq. 1 in :cite:t:`tsimouri_comparison_2024`</span>
 
 <span class="sd">    For the parameters, see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition`.</span>
 
+<span class="sd">    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from</span>
+<span class="sd">        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.</span>
 <span class="sd">    :return: G: The predicted shear modulus, in MPa</span>
 
 <span class="sd">    ToDo:</span>
@@ -596,6 +614,7 @@
         <span class="n">temperature</span><span class="o">=</span><span class="n">temperature</span><span class="p">,</span>
         <span class="n">functionality_per_type</span><span class="o">=</span><span class="n">functionality_per_type</span><span class="p">,</span>
         <span class="n">b2</span><span class="o">=</span><span class="n">b2</span><span class="p">,</span>
+        <span class="n">w_bifunctional</span><span class="o">=</span><span class="n">w_bifunctional</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">decomposition</span><span class="o">.</span><span class="n">g_mmt_phantom</span> <span class="o">+</span> <span class="n">decomposition</span><span class="o">.</span><span class="n">g_mmt_entanglement</span></div>
 
@@ -612,8 +631,6 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"Either network or crosslinker_number_density must be specified."</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">given_parameters</span><span class="p">[</span><span class="s2">"b2"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">given_parameters</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">given_parameters</span><span class="p">,</span> <span class="s2">"b2"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">crosslinker_type</span> <span class="o">=</span> <span class="n">given_parameters</span><span class="p">[</span><span class="s2">"crosslinker_type"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">concentration</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -646,6 +663,7 @@
 
 <span class="sd">    Source:</span>
 <span class="sd">      - Eq. 45 in :cite:t:`miller_new_1976a` (for :math:`P(X_{m,f})`)</span>
+<span class="sd">      - Eq. 49 in :cite:t:`miller_new_1976a`, Eq. 20 in :cite:t:`tsimouri_comparison_2024`</span>
 <span class="sd">      - :cite:t:`aoyama_nonlinear_2021a` (see supporting information for the formulae for f = 3 and f = 4)</span>
 
 <span class="sd">    :param network: The network to compute the number density for</span>
@@ -681,7 +699,13 @@
 
 <span class="sd">    Source:</span>
 <span class="sd">      - Eq. 45 in :cite:t:`miller_new_1976a` (for :math:`P(X_{m,f})`)</span>
+<span class="sd">      - Eq. 19 in :cite:t:`tsimouri_comparison_2024`</span>
 <span class="sd">      - :cite:t:`aoyama_nonlinear_2021a` (see supporting information for the formulae for f = 3 and f = 4)</span>
+
+<span class="sd">    .. note::</span>
+<span class="sd">        Eq. 51 in :cite:t:`miller_new_1976a` weights with :math:`(m - 2)/2` instead, i.e., it is</span>
+<span class="sd">        :math:`\\nu - \\mu`, the difference to</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_theory.predict_number_density_of_junction_points`.</span>
 
 <span class="sd">    :param network: The network to compute the number density for</span>
 <span class="sd">    :param crosslinker_type: The atom type to use to split the molecules</span>
@@ -715,6 +739,9 @@
 
 <span class="sd">    Source:</span>
 <span class="sd">      - Eq. 6.4 in :cite:t:`miller_calculation_1979`</span>
+<span class="sd">      - Eq. 23 in :cite:t:`gusev_molecular_2022` (for the strands only)</span>
+
+<span class="sd">    The mass of a crosslinker is assumed to be in its arms, :math:`M_A = M_{A_f} / f`.</span>
 
 <span class="sd">    :param network: The network to compute the weight fraction for</span>
 <span class="sd">    :param crosslinker_type: The atom type to use to split the molecules</span>
@@ -723,7 +750,8 @@
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
+<span class="sd">        otherwise inferred from ``network``.</span>
 <span class="sd">    :return: weightFraction :math:`\\Phi_d = w_p`: weightDangling/weightTotal</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_is_unreacted</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
@@ -794,6 +822,11 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the weight fraction of the backbone (elastically effective) strands in an infinite network</span>
 
+<span class="sd">    Source:</span>
+<span class="sd">      - Eq. 6.6 in :cite:t:`miller_calculation_1979`</span>
+
+<span class="sd">    The mass of a crosslinker is assumed to be in its arms, :math:`M_A = M_{A_f} / f`.</span>
+
 <span class="sd">    :param network: The polymer network to do the computation for</span>
 <span class="sd">    :param crosslinker_type: The type of the junctions/crosslinkers to select them in the network</span>
 <span class="sd">    :param functionality_per_type: a dictionary with key: atom type, and value: functionality atoms with this type.</span>
@@ -801,7 +834,8 @@
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
+<span class="sd">        otherwise inferred from ``network``.</span>
 <span class="sd">    :return: :math:`\\Phi_{el} = w_e`: weight fraction of network backbone</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_is_unreacted</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
@@ -864,7 +898,8 @@
 <span class="sd">    Compute the weight fraction of soluble material by MMT.</span>
 
 <span class="sd">    Source:</span>
-<span class="sd">      - :cite:t:`patel_elastic_1992`</span>
+<span class="sd">      - Eq. 39 in :cite:t:`miller_new_1976a`</span>
+<span class="sd">      - Eq. A1 in :cite:t:`patel_elastic_1992` (with monofunctional chains)</span>
 <span class="sd">      - :cite:t:`aoyama_nonlinear_2021a`</span>
 
 <span class="sd">    :param network: The polymer network to do the computation for</span>
@@ -876,7 +911,8 @@
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
+<span class="sd">        otherwise inferred from ``network``.</span>
 <span class="sd">    :return: :math:`W_{sol}` (float): The weight fraction of soluble material according to MMT.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_is_unreacted</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
@@ -936,56 +972,13 @@
 
 
 
-<div class="viewcode-block" id="compute_miller_macosko_probabilities">
-<a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_miller_macosko_probabilities</span><span class="p">(</span>
-    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MillerMacoskoProbabilities</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_solve_recursion</span><span class="p">(</span><span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute Macosko and Miller's probabilities :math:`P(F_A)` and :math:`P(F_B)`</span>
-<span class="sd">    i.e., the probability that a randomly chosen A (crosslink) or B (strand-end),</span>
-<span class="sd">    respectively, is the start of a finite chain.</span>
-
-<span class="sd">    With :math:`K = r p^2 b_2`, the recursion of the theory is</span>
-<span class="sd">    :math:`K \\alpha^{f-1} - \\alpha + 1 - K = 0`. It always has the trivial root</span>
-<span class="sd">    :math:`\\alpha = 1`. Dividing by :math:`(\\alpha - 1)` leaves</span>
-
-<span class="sd">    .. math::</span>
-<span class="sd">        K \\sum_{k=0}^{f-2} \\alpha^k = 1</span>
-
-<span class="sd">    whose left-hand side increases strictly with :math:`\\alpha`. Thus, there is exactly</span>
-<span class="sd">    one root in :math:`[0, 1)` beyond the gel point, i.e. for :math:`K (f - 1) &gt; 1`, and none otherwise:</span>
-<span class="sd">    then, all chains are finite, and both probabilities are 1.</span>
-
-<span class="sd">    Sources:</span>
-<span class="sd">        - :cite:t:`macosko_new_1976`</span>
-<span class="sd">        - :cite:t:`miller_new_1976a`</span>
-<span class="sd">        - :cite:t:`patel_elastic_1992` (with monofunctional chains, f = 4)</span>
-<span class="sd">        - :cite:t:`urayama_damping_2004` (with monofunctional chains, f = 3)</span>
-
-<span class="sd">    .. note::</span>
-<span class="sd">        Currently, only systems with B_2, B_1 and A_f are supported.</span>
-<span class="sd">        If you have a system with other functionality distributions,</span>
-<span class="sd">        you would need to implement these formulas yourselves.</span>
-
-<span class="sd">    :param r: The stoichiometric imbalance</span>
-<span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
-<span class="sd">    :param f: The functionality of the crosslinker</span>
-<span class="sd">    :param b2: The fraction of reactive B sites belonging to bifunctional chains;</span>
-<span class="sd">            defaults to 1.0 for no monofunctional chains (`0.0` for pure :math:`B_1`).</span>
-<span class="sd">            Can be computed e.g. as :math:`b_2 = \\frac{2 \\cdot [B_2]}{[B_1] + 2 \\cdot [B_2]}`</span>
-<span class="sd">    :return: The probabilities :math:`\\alpha = P(F_A)` and :math:`\\beta = P(F_B)`</span>
-<span class="sd">    :raises ValueError: If a parameter is out of range</span>
+<span class="sd">    Compute the smallest root :math:`\\alpha` in [0, 1] of :math:`k \\alpha^{f-1} - \\alpha + 1 - k = 0`,</span>
+<span class="sd">    see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities`.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"b2 must be in [0, 1], got b2 = </span><span class="si">{</span><span class="n">b2</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="c1"># Validate parameters and clamp tiny floating-point overshoot at p == p_max</span>
-    <span class="n">p</span> <span class="o">=</span> <span class="n">_validate_r_and_p</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span>
-    <span class="n">f</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-
-    <span class="n">k</span> <span class="o">=</span> <span class="n">r</span> <span class="o">*</span> <span class="n">p</span> <span class="o">*</span> <span class="n">p</span> <span class="o">*</span> <span class="n">b2</span>
     <span class="k">if</span> <span class="n">k</span> <span class="o">*</span> <span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">MillerMacoskoProbabilities</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mf">1.0</span>
 
     <span class="k">if</span> <span class="n">k</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
         <span class="n">alpha</span> <span class="o">=</span> <span class="mf">0.0</span>
@@ -1013,7 +1006,56 @@
             <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">deflated_polynomial</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">xtol</span><span class="o">=</span><span class="mf">1e-15</span><span class="p">,</span> <span class="n">maxiter</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
         <span class="p">)</span>
     <span class="c1"># rounding only: the root is in [0, 1)</span>
-    <span class="n">alpha</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="compute_miller_macosko_probabilities">
+<a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_miller_macosko_probabilities</span><span class="p">(</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MillerMacoskoProbabilities</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Compute Macosko and Miller's probabilities :math:`P(F_A)` and :math:`P(F_B)`</span>
+<span class="sd">    i.e., the probability that a randomly chosen A (crosslink) or B (strand-end),</span>
+<span class="sd">    respectively, is the start of a finite chain.</span>
+
+<span class="sd">    With :math:`K = r p^2 b_2`, the recursion of the theory is</span>
+<span class="sd">    :math:`K \\alpha^{f-1} - \\alpha + 1 - K = 0`. It always has the trivial root</span>
+<span class="sd">    :math:`\\alpha = 1`. Dividing by :math:`(\\alpha - 1)` leaves</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        K \\sum_{k=0}^{f-2} \\alpha^k = 1</span>
+
+<span class="sd">    whose left-hand side increases strictly with :math:`\\alpha`. Thus, there is exactly</span>
+<span class="sd">    one root in :math:`[0, 1)` beyond the gel point, i.e. for :math:`K (f - 1) &gt; 1`, and none otherwise:</span>
+<span class="sd">    then, all chains are finite, and both probabilities are 1.</span>
+
+<span class="sd">    Sources:</span>
+<span class="sd">        - Eqs. 11 to 16 in :cite:t:`miller_new_1976a`</span>
+<span class="sd">        - :cite:t:`patel_elastic_1992` (with monofunctional chains, f = 4)</span>
+<span class="sd">        - :cite:t:`urayama_damping_2004` (with monofunctional chains, f = 3)</span>
+
+<span class="sd">    .. note::</span>
+<span class="sd">        Currently, only systems with B_2, B_1 and A_f are supported.</span>
+<span class="sd">        For other functionality distributions, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities`.</span>
+
+<span class="sd">    :param r: The stoichiometric imbalance</span>
+<span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
+<span class="sd">    :param f: The functionality of the crosslinker</span>
+<span class="sd">    :param b2: The fraction of reactive B sites belonging to bifunctional chains;</span>
+<span class="sd">            defaults to 1.0 for no monofunctional chains (`0.0` for pure :math:`B_1`).</span>
+<span class="sd">            Can be computed e.g. as :math:`b_2 = \\frac{2 \\cdot [B_2]}{[B_1] + 2 \\cdot [B_2]}`</span>
+<span class="sd">    :return: The probabilities :math:`\\alpha = P(F_A)` and :math:`\\beta = P(F_B)`</span>
+<span class="sd">    :raises ValueError: If a parameter is out of range</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"b2 must be in [0, 1], got b2 = </span><span class="si">{</span><span class="n">b2</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="c1"># Validate parameters and clamp tiny floating-point overshoot at p == p_max</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_validate_r_and_p</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">_solve_recursion</span><span class="p">(</span><span class="n">r</span> <span class="o">*</span> <span class="n">p</span> <span class="o">*</span> <span class="n">p</span> <span class="o">*</span> <span class="n">b2</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span>
     <span class="n">p_b</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">r</span> <span class="o">*</span> <span class="n">p</span><span class="p">)</span>
     <span class="n">beta</span> <span class="o">=</span> <span class="n">p_b</span> <span class="o">*</span> <span class="n">alpha</span> <span class="o">**</span> <span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">p_b</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">MillerMacoskoProbabilities</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">beta</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span></div>
@@ -1036,6 +1078,7 @@
     <span class="n">temperature</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">functionality_per_type</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">w_bifunctional</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ModulusDecomposition</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute four different estimates of the plateau modulus, using MMT, ANM and PNM.</span>
@@ -1059,6 +1102,9 @@
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
 <span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
 <span class="sd">        otherwise inferred from ``network``.</span>
+<span class="sd">    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from</span>
+<span class="sd">        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.</span>
 <span class="sd">    :return: The four estimates, in MPa: The phantom</span>
 <span class="sd">        (see also :func:`pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus`)</span>
 <span class="sd">        and the entanglement contribution to the MMT modulus, and the ideal ANM and PNM estimates.</span>
@@ -1077,12 +1123,10 @@
     <span class="n">g_e_1</span> <span class="o">=</span> <span class="n">validate_quantity</span><span class="p">(</span><span class="n">g_e_1</span><span class="p">,</span> <span class="s2">"[pressure]"</span><span class="p">,</span> <span class="s2">"g_e_1"</span><span class="p">,</span> <span class="n">ureg</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">nu</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">nu</span> <span class="o">=</span> <span class="n">validate_quantity</span><span class="p">(</span><span class="n">nu</span><span class="p">,</span> <span class="s2">"1/[volume]"</span><span class="p">,</span> <span class="s2">"nu"</span><span class="p">,</span> <span class="n">ureg</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">b2</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">network</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">b2</span> <span class="o">=</span> <span class="mf">1.0</span>
 
     <span class="n">param</span> <span class="o">=</span> <span class="n">_compute_validate_parameters</span><span class="p">(</span>
         <span class="p">{</span><span class="o">**</span><span class="nb">locals</span><span class="p">()},</span>
-        <span class="p">[</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"nu"</span><span class="p">,</span> <span class="s2">"p_f_a_out"</span><span class="p">,</span> <span class="s2">"p_f_b_out"</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">,</span> <span class="s2">"b2"</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"nu"</span><span class="p">,</span> <span class="s2">"p_f_a_out"</span><span class="p">,</span> <span class="s2">"p_f_b_out"</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">,</span> <span class="s2">"b2"</span><span class="p">,</span> <span class="s2">"w_bifunctional"</span><span class="p">],</span>
     <span class="p">)</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">b2</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">param</span><span class="p">[</span><span class="s2">"f"</span><span class="p">]),</span> <span class="n">param</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">param</span><span class="p">[</span><span class="s2">"b2"</span><span class="p">]</span>
     <span class="c1"># computed from the network, nu belongs to the registry of the unit style</span>
@@ -1101,8 +1145,9 @@
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">ModulusDecomposition</span><span class="p">(</span>
         <span class="n">g_mmt_phantom</span><span class="o">=</span><span class="n">gamma_mmt</span> <span class="o">*</span> <span class="n">nu_kbt</span><span class="p">,</span>
-        <span class="c1"># entanglement part. TODO : check adjustment with r</span>
-        <span class="n">g_mmt_entanglement</span><span class="o">=</span><span class="n">compute_entanglement_modulus</span><span class="p">(</span><span class="n">g_e_1</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">param</span><span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">]),</span>
+        <span class="n">g_mmt_entanglement</span><span class="o">=</span><span class="n">compute_entanglement_modulus</span><span class="p">(</span>
+            <span class="n">g_e_1</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">param</span><span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">],</span> <span class="n">w_bifunctional</span><span class="o">=</span><span class="n">param</span><span class="p">[</span><span class="s2">"w_bifunctional"</span><span class="p">]</span>
+        <span class="p">),</span>
         <span class="n">g_anm</span><span class="o">=</span><span class="n">g_anm</span><span class="p">,</span>
         <span class="n">g_pnm</span><span class="o">=</span><span class="n">g_pnm</span><span class="p">,</span>
     <span class="p">)</span></div>
@@ -1121,20 +1166,32 @@
     <span class="n">ureg</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">UnitRegistry</span><span class="p">,</span>
     <span class="n">temperature</span><span class="p">:</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">w_bifunctional</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute MMT's modulus, assuming the solvent is removed</span>
+<span class="sd">    Compute MMT's modulus, assuming the soluble fraction is removed,</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        G = (1 - W_{sol})^{-1/3} G_{junctions} + (1 - W_{sol})^{-2} T_e G_e(1)</span>
+
+<span class="sd">    where all parameters refer to the network before the extraction.</span>
+
+<span class="sd">    Source:</span>
+<span class="sd">      - Eq. 3 in :cite:t:`tsimouri_comparison_2024`</span>
 
 <span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param f: The functionality of the crosslinkers</span>
 <span class="sd">    :param g_e_1: The melt entanglement modulus :math:`G_e(1) = k_B T \\epsilon_e`</span>
 <span class="sd">    :param w_sol: The soluble fraction (to be removed)</span>
-<span class="sd">    :param xlink_concentration_0: [A_f]_0, in 1/volume units</span>
+<span class="sd">    :param xlink_concentration_0: [A_f]_0 before the extraction, in 1/volume units</span>
 <span class="sd">    :param ureg: The unit registry to use</span>
 <span class="sd">    :param temperature: The temperature; defaults to room temperature (25 °C)</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
 <span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred</span>
+<span class="sd">        from ``b2`` for strands of equal molar mass.</span>
 <span class="sd">    :return: The modulus of the extracted network, in MPa</span>
 <span class="sd">    :raises ValueError: If a parameter is out of range, or has the wrong dimensionality</span>
 <span class="sd">    """</span>
@@ -1156,6 +1213,7 @@
         <span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span>
         <span class="n">g_e_1</span><span class="o">=</span><span class="n">validate_quantity</span><span class="p">(</span><span class="n">g_e_1</span><span class="p">,</span> <span class="s2">"[pressure]"</span><span class="p">,</span> <span class="s2">"g_e_1"</span><span class="p">,</span> <span class="n">ureg</span><span class="p">),</span>
         <span class="n">b2</span><span class="o">=</span><span class="n">b2</span><span class="p">,</span>
+        <span class="n">w_bifunctional</span><span class="o">=</span><span class="n">w_bifunctional</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">junction_part</span> <span class="o">+</span> <span class="n">entanglement_part</span></div>
 
@@ -1172,10 +1230,15 @@
     <span class="n">f</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">beta</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">w_bifunctional</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute MMT's entanglement contribution to the equilibrium shear modulus, given by</span>
 <span class="sd">    :math:`k_B T \\epsilon_e T_e`.</span>
+
+<span class="sd">    Source:</span>
+<span class="sd">      - Eq. 52 in :cite:t:`miller_new_1976a`</span>
+<span class="sd">      - Eq. 21 in :cite:t:`gusev_molecular_2022`</span>
 
 <span class="sd">    :param g_e_1: The melt entanglement modulus :math:`G_e(1) = k_B T \\epsilon_e`</span>
 <span class="sd">    :param network: The polymer network to do the computation for</span>
@@ -1184,19 +1247,23 @@
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param f: The functionality of the crosslinkers</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
+<span class="sd">        otherwise inferred from ``network``.</span>
 <span class="sd">    :param beta: :math:`P(F_b^{out})`, optional</span>
+<span class="sd">    :param w_bifunctional: The weight fraction of the bifunctional strands among all strands, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor`. By default inferred from</span>
+<span class="sd">        ``network``, or, if that is not specified, from ``b2`` for strands of equal molar mass.</span>
 <span class="sd">    :returns: :math:`T_e \\cdot G_e(1)`, in MPa</span>
 <span class="sd">    """</span>
     <span class="n">validate_quantity</span><span class="p">(</span><span class="n">g_e_1</span><span class="p">,</span> <span class="s2">"[pressure]"</span><span class="p">,</span> <span class="s2">"g_e_1"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">beta</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">param</span> <span class="o">=</span> <span class="n">_compute_validate_parameters</span><span class="p">(</span>
-            <span class="p">{</span><span class="o">**</span><span class="nb">locals</span><span class="p">()},</span>
-            <span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">],</span>
-        <span class="p">)</span>
-        <span class="n">beta</span> <span class="o">=</span> <span class="n">param</span><span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">]</span>
+    <span class="n">param</span> <span class="o">=</span> <span class="n">_compute_validate_parameters</span><span class="p">(</span>
+        <span class="p">{</span><span class="o">**</span><span class="nb">locals</span><span class="p">(),</span> <span class="s2">"p_f_b_out"</span><span class="p">:</span> <span class="n">beta</span><span class="p">},</span>
+        <span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">,</span> <span class="s2">"w_bifunctional"</span><span class="p">],</span>
+    <span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">compute_trapping_factor</span><span class="p">(</span><span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">)</span> <span class="o">*</span> <span class="n">g_e_1</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"MPa"</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">compute_trapping_factor</span><span class="p">(</span>
+        <span class="n">param</span><span class="p">[</span><span class="s2">"p_f_b_out"</span><span class="p">],</span> <span class="n">param</span><span class="p">[</span><span class="s2">"w_bifunctional"</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g_e_1</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"MPa"</span><span class="p">)</span></div>
 
 
 
@@ -1215,6 +1282,11 @@
 <span class="sd">    Compute MMT's junction modulus, given by</span>
 <span class="sd">    :math:`G_{junctions} = k_B T [A_f]_0 \\sum_{m=3}^{f} \\frac{m-2}{2} P(X_{m,f})`.</span>
 
+<span class="sd">    Source:</span>
+<span class="sd">      - Eqs. 51 and 54 in :cite:t:`miller_new_1976a`</span>
+<span class="sd">      - Eq. 18 in :cite:t:`gusev_molecular_2022`</span>
+<span class="sd">      - Eq. 4 in :cite:t:`tsimouri_comparison_2024`</span>
+
 <span class="sd">    :param p: The crosslinker conversion :math:`p_A \\in [0, \\min(1, 1/r)]`</span>
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param xlink_concentration_0: [A_f]_0, in 1/volume units</span>
@@ -1222,7 +1294,7 @@
 <span class="sd">    :param f: The functionality of the crosslinkers</span>
 <span class="sd">    :param temperature: The temperature; defaults to room temperature (25 °C)</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0</span>
 <span class="sd">    :return: The junction modulus contribution, in MPa</span>
 <span class="sd">    :raises ValueError: If a parameter is out of range, or has the wrong dimensionality</span>
 <span class="sd">    """</span>
@@ -1233,8 +1305,6 @@
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"xlink_concentration_0 must not be negative, got </span><span class="si">{</span><span class="n">xlink_concentration_0</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">b2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">b2</span> <span class="o">=</span> <span class="mf">1.0</span>
     <span class="n">param</span> <span class="o">=</span> <span class="n">_compute_validate_parameters</span><span class="p">(</span>
         <span class="p">{</span><span class="o">**</span><span class="nb">locals</span><span class="p">()},</span>
         <span class="p">[</span><span class="s2">"p_f_a_out"</span><span class="p">],</span>
@@ -1255,21 +1325,34 @@
 
 <div class="viewcode-block" id="compute_trapping_factor">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_trapping_factor</span><span class="p">(</span><span class="n">beta</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_trapping_factor</span><span class="p">(</span><span class="n">beta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">w_bifunctional</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Compute the Langley trapping factor :math:`T_e`.</span>
+<span class="sd">    Compute the Langley trapping factor :math:`T_e = p_{el}^2`, i.e., the probability that</span>
+<span class="sd">    all four paths leading away from an entanglement of two strands lead to the infinite network,</span>
 
-<span class="sd">    Literature: :cite:t:`langley_elastically_1968`</span>
+<span class="sd">    .. math::</span>
+<span class="sd">        T_e = \\left[w_{B_2} (1 - P(F_B^{out}))^2\\right]^2</span>
+
+<span class="sd">    Literature:</span>
+<span class="sd">        - :cite:t:`langley_elastically_1968`</span>
+<span class="sd">        - Eqs. 53 and 55 in :cite:t:`miller_new_1976a`</span>
+<span class="sd">        - Eqs. 21 and 22 in :cite:t:`gusev_molecular_2022`</span>
+
+<span class="sd">    Without monofunctional strands, :math:`1 - P(F_B^{out}) = (1 - P(F_A^{out})) / p_A` for any :math:`r`.</span>
+<span class="sd">    The prefactor :math:`1 / (rp)` in Eq. 14 of :cite:t:`tsimouri_comparison_2024` is a misprint of :math:`1 / p`.</span>
 
 <span class="sd">    :param beta: :math:`P(F_b^{out})`, see :func:`~pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities()`</span>
+<span class="sd">    :param w_bifunctional: The weight fraction of the bifunctional strands :math:`w_{B_2}` among all strands, see</span>
+<span class="sd">        :func:`~pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions`.</span>
+<span class="sd">        Entanglements with monofunctional strands are never trapped. The default of 1.0 is</span>
+<span class="sd">        only correct if there are none, since they cannot be inferred from ``beta``.</span>
 <span class="sd">    :return: The Langley trapping factor</span>
 <span class="sd">    """</span>
     <span class="n">_validate_probability</span><span class="p">(</span><span class="n">beta</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">)</span>
-    <span class="c1"># for long B2s reacting with small A_fs</span>
-    <span class="k">return</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">beta</span><span class="p">)</span> <span class="o">**</span> <span class="mi">4</span></div>
+    <span class="n">_validate_probability</span><span class="p">(</span><span class="n">w_bifunctional</span><span class="p">,</span> <span class="s2">"w_bifunctional"</span><span class="p">)</span>
+    <span class="c1"># for long strands reacting with small A_fs</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">w_bifunctional</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">beta</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span></div>
 
-    <span class="c1"># pel = ((1 / (p)) * (1 - alpha)) ** 2</span>
-    <span class="c1"># return pel**2</span>
 
 
 <div class="viewcode-block" id="compute_probability_that_crosslink_is_effective">
@@ -1340,8 +1423,7 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;=</span> <span class="n">f</span> <span class="o">-</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"degree_of_ineffectiveness must be in [0, </span><span class="si">{</span><span class="n">f</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="si">}</span><span class="s2">], got </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">p_f_a_out</span>
-    <span class="c1"># NOTE: verify that the last exponent is f - m, rather than f - 1 as in</span>
-    <span class="c1"># the paper</span>
+    <span class="c1"># The exponent f - 1 printed in Eq. 6.3 is a misprint: the probabilities would not add up to 1</span>
     <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">comb</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">alpha</span> <span class="o">**</span> <span class="p">(</span><span class="n">i</span><span class="p">))</span> <span class="o">*</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="n">i</span><span class="p">))</span></div>
 
 
@@ -1390,6 +1472,14 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_limit_gelation_point</span><span class="p">(</span><span class="n">p_gel</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Replace a gelation point by infinity if it is more than the maximum conversion, up to rounding."""</span>
+    <span class="n">p_max</span> <span class="o">=</span> <span class="n">predict_maximum_p</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">f</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">p_gel</span><span class="p">,</span> <span class="n">p_max</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">p_max</span>
+    <span class="k">return</span> <span class="n">p_gel</span> <span class="k">if</span> <span class="n">p_gel</span> <span class="o">&lt;</span> <span class="n">p_max</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>
+
+
 <div class="viewcode-block" id="predict_gelation_point">
 <a class="viewcode-back" href="../../../pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_gelation_point">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">predict_gelation_point</span><span class="p">(</span><span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">b2</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1398,6 +1488,8 @@
 <span class="sd">    (gelation point = critical crosslinker conversion for gelation)</span>
 
 <span class="sd">    Source:</span>
+<span class="sd">      - Eq. 41 in :cite:t:`macosko_new_1976` (with :math:`g_e - 1 = b_2`)</span>
+<span class="sd">      - Eq. 27 in :cite:t:`miller_new_1976a`</span>
 <span class="sd">      - :cite:t:`venkataraman_critical_1989`</span>
 
 <span class="sd">    :param r: The stoichiometric imbalance of reactants (see: :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`)</span>
@@ -1406,14 +1498,13 @@
 <span class="sd">        in a mixture of B1 and B2</span>
 <span class="sd">    :return: p_gel: The critical crosslinker conversion :math:`p_A` for gelation, or ``math.inf`` if gelation</span>
 <span class="sd">        is impossible, i.e., if it would require more than the maximum conversion :math:`\\min(1, 1/r)`</span>
+<span class="sd">    :raises ValueError: If ``b2`` is not in [0, 1]</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">r</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">f</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">_validate_probability</span><span class="p">(</span><span class="n">b2</span><span class="p">,</span> <span class="s2">"b2"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">r</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">f</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">b2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>
     <span class="n">p_gel</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="n">r</span> <span class="o">*</span> <span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">b2</span><span class="p">))</span>
-    <span class="n">p_max</span> <span class="o">=</span> <span class="n">predict_maximum_p</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">p_gel</span><span class="p">,</span> <span class="n">p_max</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">p_max</span>
-    <span class="k">return</span> <span class="n">p_gel</span> <span class="k">if</span> <span class="n">p_gel</span> <span class="o">&lt;</span> <span class="n">p_max</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span></div>
+    <span class="k">return</span> <span class="n">_limit_gelation_point</span><span class="p">(</span><span class="n">p_gel</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span></div>
 
 
 
@@ -1463,8 +1554,12 @@
 <span class="sd">    :param weight_fractions: a dictionary with the weight fraction of each type of atom</span>
 <span class="sd">    :param r: The stoichiometric imbalance</span>
 <span class="sd">    :param b2: The mole fraction of reactive sites in B2 among all reactive sites</span>
-<span class="sd">        in a mixture of B1 and B2</span>
+<span class="sd">        in a mixture of B1 and B2. Defaults to 1.0 if ``network`` is not specified,</span>
+<span class="sd">        otherwise inferred from ``network``.</span>
 <span class="sd">    :return: The crosslinker conversion :math:`p_A`</span>
+<span class="sd">    :raises ValueError: If gelation is not possible, or no conversion leads to ``w_sol``. The latter happens</span>
+<span class="sd">        for measurements below the soluble fraction at the maximum conversion;</span>
+<span class="sd">        :cite:t:`tsimouri_comparison_2024` use the maximum conversion for these.</span>
 <span class="sd">    """</span>
     <span class="n">param</span> <span class="o">=</span> <span class="n">_compute_validate_parameters</span><span class="p">(</span>
         <span class="p">{</span><span class="o">**</span><span class="nb">locals</span><span class="p">()},</span>
@@ -1580,11 +1675,13 @@
         <span class="n">param_func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">param_validator</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="nb">bool</span><span class="p">],</span>
         <span class="n">dependencies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">default_func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">param_name</span> <span class="o">=</span> <span class="n">param_name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">param_func</span> <span class="o">=</span> <span class="n">param_func</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">param_validator</span> <span class="o">=</span> <span class="n">param_validator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dependencies</span> <span class="o">=</span> <span class="n">dependencies</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_func</span> <span class="o">=</span> <span class="n">default_func</span>
 
 
 <span class="sd">"""</span>
@@ -1596,6 +1693,7 @@
 <span class="sd">- param_func: A function that computes the parameter value from other parameters</span>
 <span class="sd">- param_validator: A function that validates the parameter value</span>
 <span class="sd">- dependencies: A list of parameter names that the parameter depends on</span>
+<span class="sd">- default_func: Optional; a function that provides the value if there is no network to compute it from</span>
 
 <span class="sd">This list is used by the _compute_validate_parameters function to automatically</span>
 <span class="sd">compute missing parameters and validate existing ones</span>
@@ -1672,6 +1770,52 @@
     <span class="k">return</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">n_bi</span><span class="p">)</span> <span class="o">/</span> <span class="n">total_sites</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_get_default_b2</span><span class="p">(</span><span class="n">given_parameters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The b2 to use if there is no network to infer it from.</span>
+
+<span class="sd">    :raises ValueError: If there are monofunctional strands, for which there is no sensible default</span>
+<span class="sd">    """</span>
+    <span class="n">functionalities</span> <span class="o">=</span> <span class="n">given_parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"functionality_per_type"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">weight_fractions</span> <span class="o">=</span> <span class="n">given_parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight_fractions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">functionality</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">weight_fractions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">atom_type</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">atom_type</span><span class="p">,</span> <span class="n">functionality</span> <span class="ow">in</span> <span class="n">functionalities</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"b2 must be specified if there are monofunctional strands but no network."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="mf">1.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_compute_w_bifunctional</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute the weight fraction of the bifunctional strands among all strands, including solvent."""</span>
+    <span class="n">strand_weights</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">atom_type</span><span class="p">:</span> <span class="n">weight</span>
+        <span class="k">for</span> <span class="n">atom_type</span><span class="p">,</span> <span class="n">weight</span> <span class="ow">in</span> <span class="n">p</span><span class="p">[</span><span class="s2">"weight_fractions"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">atom_type</span> <span class="o">!=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"crosslinker_type"</span><span class="p">]</span>
+    <span class="p">}</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">strand_weights</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">1.0</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">sum</span><span class="p">(</span>
+            <span class="n">weight</span>
+            <span class="k">for</span> <span class="n">atom_type</span><span class="p">,</span> <span class="n">weight</span> <span class="ow">in</span> <span class="n">strand_weights</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">p</span><span class="p">[</span><span class="s2">"functionality_per_type"</span><span class="p">][</span><span class="n">atom_type</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span>
+        <span class="p">)</span>
+        <span class="o">/</span> <span class="n">total</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_get_default_w_bifunctional</span><span class="p">(</span><span class="n">given_parameters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The weight fraction of the bifunctional strands if all strands have the same molar mass."""</span>
+    <span class="n">b2</span> <span class="o">=</span> <span class="n">given_parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"b2"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">b2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">b2</span> <span class="o">=</span> <span class="n">_get_default_b2</span><span class="p">(</span><span class="n">given_parameters</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">compute_number_fractions</span><span class="p">(</span><span class="n">b2</span><span class="p">)</span><span class="o">.</span><span class="n">bifunctional</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_compute_reactive_strand_number_density</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pint</span><span class="o">.</span><span class="n">Quantity</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compute reactive strand number density ([B_2]_0 + [B_1]_0) / V, excluding solvent (B_0)."""</span>
     <span class="n">network</span><span class="p">:</span> <span class="n">Universe</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"network"</span><span class="p">]</span>
@@ -1735,6 +1879,14 @@
         <span class="n">_compute_b2_from_cached</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">b2</span><span class="p">:</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">b2</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="p">[</span><span class="s2">"network"</span><span class="p">,</span> <span class="s2">"crosslinker_type"</span><span class="p">,</span> <span class="s2">"functionality_per_type"</span><span class="p">],</span>
+        <span class="n">default_func</span><span class="o">=</span><span class="n">_get_default_b2</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="n">_ParamValidatorAssembler</span><span class="p">(</span>
+        <span class="s2">"w_bifunctional"</span><span class="p">,</span>
+        <span class="n">_compute_w_bifunctional</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">w</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"network"</span><span class="p">,</span> <span class="s2">"crosslinker_type"</span><span class="p">,</span> <span class="s2">"functionality_per_type"</span><span class="p">,</span> <span class="s2">"weight_fractions"</span><span class="p">],</span>
+        <span class="n">default_func</span><span class="o">=</span><span class="n">_get_default_w_bifunctional</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="n">_ParamValidatorAssembler</span><span class="p">(</span>
         <span class="s2">"p_f_a_out"</span><span class="p">,</span>
@@ -1787,6 +1939,11 @@
                 <span class="sa">f</span><span class="s2">"Invalid value for parameter '</span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s2">' (got "</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">given_parameters</span><span class="p">[</span><span class="n">param_name</span><span class="p">]</span><span class="si">}</span><span class="s2">)."</span>
             <span class="p">)</span>
+
+    <span class="n">p_given</span> <span class="o">=</span> <span class="n">given_parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"p"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">p_given</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">p_given</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">rel_tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
+        <span class="c1"># rounding only</span>
+        <span class="n">given_parameters</span><span class="p">[</span><span class="s2">"p"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">p_given</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
 
     <span class="c1"># first, validate existing required parameters</span>
     <span class="n">present</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">required_parameters</span> <span class="k">if</span> <span class="n">_param_is_ready</span><span class="p">(</span><span class="n">d</span><span class="p">)]</span>
@@ -1854,6 +2011,9 @@
         <span class="n">spec</span> <span class="o">=</span> <span class="n">_validator_per_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">param_func</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">missing_inputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">default_func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_param_is_ready</span><span class="p">(</span><span class="s2">"network"</span><span class="p">):</span>
+            <span class="n">given_parameters</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">default_func</span><span class="p">(</span><span class="n">given_parameters</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="n">ts</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">dependencies</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_param_is_ready</span><span class="p">(</span><span class="n">d</span><span class="p">)))</span>
         <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">dependencies</span><span class="p">:</span>

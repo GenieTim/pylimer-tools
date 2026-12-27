@@ -73,6 +73,7 @@ Basic usage example:
 
    nomenclature
    assumptions
+   miller_macosko_theory
    dpd_reference_procedures
    cli
    auto_examples/index

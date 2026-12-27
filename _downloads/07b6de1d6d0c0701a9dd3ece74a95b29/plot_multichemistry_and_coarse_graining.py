@@ -25,7 +25,7 @@ example investigates two fundamental questions for predictive network modeling:
    as :math:`G / G_e` vs. :math:`M_c / M_e`, all five chemistries collapse onto a
    single crosslink-dominated (:math:`\propto (M_c / M_e)^{-1}`) to
    entanglement-dominated (:math:`\to T_e`) master curve (:cite:t:`gusev_molecular_2022`,
-   :cite:t:`langley_elastically_1968`, :cite:t:`macosko_new_1976`).
+   :cite:t:`langley_elastically_1968`, :cite:t:`miller_new_1976a`).
 2. **Coarse-graining discretization invariance & breakdown**: For ``cis-PBd``
    and ``PDMS*``, the *same physical network* (matched physical :math:`M_c`,
    :math:`r = 1.0`, :math:`p = 0.95`, and matched physical box volume in

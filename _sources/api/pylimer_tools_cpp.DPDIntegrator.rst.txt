@@ -1,0 +1,19 @@
+DPDIntegrator
+=============
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: DPDIntegrator
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~DPDIntegrator.DPD_VV
+      ~DPDIntegrator.GROOT_WARREN
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: DPD_VV
+   .. autoattribute:: GROOT_WARREN

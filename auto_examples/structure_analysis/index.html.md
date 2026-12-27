@@ -27,6 +27,13 @@ See [Decompose/Split Structure](plot_decompose_structure.html.md) for network de
 [End-to-End Distribution](plot_end_to_end_distribution.html.md) for computing chain end-to-end distance distributions, and
 [Extract Synthesis Parameters](plot_structure_analysis.html.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../../pylimer_tools.calc.html.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
 
+## Miller–Macosko Theory
+
+The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
+[`miller_macosko_theory`](../../pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](../../pylimer_tools.calc.html.md#module-pylimer_tools.calc.miller_macosko_generalizations).
+
+See [Reproducing Published Miller–Macosko Computations](plot_miller_macosko_literature.html.md) for how to reproduce published computations.
+
 ## Finding Loops
 
 You can also find loops in the network using the [`find_loops()`](../../api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe.find_loops) method.

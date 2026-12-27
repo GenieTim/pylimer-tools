@@ -227,6 +227,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
@@ -303,6 +304,7 @@
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -360,6 +362,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -402,6 +405,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -414,6 +418,9 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -536,7 +543,7 @@ Shortest loop involving atom 1 (first step -&gt; atom 1813): 414 atoms
 </span>    <span class="sa">f</span><span class="s2">&quot;</span><span class="s2">(first step -&gt; atom </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">neighbors</span></a><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_id</span><span class="p">(</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">shortest_loop</span></a><span class="p">)</span><span class="si">}</span><span class="s2"> atoms</span><span class="s2">&quot;</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.051 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.034 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-structure-analysis-plot-loop-analysis-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/2597fa1b568165054f9ecb58cad97e96/plot_loop_analysis.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_loop_analysis.ipynb</span></code></a></p>

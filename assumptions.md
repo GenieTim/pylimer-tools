@@ -87,11 +87,13 @@ Unlike [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.
   - `AUTO` (the default) uses the image flags if any of them is non-zero in the whole universe.
     If all are zero, they are considered missing, and the bonds are followed. Pass
     `IMAGE_FLAGS` if the flags are zero on purpose and there are bonds longer than half the box.
-- **Structures connected to their own periodic images**: percolating networks and box-spanning
-  loops cannot be represented in free space. Some of their bonds (with `BOND_CONTOUR`, one per
-  independent box-spanning cycle) start out stretched by about the box length, and contract, as
-  nothing holds the structure at the size of the box. Use
-  [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) or [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) for these.
+- **Structures connected to their own periodic images**:
+  [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator) does not support percolating networks and
+  box-spanning loops, since it does not track periodic box offsets. Some of their bonds (with
+  `BOND_CONTOUR`, one per independent box-spanning cycle) start out stretched by about the box
+  length, and contract, as nothing holds the structure at the size of the box. Use
+  [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) or [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) for
+  these: both track the offsets by default (`assume_box_large_enough = False`).
 - **0-based vertex indexing**: Edge lists, node queries (such as `end_to_end_node_a` /
   `end_to_end_node_b`), and `Universe` bond extraction use contiguous 0-based graph
   vertex indices $[0, N - 1]$ (not 1-based LAMMPS atom IDs).

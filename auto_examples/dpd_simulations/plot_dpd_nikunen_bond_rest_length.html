@@ -227,6 +227,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
@@ -303,6 +304,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -360,6 +362,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -402,6 +405,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -414,6 +418,9 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -481,17 +488,24 @@ prevent chain crossing without slip-springs or extra potentials: they make the
 bead repulsion <span class="math notranslate nohighlight">\(a\)</span> large and the bonds stiff (<span class="math notranslate nohighlight">\(k = 2a\)</span>) with a rest
 length <span class="math notranslate nohighlight">\(\ell = 0.95\)</span>, such that the longest bond is shorter than
 <span class="math notranslate nohighlight">\(\sqrt{2}\)</span> times the closest approach of two non-bonded beads
-(their Eq. 5). Then two bonds cannot cut through each other.</p>
+(their Eq. 5). Then two bonds cannot cut through each other. This holds for
+<span class="math notranslate nohighlight">\(a \geq 100\)</span>. Chains with <span class="math notranslate nohighlight">\(a = 50\)</span> still cross, and follow Rouse dynamics; the
+paper uses them for comparison.</p>
 <p>This example sets up their melt (<span class="math notranslate nohighlight">\(\rho = 1\)</span>, <span class="math notranslate nohighlight">\(N = 32\)</span>,
 <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, <span class="math notranslate nohighlight">\(\gamma = 4.5\)</span>) with
 <a class="reference internal" href="../../api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length" title="pylimer_tools_cpp.DPDSimulator.config_bond_rest_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_bond_rest_length()</span></code></a> and compares
 the bond-length statistics with the values reported in the paper.</p>
-<p>See <a class="reference internal" href="../../dpd_reference_procedures.html#dpd-reference-procedures"><span class="std std-ref">Reproducing Published DPD Procedures</span></a> for the remaining differences to the paper
-(notably, the paper integrates with DPD-VV).</p>
+<p>Like the paper, it uses the DPD-VV integrator and Gaussian random numbers, see
+<a class="reference internal" href="../../dpd_reference_procedures.html#dpd-reference-procedures"><span class="std std-ref">Reproducing Published DPD Procedures</span></a>.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="nn">.</span><span class="nn">pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span><span class="w">
 </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span><span class="w">
 </span><span class="w">
-</span><span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class reference internal" href="../../api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="n">DPDSimulator</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class reference internal" href="../../api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator" title="pylimer_tools_cpp.MCUniverseGenerator"><span class="n">MCUniverseGenerator</span></a><span class="w">
+</span><span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="w">
+</span>    <span class="n">DPDIntegrator</span><span class="p">,</span><span class="w">
+</span>    <a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class reference internal" href="../../api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><span class="n">DPDSimulator</span></a><span class="p">,</span><span class="w">
+</span>    <a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class reference internal" href="../../api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator" title="pylimer_tools_cpp.MCUniverseGenerator"><span class="n">MCUniverseGenerator</span></a><span class="p">,</span><span class="w">
+</span>    <span class="n">RandomForceDistribution</span><span class="p">,</span><span class="w">
+</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <section id="parameters">
 <h2>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h2>
@@ -520,7 +534,8 @@ lengths are their reported values for <span class="math notranslate nohighlight"
 </span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_sigma</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>  <span class="c1"># also sets gamma = 4.5</span><span class="w">
 </span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_spring_constant</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">a</span></a><span class="p">)</span><span class="w">
 </span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_bond_rest_length</span><span class="p">(</span><span class="n">rest_length</span><span class="p">)</span><span class="w">
-</span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_lambda</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span><span class="w">
+</span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_integrator</span><span class="p">(</span><a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/pylimer_tools_cpp.DPDIntegrator.html#pylimer_tools_cpp.DPDIntegrator" title="pylimer_tools_cpp.DPDIntegrator"><span class="n">DPDIntegrator</span><span class="o">.</span><span class="n">DPD_VV</span></a><span class="p">)</span><span class="w">
+</span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_random_force_distribution</span><span class="p">(</span><a class="sphx-glr-backref-module-pylimer_tools_cpp sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/pylimer_tools_cpp.RandomForceDistribution.html#pylimer_tools_cpp.RandomForceDistribution" title="pylimer_tools_cpp.RandomForceDistribution"><span class="n">RandomForceDistribution</span><span class="o">.</span><span class="n">GAUSSIAN</span></a><span class="p">)</span><span class="w">
 </span>    <span class="n">sim</span><span class="o">.</span><span class="n">config_time_step</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span><span class="w">
 </span>    <span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_equilibration</span></a><span class="p">)</span><span class="w">
 </span>    <span class="n">bond_lengths</span> <span class="o">=</span> <span class="p">[</span><span class="p">]</span><span class="w">
@@ -566,7 +581,7 @@ different model altogether.</p>
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.tight_layout.html#matplotlib.pyplot.tight_layout" title="matplotlib.pyplot.tight_layout"><span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html#matplotlib.pyplot.show" title="matplotlib.pyplot.show"><span class="n">plt</span><span class="o">.</span><span class="n">show</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_001.png" srcset="../../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_001.png" alt="$a = 50$, $k = 100$, $a = 100$, $k = 200$" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 4.830 seconds)</p>
+<img src="../../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_001.png" srcset="../../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_001.png" alt="$a = 50$, $k = 100$, $a = 100$, $k = 200$" class = "sphx-glr-single-img"/><p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 4.088 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/54068374bfd290056109bdb608e58bbc/plot_dpd_nikunen_bond_rest_length.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_dpd_nikunen_bond_rest_length.ipynb</span></code></a></p>

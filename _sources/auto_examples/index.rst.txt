@@ -76,7 +76,7 @@ Available Examples
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` —
   Stiff bonds with a rest length
   (:meth:`~pylimer_tools_cpp.DPDSimulator.config_bond_rest_length`) that make
-  chains uncrossable, reproducing the bond-length statistics of
+  chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   :cite:t:`nikunen_reptational_2007`.
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_simulation` — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
@@ -113,7 +113,7 @@ Available Examples
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other.">
+    <div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other. This holds for a \geq 100. Chains with a = 50 still cross, and follow Rouse dynamics; the paper uses them for comparison.">
 
 .. only:: html
 
@@ -1302,6 +1302,14 @@ See :doc:`/auto_examples/structure_analysis/plot_decompose_structure` for networ
 :doc:`/auto_examples/structure_analysis/plot_end_to_end_distribution` for computing chain end-to-end distance distributions, and
 :doc:`/auto_examples/structure_analysis/plot_structure_analysis` for extracting synthesis parameters (:math:`r`, :math:`p`, :math:`f`) via :func:`~pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance`, :func:`~pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion`, and :meth:`~pylimer_tools_cpp.Universe.determine_functionality_per_type`.
 
+Miller–Macosko Theory
+~~~~~~~~~~~~~~~~~~~~~
+
+The structure of ideal, loop-free networks can be predicted from :math:`r`, :math:`p`, and :math:`f` with
+:mod:`~pylimer_tools.calc.miller_macosko_theory` and :mod:`~pylimer_tools.calc.miller_macosko_generalizations`.
+
+See :doc:`/auto_examples/structure_analysis/plot_miller_macosko_literature` for how to reproduce published computations.
+
 Finding Loops
 ~~~~~~~~~~~~~
 
@@ -1467,6 +1475,23 @@ PDMS entanglement densities and shear moduli.
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="This example reproduces computations of the original publications on the Miller--Macosko theory (MMT) with miller_macosko_theory and miller_macosko_generalizations:">
+
+.. only:: html
+
+  .. image:: /auto_examples/structure_analysis/images/thumb/sphx_glr_plot_miller_macosko_literature_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/structure_analysis/plot_miller_macosko_literature`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Reproducing Published Miller--Macosko Computations</div>
     </div>
 
 

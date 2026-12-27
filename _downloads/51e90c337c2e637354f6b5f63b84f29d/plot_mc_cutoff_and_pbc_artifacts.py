@@ -38,8 +38,8 @@ exactness for speed or implementation simplicity:
    shear modulus :math:`G`.
 
 Using realistic PDMS Gaussian bead-spring parameters
-(:class:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`,
-:cite:t:`gusev_molecular_2022`), we quantify both failure modes and establish
+(:class:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`),
+we quantify both failure modes and establish
 safe operating thresholds (:math:`z \gtrsim 3.0` with
 ``in_sqrt_multiplier=<b^2>``, and :math:`L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0`
 or ``assume_box_large_enough=False``).

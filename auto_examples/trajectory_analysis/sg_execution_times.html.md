@@ -2,10 +2,10 @@
 
 # Computation times
 
-**00:07.456** total execution time for 3 files **from auto_examples/trajectory_analysis**:
+**00:04.727** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
 | Example                                                                                                                                                                                                              | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Strand Vector Autocorrelation & Pair Distances](plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:04.445 |          0 |
-| [Trajectory Analysis](plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:02.743 |          0 |
-| [Multi-Tau Autocorrelation](plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.268 |          0 |
+| [Strand Vector Autocorrelation & Pair Distances](plot_bond_vector_autocorrelation.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:02.780 |          0 |
+| [Trajectory Analysis](plot_trajectory_analysis.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                                            | 00:01.759 |          0 |
+| [Multi-Tau Autocorrelation](plot_multi_tau_correlator.html.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)                                    | 00:00.188 |          0 |

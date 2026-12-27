@@ -1,0 +1,19 @@
+SlipSpringRedundancyHandling
+============================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipSpringRedundancyHandling
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipSpringRedundancyHandling.FULL_FORCE
+      ~SlipSpringRedundancyHandling.NO_FORCE
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: FULL_FORCE
+   .. autoattribute:: NO_FORCE

@@ -35,7 +35,7 @@ Student’s $t$ confidence intervals), we investigate four regimes:
    and a $5\times$ diluted precursor across $p \in [0.50, 0.95]$, and
 4. **Monofunctional chains (:math:\`b_2 < 1\`) & post-extraction deswelling**,
    comparing [`compute_extracted_modulus()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus)
-   and Patel *et al.* [[PMC+92](../../acknowledgements.md#id14)] trapping against
+   and entanglement trapping with the dilution by $B_1$ chains against
    [`remove_soluble_fraction()`](../../api/pylimer_tools_cpp.MCUniverseGenerator.md#pylimer_tools_cpp.MCUniverseGenerator.remove_soluble_fraction).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 36-80 -->
@@ -474,7 +474,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 442-466 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 442-465 -->
 
 ## 4. Monofunctional Chains ($b_2 < 1$) & Post-Extraction Deswelling
 
@@ -492,16 +492,15 @@ by $(1 - w_{\text{sol}})^{-1/3}$ (whereas `rescale_box=False` leaves
 $G_{\text{ph}}$ unchanged) and concentrating trapped entanglements by
 $(1 - w_{\text{sol}})^{-2}$ ([`compute_extracted_modulus()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus)).
 
-Notably, comparing MMT against MC + MEHP exposes an important implementation
-distinction: `pylimer-tools`’s
-[`compute_trapping_factor()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor)
-computes $T_e = (1 - \beta)^4$ assuming long $B_2$ chains without
-the polymer weight-fraction dilution factor $w_{B_2}^2$ derived by
-Patel *et al.* [[PMC+92](../../acknowledgements.md#id14)]. Including $w_{B_2}^2 (1 - \beta)^4$ brings
+Entanglements with $B_1$ chains are never trapped. Thus, the trapping factor
+(Langley [[Lan68](../../acknowledgements.md#id22)]) is $T_e = w_{B_2}^2 (1 - \beta)^4$, with the
+weight fraction $w_{B_2}$ of the $B_2$ chains among all chains (argument
+`w_bifunctional`, by default inferred from $b_2$ or the network). It brings
 the analytical entanglement prediction into quantitative agreement with
-spatial MC + MEHP across the full $b_2$ range.
+spatial MC + MEHP across the full $b_2$ range, whereas $(1 - \beta)^4$ alone,
+i.e., `w_bifunctional=1.0`, overestimates the modulus.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 466-588 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 465-587 -->
 ```Python
 fig4, (ax4_mod, ax4_frac) = plt.subplots(1, 2, figsize=(12, 4.8))
 
@@ -513,7 +512,7 @@ ax4_mod.plot(
     "--",
     color="#999999",
     linewidth=1.6,
-    label=r"MMT Built-in Pre ($T_e=(1-\beta)^4$)",
+    label=r"MMT, No Dilution, Pre ($T_e=(1-\beta)^4$)",
 )
 ax4_mod.plot(
     b2_vals,
@@ -521,7 +520,7 @@ ax4_mod.plot(
     "-.",
     color="#636363",
     linewidth=1.6,
-    label=r"MMT Built-in Extracted",
+    label=r"MMT, No Dilution, Extracted",
 )
 ax4_mod.plot(
     b2_vals,
@@ -529,7 +528,7 @@ ax4_mod.plot(
     "--",
     color="#1b7837",
     linewidth=2.0,
-    label=r"MMT + Patel Pre ($w_{B_2}^2(1-\beta)^4$)",
+    label=r"MMT Pre ($T_e=w_{B_2}^2(1-\beta)^4$)",
 )
 ax4_mod.plot(
     b2_vals,
@@ -537,7 +536,7 @@ ax4_mod.plot(
     ":",
     color="#00441b",
     linewidth=2.0,
-    label=r"MMT + Patel Extracted",
+    label=r"MMT Extracted",
 )
 ax4_mod.plot(
     b2_vals,
@@ -628,7 +627,7 @@ plt.show()
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 589-613 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 588-610 -->
 
 ## 5. Summary of MMT Scope & Limitations in `pylimer-tools`
 
@@ -647,15 +646,13 @@ or experimental networks, keep the following built-in scope limits in mind:
   crosslinker arms, shift $p_c^{\text{eff}}$ upward, and depress
   $G_{\text{ph}}$ below MMT.
 - **Entanglement trapping & :math:\`b_2 < 1\` dilution prefactors**:
-  While [`compute_modulus_decomposition()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition)
-  and [`compute_junction_modulus()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus)
-  use the exact crosslinker density $[A_f]_0 = \frac{2 r}{f (2 - b_2)}\,\nu$
-  (for reactive strand density $\nu = [B_2]_0 + [B_1]_0$),
-  [`compute_trapping_factor()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor)
-  evaluates $(1 - \beta)^4$ without the $w_{B_2}^2$ dilution
-  prefactor of Patel *et al.* [[PMC+92](../../acknowledgements.md#id14)].
+  Both the crosslinker density $[A_f]_0 = \frac{2 r}{f (2 - b_2)}\,\nu$
+  (for reactive strand density $\nu = [B_2]_0 + [B_1]_0$) and the trapping factor
+  $T_e = w_{B_2}^2 (1 - \beta)^4$ depend on the fraction of $B_1$ chains;
+  [`compute_modulus_decomposition()`](../../pylimer_tools.calc.md#pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition)
+  accounts for both.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 613-615 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 610-612 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
@@ -664,6 +661,6 @@ print(format_benchmark_footnote(data))
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.234 seconds)
+**Total running time of the script:** (0 minutes 0.844 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-mmt-vs-mehp-gelation-and-loops-py"></a>

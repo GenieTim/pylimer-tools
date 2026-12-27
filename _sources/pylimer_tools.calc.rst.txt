@@ -4,6 +4,14 @@ pylimer\_tools.calc package
 Submodules
 ----------
 
+pylimer\_tools.calc.miller_macosko_generalizations module
+---------------------------------------------------------
+
+.. automodule:: pylimer_tools.calc.miller_macosko_generalizations
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 pylimer\_tools.calc.miller_macosko_theory module
 ------------------------------------------------
 

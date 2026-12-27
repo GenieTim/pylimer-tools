@@ -42,8 +42,8 @@ exactness for speed or implementation simplicity:
    shear modulus $G$.
 
 Using realistic PDMS Gaussian bead-spring parameters
-([`GAUSSIAN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN),
-Gusev and Schwarz [[GS22](../../acknowledgements.md#id21)]), we quantify both failure modes and establish
+([`GAUSSIAN`](../../pylimer_tools.io.md#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN)),
+we quantify both failure modes and establish
 safe operating thresholds ($z \gtrsim 3.0$ with
 `in_sqrt_multiplier=<b^2>`, and $L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0$
 or `assume_box_large_enough=False`).
@@ -984,6 +984,6 @@ L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
 ```
 
-**Total running time of the script:** (0 minutes 1.728 seconds)
+**Total running time of the script:** (0 minutes 1.180 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py"></a>

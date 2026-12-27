@@ -20,7 +20,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="pylimer_tools_cpp.DPDBackend.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="DPDSimulator" href="pylimer_tools_cpp.DPDSimulator.html"><link rel="prev" title="CrosslinkerUniverse" href="pylimer_tools_cpp.CrosslinkerUniverse.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="DPDIntegrator" href="pylimer_tools_cpp.DPDIntegrator.html"><link rel="prev" title="CrosslinkerUniverse" href="pylimer_tools_cpp.CrosslinkerUniverse.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>DPDBackend - pylimer-tools</title>
@@ -225,6 +225,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../auto_examples/index.html">Examples</a><input aria-label="Toggle navigation of Examples" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -301,6 +302,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -358,6 +360,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -400,6 +403,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -412,6 +416,9 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -514,12 +521,12 @@
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="pylimer_tools_cpp.DPDSimulator.html">
+          <a class="next-page" href="pylimer_tools_cpp.DPDIntegrator.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">DPDSimulator</div>
+                <div class="title">DPDIntegrator</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

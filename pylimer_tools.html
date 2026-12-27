@@ -7,12 +7,12 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://genietim.github.io/pylimer_tools.html" />
 <meta property="og:site_name" content="pylimer-tools" />
-<meta property="og:description" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_theory module- MillerMacoskoProbabilities- MillerMacoskoProbabilities.p_f_a_out, MillerMacoskoProbabilities.p_..." />
+<meta property="og:description" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_generalizations module- AverageMolarMasses- AverageMolarMasses.number_average, AverageMolarMasses.weight_avera..." />
 <meta property="og:image:width" content="1146" />
 <meta property="og:image:height" content="600" />
-<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_pylimer_tools_c5289b2f.png" />
-<meta property="og:image:alt" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_theory module- MillerMacoskoProbabilities- MillerMacoskoProbabilities.p_f_a_out, MillerMacoskoProbabilities.p_..." />
-<meta name="description" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_theory module- MillerMacoskoProbabilities- MillerMacoskoProbabilities.p_f_a_out, MillerMacoskoProbabilities.p_..." />
+<meta property="og:image" content="https://genietim.github.io/pylimer-tools/_images/social_previews/summary_pylimer_tools_889ea3eb.png" />
+<meta property="og:image:alt" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_generalizations module- AverageMolarMasses- AverageMolarMasses.number_average, AverageMolarMasses.weight_avera..." />
+<meta name="description" content="Subpackages: pylimer_tools.calc package- Submodules, pylimer_tools.calc.miller_macosko_generalizations module- AverageMolarMasses- AverageMolarMasses.number_average, AverageMolarMasses.weight_avera..." />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
 <link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
@@ -227,6 +227,7 @@
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="auto_examples/index.html">Examples</a><input aria-label="Toggle navigation of Examples" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -303,6 +304,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -360,6 +362,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -402,6 +405,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -414,6 +418,9 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -476,6 +483,43 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="pylimer_tools.calc.html">pylimer_tools.calc package</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="pylimer_tools.calc.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_generalizations">pylimer_tools.calc.miller_macosko_generalizations module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses"><code class="docutils literal notranslate"><span class="pre">AverageMolarMasses</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses.number_average"><code class="docutils literal notranslate"><span class="pre">AverageMolarMasses.number_average</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses.weight_average"><code class="docutils literal notranslate"><span class="pre">AverageMolarMasses.weight_average</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition"><code class="docutils literal notranslate"><span class="pre">MixtureComposition</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.a_species"><code class="docutils literal notranslate"><span class="pre">MixtureComposition.a_species</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.b_species"><code class="docutils literal notranslate"><span class="pre">MixtureComposition.b_species</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.p"><code class="docutils literal notranslate"><span class="pre">MixtureComposition.p</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies"><code class="docutils literal notranslate"><span class="pre">ReactiveSpecies</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.amount"><code class="docutils literal notranslate"><span class="pre">ReactiveSpecies.amount</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.functionality"><code class="docutils literal notranslate"><span class="pre">ReactiveSpecies.functionality</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.molar_mass"><code class="docutils literal notranslate"><span class="pre">ReactiveSpecies.molar_mass</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.weight_average_molar_mass"><code class="docutils literal notranslate"><span class="pre">ReactiveSpecies.weight_average_molar_mass</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_a_out"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities.p_f_a_out</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_b_out_fast"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities.p_f_b_out_fast</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_b_out_slow"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities.p_f_b_out_slow</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.q_fast"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities.q_fast</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.q_slow"><code class="docutils literal notranslate"><span class="pre">UnequalReactivityProbabilities.q_slow</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses"><code class="docutils literal notranslate"><span class="pre">compute_average_molar_masses()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities"><code class="docutils literal notranslate"><span class="pre">compute_mixture_probabilities()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction"><code class="docutils literal notranslate"><span class="pre">compute_mixture_soluble_fraction()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance"><code class="docutils literal notranslate"><span class="pre">compute_mixture_stoichiometric_imbalance()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition"><code class="docutils literal notranslate"><span class="pre">compute_sol_composition()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities"><code class="docutils literal notranslate"><span class="pre">compute_unequal_reactivity_probabilities()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity"><code class="docutils literal notranslate"><span class="pre">predict_gelation_point_with_unequal_reactivity()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point"><code class="docutils literal notranslate"><span class="pre">predict_mixture_gelation_point()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_theory">pylimer_tools.calc.miller_macosko_theory module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.MillerMacoskoProbabilities"><code class="docutils literal notranslate"><span class="pre">MillerMacoskoProbabilities</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.MillerMacoskoProbabilities.p_f_a_out"><code class="docutils literal notranslate"><span class="pre">MillerMacoskoProbabilities.p_f_a_out</span></code></a></li>

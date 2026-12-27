@@ -227,6 +227,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Examples</a><input aria-label="Toggle navigation of Examples" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -303,6 +304,7 @@
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -360,6 +362,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -402,6 +405,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -414,6 +418,9 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -519,7 +526,7 @@ demixing A/B fluid with per-type repulsions
 <li><p><a class="reference internal" href="dpd_simulations/plot_dpd_nikunen_bond_rest_length.html"><span class="doc">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</span></a> —
 Stiff bonds with a rest length
 (<a class="reference internal" href="../api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length" title="pylimer_tools_cpp.DPDSimulator.config_bond_rest_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_bond_rest_length()</span></code></a>) that make
-chains uncrossable, reproducing the bond-length statistics of
+chains uncrossable for strong repulsions, reproducing the bond-length statistics of
 <span class="bibtex-citation" id="id8">Nikunen <em>et al.</em> [<a class="reference internal" href="../acknowledgements.html#id27" title="Petri Nikunen, Ilpo Vattulainen, and Mikko Karttunen. Reptational dynamics in dissipative particle dynamics simulations of polymer melts. Physical Review E, 75(3):036713, 2007. doi:10.1103/PhysRevE.75.036713.">NVK07</a>]</span>.</p></li>
 <li><p><a class="reference internal" href="dpd_simulations/plot_dpd_simulation.html"><span class="doc">DPD Simulations</span></a> — Introductory
 DPD slip-spring melt walkthrough configuring step and block-averaged
@@ -542,7 +549,7 @@ box deformations using exact Voronoi minimum-image PBC and LLL-reduced
 neighbour lists, with Poynting normal stress <span class="math notranslate nohighlight">\(N_1(t)\)</span> and cross-validation
 against uniaxial DPD and MEHP.</p></li>
 </ul>
-<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other."><img alt="" src="../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_thumb.png" />
+<div id='sg-tag-list' class='sphx-glr-tag-list'></div><div class="sphx-glr-thumbnails"><div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other. This holds for a \geq 100. Chains with a = 50 still cross, and follow Rouse dynamics; the paper uses them for comparison."><img alt="" src="../_images/sphx_glr_plot_dpd_nikunen_bond_rest_length_thumb.png" />
 <p><a class="reference internal" href="dpd_simulations/plot_dpd_nikunen_bond_rest_length.html"><span class="doc">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</span></a></p>
   <div class="sphx-glr-thumbnail-title">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates how to set up and run a DPD simulation with slip-springs using pylimer-tools."><img alt="" src="../_images/sphx_glr_plot_dpd_simulation_thumb.png" />
@@ -933,6 +940,12 @@ and <a class="reference internal" href="../api/pylimer_tools_cpp.ResistanceDista
 <a class="reference internal" href="structure_analysis/plot_end_to_end_distribution.html"><span class="doc">End-to-End Distribution</span></a> for computing chain end-to-end distance distributions, and
 <a class="reference internal" href="structure_analysis/plot_structure_analysis.html"><span class="doc">Extract Synthesis Parameters</span></a> for extracting synthesis parameters (<span class="math notranslate nohighlight">\(r\)</span>, <span class="math notranslate nohighlight">\(p\)</span>, <span class="math notranslate nohighlight">\(f\)</span>) via <a class="reference internal" href="../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance" title="pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_stoichiometric_imbalance()</span></code></a>, <a class="reference internal" href="../pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion" title="pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion"><code class="xref py py-func docutils literal notranslate"><span class="pre">compute_crosslinker_conversion()</span></code></a>, and <a class="reference internal" href="../api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.determine_functionality_per_type" title="pylimer_tools_cpp.Universe.determine_functionality_per_type"><code class="xref py py-meth docutils literal notranslate"><span class="pre">determine_functionality_per_type()</span></code></a>.</p>
 </section>
+<section id="millermacosko-theory">
+<h3>Miller–Macosko Theory<a class="headerlink" href="#millermacosko-theory" title="Link to this heading">¶</a></h3>
+<p>The structure of ideal, loop-free networks can be predicted from <span class="math notranslate nohighlight">\(r\)</span>, <span class="math notranslate nohighlight">\(p\)</span>, and <span class="math notranslate nohighlight">\(f\)</span> with
+<a class="reference internal" href="../pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_theory" title="pylimer_tools.calc.miller_macosko_theory"><code class="xref py py-mod docutils literal notranslate"><span class="pre">miller_macosko_theory</span></code></a> and <a class="reference internal" href="../pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_generalizations" title="pylimer_tools.calc.miller_macosko_generalizations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">miller_macosko_generalizations</span></code></a>.</p>
+<p>See <a class="reference internal" href="structure_analysis/plot_miller_macosko_literature.html"><span class="doc">Reproducing Published Miller–Macosko Computations</span></a> for how to reproduce published computations.</p>
+</section>
 <section id="finding-loops">
 <h3>Finding Loops<a class="headerlink" href="#finding-loops" title="Link to this heading">¶</a></h3>
 <p>You can also find loops in the network using the <a class="reference internal" href="../api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.find_loops" title="pylimer_tools_cpp.Universe.find_loops"><code class="xref py py-meth docutils literal notranslate"><span class="pre">find_loops()</span></code></a> method.</p>
@@ -1008,6 +1021,9 @@ PDMS entanglement densities and shear moduli.</p>
 </div><div class="sphx-glr-thumbcontainer" tooltip="peel_topological_leaves and identify_active_atoms perform an iterative 2-core peeling strictly on crosslinker connectivity (``strand_from`` / strand_to). Because this peeling does not inspect atom coordinates, box dimensions, or periodic boundary conditions (PBC), it cannot distinguish a loop that wraps across the PBC (elastically active) from a loop that closes locally inside the box (elastically inactive / solvent)."><img alt="" src="../_images/sphx_glr_plot_topological_leaf_pruning_vs_pbc_thumb.png" />
 <p><a class="reference internal" href="structure_analysis/plot_topological_leaf_pruning_vs_pbc.html"><span class="doc">Topological Leaf Pruning vs. PBC-Aware Force Balance</span></a></p>
   <div class="sphx-glr-thumbnail-title">Topological Leaf Pruning vs. PBC-Aware Force Balance</div>
+</div><div class="sphx-glr-thumbcontainer" tooltip="This example reproduces computations of the original publications on the Miller--Macosko theory (MMT) with miller_macosko_theory and miller_macosko_generalizations:"><img alt="" src="../_images/sphx_glr_plot_miller_macosko_literature_thumb.png" />
+<p><a class="reference internal" href="structure_analysis/plot_miller_macosko_literature.html"><span class="doc">Reproducing Published Miller–Macosko Computations</span></a></p>
+  <div class="sphx-glr-thumbnail-title">Reproducing Published Miller--Macosko Computations</div>
 </div><div class="sphx-glr-thumbcontainer" tooltip="An entanglement that cannot unravel without chain scission or end-slippage must involve mutually linked polymer loops (nonzero topological Gauss linking number |\mathrm{Lk}| \ge 1). Earlier rough prototypes suffered from three issues:"><img alt="" src="../_images/sphx_glr_plot_loop_entanglement_detection_pdms_thumb.png" />
 <p><a class="reference internal" href="structure_analysis/plot_loop_entanglement_detection_pdms.html"><span class="doc">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</span></a></p>
   <div class="sphx-glr-thumbnail-title">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</div>
@@ -1127,6 +1143,7 @@ PDMS entanglement densities and shear moduli.</p>
 <li><a class="reference internal" href="#rouse-brownian-dynamics-simulations">Rouse &amp; Brownian Dynamics Simulations</a></li>
 <li><a class="reference internal" href="#structure-analysis">Structure Analysis</a><ul>
 <li><a class="reference internal" href="#decomposing-crosslinked-networks-to-chains">Decomposing Crosslinked Networks to Chains</a></li>
+<li><a class="reference internal" href="#millermacosko-theory">Miller–Macosko Theory</a></li>
 <li><a class="reference internal" href="#finding-loops">Finding Loops</a></li>
 <li><a class="reference internal" href="#topological-leaf-pruning-active-core">Topological Leaf Pruning &amp; Active Core</a></li>
 <li><a class="reference internal" href="#topological-resistance-distance-commute-times">Topological Resistance Distance &amp; Commute Times</a></li>

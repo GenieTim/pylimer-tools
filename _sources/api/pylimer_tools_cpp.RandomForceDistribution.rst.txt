@@ -1,0 +1,19 @@
+RandomForceDistribution
+=======================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: RandomForceDistribution
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~RandomForceDistribution.GAUSSIAN
+      ~RandomForceDistribution.UNIFORM
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: GAUSSIAN
+   .. autoattribute:: UNIFORM

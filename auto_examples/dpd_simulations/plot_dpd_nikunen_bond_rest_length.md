@@ -14,32 +14,39 @@ prevent chain crossing without slip-springs or extra potentials: they make the
 bead repulsion $a$ large and the bonds stiff ($k = 2a$) with a rest
 length $\ell = 0.95$, such that the longest bond is shorter than
 $\sqrt{2}$ times the closest approach of two non-bonded beads
-(their Eq. 5). Then two bonds cannot cut through each other.
+(their Eq. 5). Then two bonds cannot cut through each other. This holds for
+$a \geq 100$. Chains with $a = 50$ still cross, and follow Rouse dynamics; the
+paper uses them for comparison.
 
 This example sets up their melt ($\rho = 1$, $N = 32$,
 $\sigma = 3$, $\gamma = 4.5$) with
 [`config_bond_rest_length()`](../../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length) and compares
 the bond-length statistics with the values reported in the paper.
 
-See [Reproducing Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures) for the remaining differences to the paper
-(notably, the paper integrates with DPD-VV).
+Like the paper, it uses the DPD-VV integrator and Gaussian random numbers, see
+[Reproducing Published DPD Procedures](../../dpd_reference_procedures.md#dpd-reference-procedures).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 21-27 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-34 -->
 ```Python
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pylimer_tools_cpp import DPDSimulator, MCUniverseGenerator
+from pylimer_tools_cpp import (
+    DPDIntegrator,
+    DPDSimulator,
+    MCUniverseGenerator,
+    RandomForceDistribution,
+)
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 28-33 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 35-40 -->
 
 ## Parameters
 
 Table I of the paper pairs each repulsion with a time step; the mean bond
 lengths are their reported values for $N = 32$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 33-71 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 40-79 -->
 ```Python
 parameter_sets = {50.0: 0.03, 100.0: 0.02}
 paper_mean_bond_length = {50.0: 0.977, 100.0: 0.968}
@@ -64,7 +71,8 @@ def sample(a: float, dt: float, rest_length: float) -> np.ndarray:
     sim.config_sigma(3.0)  # also sets gamma = 4.5
     sim.config_spring_constant(2.0 * a)
     sim.config_bond_rest_length(rest_length)
-    sim.config_lambda(0.5)
+    sim.config_integrator(DPDIntegrator.DPD_VV)
+    sim.config_random_force_distribution(RandomForceDistribution.GAUSSIAN)
     sim.config_time_step(dt)
     sim.run_simulation(n_equilibration)
     bond_lengths = []
@@ -79,7 +87,7 @@ results = {
 }
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 72-80 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 80-88 -->
 
 ## Bond-length distributions
 
@@ -89,7 +97,7 @@ $a = 100$). Without a rest length, the stiff springs instead pull the
 bonds to below one half, where the bead repulsion balances them, which is a
 different model altogether.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 80-104 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 88-112 -->
 ```Python
 fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
 for ax, a in zip(axes, parameter_sets):
@@ -119,6 +127,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 4.830 seconds)
+**Total running time of the script:** (0 minutes 4.088 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-nikunen-bond-rest-length-py"></a>

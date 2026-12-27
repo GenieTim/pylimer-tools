@@ -30,7 +30,7 @@ example investigates two fundamental questions for predictive network modeling:
    as $G / G_e$ vs. $M_c / M_e$, all five chemistries collapse onto a
    single crosslink-dominated ($\propto (M_c / M_e)^{-1}$) to
    entanglement-dominated ($\to T_e$) master curve (Gusev and Schwarz [[GS22](../../acknowledgements.md#id21)],
-   Langley [[Lan68](../../acknowledgements.md#id22)], Macosko and Miller [[MM76a](../../acknowledgements.md#id5)]).
+   Langley [[Lan68](../../acknowledgements.md#id22)], Miller and Macosko [[MM76b](../../acknowledgements.md#id6)]).
 2. **Coarse-graining discretization invariance & breakdown**: For `cis-PBd`
    and `PDMS*`, the *same physical network* (matched physical $M_c$,
    $r = 1.0$, $p = 0.95$, and matched physical box volume in
@@ -677,6 +677,6 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
 ```
 
-**Total running time of the script:** (0 minutes 2.411 seconds)
+**Total running time of the script:** (0 minutes 1.584 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>

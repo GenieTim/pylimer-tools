@@ -45,6 +45,12 @@ Tim Bernhard, Fabian Schwarz, and Andrei A. Gusev. Pylimer-tools: A Python Pack
 ```
 
 ```rst
+BVKP00
+
+Gerhard Besold, Ilpo Vattulainen, Mikko Karttunen, and James M. Polson. Towards better integrators for dissipative particle dynamics simulations. Physical Review E, 62(6):R7611–R7614, 2000. doi:10.1103/PhysRevE.62.R7611.
+```
+
+```rst
 GW97
 
 Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.
@@ -156,6 +162,12 @@ Ioanna Ch. Tsimouri, Walter R. Caseri, and Andrei A. Gusev. Monte Carlo Evide
 TSBG24
 
 Ioanna Ch. Tsimouri, Fabian Schwarz, Tim Bernhard, and Andrei A. Gusev. A Comparison between Predictions of the Miller–Macosko Theory, Estimates from Molecular Dynamics Simulations, and Long-Standing Experimental Data of the Shear Modulus of End-Linked Polymer Networks. Macromolecules, 57(9):4273–4284, May 2024. doi:10.1021/acs.macromol.3c02544.
+```
+
+```rst
+UM12
+
+Takashi Uneyama and Yuichi Masubuchi. Multi-chain slip-spring model for entangled polymer dynamics. The Journal of Chemical Physics, 137(15):154902, 2012. doi:10.1063/1.4758320.
 ```
 
 ```rst

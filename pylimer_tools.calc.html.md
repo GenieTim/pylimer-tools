@@ -2,6 +2,274 @@
 
 ## Submodules
 
+## pylimer_tools.calc.miller_macosko_generalizations module
+
+Generalizations of the Miller-Macosko theory beyond $A_f + B_2 + B_1$ with equal reactivity:
+
+- mixtures of species with any functionality, $\sum_i A_{f_i} + \sum_j B_{g_j}$,
+  see Macosko and Miller [[MM76a](acknowledgements.html.md#id5)] and Miller and Macosko [[MM76b](acknowledgements.html.md#id6)],
+- average molar masses before the gel point, see Macosko and Miller [[MM76a](acknowledgements.html.md#id5)],
+- the composition of the sol beyond the gel point, see Miller *et al.* [[MVM79](acknowledgements.html.md#id16)], and
+- strands with two ends of unequal reactivity, see Miller and Macosko [[MM78](acknowledgements.html.md#id15)].
+
+As in [`miller_macosko_theory`](#module-pylimer_tools.calc.miller_macosko_theory), `p` is the conversion $p_A$ of the
+$A$ sites, $A$ sites react with $B$ sites only, and there are no loops in finite molecules.
+
+#### NOTE
+The homopolymerization of $A_f$, in which $A$ sites react with each other, is
+included: every bond is a massless, completely reacted $B_2$, of which there are
+$p / 2$ per $A$ site. See [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.html.md#miller-macosko-theory).
+
+### *class* pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses(number_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), weight_average: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity))
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+Averages of the molar mass, in the units of the molar masses of the species.
+
+Create new instance of AverageMolarMasses(number_average, weight_average)
+
+#### number_average *: [float](https://docs.python.org/3/builtins/functions.html#float) | [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
+
+The number average $M_n$
+
+#### weight_average *: [float](https://docs.python.org/3/builtins/functions.html#float) | [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
+
+The weight average $M_w$
+
+### *class* pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition(a_species: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], p: [float](https://docs.python.org/3/builtins/functions.html#float))
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+A mixture of reactive species, and how far it has reacted.
+
+Create new instance of MixtureComposition(a_species, b_species, p)
+
+#### a_species *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)]*
+
+The species with $A$ sites
+
+#### b_species *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)]*
+
+The species with $B$ sites
+
+#### p *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+The conversion of the $A$ sites
+
+### *class* pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies(functionality: [int](https://docs.python.org/3/builtins/functions.html#int), amount: [float](https://docs.python.org/3/builtins/functions.html#float), molar_mass: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) = 0.0, weight_average_molar_mass: [float](https://docs.python.org/3/builtins/functions.html#float) | [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+A species of molecules with equal numbers of reactive sites.
+
+Create new instance of ReactiveSpecies(functionality, amount, molar_mass, weight_average_molar_mass)
+
+#### amount *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+The amount of molecules, before the reaction, in any unit common to all species
+
+#### functionality *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+The number of reactive sites per molecule, at least 1
+
+#### molar_mass *: [float](https://docs.python.org/3/builtins/functions.html#float) | [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
+
+The number-average molar mass $M_n$, in any unit common to all species
+
+#### weight_average_molar_mass *: [float](https://docs.python.org/3/builtins/functions.html#float) | [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The weight-average molar mass $M_w$. None if monodisperse
+
+### *class* pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities(q_fast: [float](https://docs.python.org/3/builtins/functions.html#float), q_slow: [float](https://docs.python.org/3/builtins/functions.html#float), p_f_a_out: [float](https://docs.python.org/3/builtins/functions.html#float), p_f_b_out_fast: [float](https://docs.python.org/3/builtins/functions.html#float), p_f_b_out_slow: [float](https://docs.python.org/3/builtins/functions.html#float))
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+The state of a network whose strands have a fast and a slow reacting end.
+
+Create new instance of UnequalReactivityProbabilities(q_fast, q_slow, p_f_a_out, p_f_b_out_fast, p_f_b_out_slow)
+
+#### p_f_a_out *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+$\alpha = P(F_A^{out})$, looking out from a site of a crosslinker
+
+#### p_f_b_out_fast *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+$\beta_1 = P(F_{B^1}^{out})$, looking out from a fast end
+
+#### p_f_b_out_slow *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+$\beta_2 = P(F_{B^2}^{out})$, looking out from a slow end
+
+#### q_fast *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+The conversion $q_1$ of the fast ends
+
+#### q_slow *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+The conversion $q_2$ of the slow ends
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], p: [float](https://docs.python.org/3/builtins/functions.html#float)) → [AverageMolarMasses](#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses)
+
+Compute the number- and the weight-average molar mass before the gel point,
+
+$$
+M_n &= \frac{m}{\sum_i A_{f_i} + \sum_j B_{g_j} - p_A N_A}
+
+M_w &= \frac{1}{m} \left[\sum_i A_{f_i} M_{A_{f_i}}^2 + \sum_j B_{g_j} M_{B_{g_j}}^2
++ p_A N_A \frac{p_A (f_e - 1) M_b^2 + p_B (g_e - 1) M_a^2 + 2 M_a M_b}
+{1 - p_A p_B (f_e - 1) (g_e - 1)}\right]
+$$
+
+with the total mass $m$, the number of $A$ sites $N_A$, and the averages over the sites
+of the functionalities ($f_e$, $g_e$) and molar masses ($M_a$, $M_b$).
+For polydisperse species, $M^2$ is the product of their number- and weight-average molar masses.
+
+Source:
+: - Eqs. 39 and 59 in Macosko and Miller [[MM76a](acknowledgements.html.md#id5)]
+  - Eqs. 1.26 and 1.29 in Miller *et al.* [[MVM79](acknowledgements.html.md#id16)]
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+  * **p** – The conversion of the $A$ sites, $p_A \in [0, \min(1, 1/r)]$
+* **Returns:**
+  The average molar masses, in the units of the molar masses of the species
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the mixture has gelled. For the averages of its sol, pass the result of
+  [`compute_sol_composition()`](#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition)
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], p: [float](https://docs.python.org/3/builtins/functions.html#float)) → [MillerMacoskoProbabilities](#pylimer_tools.calc.miller_macosko_theory.MillerMacoskoProbabilities)
+
+Compute the probabilities $\alpha = P(F_A^{out})$ and $\beta = P(F_B^{out})$
+that looking out from a random $A$ or $B$ site leads to a finite chain,
+
+$$
+\alpha &= 1 - p_A + p_A \sum_j b_{g_j} \beta^{g_j - 1}
+
+\beta &= 1 - p_B + p_B \sum_i a_{f_i} \alpha^{f_i - 1}
+$$
+
+with the fractions $a_{f_i}$, $b_{g_j}$ of the sites that belong to each species.
+A molecule with $f$ sites of type $A$ is in the sol with probability $\alpha^f$, and
+is an effective crosslink of degree $m$ with the probability given by
+[`compute_probability_that_crosslink_is_effective()`](#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_effective).
+
+Source:
+: - Eqs. 17 to 21 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]. In Eq. 24, the closed form for
+    $A_4 + A_3 + A_2 + A_1 + B_2$, the term $- a_3 / (2 a_4)$ is missing.
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+  * **p** – The conversion of the $A$ sites, $p_A \in [0, \min(1, 1/r)]$
+* **Returns:**
+  The probabilities $\alpha$ and $\beta$
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], p: [float](https://docs.python.org/3/builtins/functions.html#float)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute the weight fraction of soluble material
+$W_{sol} = \sum_i w_{A_{f_i}} \alpha^{f_i} + \sum_j w_{B_{g_j}} \beta^{g_j}$.
+
+Source:
+: - Eq. 39 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+  * **p** – The conversion of the $A$ sites, $p_A \in [0, \min(1, 1/r)]$
+* **Returns:**
+  The weight fraction of soluble material
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)]) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute the stoichiometric imbalance $r = \sum_i f_i A_{f_i} / \sum_j g_j B_{g_j}$.
+
+Source:
+: - Eq. 30 in Macosko and Miller [[MM76a](acknowledgements.html.md#id5)]
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+* **Returns:**
+  The stoichiometric imbalance r
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], p: [float](https://docs.python.org/3/builtins/functions.html#float)) → [MixtureComposition](#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition)
+
+Compute what the sol consists of, and how far it has reacted.
+
+The sol is again an ideal, but not gelled mixture. Thus, the result can be used with
+the functions for the pre-gel regime, e.g., with
+[`compute_average_molar_masses()`](#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses).
+
+Source:
+: - Eqs. 5.19 to 5.23 in Miller *et al.* [[MVM79](acknowledgements.html.md#id16)]. Eq. 5.23 is a misprint of
+    $r_{sol} = p_{B,sol} / p_{A,sol}$.
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+  * **p** – The conversion of the $A$ sites, $p_A \in [0, \min(1, 1/r)]$
+* **Returns:**
+  The species in the sol, in the units of the given amounts, and the conversion of their $A$ sites
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If there is no sol
+
+### pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities(r: [float](https://docs.python.org/3/builtins/functions.html#float), p: [float](https://docs.python.org/3/builtins/functions.html#float), f: [int](https://docs.python.org/3/builtins/functions.html#int), reactivity_ratio: [float](https://docs.python.org/3/builtins/functions.html#float)) → [UnequalReactivityProbabilities](#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities)
+
+Compute the conversions and Macosko and Miller’s probabilities for $A_f + B_2$,
+where one end of every strand reacts faster than the other one by the factor
+$\rho = k_1 / k_2$, e.g., since they are primary and secondary groups.
+
+The conversions follow from $1 - q_1 = (1 - q_2)^{\rho}$ and $q_1 + q_2 = 2 r p_A$.
+Then, $\alpha$ is the one of equal reactivity with $r p_A^2$ replaced by $q_1 q_2 / r$, and
+$\beta_i = 1 - q_i (1 - \alpha^{f-1})$.
+
+The probability of a strand to be soluble is $\beta_1 \beta_2$, to be dangling
+$\beta_1 (1 - \beta_2) + \beta_2 (1 - \beta_1)$, and to be effective
+$(1 - \beta_1) (1 - \beta_2)$, the square of which is the trapping factor.
+For crosslinkers, use $\alpha$ as for equal reactivity.
+
+Source:
+: - Eqs. 9, 11, 26 to 31 and A4 in Miller and Macosko [[MM78](acknowledgements.html.md#id15)] (“System 1”, with $a_f = 1$)
+
+* **Parameters:**
+  * **r** – The stoichiometric imbalance
+  * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
+  * **f** – The functionality of the crosslinkers
+  * **reactivity_ratio** – The ratio $\rho \geq 1$ of the rate constants of the fast and the slow ends
+* **Returns:**
+  The conversions of the two ends, and the probabilities to look out onto finite chains
+
+### pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity(r: [float](https://docs.python.org/3/builtins/functions.html#float), f: [int](https://docs.python.org/3/builtins/functions.html#int), reactivity_ratio: [float](https://docs.python.org/3/builtins/functions.html#float)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute the critical crosslinker conversion for gelation of $A_f + B_2$, where the ends of the
+strands are of unequal reactivity, i.e., the conversion at which $q_1 q_2 (f - 1) = r$.
+
+Source:
+: - Eq. 24 in Miller and Macosko [[MM78](acknowledgements.html.md#id15)] (with $a_f = 1$)
+
+* **Parameters:**
+  * **r** – The stoichiometric imbalance
+  * **f** – The functionality of the crosslinkers
+  * **reactivity_ratio** – The ratio $\rho \geq 1$ of the rate constants of the fast and the slow ends
+* **Returns:**
+  The conversion $p_A$ at gelation, or `math.inf` if gelation is impossible
+
+### pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point(a_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)], b_species: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[ReactiveSpecies](#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies)]) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Compute the critical conversion of the $A$ sites for gelation,
+$p_{gel} = [r (f_e - 1) (g_e - 1)]^{-1/2}$, with the site-average functionalities
+$f_e = \sum_i a_{f_i} f_i$ and $g_e = \sum_j b_{g_j} g_j$.
+
+Source:
+: - Eq. 41 in Macosko and Miller [[MM76a](acknowledgements.html.md#id5)]
+
+* **Parameters:**
+  * **a_species** – The species with $A$ sites
+  * **b_species** – The species with $B$ sites
+* **Returns:**
+  The conversion at gelation, or `math.inf` if it is more than the maximum of $\min(1, 1/r)$
+
 ## pylimer_tools.calc.miller_macosko_theory module
 
 This module provides access to various computations introduced in the Miller-Macosko theory.
@@ -17,7 +285,13 @@ and Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)].
 #### CAUTION
 Not all systems are supported yet.
 In particular, for most methods, only A_f and B_2 is supported.
-Also, the systems are mostly assumed to be end-linked and monodisperse.
+Also, the systems are mostly assumed to be end-linked and monodisperse,
+and all reactive sites of a kind to be equally reactive.
+See [`miller_macosko_generalizations`](#module-pylimer_tools.calc.miller_macosko_generalizations) for mixtures of any functionalities,
+average molar masses before the gel point, the composition of the sol, and
+the unequal reactivity of Miller and Macosko [[MM78](acknowledgements.html.md#id15)],
+and [Miller–Macosko Theory: Published Equations & Misprints](miller_macosko_theory.html.md#miller-macosko-theory) for the equations of the original publications,
+including their misprints.
 
 #### NOTE
 Throughout this module, the conversion `p` is the *crosslinker conversion*
@@ -40,11 +314,11 @@ Create new instance of MillerMacoskoProbabilities(p_f_a_out, p_f_b_out)
 
 #### p_f_a_out *: [float](https://docs.python.org/3/builtins/functions.html#float)*
 
-$\\alpha = P(F_A^{out})$, looking out from a site of a crosslinker
+$\alpha = P(F_A^{out})$, looking out from a site of a crosslinker
 
 #### p_f_b_out *: [float](https://docs.python.org/3/builtins/functions.html#float)*
 
-$\\beta = P(F_B^{out})$, looking out from a site of a strand
+$\beta = P(F_B^{out})$, looking out from a site of a strand
 
 ### *class* pylimer_tools.calc.miller_macosko_theory.ModulusDecomposition(g_mmt_phantom: [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), g_mmt_entanglement: [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), g_anm: [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), g_pnm: [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity))
 
@@ -56,7 +330,7 @@ Create new instance of ModulusDecomposition(g_mmt_phantom, g_mmt_entanglement, g
 
 #### g_anm *: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
 
-The ideal affine network model (ANM) estimate, $\\nu_{B_2} k_B T$
+The ideal affine network model (ANM) estimate, $\nu_{B_2} k_B T$
 
 #### g_mmt_entanglement *: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
 
@@ -68,12 +342,16 @@ The phantom contribution to the MMT modulus
 
 #### g_pnm *: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)*
 
-The ideal phantom network model (PNM) estimate, $(1 - 2/f) \\nu_{B_2} k_B T$
+The ideal phantom network model (PNM) estimate, $(1 - 2/f) \nu_{B_2} k_B T$
 
-### pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus(g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) = 2, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, beta: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+### pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus(g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) = 2, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, beta: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, w_bifunctional: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
 Compute MMT’s entanglement contribution to the equilibrium shear modulus, given by
 $k_B T \epsilon_e T_e$.
+
+Source:
+: - Eq. 52 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+  - Eq. 21 in Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]
 
 * **Parameters:**
   * **g_e_1** – The melt entanglement modulus $G_e(1) = k_B T \epsilon_e$
@@ -83,14 +361,28 @@ $k_B T \epsilon_e T_e$.
   * **r** – The stoichiometric imbalance
   * **f** – The functionality of the crosslinkers
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
+    otherwise inferred from `network`.
   * **beta** – $P(F_b^{out})$, optional
+  * **w_bifunctional** – The weight fraction of the bifunctional strands among all strands, see
+    [`compute_trapping_factor()`](#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor). By default inferred from
+    `network`, or, if that is not specified, from `b2` for strands of equal molar mass.
 * **Returns:**
   $T_e \cdot G_e(1)$, in MPa
 
-### pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus(p: [float](https://docs.python.org/3/builtins/functions.html#float), r: [float](https://docs.python.org/3/builtins/functions.html#float), f: [int](https://docs.python.org/3/builtins/functions.html#int), g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), w_sol: [float](https://docs.python.org/3/builtins/functions.html#float), xlink_concentration_0: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry), temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) = 1.0) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+### pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus(p: [float](https://docs.python.org/3/builtins/functions.html#float), r: [float](https://docs.python.org/3/builtins/functions.html#float), f: [int](https://docs.python.org/3/builtins/functions.html#int), g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), w_sol: [float](https://docs.python.org/3/builtins/functions.html#float), xlink_concentration_0: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry), temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) = 1.0, w_bifunctional: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
-Compute MMT’s modulus, assuming the solvent is removed
+Compute MMT’s modulus, assuming the soluble fraction is removed,
+
+$$
+G = (1 - W_{sol})^{-1/3} G_{junctions} + (1 - W_{sol})^{-2} T_e G_e(1)
+
+$$
+
+where all parameters refer to the network before the extraction.
+
+Source:
+: - Eq. 3 in Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]
 
 * **Parameters:**
   * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
@@ -98,11 +390,14 @@ Compute MMT’s modulus, assuming the solvent is removed
   * **f** – The functionality of the crosslinkers
   * **g_e_1** – The melt entanglement modulus $G_e(1) = k_B T \epsilon_e$
   * **w_sol** – The soluble fraction (to be removed)
-  * **xlink_concentration_0** – [A_f]_0, in 1/volume units
+  * **xlink_concentration_0** – [A_f]_0 before the extraction, in 1/volume units
   * **ureg** – The unit registry to use
   * **temperature** – The temperature; defaults to room temperature (25 °C)
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
     in a mixture of B1 and B2
+  * **w_bifunctional** – The weight fraction of the bifunctional strands among all strands, see
+    [`compute_trapping_factor()`](#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor). By default inferred
+    from `b2` for strands of equal molar mass.
 * **Returns:**
   The modulus of the extracted network, in MPa
 * **Raises:**
@@ -113,6 +408,11 @@ Compute MMT’s modulus, assuming the solvent is removed
 Compute MMT’s junction modulus, given by
 $G_{junctions} = k_B T [A_f]_0 \sum_{m=3}^{f} \frac{m-2}{2} P(X_{m,f})$.
 
+Source:
+: - Eqs. 51 and 54 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+  - Eq. 18 in Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]
+  - Eq. 4 in Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]
+
 * **Parameters:**
   * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
   * **r** – The stoichiometric imbalance
@@ -121,7 +421,7 @@ $G_{junctions} = k_B T [A_f]_0 \sum_{m=3}^{f} \frac{m-2}{2} P(X_{m,f})$.
   * **f** – The functionality of the crosslinkers
   * **temperature** – The temperature; defaults to room temperature (25 °C)
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0
 * **Returns:**
   The junction modulus contribution, in MPa
 * **Raises:**
@@ -147,15 +447,14 @@ one root in $[0, 1)$ beyond the gel point, i.e. for $K (f - 1) > 1$, and none ot
 then, all chains are finite, and both probabilities are 1.
 
 Sources:
-: - Macosko and Miller [[MM76a](acknowledgements.html.md#id5)]
-  - Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+: - Eqs. 11 to 16 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
   - Patel *et al.* [[PMC+92](acknowledgements.html.md#id14)] (with monofunctional chains, f = 4)
   - Urayama *et al.* [[UMTK04](acknowledgements.html.md#id18)] (with monofunctional chains, f = 3)
 
 #### NOTE
 Currently, only systems with B_2, B_1 and A_f are supported.
-If you have a system with other functionality distributions,
-you would need to implement these formulas yourselves.
+For other functionality distributions, see
+[`compute_mixture_probabilities()`](#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities).
 
 * **Parameters:**
   * **r** – The stoichiometric imbalance
@@ -169,7 +468,7 @@ you would need to implement these formulas yourselves.
 * **Raises:**
   [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a parameter is out of range
 
-### pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition(network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, unit_style: [None](https://docs.python.org/3/builtins/constants.html#None) | [UnitStyle](pylimer_tools.io.html.md#pylimer_tools.io.unit_styles.UnitStyle) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, nu: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, functionality_per_type: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [ModulusDecomposition](#pylimer_tools.calc.miller_macosko_theory.ModulusDecomposition)
+### pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition(network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, unit_style: [None](https://docs.python.org/3/builtins/constants.html#None) | [UnitStyle](pylimer_tools.io.html.md#pylimer_tools.io.unit_styles.UnitStyle) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, nu: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, functionality_per_type: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, w_bifunctional: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [ModulusDecomposition](#pylimer_tools.calc.miller_macosko_theory.ModulusDecomposition)
 
 Compute four different estimates of the plateau modulus, using MMT, ANM and PNM.
 
@@ -193,6 +492,9 @@ The quantities passed can belong to any unit registry.
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
     in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
     otherwise inferred from `network`.
+  * **w_bifunctional** – The weight fraction of the bifunctional strands among all strands, see
+    [`compute_trapping_factor()`](#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor). By default inferred from
+    `network`, or, if that is not specified, from `b2` for strands of equal molar mass.
 * **Returns:**
   The four estimates, in MPa: The phantom
   (see also [`pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus()`](#pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus))
@@ -272,20 +574,41 @@ Source:
 * **Returns:**
   The probability that a crosslink with degree is dangling
 
-### pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor(beta: [float](https://docs.python.org/3/builtins/functions.html#float)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+### pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor(beta: [float](https://docs.python.org/3/builtins/functions.html#float), w_bifunctional: [float](https://docs.python.org/3/builtins/functions.html#float) = 1.0) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Compute the Langley trapping factor $T_e$.
+Compute the Langley trapping factor $T_e = p_{el}^2$, i.e., the probability that
+all four paths leading away from an entanglement of two strands lead to the infinite network,
 
-Literature: Langley [[Lan68](acknowledgements.html.md#id22)]
+$$
+T_e = \left[w_{B_2} (1 - P(F_B^{out}))^2\right]^2
+
+$$
+
+Literature:
+: - Langley [[Lan68](acknowledgements.html.md#id22)]
+  - Eqs. 53 and 55 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+  - Eqs. 21 and 22 in Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]
+
+Without monofunctional strands, $1 - P(F_B^{out}) = (1 - P(F_A^{out})) / p_A$ for any $r$.
+The prefactor $1 / (rp)$ in Eq. 14 of Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)] is a misprint of $1 / p$.
 
 * **Parameters:**
-  **beta** – $P(F_b^{out})$, see [`compute_miller_macosko_probabilities()`](#pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities)
+  * **beta** – $P(F_b^{out})$, see [`compute_miller_macosko_probabilities()`](#pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities)
+  * **w_bifunctional** – The weight fraction of the bifunctional strands $w_{B_2}$ among all strands, see
+    [`compute_weight_fractions()`](#pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions).
+    Entanglements with monofunctional strands are never trapped. The default of 1.0 is
+    only correct if there are none, since they cannot be inferred from `beta`.
 * **Returns:**
   The Langley trapping factor
 
 ### pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_backbone(network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) = 2, functionality_per_type: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, weight_fractions: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Compute the weight fraction of the backbone (elastically effective) strands in an infinite network
+
+Source:
+: - Eq. 6.6 in Miller *et al.* [[MVM79](acknowledgements.html.md#id16)]
+
+The mass of a crosslinker is assumed to be in its arms, $M_A = M_{A_f} / f$.
 
 * **Parameters:**
   * **network** – The polymer network to do the computation for
@@ -295,7 +618,8 @@ Compute the weight fraction of the backbone (elastically effective) strands in a
   * **r** – The stoichiometric imbalance
   * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
+    otherwise inferred from `network`.
 * **Returns:**
   $\Phi_{el} = w_e$: weight fraction of network backbone
 
@@ -305,6 +629,9 @@ Compute the weight fraction of dangling (pendant) strands in infinite network
 
 Source:
 : - Eq. 6.4 in Miller *et al.* [[MVM79](acknowledgements.html.md#id16)]
+  - Eq. 23 in Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)] (for the strands only)
+
+The mass of a crosslinker is assumed to be in its arms, $M_A = M_{A_f} / f$.
 
 * **Parameters:**
   * **network** – The network to compute the weight fraction for
@@ -314,7 +641,8 @@ Source:
   * **r** – The stoichiometric imbalance
   * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
+    otherwise inferred from `network`.
 * **Returns:**
   weightFraction $\Phi_d = w_p$: weightDangling/weightTotal
 
@@ -323,7 +651,8 @@ Source:
 Compute the weight fraction of soluble material by MMT.
 
 Source:
-: - Patel *et al.* [[PMC+92](acknowledgements.html.md#id14)]
+: - Eq. 39 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+  - Eq. A1 in Patel *et al.* [[PMC+92](acknowledgements.html.md#id14)] (with monofunctional chains)
   - Aoyama *et al.* [[AYU21](acknowledgements.html.md#id13)]
 
 * **Parameters:**
@@ -336,7 +665,8 @@ Source:
   * **r** – The stoichiometric imbalance
   * **p** – The crosslinker conversion $p_A \in [0, \min(1, 1/r)]$
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
+    otherwise inferred from `network`.
 * **Returns:**
   $W_{sol}$ (float): The weight fraction of soluble material according to MMT.
 
@@ -366,7 +696,9 @@ Compute the gelation point $p_{gel}$ as theoretically predicted
 (gelation point = critical crosslinker conversion for gelation)
 
 Source:
-: - Venkataraman *et al.* [[VCC+89](acknowledgements.html.md#id19)]
+: - Eq. 41 in Macosko and Miller [[MM76a](acknowledgements.html.md#id5)] (with $g_e - 1 = b_2$)
+  - Eq. 27 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)]
+  - Venkataraman *et al.* [[VCC+89](acknowledgements.html.md#id19)]
 
 * **Parameters:**
   * **r** – The stoichiometric imbalance of reactants (see: [`compute_stoichiometric_imbalance()`](#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance))
@@ -376,6 +708,8 @@ Source:
 * **Returns:**
   p_gel: The critical crosslinker conversion $p_A$ for gelation, or `math.inf` if gelation
   is impossible, i.e., if it would require more than the maximum conversion $\min(1, 1/r)$
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If `b2` is not in [0, 1]
 
 ### pylimer_tools.calc.miller_macosko_theory.predict_maximum_p(r: [float](https://docs.python.org/3/builtins/functions.html#float), f: [int](https://docs.python.org/3/builtins/functions.html#int), b2: [float](https://docs.python.org/3/builtins/functions.html#float) = 1.0) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -400,6 +734,7 @@ $\mu = [A_f]_0 \sum_{m=3}^{f} P(X_{m,f})$.
 
 Source:
 : - Eq. 45 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)] (for $P(X_{m,f})$)
+  - Eq. 49 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)], Eq. 20 in Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]
   - Aoyama *et al.* [[AYU21](acknowledgements.html.md#id13)] (see supporting information for the formulae for f = 3 and f = 4)
 
 * **Parameters:**
@@ -423,7 +758,13 @@ $\nu = [A_f]_0 \sum_{m=3}^{f} \frac{m}{2} P(X_{m,f})$.
 
 Source:
 : - Eq. 45 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)] (for $P(X_{m,f})$)
+  - Eq. 19 in Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]
   - Aoyama *et al.* [[AYU21](acknowledgements.html.md#id13)] (see supporting information for the formulae for f = 3 and f = 4)
+
+#### NOTE
+Eq. 51 in Miller and Macosko [[MM76b](acknowledgements.html.md#id6)] weights with $(m - 2)/2$ instead, i.e., it is
+$\nu - \mu$, the difference to
+[`predict_number_density_of_junction_points()`](#pylimer_tools.calc.miller_macosko_theory.predict_number_density_of_junction_points).
 
 * **Parameters:**
   * **network** – The network to compute the number density for
@@ -451,19 +792,29 @@ Compute the crosslinker conversion $p_A$ based on the weight fraction of soluble
   * **weight_fractions** – a dictionary with the weight fraction of each type of atom
   * **r** – The stoichiometric imbalance
   * **b2** – The mole fraction of reactive sites in B2 among all reactive sites
-    in a mixture of B1 and B2
+    in a mixture of B1 and B2. Defaults to 1.0 if `network` is not specified,
+    otherwise inferred from `network`.
 * **Returns:**
   The crosslinker conversion $p_A$
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If gelation is not possible, or no conversion leads to `w_sol`. The latter happens
+  for measurements below the soluble fraction at the maximum conversion;
+  Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)] use the maximum conversion for these.
 
-### pylimer_tools.calc.miller_macosko_theory.predict_shear_modulus(network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, unit_style: [None](https://docs.python.org/3/builtins/constants.html#None) | [UnitStyle](pylimer_tools.io.html.md#pylimer_tools.io.unit_styles.UnitStyle) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, nu: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, functionality_per_type: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+### pylimer_tools.calc.miller_macosko_theory.predict_shear_modulus(network: [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, g_e_1: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, unit_style: [None](https://docs.python.org/3/builtins/constants.html#None) | [UnitStyle](pylimer_tools.io.html.md#pylimer_tools.io.unit_styles.UnitStyle) = None, crosslinker_type: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, r: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, f: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, nu: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, temperature: [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, functionality_per_type: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, b2: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, w_bifunctional: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
 Predict the shear modulus using MMT Analysis.
 
 Source:
-: - Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]
+: - Eqs. 12, 18, 21 and 22 in Gusev and Schwarz [[GS22](acknowledgements.html.md#id21)]
+  - Eq. 1 in Tsimouri *et al.* [[TSBG24](acknowledgements.html.md#id23)]
 
 For the parameters, see [`compute_modulus_decomposition()`](#pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition).
 
+* **Parameters:**
+  **w_bifunctional** – The weight fraction of the bifunctional strands among all strands, see
+  [`compute_trapping_factor()`](#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor). By default inferred from
+  `network`, or, if that is not specified, from `b2` for strands of equal molar mass.
 * **Returns:**
   G: The predicted shear modulus, in MPa
 
@@ -876,5 +1227,6 @@ that have a weight less than a certain fraction of the total weight.
 Theoretical predictions and structure analysis for polymer networks.
 
 - [`miller_macosko_theory`](#module-pylimer_tools.calc.miller_macosko_theory): predictions from Miller–Macosko theory
+- [`miller_macosko_generalizations`](#module-pylimer_tools.calc.miller_macosko_generalizations): its extensions to mixtures, molar masses, and unequal reactivity
 - [`stoichiometric_relationships`](#module-pylimer_tools.calc.stoichiometric_relationships): conversions between mixture compositions
 - [`structure_analysis`](#module-pylimer_tools.calc.structure_analysis): measurements on a [`Universe`](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe)

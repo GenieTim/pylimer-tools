@@ -28,7 +28,7 @@ Available Examples
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` —
   Stiff bonds with a rest length
   (:meth:`~pylimer_tools_cpp.DPDSimulator.config_bond_rest_length`) that make
-  chains uncrossable, reproducing the bond-length statistics of
+  chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   :cite:t:`nikunen_reptational_2007`.
 - :doc:`/auto_examples/dpd_simulations/plot_dpd_simulation` — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
@@ -65,7 +65,7 @@ Available Examples
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other.">
+    <div class="sphx-glr-thumbcontainer" tooltip="Soft DPD beads let polymer chains pass through each other, so a plain DPD melt shows Rouse instead of reptation dynamics. nikunen_reptational_2007 prevent chain crossing without slip-springs or extra potentials: they make the bead repulsion a large and the bonds stiff (k = 2a) with a rest length \ell = 0.95, such that the longest bond is shorter than \sqrt{2} times the closest approach of two non-bonded beads (their Eq. 5). Then two bonds cannot cut through each other. This holds for a \geq 100. Chains with a = 50 still cross, and follow Rouse dynamics; the paper uses them for comparison.">
 
 .. only:: html
 

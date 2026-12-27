@@ -1,0 +1,19 @@
+SlipSpringEnsemble
+==================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipSpringEnsemble
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipSpringEnsemble.CANONICAL
+      ~SlipSpringEnsemble.GRAND_CANONICAL
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: CANONICAL
+   .. autoattribute:: GRAND_CANONICAL

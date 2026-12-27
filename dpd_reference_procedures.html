@@ -22,7 +22,7 @@
 <link rel="manifest" href="/_static/favicon/site.webmanifest" />
 
 <link rel="alternate" type="text/markdown" href="dpd_reference_procedures.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Command Line Interface" href="cli.html"><link rel="prev" title="Assumptions" href="assumptions.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Command Line Interface" href="cli.html"><link rel="prev" title="Miller–Macosko Theory: Published Equations &amp; Misprints" href="miller_macosko_theory.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Reproducing Published DPD Procedures - pylimer-tools</title>
@@ -227,6 +227,7 @@
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="auto_examples/index.html">Examples</a><input aria-label="Toggle navigation of Examples" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -303,6 +304,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -360,6 +362,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -402,6 +405,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -414,6 +418,9 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -482,9 +489,11 @@ The simulator has the same conventions:</p>
 <span class="math notranslate nohighlight">\(\mathbf{F}^C_{ij} = a_{ij} w(r_{ij}) \hat{\mathbf{r}}_{ij}\)</span>,
 <span class="math notranslate nohighlight">\(\mathbf{F}^D_{ij} = -\gamma w(r_{ij})^2 (\hat{\mathbf{r}}_{ij} \cdot \mathbf{v}_{ij}) \hat{\mathbf{r}}_{ij}\)</span>,
 <span class="math notranslate nohighlight">\(\mathbf{F}^R_{ij} = \sigma w(r_{ij}) \theta_{ij} \Delta t^{-1/2} \hat{\mathbf{r}}_{ij}\)</span>,
-with <span class="math notranslate nohighlight">\(w(r) = 1 - r/r_c\)</span>, <span class="math notranslate nohighlight">\(\theta_{ij}\)</span> uniformly distributed with
-zero mean and unit variance, and <span class="math notranslate nohighlight">\(\sigma^2 = 2 \gamma k_B T\)</span>
+with <span class="math notranslate nohighlight">\(w(r) = 1 - r/r_c\)</span>, random numbers <span class="math notranslate nohighlight">\(\theta_{ij}\)</span> with zero mean and
+unit variance, and <span class="math notranslate nohighlight">\(\sigma^2 = 2 \gamma k_B T\)</span>
 (<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_sigma" title="pylimer_tools_cpp.DPDSimulator.config_sigma"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_sigma()</span></code></a> sets <span class="math notranslate nohighlight">\(\gamma = \sigma^2/2\)</span>).
+<span class="math notranslate nohighlight">\(\theta_{ij}\)</span> is uniformly distributed by default, or Gaussian, see
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_random_force_distribution" title="pylimer_tools_cpp.DPDSimulator.config_random_force_distribution"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_random_force_distribution()</span></code></a>.
 The cut-off <span class="math notranslate nohighlight">\(r_c = 1\)</span> and the bead mass <span class="math notranslate nohighlight">\(m = 1\)</span> are fixed.
 Bonded beads also feel the pair forces.</p></li>
 <li><p>Bonds and slip-springs are harmonic, <span class="math notranslate nohighlight">\(U = \frac{k}{2} (|\mathbf{r}| - r_0)^2\)</span>,
@@ -493,7 +502,9 @@ The rest length <span class="math notranslate nohighlight">\(r_0\)</span> (<a cl
 applies to covalent bonds only; slip-springs always have <span class="math notranslate nohighlight">\(r_0 = 0\)</span>.</p></li>
 <li><p>Time integration uses the modified velocity-Verlet scheme of
 <span class="bibtex-citation" id="id2">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> with parameter <span class="math notranslate nohighlight">\(\lambda\)</span>
-(<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_lambda" title="pylimer_tools_cpp.DPDSimulator.config_lambda"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_lambda()</span></code></a>).</p></li>
+(<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_lambda" title="pylimer_tools_cpp.DPDSimulator.config_lambda"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_lambda()</span></code></a>), or DPD-VV
+(<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_integrator" title="pylimer_tools_cpp.DPDSimulator.config_integrator"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_integrator()</span></code></a>), see the section on
+Nikunen et al. below.</p></li>
 <li><p>The stress tensor is reported as the pressure tensor <span class="math notranslate nohighlight">\(\mathbf{P} = -\boldsymbol{\sigma}\)</span>,
 including the kinetic, bond, slip-spring and pair-force virial contributions. This also
 holds for the output columns of <code class="docutils literal notranslate"><span class="pre">ComputedDoubleValues.STRESS_XX</span></code> etc.: they are positive
@@ -515,16 +526,23 @@ With <code class="docutils literal notranslate"><span class="pre">with_MC=True</
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_mc"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_num_steps_mc()</span></code></a> shift sweeps) runs
 whenever the global time step is a multiple of
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd" title="pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_num_steps_dpd()</span></code></a>, so that a run may
-be split into several <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_simulation" title="pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run_simulation()</span></code></a> calls.</p></li>
+be split into several <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_simulation" title="pylimer_tools_cpp.DPDSimulator.run_simulation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run_simulation()</span></code></a> calls.
+This includes step 0, i.e., a new simulator starts with an MC sequence.</p></li>
 <li><p>Slip-spring ends only sit on chain beads with one or two covalent bonds that are
-not of the crosslinker type. Free single beads (solvent) never carry slip-springs.</p></li>
+not of the crosslinker type (the constructor argument <code class="docutils literal notranslate"><span class="pre">crosslinker_type</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code> by
+default). Free single beads (solvent) never carry slip-springs. If the universe has no
+crosslinkers, pass a type that no bead has: otherwise, beads of type 2 never carry
+slip-springs.</p></li>
 </ul>
-<p>The defaults (<span class="math notranslate nohighlight">\(a = 25\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, <span class="math notranslate nohighlight">\(\gamma = 4.5\)</span>,
-<span class="math notranslate nohighlight">\(\Delta t = 0.06\)</span>, <span class="math notranslate nohighlight">\(\lambda = 0.65\)</span>, <span class="math notranslate nohighlight">\(k = 2\)</span>) are those of
-<span class="bibtex-citation" id="id3">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> and <span class="bibtex-citation" id="id4">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>.</p>
+<p>The defaults <span class="math notranslate nohighlight">\(a = 25\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, <span class="math notranslate nohighlight">\(\gamma = 4.5\)</span> and <span class="math notranslate nohighlight">\(k = 2\)</span> are
+those of <span class="bibtex-citation" id="id3">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> and <span class="bibtex-citation" id="id4">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>. The time step
+<span class="math notranslate nohighlight">\(\Delta t = 0.06\)</span> is that of <span class="bibtex-citation" id="id5">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>, who do not state
+<span class="math notranslate nohighlight">\(\lambda\)</span>. <span class="math notranslate nohighlight">\(\lambda = 0.65\)</span> is what <span class="bibtex-citation" id="id6">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> report to allow
+for this time step at <span class="math notranslate nohighlight">\(\rho = 3\)</span>; for their own results, they use <span class="math notranslate nohighlight">\(\lambda = 0.5\)</span> with
+<span class="math notranslate nohighlight">\(\Delta t = 0.04\)</span>.</p>
 <section id="groot-warren-1997-dpd-itself">
 <h2>Groot &amp; Warren (1997): DPD itself<a class="headerlink" href="#groot-warren-1997-dpd-itself" title="Link to this heading">¶</a></h2>
-<p><span class="bibtex-citation" id="id5">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> set up the force field, integrator, and parameter
+<p><span class="bibtex-citation" id="id7">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> set up the force field, integrator, and parameter
 mapping used by all later papers.</p>
 <div class="table-wrapper colwidths-given docutils container">
 <table class="docutils align-default">
@@ -538,40 +556,109 @@ mapping used by all later papers.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(a = 25\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, <span class="math notranslate nohighlight">\(\rho = 3\)</span>, <span class="math notranslate nohighlight">\(\Delta t = 0.04 \dots 0.06\)</span></p></td>
-<td><p>defaults; <code class="docutils literal notranslate"><span class="pre">config_time_step(dt)</span></code>; the density is set by the universe you pass</p></td>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(a = 25\)</span> at <span class="math notranslate nohighlight">\(\rho = 3\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span></p></td>
+<td><p>defaults; the density is set by the universe you pass</p></td>
 </tr>
-<tr class="row-odd"><td><p>modified velocity-Verlet, <span class="math notranslate nohighlight">\(\lambda = 0.5\)</span> or <span class="math notranslate nohighlight">\(0.65\)</span></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">config_lambda(lam)</span></code></p></td>
+<tr class="row-odd"><td><p>other densities: the compressibility of water requires <span class="math notranslate nohighlight">\(a = 75 k_B T / \rho\)</span></p></td>
+<td><p>e.g. <code class="docutils literal notranslate"><span class="pre">config_a(15)</span></code> for <span class="math notranslate nohighlight">\(\rho = 5\)</span></p></td>
 </tr>
-<tr class="row-even"><td><p>temperature control (their Fig. 1)</p></td>
+<tr class="row-even"><td><p>modified velocity-Verlet, <span class="math notranslate nohighlight">\(\lambda = 0.5\)</span>, <span class="math notranslate nohighlight">\(\Delta t = 0.04\)</span> (their
+recommendation, used for their results)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_lambda(0.5)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_time_step(0.04)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>larger time step: <span class="math notranslate nohighlight">\(\lambda = 0.65\)</span>, <span class="math notranslate nohighlight">\(\Delta t = 0.06\)</span></p></td>
+<td><p>defaults</p></td>
+</tr>
+<tr class="row-even"><td><p>temperature control (their Fig. 1, at <span class="math notranslate nohighlight">\(\rho = 4\)</span>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">get_temperature()</span></code> or <code class="docutils literal notranslate"><span class="pre">ComputedDoubleValues.TEMPERATURE</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>equation of state <span class="math notranslate nohighlight">\(p = \rho k_B T + \alpha a \rho^2\)</span> (conservative virial only)</p></td>
+<tr class="row-odd"><td><p>equation of state <span class="math notranslate nohighlight">\(p = \rho k_B T + \alpha a \rho^2\)</span>, <span class="math notranslate nohighlight">\(\alpha = 0.101 \pm 0.001\)</span>
+for <span class="math notranslate nohighlight">\(\rho &gt; 2\)</span> (conservative virial only)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)</span></code>,
 then <code class="docutils literal notranslate"><span class="pre">ComputedDoubleValues.PRESSURE</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Flory–Huggins mapping <span class="math notranslate nohighlight">\(a_{ij} \approx a_{ii} + 3.27 \chi_{ij}\)</span> at <span class="math notranslate nohighlight">\(\rho = 3\)</span></p></td>
+<tr class="row-even"><td><p>Flory–Huggins mapping for single beads (their Eq. 24):
+<span class="math notranslate nohighlight">\(a_{ij} = a_{ii} + 3.50 \chi_{ij}\)</span> at <span class="math notranslate nohighlight">\(\rho = 3\)</span>,
+<span class="math notranslate nohighlight">\(a_{ij} = a_{ii} + 1.45 \chi_{ij}\)</span> at <span class="math notranslate nohighlight">\(\rho = 5\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_a(25)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_pair_a(type_a,</span> <span class="pre">type_b,</span> <span class="pre">25</span> <span class="pre">+</span> <span class="pre">3.50</span> <span class="pre">*</span> <span class="pre">chi)</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">config_a(15)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_pair_a(type_a,</span> <span class="pre">type_b,</span> <span class="pre">15</span> <span class="pre">+</span> <span class="pre">1.45</span> <span class="pre">*</span> <span class="pre">chi)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Flory–Huggins mapping for chains (their Eq. 27):
+<span class="math notranslate nohighlight">\(a_{ij} = a_{ii} + 3.27 \chi_{ij}\)</span> at <span class="math notranslate nohighlight">\(\rho = 3\)</span></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_a(25)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_pair_a(type_a,</span> <span class="pre">type_b,</span> <span class="pre">25</span> <span class="pre">+</span> <span class="pre">3.27</span> <span class="pre">*</span> <span class="pre">chi)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>polymer springs <span class="math notranslate nohighlight">\(F = C r\)</span> with <span class="math notranslate nohighlight">\(C = 2\)</span></p></td>
+<tr class="row-even"><td><p>polymer springs <span class="math notranslate nohighlight">\(F = C r\)</span> with <span class="math notranslate nohighlight">\(C = 2\)</span></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_spring_constant(2)</span></code> (default)</p></td>
+</tr>
+<tr class="row-odd"><td><p>surface tension <span class="math notranslate nohighlight">\(\gamma_s\)</span> of two phases separated along <span class="math notranslate nohighlight">\(z\)</span> (their Eq. 31)</p></td>
+<td><p>start from a separated A/B universe; with <code class="docutils literal notranslate"><span class="pre">CONSERVATIVE_ONLY</span></code> (less noise),
+<span class="math notranslate nohighlight">\(\gamma_s = \frac{L_z}{2} \langle P_{zz} - \frac{1}{2} (P_{xx} + P_{yy}) \rangle\)</span> from
+<code class="docutils literal notranslate"><span class="pre">STRESS_XX</span></code>, <code class="docutils literal notranslate"><span class="pre">STRESS_YY</span></code>, <code class="docutils literal notranslate"><span class="pre">STRESS_ZZ</span></code>. The factor 1/2 accounts for the two
+interfaces in a periodic box</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>The mapping to <span class="math notranslate nohighlight">\(\chi\)</span> was fitted to strongly segregated systems. The critical point of
+single beads is at <span class="math notranslate nohighlight">\(\chi \approx 2.4\)</span> rather than at the mean-field value of 2. For
+<span class="math notranslate nohighlight">\(\rho = 3\)</span>, <span class="math notranslate nohighlight">\(\alpha\)</span> is still about 10 % below its limit.
+Their absolute pressures at <span class="math notranslate nohighlight">\(\rho = 5\)</span> do not agree with their own equation of state, and
+should not be used as a reference.</p>
 <p>See <a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_groot_warren_validation.html"><span class="doc">DPD Fundamentals: Reproducing Groot &amp; Warren (1997)</span></a> for the
 temperature control, the equation of state, and a demixing A/B fluid.</p>
 </section>
 <section id="nikunen-vattulainen-karttunen-2007-uncrossable-chains-without-slip-springs">
 <h2>Nikunen, Vattulainen &amp; Karttunen (2007): uncrossable chains without slip-springs<a class="headerlink" href="#nikunen-vattulainen-karttunen-2007-uncrossable-chains-without-slip-springs" title="Link to this heading">¶</a></h2>
-<p><span class="bibtex-citation" id="id6">Nikunen <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id27" title="Petri Nikunen, Ilpo Vattulainen, and Mikko Karttunen. Reptational dynamics in dissipative particle dynamics simulations of polymer melts. Physical Review E, 75(3):036713, 2007. doi:10.1103/PhysRevE.75.036713.">NVK07</a>]</span> obtain reptation in plain DPD by making bonds
+<p><span class="bibtex-citation" id="id8">Nikunen <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id27" title="Petri Nikunen, Ilpo Vattulainen, and Mikko Karttunen. Reptational dynamics in dissipative particle dynamics simulations of polymer melts. Physical Review E, 75(3):036713, 2007. doi:10.1103/PhysRevE.75.036713.">NVK07</a>]</span> obtain reptation in plain DPD by making bonds
 stiff and short compared to the bead repulsion, such that
 <span class="math notranslate nohighlight">\(\sqrt{2} r_\mathrm{min} &gt; \ell_\mathrm{max}\)</span> and two bonds cannot cross.
 They use bonds <span class="math notranslate nohighlight">\(F = k (\ell - r)\)</span> with <span class="math notranslate nohighlight">\(\ell = 0.95\)</span> and <span class="math notranslate nohighlight">\(k = 2a\)</span>,
-<span class="math notranslate nohighlight">\(\rho = 1\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, <span class="math notranslate nohighlight">\(\gamma = 4.5\)</span>, and the pairs
-<span class="math notranslate nohighlight">\((a, \Delta t) = (50, 0.03), (100, 0.02), (150, 0.015), (200, 0.0125)\)</span>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">DPDSimulator</span><span class="p">,</span> <span class="n">MCUniverseGenerator</span>
+128 chains at <span class="math notranslate nohighlight">\(\rho = 1\)</span>, <span class="math notranslate nohighlight">\(\sigma = 3\)</span>, and <span class="math notranslate nohighlight">\(\gamma = 4.5\)</span>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 15.0%" />
+<col style="width: 15.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p><span class="math notranslate nohighlight">\(a\)</span></p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(k\)</span></p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\Delta t\)</span></p></th>
+<th class="head"><p>Regime</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>50</p></td>
+<td><p>100</p></td>
+<td><p>0.03</p></td>
+<td><p>chains still cross: Rouse dynamics for all of their chain lengths (up to 256)</p></td>
+</tr>
+<tr class="row-odd"><td><p>100</p></td>
+<td><p>200</p></td>
+<td><p>0.02</p></td>
+<td><p>uncrossable: reptation for long chains</p></td>
+</tr>
+<tr class="row-even"><td><p>150</p></td>
+<td><p>300</p></td>
+<td><p>0.015</p></td>
+<td><p>uncrossable</p></td>
+</tr>
+<tr class="row-odd"><td><p>200</p></td>
+<td><p>400</p></td>
+<td><p>0.0125</p></td>
+<td><p>uncrossable</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DPDIntegrator</span><span class="p">,</span>
+    <span class="n">DPDSimulator</span><span class="p">,</span>
+    <span class="n">MCUniverseGenerator</span><span class="p">,</span>
+    <span class="n">RandomForceDistribution</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">a</span><span class="p">,</span> <span class="n">n_beads</span><span class="p">,</span> <span class="n">n_chains</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">128</span>
 <span class="n">L</span> <span class="o">=</span> <span class="p">(</span><span class="n">n_beads</span> <span class="o">*</span> <span class="n">n_chains</span> <span class="o">/</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">3</span><span class="p">)</span>  <span class="c1"># rho = 1</span>
@@ -585,21 +672,36 @@ They use bonds <span class="math notranslate nohighlight">\(F = k (\ell - r)\)</
 <span class="n">sim</span><span class="o">.</span><span class="n">config_sigma</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>  <span class="c1"># gamma = 4.5</span>
 <span class="n">sim</span><span class="o">.</span><span class="n">config_spring_constant</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">a</span><span class="p">)</span>
 <span class="n">sim</span><span class="o">.</span><span class="n">config_bond_rest_length</span><span class="p">(</span><span class="mf">0.95</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_lambda</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_integrator</span><span class="p">(</span><span class="n">DPDIntegrator</span><span class="o">.</span><span class="n">DPD_VV</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_random_force_distribution</span><span class="p">(</span><span class="n">RandomForceDistribution</span><span class="o">.</span><span class="n">GAUSSIAN</span><span class="p">)</span>
 <span class="n">sim</span><span class="o">.</span><span class="n">config_time_step</span><span class="p">(</span><span class="mf">0.02</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="n">n_steps</span><span class="o">=</span><span class="mi">1_000_000</span><span class="p">)</span>  <span class="c1"># no slip-springs, no MC</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="n">n_steps</span><span class="o">=</span><span class="mi">1_000_000</span><span class="p">)</span>  <span class="c1"># equilibration: no slip-springs, no MC</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="n">n_steps</span><span class="o">=</span><span class="mi">10_000_000</span><span class="p">)</span>  <span class="c1"># production</span>
 </pre></div>
 </div>
-<p>The paper integrates with DPD-VV, which updates the dissipative forces once more
-at the end of each step; the simulator uses the scheme of
-<span class="bibtex-citation" id="id7">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span>, which is equivalent for <span class="math notranslate nohighlight">\(\lambda = 0.5\)</span>
-except for that update. See
-<a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html"><span class="doc">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</span></a> for
+<ul class="simple">
+<li><p><strong>Integrator.</strong> DPD-VV updates positions and velocities like the scheme of
+<span class="bibtex-citation" id="id9">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> with <span class="math notranslate nohighlight">\(\lambda = 0.5\)</span>, and then evaluates the dissipative
+forces once more, with the new velocities (<span class="bibtex-citation" id="id10">Besold <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id29" title="Gerhard Besold, Ilpo Vattulainen, Mikko Karttunen, and James M. Polson. Towards better integrators for dissipative particle dynamics simulations. Physical Review E, 62(6):R7611–R7614, 2000. doi:10.1103/PhysRevE.62.R7611.">BVKP00</a>]</span>). Only the force
+carried over to the next step differs. This changes the mean temperature by less than 1 %, for a
+second pass over the pairs. <code class="docutils literal notranslate"><span class="pre">config_lambda(0.5)</span></code> with the default integrator is thus a good,
+faster approximation. DPD-VV and Gaussian random numbers are not available on the Metal backend.</p></li>
+<li><p><strong>Box.</strong> The paper requires a box length of at least 1.75 times the mean end-to-end distance.</p></li>
+<li><p><strong>Start.</strong> The generated chains are random walks with overlapping beads. The system heats up
+strongly for the first few thousand steps, while chains can cross. Discard this part.</p></li>
+<li><p><strong>Uncrossability.</strong> Estimate <span class="math notranslate nohighlight">\(r_\mathrm{min}\)</span> from the onset of the radial distribution
+function (<a class="reference internal" href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.count_atoms_in_skin_distance" title="pylimer_tools_cpp.Universe.count_atoms_in_skin_distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">count_atoms_in_skin_distance()</span></code></a>), and
+<span class="math notranslate nohighlight">\(\ell_\mathrm{max}\)</span> from the upper end of the distribution of
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_bond_lengths" title="pylimer_tools_cpp.DPDSimulator.get_bond_lengths"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_bond_lengths()</span></code></a>. Both have small tails, so that the
+single smallest and largest values are not meaningful.</p></li>
+</ul>
+<p>See <a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length.html"><span class="doc">Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)</span></a> for
 the bond-length statistics with and without the rest length.</p>
 </section>
 <section id="langeloth-et-al-2013-slip-springs-in-a-melt">
 <h2>Langeloth et al. (2013): slip-springs in a melt<a class="headerlink" href="#langeloth-et-al-2013-slip-springs-in-a-melt" title="Link to this heading">¶</a></h2>
-<p>The simulator follows <span class="bibtex-citation" id="id8">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span> by default:</p>
+<p>The defaults follow <span class="bibtex-citation" id="id11">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>, except for the relocation acceptance and
+for the forces of redundant slip-springs. Both can be configured:</p>
 <div class="table-wrapper colwidths-given docutils container">
 <table class="docutils align-default">
 <colgroup>
@@ -617,7 +719,8 @@ the bond-length statistics with and without the rest length.</p>
 </tr>
 <tr class="row-odd"><td><p>slip-springs created between beads at <span class="math notranslate nohighlight">\(r_c/2 &lt; r \le 2 r_c\)</span></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_slipspring_low_cutoff(0.5)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_slipspring_high_cutoff(2.0)</span></code> (defaults);
-<code class="docutils literal notranslate"><span class="pre">create_slip_springs(300)</span></code> for 3000 beads (<span class="math notranslate nohighlight">\(N_e \approx 5\)</span>)</p></td>
+<code class="docutils literal notranslate"><span class="pre">create_slip_springs(300)</span></code> for 3000 beads, i.e., one slip-spring end per 5 beads
+(<span class="math notranslate nohighlight">\(N_e \approx 5\)</span>), for all chain lengths (5 to 150)</p></td>
 </tr>
 <tr class="row-even"><td><p>shift move: both ends hop to a random neighbour along the chain, Metropolis test</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_shift_one_at_a_time(False)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_shift_possibility_empty(True)</span></code> (defaults)</p></td>
@@ -625,56 +728,130 @@ the bond-length statistics with and without the rest length.</p>
 <tr class="row-odd"><td><p>a slip-spring collapsing onto one bead is re-created at random</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_collapse_handling(SlipSpringCollapseHandling.RELOCATE_RANDOMLY)</span></code> (default)</p></td>
 </tr>
-<tr class="row-even"><td><p>relocation of slip-springs at chain ends to new chain ends, Metropolis test</p></td>
+<tr class="row-even"><td><p>relocation of each slip-spring with an end on a chain end: a new pair of a random chain
+end and a random bead within the creation distance; neither old end is kept; Metropolis test</p></td>
 <td><p>automatic in each MC sequence;
 <code class="docutils literal notranslate"><span class="pre">config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)</span></code>
-for the acceptance rule of the paper, see <a class="reference internal" href="#dpd-slip-spring-acceptance"><span class="std std-ref">Acceptance of slip-spring moves</span></a></p></td>
+for the acceptance rule of the paper (<em>not</em> the default), see
+<a class="reference internal" href="#dpd-slip-spring-acceptance"><span class="std std-ref">Acceptance of slip-spring moves</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>500 DPD steps, then one relocation sweep and 500 shift sweeps</p></td>
+<tr class="row-odd"><td><p>slip-springs act like bonds, whatever else connects their beads</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.FULL_FORCE)</span></code>
+(<em>not</em> the default)</p></td>
+</tr>
+<tr class="row-even"><td><p>500 DPD steps, then one relocation sweep and 500 shift sweeps</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_num_steps_dpd(500)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_num_steps_mc(500)</span></code> (defaults), <code class="docutils literal notranslate"><span class="pre">run_simulation(n,</span> <span class="pre">with_MC=True)</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>A slip-spring that connects two beads that are already bonded (or already
-connected by another slip-spring) exerts no force; its energy still enters the
-Monte Carlo acceptance.</p>
-</section>
-<section id="masubuchi-et-al-2016-slip-springs-in-solution">
-<h2>Masubuchi et al. (2016): slip-springs in solution<a class="headerlink" href="#masubuchi-et-al-2016-slip-springs-in-solution" title="Link to this heading">¶</a></h2>
-<p><span class="bibtex-citation" id="id9">Masubuchi <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id28" title="Yuichi Masubuchi, Michael Langeloth, Michael C. Böhm, Tadashi Inoue, and Florian Müller-Plathe. A multichain slip-spring dissipative particle dynamics simulation method for entangled polymer solutions. Macromolecules, 49(23):9186–9191, 2016. doi:10.1021/acs.macromol.6b01971.">MLBohm+16</a>]</span> extend the method to polymer solutions with
-explicit single-bead solvent. The DPD part matches the defaults. Their slip-springs
-have the stiffness of the bonds (<span class="math notranslate nohighlight">\(k = 2\)</span>), are captured within
-<span class="math notranslate nohighlight">\(r_{cs} = 3\)</span>, hop one end at a time with a rate of 0.06 per time step, and are
-created and destroyed at chain ends in a grand-canonical ensemble with chemical
-potential <span class="math notranslate nohighlight">\(\nu / k_B T = 0.23\)</span>.</p>
-<p>The closest configuration:</p>
+<p>The paper starts with a shift sequence without relocation, followed by DPD steps:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sim</span> <span class="o">=</span> <span class="n">DPDSimulator</span><span class="p">(</span><span class="n">universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="o">=</span><span class="mi">99</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="s2">"1"</span><span class="p">)</span>  <span class="c1"># no crosslinkers</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_slipspring_low_cutoff</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_slipspring_high_cutoff</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_shift_one_at_a_time</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_num_steps_mc</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">config_num_steps_dpd</span><span class="p">(</span><span class="mi">17</span><span class="p">)</span>  <span class="c1"># about one hop attempt per 1/0.06 steps</span>
-<span class="n">n_ss</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="mf">0.32</span> <span class="o">*</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_volume</span><span class="p">()</span> <span class="o">*</span> <span class="n">polymer_volume_fraction</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
-<span class="n">sim</span><span class="o">.</span><span class="n">create_slip_springs</span><span class="p">(</span><span class="n">n_ss</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_relocation_acceptance</span><span class="p">(</span><span class="n">SlipSpringRelocationAcceptance</span><span class="o">.</span><span class="n">METROPOLIS</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_redundancy_handling</span><span class="p">(</span><span class="n">SlipSpringRedundancyHandling</span><span class="o">.</span><span class="n">FULL_FORCE</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">create_slip_springs</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">500</span><span class="p">):</span>
+    <span class="n">sim</span><span class="o">.</span><span class="n">shift_slip_springs</span><span class="p">()</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="mi">500</span><span class="p">)</span>
 <span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="n">n_steps</span><span class="p">,</span> <span class="n">with_MC</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Differences that remain:</p>
 <ul class="simple">
-<li><p>The simulator keeps the number of slip-springs fixed (canonical ensemble, as in
-<span class="bibtex-citation" id="id10">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>). Choose the number from the paper’s results
-(about 0.32 slip-springs per <span class="math notranslate nohighlight">\(r_c^3\)</span> in the melt, scaling roughly with the
-square of the polymer volume fraction); the slip-spring density is an input here,
-not a prediction.</p></li>
-<li><p>Hops use the Metropolis instead of the Glauber acceptance rule.</p></li>
-<li><p>A slip-spring whose two ends meet on one bead is re-created elsewhere (or the
-move rejected), whereas the paper allows both ends on the same bead.</p></li>
+<li><p>By default (<code class="docutils literal notranslate"><span class="pre">SlipSpringRedundancyHandling.NO_FORCE</span></code>), a slip-spring that connects two beads
+that are already bonded, or already connected by another slip-spring, exerts no force. This rule
+is from <span class="bibtex-citation" id="id12">Schneider <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id10" title="Jurek Schneider, Frank Fleck, Hossein Ali Karimi-Varzaneh, and Florian Müller-Plathe. Simulation of Elastomers by Slip-Spring Dissipative Particle Dynamics. Macromolecules, 54(11):5155–5166, June 2021. doi:10.1021/acs.macromol.1c00567.">SFKarimiVarzanehMullerPlathe21</a>]</span>. The Monte Carlo moves still use its energy, i.e., beads
+and slip-springs sample slightly different ensembles. About 3 to 4 % of the slip-springs are
+redundant at <span class="math notranslate nohighlight">\(k = 2\)</span>, <span class="math notranslate nohighlight">\(\rho = 3\)</span>.</p></li>
+<li><p>For the control without relocation (their Fig. 11), alternate <code class="docutils literal notranslate"><span class="pre">run_simulation(500)</span></code> and 500 calls
+of <code class="docutils literal notranslate"><span class="pre">shift_slip_springs()</span></code>.</p></li>
+<li><p>The dynamic quantities of the paper are given per DPD step, not per unit of time.</p></li>
+</ul>
+</section>
+<section id="masubuchi-et-al-2016-slip-springs-in-solution">
+<h2>Masubuchi et al. (2016): slip-springs in solution<a class="headerlink" href="#masubuchi-et-al-2016-slip-springs-in-solution" title="Link to this heading">¶</a></h2>
+<p><span class="bibtex-citation" id="id13">Masubuchi <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id28" title="Yuichi Masubuchi, Michael Langeloth, Michael C. Böhm, Tadashi Inoue, and Florian Müller-Plathe. A multichain slip-spring dissipative particle dynamics simulation method for entangled polymer solutions. Macromolecules, 49(23):9186–9191, 2016. doi:10.1021/acs.macromol.6b01971.">MLBohm+16</a>]</span> extend the method to polymer solutions with
+explicit single-bead solvent, which interacts like the polymer beads. The DPD part matches the
+defaults. The slip-springs have the stiffness of the bonds (<span class="math notranslate nohighlight">\(k = 2\)</span>). Their number fluctuates
+in a grand-canonical ensemble with the fugacity <span class="math notranslate nohighlight">\(z = e^{\nu / k_B T}\)</span>, with the kinetics of
+<span class="bibtex-citation" id="id14">Uneyama and Masubuchi [<a class="reference internal" href="acknowledgements.html#id30" title="Takashi Uneyama and Yuichi Masubuchi. Multi-chain slip-spring model for entangled polymer dynamics. The Journal of Chemical Physics, 137(15):154902, 2012. doi:10.1063/1.4758320.">UM12</a>]</span>. Per time step, with <span class="math notranslate nohighlight">\(p_0 = k_B T \Delta t / (\zeta_s r_c^2) = 0.06\)</span>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 60.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Ingredient</p></th>
+<th class="head"><p>Configuration</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>each end hops to each neighbour with the probability
+<span class="math notranslate nohighlight">\(p_0 (1 - \tanh(\Delta U / 2 k_B T))\)</span> (Glauber, their Eq. 1); both ends may be on one bead</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_ensemble(SlipSpringEnsemble.GRAND_CANONICAL)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">config_slip_spring_hop_probability(0.06)</span></code> (default)</p></td>
+</tr>
+<tr class="row-odd"><td><p>slip-springs are destroyed with the probability <span class="math notranslate nohighlight">\(p_0\)</span> for each of their ends that is on a
+chain end (their Eq. 3)</p></td>
+<td><p>as above</p></td>
+</tr>
+<tr class="row-even"><td><p>slip-springs are created between a chain end and a bead within <span class="math notranslate nohighlight">\(r_{cs} = 3\)</span>, with
+the probability <span class="math notranslate nohighlight">\(\exp(-U / k_B T)\)</span> (their Eqs. 4 and 5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slipspring_high_cutoff(3.0)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_slip_spring_fugacity(z)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>one step of the kinetics per DPD step</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_num_steps_dpd(1)</span></code>, <code class="docutils literal notranslate"><span class="pre">config_num_steps_mc(1)</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sim</span> <span class="o">=</span> <span class="n">DPDSimulator</span><span class="p">(</span><span class="n">universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="o">=</span><span class="mi">99</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="s2">"1"</span><span class="p">)</span>  <span class="c1"># no crosslinkers</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_redundancy_handling</span><span class="p">(</span><span class="n">SlipSpringRedundancyHandling</span><span class="o">.</span><span class="n">FULL_FORCE</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slipspring_high_cutoff</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="c1"># optional: start close to the expected number</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">create_slip_springs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="mf">0.32</span> <span class="o">*</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_volume</span><span class="p">()</span> <span class="o">*</span> <span class="n">polymer_volume_fraction</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_ensemble</span><span class="p">(</span><span class="n">SlipSpringEnsemble</span><span class="o">.</span><span class="n">GRAND_CANONICAL</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_fugacity</span><span class="p">(</span><span class="mf">0.0064</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_num_steps_dpd</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_num_steps_mc</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="n">n_steps</span><span class="p">,</span> <span class="n">with_MC</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>Choose the fugacity by the density of slip-springs.</strong> The paper states
+<span class="math notranslate nohighlight">\(e^{\nu / k_B T} = 0.23\)</span> for 0.32 slip-springs per <span class="math notranslate nohighlight">\(r_c^3\)</span> in the melt. These two numbers
+do not agree with its equations: at fixed bead positions, the equilibrium number of slip-springs is
+Poisson distributed with the mean</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\langle Z \rangle = z \left(N_a + 2 \sum_{i &lt; j} e^{-k r_{ij}^2 / 2 k_B T}\right),\]</div>
+</div>
+<p>where the sum runs over all pairs of the <span class="math notranslate nohighlight">\(N_a\)</span> beads that admit slip-springs. For
+<span class="math notranslate nohighlight">\(k = 2\)</span>, <span class="math notranslate nohighlight">\(\rho = 3\)</span> and chains of 120 beads, 0.32 slip-springs per
+<span class="math notranslate nohighlight">\(r_c^3\)</span> require <span class="math notranslate nohighlight">\(z \approx 0.0064\)</span>, whereas 0.23 gives more than 10 per
+<span class="math notranslate nohighlight">\(r_c^3\)</span>. We do not know which definition the authors used. The mean density is
+proportional to <span class="math notranslate nohighlight">\(z\)</span>, so that one run suffices to adjust it. Keep <span class="math notranslate nohighlight">\(z\)</span> constant when
+the polymer volume fraction is changed: the resulting number of slip-springs is what the paper
+predicts.</p>
+<p>Further remarks:</p>
+<ul class="simple">
+<li><p>The paper uses 58 chains of 120 beads in a box of <span class="math notranslate nohighlight">\(12^3\)</span> for the melt, i.e., a density
+of 4, but states <span class="math notranslate nohighlight">\(\rho = 3\)</span>. Its slip-springs per chain (18.5, counting both ends) also match a
+density of 4 only.</p></li>
+<li><p>The numbers of slip-springs per <span class="math notranslate nohighlight">\(r_c^3\)</span> are about 0.31, 0.13, 0.074, 0.040 and 0.015 for
+polymer volume fractions of 1, 0.6, 0.45, 0.3 and 0.15 (read off their Fig. 5).</p></li>
+<li><p>Instead of a fixed number of trials within the average bead density (their Eq. 5), the
+simulator draws the created slip-springs from the actual neighbours of each chain end. The
+rates agree on average, and detailed balance also holds if the density fluctuates.</p></li>
+<li><p>Slip-springs longer than the capture radius are not destroyed until they are shorter, as they
+could not be created either. The paper does not mention them.</p></li>
+<li><p>The number of slip-springs relaxes as slowly as the chains disentangle, since they are only
+created and destroyed at the chain ends.</p></li>
+<li><p>As the slip-springs change in every step, the Metal backend cannot batch any steps.</p></li>
 </ul>
 </section>
 <section id="schneider-et-al-2021-slip-springs-in-elastomers">
 <h2>Schneider et al. (2021): slip-springs in elastomers<a class="headerlink" href="#schneider-et-al-2021-slip-springs-in-elastomers" title="Link to this heading">¶</a></h2>
-<p><span class="bibtex-citation" id="id11">Schneider <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id10" title="Jurek Schneider, Frank Fleck, Hossein Ali Karimi-Varzaneh, and Florian Müller-Plathe. Simulation of Elastomers by Slip-Spring Dissipative Particle Dynamics. Macromolecules, 54(11):5155–5166, June 2021. doi:10.1021/acs.macromol.1c00567.">SFKarimiVarzanehMullerPlathe21</a>]</span> crosslink an equilibrated slip-spring melt
+<p><span class="bibtex-citation" id="id15">Schneider <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id10" title="Jurek Schneider, Frank Fleck, Hossein Ali Karimi-Varzaneh, and Florian Müller-Plathe. Simulation of Elastomers by Slip-Spring Dissipative Particle Dynamics. Macromolecules, 54(11):5155–5166, June 2021. doi:10.1021/acs.macromol.1c00567.">SFKarimiVarzanehMullerPlathe21</a>]</span> crosslink an equilibrated slip-spring melt
 (415 chains of <span class="math notranslate nohighlight">\(N = 100\)</span> in a <span class="math notranslate nohighlight">\(24^3\)</span> box, <span class="math notranslate nohighlight">\(\phi_{SS} = 0.1\)</span>) and
 stretch the resulting networks uniaxially.</p>
 <div class="table-wrapper colwidths-given docutils container">
@@ -689,35 +866,87 @@ stretch the resulting networks uniaxially.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>melt with <span class="math notranslate nohighlight">\(\phi_{SS} = 0.1\)</span></p></td>
+<tr class="row-even"><td><p>melt with <span class="math notranslate nohighlight">\(\phi_{SS} = 0.1\)</span> slip-springs per bead</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">create_slip_springs(int(0.1</span> <span class="pre">*</span> <span class="pre">n_beads))</span></code>, 500/500 MC cadence as above</p></td>
 </tr>
 <tr class="row-odd"><td><p>a shift move that would put both ends on one bead is discarded</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>Metropolis test for relocations</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>slip-springs between bonded beads exert no force</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.NO_FORCE)</span></code> (default)</p></td>
+</tr>
 <tr class="row-even"><td><p>step 1: link each chain end to a random bead of another chain within 1.1</p></td>
-<td><p>give the chain ends their own atom type, then
-<code class="docutils literal notranslate"><span class="pre">config_bond_formation(n_ends,</span> <span class="pre">{end_type:</span> <span class="pre">2,</span> <span class="pre">bead_type:</span> <span class="pre">3},</span> <span class="pre">1.1,</span> <span class="pre">1,</span> <span class="pre">end_type,</span> <span class="pre">bead_type,</span> <span class="pre">allow_intramolecular=False)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_bond_formation</span></code> from the type of the chain ends to the type of the other beads,
+with <code class="docutils literal notranslate"><span class="pre">allow_intramolecular=False</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>step 2: link random bead pairs of different chains within 1.1</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">config_bond_formation(n_rest,</span> <span class="pre">{bead_type:</span> <span class="pre">3,</span> <span class="pre">end_type:</span> <span class="pre">3},</span> <span class="pre">1.1,</span> <span class="pre">1,</span> <span class="pre">bead_type,</span> <span class="pre">bead_type,</span> <span class="pre">allow_intramolecular=False)</span></code></p></td>
+<tr class="row-odd"><td><p>step 2: link random bead pairs of different chains within 1.1, up to <span class="math notranslate nohighlight">\(\phi_{cl}\)</span>
+crosslinks per bead (0.02 to 0.15) in total</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_bond_formation</span></code> among the other beads, with <code class="docutils literal notranslate"><span class="pre">allow_intramolecular=False</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>slip-springs avoid crosslinked beads and are trapped in the network</p></td>
-<td><p>beads with three bonds are excluded automatically;
-<code class="docutils literal notranslate"><span class="pre">config_allow_relocation_in_network(False)</span></code> (default)</p></td>
+<tr class="row-even"><td><p>slip-springs never move to a crosslinked bead, and are trapped on their chains</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">config_slip_spring_crosslink_handling(SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS)</span></code>
+(<em>not</em> the default), <code class="docutils literal notranslate"><span class="pre">config_allow_relocation_in_network(False)</span></code> (default)</p></td>
 </tr>
-<tr class="row-odd"><td><p>single-step affine uniaxial stretch at constant volume</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">config_box_deformation(Box(L</span> <span class="pre">/</span> <span class="pre">lam**0.5,</span> <span class="pre">L</span> <span class="pre">/</span> <span class="pre">lam**0.5,</span> <span class="pre">L</span> <span class="pre">*</span> <span class="pre">lam))</span></code>, then <code class="docutils literal notranslate"><span class="pre">run_simulation(0)</span></code></p></td>
+<tr class="row-odd"><td><p>single-step affine uniaxial stretch at constant volume, <span class="math notranslate nohighlight">\(\lambda = 1.1 \dots 1.8\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">deform_box_immediately(Box(L</span> <span class="pre">/</span> <span class="pre">lam**0.5,</span> <span class="pre">L</span> <span class="pre">/</span> <span class="pre">lam**0.5,</span> <span class="pre">L</span> <span class="pre">*</span> <span class="pre">lam))</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>nominal stress <span class="math notranslate nohighlight">\(\sigma_N = \sigma_{zz} - (\sigma_{xx} + \sigma_{yy})/2\)</span></p></td>
+<tr class="row-even"><td><p>normal tension <span class="math notranslate nohighlight">\(\sigma_N = \sigma_{zz} - (\sigma_{xx} + \sigma_{yy})/2\)</span> (their Eq. 10)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">-(P_zz</span> <span class="pre">-</span> <span class="pre">(P_xx</span> <span class="pre">+</span> <span class="pre">P_yy)</span> <span class="pre">/</span> <span class="pre">2)</span></code> from <code class="docutils literal notranslate"><span class="pre">STRESS_XX</span></code>, <code class="docutils literal notranslate"><span class="pre">STRESS_YY</span></code>, <code class="docutils literal notranslate"><span class="pre">STRESS_ZZ</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Molecules for <code class="docutils literal notranslate"><span class="pre">allow_intramolecular=False</span></code> are the connected components of the
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">BEAD</span><span class="p">,</span> <span class="n">END</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span>
+<span class="k">for</span> <span class="n">atom</span> <span class="ow">in</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_atoms_by_degree</span><span class="p">(</span><span class="mi">1</span><span class="p">):</span>
+    <span class="n">universe</span><span class="o">.</span><span class="n">replace_atom_type</span><span class="p">(</span><span class="n">atom</span><span class="o">.</span><span class="n">get_id</span><span class="p">(),</span> <span class="n">END</span><span class="p">)</span>
+
+<span class="c1"># no bead has the crosslinker type: beads of this type do not carry slip-springs</span>
+<span class="n">sim</span> <span class="o">=</span> <span class="n">DPDSimulator</span><span class="p">(</span><span class="n">universe</span><span class="p">,</span> <span class="n">crosslinker_type</span><span class="o">=</span><span class="mi">99</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="s2">"1"</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_collapse_handling</span><span class="p">(</span><span class="n">SlipSpringCollapseHandling</span><span class="o">.</span><span class="n">REJECT</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_relocation_acceptance</span><span class="p">(</span><span class="n">SlipSpringRelocationAcceptance</span><span class="o">.</span><span class="n">METROPOLIS</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">config_slip_spring_crosslink_handling</span><span class="p">(</span>
+    <span class="n">SlipSpringCrosslinkHandling</span><span class="o">.</span><span class="n">EXCLUDE_CROSSLINKED_BEADS</span>
+<span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">create_slip_springs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">n_beads</span><span class="p">))</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="mi">5_000_000</span><span class="p">,</span> <span class="n">with_MC</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="n">n_ends</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">n_chains</span>
+<span class="n">n_rest</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">phi_cl</span> <span class="o">*</span> <span class="n">n_beads</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_ends</span>
+<span class="k">for</span> <span class="n">n_links</span><span class="p">,</span> <span class="n">from_type</span> <span class="ow">in</span> <span class="p">((</span><span class="n">n_ends</span><span class="p">,</span> <span class="n">END</span><span class="p">),</span> <span class="p">(</span><span class="n">n_rest</span><span class="p">,</span> <span class="n">BEAD</span><span class="p">)):</span>
+    <span class="n">sim</span><span class="o">.</span><span class="n">config_bond_formation</span><span class="p">(</span>
+        <span class="n">n_links</span><span class="p">,</span> <span class="p">{</span><span class="n">BEAD</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="n">END</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span> <span class="mf">1.1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">from_type</span><span class="p">,</span> <span class="n">BEAD</span><span class="p">,</span> <span class="n">allow_intramolecular</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="k">while</span> <span class="n">sim</span><span class="o">.</span><span class="n">get_nr_of_bonds_to_form</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="mi">5_000_000</span><span class="p">,</span> <span class="n">with_MC</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="n">sim</span><span class="o">.</span><span class="n">deform_box_immediately</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="n">L</span> <span class="o">/</span> <span class="n">lam</span><span class="o">**</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">L</span> <span class="o">/</span> <span class="n">lam</span><span class="o">**</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">L</span> <span class="o">*</span> <span class="n">lam</span><span class="p">))</span>
+<span class="n">sim</span><span class="o">.</span><span class="n">run_simulation</span><span class="p">(</span><span class="mi">5_000_000</span><span class="p">,</span> <span class="n">with_MC</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="c1"># then average the stress for another 1_000_000 steps, with_MC=True</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(\sigma_N\)</span> is a difference of true (Cauchy) stresses, not a nominal stress. The modulus follows
+from <span class="math notranslate nohighlight">\(\sigma_N = G (\lambda^2 - 1/\lambda)\)</span>, and the Mooney–Rivlin plot shows
+<span class="math notranslate nohighlight">\(\sigma_N / (\lambda^2 - 1/\lambda) = 2 C_1 + 2 C_2 / \lambda\)</span>.</p></li>
+<li><p>The equilibration times are those of the paper. It measures the linear viscoelasticity during
+another <span class="math notranslate nohighlight">\(10^7\)</span> steps, and averages everything over 10 independent networks.</p></li>
+<li><p>Molecules for <code class="docutils literal notranslate"><span class="pre">allow_intramolecular=False</span></code> are the connected components of the
 bonds when the simulator is constructed, i.e., the original chains, so step 2 still
-forbids links within one chain after step 1 has joined chains together.</p>
+forbids links within one chain after step 1 has joined chains together. Likewise,
+<code class="docutils literal notranslate"><span class="pre">EXCLUDE_CROSSLINKED_BEADS</span></code> refers to the bonds formed since then. Therefore, use the same
+simulator (or its restart file) throughout: constructing a new one from
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_universe" title="pylimer_tools_cpp.DPDSimulator.get_universe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_universe()</span></code></a> loses both.</p></li>
+<li><p>The paper does not state what happens to a slip-spring on a bead that is being crosslinked. In the
+simulator, it can leave along the original chain, but not return. It stays if both neighbours
+are crosslinked, too.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">config_allow_relocation_in_network(True)</span></code>, slip-springs next to a crosslink relocate as if
+they were at a chain end. The networks for which the paper lets slip-springs move
+as in a melt, passing the crosslinks, are not available.</p></li>
+</ul>
 </section>
 <section id="acceptance-of-slip-spring-moves">
 <span id="dpd-slip-spring-acceptance"></span><h2>Acceptance of slip-spring moves<a class="headerlink" href="#acceptance-of-slip-spring-moves" title="Link to this heading">¶</a></h2>
@@ -753,20 +982,31 @@ possible partners. In particular, a slip-spring that was stretched beyond
 the reverse move can never be proposed.</p>
 <p>The Metropolis test of the published procedures omits this ratio. It favours beads with few
 possible partners, and depletes the slip-springs outside of the cut-offs. For
-<span class="math notranslate nohighlight">\(k = 2\)</span>, about 12 % of all slip-springs of a melt are shorter than 0.5 or longer than 2 at
-equilibrium. Select <code class="docutils literal notranslate"><span class="pre">SlipSpringRelocationAcceptance.METROPOLIS</span></code> to follow the papers
+<span class="math notranslate nohighlight">\(k = 2\)</span>, about 8 % of all slip-springs of a melt at <span class="math notranslate nohighlight">\(\rho = 3\)</span> are shorter than 0.5
+(2 %) or longer than 2 (6 %) at equilibrium. Select <code class="docutils literal notranslate"><span class="pre">SlipSpringRelocationAcceptance.METROPOLIS</span></code> to follow the papers
 literally.</p>
-<p>Two moves have no reverse, whatever the acceptance rule, and violate detailed balance by
-construction:</p>
+<p>Three features violate detailed balance by construction, whatever the acceptance rule:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">SlipSpringCollapseHandling.RELOCATE_RANDOMLY</span></code> (default, as published by
-<span class="bibtex-citation" id="id12">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>) re-creates a slip-spring elsewhere. Use <code class="docutils literal notranslate"><span class="pre">REJECT</span></code>
+<span class="bibtex-citation" id="id16">Langeloth <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id11" title="Michael Langeloth, Yuichi Masubuchi, Michael C. Böhm, and Florian Müller-Plathe. Recovering the reptation dynamics of polymer melts in dissipative particle dynamics simulations via slip-springs. The Journal of Chemical Physics, 138(10):104907, March 2013. doi:10.1063/1.4794156.">LMBohmMullerPlathe13</a>]</span>) re-creates a slip-spring elsewhere. Use <code class="docutils literal notranslate"><span class="pre">REJECT</span></code>
 for strict detailed balance.</p></li>
 <li><p>During crosslinking, a bead may gain a third bond while it carries a slip-spring. The
-slip-spring can leave this bead, along any of its bonds, but not return. Slip-springs on
+slip-spring can leave this bead, but not return: along any of its bonds, including the
+crosslink, or along the original chain only, with
+<code class="docutils literal notranslate"><span class="pre">SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS</span></code>. Slip-springs on
 beads of the crosslinker type are also relocated; those on other branched beads are only
 shifted.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">SlipSpringRedundancyHandling.NO_FORCE</span></code> (default), the energy of redundant slip-springs
+enters the Monte Carlo moves, but not the forces on the beads. Use <code class="docutils literal notranslate"><span class="pre">FULL_FORCE</span></code> for a consistent
+energy.</p></li>
 </ul>
+<p>The grand-canonical ensemble does not use these moves. It samples
+<span class="math notranslate nohighlight">\(\pi \propto \frac{z^Z}{Z!} \exp(-U / k_B T)\)</span> over the number <span class="math notranslate nohighlight">\(Z\)</span> of slip-springs and all
+ordered pairs of admissible beads, including pairs of a bead with itself. The hops obey detailed
+balance, as <span class="math notranslate nohighlight">\(p_0 (1 - \tanh(\Delta U / 2 k_B T))\)</span> is proportional to
+<span class="math notranslate nohighlight">\(1 / (1 + e^{\Delta U / k_B T})\)</span>. For a pair of a chain end and another bead within the
+capture radius, creation at the rate <span class="math notranslate nohighlight">\(2 p_0 z e^{-U / k_B T}\)</span> balances destruction at the rate
+<span class="math notranslate nohighlight">\(p_0\)</span>. The factor 2 is due to the two orders of the pair.</p>
 </section>
 <section id="observables">
 <h2>Observables<a class="headerlink" href="#observables" title="Link to this heading">¶</a></h2>
@@ -777,8 +1017,11 @@ shifted.</p></li>
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_average_output" title="pylimer_tools_cpp.DPDSimulator.config_average_output"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_average_output()</span></code></a>.</p></li>
 <li><p>Shear stress relaxation modulus <span class="math notranslate nohighlight">\(G(t)\)</span> via Green–Kubo:
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output" title="pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output"><code class="xref py py-meth docutils literal notranslate"><span class="pre">config_auto_correlator_output()</span></code></a> on the
-off-diagonal stress components (multi-tau correlator, <span class="bibtex-citation" id="id13">Ramírez <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id4" title="Jorge Ramírez, Sathish K. Sukumaran, Bart Vorselaars, and Alexei E. Likhtman. Efficient on the fly calculation of time correlation functions in computer simulations. The Journal of Chemical Physics, 133(15):154103, October 2010. doi:10.1063/1.3491098.">RamirezSVL10</a>]</span>),
-as in <a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html"><span class="doc">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</span></a>.</p></li>
+off-diagonal stress components (multi-tau correlator, <span class="bibtex-citation" id="id17">Ramírez <em>et al.</em> [<a class="reference internal" href="acknowledgements.html#id4" title="Jorge Ramírez, Sathish K. Sukumaran, Bart Vorselaars, and Alexei E. Likhtman. Efficient on the fly calculation of time correlation functions in computer simulations. The Journal of Chemical Physics, 133(15):154103, October 2010. doi:10.1063/1.3491098.">RamirezSVL10</a>]</span>).
+The output is the plain correlation of the stress, i.e.,
+<span class="math notranslate nohighlight">\(G(t) = \frac{V}{3 k_B T} \sum_{\alpha\beta \in \{xy, xz, yz\}}
+\langle \sigma_{\alpha\beta}(t) \sigma_{\alpha\beta}(0) \rangle\)</span>. Sample every step
+(<code class="docutils literal notranslate"><span class="pre">use_every</span> <span class="pre">=</span> <span class="pre">1</span></code>), as in <a class="reference internal" href="auto_examples/dpd_simulations/plot_dpd_slipspring_rheology.html"><span class="doc">Multi-Scale Rheology: DPD Slip-Spring Melt vs. Crosslinked Network</span></a>.</p></li>
 <li><p>Mean squared displacement of selected beads (e.g. the middle beads, <span class="math notranslate nohighlight">\(g_1\)</span>):
 <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms" title="pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start_measuring_msd_for_atoms()</span></code></a> and
 <code class="docutils literal notranslate"><span class="pre">ComputedDoubleValues.MSD</span></code>. Centre-of-mass MSDs and Rouse modes are computed from
@@ -793,10 +1036,10 @@ methods, or <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulat
 <h2>Known limitations<a class="headerlink" href="#known-limitations" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>The cut-off radius and bead mass are fixed to 1.</p></li>
-<li><p>The random numbers are uniformly distributed (as in <span class="bibtex-citation" id="id14">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span>),
-not Gaussian.</p></li>
-<li><p>There is no grand-canonical slip-spring ensemble (see Masubuchi et al. above), and
-no DPD-VV integrator (see Nikunen et al. above).</p></li>
+<li><p>The Metal backend only supports the integrator of <span class="bibtex-citation" id="id18">Groot and Warren [<a class="reference internal" href="acknowledgements.html#id26" title="Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.">GW97</a>]</span> and uniformly
+distributed random numbers.</p></li>
+<li><p>The relocation and shift sweeps of the canonical ensemble always run together; call
+<a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.shift_slip_springs" title="pylimer_tools_cpp.DPDSimulator.shift_slip_springs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">shift_slip_springs()</span></code></a> to shift only.</p></li>
 </ul>
 </section>
 </section>
@@ -815,14 +1058,14 @@ no DPD-VV integrator (see Nikunen et al. above).</p></li>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="assumptions.html">
+          <a class="prev-page" href="miller_macosko_theory.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Assumptions</div>
+                <div class="title">Miller–Macosko Theory: Published Equations &amp; Misprints</div>
                 
               </div>
             </a>

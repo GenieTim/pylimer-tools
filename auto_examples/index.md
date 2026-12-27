@@ -54,7 +54,7 @@ Refer to the full documentation of the DPD simulator in the
 - [Uncrossable DPD Chains: Reproducing Nikunen et al. (2007)](dpd_simulations/plot_dpd_nikunen_bond_rest_length.md) —
   Stiff bonds with a rest length
   ([`config_bond_rest_length()`](../api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)) that make
-  chains uncrossable, reproducing the bond-length statistics of
+  chains uncrossable for strong repulsions, reproducing the bond-length statistics of
   Nikunen *et al.* [[NVK07](../acknowledgements.md#id27)].
 - [DPD Simulations](dpd_simulations/plot_dpd_simulation.md) — Introductory
   DPD slip-spring melt walkthrough configuring step and block-averaged
@@ -338,6 +338,13 @@ If you want even more control, you could assemble your own decomposition algorit
 See [Decompose/Split Structure](structure_analysis/plot_decompose_structure.md) for network decomposition examples,
 [End-to-End Distribution](structure_analysis/plot_end_to_end_distribution.md) for computing chain end-to-end distance distributions, and
 [Extract Synthesis Parameters](structure_analysis/plot_structure_analysis.md) for extracting synthesis parameters ($r$, $p$, $f$) via [`compute_stoichiometric_imbalance()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_stoichiometric_imbalance), [`compute_crosslinker_conversion()`](../pylimer_tools.calc.md#pylimer_tools.calc.structure_analysis.compute_crosslinker_conversion), and [`determine_functionality_per_type()`](../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.determine_functionality_per_type).
+
+### Miller–Macosko Theory
+
+The structure of ideal, loop-free networks can be predicted from $r$, $p$, and $f$ with
+[`miller_macosko_theory`](../pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_theory) and [`miller_macosko_generalizations`](../pylimer_tools.calc.md#module-pylimer_tools.calc.miller_macosko_generalizations).
+
+See [Reproducing Published Miller–Macosko Computations](structure_analysis/plot_miller_macosko_literature.md) for how to reproduce published computations.
 
 ### Finding Loops
 

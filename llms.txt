@@ -11,6 +11,7 @@
 - [Getting Started Guide](usage.html.md): This guide will help you get started with pylimer-tools, covering basic usage patterns and common wo...
 - [Nomenclature](nomenclature.html.md): This section defines key terms used throughout pylimer-tools documentation and the library itself.
 - [Assumptions](assumptions.html.md): Quite a few assumptions were made in the making of this library,
+- [Miller–Macosko Theory: Published Equations &amp; Misprints](miller_macosko_theory.html.md): This page tells which function reproduces which equation of the original publications on the
 - [Reproducing Published DPD Procedures](dpd_reference_procedures.html.md): DPDSimulator implements dissipative particle dynamics
 - [Command Line Interface](cli.html.md): Apart from the Python API, pylimer-tools provides a command line interface (CLI) for various functio...
 - [Examples](auto_examples/index.html.md): The following gallery contains example scripts demonstrating the usage of various features in pylime...
@@ -75,6 +76,7 @@
 - [Loop Finding and Analysis](auto_examples/structure_analysis/plot_loop_analysis.html.md): This example demonstrates how to find and analyze loops in polymer networks using pylimer-tools.
 - [Extract Synthesis Parameters](auto_examples/structure_analysis/plot_structure_analysis.html.md): This example demonstrates how to analyze the structure of a crosslinked polymer network
 - [Topological Leaf Pruning vs. PBC-Aware Force Balance](auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html.md): peel_topological_leaves() and
+- [Reproducing Published Miller–Macosko Computations](auto_examples/structure_analysis/plot_miller_macosko_literature.html.md): This example reproduces computations of the original publications on the Miller–Macosko
 - [Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters](auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html.md): An entanglement that cannot unravel without chain scission or end-slippage
 - [Topological Resistance Distance &amp; Commute Time Analysis](auto_examples/structure_analysis/plot_resistance_distance_analysis.html.md): This example demonstrates how to use
 - [Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks](auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html.md): How accurately can purely topological descriptors derived from the
@@ -85,7 +87,7 @@
 - [Acknowledgements](acknowledgements.html.md): Please refer to the CITATION.cff file,
 - [src](modules.html.md): &#42; pylimer_tools package
 - [pylimer_tools package](pylimer_tools.html.md): &#42; pylimer_tools.calc package
-- [pylimer_tools.calc package](pylimer_tools.calc.html.md): This module provides access to various computations introduced in the Miller-Macosko theory.
+- [pylimer_tools.calc package](pylimer_tools.calc.html.md): Generalizations of the Miller-Macosko theory beyond $A_f + B_2 + B_1$ with equal reactivity:
 - [pylimer_tools.io package](pylimer_tools.io.html.md): Bases: Enum
 - [pylimer_tools.utils package](pylimer_tools.utils.html.md): Cache the results of slow computations on files, e.g., of parsing large simulation outputs.
 - [pylimer_tools_cpp package](pylimer_tools_cpp.html.md): A collection of utility python functions for handling LAMMPS output and polymers in Python.
@@ -119,6 +121,7 @@
 - [Correlator](api/pylimer_tools_cpp.Correlator.html.md): Bases: pybind11_object
 - [CrosslinkerUniverse](api/pylimer_tools_cpp.CrosslinkerUniverse.html.md): Bases: pybind11_object
 - [DPDBackend](api/pylimer_tools_cpp.DPDBackend.html.md): Bases: Enum
+- [DPDIntegrator](api/pylimer_tools_cpp.DPDIntegrator.html.md): Bases: Enum
 - [DPDSimulator](api/pylimer_tools_cpp.DPDSimulator.html.md): Bases: pybind11_object
 - [DataFileReader](api/pylimer_tools_cpp.DataFileReader.html.md): Bases: pybind11_object
 - [DataFileWriter](api/pylimer_tools_cpp.DataFileWriter.html.md): Bases: pybind11_object
@@ -161,6 +164,7 @@
 - [OutputConfiguration](api/pylimer_tools_cpp.OutputConfiguration.html.md): Bases: pybind11_object
 - [PairVirialContribution](api/pylimer_tools_cpp.PairVirialContribution.html.md): Bases: Enum
 - [PositionDistribution](api/pylimer_tools_cpp.PositionDistribution.html.md): Bases: Enum
+- [RandomForceDistribution](api/pylimer_tools_cpp.RandomForceDistribution.html.md): Bases: Enum
 - [ResistanceDistanceAnalysis](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html.md): Bases: pybind11_object
 - [RouseBrownianSimulator](api/pylimer_tools_cpp.RouseBrownianSimulator.html.md): Bases: pybind11_object
 - [RouseSimulationResult](api/pylimer_tools_cpp.RouseSimulationResult.html.md): Bases: pybind11_object
@@ -173,6 +177,9 @@
 - [SlipLinkRelaxationSolver](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html.md): Bases: MEHPSolver
 - [SlipMode](api/pylimer_tools_cpp.SlipMode.html.md): Bases: Enum
 - [SlipSpringCollapseHandling](api/pylimer_tools_cpp.SlipSpringCollapseHandling.html.md): Bases: Enum
+- [SlipSpringCrosslinkHandling](api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html.md): Bases: Enum
+- [SlipSpringEnsemble](api/pylimer_tools_cpp.SlipSpringEnsemble.html.md): Bases: Enum
+- [SlipSpringRedundancyHandling](api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html.md): Bases: Enum
 - [SlipSpringRelocationAcceptance](api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md): Bases: Enum
 - [StrandCategory](api/pylimer_tools_cpp.StrandCategory.html.md): Bases: Enum
 - [StrandPairEntanglements](api/pylimer_tools_cpp.StrandPairEntanglements.html.md): Bases: pybind11_object
@@ -181,15 +188,15 @@
 - [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.html.md): Bases: pybind11_object
 - [VerletSkinMode](api/pylimer_tools_cpp.VerletSkinMode.html.md): Bases: Enum
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
-- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:18.911 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:12.582 total execution time for 14 files from auto_examples/force_balance:
-- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:07.146 total execution time for 10 files from auto_examples/network_generator:
-- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:35.643 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.776 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:03.749 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:14.336 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:08.456 total execution time for 14 files from auto_examples/force_balance:
+- [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.787 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:38.750 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.205 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](auto_examples/rouse_simulations/sg_execution_times.html.md): 00:02.692 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](auto_examples/sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:04.234 total execution time for 8 files from auto_examples/structure_analysis:
-- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:07.456 total execution time for 3 files from auto_examples/trajectory_analysis:
+- [Computation times](auto_examples/structure_analysis/sg_execution_times.html.md): 00:03.271 total execution time for 9 files from auto_examples/structure_analysis:
+- [Computation times](auto_examples/trajectory_analysis/sg_execution_times.html.md): 00:04.727 total execution time for 3 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

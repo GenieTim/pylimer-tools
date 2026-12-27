@@ -206,6 +206,7 @@
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html">Nomenclature</a></li>
 <li class="toctree-l1"><a class="reference internal" href="nomenclature.html#conventions">Conventions</a></li>
 <li class="toctree-l1"><a class="reference internal" href="assumptions.html">Assumptions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="miller_macosko_theory.html">Miller–Macosko Theory: Published Equations &amp; Misprints</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dpd_reference_procedures.html">Reproducing Published DPD Procedures</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command Line Interface</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="auto_examples/index.html">Examples</a><input aria-label="Toggle navigation of Examples" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -282,6 +283,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_analysis.html">Loop Finding and Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_structure_analysis.html">Extract Synthesis Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_topological_leaf_pruning_vs_pbc.html">Topological Leaf Pruning vs. PBC-Aware Force Balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_miller_macosko_literature.html">Reproducing Published Miller–Macosko Computations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_loop_entanglement_detection_pdms.html">Topological Loop-Catenation Entanglement Detection vs. PDMS Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_distance_analysis.html">Topological Resistance Distance &amp; Commute Time Analysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/structure_analysis/plot_resistance_vs_mehp_stress.html">Topological Effective Resistance vs. Spatial Stress Concentration in Defect-Rich Networks</a></li>
@@ -339,6 +341,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Correlator.html">Correlator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.CrosslinkerUniverse.html">CrosslinkerUniverse</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDBackend.html">DPDBackend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDIntegrator.html">DPDIntegrator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html">DPDSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileReader.html">DataFileReader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.DataFileWriter.html">DataFileWriter</a></li>
@@ -381,6 +384,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.OutputConfiguration.html">OutputConfiguration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PairVirialContribution.html">PairVirialContribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.PositionDistribution.html">PositionDistribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RandomForceDistribution.html">RandomForceDistribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html">ResistanceDistanceAnalysis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html">RouseBrownianSimulator</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.RouseSimulationResult.html">RouseSimulationResult</a></li>
@@ -393,6 +397,9 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html">SlipLinkRelaxationSolver</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipMode.html">SlipMode</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html">SlipSpringCollapseHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html">SlipSpringCrosslinkHandling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringEnsemble.html">SlipSpringEnsemble</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html">SlipSpringRedundancyHandling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html">SlipSpringRelocationAcceptance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
@@ -665,6 +672,22 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_pair_a.params.a_ij">a_ij (pylimer_tools_cpp.DPDSimulator.config_pair_a parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_pair_a.params.a_ij">[1]</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses.params.a_species">a_species (pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses parameter)</a>
+
+        <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities.params.a_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction.params.a_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance.params.a_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition.params.a_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.a_species">(pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition attribute)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point.params.a_species">(pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point parameter)</a>
+</li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.is_valid_offset.params.abs_precision">abs_precision (pylimer_tools_cpp.Box.is_valid_offset parameter)</a>, <a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.is_valid_offset.params.abs_precision">[1]</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.measure_lower_bound_weight_fraction_of_soluble_material.params.abs_tol">abs_tol (pylimer_tools.calc.structure_analysis.measure_lower_bound_weight_fraction_of_soluble_material parameter)</a>
@@ -773,6 +796,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.AMG_PCG">AMG_PCG (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.amount">amount (pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod.ANDERSON_ACCELERATED">ANDERSON_ACCELERATED (pylimer_tools_cpp.SlipLinkRelaxationMethod attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.ANGLE">ANGLE (pylimer_tools_cpp.AtomStyle attribute)</a>
@@ -827,6 +852,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_pbc">apply_pbc() (pylimer_tools_cpp.Box method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.apply_simple_shear">apply_simple_shear() (pylimer_tools_cpp.Box method)</a>
 </li>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.data_utility.apply_to_numeric_ignore_compat">apply_to_numeric_ignore_compat() (in module pylimer_tools.utils.data_utility)</a>
@@ -845,8 +872,6 @@
           <li><a href="api/pylimer_tools_cpp.LoopCycleMode.html#pylimer_tools_cpp.LoopCycleMode.as_integer_ratio">(pylimer_tools_cpp.LoopCycleMode method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.assemble_gaussian_parameters_from_kuhn">assemble_gaussian_parameters_from_kuhn() (in module pylimer_tools.io.bead_spring_parameter_provider)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.relax_crosslinks.params.assume_box_large_enough">assume_box_large_enough (pylimer_tools_cpp.MCUniverseGenerator.relax_crosslinks parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.relax_crosslinks.params.assume_box_large_enough">[1]</a>
@@ -1017,6 +1042,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.AveFileReader.html#pylimer_tools_cpp.AveFileReader">AveFileReader (class in pylimer_tools_cpp)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses">AverageMolarMasses (class in pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Axis.html#pylimer_tools_cpp.Axis">Axis (class in pylimer_tools_cpp)</a>
 </li>
     </ul></td>
@@ -1075,6 +1102,22 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions.params.b2">(pylimer_tools.calc.stoichiometric_relationships.compute_weight_fractions parameter)</a>
 </li>
         </ul></li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses.params.b_species">b_species (pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses parameter)</a>
+
+        <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities.params.b_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction.params.b_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance.params.b_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition.params.b_species">(pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.b_species">(pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition attribute)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point.params.b_species">(pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point parameter)</a>
+</li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_backend.params.backend">backend (pylimer_tools_cpp.DPDSimulator.config_backend parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_backend.params.backend">[1]</a>
 
         <ul>
@@ -1115,14 +1158,14 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor.params.beta">(pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor parameter)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB">BICGSTAB (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_DIAGONALIZED">BICGSTAB_DIAGONALIZED (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_IDENTITY">BICGSTAB_IDENTITY (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.BICGSTAB_INCOMPLETE_LU">BICGSTAB_INCOMPLETE_LU (pylimer_tools_cpp.SLESolver attribute)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.stoichiometric_relationships.StrandFractions.bifunctional">bifunctional (pylimer_tools.calc.stoichiometric_relationships.StrandFractions attribute)</a>
@@ -1253,6 +1296,8 @@
         </ul></li>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.cache_utility.CacheEntry">CacheEntry (class in pylimer_tools.utils.cache_utility)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringEnsemble.html#pylimer_tools_cpp.SlipSpringEnsemble.CANONICAL">CANONICAL (pylimer_tools_cpp.SlipSpringEnsemble attribute)</a>
+</li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.UnitRegistry.params.case_sensitive">case_sensitive (pylimer_tools.io.bead_spring_parameter_provider.UnitRegistry parameter)</a>
 
         <ul>
@@ -1348,6 +1393,8 @@
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_all_pairs_effective_resistance">compute_all_pairs_effective_resistance() (pylimer_tools_cpp.ResistanceDistanceAnalysis method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.compute_angles">compute_angles() (pylimer_tools_cpp.Universe method)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses">compute_average_molar_masses() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.compute_backbone_weight_fraction">compute_backbone_weight_fraction() (pylimer_tools_cpp.Universe method)</a>
 </li>
@@ -1465,6 +1512,12 @@
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_miller_macosko_probabilities">compute_miller_macosko_probabilities() (in module pylimer_tools.calc.miller_macosko_theory)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities">compute_mixture_probabilities() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction">compute_mixture_soluble_fraction() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_stoichiometric_imbalance">compute_mixture_stoichiometric_imbalance() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition">compute_modulus_decomposition() (in module pylimer_tools.calc.miller_macosko_theory)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_moore_penrose_pseudo_inverse">compute_moore_penrose_pseudo_inverse() (pylimer_tools_cpp.ResistanceDistanceAnalysis method)</a>
@@ -1492,6 +1545,8 @@
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_with_degree_is_dangling">compute_probability_that_crosslink_with_degree_is_dangling() (in module pylimer_tools.calc.miller_macosko_theory)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_resistance_centrality">compute_resistance_centrality() (pylimer_tools_cpp.ResistanceDistanceAnalysis method)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition">compute_sol_composition() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.compute_soluble_weight_fraction">compute_soluble_weight_fraction() (pylimer_tools_cpp.MEHPNetwork method)</a>
 </li>
@@ -1524,6 +1579,8 @@
         <li><a href="api/pylimer_tools_cpp.Molecule.html#pylimer_tools_cpp.Molecule.compute_total_vector">compute_total_vector() (pylimer_tools_cpp.Molecule method)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor">compute_trapping_factor() (in module pylimer_tools.calc.miller_macosko_theory)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities">compute_unequal_reactivity_probabilities() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Molecule.html#pylimer_tools_cpp.Molecule.compute_vector_from_to">compute_vector_from_to() (pylimer_tools_cpp.Molecule method)</a>
 </li>
@@ -1623,6 +1680,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_include_velocities">config_include_velocities() (pylimer_tools_cpp.DataFileWriter method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_integrator">config_integrator() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_lambda">config_lambda() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider">config_max_distance_provider() (pylimer_tools_cpp.MCUniverseGenerator method)</a>
@@ -1649,6 +1708,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_print_timings">config_print_timings() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_random_force_distribution">config_random_force_distribution() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms">config_reindex_atoms() (pylimer_tools_cpp.DataFileWriter method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_restart_output">config_restart_output() (pylimer_tools_cpp.DPDSimulator method)</a>
@@ -1666,6 +1727,16 @@
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_sigma">config_sigma() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling">config_slip_spring_collapse_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling">config_slip_spring_crosslink_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_ensemble">config_slip_spring_ensemble() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_fugacity">config_slip_spring_fugacity() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_hop_probability">config_slip_spring_hop_probability() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_redundancy_handling">config_slip_spring_redundancy_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_relocation_acceptance">config_slip_spring_relocation_acceptance() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
@@ -2161,6 +2232,8 @@
           <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.count_atoms_in_skin_distance.params.distances">(pylimer_tools_cpp.Universe.count_atoms_in_skin_distance parameter)</a>, <a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.count_atoms_in_skin_distance.params.distances">[1]</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_random_force_distribution.params.distribution">distribution (pylimer_tools_cpp.DPDSimulator.config_random_force_distribution parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_random_force_distribution.params.distribution">[1]</a>
+</li>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.cache_utility.do_cache">do_cache() (in module pylimer_tools.utils.cache_utility)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSlipLinkSolverConfig.html#pylimer_tools_cpp.MEHPSlipLinkSolverConfig.do_inner_iterations">do_inner_iterations (pylimer_tools_cpp.MEHPSlipLinkSolverConfig attribute)</a>
@@ -2177,7 +2250,11 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.DPD">DPD (pylimer_tools_cpp.AtomStyle attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDIntegrator.html#pylimer_tools_cpp.DPDIntegrator.DPD_VV">DPD_VV (pylimer_tools_cpp.DPDIntegrator attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend">DPDBackend (class in pylimer_tools_cpp)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDIntegrator.html#pylimer_tools_cpp.DPDIntegrator">DPDIntegrator (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator">DPDSimulator (class in pylimer_tools_cpp)</a>
 </li>
@@ -2250,6 +2327,8 @@
         <li><a href="api/pylimer_tools_cpp.EndToEndStats.html#pylimer_tools_cpp.EndToEndStats">EndToEndStats (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSolveResult.html#pylimer_tools_cpp.MEHPSolveResult.energy">energy (pylimer_tools_cpp.MEHPSolveResult attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_ensemble.params.ensemble">ensemble (pylimer_tools_cpp.DPDSimulator.config_slip_spring_ensemble parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_ensemble.params.ensemble">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network.params.entanglement_mode">entanglement_mode (pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.get_mehp_network.params.entanglement_mode">[1]</a>
 
@@ -2357,6 +2436,10 @@
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.ChainEquilibrationMode.html#pylimer_tools_cpp.ChainEquilibrationMode.EXACT_GAUSSIAN">EXACT_GAUSSIAN (pylimer_tools_cpp.ChainEquilibrationMode attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html#pylimer_tools_cpp.SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS">EXCLUDE_BRANCH_POINTS (pylimer_tools_cpp.SlipSpringCrosslinkHandling attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html#pylimer_tools_cpp.SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS">EXCLUDE_CROSSLINKED_BEADS (pylimer_tools_cpp.SlipSpringCrosslinkHandling attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.MEHPSolveResult.html#pylimer_tools_cpp.MEHPSolveResult.exit_reason">exit_reason (pylimer_tools_cpp.MEHPSolveResult attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ExitReason.html#pylimer_tools_cpp.ExitReason">ExitReason (class in pylimer_tools_cpp)</a>
@@ -2376,6 +2459,10 @@
         <li><a href="pylimer_tools.html#pylimer_tools.analyse_networks.compute_crosslinker_conversion.params.f">f (pylimer_tools.analyse_networks.compute_crosslinker_conversion parameter)</a>
 
         <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities.params.f">(pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity.params.f">(pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity parameter)</a>
+</li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_crosslinker_conversion.params.f">(pylimer_tools.calc.miller_macosko_theory.compute_crosslinker_conversion parameter)</a>
 </li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.f">(pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
@@ -2607,10 +2694,18 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPNonlinearSolverConfig.html#pylimer_tools_cpp.MEHPNonlinearSolverConfig.ftol">ftol (pylimer_tools_cpp.MEHPNonlinearSolverConfig attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_fugacity.params.fugacity">fugacity (pylimer_tools_cpp.DPDSimulator.config_slip_spring_fugacity parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_fugacity.params.fugacity">[1]</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.FULL">FULL (pylimer_tools_cpp.AtomStyle attribute)</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers.params.functionality">functionality (pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers.params.functionality">[1]</a>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html#pylimer_tools_cpp.SlipSpringRedundancyHandling.FULL_FORCE">FULL_FORCE (pylimer_tools_cpp.SlipSpringRedundancyHandling attribute)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.functionality">functionality (pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies attribute)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers.params.functionality">(pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_star_crosslinkers.params.functionality">[1]</a>
+</li>
+        </ul></li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling.params.functionality_of_monomer">functionality_of_monomer (pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling parameter)</a>
 
         <ul>
@@ -2700,7 +2795,11 @@
         <li><a href="api/pylimer_tools_cpp.SlipLinkRelaxationMethod.html#pylimer_tools_cpp.SlipLinkRelaxationMethod.GAUSS_SEIDEL">GAUSS_SEIDEL (pylimer_tools_cpp.SlipLinkRelaxationMethod attribute)</a>
 </li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN">GAUSSIAN (pylimer_tools.io.bead_spring_parameter_provider.ParameterType attribute)</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.RandomForceDistribution.html#pylimer_tools_cpp.RandomForceDistribution.GAUSSIAN">(pylimer_tools_cpp.RandomForceDistribution attribute)</a>
 </li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html#pylimer_tools_cpp.NonlinearSolverAlgorithm.GD_STOGO">GD_STOGO (pylimer_tools_cpp.NonlinearSolverAlgorithm attribute)</a>
 </li>
         <li><a href="pylimer_tools.html#pylimer_tools.generate_network.generate_structure">generate_structure() (in module pylimer_tools.generate_network)</a>
@@ -3047,6 +3146,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.get_initial_coordinates">get_initial_coordinates() (pylimer_tools_cpp.MEHPSimulator method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_integrator">get_integrator() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_inverse_cell_matrix">get_inverse_cell_matrix() (pylimer_tools_cpp.Box method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.get_is_2d">get_is_2d() (pylimer_tools_cpp.MEHPSimulator method)</a>
@@ -3103,8 +3204,6 @@
           <li><a href="api/pylimer_tools_cpp.DataFileReader.html#pylimer_tools_cpp.DataFileReader.get_low_y">(pylimer_tools_cpp.DataFileReader method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_low_z">get_low_z() (pylimer_tools_cpp.Box method)</a>
 
         <ul>
@@ -3117,6 +3216,8 @@
           <li><a href="api/pylimer_tools_cpp.DataFileReader.html#pylimer_tools_cpp.DataFileReader.get_lx">(pylimer_tools_cpp.DataFileReader method)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_ly">get_ly() (pylimer_tools_cpp.Box method)</a>
 
         <ul>
@@ -3343,6 +3444,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.get_radius_of_gyration">get_radius_of_gyration() (pylimer_tools_cpp.RouseBrownianSimulator method)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_random_force_distribution">get_random_force_distribution() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.get_reduced_cell_matrix">get_reduced_cell_matrix() (pylimer_tools_cpp.Box method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.get_residual">get_residual() (pylimer_tools_cpp.MEHPSimulator method)</a>
@@ -3372,6 +3475,16 @@
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type">get_slip_spring_bond_type() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_collapse_handling">get_slip_spring_collapse_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_crosslink_handling">get_slip_spring_crosslink_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_ensemble">get_slip_spring_ensemble() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_fugacity">get_slip_spring_fugacity() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_hop_probability">get_slip_spring_hop_probability() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_redundancy_handling">get_slip_spring_redundancy_handling() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.get_slip_spring_relocation_acceptance">get_slip_spring_relocation_acceptance() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
@@ -3521,6 +3634,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPLinearSolverConfig.html#pylimer_tools_cpp.MEHPLinearSolverConfig.gradient_descent_learning_rate">gradient_descent_learning_rate (pylimer_tools_cpp.MEHPLinearSolverConfig attribute)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringEnsemble.html#pylimer_tools_cpp.SlipSpringEnsemble.GRAND_CANONICAL">GRAND_CANONICAL (pylimer_tools_cpp.SlipSpringEnsemble attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDIntegrator.html#pylimer_tools_cpp.DPDIntegrator.GROOT_WARREN">GROOT_WARREN (pylimer_tools_cpp.DPDIntegrator attribute)</a>
+</li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.read_lammps_output_file.read_correlation_file.params.group_key">group_key (pylimer_tools.io.read_lammps_output_file.read_correlation_file parameter)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.CompressionFormat.html#pylimer_tools_cpp.CompressionFormat.GZIP">GZIP (pylimer_tools_cpp.CompressionFormat attribute)</a>
@@ -3534,7 +3651,13 @@
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling.params.handling">handling (pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling.params.handling">[1]</a>
+
+        <ul>
+          <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling.params.handling">(pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling.params.handling">[1]</a>
 </li>
+          <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_redundancy_handling.params.handling">(pylimer_tools_cpp.DPDSimulator.config_slip_spring_redundancy_handling parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_redundancy_handling.params.handling">[1]</a>
+</li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.has_atom_with_id">has_atom_with_id() (pylimer_tools_cpp.Universe method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.has_infinite_strand">has_infinite_strand() (pylimer_tools_cpp.Universe method)</a>
@@ -3549,6 +3672,8 @@
 </li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.polymer_data.PolymerDataFrame.head">head() (pylimer_tools.io.polymer_data.PolymerDataFrame method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.extract_thermo_data.extract_thermo_params.params.header">header (pylimer_tools.io.extract_thermo_data.extract_thermo_params parameter)</a>
 
         <ul>
@@ -3559,8 +3684,6 @@
           <li><a href="pylimer_tools.io.html#pylimer_tools.io.read_lammps_output_file.extract_thermo_params.params.header">(pylimer_tools.io.read_lammps_output_file.extract_thermo_params parameter)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.DumpFileReader.html#pylimer_tools_cpp.DumpFileReader.has_key.params.header_key">header_key (pylimer_tools_cpp.DumpFileReader.has_key parameter)</a>, <a href="api/pylimer_tools_cpp.DumpFileReader.html#pylimer_tools_cpp.DumpFileReader.has_key.params.header_key">[1]</a>
 
         <ul>
@@ -3673,13 +3796,15 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.initialize_linear_positions">initialize_linear_positions() (pylimer_tools_cpp.RouseBrownianSimulator method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.initialize_random_walk">initialize_random_walk() (pylimer_tools_cpp.RouseBrownianSimulator method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.optimize_dataframe.reduce_mem_usage.params.inplace">inplace (pylimer_tools.utils.optimize_dataframe.reduce_mem_usage parameter)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.OutputConfiguration.html#pylimer_tools_cpp.OutputConfiguration.int_values">int_values (pylimer_tools_cpp.OutputConfiguration attribute)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_integrator.params.integrator">integrator (pylimer_tools_cpp.DPDSimulator.config_integrator parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_integrator.params.integrator">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.Box.html#pylimer_tools_cpp.Box.interpolate">interpolate() (pylimer_tools_cpp.Box method)</a>
 </li>
@@ -3810,6 +3935,8 @@
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.relocate_slip_springs.params.kbt">kbt (pylimer_tools_cpp.DPDSimulator.relocate_slip_springs parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.relocate_slip_springs.params.kbt">[1]</a>
 
         <ul>
+          <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics.params.kbt">(pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics.params.kbt">[1]</a>
+</li>
           <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.shift_slip_springs.params.kbt">(pylimer_tools_cpp.DPDSimulator.shift_slip_springs parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.shift_slip_springs.params.kbt">[1]</a>
 </li>
         </ul></li>
@@ -4134,12 +4261,12 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSolver.html#pylimer_tools_cpp.MEHPSolver">MEHPSolver (class in pylimer_tools_cpp)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.MEHPSolveResult.html#pylimer_tools_cpp.MEHPSolveResult">MEHPSolveResult (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.EntanglementMode.html#pylimer_tools_cpp.EntanglementMode.MERGED_LINKS">MERGED_LINKS (pylimer_tools_cpp.EntanglementMode attribute)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend.METAL">METAL (pylimer_tools_cpp.ComputeBackend attribute)</a>
 
         <ul>
@@ -4182,6 +4309,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.sample_entanglements.params.minimum_nr_of_entanglements">minimum_nr_of_entanglements (pylimer_tools_cpp.MCUniverseGenerator.sample_entanglements parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.sample_entanglements.params.minimum_nr_of_entanglements">[1]</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition">MixtureComposition (class in pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_verlet_skin_mode.params.mode">mode (pylimer_tools_cpp.DPDSimulator.config_verlet_skin_mode parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_verlet_skin_mode.params.mode">[1]</a>
 
         <ul>
@@ -4199,6 +4328,8 @@
           <li><a href="pylimer_tools.html#module-pylimer_tools.basic_lammps_structure_stats">pylimer_tools.basic_lammps_structure_stats</a>
 </li>
           <li><a href="pylimer_tools.calc.html#module-pylimer_tools.calc">pylimer_tools.calc</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_generalizations">pylimer_tools.calc.miller_macosko_generalizations</a>
 </li>
           <li><a href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_theory">pylimer_tools.calc.miller_macosko_theory</a>
 </li>
@@ -4240,6 +4371,8 @@
         <li><a href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum.moduli">moduli() (pylimer_tools_cpp.NormalModeSpectrum method)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.ModulusDecomposition">ModulusDecomposition (class in pylimer_tools.calc.miller_macosko_theory)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.molar_mass">molar_mass (pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.MOLECULAR">MOLECULAR (pylimer_tools_cpp.AtomStyle attribute)</a>
 </li>
@@ -4418,6 +4551,8 @@
         <li><a href="api/pylimer_tools_cpp.NonlinearSolverAlgorithm.html#pylimer_tools_cpp.NonlinearSolverAlgorithm.NEWTON_CG">NEWTON_CG (pylimer_tools_cpp.NonlinearSolverAlgorithm attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence.next">next() (pylimer_tools_cpp.UniverseSequence method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html#pylimer_tools_cpp.SlipSpringRedundancyHandling.NO_FORCE">NO_FORCE (pylimer_tools_cpp.SlipSpringRedundancyHandling attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode.NO_SIMPLIFICATION">NO_SIMPLIFICATION (pylimer_tools_cpp.StructureSimplificationMode attribute)</a>
 </li>
@@ -4620,6 +4755,8 @@
         <ul>
           <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc.params.num_steps">(pylimer_tools_cpp.DPDSimulator.config_num_steps_mc parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc.params.num_steps">[1]</a>
 </li>
+          <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics.params.num_steps">(pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics.params.num_steps">[1]</a>
+</li>
           <li><a href="api/pylimer_tools_cpp.HybridConfig.html#pylimer_tools_cpp.HybridConfig.num_steps">(pylimer_tools_cpp.HybridConfig attribute)</a>
 </li>
           <li><a href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig.num_steps">(pylimer_tools_cpp.SLQConfig attribute)</a>
@@ -4628,6 +4765,8 @@
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.set_num_omp_threads.params.num_threads">num_threads (pylimer_tools_cpp.DPDSimulator.set_num_omp_threads parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.set_num_omp_threads.params.num_threads">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum.num_zero_modes">num_zero_modes (pylimer_tools_cpp.NormalModeSpectrum attribute)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses.number_average">number_average (pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ComputedDoubleValues.html#pylimer_tools_cpp.ComputedDoubleValues.numerator">numerator (pylimer_tools_cpp.ComputedDoubleValues attribute)</a>
 
@@ -4727,9 +4866,21 @@
   <h2>P</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.p">p (pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses.params.p">p (pylimer_tools.calc.miller_macosko_generalizations.compute_average_molar_masses parameter)</a>
 
         <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities.params.p">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_probabilities parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction.params.p">(pylimer_tools.calc.miller_macosko_generalizations.compute_mixture_soluble_fraction parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition.params.p">(pylimer_tools.calc.miller_macosko_generalizations.compute_sol_composition parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities.params.p">(pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition.p">(pylimer_tools.calc.miller_macosko_generalizations.MixtureComposition attribute)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.p">(pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
+</li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus.params.p">(pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus parameter)</a>
 </li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus.params.p">(pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus parameter)</a>
@@ -4765,9 +4916,11 @@
           <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output.params.p">(pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output.params.p">[1]</a>
 </li>
         </ul></li>
-        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling.params.p_f_a_out">p_f_a_out (pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling parameter)</a>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_a_out">p_f_a_out (pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities attribute)</a>
 
         <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling.params.p_f_a_out">(pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_dangling parameter)</a>
+</li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_effective.params.p_f_a_out">(pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_is_effective parameter)</a>
 </li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_with_degree_is_dangling.params.p_f_a_out">(pylimer_tools.calc.miller_macosko_theory.compute_probability_that_crosslink_with_degree_is_dangling parameter)</a>
@@ -4783,6 +4936,10 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.MillerMacoskoProbabilities.p_f_b_out">(pylimer_tools.calc.miller_macosko_theory.MillerMacoskoProbabilities attribute)</a>
 </li>
         </ul></li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_b_out_fast">p_f_b_out_fast (pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities attribute)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.p_f_b_out_slow">p_f_b_out_slow (pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities attribute)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.AtomPairEntanglements.html#pylimer_tools_cpp.AtomPairEntanglements.pair_of_atom">pair_of_atom (pylimer_tools_cpp.AtomPairEntanglements attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_effective_resistance_batched.params.pairs">pairs (pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_effective_resistance_batched parameter)</a>, <a href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis.compute_effective_resistance_batched.params.pairs">[1]</a>
@@ -4859,7 +5016,11 @@
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_gelation_point">predict_gelation_point() (in module pylimer_tools.calc.miller_macosko_theory)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity">predict_gelation_point_with_unequal_reactivity() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_maximum_p">predict_maximum_p() (in module pylimer_tools.calc.miller_macosko_theory)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_mixture_gelation_point">predict_mixture_gelation_point() (in module pylimer_tools.calc.miller_macosko_generalizations)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_number_density_of_junction_points">predict_number_density_of_junction_points() (in module pylimer_tools.calc.miller_macosko_theory)</a>
 </li>
@@ -4889,6 +5050,8 @@
 </li>
         <li><a href="pylimer_tools.html#pylimer_tools.generate_network.print_with_time">print_with_time() (in module pylimer_tools.generate_network)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_hop_probability.params.probability">probability (pylimer_tools_cpp.DPDSimulator.config_slip_spring_hop_probability parameter)</a>, <a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.config_slip_spring_hop_probability.params.probability">[1]</a>
+</li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyle.__getattr__.params.property">property (pylimer_tools.io.unit_styles.UnitStyle.__getattr__ parameter)</a>
 
         <ul>
@@ -4897,6 +5060,8 @@
           <li><a href="api/pylimer_tools_cpp.Atom.html#pylimer_tools_cpp.Atom.get_property.params.property">(pylimer_tools_cpp.Atom.get_property parameter)</a>, <a href="api/pylimer_tools_cpp.Atom.html#pylimer_tools_cpp.Atom.get_property.params.property">[1]</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.set_vertex_property.params.property_name">property_name (pylimer_tools_cpp.Universe.set_vertex_property parameter)</a>, <a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.set_vertex_property.params.property_name">[1]</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider.params.provider">provider (pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider.params.provider">[1]</a>
@@ -4916,8 +5081,6 @@
           <li><a href="cli.html#cmdoption-pylimer-analyse-networks-arg-FILES">FILES</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     pylimer-basic-lammps-stats command line option
 
@@ -5013,6 +5176,13 @@
 
         <ul>
           <li><a href="pylimer_tools.calc.html#module-pylimer_tools.calc">module</a>
+</li>
+        </ul></li>
+        <li>
+    pylimer_tools.calc.miller_macosko_generalizations
+
+        <ul>
+          <li><a href="pylimer_tools.calc.html#module-pylimer_tools.calc.miller_macosko_generalizations">module</a>
 </li>
         </ul></li>
         <li>
@@ -5149,6 +5319,10 @@
   <h2>Q</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.q_fast">q_fast (pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities attribute)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities.q_slow">q_slow (pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities attribute)</a>
+</li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.validate_quantity.params.quantity">quantity (pylimer_tools.calc.miller_macosko_theory.validate_quantity parameter)</a>
 
         <ul>
@@ -5171,9 +5345,13 @@
   <h2>R</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.r">r (pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities.params.r">r (pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities parameter)</a>
 
         <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity.params.r">(pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.r">(pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
+</li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus.params.r">(pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus parameter)</a>
 </li>
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus.params.r">(pylimer_tools.calc.miller_macosko_theory.compute_junction_modulus parameter)</a>
@@ -5201,6 +5379,8 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_p_from_w_sol.params.r">(pylimer_tools.calc.miller_macosko_theory.predict_p_from_w_sol parameter)</a>
 </li>
         </ul></li>
+        <li><a href="api/pylimer_tools_cpp.RandomForceDistribution.html#pylimer_tools_cpp.RandomForceDistribution">RandomForceDistribution (class in pylimer_tools_cpp)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.randomly_add_slip_links">randomly_add_slip_links() (pylimer_tools_cpp.MEHPSimulator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.randomly_add_sliplinks">randomly_add_sliplinks() (pylimer_tools_cpp.MEHPSimulator method)</a>
@@ -5211,6 +5391,14 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.randomly_sample_entanglements_v2.html#pylimer_tools_cpp.randomly_sample_entanglements_v2">randomly_sample_entanglements_v2() (in module pylimer_tools_cpp)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies">ReactiveSpecies (class in pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities.params.reactivity_ratio">reactivity_ratio (pylimer_tools.calc.miller_macosko_generalizations.compute_unequal_reactivity_probabilities parameter)</a>
+
+        <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity.params.reactivity_ratio">(pylimer_tools.calc.miller_macosko_generalizations.predict_gelation_point_with_unequal_reactivity parameter)</a>
+</li>
+        </ul></li>
         <li><a href="api/pylimer_tools_cpp.DataFileReader.html#pylimer_tools_cpp.DataFileReader.read">read() (pylimer_tools_cpp.DataFileReader method)</a>
 
         <ul>
@@ -5267,6 +5455,8 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms.params.reindex_atoms">reindex_atoms (pylimer_tools_cpp.DataFileWriter.config_reindex_atoms parameter)</a>, <a href="api/pylimer_tools_cpp.DataFileWriter.html#pylimer_tools_cpp.DataFileWriter.config_reindex_atoms.params.reindex_atoms">[1]</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling.REJECT">REJECT (pylimer_tools_cpp.SlipSpringCollapseHandling attribute)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.structure_analysis.measure_lower_bound_weight_fraction_of_soluble_material.params.rel_tol">rel_tol (pylimer_tools.calc.structure_analysis.measure_lower_bound_weight_fraction_of_soluble_material parameter)</a>
@@ -5279,8 +5469,6 @@
           <li><a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.rel_tol">(pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction parameter)</a>, <a href="api/pylimer_tools_cpp.Universe.html#pylimer_tools_cpp.Universe.compute_lower_bound_soluble_weight_fraction.params.rel_tol">[1]</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.relax_crosslinks">relax_crosslinks() (pylimer_tools_cpp.MCUniverseGenerator method)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling.RELOCATE_RANDOMLY">RELOCATE_RANDOMLY (pylimer_tools_cpp.SlipSpringCollapseHandling attribute)</a>
@@ -5376,6 +5564,8 @@
 </li>
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_simulation">run_simulation() (pylimer_tools_cpp.DPDSimulator method)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics">run_slip_spring_kinetics() (pylimer_tools_cpp.DPDSimulator method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -5569,6 +5759,12 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.SlipSpringCollapseHandling.html#pylimer_tools_cpp.SlipSpringCollapseHandling">SlipSpringCollapseHandling (class in pylimer_tools_cpp)</a>
 </li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringCrosslinkHandling.html#pylimer_tools_cpp.SlipSpringCrosslinkHandling">SlipSpringCrosslinkHandling (class in pylimer_tools_cpp)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringEnsemble.html#pylimer_tools_cpp.SlipSpringEnsemble">SlipSpringEnsemble (class in pylimer_tools_cpp)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.SlipSpringRedundancyHandling.html#pylimer_tools_cpp.SlipSpringRedundancyHandling">SlipSpringRedundancyHandling (class in pylimer_tools_cpp)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.SlipSpringRelocationAcceptance.html#pylimer_tools_cpp.SlipSpringRelocationAcceptance">SlipSpringRelocationAcceptance (class in pylimer_tools_cpp)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig">SLQConfig (class in pylimer_tools_cpp)</a>
@@ -5599,10 +5795,10 @@
 </li>
         <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_atom_type">solvent_atom_type (pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_atom_type">[1]</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_chain_length">solvent_chain_length (pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_chain_length">[1]</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_chain_length">solvent_chain_length (pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains parameter)</a>, <a href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.add_solvent_chains.params.solvent_chain_length">[1]</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.MEHPLinearSolverConfig.html#pylimer_tools_cpp.MEHPLinearSolverConfig.solver">solver (pylimer_tools_cpp.MEHPLinearSolverConfig attribute)</a>
 
         <ul>
@@ -5979,6 +6175,10 @@
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.MoleculeType.html#pylimer_tools_cpp.MoleculeType.UNDEFINED">UNDEFINED (pylimer_tools_cpp.MoleculeType attribute)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.UnequalReactivityProbabilities">UnequalReactivityProbabilities (class in pylimer_tools.calc.miller_macosko_generalizations)</a>
+</li>
+        <li><a href="api/pylimer_tools_cpp.RandomForceDistribution.html#pylimer_tools_cpp.RandomForceDistribution.UNIFORM">UNIFORM (pylimer_tools_cpp.RandomForceDistribution attribute)</a>
+</li>
         <li><a href="pylimer_tools.utils.html#pylimer_tools.utils.data_utility.unify_data_stepsizes">unify_data_stepsizes() (in module pylimer_tools.utils.data_utility)</a>
 </li>
         <li><a href="pylimer_tools.io.html#pylimer_tools.io.polymer_data.PolymerDataFrame.unique">unique() (pylimer_tools.io.polymer_data.PolymerDataFrame method)</a>
@@ -6023,10 +6223,10 @@
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.UniverseSequence.html#pylimer_tools_cpp.UniverseSequence">UniverseSequence (class in pylimer_tools_cpp)</a>
 </li>
-        <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.unlink_bifunctional_links">unlink_bifunctional_links() (pylimer_tools_cpp.MEHPSimulator method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.unlink_bifunctional_links">unlink_bifunctional_links() (pylimer_tools_cpp.MEHPSimulator method)</a>
+</li>
         <li><a href="api/pylimer_tools_cpp.ExitReason.html#pylimer_tools_cpp.ExitReason.UNSET">UNSET (pylimer_tools_cpp.ExitReason attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.from_universe.params.unwrap_mode">unwrap_mode (pylimer_tools_cpp.RouseBrownianSimulator.from_universe parameter)</a>, <a href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator.from_universe.params.unwrap_mode">[1]</a>
@@ -6207,6 +6407,18 @@
   <h2>W</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus.params.w_bifunctional">w_bifunctional (pylimer_tools.calc.miller_macosko_theory.compute_entanglement_modulus parameter)</a>
+
+        <ul>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus.params.w_bifunctional">(pylimer_tools.calc.miller_macosko_theory.compute_extracted_modulus parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition.params.w_bifunctional">(pylimer_tools.calc.miller_macosko_theory.compute_modulus_decomposition parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor.params.w_bifunctional">(pylimer_tools.calc.miller_macosko_theory.compute_trapping_factor parameter)</a>
+</li>
+          <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_shear_modulus.params.w_bifunctional">(pylimer_tools.calc.miller_macosko_theory.predict_shear_modulus parameter)</a>
+</li>
+        </ul></li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_soluble_material_from_weight_fractions.params.w_f">w_f (pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_soluble_material_from_weight_fractions parameter)</a>
 </li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_soluble_material_from_weight_fractions.params.w_g">w_g (pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_soluble_material_from_weight_fractions parameter)</a>
@@ -6219,6 +6431,10 @@
         </ul></li>
         <li><a href="api/pylimer_tools_cpp.AtomStyle.html#pylimer_tools_cpp.AtomStyle.WAVEPACKET">WAVEPACKET (pylimer_tools_cpp.AtomStyle attribute)</a>
 </li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses.weight_average">weight_average (pylimer_tools.calc.miller_macosko_generalizations.AverageMolarMasses attribute)</a>
+</li>
+        <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies.weight_average_molar_mass">weight_average_molar_mass (pylimer_tools.calc.miller_macosko_generalizations.ReactiveSpecies attribute)</a>
+</li>
         <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_backbone.params.weight_fractions">weight_fractions (pylimer_tools.calc.miller_macosko_theory.compute_weight_fraction_of_backbone parameter)</a>
 
         <ul>
@@ -6229,6 +6445,8 @@
           <li><a href="pylimer_tools.calc.html#pylimer_tools.calc.miller_macosko_theory.predict_p_from_w_sol.params.weight_fractions">(pylimer_tools.calc.miller_macosko_theory.predict_p_from_w_sol parameter)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer.params.weights">weights (pylimer_tools_cpp.NormalModeAnalyzer parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.NormalModeAnalyzer.params.weights">[1]</a>
 
         <ul>
@@ -6237,8 +6455,6 @@
           <li><a href="api/pylimer_tools_cpp.NormalModeSpectrum.html#pylimer_tools_cpp.NormalModeSpectrum.params.weights">(pylimer_tools_cpp.NormalModeSpectrum parameter)</a>, <a href="pylimer_tools_cpp.html#pylimer_tools_cpp.NormalModeSpectrum.params.weights">[1]</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/pylimer_tools_cpp.PositionDistribution.html#pylimer_tools_cpp.PositionDistribution.WHITE_NOISE">WHITE_NOISE (pylimer_tools_cpp.PositionDistribution attribute)</a>
 </li>
         <li><a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.from_universe_with_random_entanglements.params.with_crosslinkers">with_crosslinkers (pylimer_tools_cpp.MEHPNetwork.from_universe_with_random_entanglements parameter)</a>, <a href="api/pylimer_tools_cpp.MEHPNetwork.html#pylimer_tools_cpp.MEHPNetwork.from_universe_with_random_entanglements.params.with_crosslinkers">[1]</a>

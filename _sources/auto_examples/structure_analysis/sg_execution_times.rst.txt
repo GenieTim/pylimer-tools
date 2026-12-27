@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:04.234** total execution time for 8 files **from auto_examples/structure_analysis**:
+**00:03.271** total execution time for 9 files **from auto_examples/structure_analysis**:
 
 .. container::
 
@@ -33,26 +33,29 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_vs_mehp_stress.py` (``plot_resistance_vs_mehp_stress.py``)
-     - 00:01.506
+     - 00:01.004
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_resistance_distance_analysis.py` (``plot_resistance_distance_analysis.py``)
-     - 00:01.191
+     - 00:00.805
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_entanglement_detection_pdms.py` (``plot_loop_entanglement_detection_pdms.py``)
-     - 00:01.161
+     - 00:00.770
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_miller_macosko_literature.py` (``plot_miller_macosko_literature.py``)
+     - 00:00.431
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_topological_leaf_pruning_vs_pbc.py` (``plot_topological_leaf_pruning_vs_pbc.py``)
-     - 00:00.123
+     - 00:00.081
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_end_to_end_distribution.py` (``plot_end_to_end_distribution.py``)
-     - 00:00.106
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_analysis.py` (``plot_loop_analysis.py``)
-     - 00:00.051
-     - 0.0
-   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_structure_analysis.py` (``plot_structure_analysis.py``)
-     - 00:00.049
+     - 00:00.075
      - 0.0
    * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_decompose_structure.py` (``plot_decompose_structure.py``)
-     - 00:00.047
+     - 00:00.039
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_structure_analysis.py` (``plot_structure_analysis.py``)
+     - 00:00.035
+     - 0.0
+   * - :ref:`sphx_glr_auto_examples_structure_analysis_plot_loop_analysis.py` (``plot_loop_analysis.py``)
+     - 00:00.034
      - 0.0

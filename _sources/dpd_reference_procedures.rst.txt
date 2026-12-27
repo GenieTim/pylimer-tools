@@ -16,9 +16,11 @@ The simulator has the same conventions:
   :math:`\mathbf{F}^C_{ij} = a_{ij} w(r_{ij}) \hat{\mathbf{r}}_{ij}`,
   :math:`\mathbf{F}^D_{ij} = -\gamma w(r_{ij})^2 (\hat{\mathbf{r}}_{ij} \cdot \mathbf{v}_{ij}) \hat{\mathbf{r}}_{ij}`,
   :math:`\mathbf{F}^R_{ij} = \sigma w(r_{ij}) \theta_{ij} \Delta t^{-1/2} \hat{\mathbf{r}}_{ij}`,
-  with :math:`w(r) = 1 - r/r_c`, :math:`\theta_{ij}` uniformly distributed with
-  zero mean and unit variance, and :math:`\sigma^2 = 2 \gamma k_B T`
+  with :math:`w(r) = 1 - r/r_c`, random numbers :math:`\theta_{ij}` with zero mean and
+  unit variance, and :math:`\sigma^2 = 2 \gamma k_B T`
   (:meth:`~pylimer_tools_cpp.DPDSimulator.config_sigma` sets :math:`\gamma = \sigma^2/2`).
+  :math:`\theta_{ij}` is uniformly distributed by default, or Gaussian, see
+  :meth:`~pylimer_tools_cpp.DPDSimulator.config_random_force_distribution`.
   The cut-off :math:`r_c = 1` and the bead mass :math:`m = 1` are fixed.
   Bonded beads also feel the pair forces.
 - Bonds and slip-springs are harmonic, :math:`U = \frac{k}{2} (|\mathbf{r}| - r_0)^2`,
@@ -27,7 +29,9 @@ The simulator has the same conventions:
   applies to covalent bonds only; slip-springs always have :math:`r_0 = 0`.
 - Time integration uses the modified velocity-Verlet scheme of
   :cite:t:`groot_dissipative_1997` with parameter :math:`\lambda`
-  (:meth:`~pylimer_tools_cpp.DPDSimulator.config_lambda`).
+  (:meth:`~pylimer_tools_cpp.DPDSimulator.config_lambda`), or DPD-VV
+  (:meth:`~pylimer_tools_cpp.DPDSimulator.config_integrator`), see the section on
+  Nikunen et al. below.
 - The stress tensor is reported as the pressure tensor :math:`\mathbf{P} = -\boldsymbol{\sigma}`,
   including the kinetic, bond, slip-spring and pair-force virial contributions. This also
   holds for the output columns of ``ComputedDoubleValues.STRESS_XX`` etc.: they are positive
@@ -50,12 +54,19 @@ The simulator has the same conventions:
   whenever the global time step is a multiple of
   :meth:`~pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd`, so that a run may
   be split into several :meth:`~pylimer_tools_cpp.DPDSimulator.run_simulation` calls.
+  This includes step 0, i.e., a new simulator starts with an MC sequence.
 - Slip-spring ends only sit on chain beads with one or two covalent bonds that are
-  not of the crosslinker type. Free single beads (solvent) never carry slip-springs.
+  not of the crosslinker type (the constructor argument ``crosslinker_type``, ``2`` by
+  default). Free single beads (solvent) never carry slip-springs. If the universe has no
+  crosslinkers, pass a type that no bead has: otherwise, beads of type 2 never carry
+  slip-springs.
 
-The defaults (:math:`a = 25`, :math:`\sigma = 3`, :math:`\gamma = 4.5`,
-:math:`\Delta t = 0.06`, :math:`\lambda = 0.65`, :math:`k = 2`) are those of
-:cite:t:`groot_dissipative_1997` and :cite:t:`langeloth_recovering_2013`.
+The defaults :math:`a = 25`, :math:`\sigma = 3`, :math:`\gamma = 4.5` and :math:`k = 2` are
+those of :cite:t:`groot_dissipative_1997` and :cite:t:`langeloth_recovering_2013`. The time step
+:math:`\Delta t = 0.06` is that of :cite:t:`langeloth_recovering_2013`, who do not state
+:math:`\lambda`. :math:`\lambda = 0.65` is what :cite:t:`groot_dissipative_1997` report to allow
+for this time step at :math:`\rho = 3`; for their own results, they use :math:`\lambda = 0.5` with
+:math:`\Delta t = 0.04`.
 
 Groot & Warren (1997): DPD itself
 ---------------------------------
@@ -69,36 +80,88 @@ mapping used by all later papers.
 
    * - Ingredient
      - Configuration
-   * - :math:`a = 25`, :math:`\sigma = 3`, :math:`\rho = 3`, :math:`\Delta t = 0.04 \dots 0.06`
-     - defaults; ``config_time_step(dt)``; the density is set by the universe you pass
-   * - modified velocity-Verlet, :math:`\lambda = 0.5` or :math:`0.65`
-     - ``config_lambda(lam)``
-   * - temperature control (their Fig. 1)
+   * - :math:`a = 25` at :math:`\rho = 3`, :math:`\sigma = 3`
+     - defaults; the density is set by the universe you pass
+   * - other densities: the compressibility of water requires :math:`a = 75 k_B T / \rho`
+     - e.g. ``config_a(15)`` for :math:`\rho = 5`
+   * - modified velocity-Verlet, :math:`\lambda = 0.5`, :math:`\Delta t = 0.04` (their
+       recommendation, used for their results)
+     - ``config_lambda(0.5)``, ``config_time_step(0.04)``
+   * - larger time step: :math:`\lambda = 0.65`, :math:`\Delta t = 0.06`
+     - defaults
+   * - temperature control (their Fig. 1, at :math:`\rho = 4`)
      - ``get_temperature()`` or ``ComputedDoubleValues.TEMPERATURE``
-   * - equation of state :math:`p = \rho k_B T + \alpha a \rho^2` (conservative virial only)
+   * - equation of state :math:`p = \rho k_B T + \alpha a \rho^2`, :math:`\alpha = 0.101 \pm 0.001`
+       for :math:`\rho > 2` (conservative virial only)
      - ``config_pair_virial_contribution(PairVirialContribution.CONSERVATIVE_ONLY)``,
        then ``ComputedDoubleValues.PRESSURE``
-   * - Flory–Huggins mapping :math:`a_{ij} \approx a_{ii} + 3.27 \chi_{ij}` at :math:`\rho = 3`
+   * - Flory–Huggins mapping for single beads (their Eq. 24):
+       :math:`a_{ij} = a_{ii} + 3.50 \chi_{ij}` at :math:`\rho = 3`,
+       :math:`a_{ij} = a_{ii} + 1.45 \chi_{ij}` at :math:`\rho = 5`
+     - ``config_a(25)``, ``config_pair_a(type_a, type_b, 25 + 3.50 * chi)``, or
+       ``config_a(15)``, ``config_pair_a(type_a, type_b, 15 + 1.45 * chi)``
+   * - Flory–Huggins mapping for chains (their Eq. 27):
+       :math:`a_{ij} = a_{ii} + 3.27 \chi_{ij}` at :math:`\rho = 3`
      - ``config_a(25)``, ``config_pair_a(type_a, type_b, 25 + 3.27 * chi)``
    * - polymer springs :math:`F = C r` with :math:`C = 2`
      - ``config_spring_constant(2)`` (default)
+   * - surface tension :math:`\gamma_s` of two phases separated along :math:`z` (their Eq. 31)
+     - start from a separated A/B universe; with ``CONSERVATIVE_ONLY`` (less noise),
+       :math:`\gamma_s = \frac{L_z}{2} \langle P_{zz} - \frac{1}{2} (P_{xx} + P_{yy}) \rangle` from
+       ``STRESS_XX``, ``STRESS_YY``, ``STRESS_ZZ``. The factor 1/2 accounts for the two
+       interfaces in a periodic box
+
+The mapping to :math:`\chi` was fitted to strongly segregated systems. The critical point of
+single beads is at :math:`\chi \approx 2.4` rather than at the mean-field value of 2. For
+:math:`\rho = 3`, :math:`\alpha` is still about 10 % below its limit.
+Their absolute pressures at :math:`\rho = 5` do not agree with their own equation of state, and
+should not be used as a reference.
 
 See :doc:`/auto_examples/dpd_simulations/plot_dpd_groot_warren_validation` for the
 temperature control, the equation of state, and a demixing A/B fluid.
 
 Nikunen, Vattulainen & Karttunen (2007): uncrossable chains without slip-springs
--------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
 
 :cite:t:`nikunen_reptational_2007` obtain reptation in plain DPD by making bonds
 stiff and short compared to the bead repulsion, such that
 :math:`\sqrt{2} r_\mathrm{min} > \ell_\mathrm{max}` and two bonds cannot cross.
 They use bonds :math:`F = k (\ell - r)` with :math:`\ell = 0.95` and :math:`k = 2a`,
-:math:`\rho = 1`, :math:`\sigma = 3`, :math:`\gamma = 4.5`, and the pairs
-:math:`(a, \Delta t) = (50, 0.03), (100, 0.02), (150, 0.015), (200, 0.0125)`.
+128 chains at :math:`\rho = 1`, :math:`\sigma = 3`, and :math:`\gamma = 4.5`:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 15 15 55
+
+   * - :math:`a`
+     - :math:`k`
+     - :math:`\Delta t`
+     - Regime
+   * - 50
+     - 100
+     - 0.03
+     - chains still cross: Rouse dynamics for all of their chain lengths (up to 256)
+   * - 100
+     - 200
+     - 0.02
+     - uncrossable: reptation for long chains
+   * - 150
+     - 300
+     - 0.015
+     - uncrossable
+   * - 200
+     - 400
+     - 0.0125
+     - uncrossable
 
 .. code-block:: python
 
-   from pylimer_tools_cpp import DPDSimulator, MCUniverseGenerator
+   from pylimer_tools_cpp import (
+       DPDIntegrator,
+       DPDSimulator,
+       MCUniverseGenerator,
+       RandomForceDistribution,
+   )
 
    a, n_beads, n_chains = 100.0, 64, 128
    L = (n_beads * n_chains / 1.0) ** (1 / 3)  # rho = 1
@@ -112,21 +175,35 @@ They use bonds :math:`F = k (\ell - r)` with :math:`\ell = 0.95` and :math:`k = 
    sim.config_sigma(3.0)  # gamma = 4.5
    sim.config_spring_constant(2 * a)
    sim.config_bond_rest_length(0.95)
-   sim.config_lambda(0.5)
+   sim.config_integrator(DPDIntegrator.DPD_VV)
+   sim.config_random_force_distribution(RandomForceDistribution.GAUSSIAN)
    sim.config_time_step(0.02)
-   sim.run_simulation(n_steps=1_000_000)  # no slip-springs, no MC
+   sim.run_simulation(n_steps=1_000_000)  # equilibration: no slip-springs, no MC
+   sim.run_simulation(n_steps=10_000_000)  # production
 
-The paper integrates with DPD-VV, which updates the dissipative forces once more
-at the end of each step; the simulator uses the scheme of
-:cite:t:`groot_dissipative_1997`, which is equivalent for :math:`\lambda = 0.5`
-except for that update. See
-:doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` for
+- **Integrator.** DPD-VV updates positions and velocities like the scheme of
+  :cite:t:`groot_dissipative_1997` with :math:`\lambda = 0.5`, and then evaluates the dissipative
+  forces once more, with the new velocities (:cite:t:`besold_towards_2000`). Only the force
+  carried over to the next step differs. This changes the mean temperature by less than 1 %, for a
+  second pass over the pairs. ``config_lambda(0.5)`` with the default integrator is thus a good,
+  faster approximation. DPD-VV and Gaussian random numbers are not available on the Metal backend.
+- **Box.** The paper requires a box length of at least 1.75 times the mean end-to-end distance.
+- **Start.** The generated chains are random walks with overlapping beads. The system heats up
+  strongly for the first few thousand steps, while chains can cross. Discard this part.
+- **Uncrossability.** Estimate :math:`r_\mathrm{min}` from the onset of the radial distribution
+  function (:meth:`~pylimer_tools_cpp.Universe.count_atoms_in_skin_distance`), and
+  :math:`\ell_\mathrm{max}` from the upper end of the distribution of
+  :meth:`~pylimer_tools_cpp.DPDSimulator.get_bond_lengths`. Both have small tails, so that the
+  single smallest and largest values are not meaningful.
+
+See :doc:`/auto_examples/dpd_simulations/plot_dpd_nikunen_bond_rest_length` for
 the bond-length statistics with and without the rest length.
 
 Langeloth et al. (2013): slip-springs in a melt
 -----------------------------------------------
 
-The simulator follows :cite:t:`langeloth_recovering_2013` by default:
+The defaults follow :cite:t:`langeloth_recovering_2013`, except for the relocation acceptance and
+for the forces of redundant slip-springs. Both can be configured:
 
 .. list-table::
    :header-rows: 1
@@ -138,56 +215,119 @@ The simulator follows :cite:t:`langeloth_recovering_2013` by default:
      - defaults
    * - slip-springs created between beads at :math:`r_c/2 < r \le 2 r_c`
      - ``config_slipspring_low_cutoff(0.5)``, ``config_slipspring_high_cutoff(2.0)`` (defaults);
-       ``create_slip_springs(300)`` for 3000 beads (:math:`N_e \approx 5`)
+       ``create_slip_springs(300)`` for 3000 beads, i.e., one slip-spring end per 5 beads
+       (:math:`N_e \approx 5`), for all chain lengths (5 to 150)
    * - shift move: both ends hop to a random neighbour along the chain, Metropolis test
      - ``config_shift_one_at_a_time(False)``, ``config_shift_possibility_empty(True)`` (defaults)
    * - a slip-spring collapsing onto one bead is re-created at random
      - ``config_slip_spring_collapse_handling(SlipSpringCollapseHandling.RELOCATE_RANDOMLY)`` (default)
-   * - relocation of slip-springs at chain ends to new chain ends, Metropolis test
+   * - relocation of each slip-spring with an end on a chain end: a new pair of a random chain
+       end and a random bead within the creation distance; neither old end is kept; Metropolis test
      - automatic in each MC sequence;
        ``config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)``
-       for the acceptance rule of the paper, see :ref:`dpd_slip_spring_acceptance`
+       for the acceptance rule of the paper (*not* the default), see
+       :ref:`dpd_slip_spring_acceptance`
+   * - slip-springs act like bonds, whatever else connects their beads
+     - ``config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.FULL_FORCE)``
+       (*not* the default)
    * - 500 DPD steps, then one relocation sweep and 500 shift sweeps
      - ``config_num_steps_dpd(500)``, ``config_num_steps_mc(500)`` (defaults), ``run_simulation(n, with_MC=True)``
 
-A slip-spring that connects two beads that are already bonded (or already
-connected by another slip-spring) exerts no force; its energy still enters the
-Monte Carlo acceptance.
+The paper starts with a shift sequence without relocation, followed by DPD steps:
+
+.. code-block:: python
+
+   sim = DPDSimulator(universe, crosslinker_type=99, seed="1")  # no crosslinkers
+   sim.config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)
+   sim.config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.FULL_FORCE)
+   sim.create_slip_springs(300)
+   for _ in range(500):
+       sim.shift_slip_springs()
+   sim.run_simulation(500)
+   sim.run_simulation(n_steps, with_MC=True)
+
+- By default (``SlipSpringRedundancyHandling.NO_FORCE``), a slip-spring that connects two beads
+  that are already bonded, or already connected by another slip-spring, exerts no force. This rule
+  is from :cite:t:`schneider_simulation_2021`. The Monte Carlo moves still use its energy, i.e., beads
+  and slip-springs sample slightly different ensembles. About 3 to 4 % of the slip-springs are
+  redundant at :math:`k = 2`, :math:`\rho = 3`.
+- For the control without relocation (their Fig. 11), alternate ``run_simulation(500)`` and 500 calls
+  of ``shift_slip_springs()``.
+- The dynamic quantities of the paper are given per DPD step, not per unit of time.
 
 Masubuchi et al. (2016): slip-springs in solution
 -------------------------------------------------
 
 :cite:t:`masubuchi_multichain_2016` extend the method to polymer solutions with
-explicit single-bead solvent. The DPD part matches the defaults. Their slip-springs
-have the stiffness of the bonds (:math:`k = 2`), are captured within
-:math:`r_{cs} = 3`, hop one end at a time with a rate of 0.06 per time step, and are
-created and destroyed at chain ends in a grand-canonical ensemble with chemical
-potential :math:`\nu / k_B T = 0.23`.
+explicit single-bead solvent, which interacts like the polymer beads. The DPD part matches the
+defaults. The slip-springs have the stiffness of the bonds (:math:`k = 2`). Their number fluctuates
+in a grand-canonical ensemble with the fugacity :math:`z = e^{\nu / k_B T}`, with the kinetics of
+:cite:t:`uneyama_multichain_2012`. Per time step, with :math:`p_0 = k_B T \Delta t / (\zeta_s r_c^2) = 0.06`:
 
-The closest configuration:
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Ingredient
+     - Configuration
+   * - each end hops to each neighbour with the probability
+       :math:`p_0 (1 - \tanh(\Delta U / 2 k_B T))` (Glauber, their Eq. 1); both ends may be on one bead
+     - ``config_slip_spring_ensemble(SlipSpringEnsemble.GRAND_CANONICAL)``,
+       ``config_slip_spring_hop_probability(0.06)`` (default)
+   * - slip-springs are destroyed with the probability :math:`p_0` for each of their ends that is on a
+       chain end (their Eq. 3)
+     - as above
+   * - slip-springs are created between a chain end and a bead within :math:`r_{cs} = 3`, with
+       the probability :math:`\exp(-U / k_B T)` (their Eqs. 4 and 5)
+     - ``config_slipspring_high_cutoff(3.0)``, ``config_slip_spring_fugacity(z)``
+   * - one step of the kinetics per DPD step
+     - ``config_num_steps_dpd(1)``, ``config_num_steps_mc(1)``
 
 .. code-block:: python
 
    sim = DPDSimulator(universe, crosslinker_type=99, seed="1")  # no crosslinkers
-   sim.config_slipspring_low_cutoff(0.0)
+   sim.config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.FULL_FORCE)
    sim.config_slipspring_high_cutoff(3.0)
-   sim.config_shift_one_at_a_time(True)
+   # optional: start close to the expected number
+   sim.create_slip_springs(int(0.32 * universe.get_volume() * polymer_volume_fraction**2))
+   sim.config_slip_spring_ensemble(SlipSpringEnsemble.GRAND_CANONICAL)
+   sim.config_slip_spring_fugacity(0.0064)
+   sim.config_num_steps_dpd(1)
    sim.config_num_steps_mc(1)
-   sim.config_num_steps_dpd(17)  # about one hop attempt per 1/0.06 steps
-   n_ss = int(0.32 * universe.get_volume() * polymer_volume_fraction**2)
-   sim.create_slip_springs(n_ss)
    sim.run_simulation(n_steps, with_MC=True)
 
-Differences that remain:
+**Choose the fugacity by the density of slip-springs.** The paper states
+:math:`e^{\nu / k_B T} = 0.23` for 0.32 slip-springs per :math:`r_c^3` in the melt. These two numbers
+do not agree with its equations: at fixed bead positions, the equilibrium number of slip-springs is
+Poisson distributed with the mean
 
-- The simulator keeps the number of slip-springs fixed (canonical ensemble, as in
-  :cite:t:`langeloth_recovering_2013`). Choose the number from the paper's results
-  (about 0.32 slip-springs per :math:`r_c^3` in the melt, scaling roughly with the
-  square of the polymer volume fraction); the slip-spring density is an input here,
-  not a prediction.
-- Hops use the Metropolis instead of the Glauber acceptance rule.
-- A slip-spring whose two ends meet on one bead is re-created elsewhere (or the
-  move rejected), whereas the paper allows both ends on the same bead.
+.. math::
+
+   \langle Z \rangle = z \left(N_a + 2 \sum_{i < j} e^{-k r_{ij}^2 / 2 k_B T}\right),
+
+where the sum runs over all pairs of the :math:`N_a` beads that admit slip-springs. For
+:math:`k = 2`, :math:`\rho = 3` and chains of 120 beads, 0.32 slip-springs per
+:math:`r_c^3` require :math:`z \approx 0.0064`, whereas 0.23 gives more than 10 per
+:math:`r_c^3`. We do not know which definition the authors used. The mean density is
+proportional to :math:`z`, so that one run suffices to adjust it. Keep :math:`z` constant when
+the polymer volume fraction is changed: the resulting number of slip-springs is what the paper
+predicts.
+
+Further remarks:
+
+- The paper uses 58 chains of 120 beads in a box of :math:`12^3` for the melt, i.e., a density
+  of 4, but states :math:`\rho = 3`. Its slip-springs per chain (18.5, counting both ends) also match a
+  density of 4 only.
+- The numbers of slip-springs per :math:`r_c^3` are about 0.31, 0.13, 0.074, 0.040 and 0.015 for
+  polymer volume fractions of 1, 0.6, 0.45, 0.3 and 0.15 (read off their Fig. 5).
+- Instead of a fixed number of trials within the average bead density (their Eq. 5), the
+  simulator draws the created slip-springs from the actual neighbours of each chain end. The
+  rates agree on average, and detailed balance also holds if the density fluctuates.
+- Slip-springs longer than the capture radius are not destroyed until they are shorter, as they
+  could not be created either. The paper does not mention them.
+- The number of slip-springs relaxes as slowly as the chains disentangle, since they are only
+  created and destroyed at the chain ends.
+- As the slip-springs change in every step, the Metal backend cannot batch any steps.
 
 Schneider et al. (2021): slip-springs in elastomers
 ---------------------------------------------------
@@ -202,26 +342,75 @@ stretch the resulting networks uniaxially.
 
    * - Ingredient
      - Configuration
-   * - melt with :math:`\phi_{SS} = 0.1`
+   * - melt with :math:`\phi_{SS} = 0.1` slip-springs per bead
      - ``create_slip_springs(int(0.1 * n_beads))``, 500/500 MC cadence as above
    * - a shift move that would put both ends on one bead is discarded
      - ``config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)``
+   * - Metropolis test for relocations
+     - ``config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)``
+   * - slip-springs between bonded beads exert no force
+     - ``config_slip_spring_redundancy_handling(SlipSpringRedundancyHandling.NO_FORCE)`` (default)
    * - step 1: link each chain end to a random bead of another chain within 1.1
-     - give the chain ends their own atom type, then
-       ``config_bond_formation(n_ends, {end_type: 2, bead_type: 3}, 1.1, 1, end_type, bead_type, allow_intramolecular=False)``
-   * - step 2: link random bead pairs of different chains within 1.1
-     - ``config_bond_formation(n_rest, {bead_type: 3, end_type: 3}, 1.1, 1, bead_type, bead_type, allow_intramolecular=False)``
-   * - slip-springs avoid crosslinked beads and are trapped in the network
-     - beads with three bonds are excluded automatically;
-       ``config_allow_relocation_in_network(False)`` (default)
-   * - single-step affine uniaxial stretch at constant volume
-     - ``config_box_deformation(Box(L / lam**0.5, L / lam**0.5, L * lam))``, then ``run_simulation(0)``
-   * - nominal stress :math:`\sigma_N = \sigma_{zz} - (\sigma_{xx} + \sigma_{yy})/2`
+     - ``config_bond_formation`` from the type of the chain ends to the type of the other beads,
+       with ``allow_intramolecular=False``
+   * - step 2: link random bead pairs of different chains within 1.1, up to :math:`\phi_{cl}`
+       crosslinks per bead (0.02 to 0.15) in total
+     - ``config_bond_formation`` among the other beads, with ``allow_intramolecular=False``
+   * - slip-springs never move to a crosslinked bead, and are trapped on their chains
+     - ``config_slip_spring_crosslink_handling(SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS)``
+       (*not* the default), ``config_allow_relocation_in_network(False)`` (default)
+   * - single-step affine uniaxial stretch at constant volume, :math:`\lambda = 1.1 \dots 1.8`
+     - ``deform_box_immediately(Box(L / lam**0.5, L / lam**0.5, L * lam))``
+   * - normal tension :math:`\sigma_N = \sigma_{zz} - (\sigma_{xx} + \sigma_{yy})/2` (their Eq. 10)
      - ``-(P_zz - (P_xx + P_yy) / 2)`` from ``STRESS_XX``, ``STRESS_YY``, ``STRESS_ZZ``
 
-Molecules for ``allow_intramolecular=False`` are the connected components of the
-bonds when the simulator is constructed, i.e., the original chains, so step 2 still
-forbids links within one chain after step 1 has joined chains together.
+.. code-block:: python
+
+   BEAD, END = 1, 3
+   for atom in universe.get_atoms_by_degree(1):
+       universe.replace_atom_type(atom.get_id(), END)
+
+   # no bead has the crosslinker type: beads of this type do not carry slip-springs
+   sim = DPDSimulator(universe, crosslinker_type=99, seed="1")
+   sim.config_slip_spring_collapse_handling(SlipSpringCollapseHandling.REJECT)
+   sim.config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)
+   sim.config_slip_spring_crosslink_handling(
+       SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS
+   )
+   sim.create_slip_springs(int(0.1 * n_beads))
+   sim.run_simulation(5_000_000, with_MC=True)
+
+   n_ends = 2 * n_chains
+   n_rest = round(phi_cl * n_beads) - n_ends
+   for n_links, from_type in ((n_ends, END), (n_rest, BEAD)):
+       sim.config_bond_formation(
+           n_links, {BEAD: 3, END: 2}, 1.1, 1, from_type, BEAD, allow_intramolecular=False
+       )
+       while sim.get_nr_of_bonds_to_form() > 0:
+           sim.run_simulation(1)
+   sim.run_simulation(5_000_000, with_MC=True)
+
+   sim.deform_box_immediately(Box(L / lam**0.5, L / lam**0.5, L * lam))
+   sim.run_simulation(5_000_000, with_MC=True)
+   # then average the stress for another 1_000_000 steps, with_MC=True
+
+- :math:`\sigma_N` is a difference of true (Cauchy) stresses, not a nominal stress. The modulus follows
+  from :math:`\sigma_N = G (\lambda^2 - 1/\lambda)`, and the Mooney–Rivlin plot shows
+  :math:`\sigma_N / (\lambda^2 - 1/\lambda) = 2 C_1 + 2 C_2 / \lambda`.
+- The equilibration times are those of the paper. It measures the linear viscoelasticity during
+  another :math:`10^7` steps, and averages everything over 10 independent networks.
+- Molecules for ``allow_intramolecular=False`` are the connected components of the
+  bonds when the simulator is constructed, i.e., the original chains, so step 2 still
+  forbids links within one chain after step 1 has joined chains together. Likewise,
+  ``EXCLUDE_CROSSLINKED_BEADS`` refers to the bonds formed since then. Therefore, use the same
+  simulator (or its restart file) throughout: constructing a new one from
+  :meth:`~pylimer_tools_cpp.DPDSimulator.get_universe` loses both.
+- The paper does not state what happens to a slip-spring on a bead that is being crosslinked. In the
+  simulator, it can leave along the original chain, but not return. It stays if both neighbours
+  are crosslinked, too.
+- With ``config_allow_relocation_in_network(True)``, slip-springs next to a crosslink relocate as if
+  they were at a chain end. The networks for which the paper lets slip-springs move
+  as in a melt, passing the crosslinks, are not available.
 
 .. _dpd_slip_spring_acceptance:
 
@@ -264,20 +453,32 @@ the reverse move can never be proposed.
 
 The Metropolis test of the published procedures omits this ratio. It favours beads with few
 possible partners, and depletes the slip-springs outside of the cut-offs. For
-:math:`k = 2`, about 12 % of all slip-springs of a melt are shorter than 0.5 or longer than 2 at
-equilibrium. Select ``SlipSpringRelocationAcceptance.METROPOLIS`` to follow the papers
+:math:`k = 2`, about 8 % of all slip-springs of a melt at :math:`\rho = 3` are shorter than 0.5
+(2 %) or longer than 2 (6 %) at equilibrium. Select ``SlipSpringRelocationAcceptance.METROPOLIS`` to follow the papers
 literally.
 
-Two moves have no reverse, whatever the acceptance rule, and violate detailed balance by
-construction:
+Three features violate detailed balance by construction, whatever the acceptance rule:
 
 - ``SlipSpringCollapseHandling.RELOCATE_RANDOMLY`` (default, as published by
   :cite:t:`langeloth_recovering_2013`) re-creates a slip-spring elsewhere. Use ``REJECT``
   for strict detailed balance.
 - During crosslinking, a bead may gain a third bond while it carries a slip-spring. The
-  slip-spring can leave this bead, along any of its bonds, but not return. Slip-springs on
+  slip-spring can leave this bead, but not return: along any of its bonds, including the
+  crosslink, or along the original chain only, with
+  ``SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS``. Slip-springs on
   beads of the crosslinker type are also relocated; those on other branched beads are only
   shifted.
+- With ``SlipSpringRedundancyHandling.NO_FORCE`` (default), the energy of redundant slip-springs
+  enters the Monte Carlo moves, but not the forces on the beads. Use ``FULL_FORCE`` for a consistent
+  energy.
+
+The grand-canonical ensemble does not use these moves. It samples
+:math:`\pi \propto \frac{z^Z}{Z!} \exp(-U / k_B T)` over the number :math:`Z` of slip-springs and all
+ordered pairs of admissible beads, including pairs of a bead with itself. The hops obey detailed
+balance, as :math:`p_0 (1 - \tanh(\Delta U / 2 k_B T))` is proportional to
+:math:`1 / (1 + e^{\Delta U / k_B T})`. For a pair of a chain end and another bead within the
+capture radius, creation at the rate :math:`2 p_0 z e^{-U / k_B T}` balances destruction at the rate
+:math:`p_0`. The factor 2 is due to the two orders of the pair.
 
 Observables
 -----------
@@ -288,8 +489,11 @@ Observables
   :meth:`~pylimer_tools_cpp.DPDSimulator.config_average_output`.
 - Shear stress relaxation modulus :math:`G(t)` via Green–Kubo:
   :meth:`~pylimer_tools_cpp.DPDSimulator.config_auto_correlator_output` on the
-  off-diagonal stress components (multi-tau correlator, :cite:t:`ramirez_efficient_2010`),
-  as in :doc:`/auto_examples/dpd_simulations/plot_dpd_slipspring_rheology`.
+  off-diagonal stress components (multi-tau correlator, :cite:t:`ramirez_efficient_2010`).
+  The output is the plain correlation of the stress, i.e.,
+  :math:`G(t) = \frac{V}{3 k_B T} \sum_{\alpha\beta \in \{xy, xz, yz\}}
+  \langle \sigma_{\alpha\beta}(t) \sigma_{\alpha\beta}(0) \rangle`. Sample every step
+  (``use_every = 1``), as in :doc:`/auto_examples/dpd_simulations/plot_dpd_slipspring_rheology`.
 - Mean squared displacement of selected beads (e.g. the middle beads, :math:`g_1`):
   :meth:`~pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms` and
   ``ComputedDoubleValues.MSD``. Centre-of-mass MSDs and Rouse modes are computed from
@@ -303,7 +507,7 @@ Known limitations
 -----------------
 
 - The cut-off radius and bead mass are fixed to 1.
-- The random numbers are uniformly distributed (as in :cite:t:`groot_dissipative_1997`),
-  not Gaussian.
-- There is no grand-canonical slip-spring ensemble (see Masubuchi et al. above), and
-  no DPD-VV integrator (see Nikunen et al. above).
+- The Metal backend only supports the integrator of :cite:t:`groot_dissipative_1997` and uniformly
+  distributed random numbers.
+- The relocation and shift sweeps of the canonical ensemble always run together; call
+  :meth:`~pylimer_tools_cpp.DPDSimulator.shift_slip_springs` to shift only.

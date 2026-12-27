@@ -29,17 +29,24 @@ Get an instance of this class
 | [`config_bond_rest_length`](#pylimer_tools_cpp.DPDSimulator.config_bond_rest_length)(self[, rest_length])      | Configure the rest length $r_0$ of the covalent bond springs, $U = \frac{k}{2} (|\mathbf{r}| - r_0)^2$.                                                                                                                      |
 | [`config_box_deformation`](#pylimer_tools_cpp.DPDSimulator.config_box_deformation)(self, target_box)          | Configure where to (incrementally) deform the box to during the next simulation run.                                                                                                                                         |
 | [`config_gamma`](#pylimer_tools_cpp.DPDSimulator.config_gamma)(self[, gamma])                       | Configure the DPD dissipative friction parameter gamma independently of sigma.                                                                                                                                               |
+| [`config_integrator`](#pylimer_tools_cpp.DPDSimulator.config_integrator)(self, integrator)               | Configure the time integration scheme.                                                                                                                                                                                       |
 | [`config_lambda`](#pylimer_tools_cpp.DPDSimulator.config_lambda)(self[, l])                          | Configure the modified velocity verlet integration parameter lambda.                                                                                                                                                         |
 | [`config_num_steps_dpd`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd)(self[, num_steps])           | Configure the number of steps to do in one DPD sequence.                                                                                                                                                                     |
 | [`config_num_steps_mc`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc)(self[, num_steps])            | Configure the number of steps to do in one MC sequence.                                                                                                                                                                      |
 | [`config_pair_a`](#pylimer_tools_cpp.DPDSimulator.config_pair_a)(self, type_i, type_j, a_ij)         | Configure the repulsion $a_{ij}$ between two atom types.                                                                                                                                                                     |
 | [`config_pair_virial_contribution`](#pylimer_tools_cpp.DPDSimulator.config_pair_virial_contribution)(self, ...)        | Configure which pair forces enter the virial stress tensor and pressure.                                                                                                                                                     |
 | [`config_print_timings`](#pylimer_tools_cpp.DPDSimulator.config_print_timings)(self[, enable])              | Configure whether [`run_simulation()`](#pylimer_tools_cpp.DPDSimulator.run_simulation) prints how much time was spent in each part of the simulation to the standard output (off by default).                                   |
+| [`config_random_force_distribution`](#pylimer_tools_cpp.DPDSimulator.config_random_force_distribution)(self, ...)       | Configure the distribution of the random pair forces.                                                                                                                                                                        |
 | [`config_restart_output`](#pylimer_tools_cpp.DPDSimulator.config_restart_output)(self, file[, output_every]) | Set when to output a restart file.                                                                                                                                                                                           |
 | [`config_shift_one_at_a_time`](#pylimer_tools_cpp.DPDSimulator.config_shift_one_at_a_time)(self[, ...])           | Configure whether the two ends of a slip-spring are shifted in two separate moves (`True`) or in one combined move (`False`).                                                                                                |
 | [`config_shift_possibility_empty`](#pylimer_tools_cpp.DPDSimulator.config_shift_possibility_empty)(self[, ...])       | Configure whether a slip-spring end on a chain end may be proposed to hop off the chain, i.e., to stay where it is.                                                                                                          |
 | [`config_sigma`](#pylimer_tools_cpp.DPDSimulator.config_sigma)(self[, sigma])                       | Configure the force-field (pair-style) parameter sigma (and set gamma = 0.5 sigma^2).                                                                                                                                        |
 | [`config_slip_spring_collapse_handling`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_collapse_handling)(self, ...)   | Configure how a shift move that would place both ends of a slip-spring on the same bead is treated.                                                                                                                          |
+| [`config_slip_spring_crosslink_handling`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling)(self, ...)  | Configure which beads of a network slip-springs stay away from.                                                                                                                                                              |
+| [`config_slip_spring_ensemble`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_ensemble)(self, ensemble)       | Configure whether the number of slip-springs is fixed or fluctuates.                                                                                                                                                         |
+| [`config_slip_spring_fugacity`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_fugacity)(self, fugacity)       | Configure the fugacity $z = e^{\nu / k_B T}$ of the slip-springs in the grand-canonical ensemble, with the chemical potential $\nu$.                                                                                         |
+| [`config_slip_spring_hop_probability`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_hop_probability)(self[, ...])   | Configure the mobility $p_0 = k_B T \Delta t / (\zeta_s r_c^2)$ of the slip-springs in the grand-canonical ensemble.                                                                                                         |
+| [`config_slip_spring_redundancy_handling`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_redundancy_handling)(self, ...) | Configure whether a slip-spring parallel to a covalent bond or to another slip-spring exerts a force.                                                                                                                        |
 | [`config_slip_spring_relocation_acceptance`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_relocation_acceptance)(...)     | Configure the acceptance rule of the slip-spring relocation move.                                                                                                                                                            |
 | [`config_slipspring_high_cutoff`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff)(self[, cutoff])     | Configure the higher cut-off of how far a pair may be distanced for a slip-spring to be created.                                                                                                                             |
 | [`config_slipspring_low_cutoff`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_low_cutoff)(self[, cutoff])      | Configure the lower cut-off of how far a pair may be distanced for a slip-spring to be created.                                                                                                                              |
@@ -60,6 +67,7 @@ Get an instance of this class
 | [`get_current_timestep`](#pylimer_tools_cpp.DPDSimulator.get_current_timestep)(self)                        | Get the current timestep number.                                                                                                                                                                                             |
 | [`get_dpd_gamma`](#pylimer_tools_cpp.DPDSimulator.get_dpd_gamma)(self)                               | Get the configured DPD dissipative friction coefficient gamma.                                                                                                                                                               |
 | [`get_effective_backend`](#pylimer_tools_cpp.DPDSimulator.get_effective_backend)(self)                       | Get the effective compute backend after resolving `DPDBackend.AUTO`.                                                                                                                                                         |
+| [`get_integrator`](#pylimer_tools_cpp.DPDSimulator.get_integrator)(self)                              | Get the time integration scheme.                                                                                                                                                                                             |
 | [`get_metal_gpu_kernel_ms`](#pylimer_tools_cpp.DPDSimulator.get_metal_gpu_kernel_ms)(self)                     | Get accumulated Metal GPU kernel execution time in milliseconds.                                                                                                                                                             |
 | [`get_metal_host_sync_ms`](#pylimer_tools_cpp.DPDSimulator.get_metal_host_sync_ms)(self)                      | Get accumulated Metal host synchronization time in milliseconds.                                                                                                                                                             |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.DPDSimulator.get_nr_of_atoms)(self)                             | Get the total number of atoms in the system.                                                                                                                                                                                 |
@@ -76,11 +84,17 @@ Get an instance of this class
 | [`get_pair_a`](#pylimer_tools_cpp.DPDSimulator.get_pair_a)(self, type_i, type_j)                  | Get the repulsion $a_{ij}$ between two atom types.                                                                                                                                                                           |
 | [`get_pair_virial_contribution`](#pylimer_tools_cpp.DPDSimulator.get_pair_virial_contribution)(self)                | Get which pair forces enter the virial stress tensor and pressure.                                                                                                                                                           |
 | [`get_print_timings`](#pylimer_tools_cpp.DPDSimulator.get_print_timings)(self)                           | Get whether [`run_simulation()`](#pylimer_tools_cpp.DPDSimulator.run_simulation) prints timings.                                                                                                                                |
+| [`get_random_force_distribution`](#pylimer_tools_cpp.DPDSimulator.get_random_force_distribution)(self)               | Get the distribution of the random pair forces.                                                                                                                                                                              |
 | [`get_shift_one_at_a_time`](#pylimer_tools_cpp.DPDSimulator.get_shift_one_at_a_time)(self)                     | Get whether slip-springs are shifted one at a time.                                                                                                                                                                          |
 | [`get_shift_possibility_empty`](#pylimer_tools_cpp.DPDSimulator.get_shift_possibility_empty)(self)                 | Get whether shifting to empty positions is allowed.                                                                                                                                                                          |
 | [`get_sigma`](#pylimer_tools_cpp.DPDSimulator.get_sigma)(self)                                   | Get the configured DPD random force noise amplitude sigma.                                                                                                                                                                   |
 | [`get_slip_spring_bond_type`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_bond_type)(self)                   | Get the bond type identifier used for slip-springs.                                                                                                                                                                          |
 | [`get_slip_spring_collapse_handling`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_collapse_handling)(self)           | Get how collapsing slip-spring shift moves are treated.                                                                                                                                                                      |
+| [`get_slip_spring_crosslink_handling`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_crosslink_handling)(self)          | Get which beads of a network slip-springs stay away from.                                                                                                                                                                    |
+| [`get_slip_spring_ensemble`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_ensemble)(self)                    | Get whether the number of slip-springs is fixed or fluctuates.                                                                                                                                                               |
+| [`get_slip_spring_fugacity`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_fugacity)(self)                    | Get the fugacity of the slip-springs in the grand-canonical ensemble.                                                                                                                                                        |
+| [`get_slip_spring_hop_probability`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_hop_probability)(self)             | Get the mobility of the slip-springs in the grand-canonical ensemble.                                                                                                                                                        |
+| [`get_slip_spring_redundancy_handling`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_redundancy_handling)(self)         | Get whether redundant slip-springs exert a force.                                                                                                                                                                            |
 | [`get_slip_spring_relocation_acceptance`](#pylimer_tools_cpp.DPDSimulator.get_slip_spring_relocation_acceptance)(self)       | Get the acceptance rule of the slip-spring relocation move.                                                                                                                                                                  |
 | [`get_spring_constant`](#pylimer_tools_cpp.DPDSimulator.get_spring_constant)(self)                         | Get the current spring constant value.                                                                                                                                                                                       |
 | [`get_stress_tensor`](#pylimer_tools_cpp.DPDSimulator.get_stress_tensor)(self)                           | Get the current stress tensor, as pressure tensor $\mathbf{P} = -\boldsymbol{\sigma}$.                                                                                                                                       |
@@ -100,6 +114,7 @@ Get an instance of this class
 | [`reseed_randomness`](#pylimer_tools_cpp.DPDSimulator.reseed_randomness)(self, seed)                     | Restart all random number generators from a new seed.                                                                                                                                                                        |
 | [`reset_metal_profile_timings`](#pylimer_tools_cpp.DPDSimulator.reset_metal_profile_timings)(self)                 | Reset accumulated Metal GPU profiling timings.                                                                                                                                                                               |
 | [`run_simulation`](#pylimer_tools_cpp.DPDSimulator.run_simulation)(self, n_steps[, dt, with_MC])      | Run the simulation for a number of steps.                                                                                                                                                                                    |
+| [`run_slip_spring_kinetics`](#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics)(self[, num_steps, kbt])  | Perform steps of the grand-canonical slip-spring kinetics at fixed bead positions: hops of all ends, then destruction, then creation of slip-springs at the chain ends.                                                      |
 | [`set_num_omp_threads`](#pylimer_tools_cpp.DPDSimulator.set_num_omp_threads)(self, num_threads)            | Set the number of OpenMP threads for the CPU backend.                                                                                                                                                                        |
 | [`shift_slip_springs`](#pylimer_tools_cpp.DPDSimulator.shift_slip_springs)(self[, kbt])                   | Perform one sweep of Monte Carlo slip-spring shift moves along polymer chains.                                                                                                                                               |
 | [`start_measuring_msd_for_atoms`](#pylimer_tools_cpp.DPDSimulator.start_measuring_msd_for_atoms)(self, atom_ids)     | Set a new origin for measuring the mean square displacement for a specified set of atoms                                                                                                                                     |
@@ -135,7 +150,9 @@ from [`config_pair_a()`](#pylimer_tools_cpp.DPDSimulator.config_pair_a).
 
 Configure whether a relocation step may happen when a slip-spring has ended at a crosslink.
 
-Side-effect: if true, the relocations may also happen *to* a slip-spring next to a crosslink.
+If enabled, beads next to a crosslink act like chain ends: slip-springs on them may
+relocate, and may be relocated to them. Crosslinks are all beads that slip-springs
+cannot move to, see [`config_slip_spring_crosslink_handling()`](#pylimer_tools_cpp.DPDSimulator.config_slip_spring_crosslink_handling).
 
 * **Parameters:**
   **allow_relocation_in_network** – Whether to allow relocation in the network or not.
@@ -209,6 +226,20 @@ Configure where to (incrementally) deform the box to during the next simulation 
 
 Configure the DPD dissipative friction parameter gamma independently of sigma.
 
+#### config_integrator(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), integrator: [pylimer_tools_cpp.DPDIntegrator](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator) = <DPDIntegrator.GROOT_WARREN: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the time integration scheme.
+
+[`DPDIntegrator.DPD_VV`](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator.DPD_VV) updates positions and velocities like
+[`DPDIntegrator.GROOT_WARREN`](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator.GROOT_WARREN) with $\lambda = 1/2$, and then evaluates the
+dissipative forces again, with the new velocities. This costs a second pass over all
+pairs, without random numbers. [`config_lambda()`](#pylimer_tools_cpp.DPDSimulator.config_lambda) has no effect on it. It is not
+available on the Metal backend; [`DPDBackend.AUTO`](pylimer_tools_cpp.DPDBackend.html.md#pylimer_tools_cpp.DPDBackend.AUTO) selects the CPU instead.
+
+* **Parameters:**
+  **integrator** – [`DPDIntegrator.GROOT_WARREN`](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator.GROOT_WARREN) (default) or
+  [`DPDIntegrator.DPD_VV`](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator.DPD_VV) (Nikunen *et al.* [[NVK07](../acknowledgements.html.md#id27)])
+
 #### config_lambda(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), l: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.65) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure the modified velocity verlet integration parameter lambda.
@@ -240,8 +271,9 @@ Configure the number of steps to do in one MC sequence.
 Configure the repulsion $a_{ij}$ between two atom types.
 
 The value is symmetric in the two types and overrides A for this pair,
-e.g. to map a Flory–Huggins parameter via
-$a_{ij} \approx a_{ii} + 3.27 \chi_{ij}$ at $\rho = 3$
+e.g. to map a Flory–Huggins parameter at $\rho = 3$ via
+$a_{ij} \approx a_{ii} + 3.50 \chi_{ij}$ for single beads, or
+$a_{ij} \approx a_{ii} + 3.27 \chi_{ij}$ for chains
 (Groot and Warren [[GW97](../acknowledgements.html.md#id26)]).
 
 * **Parameters:**
@@ -266,6 +298,17 @@ each part of the simulation to the standard output (off by default).
 * **Parameters:**
   **enable** – Whether to print the timings
 
+#### config_random_force_distribution(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), distribution: [pylimer_tools_cpp.RandomForceDistribution](pylimer_tools_cpp.RandomForceDistribution.html.md#pylimer_tools_cpp.RandomForceDistribution) = <RandomForceDistribution.UNIFORM: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the distribution of the random pair forces.
+
+Gaussian random numbers are not available on the Metal backend.
+
+* **Parameters:**
+  **distribution** – [`RandomForceDistribution.UNIFORM`](pylimer_tools_cpp.RandomForceDistribution.html.md#pylimer_tools_cpp.RandomForceDistribution.UNIFORM) (default,
+  Groot and Warren [[GW97](../acknowledgements.html.md#id26)]) or [`RandomForceDistribution.GAUSSIAN`](pylimer_tools_cpp.RandomForceDistribution.html.md#pylimer_tools_cpp.RandomForceDistribution.GAUSSIAN)
+  (Nikunen *et al.* [[NVK07](../acknowledgements.html.md#id27)])
+
 #### config_restart_output(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), file: [str](https://docs.python.org/3/builtins/stdtypes.html#str), output_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 50000) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Set when to output a restart file.
@@ -286,6 +329,9 @@ Use the same version of pylimer-tools if you want to be sure that things work.
 
 Configure whether the two ends of a slip-spring are shifted in two
 separate moves (`True`) or in one combined move (`False`).
+
+A combined move changes the sum of the two bead indices by 0 or 2, i.e., shifts
+alone never change whether it is even or odd.
 
 #### config_shift_possibility_empty(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), shift_possibility_empty: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -311,6 +357,77 @@ on the same bead is treated.
   **handling** – [`SlipSpringCollapseHandling.RELOCATE_RANDOMLY`](pylimer_tools_cpp.SlipSpringCollapseHandling.html.md#pylimer_tools_cpp.SlipSpringCollapseHandling.RELOCATE_RANDOMLY) (default,
   Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.html.md#id11)]) or [`SlipSpringCollapseHandling.REJECT`](pylimer_tools_cpp.SlipSpringCollapseHandling.html.md#pylimer_tools_cpp.SlipSpringCollapseHandling.REJECT)
   (Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.html.md#id10)])
+
+#### config_slip_spring_crosslink_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), handling: [pylimer_tools_cpp.SlipSpringCrosslinkHandling](pylimer_tools_cpp.SlipSpringCrosslinkHandling.html.md#pylimer_tools_cpp.SlipSpringCrosslinkHandling) = <SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure which beads of a network slip-springs stay away from.
+
+By default, these are beads of the crosslinker type and beads with more than two
+bonds. A chain end that was linked to another chain has two bonds only, i.e.,
+slip-springs may sit on it, and even pass to the other chain.
+`EXCLUDE_CROSSLINKED_BEADS` prevents both for all bonds formed since the
+simulator was constructed. A slip-spring that is on a bead when it is crosslinked
+can leave along the original chain, but not return.
+
+* **Parameters:**
+  **handling** – [`SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS`](pylimer_tools_cpp.SlipSpringCrosslinkHandling.html.md#pylimer_tools_cpp.SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS) (default)
+  or [`SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS`](pylimer_tools_cpp.SlipSpringCrosslinkHandling.html.md#pylimer_tools_cpp.SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS)
+  (Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.html.md#id10)])
+
+#### config_slip_spring_ensemble(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), ensemble: [pylimer_tools_cpp.SlipSpringEnsemble](pylimer_tools_cpp.SlipSpringEnsemble.html.md#pylimer_tools_cpp.SlipSpringEnsemble) = <SlipSpringEnsemble.CANONICAL: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure whether the number of slip-springs is fixed or fluctuates.
+
+In the grand-canonical ensemble (Masubuchi *et al.* [[MLBohm+16](../acknowledgements.html.md#id28)]), an MC sequence of
+`run_simulation(..., with_MC=True)` consists of [`config_num_steps_mc()`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_mc) steps of
+[`run_slip_spring_kinetics()`](#pylimer_tools_cpp.DPDSimulator.run_slip_spring_kinetics). Use `config_num_steps_dpd(1)` and
+`config_num_steps_mc(1)` for one step of the kinetics per DPD step.
+Slip-springs are created up to a length of [`config_slipspring_high_cutoff()`](#pylimer_tools_cpp.DPDSimulator.config_slipspring_high_cutoff).
+The low cut-off and the options for relocation, shifts and collapse are not used.
+[`get_num_shifts()`](#pylimer_tools_cpp.DPDSimulator.get_num_shifts) then counts the hops, and [`get_num_relocations()`](#pylimer_tools_cpp.DPDSimulator.get_num_relocations) the
+created slip-springs of the last MC sequence.
+
+* **Parameters:**
+  **ensemble** – [`SlipSpringEnsemble.CANONICAL`](pylimer_tools_cpp.SlipSpringEnsemble.html.md#pylimer_tools_cpp.SlipSpringEnsemble.CANONICAL) (default) or
+  [`SlipSpringEnsemble.GRAND_CANONICAL`](pylimer_tools_cpp.SlipSpringEnsemble.html.md#pylimer_tools_cpp.SlipSpringEnsemble.GRAND_CANONICAL)
+
+#### config_slip_spring_fugacity(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), fugacity: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the fugacity $z = e^{\nu / k_B T}$ of the slip-springs in the
+grand-canonical ensemble, with the chemical potential $\nu$.
+
+The mean number of slip-springs is proportional to it, if their effect on the
+bead positions is negligible. The default `0` creates none.
+
+* **Parameters:**
+  **fugacity** – The fugacity (must be `>= 0`)
+
+#### config_slip_spring_hop_probability(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), probability: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 0.06) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure the mobility $p_0 = k_B T \Delta t / (\zeta_s r_c^2)$ of the
+slip-springs in the grand-canonical ensemble.
+
+Within one step of the kinetics, an end hops to a given neighbour with the probability
+$p_0 (1 - \tanh(\Delta U / 2 k_B T))$, i.e., $p_0$ if the energy does not
+change. Creation and destruction at the chain ends scale with $p_0$, too, so that
+it does not affect the equilibrium.
+
+* **Parameters:**
+  **probability** – The probability $p_0$, within `(0, 0.25]`
+
+#### config_slip_spring_redundancy_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), handling: [pylimer_tools_cpp.SlipSpringRedundancyHandling](pylimer_tools_cpp.SlipSpringRedundancyHandling.html.md#pylimer_tools_cpp.SlipSpringRedundancyHandling) = <SlipSpringRedundancyHandling.NO_FORCE: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Configure whether a slip-spring parallel to a covalent bond or to another
+slip-spring exerts a force.
+
+The Monte Carlo moves use the energy of the slip-spring in either case, i.e.,
+only with `FULL_FORCE` do beads and slip-springs sample the same energy.
+
+* **Parameters:**
+  **handling** – [`SlipSpringRedundancyHandling.NO_FORCE`](pylimer_tools_cpp.SlipSpringRedundancyHandling.html.md#pylimer_tools_cpp.SlipSpringRedundancyHandling.NO_FORCE) (default,
+  Schneider *et al.* [[SFKarimiVarzanehMullerPlathe21](../acknowledgements.html.md#id10)]) or
+  [`SlipSpringRedundancyHandling.FULL_FORCE`](pylimer_tools_cpp.SlipSpringRedundancyHandling.html.md#pylimer_tools_cpp.SlipSpringRedundancyHandling.FULL_FORCE)
+  (Langeloth *et al.* [[LMBohmMullerPlathe13](../acknowledgements.html.md#id11)], Masubuchi *et al.* [[MLBohm+16](../acknowledgements.html.md#id28)])
 
 #### config_slip_spring_relocation_acceptance(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), acceptance: [pylimer_tools_cpp.SlipSpringRelocationAcceptance](pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md#pylimer_tools_cpp.SlipSpringRelocationAcceptance) = <SlipSpringRelocationAcceptance.METROPOLIS_HASTINGS: 0>) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -451,6 +568,10 @@ Get the effective compute backend after resolving `DPDBackend.AUTO`.
 * **Returns:**
   Resolved [`DPDBackend`](pylimer_tools_cpp.DPDBackend.html.md#pylimer_tools_cpp.DPDBackend) (`CPU` or `METAL`)
 
+#### get_integrator(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.DPDIntegrator](pylimer_tools_cpp.DPDIntegrator.html.md#pylimer_tools_cpp.DPDIntegrator)
+
+Get the time integration scheme.
+
 #### get_metal_gpu_kernel_ms(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Get accumulated Metal GPU kernel execution time in milliseconds.
@@ -536,6 +657,10 @@ Get which pair forces enter the virial stress tensor and pressure.
 
 Get whether [`run_simulation()`](#pylimer_tools_cpp.DPDSimulator.run_simulation) prints timings.
 
+#### get_random_force_distribution(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.RandomForceDistribution](pylimer_tools_cpp.RandomForceDistribution.html.md#pylimer_tools_cpp.RandomForceDistribution)
+
+Get the distribution of the random pair forces.
+
 #### get_shift_one_at_a_time(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
 Get whether slip-springs are shifted one at a time.
@@ -564,6 +689,26 @@ Get the bond type identifier used for slip-springs.
 #### get_slip_spring_collapse_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringCollapseHandling](pylimer_tools_cpp.SlipSpringCollapseHandling.html.md#pylimer_tools_cpp.SlipSpringCollapseHandling)
 
 Get how collapsing slip-spring shift moves are treated.
+
+#### get_slip_spring_crosslink_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringCrosslinkHandling](pylimer_tools_cpp.SlipSpringCrosslinkHandling.html.md#pylimer_tools_cpp.SlipSpringCrosslinkHandling)
+
+Get which beads of a network slip-springs stay away from.
+
+#### get_slip_spring_ensemble(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringEnsemble](pylimer_tools_cpp.SlipSpringEnsemble.html.md#pylimer_tools_cpp.SlipSpringEnsemble)
+
+Get whether the number of slip-springs is fixed or fluctuates.
+
+#### get_slip_spring_fugacity(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the fugacity of the slip-springs in the grand-canonical ensemble.
+
+#### get_slip_spring_hop_probability(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Get the mobility of the slip-springs in the grand-canonical ensemble.
+
+#### get_slip_spring_redundancy_handling(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringRedundancyHandling](pylimer_tools_cpp.SlipSpringRedundancyHandling.html.md#pylimer_tools_cpp.SlipSpringRedundancyHandling)
+
+Get whether redundant slip-springs exert a force.
 
 #### get_slip_spring_relocation_acceptance(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [pylimer_tools_cpp.SlipSpringRelocationAcceptance](pylimer_tools_cpp.SlipSpringRelocationAcceptance.html.md#pylimer_tools_cpp.SlipSpringRelocationAcceptance)
 
@@ -702,6 +847,17 @@ is left in a valid state, from which the run can be continued.
   * **dt** – Time step, as in [`config_time_step()`](#pylimer_tools_cpp.DPDSimulator.config_time_step) (`None`: keep the configured one)
   * **with_MC** – Whether to do a Monte Carlo sequence of slip-spring moves every
     [`config_num_steps_dpd()`](#pylimer_tools_cpp.DPDSimulator.config_num_steps_dpd) steps
+
+#### run_slip_spring_kinetics(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_steps: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1, kbt: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0) → [int](https://docs.python.org/3/builtins/functions.html#int)
+
+Perform steps of the grand-canonical slip-spring kinetics at fixed bead positions:
+hops of all ends, then destruction, then creation of slip-springs at the chain ends.
+
+* **Parameters:**
+  * **num_steps** – Number of steps
+  * **kbt** – Thermal energy scale $k_B T$ (must be `>= 0`)
+* **Returns:**
+  Number of hops
 
 #### set_num_omp_threads(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_threads: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

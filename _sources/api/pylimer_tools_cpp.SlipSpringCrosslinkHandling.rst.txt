@@ -1,0 +1,19 @@
+SlipSpringCrosslinkHandling
+===========================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: SlipSpringCrosslinkHandling
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~SlipSpringCrosslinkHandling.EXCLUDE_BRANCH_POINTS
+      ~SlipSpringCrosslinkHandling.EXCLUDE_CROSSLINKED_BEADS
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: EXCLUDE_BRANCH_POINTS
+   .. autoattribute:: EXCLUDE_CROSSLINKED_BEADS

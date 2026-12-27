@@ -142,6 +142,6 @@ msd_result = np.mean(
 )
 ```
 
-**Total running time of the script:** (0 minutes 2.743 seconds)
+**Total running time of the script:** (0 minutes 1.759 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-trajectory-analysis-py"></a>
