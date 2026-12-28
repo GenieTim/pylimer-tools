@@ -16,8 +16,8 @@ isMetalDPDAvailable();
  * @brief Maximum number of cells of the GPU cell grid for a system size.
  *
  * Scales with the number of atoms, so that the cells do not become coarser
- * than the cut-off in large systems, up to the 2^27 - 1 cells supported by the
- * three-level prefix sum.
+ * than the cut-off in large systems, up to 2^27 - 1 cells, which bounds
+ * the memory use.
  */
 [[nodiscard]] size_t
 metalGridCellCap(size_t numAtoms) noexcept;
@@ -118,6 +118,10 @@ public:
 
   /** Add to the forces on the GPU, e.g. after a change of the slip-springs. */
   void addToForces(const Eigen::VectorXd& forceDelta);
+
+  /** Add sparse per-atom force deltas directly into the GPU forces buffer. */
+  void addSparseForceDeltas(const std::vector<uint32_t>& indices,
+                            const std::vector<Eigen::Vector3d>& deltas);
 
   void downloadForcesOnly(Eigen::VectorXd& forces) const;
 

@@ -422,9 +422,12 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
 #    permanent covalent bonds—merging disconnected melt chains (reducing
 #    ``num_connected_components``) and suppressing free-chain Rouse relaxation. Worse,
 #    feeding those permanent entanglement bonds directly into force balance produces an
-#    unphysical permanent elastic plateau :math:`G_{\text{eq}} > 0` even at :math:`p = 0`
-#    (whereas ``gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)`` properly
-#    returns :math:`G_{\text{eq}} = 0` for the uncrosslinked melt).
+#    unphysical permanent elastic plateau :math:`G_{\text{eq}} > 0` even at :math:`p = 0`.
+#    The same holds, with a lower plateau, for the entanglement links of
+#    ``gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)``, as they cannot slip
+#    off the chain ends. Here, they are sampled with ``EntanglementFilteringMode.NONE``;
+#    the default, ``OMIT_INACTIVE``, omits entanglements with chains which are not part
+#    of the network, and returns :math:`G_{\text{eq}} = 0` for the uncrosslinked melt.
 # 3. **Coordinate and PBC-offset invariance**: :class:`~pylimer_tools_cpp.NormalModeAnalyzer`
 #    depends solely on the unweighted bond graph, ignoring 3D coordinates and periodic
 #    image offsets. Collapsing a crosslinked network's coordinates into local,

@@ -1,4 +1,5 @@
 #include "MetalForceBalanceSolver.h"
+#include "../utils/BlockJacobiCg.h"
 #include "../utils/MetalContext.h"
 #include "../utils/SparseLDLTSolver.h"
 #include "../utils/utilityMacros.h"
@@ -31,8 +32,6 @@ using pylimer_tools::utils::commitAndWait;
 struct CGState
 {
   float rho;
-  float rho_new;
-  float pAp;
   float alpha;
   float beta;
   float initial_rho;
@@ -43,14 +42,29 @@ struct CGState
 };
 #pragma pack(pop)
 
+// 16-byte aligned state struct for independent per-axis 3D PCG.
+// Uses simd_float4 / simd_uint4 so host and MSL layouts match identically.
+struct alignas(16) CGState3D
+{
+  simd_float4 rho;
+  simd_float4 initial_rho;
+  simd_float4 alpha;
+  simd_float4 beta;
+  simd_uint4 activeMask;
+  uint32_t iter;
+  uint32_t maxIters;
+  uint32_t converged;
+  float tolSq;
+};
+static_assert(sizeof(CGState3D) == 96,
+              "CGState3D must be 96 bytes to match MSL layout");
+
 static const char* metalForceBalanceShaders = R"(
 #include <metal_stdlib>
 using namespace metal;
 
 struct CGState {
     float rho;
-    float rho_new;
-    float pAp;
     float alpha;
     float beta;
     float initial_rho;
@@ -60,31 +74,72 @@ struct CGState {
     uint maxIters;
 };
 
+struct CGState3D {
+    float4 rho;
+    float4 initial_rho;
+    float4 alpha;
+    float4 beta;
+    uint4 activeMask;
+    uint iter;
+    uint maxIters;
+    uint converged;
+    float tolSq;
+};
+
+// ============================================================================
+// 2-Level SIMDgroup Reduction Helpers (1 threadgroup barrier instead of 8)
+// ============================================================================
+
+inline float tg_reduce_sum_f(float val,
+                             threadgroup float* simdSums,
+                             uint simd_lane,
+                             uint simd_id,
+                             uint num_simds)
+{
+    val = simd_sum(val);
+    if (simd_lane == 0) {
+        simdSums[simd_id] = val;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float total = 0.0f;
+    if (simd_id == 0) {
+        float v = (simd_lane < num_simds) ? simdSums[simd_lane] : 0.0f;
+        total = simd_sum(v);
+    }
+    return total;
+}
+
+inline float3 tg_reduce_sum_f3(float3 val,
+                               threadgroup float4* simdSums,
+                               uint simd_lane,
+                               uint simd_id,
+                               uint num_simds)
+{
+    float3 s = float3(simd_sum(val.x), simd_sum(val.y), simd_sum(val.z));
+    if (simd_lane == 0) {
+        simdSums[simd_id] = float4(s, 0.0f);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float3 total = float3(0.0f);
+    if (simd_id == 0) {
+        float3 v = (simd_lane < num_simds) ? simdSums[simd_lane].xyz : float3(0.0f);
+        total = float3(simd_sum(v.x), simd_sum(v.y), simd_sum(v.z));
+    }
+    return total;
+}
+
+inline float3 simd_shuffle_down_float3(float3 v, ushort delta) {
+    return float3(
+        simd_shuffle_down(v.x, delta),
+        simd_shuffle_down(v.y, delta),
+        simd_shuffle_down(v.z, delta)
+    );
+}
+
 // ============================================================================
 // 1D SpMV Kernels
 // ============================================================================
 
-// 1. Scalar SpMV (baseline/fallback)
-kernel void csr_spmv(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const float* x [[buffer(3)]],
-    device float* y [[buffer(4)]],
-    constant uint& numRows [[buffer(5)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (row >= numRows) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float sum = 0.0f;
-    for (uint k = start; k < end; ++k) {
-        sum += values[k] * x[col_indices[k]];
-    }
-    y[row] = sum;
-}
-
-// 2. SIMDgroup-Cooperative SpMV (8 threads per row, coalesced memory access, simd_shuffle_down)
 kernel void csr_spmv_coop8(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
@@ -96,7 +151,7 @@ kernel void csr_spmv_coop8(
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
 {
-    if (state != nullptr && state->converged != 0) return;
+    if (state->converged != 0) return;
     uint row = gid / 8;
     uint lane = simd_lane % 8;
     if (row >= numRows) return;
@@ -104,7 +159,7 @@ kernel void csr_spmv_coop8(
     uint end = row_ptrs[row + 1];
     float sum = 0.0f;
     for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * x[col_indices[k]];
+        sum = fma(values[k], x[col_indices[k]], sum);
     }
     sum += simd_shuffle_down(sum, 4);
     sum += simd_shuffle_down(sum, 2);
@@ -114,7 +169,6 @@ kernel void csr_spmv_coop8(
     }
 }
 
-// SIMDgroup-Cooperative SpMV (stateless)
 kernel void csr_spmv_coop8_stateless(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
@@ -132,7 +186,7 @@ kernel void csr_spmv_coop8_stateless(
     uint end = row_ptrs[row + 1];
     float sum = 0.0f;
     for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * x[col_indices[k]];
+        sum = fma(values[k], x[col_indices[k]], sum);
     }
     sum += simd_shuffle_down(sum, 4);
     sum += simd_shuffle_down(sum, 2);
@@ -143,138 +197,34 @@ kernel void csr_spmv_coop8_stateless(
 }
 
 // ============================================================================
-// Multi-RHS 3D Block-SpMV (3x Memory Bandwidth Reduction)
+// 16-Byte Aligned float4 3D Block-SpMM Kernels (Stateless & Fused Dot)
 // ============================================================================
 
-inline float3 simd_shuffle_down_float3(float3 v, ushort delta) {
-    return float3(
-        simd_shuffle_down(v.x, delta),
-        simd_shuffle_down(v.y, delta),
-        simd_shuffle_down(v.z, delta)
-    );
-}
-
-kernel void csr_spmm_3rhs(
+kernel void csr_spmm_3rhs_1t_stateless_f4(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const float* x [[buffer(3)]],
-    device float* y [[buffer(4)]],
-    device const CGState* state [[buffer(5)]],
-    constant uint& numNodes [[buffer(6)]],
-    uint row [[thread_position_in_grid]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    if (row >= numNodes) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float sx = 0.0f;
-    float sy = 0.0f;
-    float sz = 0.0f;
-    for (uint k = start; k < end; ++k) {
-        float v = values[k];
-        uint c3 = col_indices[k] * 3u;
-        sx = fma(v, x[c3 + 0u], sx);
-        sy = fma(v, x[c3 + 1u], sy);
-        sz = fma(v, x[c3 + 2u], sz);
-    }
-    uint r3 = row * 3u;
-    y[r3 + 0u] = sx;
-    y[r3 + 1u] = sy;
-    y[r3 + 2u] = sz;
-}
-
-kernel void csr_spmm_3rhs_1t_stateless(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const float* x [[buffer(3)]],
-    device float* y [[buffer(4)]],
+    device const float4* x [[buffer(3)]],
+    device float4* y [[buffer(4)]],
     constant uint& numNodes [[buffer(5)]],
     uint row [[thread_position_in_grid]])
 {
     if (row >= numNodes) return;
     uint start = row_ptrs[row];
     uint end = row_ptrs[row + 1];
-    float sx = 0.0f;
-    float sy = 0.0f;
-    float sz = 0.0f;
+    float3 sum = float3(0.0f);
     for (uint k = start; k < end; ++k) {
-        float v = values[k];
-        uint c3 = col_indices[k] * 3u;
-        sx = fma(v, x[c3 + 0u], sx);
-        sy = fma(v, x[c3 + 1u], sy);
-        sz = fma(v, x[c3 + 2u], sz);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
-    uint r3 = row * 3u;
-    y[r3 + 0u] = sx;
-    y[r3 + 1u] = sy;
-    y[r3 + 2u] = sz;
+    y[row] = float4(sum, 0.0f);
 }
 
-kernel void csr_spmm_3rhs_coop8(
+kernel void csr_spmm_3rhs_coop2_stateless_f4(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
-    device const CGState* state [[buffer(5)]],
-    constant uint& numNodes [[buffer(6)]],
-    uint gid [[thread_position_in_grid]],
-    uint simd_lane [[thread_index_in_simdgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    uint row = gid / 8;
-    uint lane = simd_lane % 8;
-    if (row >= numNodes) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float3 sum = float3(0.0f);
-    for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * float3(x[col_indices[k]]);
-    }
-    sum += simd_shuffle_down_float3(sum, 4);
-    sum += simd_shuffle_down_float3(sum, 2);
-    sum += simd_shuffle_down_float3(sum, 1);
-    if (lane == 0) {
-        y[row] = packed_float3(sum);
-    }
-}
-
-// 2. SIMDgroup-Cooperative 3-RHS SpMM with 2 threads per row (optimized for degree-2 polymer chain beads)
-kernel void csr_spmm_3rhs_coop2(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
-    device const CGState* state [[buffer(5)]],
-    constant uint& numNodes [[buffer(6)]],
-    uint gid [[thread_position_in_grid]],
-    uint simd_lane [[thread_index_in_simdgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    uint row = gid / 2;
-    uint lane = simd_lane % 2;
-    if (row >= numNodes) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float3 sum = float3(0.0f);
-    for (uint k = start + lane; k < end; k += 2) {
-        sum += values[k] * float3(x[col_indices[k]]);
-    }
-    sum += simd_shuffle_down_float3(sum, 1);
-    if (lane == 0) {
-        y[row] = packed_float3(sum);
-    }
-}
-
-kernel void csr_spmm_3rhs_coop2_stateless(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
+    device const float4* x [[buffer(3)]],
+    device float4* y [[buffer(4)]],
     constant uint& numNodes [[buffer(5)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -286,49 +236,20 @@ kernel void csr_spmm_3rhs_coop2_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 2) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
-// 3. SIMDgroup-Cooperative 3-RHS SpMM with 4 threads per row
-kernel void csr_spmm_3rhs_coop4(
+kernel void csr_spmm_3rhs_coop4_stateless_f4(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
-    device const CGState* state [[buffer(5)]],
-    constant uint& numNodes [[buffer(6)]],
-    uint gid [[thread_position_in_grid]],
-    uint simd_lane [[thread_index_in_simdgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    uint row = gid / 4;
-    uint lane = simd_lane % 4;
-    if (row >= numNodes) return;
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float3 sum = float3(0.0f);
-    for (uint k = start + lane; k < end; k += 4) {
-        sum += values[k] * float3(x[col_indices[k]]);
-    }
-    sum += simd_shuffle_down_float3(sum, 2);
-    sum += simd_shuffle_down_float3(sum, 1);
-    if (lane == 0) {
-        y[row] = packed_float3(sum);
-    }
-}
-
-kernel void csr_spmm_3rhs_coop4_stateless(
-    device const uint* row_ptrs [[buffer(0)]],
-    device const uint* col_indices [[buffer(1)]],
-    device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
+    device const float4* x [[buffer(3)]],
+    device float4* y [[buffer(4)]],
     constant uint& numNodes [[buffer(5)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -340,21 +261,21 @@ kernel void csr_spmm_3rhs_coop4_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 4) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 2);
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
-kernel void csr_spmm_3rhs_stateless(
+kernel void csr_spmm_3rhs_coop8_stateless_f4(
     device const uint* row_ptrs [[buffer(0)]],
     device const uint* col_indices [[buffer(1)]],
     device const float* values [[buffer(2)]],
-    device const packed_float3* x [[buffer(3)]],
-    device packed_float3* y [[buffer(4)]],
+    device const float4* x [[buffer(3)]],
+    device float4* y [[buffer(4)]],
     constant uint& numNodes [[buffer(5)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -366,28 +287,24 @@ kernel void csr_spmm_3rhs_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 4);
     sum += simd_shuffle_down_float3(sum, 2);
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
-// ============================================================================
-// Hybrid SIMDgroup SpMM: Degree-Aware Work-Queue Kernels
-// ============================================================================
-
-// Low-degree rows (linear chain beads, degree <= 3) dispatched with coop2
-kernel void csr_spmm_3rhs_hybrid_low_coop2_stateless(
+// Hybrid degree-aware stateless float4 kernels
+kernel void csr_spmm_3rhs_hybrid_low_coop2_stateless_f4(
     device const uint* row_indices [[buffer(0)]],
     device const uint* row_ptrs [[buffer(1)]],
     device const uint* col_indices [[buffer(2)]],
     device const float* values [[buffer(3)]],
-    device const packed_float3* x [[buffer(4)]],
-    device packed_float3* y [[buffer(5)]],
+    device const float4* x [[buffer(4)]],
+    device float4* y [[buffer(5)]],
     constant uint& numRows [[buffer(6)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -400,51 +317,21 @@ kernel void csr_spmm_3rhs_hybrid_low_coop2_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 2) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
-kernel void csr_spmm_3rhs_hybrid_low_coop2(
+kernel void csr_spmm_3rhs_hybrid_high_coop8_stateless_f4(
     device const uint* row_indices [[buffer(0)]],
     device const uint* row_ptrs [[buffer(1)]],
     device const uint* col_indices [[buffer(2)]],
     device const float* values [[buffer(3)]],
-    device const packed_float3* x [[buffer(4)]],
-    device packed_float3* y [[buffer(5)]],
-    device const CGState* state [[buffer(6)]],
-    constant uint& numRows [[buffer(7)]],
-    uint gid [[thread_position_in_grid]],
-    uint simd_lane [[thread_index_in_simdgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    uint idx = gid / 2;
-    uint lane = simd_lane % 2;
-    if (idx >= numRows) return;
-    uint row = row_indices[idx];
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float3 sum = float3(0.0f);
-    for (uint k = start + lane; k < end; k += 2) {
-        sum += values[k] * float3(x[col_indices[k]]);
-    }
-    sum += simd_shuffle_down_float3(sum, 1);
-    if (lane == 0) {
-        y[row] = packed_float3(sum);
-    }
-}
-
-// High-degree rows (crosslinkers / slip-links) dispatched with coop8
-kernel void csr_spmm_3rhs_hybrid_high_coop8_stateless(
-    device const uint* row_indices [[buffer(0)]],
-    device const uint* row_ptrs [[buffer(1)]],
-    device const uint* col_indices [[buffer(2)]],
-    device const float* values [[buffer(3)]],
-    device const packed_float3* x [[buffer(4)]],
-    device packed_float3* y [[buffer(5)]],
+    device const float4* x [[buffer(4)]],
+    device float4* y [[buffer(5)]],
     constant uint& numRows [[buffer(6)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -457,55 +344,23 @@ kernel void csr_spmm_3rhs_hybrid_high_coop8_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 4);
     sum += simd_shuffle_down_float3(sum, 2);
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
-kernel void csr_spmm_3rhs_hybrid_high_coop8(
+kernel void csr_spmm_3rhs_hybrid_high_coop16_stateless_f4(
     device const uint* row_indices [[buffer(0)]],
     device const uint* row_ptrs [[buffer(1)]],
     device const uint* col_indices [[buffer(2)]],
     device const float* values [[buffer(3)]],
-    device const packed_float3* x [[buffer(4)]],
-    device packed_float3* y [[buffer(5)]],
-    device const CGState* state [[buffer(6)]],
-    constant uint& numRows [[buffer(7)]],
-    uint gid [[thread_position_in_grid]],
-    uint simd_lane [[thread_index_in_simdgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    uint idx = gid / 8;
-    uint lane = simd_lane % 8;
-    if (idx >= numRows) return;
-    uint row = row_indices[idx];
-    uint start = row_ptrs[row];
-    uint end = row_ptrs[row + 1];
-    float3 sum = float3(0.0f);
-    for (uint k = start + lane; k < end; k += 8) {
-        sum += values[k] * float3(x[col_indices[k]]);
-    }
-    sum += simd_shuffle_down_float3(sum, 4);
-    sum += simd_shuffle_down_float3(sum, 2);
-    sum += simd_shuffle_down_float3(sum, 1);
-    if (lane == 0) {
-        y[row] = packed_float3(sum);
-    }
-}
-
-// High-degree rows dispatched with coop16
-kernel void csr_spmm_3rhs_hybrid_high_coop16_stateless(
-    device const uint* row_indices [[buffer(0)]],
-    device const uint* row_ptrs [[buffer(1)]],
-    device const uint* col_indices [[buffer(2)]],
-    device const float* values [[buffer(3)]],
-    device const packed_float3* x [[buffer(4)]],
-    device packed_float3* y [[buffer(5)]],
+    device const float4* x [[buffer(4)]],
+    device float4* y [[buffer(5)]],
     constant uint& numRows [[buffer(6)]],
     uint gid [[thread_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]])
@@ -518,19 +373,324 @@ kernel void csr_spmm_3rhs_hybrid_high_coop16_stateless(
     uint end = row_ptrs[row + 1];
     float3 sum = float3(0.0f);
     for (uint k = start + lane; k < end; k += 16) {
-        sum += values[k] * float3(x[col_indices[k]]);
+        sum = fma(values[k], x[col_indices[k]].xyz, sum);
     }
     sum += simd_shuffle_down_float3(sum, 8);
     sum += simd_shuffle_down_float3(sum, 4);
     sum += simd_shuffle_down_float3(sum, 2);
     sum += simd_shuffle_down_float3(sum, 1);
     if (lane == 0) {
-        y[row] = packed_float3(sum);
+        y[row] = float4(sum, 0.0f);
     }
 }
 
 // ============================================================================
-// Jacobi (Diagonal Scaling) Preconditioning Kernels
+// Fused 3D PCG Kernels (float4 aligned, independent per-axis scalars, no bufZ)
+// ============================================================================
+
+// Kernel 1a: 1 thread per row SpMM + per-axis dot(p, Ap) (for avgNnz <= 8.0)
+kernel void csr_spmm_3rhs_1t_dot_f4(
+    device const uint* row_ptrs [[buffer(0)]],
+    device const uint* col_indices [[buffer(1)]],
+    device const float* values [[buffer(2)]],
+    device const float4* p [[buffer(3)]],
+    device float4* Ap [[buffer(4)]],
+    device float4* partialSums [[buffer(5)]],
+    device const CGState3D* state [[buffer(6)]],
+    constant uint& numNodes [[buffer(7)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint row [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    if (state->converged != 0u) return;
+    float3 dotVal = float3(0.0f);
+    if (row < numNodes) {
+        uint start = row_ptrs[row];
+        uint end = row_ptrs[row + 1];
+        float3 sum = float3(0.0f);
+        for (uint k = start; k < end; ++k) {
+            sum = fma(values[k], p[col_indices[k]].xyz, sum);
+        }
+        Ap[row] = float4(sum, 0.0f);
+        dotVal = p[row].xyz * sum;
+    }
+    float3 total = tg_reduce_sum_f3(dotVal, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialSums[tg_id] = float4(total, 0.0f);
+    }
+}
+
+// Kernel 1b: 4 threads per row cooperative SpMM + per-axis dot(p, Ap) (denser)
+kernel void csr_spmm_3rhs_coop4_dot_f4(
+    device const uint* row_ptrs [[buffer(0)]],
+    device const uint* col_indices [[buffer(1)]],
+    device const float* values [[buffer(2)]],
+    device const float4* p [[buffer(3)]],
+    device float4* Ap [[buffer(4)]],
+    device float4* partialSums [[buffer(5)]],
+    device const CGState3D* state [[buffer(6)]],
+    constant uint& numNodes [[buffer(7)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint gid [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    if (state->converged != 0u) return;
+    uint row = gid / 4;
+    uint lane = simd_lane % 4;
+    float3 dotVal = float3(0.0f);
+    float3 sum = float3(0.0f);
+    if (row < numNodes) {
+        uint start = row_ptrs[row];
+        uint end = row_ptrs[row + 1];
+        for (uint k = start + lane; k < end; k += 4) {
+            sum = fma(values[k], p[col_indices[k]].xyz, sum);
+        }
+    }
+    sum += simd_shuffle_down_float3(sum, 2);
+    sum += simd_shuffle_down_float3(sum, 1);
+    if (row < numNodes && lane == 0) {
+        Ap[row] = float4(sum, 0.0f);
+        dotVal = p[row].xyz * sum;
+    }
+    float3 total = tg_reduce_sum_f3(dotVal, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialSums[tg_id] = float4(total, 0.0f);
+    }
+}
+
+// Kernel 2: Compute independent per-axis alpha = rho / pAp
+kernel void cg_compute_alpha_3d(
+    device const float4* partialSums [[buffer(0)]],
+    device CGState3D* state [[buffer(1)]],
+    constant uint& num_tgs [[buffer(2)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    if (state->converged != 0u) return;
+    float3 sum = float3(0.0f);
+    for (uint i = tid; i < num_tgs; i += 256) {
+        sum += partialSums[i].xyz;
+    }
+    float3 pAp = tg_reduce_sum_f3(sum, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        uint3 active = state->activeMask.xyz;
+        float3 rho = state->rho.xyz;
+        float3 alpha = float3(0.0f);
+        uint anyActive = 0u;
+        for (uint c = 0; c < 3; ++c) {
+            if (active[c] != 0u) {
+                if (abs(pAp[c]) <= 1e-20f || !isfinite(pAp[c])) {
+                    active[c] = 0u;
+                    alpha[c] = 0.0f;
+                } else {
+                    alpha[c] = rho[c] / pAp[c];
+                    anyActive = 1u;
+                }
+            }
+        }
+        state->alpha = float4(alpha, 0.0f);
+        state->activeMask = uint4(active, 0u);
+        if (anyActive == 0u) {
+            state->converged = 1u;
+        }
+    }
+}
+
+// Kernel 3: Fused x += alpha * p, r -= alpha * Ap, z = invD * r, dot(r, z)
+kernel void cg_update_xr_jacobi_dot_3d_f4(
+    device float4* x [[buffer(0)]],
+    device float4* r [[buffer(1)]],
+    device const float4* p [[buffer(2)]],
+    device const float4* Ap [[buffer(3)]],
+    device const float* invDiag [[buffer(4)]],
+    device float4* partialSums [[buffer(5)]],
+    device const CGState3D* state [[buffer(6)]],
+    constant uint& numNodes [[buffer(7)]],
+    constant uint& useJacobi [[buffer(8)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint gid [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    if (state->converged != 0u) return;
+    float3 dotVal = float3(0.0f);
+    if (gid < numNodes) {
+        float3 alpha = state->alpha.xyz;
+        float3 p_val = p[gid].xyz;
+        float3 ap_val = Ap[gid].xyz;
+        float3 x_new = fma(alpha, p_val, x[gid].xyz);
+        float3 r_new = fma(-alpha, ap_val, r[gid].xyz);
+        x[gid] = float4(x_new, 0.0f);
+        r[gid] = float4(r_new, 0.0f);
+        float invD = (useJacobi != 0u) ? invDiag[gid] : 1.0f;
+        dotVal = r_new * (invD * r_new);
+    }
+    float3 total = tg_reduce_sum_f3(dotVal, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialSums[tg_id] = float4(total, 0.0f);
+    }
+}
+
+// Kernel 4: Compute independent per-axis beta and check convergence
+kernel void cg_compute_beta_3d(
+    device const float4* partialSums [[buffer(0)]],
+    device CGState3D* state [[buffer(1)]],
+    constant uint& num_tgs [[buffer(2)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    if (state->converged != 0u) return;
+    float3 sum = float3(0.0f);
+    for (uint i = tid; i < num_tgs; i += 256) {
+        sum += partialSums[i].xyz;
+    }
+    float3 rho_new = tg_reduce_sum_f3(sum, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        state->iter++;
+        uint3 active = state->activeMask.xyz;
+        float3 initRho = state->initial_rho.xyz;
+        float3 rho = state->rho.xyz;
+        float3 beta = float3(0.0f);
+        float tolSq = state->tolSq;
+        uint anyActive = 0u;
+        for (uint c = 0; c < 3; ++c) {
+            if (active[c] != 0u) {
+                if (!isfinite(rho_new[c]) ||
+                    abs(rho_new[c]) <= abs(initRho[c]) * tolSq ||
+                    rho[c] == 0.0f) {
+                    active[c] = 0u;
+                    beta[c] = 0.0f;
+                } else {
+                    beta[c] = rho_new[c] / rho[c];
+                    rho[c] = rho_new[c];
+                    anyActive = 1u;
+                }
+            }
+        }
+        state->beta = float4(beta, 0.0f);
+        state->rho = float4(rho, 0.0f);
+        state->activeMask = uint4(active, 0u);
+        if (anyActive == 0u || state->iter >= state->maxIters) {
+            state->converged = 1u;
+        }
+    }
+}
+
+// Kernel 5: Update p = invDiag * r + beta * p (eliminates bufZ for 3D)
+kernel void pcg_update_p_3d_f4(
+    device float4* p [[buffer(0)]],
+    device const float4* r [[buffer(1)]],
+    device const float* invDiag [[buffer(2)]],
+    device const CGState3D* state [[buffer(3)]],
+    constant uint& numNodes [[buffer(4)]],
+    constant uint& useJacobi [[buffer(5)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (state->converged != 0u || gid >= numNodes) return;
+    float invD = (useJacobi != 0u) ? invDiag[gid] : 1.0f;
+    float3 beta = state->beta.xyz;
+    p[gid] = float4(fma(beta, p[gid].xyz, invD * r[gid].xyz), 0.0f);
+}
+
+// Setup Kernel 1 (3D): r = b - (hasInitialX ? Ap : 0), p = invD * r, dot(r, p)
+kernel void cg_init_residual_p_dot_3d_f4(
+    device float4* x [[buffer(0)]],
+    device const float4* b [[buffer(1)]],
+    device const float4* Ap [[buffer(2)]],
+    device float4* r [[buffer(3)]],
+    device float4* p [[buffer(4)]],
+    device const float* invDiag [[buffer(5)]],
+    device float4* partialSums [[buffer(6)]],
+    constant uint& numNodes [[buffer(7)]],
+    constant uint& useJacobi [[buffer(8)]],
+    constant uint& hasInitialX [[buffer(9)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint gid [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    float3 dotVal = float3(0.0f);
+    if (gid < numNodes) {
+        float3 r_val;
+        if (hasInitialX != 0u) {
+            r_val = b[gid].xyz - Ap[gid].xyz;
+        } else {
+            x[gid] = float4(0.0f);
+            r_val = b[gid].xyz;
+        }
+        r[gid] = float4(r_val, 0.0f);
+        float invD = (useJacobi != 0u) ? invDiag[gid] : 1.0f;
+        float3 z_val = invD * r_val;
+        p[gid] = float4(z_val, 0.0f);
+        dotVal = r_val * z_val;
+    }
+    float3 total = tg_reduce_sum_f3(dotVal, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialSums[tg_id] = float4(total, 0.0f);
+    }
+}
+
+// Setup Kernel 2 (3D): reduce initial rho and initialize CGState3D on GPU
+kernel void cg_init_state_3d(
+    device const float4* partialSums [[buffer(0)]],
+    device CGState3D* state [[buffer(1)]],
+    constant uint& num_tgs [[buffer(2)]],
+    constant uint& maxIters [[buffer(3)]],
+    constant float& tolSq [[buffer(4)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    float3 sum = float3(0.0f);
+    for (uint i = tid; i < num_tgs; i += 256) {
+        sum += partialSums[i].xyz;
+    }
+    float3 initRho = tg_reduce_sum_f3(sum, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        state->rho = float4(initRho, 0.0f);
+        state->initial_rho = float4(initRho, 0.0f);
+        state->alpha = float4(0.0f);
+        state->beta = float4(0.0f);
+        uint3 active = uint3(0u);
+        uint anyActive = 0u;
+        for (uint c = 0; c < 3; ++c) {
+            if (isfinite(initRho[c]) && abs(initRho[c]) > 1e-24f) {
+                active[c] = 1u;
+                anyActive = 1u;
+            }
+        }
+        state->activeMask = uint4(active, 0u);
+        state->iter = 0u;
+        state->maxIters = maxIters;
+        state->tolSq = tolSq;
+        state->converged = (anyActive == 0u) ? 1u : 0u;
+    }
+}
+
+// ============================================================================
+// Jacobi Extraction & 1D CG Kernels (2-level simd_sum, fused setup)
 // ============================================================================
 
 kernel void extract_inv_diagonal(
@@ -554,7 +714,75 @@ kernel void extract_inv_diagonal(
     invDiag[row] = (abs(d) > 1e-12f) ? (1.0f / d) : 1.0f;
 }
 
-// 1D Jacobi Application and Dot Product Reduction: z = invDiag * r, sum(r * z)
+kernel void cg_init_residual_p_dot_1d(
+    device float* x [[buffer(0)]],
+    device const float* b [[buffer(1)]],
+    device const float* Ap [[buffer(2)]],
+    device float* r [[buffer(3)]],
+    device float* p [[buffer(4)]],
+    device const float* invDiag [[buffer(5)]],
+    device float* partialSums [[buffer(6)]],
+    constant uint& n [[buffer(7)]],
+    constant uint& useJacobi [[buffer(8)]],
+    constant uint& hasInitialX [[buffer(9)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint gid [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    float dotVal = 0.0f;
+    if (gid < n) {
+        float r_val;
+        if (hasInitialX != 0u) {
+            r_val = b[gid] - Ap[gid];
+        } else {
+            x[gid] = 0.0f;
+            r_val = b[gid];
+        }
+        r[gid] = r_val;
+        float invD = (useJacobi != 0u) ? invDiag[gid] : 1.0f;
+        float z_val = invD * r_val;
+        p[gid] = z_val;
+        dotVal = r_val * z_val;
+    }
+    float total = tg_reduce_sum_f(dotVal, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialSums[tg_id] = total;
+    }
+}
+
+kernel void cg_init_state_1d(
+    device const float* partialSums [[buffer(0)]],
+    device CGState* state [[buffer(1)]],
+    constant uint& num_tgs [[buffer(2)]],
+    constant uint& maxIters [[buffer(3)]],
+    constant float& tolSq [[buffer(4)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    float sum = 0.0f;
+    for (uint i = tid; i < num_tgs; i += 256) {
+        sum += partialSums[i];
+    }
+    float initRho = tg_reduce_sum_f(sum, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        state->rho = initRho;
+        state->initial_rho = initRho;
+        state->alpha = 0.0f;
+        state->beta = 0.0f;
+        state->tolSq = tolSq;
+        state->iter = 0u;
+        state->maxIters = maxIters;
+        state->converged = (!isfinite(initRho) || abs(initRho) <= 1e-24f) ? 1u : 0u;
+    }
+}
+
 kernel void pcg_apply_jacobi_and_dot_1d(
     device const float* invDiag [[buffer(0)]],
     device const float* r [[buffer(1)]],
@@ -562,13 +790,15 @@ kernel void pcg_apply_jacobi_and_dot_1d(
     device float* partialSums [[buffer(3)]],
     device const CGState* state [[buffer(4)]],
     constant uint& n [[buffer(5)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
-    if (state != nullptr && state->converged != 0) return;
+    if (state->converged != 0) return;
     float sumVal = 0.0f;
     if (gid < n) {
         float invD = invDiag[gid];
@@ -577,145 +807,51 @@ kernel void pcg_apply_jacobi_and_dot_1d(
         z[gid] = z_val;
         sumVal = r_val * z_val;
     }
-    sharedData[tid] = sumVal;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
+    float total = tg_reduce_sum_f(sumVal, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        partialSums[tg_id] = sharedData[0];
+        partialSums[tg_id] = total;
     }
 }
 
-// 3D Jacobi Application and Dot Product Reduction: z = invDiag * r, sum(dot(r, z))
-kernel void pcg_apply_jacobi_and_dot_3d(
-    device const float* invDiag [[buffer(0)]],
-    device const packed_float3* r [[buffer(1)]],
-    device packed_float3* z [[buffer(2)]],
-    device float* partialSums [[buffer(3)]],
-    device const CGState* state [[buffer(4)]],
-    constant uint& numNodes [[buffer(5)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    float sumVal = 0.0f;
-    if (gid < numNodes) {
-        float invD = invDiag[gid];
-        float3 r_val = float3(r[gid]);
-        float3 z_val = invD * r_val;
-        z[gid] = packed_float3(z_val);
-        sumVal = dot(r_val, z_val);
-    }
-    sharedData[tid] = sumVal;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
-    if (tid == 0) {
-        partialSums[tg_id] = sharedData[0];
-    }
-}
-
-// ============================================================================
-// Vector Reductions and Updates
-// ============================================================================
-
-// 1D Dot product with parallel reduction
 kernel void dot_product(
     device const float* a [[buffer(0)]],
     device const float* b [[buffer(1)]],
     device float* partialSums [[buffer(2)]],
     device const CGState* state [[buffer(3)]],
     constant uint& n [[buffer(4)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
-    if (state != nullptr && state->converged != 0) return;
+    if (state->converged != 0) return;
     float val = (gid < n) ? a[gid] * b[gid] : 0.0f;
-    sharedData[tid] = val;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
+    float total = tg_reduce_sum_f(val, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        partialSums[tg_id] = sharedData[0];
+        partialSums[tg_id] = total;
     }
 }
 
-// 3D Dot product with parallel reduction
-kernel void dot_product_3d(
-    device const packed_float3* a [[buffer(0)]],
-    device const packed_float3* b [[buffer(1)]],
-    device float* partialSums [[buffer(2)]],
-    device const CGState* state [[buffer(3)]],
-    constant uint& numNodes [[buffer(4)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint gid [[thread_position_in_grid]],
-    uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
-{
-    if (state != nullptr && state->converged != 0) return;
-    float val = (gid < numNodes) ? dot(float3(a[gid]), float3(b[gid])) : 0.0f;
-    sharedData[tid] = val;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
-    if (tid == 0) {
-        partialSums[tg_id] = sharedData[0];
-    }
-}
-
-// CG Step 1: Compute alpha = rho / pAp on GPU
 kernel void cg_compute_alpha(
     device const float* partialSums [[buffer(0)]],
     device CGState* state [[buffer(1)]],
     constant uint& num_tgs [[buffer(2)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
-    uint tid [[thread_index_in_threadgroup]])
+    threadgroup float* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
     if (state->converged != 0) return;
     float sum = 0.0f;
     for (uint i = tid; i < num_tgs; i += 256) {
         sum += partialSums[i];
     }
-    sharedData[tid] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint s = 128; s > 0; s >>= 1) {
-        if (tid < s) sharedData[tid] += sharedData[tid + s];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
+    float pAp = tg_reduce_sum_f(sum, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        float pAp = sharedData[0];
-        state->pAp = pAp;
         if (abs(pAp) <= 1e-20f || !isfinite(pAp)) {
             state->converged = 1;
         } else {
@@ -724,7 +860,6 @@ kernel void cg_compute_alpha(
     }
 }
 
-// CG Step 2: 1D x += alpha * p, r -= alpha * Ap
 kernel void cg_update_x_r(
     device float* x [[buffer(0)]],
     device float* r [[buffer(1)]],
@@ -736,50 +871,32 @@ kernel void cg_update_x_r(
 {
     if (state->converged != 0 || id >= n) return;
     float alpha = state->alpha;
-    x[id] += alpha * p[id];
-    r[id] -= alpha * Ap[id];
+    x[id] = fma(alpha, p[id], x[id]);
+    r[id] = fma(-alpha, Ap[id], r[id]);
 }
 
-// CG Step 2: 3D x += alpha * p, r -= alpha * Ap
-kernel void cg_update_x_r_3d(
-    device packed_float3* x [[buffer(0)]],
-    device packed_float3* r [[buffer(1)]],
-    device const packed_float3* p [[buffer(2)]],
-    device const packed_float3* Ap [[buffer(3)]],
-    device const CGState* state [[buffer(4)]],
-    constant uint& numNodes [[buffer(5)]],
-    uint id [[thread_position_in_grid]])
-{
-    if (state->converged != 0 || id >= numNodes) return;
-    float alpha = state->alpha;
-    x[id] = packed_float3(float3(x[id]) + alpha * float3(p[id]));
-    r[id] = packed_float3(float3(r[id]) - alpha * float3(Ap[id]));
-}
-
-// CG Step 3: Compute beta and check convergence on GPU
 kernel void cg_compute_beta(
     device const float* partialSums [[buffer(0)]],
     device CGState* state [[buffer(1)]],
     constant uint& num_tgs [[buffer(2)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
-    uint tid [[thread_index_in_threadgroup]])
+    threadgroup float* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
     if (state->converged != 0) return;
     float sum = 0.0f;
     for (uint i = tid; i < num_tgs; i += 256) {
         sum += partialSums[i];
     }
-    sharedData[tid] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint s = 128; s > 0; s >>= 1) {
-        if (tid < s) sharedData[tid] += sharedData[tid + s];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
+    float rho_new = tg_reduce_sum_f(sum, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        float rho_new = sharedData[0];
-        state->rho_new = rho_new;
         state->iter++;
-        if (abs(rho_new) / abs(state->initial_rho) < state->tolSq || state->iter >= state->maxIters) {
+        if (!isfinite(rho_new) ||
+            abs(rho_new) <= abs(state->initial_rho) * state->tolSq ||
+            state->rho == 0.0f ||
+            state->iter >= state->maxIters) {
             state->converged = 1;
         } else {
             state->beta = rho_new / state->rho;
@@ -788,20 +905,6 @@ kernel void cg_compute_beta(
     }
 }
 
-// CG Step 4: 1D p = r + beta * p
-kernel void cg_update_p(
-    device float* p [[buffer(0)]],
-    device const float* r [[buffer(1)]],
-    device const CGState* state [[buffer(2)]],
-    constant uint& n [[buffer(3)]],
-    uint id [[thread_position_in_grid]])
-{
-    if (state->converged != 0 || id >= n) return;
-    float beta = state->beta;
-    p[id] = r[id] + beta * p[id];
-}
-
-// CG Step 4: 1D PCG p = z + beta * p
 kernel void pcg_update_p_1d(
     device float* p [[buffer(0)]],
     device const float* z [[buffer(1)]],
@@ -811,112 +914,117 @@ kernel void pcg_update_p_1d(
 {
     if (state->converged != 0 || id >= n) return;
     float beta = state->beta;
-    p[id] = z[id] + beta * p[id];
-}
-
-// CG Step 4: 3D PCG p = z + beta * p
-kernel void pcg_update_p_3d(
-    device packed_float3* p [[buffer(0)]],
-    device const packed_float3* z [[buffer(1)]],
-    device const CGState* state [[buffer(2)]],
-    constant uint& numNodes [[buffer(3)]],
-    uint id [[thread_position_in_grid]])
-{
-    if (state->converged != 0 || id >= numNodes) return;
-    float beta = state->beta;
-    p[id] = packed_float3(float3(z[id]) + beta * float3(p[id]));
+    p[id] = fma(beta, p[id], z[id]);
 }
 
 // ============================================================================
-// Center-of-Mass (Zero-Mode) Projection (3D)
+// Center-of-Mass (Zero-Mode) Projection (3D float4 & 1D, 2-level simd_sum)
 // ============================================================================
 
-kernel void com_reduce_3d(
-    device const float* x [[buffer(0)]],
-    device float3* partialCom [[buffer(1)]],
+kernel void com_reduce_3d_f4(
+    device const float4* x [[buffer(0)]],
+    device float4* partialCom [[buffer(1)]],
     constant uint& numNodes [[buffer(2)]],
-    threadgroup float3* sharedData [[threadgroup(0)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
-    float3 val = (gid < numNodes) ? float3(x[3 * gid], x[3 * gid + 1], x[3 * gid + 2]) : float3(0.0f);
-    sharedData[tid] = val;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
+    float3 val = (gid < numNodes) ? x[gid].xyz : float3(0.0f);
+    float3 total = tg_reduce_sum_f3(val, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        partialCom[tg_id] = sharedData[0];
+        partialCom[tg_id] = float4(total, 0.0f);
     }
 }
 
-kernel void com_finalize_3d(
-    device const float3* partialCom [[buffer(0)]],
-    device float3* comResult [[buffer(1)]],
+kernel void com_finalize_3d_f4(
+    device const float4* partialCom [[buffer(0)]],
+    device float4* comResult [[buffer(1)]],
     constant uint& numPartialSums [[buffer(2)]],
     constant uint& numNodes [[buffer(3)]],
-    threadgroup float3* sharedData [[threadgroup(0)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint tg_size [[threads_per_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
     float3 sum = float3(0.0f);
     for (uint i = tid; i < numPartialSums; i += tg_size) {
-        sum += partialCom[i];
+        sum += partialCom[i].xyz;
     }
-    sharedData[tid] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sharedData[tid] += sharedData[tid + s];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    
+    float3 total = tg_reduce_sum_f3(sum, simdSums, simd_lane, simd_id, num_simds);
     if (tid == 0) {
-        comResult[0] = sharedData[0] / float(numNodes);
+        comResult[0] = float4(total / float(numNodes), 0.0f);
     }
 }
 
-kernel void com_project_3d(
-    device float* x [[buffer(0)]],
-    device const float3* comResult [[buffer(1)]],
+kernel void com_project_3d_f4(
+    device float4* x [[buffer(0)]],
+    device const float4* comResult [[buffer(1)]],
     constant uint& numNodes [[buffer(2)]],
     uint gid [[thread_position_in_grid]])
 {
     if (gid >= numNodes) return;
-    float3 shift = comResult[0];
-    x[3 * gid + 0] -= shift.x;
-    x[3 * gid + 1] -= shift.y;
-    x[3 * gid + 2] -= shift.z;
+    float3 shift = comResult[0].xyz;
+    x[gid] = float4(x[gid].xyz - shift, 0.0f);
 }
 
-// Center-of-Mass Projection (1D Fallback)
+kernel void com_reduce_3d_packed(
+    device const float* x [[buffer(0)]],
+    device float4* partialCom [[buffer(1)]],
+    constant uint& numNodes [[buffer(2)]],
+    threadgroup float4* simdSums [[threadgroup(0)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint gid [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
+{
+    float3 val = (gid < numNodes)
+        ? float3(x[3u * gid + 0u], x[3u * gid + 1u], x[3u * gid + 2u])
+        : float3(0.0f);
+    float3 total = tg_reduce_sum_f3(val, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialCom[tg_id] = float4(total, 0.0f);
+    }
+}
+
+kernel void com_project_3d_packed(
+    device float* x [[buffer(0)]],
+    device const float4* comResult [[buffer(1)]],
+    constant uint& numNodes [[buffer(2)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid >= numNodes) return;
+    float3 shift = comResult[0].xyz;
+    uint base = 3u * gid;
+    x[base + 0u] -= shift.x;
+    x[base + 1u] -= shift.y;
+    x[base + 2u] -= shift.z;
+}
+
 kernel void com_reduce_1d(
     device const float* x [[buffer(0)]],
     device float* partialCom [[buffer(1)]],
     constant uint& n [[buffer(2)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
     uint gid [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
     float val = (gid < n) ? x[gid] : 0.0f;
-    sharedData[tid] = val;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) sharedData[tid] += sharedData[tid + s];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+    float total = tg_reduce_sum_f(val, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        partialCom[tg_id] = total;
     }
-    if (tid == 0) partialCom[tg_id] = sharedData[0];
 }
 
 kernel void com_finalize_1d(
@@ -924,19 +1032,21 @@ kernel void com_finalize_1d(
     device float* comResult [[buffer(1)]],
     constant uint& numPartialSums [[buffer(2)]],
     constant uint& n [[buffer(3)]],
-    threadgroup float* sharedData [[threadgroup(0)]],
+    threadgroup float* simdSums [[threadgroup(0)]],
     uint tid [[thread_index_in_threadgroup]],
-    uint tg_size [[threads_per_threadgroup]])
+    uint tg_size [[threads_per_threadgroup]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint num_simds [[simdgroups_per_threadgroup]])
 {
     float sum = 0.0f;
-    for (uint i = tid; i < numPartialSums; i += tg_size) sum += partialCom[i];
-    sharedData[tid] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint s = tg_size / 2; s > 0; s >>= 1) {
-        if (tid < s) sharedData[tid] += sharedData[tid + s];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint i = tid; i < numPartialSums; i += tg_size) {
+        sum += partialCom[i];
     }
-    if (tid == 0) comResult[0] = sharedData[0] / float(n);
+    float total = tg_reduce_sum_f(sum, simdSums, simd_lane, simd_id, num_simds);
+    if (tid == 0) {
+        comResult[0] = total / float(n);
+    }
 }
 
 kernel void com_project_1d(
@@ -950,11 +1060,11 @@ kernel void com_project_1d(
 }
 
 // ============================================================================
-// End-to-End GPU Relaxation (Spring Strain & Inactivity Evaluation Kernel)
+// End-to-End GPU Relaxation (Spring Strain & Inactivity Evaluation, float4)
 // ============================================================================
 
-kernel void evaluate_springs_strain_and_inactivity(
-    device const packed_float3* coords [[buffer(0)]],
+kernel void evaluate_springs_strain_and_inactivity_f4(
+    device const float4* coords [[buffer(0)]],
     device const uint* springIndexA [[buffer(1)]],
     device const uint* springIndexB [[buffer(2)]],
     device const packed_float3* springBoxOffset [[buffer(3)]],
@@ -977,8 +1087,8 @@ kernel void evaluate_springs_strain_and_inactivity(
         return;
     }
 
-    float3 posA = float3(coords[idxA]);
-    float3 posB = float3(coords[idxB]);
+    float3 posA = coords[idxA].xyz;
+    float3 posB = coords[idxB].xyz;
     float3 offset = float3(springBoxOffset[s]);
     float3 distVec = (posB - posA) + offset;
     if (is2D != 0) {
@@ -1028,149 +1138,133 @@ public:
   id<MTLDevice> getDevice() const { return device; }
   id<MTLCommandQueue> getQueue() const { return queue; }
 
-  // 1D SpMV Pipelines
-  id<MTLComputePipelineState> getSpmvPipe() const { return pipeSpmv; }
+  // 1D pipelines
   id<MTLComputePipelineState> getSpmvCoopPipe() const { return pipeSpmvCoop; }
   id<MTLComputePipelineState> getSpmvCoopStatelessPipe() const
   {
     return pipeSpmvCoopStateless;
   }
   id<MTLComputePipelineState> getDotPipe() const { return pipeDot; }
-
-  // 3D Block-SpMV Pipelines
-  id<MTLComputePipelineState> getSpmm3rhsPipe() const { return pipeSpmm3rhs; }
-  id<MTLComputePipelineState> getSpmm3rhs1tStatelessPipe() const
+  id<MTLComputePipelineState> getCgInitResPDot1DPipe() const
   {
-    return pipeSpmm3rhs1tStateless;
+    return pipeCgInitResPDot1D;
   }
-  id<MTLComputePipelineState> getSpmm3rhsCoopPipe() const
+  id<MTLComputePipelineState> getCgInitState1DPipe() const
   {
-    return pipeSpmm3rhsCoop;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsStatelessPipe() const
-  {
-    return pipeSpmm3rhsStateless;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsCoop2Pipe() const
-  {
-    return pipeSpmm3rhsCoop2;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsCoop2StatelessPipe() const
-  {
-    return pipeSpmm3rhsCoop2Stateless;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsCoop4Pipe() const
-  {
-    return pipeSpmm3rhsCoop4;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsCoop4StatelessPipe() const
-  {
-    return pipeSpmm3rhsCoop4Stateless;
-  }
-
-  id<MTLComputePipelineState> getAdaptiveSpmm3rhsCoopPipe(
-    double avgEntriesPerRow,
-    uint32_t& coopWidth) const
-  {
-    if (avgEntriesPerRow <= 3.8 && pipeSpmm3rhsCoop2) {
-      coopWidth = 2;
-      return pipeSpmm3rhsCoop2;
-    } else if (avgEntriesPerRow <= 7.0 && pipeSpmm3rhsCoop4) {
-      coopWidth = 4;
-      return pipeSpmm3rhsCoop4;
-    } else {
-      coopWidth = 8;
-      return pipeSpmm3rhsCoop;
-    }
-  }
-
-  id<MTLComputePipelineState> getAdaptiveSpmm3rhsStatelessPipe(
-    double avgEntriesPerRow,
-    uint32_t& coopWidth) const
-  {
-    if (avgEntriesPerRow <= 3.8 && pipeSpmm3rhsCoop2Stateless) {
-      coopWidth = 2;
-      return pipeSpmm3rhsCoop2Stateless;
-    } else if (avgEntriesPerRow <= 7.0 && pipeSpmm3rhsCoop4Stateless) {
-      coopWidth = 4;
-      return pipeSpmm3rhsCoop4Stateless;
-    } else {
-      coopWidth = 8;
-      return pipeSpmm3rhsStateless;
-    }
-  }
-
-  // Hybrid degree-aware getters
-  id<MTLComputePipelineState> getSpmm3rhsHybridLowCoop2Pipe() const
-  {
-    return pipeSpmm3rhsHybridLowCoop2;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsHybridLowCoop2StatelessPipe() const
-  {
-    return pipeSpmm3rhsHybridLowCoop2Stateless;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsHybridHighCoop8Pipe() const
-  {
-    return pipeSpmm3rhsHybridHighCoop8;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsHybridHighCoop8StatelessPipe() const
-  {
-    return pipeSpmm3rhsHybridHighCoop8Stateless;
-  }
-  id<MTLComputePipelineState> getSpmm3rhsHybridHighCoop16StatelessPipe() const
-  {
-    return pipeSpmm3rhsHybridHighCoop16Stateless;
-  }
-
-  id<MTLComputePipelineState> getDot3DPipe() const { return pipeDot3D; }
-
-  // Jacobi Preconditioning Pipelines
-  id<MTLComputePipelineState> getExtractInvDiagPipe() const
-  {
-    return pipeExtractInvDiag;
+    return pipeCgInitState1D;
   }
   id<MTLComputePipelineState> getPcgJacobiDot1DPipe() const
   {
     return pipePcgJacobiDot1D;
   }
-  id<MTLComputePipelineState> getPcgJacobiDot3DPipe() const
-  {
-    return pipePcgJacobiDot3D;
-  }
   id<MTLComputePipelineState> getPcgUpdateP1DPipe() const
   {
     return pipePcgUpdateP1D;
   }
-  id<MTLComputePipelineState> getPcgUpdateP3DPipe() const
-  {
-    return pipePcgUpdateP3D;
-  }
-
-  // CG pipelines
   id<MTLComputePipelineState> getCgAlphaPipe() const { return pipeCgAlpha; }
   id<MTLComputePipelineState> getCgUpdateXRPipe() const
   {
     return pipeCgUpdateXR;
   }
-  id<MTLComputePipelineState> getCgUpdateXR3DPipe() const
-  {
-    return pipeCgUpdateXR3D;
-  }
   id<MTLComputePipelineState> getCgBetaPipe() const { return pipeCgBeta; }
-  id<MTLComputePipelineState> getCgUpdatePPipe() const { return pipeCgUpdateP; }
+
+  // 3D float4 stateless SpMM pipelines
+  id<MTLComputePipelineState> getSpmm3rhs1tStatelessF4Pipe() const
+  {
+    return pipeSpmm3rhs1tStatelessF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsCoop2StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsCoop2StatelessF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsCoop4StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsCoop4StatelessF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsCoop8StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsCoop8StatelessF4;
+  }
+  id<MTLComputePipelineState> getAdaptiveSpmm3rhsStatelessF4Pipe(
+    double avgEntriesPerRow,
+    uint32_t& coopWidth) const
+  {
+    if (avgEntriesPerRow <= 8.0) {
+      coopWidth = 1;
+      return pipeSpmm3rhs1tStatelessF4;
+    }
+    coopWidth = 4;
+    return pipeSpmm3rhsCoop4StatelessF4;
+  }
+
+  // Hybrid degree-aware stateless float4 getters
+  id<MTLComputePipelineState> getSpmm3rhsHybridLowCoop2StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsHybridLowCoop2StatelessF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsHybridHighCoop8StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsHybridHighCoop8StatelessF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsHybridHighCoop16StatelessF4Pipe() const
+  {
+    return pipeSpmm3rhsHybridHighCoop16StatelessF4;
+  }
+
+  // Fused 3D PCG float4 pipelines
+  id<MTLComputePipelineState> getSpmm3rhs1tDotF4Pipe() const
+  {
+    return pipeSpmm3rhs1tDotF4;
+  }
+  id<MTLComputePipelineState> getSpmm3rhsCoop4DotF4Pipe() const
+  {
+    return pipeSpmm3rhsCoop4DotF4;
+  }
+  id<MTLComputePipelineState> getCgAlpha3DPipe() const { return pipeCgAlpha3D; }
+  id<MTLComputePipelineState> getCgUpdateXRJacobiDot3DF4Pipe() const
+  {
+    return pipeCgUpdateXRJacobiDot3DF4;
+  }
+  id<MTLComputePipelineState> getCgBeta3DPipe() const { return pipeCgBeta3D; }
+  id<MTLComputePipelineState> getPcgUpdateP3DF4Pipe() const
+  {
+    return pipePcgUpdateP3DF4;
+  }
+  id<MTLComputePipelineState> getCgInitResPDot3DF4Pipe() const
+  {
+    return pipeCgInitResPDot3DF4;
+  }
+  id<MTLComputePipelineState> getCgInitState3DPipe() const
+  {
+    return pipeCgInitState3D;
+  }
+
+  // Jacobi extraction
+  id<MTLComputePipelineState> getExtractInvDiagPipe() const
+  {
+    return pipeExtractInvDiag;
+  }
 
   // COM projection pipelines
-  id<MTLComputePipelineState> getComReduce3DPipe() const
+  id<MTLComputePipelineState> getComReduce3DF4Pipe() const
   {
-    return pipeComReduce3D;
+    return pipeComReduce3DF4;
   }
-  id<MTLComputePipelineState> getComFinalize3DPipe() const
+  id<MTLComputePipelineState> getComFinalize3DF4Pipe() const
   {
-    return pipeComFinalize3D;
+    return pipeComFinalize3DF4;
   }
-  id<MTLComputePipelineState> getComProject3DPipe() const
+  id<MTLComputePipelineState> getComProject3DF4Pipe() const
   {
-    return pipeComProject3D;
+    return pipeComProject3DF4;
+  }
+  id<MTLComputePipelineState> getComReduce3DPackedPipe() const
+  {
+    return pipeComReduce3DPacked;
+  }
+  id<MTLComputePipelineState> getComProject3DPackedPipe() const
+  {
+    return pipeComProject3DPacked;
   }
   id<MTLComputePipelineState> getComReduce1DPipe() const
   {
@@ -1185,10 +1279,10 @@ public:
     return pipeComProject1D;
   }
 
-  // End-to-end Relaxation Pipeline
-  id<MTLComputePipelineState> getEvalSpringsPipe() const
+  // Spring evaluation pipeline (float4 coords)
+  id<MTLComputePipelineState> getEvalSpringsF4Pipe() const
   {
-    return pipeEvalSprings;
+    return pipeEvalSpringsF4;
   }
 
 private:
@@ -1196,54 +1290,48 @@ private:
   id<MTLDevice> device = nil;
   id<MTLCommandQueue> queue = nil;
 
-  // Pipeline states (1D)
-  id<MTLComputePipelineState> pipeSpmv = nil;
+  // 1D pipelines
   id<MTLComputePipelineState> pipeSpmvCoop = nil;
   id<MTLComputePipelineState> pipeSpmvCoopStateless = nil;
   id<MTLComputePipelineState> pipeDot = nil;
-
-  // Pipeline states (3D Block-SpMV)
-  id<MTLComputePipelineState> pipeSpmm3rhs = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhs1tStateless = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsCoop = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsStateless = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsCoop2 = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsCoop2Stateless = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsCoop4 = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsCoop4Stateless = nil;
-  id<MTLComputePipelineState> pipeDot3D = nil;
-
-  // Jacobi pipelines
-  id<MTLComputePipelineState> pipeExtractInvDiag = nil;
+  id<MTLComputePipelineState> pipeCgInitResPDot1D = nil;
+  id<MTLComputePipelineState> pipeCgInitState1D = nil;
   id<MTLComputePipelineState> pipePcgJacobiDot1D = nil;
-  id<MTLComputePipelineState> pipePcgJacobiDot3D = nil;
   id<MTLComputePipelineState> pipePcgUpdateP1D = nil;
-  id<MTLComputePipelineState> pipePcgUpdateP3D = nil;
-
-  // CG pipelines
   id<MTLComputePipelineState> pipeCgAlpha = nil;
   id<MTLComputePipelineState> pipeCgUpdateXR = nil;
-  id<MTLComputePipelineState> pipeCgUpdateXR3D = nil;
   id<MTLComputePipelineState> pipeCgBeta = nil;
-  id<MTLComputePipelineState> pipeCgUpdateP = nil;
 
-  // COM projection pipelines
-  id<MTLComputePipelineState> pipeComReduce3D = nil;
-  id<MTLComputePipelineState> pipeComFinalize3D = nil;
-  id<MTLComputePipelineState> pipeComProject3D = nil;
+  // 3D stateless float4 pipelines
+  id<MTLComputePipelineState> pipeSpmm3rhs1tStatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsCoop2StatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsCoop4StatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsCoop8StatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsHybridLowCoop2StatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsHybridHighCoop8StatelessF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsHybridHighCoop16StatelessF4 = nil;
+
+  // Fused 3D PCG float4 pipelines
+  id<MTLComputePipelineState> pipeSpmm3rhs1tDotF4 = nil;
+  id<MTLComputePipelineState> pipeSpmm3rhsCoop4DotF4 = nil;
+  id<MTLComputePipelineState> pipeCgAlpha3D = nil;
+  id<MTLComputePipelineState> pipeCgUpdateXRJacobiDot3DF4 = nil;
+  id<MTLComputePipelineState> pipeCgBeta3D = nil;
+  id<MTLComputePipelineState> pipePcgUpdateP3DF4 = nil;
+  id<MTLComputePipelineState> pipeCgInitResPDot3DF4 = nil;
+  id<MTLComputePipelineState> pipeCgInitState3D = nil;
+
+  // Shared helper pipelines
+  id<MTLComputePipelineState> pipeExtractInvDiag = nil;
+  id<MTLComputePipelineState> pipeComReduce3DF4 = nil;
+  id<MTLComputePipelineState> pipeComFinalize3DF4 = nil;
+  id<MTLComputePipelineState> pipeComProject3DF4 = nil;
+  id<MTLComputePipelineState> pipeComReduce3DPacked = nil;
+  id<MTLComputePipelineState> pipeComProject3DPacked = nil;
   id<MTLComputePipelineState> pipeComReduce1D = nil;
   id<MTLComputePipelineState> pipeComFinalize1D = nil;
   id<MTLComputePipelineState> pipeComProject1D = nil;
-
-  // End-to-end Relaxation Pipeline
-  id<MTLComputePipelineState> pipeEvalSprings = nil;
-
-  // Hybrid degree-aware SpMM pipelines
-  id<MTLComputePipelineState> pipeSpmm3rhsHybridLowCoop2 = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsHybridLowCoop2Stateless = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsHybridHighCoop8 = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsHybridHighCoop8Stateless = nil;
-  id<MTLComputePipelineState> pipeSpmm3rhsHybridHighCoop16Stateless = nil;
+  id<MTLComputePipelineState> pipeEvalSpringsF4 = nil;
 
   MetalFBSBackend()
   {
@@ -1276,44 +1364,47 @@ private:
         return pipeline;
       };
 
-      pipeSpmv = make(@"csr_spmv");
       pipeSpmvCoop = make(@"csr_spmv_coop8");
       pipeSpmvCoopStateless = make(@"csr_spmv_coop8_stateless");
       pipeDot = make(@"dot_product");
-      pipeSpmm3rhs = make(@"csr_spmm_3rhs");
-      pipeSpmm3rhs1tStateless = make(@"csr_spmm_3rhs_1t_stateless");
-      pipeSpmm3rhsCoop = make(@"csr_spmm_3rhs_coop8");
-      pipeSpmm3rhsStateless = make(@"csr_spmm_3rhs_stateless");
-      pipeSpmm3rhsCoop2 = make(@"csr_spmm_3rhs_coop2");
-      pipeSpmm3rhsCoop2Stateless = make(@"csr_spmm_3rhs_coop2_stateless");
-      pipeSpmm3rhsCoop4 = make(@"csr_spmm_3rhs_coop4");
-      pipeSpmm3rhsCoop4Stateless = make(@"csr_spmm_3rhs_coop4_stateless");
-      pipeDot3D = make(@"dot_product_3d");
-      pipeSpmm3rhsHybridLowCoop2 = make(@"csr_spmm_3rhs_hybrid_low_coop2");
-      pipeSpmm3rhsHybridLowCoop2Stateless =
-        make(@"csr_spmm_3rhs_hybrid_low_coop2_stateless");
-      pipeSpmm3rhsHybridHighCoop8 = make(@"csr_spmm_3rhs_hybrid_high_coop8");
-      pipeSpmm3rhsHybridHighCoop8Stateless =
-        make(@"csr_spmm_3rhs_hybrid_high_coop8_stateless");
-      pipeSpmm3rhsHybridHighCoop16Stateless =
-        make(@"csr_spmm_3rhs_hybrid_high_coop16_stateless");
-      pipeExtractInvDiag = make(@"extract_inv_diagonal");
+      pipeCgInitResPDot1D = make(@"cg_init_residual_p_dot_1d");
+      pipeCgInitState1D = make(@"cg_init_state_1d");
       pipePcgJacobiDot1D = make(@"pcg_apply_jacobi_and_dot_1d");
-      pipePcgJacobiDot3D = make(@"pcg_apply_jacobi_and_dot_3d");
       pipePcgUpdateP1D = make(@"pcg_update_p_1d");
-      pipePcgUpdateP3D = make(@"pcg_update_p_3d");
       pipeCgAlpha = make(@"cg_compute_alpha");
       pipeCgUpdateXR = make(@"cg_update_x_r");
-      pipeCgUpdateXR3D = make(@"cg_update_x_r_3d");
       pipeCgBeta = make(@"cg_compute_beta");
-      pipeCgUpdateP = make(@"cg_update_p");
-      pipeComReduce3D = make(@"com_reduce_3d");
-      pipeComFinalize3D = make(@"com_finalize_3d");
-      pipeComProject3D = make(@"com_project_3d");
+
+      pipeSpmm3rhs1tStatelessF4 = make(@"csr_spmm_3rhs_1t_stateless_f4");
+      pipeSpmm3rhsCoop2StatelessF4 = make(@"csr_spmm_3rhs_coop2_stateless_f4");
+      pipeSpmm3rhsCoop4StatelessF4 = make(@"csr_spmm_3rhs_coop4_stateless_f4");
+      pipeSpmm3rhsCoop8StatelessF4 = make(@"csr_spmm_3rhs_coop8_stateless_f4");
+      pipeSpmm3rhsHybridLowCoop2StatelessF4 =
+        make(@"csr_spmm_3rhs_hybrid_low_coop2_stateless_f4");
+      pipeSpmm3rhsHybridHighCoop8StatelessF4 =
+        make(@"csr_spmm_3rhs_hybrid_high_coop8_stateless_f4");
+      pipeSpmm3rhsHybridHighCoop16StatelessF4 =
+        make(@"csr_spmm_3rhs_hybrid_high_coop16_stateless_f4");
+
+      pipeSpmm3rhs1tDotF4 = make(@"csr_spmm_3rhs_1t_dot_f4");
+      pipeSpmm3rhsCoop4DotF4 = make(@"csr_spmm_3rhs_coop4_dot_f4");
+      pipeCgAlpha3D = make(@"cg_compute_alpha_3d");
+      pipeCgUpdateXRJacobiDot3DF4 = make(@"cg_update_xr_jacobi_dot_3d_f4");
+      pipeCgBeta3D = make(@"cg_compute_beta_3d");
+      pipePcgUpdateP3DF4 = make(@"pcg_update_p_3d_f4");
+      pipeCgInitResPDot3DF4 = make(@"cg_init_residual_p_dot_3d_f4");
+      pipeCgInitState3D = make(@"cg_init_state_3d");
+
+      pipeExtractInvDiag = make(@"extract_inv_diagonal");
+      pipeComReduce3DF4 = make(@"com_reduce_3d_f4");
+      pipeComFinalize3DF4 = make(@"com_finalize_3d_f4");
+      pipeComProject3DF4 = make(@"com_project_3d_f4");
+      pipeComReduce3DPacked = make(@"com_reduce_3d_packed");
+      pipeComProject3DPacked = make(@"com_project_3d_packed");
       pipeComReduce1D = make(@"com_reduce_1d");
       pipeComFinalize1D = make(@"com_finalize_1d");
       pipeComProject1D = make(@"com_project_1d");
-      pipeEvalSprings = make(@"evaluate_springs_strain_and_inactivity");
+      pipeEvalSpringsF4 = make(@"evaluate_springs_strain_and_inactivity_f4");
 
       available = allCreated;
     }
@@ -1351,12 +1442,16 @@ public:
     return pylimer_tools::utils::makeSharedBuffer(backend.getDevice(), bytes);
   }
 
+  id<MTLBuffer> newPrivateBuffer(const size_t bytes) const
+  {
+    return pylimer_tools::utils::makePrivateBuffer(backend.getDevice(), bytes);
+  }
+
   static size_t growCapacity(const size_t required, const size_t current)
   {
     return std::max(required, current + (current / 2));
   }
 
-  // Persistent Buffer Pooling: Matrix buffers & Fingerprint Cache
   struct MatrixFingerprint
   {
     Eigen::Index rows = 0;
@@ -1455,7 +1550,7 @@ public:
 
     if (!bufInvDiag || capInvDiag < numRows) {
       size_t newCap = growCapacity(numRows, capInvDiag);
-      bufInvDiag = newSharedBuffer(newCap * sizeof(float));
+      bufInvDiag = newPrivateBuffer(newCap * sizeof(float));
       capInvDiag = newCap;
       cachedInvDiagValid = false;
     }
@@ -1497,35 +1592,28 @@ public:
     return true;
   }
 
-  void ensureInvDiagForMatrix(uint32_t numRows, bool useJacobi)
+  bool encodeExtractInvDiagIfNeeded(id<MTLComputeCommandEncoder> enc,
+                                    uint32_t numRows,
+                                    bool useJacobi)
   {
-    if (cachedMatrixValid && cachedInvDiagValid &&
-        cachedInvDiagIsJacobi == useJacobi) {
-      return;
+    if (!useJacobi || (cachedMatrixValid && cachedInvDiagValid)) {
+      return false;
     }
-
-    if (useJacobi) {
-      id<MTLCommandBuffer> cmd = [backend.getQueue() commandBuffer];
-      id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      [enc setComputePipelineState:backend.getExtractInvDiagPipe()];
-      [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-      [enc setBuffer:bufColIdx offset:0 atIndex:1];
-      [enc setBuffer:bufValues offset:0 atIndex:2];
-      [enc setBuffer:bufInvDiag offset:0 atIndex:3];
-      [enc setBytes:&numRows length:sizeof(uint32_t) atIndex:4];
-      [enc dispatchThreads:MTLSizeMake(numRows, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(std::min(numRows, 256u), 1, 1)];
-      [enc endEncoding];
-      commitAndWait(cmd);
-    } else {
-      mapFloats(bufInvDiag, numRows).setOnes();
-    }
-
-    cachedInvDiagValid = true;
-    cachedInvDiagIsJacobi = useJacobi;
+    [enc setComputePipelineState:backend.getExtractInvDiagPipe()];
+    [enc setBuffer:bufRowPtr offset:0 atIndex:0];
+    [enc setBuffer:bufColIdx offset:0 atIndex:1];
+    [enc setBuffer:bufValues offset:0 atIndex:2];
+    [enc setBuffer:bufInvDiag offset:0 atIndex:3];
+    [enc setBytes:&numRows length:sizeof(uint32_t) atIndex:4];
+    [enc dispatchThreads:MTLSizeMake(numRows, 1, 1)
+      threadsPerThreadgroup:MTLSizeMake(std::min(numRows, 256u), 1, 1)];
+    return true;
   }
 
-  void ensureCommonVectorBuffers(size_t N)
+  void markInvDiagValid() { cachedInvDiagValid = true; }
+
+  // 1D tightly-packed float vector buffers
+  void ensureCommonVectorBuffers1D(size_t N)
   {
     if (!bufB || capN < N) {
       size_t newCap = growCapacity(N, capN);
@@ -1535,46 +1623,110 @@ public:
     }
   }
 
-  void uploadCoordinates(const Eigen::VectorXd& coordinates)
+  void ensureCgBuffers1D(size_t N, size_t numTgs)
   {
-    // Metal buffers cannot be empty
-    ensureCommonVectorBuffers(
-      std::max<size_t>(static_cast<size_t>(coordinates.size()), 1));
-    mapFloats(bufX, coordinates.size()) = coordinates.cast<float>();
-  }
-
-  void ensureCgBuffers(size_t N, size_t numTgs)
-  {
-    ensureCommonVectorBuffers(N);
+    ensureCommonVectorBuffers1D(N);
     if (!bufR || capCgVectors < N) {
       size_t newCap = growCapacity(N, capCgVectors);
-      bufR = newSharedBuffer(newCap * sizeof(float));
-      bufP = newSharedBuffer(newCap * sizeof(float));
-      bufAp = newSharedBuffer(newCap * sizeof(float));
-      bufZ = newSharedBuffer(newCap * sizeof(float));
+      bufR = newPrivateBuffer(newCap * sizeof(float));
+      bufP = newPrivateBuffer(newCap * sizeof(float));
+      bufAp = newPrivateBuffer(newCap * sizeof(float));
+      bufZ = newPrivateBuffer(newCap * sizeof(float));
       capCgVectors = newCap;
     }
-
     if (!bufPartial || capPartial < numTgs) {
       size_t newCap = growCapacity(numTgs, capPartial);
-      bufPartial = newSharedBuffer(newCap * sizeof(float));
+      bufPartial = newPrivateBuffer(newCap * sizeof(float));
       capPartial = newCap;
     }
-
     if (!bufCGState) {
       bufCGState = newSharedBuffer(sizeof(CGState));
     }
+  }
+
+  // 3D 16-byte aligned float4 vector buffers
+  void ensureCommonVectorBuffers3D(size_t numNodes)
+  {
+    if (!bufB4 || capNodes4 < numNodes) {
+      size_t newCap = growCapacity(numNodes, capNodes4);
+      bufB4 = newSharedBuffer(newCap * sizeof(simd_float4));
+      bufX4 = newSharedBuffer(newCap * sizeof(simd_float4));
+      capNodes4 = newCap;
+    }
+  }
+
+  void ensureCgBuffers3D(size_t numNodes, size_t numTgs)
+  {
+    ensureCommonVectorBuffers3D(numNodes);
+    if (!bufR4 || capCgVectors4 < numNodes) {
+      size_t newCap = growCapacity(numNodes, capCgVectors4);
+      bufR4 = newPrivateBuffer(newCap * sizeof(simd_float4));
+      bufP4 = newPrivateBuffer(newCap * sizeof(simd_float4));
+      bufAp4 = newPrivateBuffer(newCap * sizeof(simd_float4));
+      capCgVectors4 = newCap;
+    }
+    if (!bufPartial4 || capPartial4 < numTgs) {
+      size_t newCap = growCapacity(numTgs, capPartial4);
+      bufPartial4 = newPrivateBuffer(newCap * sizeof(simd_float4));
+      capPartial4 = newCap;
+    }
+    if (!bufCGState3D) {
+      bufCGState3D = newSharedBuffer(sizeof(CGState3D));
+    }
+  }
+
+  void uploadVector3D(id<MTLBuffer> buf4, const Eigen::VectorXd& vec)
+  {
+    const size_t numNodes = static_cast<size_t>(vec.size() / 3);
+    simd_float4* const dst = static_cast<simd_float4*>([buf4 contents]);
+    const double* const src = vec.data();
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (numNodes > 8192)
+#endif
+    for (size_t i = 0; i < numNodes; ++i) {
+      dst[i] = simd_make_float4(static_cast<float>(src[3 * i + 0]),
+                                static_cast<float>(src[3 * i + 1]),
+                                static_cast<float>(src[3 * i + 2]),
+                                0.0f);
+    }
+  }
+
+  void uploadCoordinates3D(const Eigen::VectorXd& coordinates)
+  {
+    const size_t numNodes = static_cast<size_t>(coordinates.size() / 3);
+    // Metal buffers cannot be empty
+    ensureCommonVectorBuffers3D(std::max<size_t>(numNodes, 1));
+    uploadVector3D(bufX4, coordinates);
+  }
+
+  Eigen::VectorXd downloadVector3D(id<MTLBuffer> buf4,
+                                   const size_t numNodes) const
+  {
+    Eigen::VectorXd out(static_cast<Eigen::Index>(numNodes * 3));
+    const simd_float4* const src =
+      static_cast<const simd_float4*>([buf4 contents]);
+    double* const dst = out.data();
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (numNodes > 8192)
+#endif
+    for (size_t i = 0; i < numNodes; ++i) {
+      const simd_float4 v = src[i];
+      dst[3 * i + 0] = static_cast<double>(v.x);
+      dst[3 * i + 1] = static_cast<double>(v.y);
+      dst[3 * i + 2] = static_cast<double>(v.z);
+    }
+    return out;
   }
 
   void ensureComBuffers(size_t numTgs)
   {
     if (!bufComPartial || capComPartial < numTgs) {
       size_t newCap = growCapacity(numTgs, capComPartial);
-      bufComPartial = newSharedBuffer(newCap * sizeof(simd_float3));
+      bufComPartial = newPrivateBuffer(newCap * sizeof(simd_float4));
       capComPartial = newCap;
     }
     if (!bufComResult) {
-      bufComResult = newSharedBuffer(sizeof(simd_float3));
+      bufComResult = newPrivateBuffer(sizeof(simd_float4));
     }
   }
 
@@ -1594,27 +1746,36 @@ public:
     }
   }
 
-  // Persistent Buffer Getters
+  // Matrix getters
   id<MTLBuffer> getBufRowPtr() const { return bufRowPtr; }
   id<MTLBuffer> getBufColIdx() const { return bufColIdx; }
   id<MTLBuffer> getBufValues() const { return bufValues; }
   id<MTLBuffer> getBufInvDiag() const { return bufInvDiag; }
+
+  // 1D getters
   id<MTLBuffer> getBufB() const { return bufB; }
   id<MTLBuffer> getBufX() const { return bufX; }
-
-  // CG buffers
   id<MTLBuffer> getBufR() const { return bufR; }
   id<MTLBuffer> getBufP() const { return bufP; }
   id<MTLBuffer> getBufAp() const { return bufAp; }
   id<MTLBuffer> getBufZ() const { return bufZ; }
   id<MTLBuffer> getBufCGState() const { return bufCGState; }
-
-  // Reductions
   id<MTLBuffer> getBufPartial() const { return bufPartial; }
+
+  // 3D float4 getters
+  id<MTLBuffer> getBufB4() const { return bufB4; }
+  id<MTLBuffer> getBufX4() const { return bufX4; }
+  id<MTLBuffer> getBufR4() const { return bufR4; }
+  id<MTLBuffer> getBufP4() const { return bufP4; }
+  id<MTLBuffer> getBufAp4() const { return bufAp4; }
+  id<MTLBuffer> getBufPartial4() const { return bufPartial4; }
+  id<MTLBuffer> getBufCGState3D() const { return bufCGState3D; }
+
+  // COM getters
   id<MTLBuffer> getBufComPartial() const { return bufComPartial; }
   id<MTLBuffer> getBufComResult() const { return bufComResult; }
 
-  // Relaxation buffers
+  // Relaxation getters
   id<MTLBuffer> getBufSpringIndexA() const { return bufSpringIndexA; }
   id<MTLBuffer> getBufSpringIndexB() const { return bufSpringIndexB; }
   id<MTLBuffer> getBufSpringBoxOffset() const { return bufSpringBoxOffset; }
@@ -1622,73 +1783,39 @@ public:
   id<MTLBuffer> getBufSpringFlags() const { return bufSpringFlags; }
   id<MTLBuffer> getBufFlaggedCounters() const { return bufFlaggedCounters; }
 
-  // Encode Center-of-Mass projection onto encoder. Requires a preceding
-  // ensureComBuffers(): allocating here could throw with the encoder still
-  // open.
-  void encodeComProjection(id<MTLComputeCommandEncoder> enc,
-                           id<MTLBuffer> bufTarget,
-                           uint32_t N)
+  void encodeComProjection3D(id<MTLComputeCommandEncoder> enc,
+                             id<MTLBuffer> bufTarget4,
+                             const uint32_t numNodes)
   {
-    uint32_t tg_size = 256;
+    encodeComProjection(enc,
+                        bufTarget4,
+                        numNodes,
+                        backend.getComReduce3DF4Pipe(),
+                        backend.getComFinalize3DF4Pipe(),
+                        backend.getComProject3DF4Pipe(),
+                        sizeof(simd_float4));
+  }
+
+  void encodeComProjection1D(id<MTLComputeCommandEncoder> enc,
+                             id<MTLBuffer> bufTarget,
+                             const uint32_t N)
+  {
     if (N % 3 == 0) {
-      uint32_t numNodes = N / 3;
-      uint32_t num_tgs = (numNodes + tg_size - 1) / tg_size;
-
-      [enc setComputePipelineState:backend.getComReduce3DPipe()];
-      [enc setBuffer:bufTarget offset:0 atIndex:0];
-      [enc setBuffer:bufComPartial offset:0 atIndex:1];
-      [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:2];
-      [enc setThreadgroupMemoryLength:sizeof(simd_float3) * tg_size atIndex:0];
-      [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-      [enc setComputePipelineState:backend.getComFinalize3DPipe()];
-      [enc setBuffer:bufComPartial offset:0 atIndex:0];
-      [enc setBuffer:bufComResult offset:0 atIndex:1];
-      [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-      [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:3];
-      [enc setThreadgroupMemoryLength:sizeof(simd_float3) * tg_size atIndex:0];
-      [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-      [enc setComputePipelineState:backend.getComProject3DPipe()];
-      [enc setBuffer:bufTarget offset:0 atIndex:0];
-      [enc setBuffer:bufComResult offset:0 atIndex:1];
-      [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:2];
-      [enc dispatchThreads:MTLSizeMake(numNodes, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(std::min(numNodes, 256u), 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+      encodeComProjection(enc,
+                          bufTarget,
+                          N / 3,
+                          backend.getComReduce3DPackedPipe(),
+                          backend.getComFinalize3DF4Pipe(),
+                          backend.getComProject3DPackedPipe(),
+                          sizeof(simd_float4));
     } else {
-      uint32_t num_tgs = (N + tg_size - 1) / tg_size;
-
-      [enc setComputePipelineState:backend.getComReduce1DPipe()];
-      [enc setBuffer:bufTarget offset:0 atIndex:0];
-      [enc setBuffer:bufComPartial offset:0 atIndex:1];
-      [enc setBytes:&N length:sizeof(uint32_t) atIndex:2];
-      [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-      [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-      [enc setComputePipelineState:backend.getComFinalize1DPipe()];
-      [enc setBuffer:bufComPartial offset:0 atIndex:0];
-      [enc setBuffer:bufComResult offset:0 atIndex:1];
-      [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-      [enc setBytes:&N length:sizeof(uint32_t) atIndex:3];
-      [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-      [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-      [enc setComputePipelineState:backend.getComProject1DPipe()];
-      [enc setBuffer:bufTarget offset:0 atIndex:0];
-      [enc setBuffer:bufComResult offset:0 atIndex:1];
-      [enc setBytes:&N length:sizeof(uint32_t) atIndex:2];
-      [enc dispatchThreads:MTLSizeMake(N, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
-      [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+      encodeComProjection(enc,
+                          bufTarget,
+                          N,
+                          backend.getComReduce1DPipe(),
+                          backend.getComFinalize1DPipe(),
+                          backend.getComProject1DPipe(),
+                          sizeof(float));
     }
   }
 
@@ -1727,29 +1854,22 @@ public:
     cachedHybridValid = cachedMatrixValid;
   }
 
-  void encodeHybridSpmm3rhs(id<MTLComputeCommandEncoder> enc,
-                            id<MTLBuffer> inBufX,
-                            id<MTLBuffer> outBufY,
-                            id<MTLBuffer> stateBuf = nil,
-                            uint32_t highCoopWidth = 8)
+  void encodeHybridSpmm3rhsStatelessF4(id<MTLComputeCommandEncoder> enc,
+                                       id<MTLBuffer> inBufX4,
+                                       id<MTLBuffer> outBufY4,
+                                       uint32_t highCoopWidth = 8)
   {
     if (numLowDegreeRows > 0) {
-      id<MTLComputePipelineState> pLow =
-        (stateBuf != nil) ? backend.getSpmm3rhsHybridLowCoop2Pipe()
-                          : backend.getSpmm3rhsHybridLowCoop2StatelessPipe();
-      [enc setComputePipelineState:pLow];
+      [enc
+        setComputePipelineState:backend
+                                  .getSpmm3rhsHybridLowCoop2StatelessF4Pipe()];
       [enc setBuffer:bufLowDegreeRows offset:0 atIndex:0];
       [enc setBuffer:bufRowPtr offset:0 atIndex:1];
       [enc setBuffer:bufColIdx offset:0 atIndex:2];
       [enc setBuffer:bufValues offset:0 atIndex:3];
-      [enc setBuffer:inBufX offset:0 atIndex:4];
-      [enc setBuffer:outBufY offset:0 atIndex:5];
-      if (stateBuf != nil) {
-        [enc setBuffer:stateBuf offset:0 atIndex:6];
-        [enc setBytes:&numLowDegreeRows length:sizeof(uint32_t) atIndex:7];
-      } else {
-        [enc setBytes:&numLowDegreeRows length:sizeof(uint32_t) atIndex:6];
-      }
+      [enc setBuffer:inBufX4 offset:0 atIndex:4];
+      [enc setBuffer:outBufY4 offset:0 atIndex:5];
+      [enc setBytes:&numLowDegreeRows length:sizeof(uint32_t) atIndex:6];
       uint32_t threads = numLowDegreeRows * 2;
       [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(std::min(threads, 256u), 1, 1)];
@@ -1758,28 +1878,21 @@ public:
     if (numHighDegreeRows > 0) {
       id<MTLComputePipelineState> pHigh;
       uint32_t effectiveHighWidth = highCoopWidth;
-      if (highCoopWidth == 16 && stateBuf == nil &&
-          backend.getSpmm3rhsHybridHighCoop16StatelessPipe()) {
-        pHigh = backend.getSpmm3rhsHybridHighCoop16StatelessPipe();
+      if (highCoopWidth == 16 &&
+          backend.getSpmm3rhsHybridHighCoop16StatelessF4Pipe()) {
+        pHigh = backend.getSpmm3rhsHybridHighCoop16StatelessF4Pipe();
       } else {
         effectiveHighWidth = 8;
-        pHigh = (stateBuf != nil)
-                  ? backend.getSpmm3rhsHybridHighCoop8Pipe()
-                  : backend.getSpmm3rhsHybridHighCoop8StatelessPipe();
+        pHigh = backend.getSpmm3rhsHybridHighCoop8StatelessF4Pipe();
       }
       [enc setComputePipelineState:pHigh];
       [enc setBuffer:bufHighDegreeRows offset:0 atIndex:0];
       [enc setBuffer:bufRowPtr offset:0 atIndex:1];
       [enc setBuffer:bufColIdx offset:0 atIndex:2];
       [enc setBuffer:bufValues offset:0 atIndex:3];
-      [enc setBuffer:inBufX offset:0 atIndex:4];
-      [enc setBuffer:outBufY offset:0 atIndex:5];
-      if (stateBuf != nil) {
-        [enc setBuffer:stateBuf offset:0 atIndex:6];
-        [enc setBytes:&numHighDegreeRows length:sizeof(uint32_t) atIndex:7];
-      } else {
-        [enc setBytes:&numHighDegreeRows length:sizeof(uint32_t) atIndex:6];
-      }
+      [enc setBuffer:inBufX4 offset:0 atIndex:4];
+      [enc setBuffer:outBufY4 offset:0 atIndex:5];
+      [enc setBytes:&numHighDegreeRows length:sizeof(uint32_t) atIndex:6];
       uint32_t threads = numHighDegreeRows * effectiveHighWidth;
       [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(std::min(threads, 256u), 1, 1)];
@@ -1787,32 +1900,83 @@ public:
   }
 
 private:
+  /** Subtract the mean of the `count` elements of the target buffer. */
+  void encodeComProjection(id<MTLComputeCommandEncoder> enc,
+                           id<MTLBuffer> bufTarget,
+                           const uint32_t count,
+                           id<MTLComputePipelineState> reducePipe,
+                           id<MTLComputePipelineState> finalizePipe,
+                           id<MTLComputePipelineState> projectPipe,
+                           const size_t bytesPerSimdSum)
+  {
+    const uint32_t tg_size = 256;
+    const uint32_t num_tgs = (count + tg_size - 1) / tg_size;
+    const size_t simdScratchBytes = bytesPerSimdSum * 8;
+
+    [enc setComputePipelineState:reducePipe];
+    [enc setBuffer:bufTarget offset:0 atIndex:0];
+    [enc setBuffer:bufComPartial offset:0 atIndex:1];
+    [enc setBytes:&count length:sizeof(uint32_t) atIndex:2];
+    [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+    [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+    [enc setComputePipelineState:finalizePipe];
+    [enc setBuffer:bufComPartial offset:0 atIndex:0];
+    [enc setBuffer:bufComResult offset:0 atIndex:1];
+    [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
+    [enc setBytes:&count length:sizeof(uint32_t) atIndex:3];
+    [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+    [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+    [enc setComputePipelineState:projectPipe];
+    [enc setBuffer:bufTarget offset:0 atIndex:0];
+    [enc setBuffer:bufComResult offset:0 atIndex:1];
+    [enc setBytes:&count length:sizeof(uint32_t) atIndex:2];
+    [enc dispatchThreads:MTLSizeMake(count, 1, 1)
+      threadsPerThreadgroup:MTLSizeMake(std::min(count, tg_size), 1, 1)];
+  }
+
   const MetalFBSBackend& backend;
 
-  // Persistent MTLBuffers
+  // Matrix buffers (bufInvDiag is GPU-only private)
   id<MTLBuffer> bufRowPtr = nil;
   id<MTLBuffer> bufColIdx = nil;
   id<MTLBuffer> bufValues = nil;
   id<MTLBuffer> bufInvDiag = nil;
-  id<MTLBuffer> bufB = nil;
-  id<MTLBuffer> bufX = nil;
 
+  // Hybrid degree buffers
   id<MTLBuffer> bufLowDegreeRows = nil;
   id<MTLBuffer> bufHighDegreeRows = nil;
   size_t capHybridRows = 0;
   uint32_t numLowDegreeRows = 0;
   uint32_t numHighDegreeRows = 0;
 
+  // 1D tightly-packed float buffers (scratch buffers are GPU-only private)
+  id<MTLBuffer> bufB = nil;
+  id<MTLBuffer> bufX = nil;
   id<MTLBuffer> bufR = nil;
   id<MTLBuffer> bufP = nil;
   id<MTLBuffer> bufAp = nil;
   id<MTLBuffer> bufZ = nil;
+  id<MTLBuffer> bufPartial = nil;
   id<MTLBuffer> bufCGState = nil;
 
-  id<MTLBuffer> bufPartial = nil;
+  // 3D 16-byte aligned float4 buffers (scratch buffers are GPU-only private)
+  id<MTLBuffer> bufB4 = nil;
+  id<MTLBuffer> bufX4 = nil;
+  id<MTLBuffer> bufR4 = nil;
+  id<MTLBuffer> bufP4 = nil;
+  id<MTLBuffer> bufAp4 = nil;
+  id<MTLBuffer> bufPartial4 = nil;
+  id<MTLBuffer> bufCGState3D = nil;
+
+  // COM buffers (GPU-only private)
   id<MTLBuffer> bufComPartial = nil;
   id<MTLBuffer> bufComResult = nil;
 
+  // Relaxation buffers
   id<MTLBuffer> bufSpringIndexA = nil;
   id<MTLBuffer> bufSpringIndexB = nil;
   id<MTLBuffer> bufSpringBoxOffset = nil;
@@ -1828,6 +1992,9 @@ private:
   size_t capN = 0;
   size_t capCgVectors = 0;
   size_t capPartial = 0;
+  size_t capNodes4 = 0;
+  size_t capCgVectors4 = 0;
+  size_t capPartial4 = 0;
   size_t capComPartial = 0;
   size_t capSprings = 0;
 
@@ -1835,7 +2002,6 @@ private:
   MatrixFingerprint cachedMatrixFp = {};
   bool cachedMatrixValid = false;
   bool cachedInvDiagValid = false;
-  bool cachedInvDiagIsJacobi = false;
   bool cachedHybridValid = false;
 };
 
@@ -1915,17 +2081,40 @@ computeScalarMatrixVector3D_f64(const Eigen::SparseMatrix<double>& scalarA,
     return y;
   }
 
-  const Eigen::Matrix<double, Eigen::Dynamic, 3> xMat =
-    Eigen::Map<const Eigen::Matrix<double, 3, Eigen::Dynamic>>(
-      x.data(), 3, numNodes)
-      .transpose();
-  Eigen::Map<Eigen::Matrix<double, 3, Eigen::Dynamic>>(y.data(), 3, numNodes)
-    .noalias() = (scalarA * xMat).transpose();
+  const Eigen::SparseMatrix<double>::StorageIndex* const outerPtr =
+    scalarA.outerIndexPtr();
+  const Eigen::SparseMatrix<double>::StorageIndex* const innerPtr =
+    scalarA.innerIndexPtr();
+  const double* const valPtr = scalarA.valuePtr();
+  const double* const xPtr = x.data();
+  double* const yPtr = y.data();
+
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (scalarA.nonZeros() > 16384)
+#endif
+  for (Eigen::Index row = 0; row < numNodes; ++row) {
+    double sx = 0.0;
+    double sy = 0.0;
+    double sz = 0.0;
+    const Eigen::SparseMatrix<double>::StorageIndex start = outerPtr[row];
+    const Eigen::SparseMatrix<double>::StorageIndex end = outerPtr[row + 1];
+    for (Eigen::SparseMatrix<double>::StorageIndex k = start; k < end; ++k) {
+      const double v = valPtr[k];
+      const Eigen::Index c3 = static_cast<Eigen::Index>(innerPtr[k]) * 3;
+      sx += v * xPtr[c3 + 0];
+      sy += v * xPtr[c3 + 1];
+      sz += v * xPtr[c3 + 2];
+    }
+    const Eigen::Index r3 = row * 3;
+    yPtr[r3 + 0] = sx;
+    yPtr[r3 + 1] = sy;
+    yPtr[r3 + 2] = sz;
+  }
   return y;
 }
 
 // ============================================================================
-// Multi-RHS 3D Block Conjugate Gradient Solver (Fused 3-RHS SpMM + Jacobi PCG)
+// Multi-RHS 3D Block Conjugate Gradient Solver (Fused float4 + Per-Axis PCG)
 // ============================================================================
 
 namespace {
@@ -1994,26 +2183,40 @@ namespace {
       }
     }
 
-    Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                             Eigen::Lower | Eigen::Upper,
-                             Eigen::DiagonalPreconditioner<double>>
-      cg;
-    cg.setTolerance(tolerance);
-    cg.setMaxIterations(maxIterations);
-    cg.compute(A);
-    if (cg.info() == Eigen::Success) {
-      const Eigen::MatrixXd xCg = cg.solveWithGuess(b, x);
-      iterationsDone += static_cast<int>(cg.iterations());
-      if (xCg.allFinite()) {
-        x = xCg;
+    if (b.cols() == 3) {
+      const Eigen::MatrixX3d b3 = b;
+      Eigen::MatrixX3d x3 = x;
+      const pylimer_tools::utils::BlockCgResult cgRes =
+        pylimer_tools::utils::solveBlockJacobiCg<3>(
+          A, b3, x3, tolerance, maxIterations, 1e-15);
+      iterationsDone += static_cast<int>(cgRes.iterations);
+      if (x3.allFinite()) {
+        x = x3;
+      }
+    } else {
+      Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
+                               Eigen::Lower | Eigen::Upper,
+                               Eigen::DiagonalPreconditioner<double>>
+        cg;
+      cg.setTolerance(tolerance);
+      cg.setMaxIterations(maxIterations);
+      cg.compute(A);
+      if (cg.info() == Eigen::Success) {
+        const Eigen::MatrixXd xCg = cg.solveWithGuess(b, x);
+        iterationsDone += static_cast<int>(cg.iterations());
+        if (xCg.allFinite()) {
+          x = xCg;
+        }
       }
     }
     return relativeResidual(A, b, x) <= tolerance;
   }
 
   /**
-   * @brief Jacobi-preconditioned CG in float32, leaving the solution in the
-   * workspace's coordinate buffer.
+   * @brief Fused float4 Jacobi-preconditioned 3D CG with independent per-axis
+   * scalars, zero setup roundtrips, and private GPU scratch buffers.
+   *
+   * The workspace must already hold the matrix.
    */
   GpuCgRun runGpuCg3D(MetalFBSWorkspace& ws,
                       const Eigen::SparseMatrix<double>& scalarA,
@@ -2030,262 +2233,214 @@ namespace {
 
     @autoreleasepool {
       id<MTLCommandQueue> queue = backend.getQueue();
-      uint32_t tg_size = 256;
-      uint32_t num_tgs = (numNodes + tg_size - 1) / tg_size;
-      size_t nnz = static_cast<size_t>(scalarA.nonZeros());
+      const uint32_t tg_size = 256;
+      const uint32_t num_tgs_vec = (numNodes + tg_size - 1) / tg_size;
+      const size_t nnz = static_cast<size_t>(scalarA.nonZeros());
+      const double avgEntriesPerRow =
+        static_cast<double>(nnz) / static_cast<double>(numNodes);
+      const bool useCoop4 = avgEntriesPerRow > 8.0;
+      const uint32_t num_tgs_spmm =
+        useCoop4 ? ((numNodes + 63) / 64) : num_tgs_vec;
 
-      // 1. Matrix Buffers (N x N scalar Laplacian, cached by fingerprint)
-      ws.uploadMatrixIfChanged(scalarA);
       id<MTLBuffer> bufRowPtr = ws.getBufRowPtr();
       id<MTLBuffer> bufColIdx = ws.getBufColIdx();
       id<MTLBuffer> bufValues = ws.getBufValues();
       id<MTLBuffer> bufInvDiag = ws.getBufInvDiag();
 
-      // 2. Vector Buffers (3N floats = numNodes packed_float3)
-      ws.ensureCgBuffers(N, num_tgs);
+      ws.ensureCgBuffers3D(numNodes, num_tgs_spmm);
       if (projectZeroModes) {
-        ws.ensureComBuffers(num_tgs);
+        ws.ensureComBuffers(num_tgs_vec);
       }
-      id<MTLBuffer> bufB = ws.getBufB();
-      id<MTLBuffer> bufX = ws.getBufX();
-      id<MTLBuffer> bufR = ws.getBufR();
-      id<MTLBuffer> bufP = ws.getBufP();
-      id<MTLBuffer> bufAp = ws.getBufAp();
-      id<MTLBuffer> bufZ = ws.getBufZ();
-      id<MTLBuffer> bufPartial = ws.getBufPartial();
-      id<MTLBuffer> bufState = ws.getBufCGState();
+      id<MTLBuffer> bufB4 = ws.getBufB4();
+      id<MTLBuffer> bufX4 = ws.getBufX4();
+      id<MTLBuffer> bufR4 = ws.getBufR4();
+      id<MTLBuffer> bufP4 = ws.getBufP4();
+      id<MTLBuffer> bufAp4 = ws.getBufAp4();
+      id<MTLBuffer> bufPartial4 = ws.getBufPartial4();
+      id<MTLBuffer> bufState = ws.getBufCGState3D();
 
-      mapFloats(bufB, N) = b.cast<float>();
-
-      double avgEntriesPerRow =
-        static_cast<double>(nnz) / static_cast<double>(numNodes);
-      uint32_t coopWidth = 8;
-      id<MTLComputePipelineState> pSpmmCoop =
-        backend.getAdaptiveSpmm3rhsCoopPipe(avgEntriesPerRow, coopWidth);
-      id<MTLComputePipelineState> pSpmmStateless =
-        backend.getAdaptiveSpmm3rhsStatelessPipe(avgEntriesPerRow, coopWidth);
-      bool useHybridSpmm = false;
-      if (avgEntriesPerRow > 3.8 &&
-          backend.getSpmm3rhsHybridLowCoop2Pipe() != nil &&
-          backend.getSpmm3rhsHybridHighCoop8Pipe() != nil) {
-        ws.classifyDegrees(scalarA);
-        if (ws.getNumLowDegreeRows() > ws.getNumHighDegreeRows() &&
-            ws.getNumHighDegreeRows() > 0) {
-          useHybridSpmm = true;
-        }
-      }
-      uint32_t totalSpmvThreads = numNodes * coopWidth;
-
-      // Extract inverse diagonal on GPU (cached per matrix + useJacobi)
-      ws.ensureInvDiagForMatrix(numNodes, useJacobi);
-
-      if (initialX.size() == N) {
-        mapFloats(bufX, N) = initialX.cast<float>();
-
-        // r = b - A*x using 3-RHS stateless SpMM
-        id<MTLCommandBuffer> cmd = [queue commandBuffer];
-        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-        [enc setComputePipelineState:pSpmmStateless];
-        [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-        [enc setBuffer:bufColIdx offset:0 atIndex:1];
-        [enc setBuffer:bufValues offset:0 atIndex:2];
-        [enc setBuffer:bufX offset:0 atIndex:3];
-        [enc setBuffer:bufAp offset:0 atIndex:4];
-        [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
-        [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc endEncoding];
-        commitAndWait(cmd);
-
-        mapFloats(bufR, N) = mapFloats(bufB, N) - mapFloats(bufAp, N);
-      } else {
-        mapFloats(bufX, N).setZero();
-        mapFloats(bufR, N) = mapFloats(bufB, N);
+      ws.uploadVector3D(bufB4, b);
+      const uint32_t hasInitialX =
+        (static_cast<uint32_t>(initialX.size()) == N) ? 1u : 0u;
+      if (hasInitialX != 0u) {
+        ws.uploadVector3D(bufX4, initialX);
       }
 
-      // Initial preconditioner & rho calculation: z = invDiag * r, rho = dot(r,
-      // z)
-      {
-        id<MTLCommandBuffer> cmd = [queue commandBuffer];
-        id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-        if (useJacobi) {
-          [enc setComputePipelineState:backend.getPcgJacobiDot3DPipe()];
-          [enc setBuffer:bufInvDiag offset:0 atIndex:0];
-          [enc setBuffer:bufR offset:0 atIndex:1];
-          [enc setBuffer:bufZ offset:0 atIndex:2];
-          [enc setBuffer:bufPartial offset:0 atIndex:3];
-          [enc setBuffer:nil offset:0 atIndex:4];
-          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-          [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        } else {
-          [enc setComputePipelineState:backend.getDot3DPipe()];
-          [enc setBuffer:bufR offset:0 atIndex:0];
-          [enc setBuffer:bufR offset:0 atIndex:1];
-          [enc setBuffer:bufPartial offset:0 atIndex:2];
-          [enc setBuffer:nil offset:0 atIndex:3];
-          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:4];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-          [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        }
-        [enc endEncoding];
-        commitAndWait(cmd);
-      }
-
-      const float initial_rho = mapFloats(bufPartial, num_tgs).sum();
-
-      if (std::abs(initial_rho) < 1e-24f) {
-        return { initialX.size() == N ? initialX : Eigen::VectorXd::Zero(N),
-                 0 };
-      }
-
-      // initial search direction
-      mapFloats(bufP, N) = mapFloats(useJacobi ? bufZ : bufR, N);
-
+      const uint32_t useJacobiU = useJacobi ? 1u : 0u;
+      const uint32_t maxItersU = static_cast<uint32_t>(maxIterations);
       const double gpuFloat32Tol = std::max(tolerance, 1e-5);
-      CGState* statePtr = static_cast<CGState*>([bufState contents]);
-      statePtr->iter = 0;
-      statePtr->converged = 0;
-      statePtr->maxIters = static_cast<uint32_t>(maxIterations);
-      statePtr->tolSq = static_cast<float>(gpuFloat32Tol * gpuFloat32Tol);
-      statePtr->rho = initial_rho;
-      statePtr->initial_rho = initial_rho;
+      const float tolSq = static_cast<float>(gpuFloat32Tol * gpuFloat32Tol);
+      const size_t simdScratchBytes = sizeof(simd_float4) * 8;
 
-      const uint32_t batchSize = 25;
+      id<MTLComputePipelineState> pSpmmDot =
+        useCoop4 ? backend.getSpmm3rhsCoop4DotF4Pipe()
+                 : backend.getSpmm3rhs1tDotF4Pipe();
+      id<MTLComputePipelineState> pSpmmStateless =
+        useCoop4 ? backend.getSpmm3rhsCoop4StatelessF4Pipe()
+                 : backend.getSpmm3rhs1tStatelessF4Pipe();
 
-      // Batched GPU iteration loop
-      while (statePtr->converged == 0 && statePtr->iter < statePtr->maxIters) {
-        uint32_t remaining = statePtr->maxIters - statePtr->iter;
-        uint32_t itersInBatch = std::min(batchSize, remaining);
+      CGState3D* const statePtr = static_cast<CGState3D*>([bufState contents]);
+      // Reset host-visible loop counters before batch 0 (GPU initializes full
+      // CGState3D inside cg_init_state_3d at the start of batch 0).
+      statePtr->iter = 0u;
+      statePtr->maxIters = maxItersU;
+      statePtr->converged = 0u;
+
+      uint32_t batchSize = 25;
+      bool isFirstBatch = true;
+
+      // Batched GPU iteration loop (setup fused into batch 0, no redundant
+      // buffer barriers inside the serial compute command encoder)
+      while (statePtr->converged == 0u && statePtr->iter < statePtr->maxIters) {
+        const uint32_t iterBase = statePtr->iter;
+        const uint32_t remaining = statePtr->maxIters - iterBase;
+        const uint32_t itersInBatch = std::min(batchSize, remaining);
 
         id<MTLCommandBuffer> cmd = [queue commandBuffer];
         id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
-        for (uint32_t step = 0; step < itersInBatch; ++step) {
-          // Step 1: SIMDgroup-Cooperative 3-RHS SpMM Ap = A * p
-          if (useHybridSpmm) {
-            ws.encodeHybridSpmm3rhs(enc, bufP, bufAp, bufState, 8);
-          } else {
-            [enc setComputePipelineState:pSpmmCoop];
+        bool encodedExtractInvDiag = false;
+        if (isFirstBatch) {
+          // 0a. Extract inverse diagonal on GPU if dirty
+          encodedExtractInvDiag =
+            ws.encodeExtractInvDiagIfNeeded(enc, numNodes, useJacobi);
+
+          // 0b. If warm-started, compute Ap = A * x0
+          if (hasInitialX != 0u) {
+            [enc setComputePipelineState:pSpmmStateless];
             [enc setBuffer:bufRowPtr offset:0 atIndex:0];
             [enc setBuffer:bufColIdx offset:0 atIndex:1];
             [enc setBuffer:bufValues offset:0 atIndex:2];
-            [enc setBuffer:bufP offset:0 atIndex:3];
-            [enc setBuffer:bufAp offset:0 atIndex:4];
-            [enc setBuffer:bufState offset:0 atIndex:5];
-            [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:6];
-            [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+            [enc setBuffer:bufX4 offset:0 atIndex:3];
+            [enc setBuffer:bufAp4 offset:0 atIndex:4];
+            [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
+            [enc dispatchThreadgroups:MTLSizeMake(num_tgs_spmm, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
           }
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-          // Step 2: Dot pAp = dot(p, Ap) (3D)
-          [enc setComputePipelineState:backend.getDot3DPipe()];
-          [enc setBuffer:bufP offset:0 atIndex:0];
-          [enc setBuffer:bufAp offset:0 atIndex:1];
-          [enc setBuffer:bufPartial offset:0 atIndex:2];
+          // 0c. Fused initial r = b - Ap (or b), p = invD * r, dot(r, p)
+          [enc setComputePipelineState:backend.getCgInitResPDot3DF4Pipe()];
+          [enc setBuffer:bufX4 offset:0 atIndex:0];
+          [enc setBuffer:bufB4 offset:0 atIndex:1];
+          [enc setBuffer:bufAp4 offset:0 atIndex:2];
+          [enc setBuffer:bufR4 offset:0 atIndex:3];
+          [enc setBuffer:bufP4 offset:0 atIndex:4];
+          [enc setBuffer:bufInvDiag offset:0 atIndex:5];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:6];
+          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:7];
+          [enc setBytes:&useJacobiU length:sizeof(uint32_t) atIndex:8];
+          [enc setBytes:&hasInitialX length:sizeof(uint32_t) atIndex:9];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(num_tgs_vec, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+          // 0d. Reduce initial rho and initialize CGState3D on GPU
+          [enc setComputePipelineState:backend.getCgInitState3DPipe()];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:0];
+          [enc setBuffer:bufState offset:0 atIndex:1];
+          [enc setBytes:&num_tgs_vec length:sizeof(uint32_t) atIndex:2];
+          [enc setBytes:&maxItersU length:sizeof(uint32_t) atIndex:3];
+          [enc setBytes:&tolSq length:sizeof(float) atIndex:4];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+        }
+
+        for (uint32_t step = 0; step < itersInBatch; ++step) {
+          // Step 1: Fused 3-RHS SpMM + per-axis dot(p, Ap)
+          [enc setComputePipelineState:pSpmmDot];
+          [enc setBuffer:bufRowPtr offset:0 atIndex:0];
+          [enc setBuffer:bufColIdx offset:0 atIndex:1];
+          [enc setBuffer:bufValues offset:0 atIndex:2];
+          [enc setBuffer:bufP4 offset:0 atIndex:3];
+          [enc setBuffer:bufAp4 offset:0 atIndex:4];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:5];
+          [enc setBuffer:bufState offset:0 atIndex:6];
+          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:7];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(num_tgs_spmm, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+          // Step 2: Independent per-axis alpha = rho / pAp
+          [enc setComputePipelineState:backend.getCgAlpha3DPipe()];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:0];
+          [enc setBuffer:bufState offset:0 atIndex:1];
+          [enc setBytes:&num_tgs_spmm length:sizeof(uint32_t) atIndex:2];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+          // Step 3: Fused x += alpha*p, r -= alpha*Ap, z = invD*r, dot(r, z)
+          [enc
+            setComputePipelineState:backend.getCgUpdateXRJacobiDot3DF4Pipe()];
+          [enc setBuffer:bufX4 offset:0 atIndex:0];
+          [enc setBuffer:bufR4 offset:0 atIndex:1];
+          [enc setBuffer:bufP4 offset:0 atIndex:2];
+          [enc setBuffer:bufAp4 offset:0 atIndex:3];
+          [enc setBuffer:bufInvDiag offset:0 atIndex:4];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:5];
+          [enc setBuffer:bufState offset:0 atIndex:6];
+          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:7];
+          [enc setBytes:&useJacobiU length:sizeof(uint32_t) atIndex:8];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(num_tgs_vec, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+          // Step 4: Independent per-axis beta and convergence check
+          [enc setComputePipelineState:backend.getCgBeta3DPipe()];
+          [enc setBuffer:bufPartial4 offset:0 atIndex:0];
+          [enc setBuffer:bufState offset:0 atIndex:1];
+          [enc setBytes:&num_tgs_vec length:sizeof(uint32_t) atIndex:2];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+
+          // Step 5: p = invD * r + beta * p
+          [enc setComputePipelineState:backend.getPcgUpdateP3DF4Pipe()];
+          [enc setBuffer:bufP4 offset:0 atIndex:0];
+          [enc setBuffer:bufR4 offset:0 atIndex:1];
+          [enc setBuffer:bufInvDiag offset:0 atIndex:2];
           [enc setBuffer:bufState offset:0 atIndex:3];
           [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:4];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-          [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-          // Step 3: Compute alpha on GPU
-          [enc setComputePipelineState:backend.getCgAlphaPipe()];
-          [enc setBuffer:bufPartial offset:0 atIndex:0];
-          [enc setBuffer:bufState offset:0 atIndex:1];
-          [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-          // Step 4: Update x += alpha * p, r -= alpha * Ap (3D)
-          [enc setComputePipelineState:backend.getCgUpdateXR3DPipe()];
-          [enc setBuffer:bufX offset:0 atIndex:0];
-          [enc setBuffer:bufR offset:0 atIndex:1];
-          [enc setBuffer:bufP offset:0 atIndex:2];
-          [enc setBuffer:bufAp offset:0 atIndex:3];
-          [enc setBuffer:bufState offset:0 atIndex:4];
-          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
+          [enc setBytes:&useJacobiU length:sizeof(uint32_t) atIndex:5];
           [enc dispatchThreads:MTLSizeMake(numNodes, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(std::min(numNodes, 256u), 1, 1)];
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+            threadsPerThreadgroup:MTLSizeMake(
+                                    std::min(numNodes, tg_size), 1, 1)];
 
-          // Step 5: Preconditioning & dot: z = invDiag * r, rho_new = dot(r, z)
-          if (useJacobi) {
-            [enc setComputePipelineState:backend.getPcgJacobiDot3DPipe()];
-            [enc setBuffer:bufInvDiag offset:0 atIndex:0];
-            [enc setBuffer:bufR offset:0 atIndex:1];
-            [enc setBuffer:bufZ offset:0 atIndex:2];
-            [enc setBuffer:bufPartial offset:0 atIndex:3];
-            [enc setBuffer:bufState offset:0 atIndex:4];
-            [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
-            [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-            [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-                threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-          } else {
-            [enc setComputePipelineState:backend.getDot3DPipe()];
-            [enc setBuffer:bufR offset:0 atIndex:0];
-            [enc setBuffer:bufR offset:0 atIndex:1];
-            [enc setBuffer:bufPartial offset:0 atIndex:2];
-            [enc setBuffer:bufState offset:0 atIndex:3];
-            [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:4];
-            [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-            [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
-                threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-          }
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-          // Step 6: Compute beta and check convergence on GPU
-          [enc setComputePipelineState:backend.getCgBetaPipe()];
-          [enc setBuffer:bufPartial offset:0 atIndex:0];
-          [enc setBuffer:bufState offset:0 atIndex:1];
-          [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-          [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
-              threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-          // Step 7: Update p = z + beta * p (3D)
-          [enc setComputePipelineState:backend.getPcgUpdateP3DPipe()];
-          [enc setBuffer:bufP offset:0 atIndex:0];
-          [enc setBuffer:useJacobi ? bufZ : bufR offset:0 atIndex:1];
-          [enc setBuffer:bufState offset:0 atIndex:2];
-          [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:3];
-          [enc dispatchThreads:MTLSizeMake(numNodes, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(std::min(numNodes, 256u), 1, 1)];
-          [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
-
-          // Center-of-Mass Projection every 25 iterations (if enabled)
-          if (projectZeroModes && ((statePtr->iter + step + 1) % 25 == 0)) {
-            ws.encodeComProjection(enc, bufX, N);
+          // Center-of-Mass Projection every 64 iterations (matches batchSize)
+          if (projectZeroModes && ((iterBase + step + 1) % 64 == 0)) {
+            ws.encodeComProjection3D(enc, bufX4, numNodes);
           }
         }
 
         [enc endEncoding];
         commitAndWait(cmd);
+
+        if (encodedExtractInvDiag) {
+          ws.markInvDiagValid();
+        }
+        if (isFirstBatch) {
+          isFirstBatch = false;
+          batchSize = 64;
+        }
       }
 
       if (projectZeroModes) {
         id<MTLCommandBuffer> cmd = [queue commandBuffer];
         id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-        ws.encodeComProjection(enc, bufX, N);
+        ws.encodeComProjection3D(enc, bufX4, numNodes);
         [enc endEncoding];
         commitAndWait(cmd);
       }
 
-      return { mapFloats(bufX, N).cast<double>(),
+      return { ws.downloadVector3D(bufX4, numNodes),
                static_cast<int>(statePtr->iter) };
     }
   }
 
   /**
    * @brief Solve for the coordinates, which are left in the workspace's
-   * coordinate buffer, too.
+   * float4 coordinate buffer, too.
    */
   SolveOutcome solveInWorkspace3D(MetalFBSWorkspace& ws,
                                   const Eigen::SparseMatrix<double>& scalarA,
@@ -2307,14 +2462,11 @@ namespace {
       return { Eigen::VectorXd::Zero(0), 0, true };
     }
     if (b.isZero(1e-9)) {
-      ws.uploadCoordinates(Eigen::VectorXd::Zero(numCoords));
+      ws.uploadCoordinates3D(Eigen::VectorXd::Zero(numCoords));
       return { Eigen::VectorXd::Zero(numCoords), 1, true };
     }
 
     // Pinned Reference Node: algebraically pin node r to fix rigid translation
-    // The remaining (N-1)x(N-1) submatrix becomes strictly positive definite,
-    // the condition number improves, cutting CG iterations by 20-30%, and
-    // eliminating COM sync.
     if (pinnedNode >= 0 &&
         static_cast<size_t>(pinnedNode) < static_cast<size_t>(scalarA.rows())) {
       size_t r = static_cast<size_t>(pinnedNode);
@@ -2367,6 +2519,7 @@ namespace {
                                 enableCpuFallback);
     }
 
+    ws.uploadMatrixIfChanged(scalarA);
     GpuCgRun run = runGpuCg3D(ws,
                               scalarA,
                               b,
@@ -2383,8 +2536,7 @@ namespace {
     bool coordinatesNeedUpload = false;
 
     // Mixed-precision iterative refinement when tolerance is tighter than
-    // float32 floor (~1e-5), using exact float64 residuals and normalized RHS
-    // defect solves so tight tolerances (1e-9 - 1e-12) converge on GPU.
+    // float32 floor (~1e-5).
     if (tolerance < 1e-5) {
       constexpr int kMaxRefineSteps = 6;
       for (int step = 0;
@@ -2438,7 +2590,7 @@ namespace {
     }
 
     if (coordinatesNeedUpload) {
-      ws.uploadCoordinates(outcome.x);
+      ws.uploadCoordinates3D(outcome.x);
     }
     return outcome;
   }
@@ -2476,7 +2628,7 @@ solveSLEMetalCG3D(const Eigen::SparseMatrix<double>& scalarA,
 }
 
 // ============================================================================
-// General / 1D Solvers
+// General / 1D Solvers (tightly-packed float buffers, fused setup)
 // ============================================================================
 
 Eigen::VectorXd
@@ -2524,9 +2676,10 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
       MetalFBSWorkspacePool::instance().acquire();
     MetalFBSWorkspace& ws = *lease;
 
-    uint32_t N = static_cast<uint32_t>(n);
-    uint32_t tg_size = 256;
-    uint32_t num_tgs = (N + tg_size - 1) / tg_size;
+    const uint32_t N = static_cast<uint32_t>(n);
+    const uint32_t tg_size = 256;
+    const uint32_t num_tgs = (N + tg_size - 1) / tg_size;
+    const size_t simdScratchBytes = sizeof(float) * 8;
 
     ws.uploadMatrixIfChanged(A);
     id<MTLBuffer> bufRowPtr = ws.getBufRowPtr();
@@ -2534,7 +2687,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
     id<MTLBuffer> bufValues = ws.getBufValues();
     id<MTLBuffer> bufInvDiag = ws.getBufInvDiag();
 
-    ws.ensureCgBuffers(N, num_tgs);
+    ws.ensureCgBuffers1D(N, num_tgs);
     if (projectZeroModes) {
       ws.ensureComBuffers(num_tgs);
     }
@@ -2548,97 +2701,77 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
     id<MTLBuffer> bufState = ws.getBufCGState();
 
     mapFloats(bufB, N) = b.cast<float>();
-
-    uint32_t totalSpmvThreads = N * 8;
-
-    // Extract inverse diagonal on GPU (cached per matrix + useJacobi)
-    ws.ensureInvDiagForMatrix(N, useJacobi);
-
-    if (initialX.size() == n) {
+    const uint32_t hasInitialX = (initialX.size() == n) ? 1u : 0u;
+    if (hasInitialX != 0u) {
       mapFloats(bufX, N) = initialX.cast<float>();
-
-      // r = b - A*x
-      id<MTLCommandBuffer> cmd = [queue commandBuffer];
-      id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      [enc setComputePipelineState:backend.getSpmvCoopStatelessPipe()];
-      [enc setBuffer:bufRowPtr offset:0 atIndex:0];
-      [enc setBuffer:bufColIdx offset:0 atIndex:1];
-      [enc setBuffer:bufValues offset:0 atIndex:2];
-      [enc setBuffer:bufX offset:0 atIndex:3];
-      [enc setBuffer:bufAp offset:0 atIndex:4];
-      [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
-      [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc endEncoding];
-      commitAndWait(cmd);
-
-      mapFloats(bufR, N) = mapFloats(bufB, N) - mapFloats(bufAp, N);
-    } else {
-      mapFloats(bufX, N).setZero();
-      mapFloats(bufR, N) = mapFloats(bufB, N);
     }
 
-    // Initial preconditioner & rho calculation: z = invDiag * r, rho = dot(r,
-    // z)
-    {
+    const uint32_t useJacobiU = useJacobi ? 1u : 0u;
+    const uint32_t maxItersU = static_cast<uint32_t>(maxIterations);
+    const uint32_t totalSpmvThreads = N * 8;
+    const double gpuFloat32Tol = std::max(tolerance, 1e-5);
+    const float tolSq = static_cast<float>(gpuFloat32Tol * gpuFloat32Tol);
+
+    CGState* const statePtr = static_cast<CGState*>([bufState contents]);
+    statePtr->iter = 0u;
+    statePtr->maxIters = maxItersU;
+    statePtr->converged = 0u;
+
+    uint32_t batchSize = 25;
+    bool isFirstBatch = true;
+
+    while (statePtr->converged == 0u && statePtr->iter < statePtr->maxIters) {
+      const uint32_t iterBase = statePtr->iter;
+      const uint32_t remaining = statePtr->maxIters - iterBase;
+      const uint32_t itersInBatch = std::min(batchSize, remaining);
+
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      if (useJacobi) {
-        [enc setComputePipelineState:backend.getPcgJacobiDot1DPipe()];
-        [enc setBuffer:bufInvDiag offset:0 atIndex:0];
-        [enc setBuffer:bufR offset:0 atIndex:1];
-        [enc setBuffer:bufZ offset:0 atIndex:2];
-        [enc setBuffer:bufPartial offset:0 atIndex:3];
-        [enc setBuffer:nil offset:0 atIndex:4];
-        [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
-        [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+
+      bool encodedExtractInvDiag = false;
+      if (isFirstBatch) {
+        encodedExtractInvDiag =
+          ws.encodeExtractInvDiagIfNeeded(enc, N, useJacobi);
+
+        if (hasInitialX != 0u) {
+          [enc setComputePipelineState:backend.getSpmvCoopStatelessPipe()];
+          [enc setBuffer:bufRowPtr offset:0 atIndex:0];
+          [enc setBuffer:bufColIdx offset:0 atIndex:1];
+          [enc setBuffer:bufValues offset:0 atIndex:2];
+          [enc setBuffer:bufX offset:0 atIndex:3];
+          [enc setBuffer:bufAp offset:0 atIndex:4];
+          [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
+          [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+        }
+
+        [enc setComputePipelineState:backend.getCgInitResPDot1DPipe()];
+        [enc setBuffer:bufX offset:0 atIndex:0];
+        [enc setBuffer:bufB offset:0 atIndex:1];
+        [enc setBuffer:bufAp offset:0 atIndex:2];
+        [enc setBuffer:bufR offset:0 atIndex:3];
+        [enc setBuffer:bufP offset:0 atIndex:4];
+        [enc setBuffer:bufInvDiag offset:0 atIndex:5];
+        [enc setBuffer:bufPartial offset:0 atIndex:6];
+        [enc setBytes:&N length:sizeof(uint32_t) atIndex:7];
+        [enc setBytes:&useJacobiU length:sizeof(uint32_t) atIndex:8];
+        [enc setBytes:&hasInitialX length:sizeof(uint32_t) atIndex:9];
+        [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
         [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      } else {
-        [enc setComputePipelineState:backend.getDotPipe()];
-        [enc setBuffer:bufR offset:0 atIndex:0];
-        [enc setBuffer:bufR offset:0 atIndex:1];
-        [enc setBuffer:bufPartial offset:0 atIndex:2];
-        [enc setBuffer:nil offset:0 atIndex:3];
-        [enc setBytes:&N length:sizeof(uint32_t) atIndex:4];
-        [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
-        [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
+
+        [enc setComputePipelineState:backend.getCgInitState1DPipe()];
+        [enc setBuffer:bufPartial offset:0 atIndex:0];
+        [enc setBuffer:bufState offset:0 atIndex:1];
+        [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
+        [enc setBytes:&maxItersU length:sizeof(uint32_t) atIndex:3];
+        [enc setBytes:&tolSq length:sizeof(float) atIndex:4];
+        [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
+        [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
       }
-      [enc endEncoding];
-      commitAndWait(cmd);
-    }
-
-    const float initial_rho = mapFloats(bufPartial, num_tgs).sum();
-
-    if (std::abs(initial_rho) < 1e-24f) {
-      iterationsDone = 0;
-      return initialX.size() == n ? initialX : Eigen::VectorXd::Zero(n);
-    }
-
-    // initial search direction
-    mapFloats(bufP, N) = mapFloats(useJacobi ? bufZ : bufR, N);
-
-    const double gpuFloat32Tol = std::max(tolerance, 1e-5);
-    CGState* statePtr = static_cast<CGState*>([bufState contents]);
-    statePtr->iter = 0;
-    statePtr->converged = 0;
-    statePtr->maxIters = static_cast<uint32_t>(maxIterations);
-    statePtr->tolSq = static_cast<float>(gpuFloat32Tol * gpuFloat32Tol);
-    statePtr->rho = initial_rho;
-    statePtr->initial_rho = initial_rho;
-
-    const uint32_t batchSize = 25;
-
-    while (statePtr->converged == 0 && statePtr->iter < statePtr->maxIters) {
-      uint32_t remaining = statePtr->maxIters - statePtr->iter;
-      uint32_t itersInBatch = std::min(batchSize, remaining);
-
-      id<MTLCommandBuffer> cmd = [queue commandBuffer];
-      id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
       for (uint32_t step = 0; step < itersInBatch; ++step) {
-        // Step 1: SIMDgroup-Cooperative SpMV Ap = A * p
         [enc setComputePipelineState:backend.getSpmvCoopPipe()];
         [enc setBuffer:bufRowPtr offset:0 atIndex:0];
         [enc setBuffer:bufColIdx offset:0 atIndex:1];
@@ -2649,31 +2782,25 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
         [enc setBytes:&N length:sizeof(uint32_t) atIndex:6];
         [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
           threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-        // Step 2: Dot pAp = dot(p, Ap)
         [enc setComputePipelineState:backend.getDotPipe()];
         [enc setBuffer:bufP offset:0 atIndex:0];
         [enc setBuffer:bufAp offset:0 atIndex:1];
         [enc setBuffer:bufPartial offset:0 atIndex:2];
         [enc setBuffer:bufState offset:0 atIndex:3];
         [enc setBytes:&N length:sizeof(uint32_t) atIndex:4];
-        [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+        [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
         [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-        // Step 3: Compute alpha on GPU
         [enc setComputePipelineState:backend.getCgAlphaPipe()];
         [enc setBuffer:bufPartial offset:0 atIndex:0];
         [enc setBuffer:bufState offset:0 atIndex:1];
         [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-        [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+        [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-        // Step 4: Update x += alpha * p, r -= alpha * Ap
         [enc setComputePipelineState:backend.getCgUpdateXRPipe()];
         [enc setBuffer:bufX offset:0 atIndex:0];
         [enc setBuffer:bufR offset:0 atIndex:1];
@@ -2682,10 +2809,8 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
         [enc setBuffer:bufState offset:0 atIndex:4];
         [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
         [enc dispatchThreads:MTLSizeMake(N, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+          threadsPerThreadgroup:MTLSizeMake(std::min(N, tg_size), 1, 1)];
 
-        // Step 5: Preconditioning & dot: z = invDiag * r, rho_new = dot(r, z)
         if (useJacobi) {
           [enc setComputePipelineState:backend.getPcgJacobiDot1DPipe()];
           [enc setBuffer:bufInvDiag offset:0 atIndex:0];
@@ -2694,7 +2819,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
           [enc setBuffer:bufPartial offset:0 atIndex:3];
           [enc setBuffer:bufState offset:0 atIndex:4];
           [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
           [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
               threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
         } else {
@@ -2704,46 +2829,48 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
           [enc setBuffer:bufPartial offset:0 atIndex:2];
           [enc setBuffer:bufState offset:0 atIndex:3];
           [enc setBytes:&N length:sizeof(uint32_t) atIndex:4];
-          [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+          [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
           [enc dispatchThreadgroups:MTLSizeMake(num_tgs, 1, 1)
               threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
         }
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-        // Step 6: Compute beta and check convergence on GPU
         [enc setComputePipelineState:backend.getCgBetaPipe()];
         [enc setBuffer:bufPartial offset:0 atIndex:0];
         [enc setBuffer:bufState offset:0 atIndex:1];
         [enc setBytes:&num_tgs length:sizeof(uint32_t) atIndex:2];
-        [enc setThreadgroupMemoryLength:sizeof(float) * tg_size atIndex:0];
+        [enc setThreadgroupMemoryLength:simdScratchBytes atIndex:0];
         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
-        // Step 7: Update p = z + beta * p
         [enc setComputePipelineState:backend.getPcgUpdateP1DPipe()];
         [enc setBuffer:bufP offset:0 atIndex:0];
         [enc setBuffer:useJacobi ? bufZ : bufR offset:0 atIndex:1];
         [enc setBuffer:bufState offset:0 atIndex:2];
         [enc setBytes:&N length:sizeof(uint32_t) atIndex:3];
         [enc dispatchThreads:MTLSizeMake(N, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(std::min(N, 256u), 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+          threadsPerThreadgroup:MTLSizeMake(std::min(N, tg_size), 1, 1)];
 
-        // Center-of-Mass Projection every 25 iterations (if enabled)
-        if (projectZeroModes && ((statePtr->iter + step + 1) % 25 == 0)) {
-          ws.encodeComProjection(enc, bufX, N);
+        if (projectZeroModes && ((iterBase + step + 1) % 25 == 0)) {
+          ws.encodeComProjection1D(enc, bufX, N);
         }
       }
 
       [enc endEncoding];
       commitAndWait(cmd);
+
+      if (encodedExtractInvDiag) {
+        ws.markInvDiagValid();
+      }
+      if (isFirstBatch) {
+        isFirstBatch = false;
+        batchSize = 64;
+      }
     }
 
     if (projectZeroModes) {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      ws.encodeComProjection(enc, bufX, N);
+      ws.encodeComProjection1D(enc, bufX, N);
       [enc endEncoding];
       commitAndWait(cmd);
     }
@@ -2773,7 +2900,7 @@ solveSLEMetalCG(const Eigen::SparseMatrix<double>& A,
 
 namespace {
 
-  /** Evaluate the springs between the coordinates held by the workspace. */
+  /** Evaluate the springs between the float4 coordinates held by workspace. */
   SpringEvaluationResult evaluateSpringsInWorkspace(
     MetalFBSWorkspace& ws,
     const uint32_t numNodes,
@@ -2781,7 +2908,8 @@ namespace {
   {
     SpringEvaluationResult result;
     result.springFlags.resize(springData.numSprings, 0);
-    if (springData.numSprings == 0) {
+    if (springData.numSprings == 0 || (springData.breakingThreshold <= 0.0 &&
+                                       springData.inactiveCutoff <= 0.0)) {
       return result;
     }
 
@@ -2791,7 +2919,7 @@ namespace {
       uint32_t S = static_cast<uint32_t>(springData.numSprings);
 
       ws.ensureSpringBuffers(S);
-      id<MTLBuffer> bufCoords = ws.getBufX();
+      id<MTLBuffer> bufCoords4 = ws.getBufX4();
       id<MTLBuffer> bufIdxA = ws.getBufSpringIndexA();
       id<MTLBuffer> bufIdxB = ws.getBufSpringIndexB();
       id<MTLBuffer> bufBoxOffset = ws.getBufSpringBoxOffset();
@@ -2830,8 +2958,8 @@ namespace {
 
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      [enc setComputePipelineState:backend.getEvalSpringsPipe()];
-      [enc setBuffer:bufCoords offset:0 atIndex:0];
+      [enc setComputePipelineState:backend.getEvalSpringsF4Pipe()];
+      [enc setBuffer:bufCoords4 offset:0 atIndex:0];
       [enc setBuffer:bufIdxA offset:0 atIndex:1];
       [enc setBuffer:bufIdxB offset:0 atIndex:2];
       [enc setBuffer:bufBoxOffset offset:0 atIndex:3];
@@ -2880,7 +3008,7 @@ evaluateSpringStrainAndInactivityMetal(const Eigen::VectorXd& coordinates,
 
   const MetalFBSWorkspacePool::Lease lease =
     MetalFBSWorkspacePool::instance().acquire();
-  lease->uploadCoordinates(coordinates);
+  lease->uploadCoordinates3D(coordinates);
   return evaluateSpringsInWorkspace(
     *lease, static_cast<uint32_t>(coordinates.size() / 3), springData);
 }
@@ -2894,6 +3022,9 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
   uint32_t N = numNodes * 3;
   RUNTIME_EXP_IFN(static_cast<size_t>(x.size()) == static_cast<size_t>(N),
                   "Vector x size must equal scalarA.rows() * 3 for 3D SpMV");
+  if (numNodes == 0) {
+    return Eigen::VectorXd::Zero(0);
+  }
 
   const MetalFBSBackend& backend = MetalFBSBackend::instance();
   RUNTIME_EXP_IFN(backend.isAvailable(), "Metal backend unavailable");
@@ -2910,25 +3041,27 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufColIdx = ws.getBufColIdx();
     id<MTLBuffer> bufValues = ws.getBufValues();
 
-    ws.ensureCgBuffers(N, (numNodes + tg_size - 1) / tg_size);
-    id<MTLBuffer> bufX = ws.getBufX();
-    id<MTLBuffer> bufAp = ws.getBufAp();
+    ws.ensureCommonVectorBuffers3D(numNodes);
+    id<MTLBuffer> bufX4 = ws.getBufX4();
+    id<MTLBuffer> bufOut4 = ws.getBufB4();
 
-    mapFloats(bufX, N) = x.cast<float>();
+    ws.uploadVector3D(bufX4, x);
 
     id<MTLComputePipelineState> pipe = nil;
     uint32_t width = coopWidth;
     if (width == 0) {
       double avgEntries =
         static_cast<double>(scalarA.nonZeros()) / static_cast<double>(numNodes);
-      pipe = backend.getAdaptiveSpmm3rhsStatelessPipe(avgEntries, width);
+      pipe = backend.getAdaptiveSpmm3rhsStatelessF4Pipe(avgEntries, width);
+    } else if (width == 1) {
+      pipe = backend.getSpmm3rhs1tStatelessF4Pipe();
     } else if (width == 2) {
-      pipe = backend.getSpmm3rhsCoop2StatelessPipe();
+      pipe = backend.getSpmm3rhsCoop2StatelessF4Pipe();
     } else if (width == 4) {
-      pipe = backend.getSpmm3rhsCoop4StatelessPipe();
+      pipe = backend.getSpmm3rhsCoop4StatelessF4Pipe();
     } else {
       width = 8;
-      pipe = backend.getSpmm3rhsStatelessPipe();
+      pipe = backend.getSpmm3rhsCoop8StatelessF4Pipe();
     }
 
     uint32_t totalSpmvThreads = numNodes * width;
@@ -2938,15 +3071,16 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
     [enc setBuffer:bufRowPtr offset:0 atIndex:0];
     [enc setBuffer:bufColIdx offset:0 atIndex:1];
     [enc setBuffer:bufValues offset:0 atIndex:2];
-    [enc setBuffer:bufX offset:0 atIndex:3];
-    [enc setBuffer:bufAp offset:0 atIndex:4];
+    [enc setBuffer:bufX4 offset:0 atIndex:3];
+    [enc setBuffer:bufOut4 offset:0 atIndex:4];
     [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
     [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+      threadsPerThreadgroup:MTLSizeMake(
+                              std::min(totalSpmvThreads, tg_size), 1, 1)];
     [enc endEncoding];
     commitAndWait(cmd);
 
-    return mapFloats(bufAp, N).cast<double>();
+    return ws.downloadVector3D(bufOut4, numNodes);
   }
 }
 
@@ -2964,6 +3098,8 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
   CoopBenchmarkResult res;
   uint32_t numNodes = static_cast<uint32_t>(scalarA.rows());
   uint32_t N = numNodes * 3;
+  if (numNodes == 0)
+    return res;
   Eigen::VectorXd x = Eigen::VectorXd::Random(N);
 
   const MetalFBSBackend& backend = MetalFBSBackend::instance();
@@ -2982,10 +3118,10 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufColIdx = ws.getBufColIdx();
     id<MTLBuffer> bufValues = ws.getBufValues();
 
-    ws.ensureCgBuffers(N, (numNodes + tg_size - 1) / tg_size);
-    id<MTLBuffer> bufX = ws.getBufX();
-    id<MTLBuffer> bufAp = ws.getBufAp();
-    mapFloats(bufX, N) = x.cast<float>();
+    ws.ensureCgBuffers3D(numNodes, (numNodes + tg_size - 1) / tg_size);
+    id<MTLBuffer> bufX4 = ws.getBufX4();
+    id<MTLBuffer> bufAp4 = ws.getBufAp4();
+    ws.uploadVector3D(bufX4, x);
 
     auto measureWidth = [&](id<MTLComputePipelineState> pipe,
                             uint32_t width) -> double {
@@ -2998,11 +3134,11 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
         [enc setBuffer:bufRowPtr offset:0 atIndex:0];
         [enc setBuffer:bufColIdx offset:0 atIndex:1];
         [enc setBuffer:bufValues offset:0 atIndex:2];
-        [enc setBuffer:bufX offset:0 atIndex:3];
-        [enc setBuffer:bufAp offset:0 atIndex:4];
+        [enc setBuffer:bufX4 offset:0 atIndex:3];
+        [enc setBuffer:bufAp4 offset:0 atIndex:4];
         [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
         [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+          threadsPerThreadgroup:MTLSizeMake(std::min(threads, tg_size), 1, 1)];
         [enc endEncoding];
         commitAndWait(cmd);
       }
@@ -3015,11 +3151,11 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
         [enc setBuffer:bufRowPtr offset:0 atIndex:0];
         [enc setBuffer:bufColIdx offset:0 atIndex:1];
         [enc setBuffer:bufValues offset:0 atIndex:2];
-        [enc setBuffer:bufX offset:0 atIndex:3];
-        [enc setBuffer:bufAp offset:0 atIndex:4];
+        [enc setBuffer:bufX4 offset:0 atIndex:3];
+        [enc setBuffer:bufAp4 offset:0 atIndex:4];
         [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
         [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
-          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+          threadsPerThreadgroup:MTLSizeMake(std::min(threads, tg_size), 1, 1)];
         [enc endEncoding];
         commitAndWait(cmd);
       }
@@ -3027,9 +3163,12 @@ benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
       return std::chrono::duration<double, std::milli>(t1 - t0).count();
     };
 
-    res.timeCoop2_ms = measureWidth(backend.getSpmm3rhsCoop2StatelessPipe(), 2);
-    res.timeCoop4_ms = measureWidth(backend.getSpmm3rhsCoop4StatelessPipe(), 4);
-    res.timeCoop8_ms = measureWidth(backend.getSpmm3rhsStatelessPipe(), 8);
+    res.timeCoop2_ms =
+      measureWidth(backend.getSpmm3rhsCoop2StatelessF4Pipe(), 2);
+    res.timeCoop4_ms =
+      measureWidth(backend.getSpmm3rhsCoop4StatelessF4Pipe(), 4);
+    res.timeCoop8_ms =
+      measureWidth(backend.getSpmm3rhsCoop8StatelessF4Pipe(), 8);
     res.speedupCoop2Vs8 = res.timeCoop8_ms / std::max(res.timeCoop2_ms, 1e-6);
     res.speedupCoop4Vs8 = res.timeCoop8_ms / std::max(res.timeCoop4_ms, 1e-6);
     return res;
@@ -3042,6 +3181,9 @@ spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x)
   uint32_t N = static_cast<uint32_t>(A.rows());
   RUNTIME_EXP_IFN(static_cast<size_t>(x.size()) == static_cast<size_t>(N),
                   "Vector x size must equal A.rows()");
+  if (N == 0) {
+    return Eigen::VectorXd::Zero(0);
+  }
 
   const MetalFBSBackend& backend = MetalFBSBackend::instance();
   RUNTIME_EXP_IFN(backend.isAvailable(), "Metal backend unavailable");
@@ -3058,9 +3200,9 @@ spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x)
     id<MTLBuffer> bufColIdx = ws.getBufColIdx();
     id<MTLBuffer> bufValues = ws.getBufValues();
 
-    ws.ensureCgBuffers(N, (N + tg_size - 1) / tg_size);
+    ws.ensureCommonVectorBuffers1D(N);
     id<MTLBuffer> bufX = ws.getBufX();
-    id<MTLBuffer> bufAp = ws.getBufAp();
+    id<MTLBuffer> bufOut = ws.getBufB();
 
     mapFloats(bufX, N) = x.cast<float>();
 
@@ -3072,14 +3214,15 @@ spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x)
     [enc setBuffer:bufColIdx offset:0 atIndex:1];
     [enc setBuffer:bufValues offset:0 atIndex:2];
     [enc setBuffer:bufX offset:0 atIndex:3];
-    [enc setBuffer:bufAp offset:0 atIndex:4];
+    [enc setBuffer:bufOut offset:0 atIndex:4];
     [enc setBytes:&N length:sizeof(uint32_t) atIndex:5];
     [enc dispatchThreads:MTLSizeMake(totalSpmvThreads, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
+      threadsPerThreadgroup:MTLSizeMake(
+                              std::min(totalSpmvThreads, tg_size), 1, 1)];
     [enc endEncoding];
     commitAndWait(cmd);
 
-    return mapFloats(bufAp, N).cast<double>();
+    return mapFloats(bufOut, N).cast<double>();
   }
 }
 
@@ -3103,7 +3246,7 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     static_cast<double>(result.memory3D_bytes);
 
   const MetalFBSBackend& backend = MetalFBSBackend::instance();
-  if (!backend.isAvailable())
+  if (!backend.isAvailable() || numNodes == 0)
     return result;
 
   @autoreleasepool {
@@ -3113,25 +3256,23 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     MetalFBSWorkspace& ws = *lease;
     uint32_t tg_size = 256;
 
-    // 1. Benchmark 3D Block-SpMV (using adaptive coop width as in production)
+    // 1. Benchmark 3D Block-SpMV (float4, adaptive width)
     ws.uploadMatrixIfChanged(scalarA);
     id<MTLBuffer> bufRowPtr3D = ws.getBufRowPtr();
     id<MTLBuffer> bufColIdx3D = ws.getBufColIdx();
     id<MTLBuffer> bufValues3D = ws.getBufValues();
-    ws.ensureCgBuffers(N, (numNodes + tg_size - 1) / tg_size);
-    id<MTLBuffer> bufX = ws.getBufX();
-    id<MTLBuffer> bufAp = ws.getBufAp();
-    mapFloats(bufX, N).setOnes();
+    ws.ensureCgBuffers3D(numNodes, (numNodes + tg_size - 1) / tg_size);
+    id<MTLBuffer> bufX4 = ws.getBufX4();
+    id<MTLBuffer> bufAp4 = ws.getBufAp4();
+    ws.uploadVector3D(bufX4, Eigen::VectorXd::Ones(N));
 
     const double avgEntries3D =
-      (numNodes > 0)
-        ? (static_cast<double>(nnz3D) / static_cast<double>(numNodes))
-        : 1.0;
-    uint32_t width3D = 8;
+      static_cast<double>(nnz3D) / static_cast<double>(numNodes);
+    uint32_t width3D = 1;
     id<MTLComputePipelineState> pipe3D =
-      backend.getAdaptiveSpmm3rhsStatelessPipe(avgEntries3D, width3D);
+      backend.getAdaptiveSpmm3rhsStatelessF4Pipe(avgEntries3D, width3D);
 
-    // Warmup 3D (batched dispatches to stabilize GPU clocks)
+    // Warmup 3D
     {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
@@ -3141,13 +3282,12 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
       [enc setBuffer:bufValues3D offset:0 atIndex:2];
       [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
       for (int w = 0; w < 25; ++w) {
-        id<MTLBuffer> inBuf = (w % 2 == 0) ? bufX : bufAp;
-        id<MTLBuffer> outBuf = (w % 2 == 0) ? bufAp : bufX;
+        id<MTLBuffer> inBuf = (w % 2 == 0) ? bufX4 : bufAp4;
+        id<MTLBuffer> outBuf = (w % 2 == 0) ? bufAp4 : bufX4;
         [enc setBuffer:inBuf offset:0 atIndex:3];
         [enc setBuffer:outBuf offset:0 atIndex:4];
         [enc dispatchThreads:MTLSizeMake(numNodes * width3D, 1, 1)
           threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
       }
       [enc endEncoding];
       commitAndWait(cmd);
@@ -3162,13 +3302,12 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     [enc3D setBuffer:bufValues3D offset:0 atIndex:2];
     [enc3D setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
     for (int rep = 0; rep < numRepetitions; ++rep) {
-      id<MTLBuffer> inBuf = (rep % 2 == 0) ? bufX : bufAp;
-      id<MTLBuffer> outBuf = (rep % 2 == 0) ? bufAp : bufX;
+      id<MTLBuffer> inBuf = (rep % 2 == 0) ? bufX4 : bufAp4;
+      id<MTLBuffer> outBuf = (rep % 2 == 0) ? bufAp4 : bufX4;
       [enc3D setBuffer:inBuf offset:0 atIndex:3];
       [enc3D setBuffer:outBuf offset:0 atIndex:4];
       [enc3D dispatchThreads:MTLSizeMake(numNodes * width3D, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [enc3D memoryBarrierWithScope:MTLBarrierScopeBuffers];
     }
     [enc3D endEncoding];
     commitAndWait(cmd3D);
@@ -3185,7 +3324,10 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufRowPtrFull = ws.getBufRowPtr();
     id<MTLBuffer> bufColIdxFull = ws.getBufColIdx();
     id<MTLBuffer> bufValuesFull = ws.getBufValues();
-    ws.ensureCgBuffers(N, (N + tg_size - 1) / tg_size);
+    ws.ensureCgBuffers1D(N, (N + tg_size - 1) / tg_size);
+    id<MTLBuffer> bufX = ws.getBufX();
+    id<MTLBuffer> bufAp = ws.getBufAp();
+    mapFloats(bufX, N).setOnes();
 
     // Warmup Full
     {
@@ -3203,7 +3345,6 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
         [enc setBuffer:outBuf offset:0 atIndex:4];
         [enc dispatchThreads:MTLSizeMake(N * 8, 1, 1)
           threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
       }
       [enc endEncoding];
       commitAndWait(cmd);
@@ -3224,7 +3365,6 @@ benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
       [encFull setBuffer:outBuf offset:0 atIndex:4];
       [encFull dispatchThreads:MTLSizeMake(N * 8, 1, 1)
          threadsPerThreadgroup:MTLSizeMake(tg_size, 1, 1)];
-      [encFull memoryBarrierWithScope:MTLBarrierScopeBuffers];
     }
     [encFull endEncoding];
     commitAndWait(cmdFull);
@@ -3290,19 +3430,19 @@ spmvMetal3DHybrid(const Eigen::SparseMatrix<double>& scalarA,
     ws.uploadMatrixIfChanged(scalarA);
     ws.classifyDegrees(scalarA);
 
-    ws.ensureCommonVectorBuffers(N);
-    id<MTLBuffer> bufIn = ws.getBufB();
-    id<MTLBuffer> bufOut = ws.getBufX();
+    ws.ensureCommonVectorBuffers3D(numNodes);
+    id<MTLBuffer> bufIn4 = ws.getBufB4();
+    id<MTLBuffer> bufOut4 = ws.getBufX4();
 
-    mapFloats(bufIn, N) = x.cast<float>();
+    ws.uploadVector3D(bufIn4, x);
 
     id<MTLCommandBuffer> cmd = [queue commandBuffer];
     id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-    ws.encodeHybridSpmm3rhs(enc, bufIn, bufOut, nil, highCoopWidth);
+    ws.encodeHybridSpmm3rhsStatelessF4(enc, bufIn4, bufOut4, highCoopWidth);
     [enc endEncoding];
     commitAndWait(cmd);
 
-    return mapFloats(bufOut, N).cast<double>();
+    return ws.downloadVector3D(bufOut4, numNodes);
   }
 }
 
@@ -3335,17 +3475,17 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     id<MTLBuffer> bufColIdx = ws.getBufColIdx();
     id<MTLBuffer> bufValues = ws.getBufValues();
 
-    ws.ensureCommonVectorBuffers(N);
-    id<MTLBuffer> bufIn = ws.getBufB();
-    id<MTLBuffer> bufOut = ws.getBufX();
+    ws.ensureCommonVectorBuffers3D(numNodes);
+    id<MTLBuffer> bufIn4 = ws.getBufB4();
+    id<MTLBuffer> bufOut4 = ws.getBufX4();
 
-    mapFloats(bufIn, N).setOnes();
+    ws.uploadVector3D(bufIn4, Eigen::VectorXd::Ones(N));
 
     // Warmup
     for (int rep = 0; rep < 5; ++rep) {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      ws.encodeHybridSpmm3rhs(enc, bufIn, bufOut, nil, 8);
+      ws.encodeHybridSpmm3rhsStatelessF4(enc, bufIn4, bufOut4, 8);
       [enc endEncoding];
       commitAndWait(cmd);
     }
@@ -3357,12 +3497,12 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     for (int rep = 0; rep < numRepetitions; ++rep) {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      [enc setComputePipelineState:backend.getSpmm3rhsCoop2StatelessPipe()];
+      [enc setComputePipelineState:backend.getSpmm3rhsCoop2StatelessF4Pipe()];
       [enc setBuffer:bufRowPtr offset:0 atIndex:0];
       [enc setBuffer:bufColIdx offset:0 atIndex:1];
       [enc setBuffer:bufValues offset:0 atIndex:2];
-      [enc setBuffer:bufIn offset:0 atIndex:3];
-      [enc setBuffer:bufOut offset:0 atIndex:4];
+      [enc setBuffer:bufIn4 offset:0 atIndex:3];
+      [enc setBuffer:bufOut4 offset:0 atIndex:4];
       [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
       uint32_t threads = numNodes * 2;
       [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
@@ -3380,12 +3520,12 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     for (int rep = 0; rep < numRepetitions; ++rep) {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      [enc setComputePipelineState:backend.getSpmm3rhsStatelessPipe()];
+      [enc setComputePipelineState:backend.getSpmm3rhsCoop8StatelessF4Pipe()];
       [enc setBuffer:bufRowPtr offset:0 atIndex:0];
       [enc setBuffer:bufColIdx offset:0 atIndex:1];
       [enc setBuffer:bufValues offset:0 atIndex:2];
-      [enc setBuffer:bufIn offset:0 atIndex:3];
-      [enc setBuffer:bufOut offset:0 atIndex:4];
+      [enc setBuffer:bufIn4 offset:0 atIndex:3];
+      [enc setBuffer:bufOut4 offset:0 atIndex:4];
       [enc setBytes:&numNodes length:sizeof(uint32_t) atIndex:5];
       uint32_t threads = numNodes * 8;
       [enc dispatchThreads:MTLSizeMake(threads, 1, 1)
@@ -3403,7 +3543,7 @@ benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
     for (int rep = 0; rep < numRepetitions; ++rep) {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
-      ws.encodeHybridSpmm3rhs(enc, bufIn, bufOut, nil, 8);
+      ws.encodeHybridSpmm3rhsStatelessF4(enc, bufIn4, bufOut4, 8);
       [enc endEncoding];
       commitAndWait(cmd);
     }
@@ -3445,8 +3585,8 @@ runGpuRelaxationStep(const Eigen::SparseMatrix<double>& scalarA,
                                             useJacobi,
                                             pinnedNode,
                                             enableCpuFallback);
-  // Evaluates the coordinates the solve left in the leased workspace (no
-  // coordinate roundtrip to the CPU)
+  // Evaluates the float4 coordinates left in the leased workspace (no roundtrip
+  // to the CPU; returns immediately when no thresholds are active).
   SpringEvaluationResult evalRes = evaluateSpringsInWorkspace(
     *lease, static_cast<uint32_t>(scalarA.rows()), springData);
 

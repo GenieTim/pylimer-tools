@@ -5924,6 +5924,24 @@ class StrandPairEntanglements:
     def bead_idx_2(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
         ...
     @property
+    def contour_vector_1(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+              Vectors from the start of the first strand to its entangled bead, following the contour
+              (not reduced to the minimum image). They select the periodic image of the entanglement.
+              If empty, the image closest to the straight line between the strand ends is used.
+        """
+    @contour_vector_1.setter
+    def contour_vector_1(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+        ...
+    @property
+    def contour_vector_2(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+        """
+              Same as ``contour_vector_1``, for the second strand.
+        """
+    @contour_vector_2.setter
+    def contour_vector_2(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+        ...
+    @property
     def position_1(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
               Sampled 3D positions of the first entangled beads.

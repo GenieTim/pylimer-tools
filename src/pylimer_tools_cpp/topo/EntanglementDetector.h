@@ -192,6 +192,19 @@ struct StrandPairEntanglements
    * in the minimum-image frame of position1)
    */
   Eigen::VectorXd position2;
+  /**
+   * Vector from the start of strand 1 to its sampled bead, following the
+   * contour, i.e., not reduced to the minimum image (stored as 3*N flat
+   * vector). The start is the cross-link `strandFrom`, or `strandTo` if only
+   * that end is attached. For free strands, it is an arbitrary point, common to
+   * all entanglements on the strand. Optional: if empty, the periodic image of
+   * an entanglement is the one closest to the straight line between the ends.
+   */
+  Eigen::VectorXd contourVector1;
+  /**
+   * As `contourVector1`, for the bead on strand 2
+   */
+  Eigen::VectorXd contourVector2;
 
   size_t size() const { return this->strandIdx1.size(); }
 

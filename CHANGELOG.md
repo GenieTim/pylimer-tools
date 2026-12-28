@@ -46,6 +46,7 @@
 - `optimize`, `optimize_floats`, `optimize_ints` and `optimize_objects` are merged into `reduce_mem_usage`, which returns a copy and preserves all values by default; see `allow_float32`, `allow_unsigned` and `inplace`.
 - `is_current_cache` and the `old` argument of `get_cache_file_name` are removed. `get_tail` rejects fractions outside [0, 1], and `max_percentage` limits `percentage`, too.
 - `Molecule.get_edges()` and `Molecule.get_bonds()` return NumPy arrays instead of lists.
+- `MEHPSimulator(universe)` replaces bifunctional crosslinkers by chain beads by default (since v0.8.0, not mentioned there), unlike `MEHPForceRelaxation` and `MEHPForceBalance` before. This changes the number of (active) strands and nodes, and `get_gamma_factor()`, which averages over the strands, but not the modulus. Pass `keep_2functional_crosslinkers=True` for the previous behaviour, which `MCUniverseGenerator.get_mehp_simulator()` still has.
 - `MEHPSolver.solve`, `MEHPNetwork.simplify` and `MEHPNetwork.deform_to` raise if `u` is not a writeable, one-dimensional float64 array, instead of silently not updating it.
 - C++ errors are no longer also printed to stderr.
 - `RouseBrownianSimulator`:
@@ -54,7 +55,7 @@
 - C++: `AMGConfig::maxCoarseningRatio` is removed, `preSmoothingSteps`/`postSmoothingSteps` are replaced by `smoothingSteps`. `gradientDescent*` moved from `Eigen` to `pylimer_tools::utils`.
 - Python 3.10 or newer, and CMake 3.30 or newer to build from source, are required. The `test` extra is removed.
 - `read_averages_file` splits at any whitespace by default (`sep=r"\s+"`) instead of at single spaces, which shifted the columns of aligned files.
-- C++: `segmentwise_norm_max`, `all_components_finite` and `split(string, char)` are removed. `removeRows` requires indices flagged as sorted and unique to be so. The right-hand side passed to `MEHPNetwork::removeSpringsAndCollectMatrixUpdates` belongs to the positive Laplacian.
+- C++: `segmentwise_norm_max`, `all_components_finite` and `split(string, char)` are removed. `removeRows` requires indices flagged as sorted and unique to be so. `MEHPNetwork::removeSpringsAndCollectMatrixUpdates` does not update a right-hand side anymore.
 
 ### New Features
 - `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. Support depends on zlib and libzstd being available at build time (#15).
@@ -90,6 +91,11 @@
 - The package is marked as typed (`py.typed`), and wheels are built for Python 3.13 and 3.14.
 
 ### Bug Fixes
+- `NormalModeAnalyzer.solve_exact(num_modes=...)` skipped copies of degenerate eigenvalues, which are common in polymer networks, and returned higher ones instead. The number of eigenvalues found by shift-invert is verified now.
+- `NormalModeAnalyzer.solve_exact` with `NormalModeSolver.SPARSE_SLICING`, which `AUTO` uses for components of more than 5000 nodes, could return zero modes as tiny positive eigenvalues, i.e., a spurious plateau in $G(t)$, and resolved degenerate eigenvalues to $10^{-6}$ only.
+- `MCUniverseGenerator.get_mehp_simulator` and `get_mehp_network` placed entanglements in the periodic image closest to the straight line between the strand ends instead of the one the strand runs through. This overestimated the modulus of systems with a box length below about 2.5 times the end-to-end distance of the strands. `StrandPairEntanglements` has the new attributes `contour_vector_1` and `contour_vector_2` for this. Entanglements between free chains, i.e., sampled with `EntanglementFilteringMode.NONE`, now contribute to the modulus, too.
+- `LinearSystemMEHPSolver` with `assume_box_large_enough=True` reported convergence for networks out of equilibrium if springs changed their periodic image. It now solves again until the images are consistent, which lowers the modulus further: by about 6% even for a box of three times the end-to-end distance of the strands. Prefer `assume_box_large_enough=False`.
+- The example caches affected by the previous fixes (inactive removal, coarse-graining, representative volume, limitations of KPM, topology and viscoelasticity, cutoff and PBC artifacts) are recomputed, and the conclusions in the examples updated: small boxes underestimate the modulus instead of overestimating it, and the minimum-image convention is inaccurate for larger boxes than stated before.
 - `compute_bond_vectors` ignored the periodic boundary conditions.
 - `MCUniverseGenerator`: strand-to-strand linking could use negative weights, star arms were weighted by the functionality, and backtracking could undo the wrong step. Generated universes now contain wrapped coordinates with image flags.
 - `NormalModeAnalyzer`: every Metal solve leaked its buffers, and the Metal shaders failed to compile on some systems, silently running on the CPU instead. KPM could use a too small spectral bound and smeared the zero modes into slow modes. Shortcuts for ideal topologies were also applied to pinned matrices.

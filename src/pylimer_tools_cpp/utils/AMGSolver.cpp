@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <amgcl/amg.hpp>
 #include <amgcl/backend/builtin.hpp>
-#include <amgcl/backend/eigen.hpp>
 #include <amgcl/coarsening/aggregation.hpp>
 #include <amgcl/coarsening/smoothed_aggregation.hpp>
 #include <amgcl/relaxation/chebyshev.hpp>
@@ -26,10 +25,70 @@ namespace pylimer_tools::utils {
 
 namespace {
 
-  using AmgBackend = amgcl::backend::eigen<double>;
-  using BuildMatrix = amgcl::backend::builtin<double>::matrix;
-  using ConstVectorMap = Eigen::Map<const Eigen::VectorXd>;
-  using VectorMap = Eigen::Map<Eigen::VectorXd>;
+  // OpenMP-parallel builtin backend. Note: amgcl::amg::apply() mutates
+  // per-level scratch vectors (*lvl->t, *nxt->f, *nxt->u) and smoothers such
+  // as chebyshev mutate internal buffers (p, r), so a single AMGSolver instance
+  // must NOT invoke precond_->apply() concurrently from multiple threads.
+  using AmgBackend = amgcl::backend::builtin<double>;
+  using AmgVector = AmgBackend::vector;
+  using BuildMatrix = AmgBackend::matrix;
+  using ConstRange = amgcl::iterator_range<const double*>;
+  using MutableRange = amgcl::iterator_range<double*>;
+
+  ConstRange toConstRange(const double* const data, const Eigen::Index size)
+  {
+    return amgcl::make_iterator_range(data, data + size);
+  }
+
+  MutableRange toMutableRange(double* const data, const Eigen::Index size)
+  {
+    return amgcl::make_iterator_range(data, data + size);
+  }
+
+  /**
+   * @brief Temporarily cap OpenMP threads for amgcl operations to avoid
+   * thread-spawn / E-core straggler overhead on small/coarse AMG levels.
+   */
+  struct ScopedOmpThreads
+  {
+#ifdef OPENMP_FOUND
+    bool active = false;
+    int prevMax = 1;
+
+    explicit ScopedOmpThreads(const int target)
+    {
+      if (!omp_in_parallel()) {
+        prevMax = omp_get_max_threads();
+        const int clamped = std::max(1, std::min(target, prevMax));
+        if (clamped != prevMax) {
+          omp_set_num_threads(clamped);
+          active = true;
+        }
+      }
+    }
+
+    ~ScopedOmpThreads()
+    {
+      if (active) {
+        omp_set_num_threads(prevMax);
+      }
+    }
+#else
+    explicit ScopedOmpThreads(int) {}
+#endif
+    ScopedOmpThreads(const ScopedOmpThreads&) = delete;
+    ScopedOmpThreads& operator=(const ScopedOmpThreads&) = delete;
+  };
+
+  int selectAmgThreads(const Eigen::Index nRows)
+  {
+#ifdef OPENMP_FOUND
+    return (nRows < 15000) ? 1 : std::min(4, omp_get_max_threads());
+#else
+    (void)nRows;
+    return 1;
+#endif
+  }
 
   /**
    * @brief The original matrix, on top of the (regularized) finest level of the
@@ -58,7 +117,8 @@ namespace {
            k < this->regularized->ptr[i + 1];
            ++k) {
         const ptrdiff_t col = this->regularized->col[k];
-        sum += (col == i ? diag : this->regularized->val[k]) * x[col];
+        sum += (col == i ? diag : this->regularized->val[k]) *
+               x[static_cast<size_t>(col)];
       }
       return sum;
     }
@@ -118,9 +178,8 @@ namespace {
   struct AmgclPrecondBase
   {
     virtual ~AmgclPrecondBase() = default;
-    virtual void apply(const ConstVectorMap& rhs, VectorMap& z) const = 0;
-    virtual void apply(const Eigen::VectorXd& rhs,
-                       Eigen::VectorXd& z) const = 0;
+    virtual void apply(const ConstRange& rhs, MutableRange& z) const = 0;
+    virtual void apply(const AmgVector& rhs, AmgVector& z) const = 0;
   };
 
   template<template<class> class Coarsening, template<class> class Relax>
@@ -135,12 +194,12 @@ namespace {
     {
     }
 
-    void apply(const ConstVectorMap& rhs, VectorMap& z) const override
+    void apply(const ConstRange& rhs, MutableRange& z) const override
     {
       amg.apply(rhs, z);
     }
 
-    void apply(const Eigen::VectorXd& rhs, Eigen::VectorXd& z) const override
+    void apply(const AmgVector& rhs, AmgVector& z) const override
     {
       amg.apply(rhs, z);
     }
@@ -290,11 +349,13 @@ struct spmv_impl<Alpha, pylimer_tools::utils::FineOperator, V1, Beta, V2>
                     V2& y)
   {
     if (math::is_zero(beta)) {
-      A.forEachRow(
-        x, [&](const ptrdiff_t i, const double ax) { y[i] = alpha * ax; });
+      A.forEachRow(x, [&](const ptrdiff_t i, const double ax) {
+        y[static_cast<size_t>(i)] = alpha * ax;
+      });
     } else {
       A.forEachRow(x, [&](const ptrdiff_t i, const double ax) {
-        y[i] = alpha * ax + beta * y[i];
+        const size_t ui = static_cast<size_t>(i);
+        y[ui] = alpha * ax + beta * y[ui];
       });
     }
   }
@@ -308,8 +369,10 @@ struct residual_impl<pylimer_tools::utils::FineOperator, V1, V2, V3>
                     const V2& x,
                     V3& r)
   {
-    A.forEachRow(
-      x, [&](const ptrdiff_t i, const double ax) { r[i] = rhs[i] - ax; });
+    A.forEachRow(x, [&](const ptrdiff_t i, const double ax) {
+      const size_t ui = static_cast<size_t>(i);
+      r[ui] = rhs[ui] - ax;
+    });
   }
 };
 
@@ -338,25 +401,25 @@ struct AMGSolver::Impl
   {
     const Impl& solver;
     bool projectZero = false;
-    mutable Eigen::VectorXd rScratch = {};
+    mutable AmgVector rScratch{};
 
     PrecondAdapter(const Impl& solverRef, const bool projectZeroFlag)
       : solver(solverRef)
       , projectZero(projectZeroFlag)
     {
       if (projectZeroFlag || !solverRef.isolatedNodes_.empty()) {
-        rScratch.resize(solverRef.n_);
+        rScratch.resize(static_cast<size_t>(solverRef.n_), false);
       }
     }
 
-    void apply(const Eigen::VectorXd& r, Eigen::VectorXd& z) const
+    void apply(const AmgVector& r, AmgVector& z) const
     {
       if (!projectZero && solver.isolatedNodes_.empty()) {
         solver.precond_->apply(r, z);
         return;
       }
 
-      rScratch = r;
+      amgcl::backend::copy(r, rScratch);
       solver.zeroIsolatedVec(rScratch.data());
       if (projectZero) {
         solver.projectZeroModesVec(rScratch.data());
@@ -415,6 +478,7 @@ struct AMGSolver::Impl
 
     const double avgDiag = sumActiveDiag / static_cast<double>(numActive);
     const double eps = std::max(config_.coarseRegularization, 1e-10) * avgDiag;
+    const ScopedOmpThreads ompGuard(selectAmgThreads(n_));
     const std::shared_ptr<BuildMatrix> precCrs =
       buildRegularizedCrs(A, isIsolated, eps);
     fineOperator_.regularized = precCrs;
@@ -470,22 +534,22 @@ struct AMGSolver::Impl
       return;
     }
 
+    const ScopedOmpThreads ompGuard(selectAmgThreads(n_));
     if (isolatedNodes_.empty()) {
       for (Eigen::Index c = 0; c < cols; ++c) {
-        const Eigen::Map<const Eigen::VectorXd> rMap(R.col(c).data(), n_);
-        Eigen::Map<Eigen::VectorXd> zMap(Z.col(c).data(), n_);
-        precond_->apply(rMap, zMap);
+        MutableRange z = toMutableRange(Z.col(c).data(), n_);
+        precond_->apply(toConstRange(R.col(c).data(), n_), z);
       }
       return;
     }
 
-    Eigen::VectorXd rBuf(n_);
+    AmgVector rBuf(static_cast<size_t>(n_), false);
     for (Eigen::Index c = 0; c < cols; ++c) {
-      rBuf = R.col(c);
+      std::copy_n(R.col(c).data(), n_, rBuf.data());
       zeroIsolatedVec(rBuf.data());
-      Eigen::Map<Eigen::VectorXd> zMap(Z.col(c).data(), n_);
-      precond_->apply(Eigen::Map<const Eigen::VectorXd>(rBuf.data(), n_), zMap);
-      zeroIsolatedVec(zMap.data());
+      MutableRange z = toMutableRange(Z.col(c).data(), n_);
+      precond_->apply(toConstRange(rBuf.data(), n_), z);
+      zeroIsolatedVec(Z.col(c).data());
     }
   }
 
@@ -529,6 +593,7 @@ struct AMGSolver::Impl
       return (B.cwiseAbs().maxCoeff() <= 1e-15);
     }
 
+    const ScopedOmpThreads ompGuard(selectAmgThreads(n_));
     const size_t nU = static_cast<size_t>(n_);
     amgcl::solver::cg<AmgBackend>::params cgPrm;
     cgPrm.tol = tol;
@@ -546,10 +611,10 @@ struct AMGSolver::Impl
         continue;
       }
 
-      const Eigen::Map<const Eigen::VectorXd> bMap(B.col(c).data(), n_);
-      Eigen::Map<Eigen::VectorXd> xMap(X.col(c).data(), n_);
+      const ConstRange bRange = toConstRange(B.col(c).data(), n_);
+      MutableRange xRange = toMutableRange(X.col(c).data(), n_);
       const auto [iterations, residual] =
-        cgSolver(fineOperator_, precondAdapter, bMap, xMap);
+        cgSolver(fineOperator_, precondAdapter, bRange, xRange);
       itersDone = std::max(itersDone, static_cast<int>(iterations));
       if (residual > tol) {
         allConverged = false;

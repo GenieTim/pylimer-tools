@@ -27,13 +27,13 @@ namespace pylimer_tools::sim::dpd {
 namespace {
 
   constexpr uint32_t kThreadgroupSize = 256u;
-  constexpr uint32_t kScanElemsPerBlock = 512u;
+  constexpr uint32_t kPairThreadgroupSize = 128u;
+  constexpr uint32_t kScanElemsPerBlock = 1024u;
   constexpr size_t kMinGridCellCap = 2000000;
-  // The prefix sum runs over totalCells + 1 entries and has three levels.
-  constexpr size_t kMaxGridCells = static_cast<size_t>(kScanElemsPerBlock) *
-                                     kScanElemsPerBlock * kScanElemsPerBlock -
-                                   1u;
-  constexpr int kMaxStepsPerCommandBuffer = 32;
+  // Bounds the memory use; the three-level prefix sum supports
+  // kScanElemsPerBlock^3 - 1 cells.
+  constexpr size_t kMaxGridCells = 512UL * 512UL * 512UL - 1UL;
+  constexpr int kMaxStepsPerCommandBuffer = 64;
   constexpr size_t kMaxInFlightCommandBuffers = 3;
 
   struct MetalSimParams
@@ -54,7 +54,6 @@ namespace {
     uint32_t totalCells;
     float A;
     float gamma;
-    float sigmaOverSqrtDt;
     float k;
     float dt;
     float halfDt;
@@ -69,9 +68,8 @@ namespace {
     float bondRestLength;
     uint32_t numPairTypes;
     uint32_t conservativeVirialOnly;
-    uint32_t pad3;
-    uint32_t pad4;
-    uint32_t pad5;
+    float randScale;
+    float randBias;
   };
 
   static_assert(sizeof(MetalSimParams) % 16 == 0,
@@ -101,6 +99,11 @@ constant bool kIsOrthogonal [[function_constant(0)]];
 constant bool kComputeStress [[function_constant(1)]];
 constant bool kHasNoise [[function_constant(2)]];
 constant bool kAssumeBoxLargeEnough [[function_constant(3)]];
+constant bool kUsePairTable [[function_constant(4)]];
+constant bool kAddSortedForces [[function_constant(5)]];
+constant bool kClearInput [[function_constant(6)]];
+
+constant uint kHitBufCap = 8u;
 
 struct MetalSimParams {
     float3x3 H;
@@ -119,7 +122,6 @@ struct MetalSimParams {
     uint totalCells;
     float A;
     float gamma;
-    float sigmaOverSqrtDt;
     float k;
     float dt;
     float halfDt;
@@ -134,9 +136,8 @@ struct MetalSimParams {
     float bondRestLength;
     uint numPairTypes;
     uint conservativeVirialOnly;
-    uint pad3;
-    uint pad4;
-    uint pad5;
+    float randScale;
+    float randBias;
 };
 
 struct MetalDeformParams {
@@ -183,18 +184,18 @@ inline float3 handle_pbc_triclinic(float3 dr, constant MetalSimParams& params)
     return v;
 }
 
-inline uint philox4x32_7_first(uint4 ctr, uint2 key)
+inline uint pair_rng_saru(uint lo, uint hi, uint stepLo, uint stepHi, uint seed0, uint seed1)
 {
-    for (int r = 0; r < 7; ++r) {
-        uint hi0 = mulhi(0xD2511F53u, ctr.x);
-        uint lo0 = 0xD2511F53u * ctr.x;
-        uint hi1 = mulhi(0xCD9E8D57u, ctr.z);
-        uint lo1 = 0xCD9E8D57u * ctr.z;
-        ctr = uint4(hi1 ^ ctr.y ^ key.x, lo1, hi0 ^ ctr.w ^ key.y, lo0);
-        key.x += 0x9E3779B9u;
-        key.y += 0xBB67AE85u;
-    }
-    return ctr.x;
+    uint h = (lo ^ seed0) * 0x27D4EB2Du;
+    uint w = (stepLo ^ seed1) * 0x9E3779B9u + (stepHi ^ 0x243F6A88u);
+    h ^= h >> 15;
+    h += (hi ^ ((w << 7) | (w >> 25))) * 0x165667B1u;
+    h ^= h >> 16;
+    h *= 0x85EBCA6Bu;
+    h ^= h >> 13;
+    h *= 0xC2B2AE35u;
+    h ^= h >> 16;
+    return h;
 }
 
 inline void reduce_stress6(
@@ -235,27 +236,30 @@ inline void reduce_stress6(
     }
 }
 
-inline void count_cell_for_pos(
-    float3 pos,
-    uint i,
-    device atomic_uint* cellCounts,
-    device uint4* atomCellCoords,
-    device uint* atomLocalSlot,
-    constant MetalSimParams& params)
+inline uint3 cell_coords_for_pos(float3 pos, constant MetalSimParams& params)
 {
     float3 rel = pos - params.origin;
-    float3 frac = params.HredInv * rel;
+    float3 frac = kIsOrthogonal ? (rel * params.invBoxL) : (params.HredInv * rel);
     frac -= floor(frac);
     frac.x = (frac.x >= 1.0f || frac.x < 0.0f) ? 0.0f : frac.x;
     frac.y = (frac.y >= 1.0f || frac.y < 0.0f) ? 0.0f : frac.y;
     frac.z = (frac.z >= 1.0f || frac.z < 0.0f) ? 0.0f : frac.z;
     int3 c = int3(floor(frac * float3(params.nCells)));
     c = clamp(c, int3(0), int3(params.nCells) - 1);
-    uint cx = uint(c.x);
-    uint cy = uint(c.y);
-    uint cz = uint(c.z);
-    uint flatCell = cx + (cy + cz * params.nCells.y) * params.nCells.x;
-    atomCellCoords[i] = uint4(cx, cy, cz, flatCell);
+    return uint3(c);
+}
+
+inline void count_cell_for_pos(
+    float3 pos,
+    uint i,
+    device atomic_uint* cellCounts,
+    device uint* atomFlatCell,
+    device uint* atomLocalSlot,
+    constant MetalSimParams& params)
+{
+    uint3 c = cell_coords_for_pos(pos, params);
+    uint flatCell = c.x + (c.y + c.z * params.nCells.y) * params.nCells.x;
+    atomFlatCell[i] = flatCell;
     atomLocalSlot[i] = atomic_fetch_add_explicit(&cellCounts[flatCell], 1u, memory_order_relaxed);
 }
 
@@ -283,7 +287,9 @@ inline float3 compute_spring_force_for_atom(
         // sum the images as integers: far-diffused chains have large images that
         // cancel, which would cost float precision after multiplying with H
         int3 dImg = imageFlags[j].xyz - imgI + adjImage[e].xyz;
-        float3 dr = (wrappedPos[j].xyz - posI) + (params.H * float3(dImg));
+        float3 dImgF = float3(dImg);
+        float3 boxOff = kIsOrthogonal ? (params.boxL * dImgF) : (params.H * dImgF);
+        float3 dr = (wrappedPos[j].xyz - posI) + boxOff;
         if (kAssumeBoxLargeEnough) {
             if (kIsOrthogonal) {
                 dr = handle_pbc_orthogonal(dr, params);
@@ -360,29 +366,20 @@ inline float3 deform_position_core(
 // Cell List & Spatial Sorting Kernels
 // ============================================================================
 
-kernel void dpd_clear_cells(
-    device uint* cellCounts [[buffer(0)]],
-    constant uint& nClear [[buffer(1)]],
-    uint gid [[thread_position_in_grid]])
-{
-    if (gid >= nClear) return;
-    cellCounts[gid] = 0u;
-}
-
 kernel void dpd_count_cells(
     device const float4* wrappedPos [[buffer(0)]],
     device atomic_uint* cellCounts [[buffer(1)]],
-    device uint4* atomCellCoords [[buffer(2)]],
+    device uint* atomFlatCell [[buffer(2)]],
     device uint* atomLocalSlot [[buffer(3)]],
     constant MetalSimParams& params [[buffer(4)]],
     uint i [[thread_position_in_grid]])
 {
     if (i >= params.numAtoms) return;
-    count_cell_for_pos(wrappedPos[i].xyz, i, cellCounts, atomCellCoords, atomLocalSlot, params);
+    count_cell_for_pos(wrappedPos[i].xyz, i, cellCounts, atomFlatCell, atomLocalSlot, params);
 }
 
 kernel void dpd_scan_blocks(
-    device const uint* input [[buffer(0)]],
+    device uint* input [[buffer(0)]],
     device uint* output [[buffer(1)]],
     device uint* blockSums [[buffer(2)]],
     constant uint& n [[buffer(3)]],
@@ -392,13 +389,25 @@ kernel void dpd_scan_blocks(
     uint simd_id [[simdgroup_index_in_threadgroup]],
     uint num_simd_groups [[simdgroups_per_threadgroup]])
 {
-    uint idx0 = tg_id * 512u + 2u * lid;
+    uint idx0 = tg_id * 1024u + 4u * lid;
     uint idx1 = idx0 + 1u;
+    uint idx2 = idx0 + 2u;
+    uint idx3 = idx0 + 3u;
     uint v0 = (idx0 < n) ? input[idx0] : 0u;
     uint v1 = (idx1 < n) ? input[idx1] : 0u;
-    uint pairSum = v0 + v1;
-    uint simdExcl = simd_prefix_exclusive_sum(pairSum);
-    uint simdTot = simd_sum(pairSum);
+    uint v2 = (idx2 < n) ? input[idx2] : 0u;
+    uint v3 = (idx3 < n) ? input[idx3] : 0u;
+    if (kClearInput) {
+        if (idx0 < n) input[idx0] = 0u;
+        if (idx1 < n) input[idx1] = 0u;
+        if (idx2 < n) input[idx2] = 0u;
+        if (idx3 < n) input[idx3] = 0u;
+    }
+    uint sum01 = v0 + v1;
+    uint sum012 = sum01 + v2;
+    uint quadSum = sum012 + v3;
+    uint simdExcl = simd_prefix_exclusive_sum(quadSum);
+    uint simdTot = simd_sum(quadSum);
     threadgroup uint sgTotals[32];
     if (simd_lane == 0u) {
         sgTotals[simd_id] = simdTot;
@@ -417,12 +426,10 @@ kernel void dpd_scan_blocks(
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     uint baseExcl = sgTotals[simd_id] + simdExcl;
-    if (idx0 < n) {
-        output[idx0] = baseExcl;
-    }
-    if (idx1 < n) {
-        output[idx1] = baseExcl + v0;
-    }
+    if (idx0 < n) output[idx0] = baseExcl;
+    if (idx1 < n) output[idx1] = baseExcl + v0;
+    if (idx2 < n) output[idx2] = baseExcl + sum01;
+    if (idx3 < n) output[idx3] = baseExcl + sum012;
 }
 
 kernel void dpd_scan_add_block_sums(
@@ -434,15 +441,15 @@ kernel void dpd_scan_add_block_sums(
 {
     if (tg_id == 0u) return;
     uint bsum = blockSums[tg_id];
-    uint base = tg_id * 512u;
+    uint base = tg_id * 1024u;
     uint idx0 = base + lid;
     uint idx1 = base + lid + 256u;
-    if (idx0 < n) {
-        output[idx0] += bsum;
-    }
-    if (idx1 < n) {
-        output[idx1] += bsum;
-    }
+    uint idx2 = base + lid + 512u;
+    uint idx3 = base + lid + 768u;
+    if (idx0 < n) output[idx0] += bsum;
+    if (idx1 < n) output[idx1] += bsum;
+    if (idx2 < n) output[idx2] += bsum;
+    if (idx3 < n) output[idx3] += bsum;
 }
 
 // ============================================================================
@@ -502,14 +509,15 @@ kernel void dpd_bond_forces_and_scatter(
     device float4* forces [[buffer(5)]],
     device float* partialStress [[buffer(6)]],
     device const uint* cellOffsets [[buffer(7)]],
-    device const uint4* atomCellCoords [[buffer(8)]],
+    device const uint* atomFlatCell [[buffer(8)]],
     device const uint* atomLocalSlot [[buffer(9)]],
     device const float4* vel [[buffer(10)]],
     device float4* sortedPos [[buffer(11)]],
     device float4* sortedVel [[buffer(12)]],
-    device uint* sortedOrigIdx [[buffer(13)]],
-    device uint4* sortedCellCoords [[buffer(14)]],
-    constant MetalSimParams& params [[buffer(15)]],
+    device uint* atomSortedIdx [[buffer(13)]],
+    device float* sortedForces [[buffer(14)]],
+    device const uint* atomTypeIdx [[buffer(15)]],
+    constant MetalSimParams& params [[buffer(16)]],
     uint i [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]],
@@ -538,12 +546,18 @@ kernel void dpd_bond_forces_and_scatter(
             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
         forces[i] = float4(f, 0.0f);
 
-        uint4 cc = atomCellCoords[i];
-        uint dest = cellOffsets[cc.w] + atomLocalSlot[i];
-        sortedPos[dest] = float4(posI, 0.0f);
-        sortedVel[dest] = vel[i];
-        sortedOrigIdx[dest] = i;
-        sortedCellCoords[dest] = cc;
+        uint dest = cellOffsets[atomFlatCell[i]] + atomLocalSlot[i];
+        sortedPos[dest] = float4(posI, as_type<float>(i));
+        float4 velI = vel[i];
+        if (kUsePairTable) {
+            velI.w = as_type<float>(atomTypeIdx[i]);
+        }
+        sortedVel[dest] = velI;
+        atomSortedIdx[i] = dest;
+        uint sfBase = 3u * dest;
+        sortedForces[sfBase + 0u] = 0.0f;
+        sortedForces[sfBase + 1u] = 0.0f;
+        sortedForces[sfBase + 2u] = 0.0f;
     }
 
     if (kComputeStress) {
@@ -599,20 +613,117 @@ kernel void dpd_slipspring_forces(
 }
 
 // ============================================================================
-// DPD Pair Force Kernel (Zero-Atomic Full-Neighbor + Symmetric Philox-4x32-7)
+// DPD Pair Force Kernels (Half-Shell Atomic + Full-Neighbor Fallback + Saru RNG)
 // ============================================================================
+
+struct PairForce {
+    float3 force;
+    // the virial is this factor times the dyadic product of dr with itself
+    float virialFactor;
+};
+
+// Force on bead i from bead j, with dr pointing from j to i
+inline PairForce compute_pair_force(
+    float3 dr,
+    float r2,
+    uint origI,
+    uint origJ,
+    float3 velI,
+    float4 velJ4,
+    uint pairRowI,
+    device const float* pairATable,
+    constant MetalSimParams& params)
+{
+    float invR = rsqrt(r2);
+    float r = r2 * invR;
+    float wR = 1.0f - r * params.invCutoff;
+    float aij = kUsePairTable
+        ? pairATable[pairRowI + as_type<uint>(velJ4.w)]
+        : params.A;
+    float f_cons = aij * wR;
+    float vDotDr = dot(dr, velI - velJ4.xyz);
+    float f_mag = f_cons - params.gamma * (wR * wR) * vDotDr * invR;
+    if (kHasNoise) {
+        uint lo = min(origI, origJ);
+        uint hi = max(origI, origJ);
+        uint c0 = pair_rng_saru(lo, hi, params.stepLo, params.stepHi, params.seed0, params.seed1);
+        f_mag += wR * fma(float(c0 >> 8), params.randScale, params.randBias);
+    }
+    float f_vir = params.conservativeVirialOnly != 0u ? f_cons : f_mag;
+    return { (f_mag * invR) * dr, f_vir * invR };
+}
+
+inline void add_virial(
+    float factor,
+    float3 dr,
+    thread float& s_xx,
+    thread float& s_yy,
+    thread float& s_zz,
+    thread float& s_xy,
+    thread float& s_xz,
+    thread float& s_yz)
+{
+    s_xx += factor * dr.x * dr.x;
+    s_yy += factor * dr.y * dr.y;
+    s_zz += factor * dr.z * dr.z;
+    s_xy += factor * dr.x * dr.y;
+    s_xz += factor * dr.x * dr.z;
+    s_yz += factor * dr.y * dr.z;
+}
+
+// The pair force on atom i, which is stored in the order of the sorted beads
+inline float3 load_sorted_force(
+    device const float* sortedForces,
+    device const uint* atomSortedIdx,
+    uint i)
+{
+    uint base = 3u * atomSortedIdx[i];
+    return float3(sortedForces[base + 0u],
+                  sortedForces[base + 1u],
+                  sortedForces[base + 2u]);
+}
+
+inline void flush_hits_full(
+    uint nHits,
+    thread const uint* hitP,
+    thread const float3* hitDr,
+    thread const float* hitR2,
+    uint origI,
+    float3 velI,
+    uint pairRowI,
+    device const float4* sortedPos,
+    device const float4* sortedVel,
+    device const float* pairATable,
+    constant MetalSimParams& params,
+    thread float3& f_pair,
+    thread float& s_xx,
+    thread float& s_yy,
+    thread float& s_zz,
+    thread float& s_xy,
+    thread float& s_xz,
+    thread float& s_yz)
+{
+    for (uint h = 0u; h < nHits; ++h) {
+        uint p = hitP[h];
+        float3 dr = hitDr[h];
+        PairForce pf = compute_pair_force(dr, hitR2[h], origI, as_type<uint>(sortedPos[p].w),
+                                          velI, sortedVel[p], pairRowI, pairATable, params);
+        f_pair += pf.force;
+        if (kComputeStress) {
+            // each pair is visited from both of its beads
+            add_virial(0.5f * pf.virialFactor, dr, s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+        }
+    }
+}
 
 kernel void dpd_pair_forces(
     device const float4* sortedPos [[buffer(0)]],
     device const float4* sortedVel [[buffer(1)]],
-    device const uint* sortedOrigIdx [[buffer(2)]],
-    device const uint4* sortedCellCoords [[buffer(3)]],
-    device const uint* cellOffsets [[buffer(4)]],
-    device float4* forces [[buffer(5)]],
-    device float* partialStress [[buffer(6)]],
-    constant MetalSimParams& params [[buffer(7)]],
-    device const uint* atomTypeIdx [[buffer(8)]],
-    device const float* pairATable [[buffer(9)]],
+    device const uint* cellOffsets [[buffer(2)]],
+    device float* sortedForces [[buffer(3)]],
+    device float* partialStress [[buffer(4)]],
+    constant MetalSimParams& params [[buffer(5)]],
+    device const float* pairATable [[buffer(6)]],
     uint s [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]],
@@ -630,10 +741,12 @@ kernel void dpd_pair_forces(
     float s_yz = 0.0f;
 
     if (s < params.numAtoms) {
-        uint origI = sortedOrigIdx[s];
-        float3 posI = sortedPos[s].xyz;
-        float3 velI = sortedVel[s].xyz;
-        uint3 c = sortedCellCoords[s].xyz;
+        float4 posI4 = sortedPos[s];
+        float3 posI = posI4.xyz;
+        uint origI = as_type<uint>(posI4.w);
+        float4 velI4 = sortedVel[s];
+        float3 velI = velI4.xyz;
+        uint3 c = cell_coords_for_pos(posI, params);
         int3 nCellsI = int3(params.nCells);
 
         int zStart = (params.fullAxisMask & 4u) ? 0 : (int(c.z) - params.halfSpan.z);
@@ -644,9 +757,12 @@ kernel void dpd_pair_forces(
         int xEnd   = (params.fullAxisMask & 1u) ? nCellsI.x : (int(c.x) + params.halfSpan.x + 1);
 
         float3 f_pair = float3(0.0f);
-        const bool usePairTable = params.numPairTypes > 0u;
-        const uint pairRowI =
-            usePairTable ? atomTypeIdx[origI] * params.numPairTypes : 0u;
+        const uint pairRowI = kUsePairTable ? as_type<uint>(velI4.w) * params.numPairTypes : 0u;
+
+        uint hitP[kHitBufCap];
+        float3 hitDr[kHitBufCap];
+        float hitR2[kHitBufCap];
+        uint nHits = 0u;
 
         for (int kz = zStart; kz < zEnd; ++kz) {
             int nz = kz;
@@ -678,39 +794,15 @@ kernel void dpd_pair_forces(
                         }
                         float r2 = dot(dr, dr);
                         if (r2 > 0.0f && r2 < params.cutoffSq) {
-                            float invR = rsqrt(r2);
-                            float r = r2 * invR;
-                            float wR = 1.0f - r * params.invCutoff;
-                            float3 e_ij = dr * invR;
-                            float3 velJ = sortedVel[p].xyz;
-                            float aij = usePairTable
-                                ? pairATable[pairRowI + atomTypeIdx[sortedOrigIdx[p]]]
-                                : params.A;
-                            float f_cons = aij * wR;
-                            float f_mag = f_cons - params.gamma * (wR * wR) * dot(e_ij, velI - velJ);
-                            if (kHasNoise) {
-                                uint origJ = sortedOrigIdx[p];
-                                uint lo = min(origI, origJ);
-                                uint hi = max(origI, origJ);
-                                uint c0 = philox4x32_7_first(
-                                    uint4(lo, hi, params.stepLo, params.stepHi),
-                                    uint2(params.seed0, params.seed1));
-                                float u01 = fma(float(c0 >> 8),
-                                                5.9604644775390625e-8f,
-                                                2.9802322387695312e-8f);
-                                float theta = (u01 * 2.0f - 1.0f) * 1.7320508075688772f;
-                                f_mag += params.sigmaOverSqrtDt * wR * theta;
-                            }
-                            f_pair += f_mag * e_ij;
-                            if (kComputeStress) {
-                                float f_vir = params.conservativeVirialOnly != 0u ? f_cons : f_mag;
-                                float factor = 0.5f * f_vir * invR;
-                                s_xx += factor * dr.x * dr.x;
-                                s_yy += factor * dr.y * dr.y;
-                                s_zz += factor * dr.z * dr.z;
-                                s_xy += factor * dr.x * dr.y;
-                                s_xz += factor * dr.x * dr.z;
-                                s_yz += factor * dr.y * dr.z;
+                            hitP[nHits] = p;
+                            hitDr[nHits] = dr;
+                            hitR2[nHits] = r2;
+                            ++nHits;
+                            if (nHits == kHitBufCap) {
+                                flush_hits_full(nHits, hitP, hitDr, hitR2, origI, velI, pairRowI,
+                                                sortedPos, sortedVel, pairATable, params, f_pair,
+                                                s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+                                nHits = 0u;
                             }
                         }
                     }
@@ -718,13 +810,196 @@ kernel void dpd_pair_forces(
             }
         }
 
-        forces[origI] += float4(f_pair, 0.0f);
+        if (nHits > 0u) {
+            flush_hits_full(nHits, hitP, hitDr, hitR2, origI, velI, pairRowI,
+                            sortedPos, sortedVel, pairATable, params, f_pair,
+                            s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+        }
+
+        sortedForces[3u * s + 0u] = f_pair.x;
+        sortedForces[3u * s + 1u] = f_pair.y;
+        sortedForces[3u * s + 2u] = f_pair.z;
     }
 
     if (kComputeStress) {
         reduce_stress6(s_xx, s_yy, s_zz, s_xy, s_xz, s_yz,
                        shared, partialStress, tg_id, simd_lane, simd_id, simd_width, tg_size);
     }
+}
+
+inline void eval_range_halfshell(
+    uint startP,
+    uint endP,
+    float3 posI_shifted,
+    uint origI,
+    float3 velI,
+    uint pairRowI,
+    device const float4* sortedPos,
+    device const float4* sortedVel,
+    device atomic_float* sortedForces,
+    device const float* pairATable,
+    constant MetalSimParams& params,
+    thread float3& f_self,
+    thread float& s_xx,
+    thread float& s_yy,
+    thread float& s_zz,
+    thread float& s_xy,
+    thread float& s_xz,
+    thread float& s_yz)
+{
+    for (uint p = startP; p < endP; ++p) {
+        float4 posJ4 = sortedPos[p];
+        float3 dr = posI_shifted - posJ4.xyz;
+        if (!kIsOrthogonal) {
+            dr = handle_pbc_triclinic(dr, params);
+        }
+        float r2 = dot(dr, dr);
+        if (r2 > 0.0f && r2 < params.cutoffSq) {
+            PairForce pf = compute_pair_force(dr, r2, origI, as_type<uint>(posJ4.w),
+                                              velI, sortedVel[p], pairRowI, pairATable, params);
+            f_self += pf.force;
+            uint pBase = 3u * p;
+            atomic_fetch_add_explicit(&sortedForces[pBase + 0u], -pf.force.x, memory_order_relaxed);
+            atomic_fetch_add_explicit(&sortedForces[pBase + 1u], -pf.force.y, memory_order_relaxed);
+            atomic_fetch_add_explicit(&sortedForces[pBase + 2u], -pf.force.z, memory_order_relaxed);
+            if (kComputeStress) {
+                add_virial(pf.virialFactor, dr, s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+            }
+        }
+    }
+}
+
+kernel void dpd_pair_forces_halfshell(
+    device const float4* sortedPos [[buffer(0)]],
+    device const float4* sortedVel [[buffer(1)]],
+    device const uint* cellOffsets [[buffer(2)]],
+    device atomic_float* sortedForces [[buffer(3)]],
+    device float* partialStress [[buffer(4)]],
+    constant MetalSimParams& params [[buffer(5)]],
+    device const float* pairATable [[buffer(6)]],
+    uint s [[thread_position_in_grid]],
+    uint tg_id [[threadgroup_position_in_grid]],
+    uint simd_lane [[thread_index_in_simdgroup]],
+    uint simd_id [[simdgroup_index_in_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]],
+    uint tg_size [[threads_per_threadgroup]])
+{
+    threadgroup float shared[32u * 6u];
+
+    float s_xx = 0.0f;
+    float s_yy = 0.0f;
+    float s_zz = 0.0f;
+    float s_xy = 0.0f;
+    float s_xz = 0.0f;
+    float s_yz = 0.0f;
+
+    if (s < params.numAtoms) {
+        float4 posI4 = sortedPos[s];
+        float3 posI = posI4.xyz;
+        uint origI = as_type<uint>(posI4.w);
+        float4 velI4 = sortedVel[s];
+        float3 velI = velI4.xyz;
+        uint3 c = cell_coords_for_pos(posI, params);
+        uint nxU = params.nCells.x;
+        int nCellsY = int(params.nCells.y);
+        int nCellsZ = int(params.nCells.z);
+
+        float3 f_self = float3(0.0f);
+        const uint pairRowI = kUsePairTable ? as_type<uint>(velI4.w) * params.numPairTypes : 0u;
+
+        // 1. Own cell: only pairs p > s
+        uint ownYZ = (c.y + c.z * params.nCells.y) * nxU;
+        uint ownCell = ownYZ + c.x;
+        eval_range_halfshell(s + 1u, cellOffsets[ownCell + 1u], posI,
+                             origI, velI, pairRowI, sortedPos, sortedVel,
+                             sortedForces, pairATable, params, f_self,
+                             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+
+        // 2. Forward x-neighbor: (dx = +1, dy = 0, dz = 0)
+        bool wrapXPlus = (c.x + 1u == nxU);
+        uint nextX = wrapXPlus ? 0u : (c.x + 1u);
+        uint pxCell = ownYZ + nextX;
+        float3 posIPx = posI;
+        if (kIsOrthogonal && wrapXPlus) {
+            posIPx.x -= params.boxL.x;
+        }
+        eval_range_halfshell(cellOffsets[pxCell], cellOffsets[pxCell + 1u], posIPx,
+                             origI, velI, pairRowI, sortedPos, sortedVel,
+                             sortedForces, pairATable, params, f_self,
+                             s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+
+        // 3. Four forward (dz, dy) rows coalesced along contiguous x:
+        //    (dz=0, dy=+1), (dz=+1, dy=-1), (dz=+1, dy=0), (dz=+1, dy=+1)
+        const int rowDy[4] = { 1, -1, 0, 1 };
+        const int rowDz[4] = { 0,  1, 1, 1 };
+        // the cells c.x - 1 to c.x + 1; at an edge, one of them is wrapped
+        bool atLeftX = (c.x == 0u);
+        uint xBegin = atLeftX ? 0u : (c.x - 1u);
+        uint xEnd = min(c.x + 2u, nxU);
+
+        for (uint ri = 0u; ri < 4u; ++ri) {
+            int ky = int(c.y) + rowDy[ri];
+            int kz = int(c.z) + rowDz[ri];
+            float shiftY = 0.0f;
+            int ny = ky;
+            if (ky < 0) {
+                ny += nCellsY;
+                shiftY = params.boxL.y;
+            } else if (ky >= nCellsY) {
+                ny -= nCellsY;
+                shiftY = -params.boxL.y;
+            }
+            float shiftZ = 0.0f;
+            int nz = kz;
+            if (kz >= nCellsZ) {
+                nz -= nCellsZ;
+                shiftZ = -params.boxL.z;
+            }
+            uint yzBase = (uint(ny) + uint(nz) * params.nCells.y) * nxU;
+            float3 posIRow = kIsOrthogonal ? (posI + float3(0.0f, shiftY, shiftZ)) : posI;
+
+            eval_range_halfshell(cellOffsets[yzBase + xBegin],
+                                 cellOffsets[yzBase + xEnd],
+                                 posIRow, origI, velI, pairRowI,
+                                 sortedPos, sortedVel, sortedForces, pairATable,
+                                 params, f_self, s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+            if (atLeftX || wrapXPlus) {
+                uint wrappedCell = yzBase + (atLeftX ? (nxU - 1u) : 0u);
+                float3 posIWrap = posIRow;
+                if (kIsOrthogonal) {
+                    posIWrap.x += atLeftX ? params.boxL.x : -params.boxL.x;
+                }
+                eval_range_halfshell(cellOffsets[wrappedCell],
+                                     cellOffsets[wrappedCell + 1u],
+                                     posIWrap, origI, velI, pairRowI,
+                                     sortedPos, sortedVel, sortedForces, pairATable,
+                                     params, f_self, s_xx, s_yy, s_zz, s_xy, s_xz, s_yz);
+            }
+        }
+
+        if (f_self.x != 0.0f || f_self.y != 0.0f || f_self.z != 0.0f) {
+            uint sBase = 3u * s;
+            atomic_fetch_add_explicit(&sortedForces[sBase + 0u], f_self.x, memory_order_relaxed);
+            atomic_fetch_add_explicit(&sortedForces[sBase + 1u], f_self.y, memory_order_relaxed);
+            atomic_fetch_add_explicit(&sortedForces[sBase + 2u], f_self.z, memory_order_relaxed);
+        }
+    }
+
+    if (kComputeStress) {
+        reduce_stress6(s_xx, s_yy, s_zz, s_xy, s_xz, s_yz,
+                       shared, partialStress, tg_id, simd_lane, simd_id, simd_width, tg_size);
+    }
+}
+
+kernel void dpd_apply_sorted_forces(
+    device float4* forces [[buffer(0)]],
+    device const float* sortedForces [[buffer(1)]],
+    device const uint* atomSortedIdx [[buffer(2)]],
+    constant uint& numAtoms [[buffer(3)]],
+    uint i [[thread_position_in_grid]])
+{
+    if (i >= numAtoms) return;
+    forces[i] += float4(load_sorted_force(sortedForces, atomSortedIdx, i), 0.0f);
 }
 
 // ============================================================================
@@ -751,14 +1026,14 @@ kernel void dpd_verlet1_count_cells(
     device float4* velPlus [[buffer(3)]],
     device const float4* forces [[buffer(4)]],
     device atomic_uint* cellCounts [[buffer(5)]],
-    device uint4* atomCellCoords [[buffer(6)]],
+    device uint* atomFlatCell [[buffer(6)]],
     device uint* atomLocalSlot [[buffer(7)]],
     constant MetalSimParams& params [[buffer(8)]],
     uint i [[thread_position_in_grid]])
 {
     if (i >= params.numAtoms) return;
     float3 pos = verlet1_step_core(i, vel[i].xyz, forces[i].xyz, wrappedPos, imageFlags, vel, velPlus, params);
-    count_cell_for_pos(pos, i, cellCounts, atomCellCoords, atomLocalSlot, params);
+    count_cell_for_pos(pos, i, cellCounts, atomFlatCell, atomLocalSlot, params);
 }
 
 kernel void dpd_verlet2_verlet1_count_cells(
@@ -768,24 +1043,28 @@ kernel void dpd_verlet2_verlet1_count_cells(
     device float4* velPlus [[buffer(3)]],
     device const float4* forces [[buffer(4)]],
     device atomic_uint* cellCounts [[buffer(5)]],
-    device uint4* atomCellCoords [[buffer(6)]],
+    device uint* atomFlatCell [[buffer(6)]],
     device uint* atomLocalSlot [[buffer(7)]],
-    constant MetalSimParams& params [[buffer(8)]],
+    device const float* sortedForces [[buffer(8)]],
+    device const uint* atomSortedIdx [[buffer(9)]],
+    constant MetalSimParams& params [[buffer(10)]],
     uint i [[thread_position_in_grid]])
 {
     if (i >= params.numAtoms) return;
-    float3 f = forces[i].xyz;
+    float3 f = forces[i].xyz + load_sorted_force(sortedForces, atomSortedIdx, i);
     float3 v = velPlus[i].xyz + params.halfDt * f;
     float3 pos = verlet1_step_core(i, v, f, wrappedPos, imageFlags, vel, velPlus, params);
-    count_cell_for_pos(pos, i, cellCounts, atomCellCoords, atomLocalSlot, params);
+    count_cell_for_pos(pos, i, cellCounts, atomFlatCell, atomLocalSlot, params);
 }
 
 kernel void dpd_verlet_step2(
     device float4* vel [[buffer(0)]],
     device const float4* velPlus [[buffer(1)]],
-    device const float4* forces [[buffer(2)]],
+    device float4* forces [[buffer(2)]],
     device float* partialStressKin [[buffer(3)]],
-    constant MetalSimParams& params [[buffer(4)]],
+    device const float* sortedForces [[buffer(4)]],
+    device const uint* atomSortedIdx [[buffer(5)]],
+    constant MetalSimParams& params [[buffer(6)]],
     uint i [[thread_position_in_grid]],
     uint tg_id [[threadgroup_position_in_grid]],
     uint simd_lane [[thread_index_in_simdgroup]],
@@ -803,7 +1082,12 @@ kernel void dpd_verlet_step2(
     float s_yz = 0.0f;
 
     if (i < params.numAtoms) {
-        float3 v = velPlus[i].xyz + params.halfDt * forces[i].xyz;
+        float3 f = forces[i].xyz;
+        if (kAddSortedForces) {
+            f += load_sorted_force(sortedForces, atomSortedIdx, i);
+            forces[i] = float4(f, 0.0f);
+        }
+        float3 v = velPlus[i].xyz + params.halfDt * f;
         vel[i] = float4(v, 0.0f);
         if (kComputeStress) {
             s_xx = v.x * v.x;
@@ -835,7 +1119,7 @@ kernel void dpd_deform_positions_count_cells(
     device float4* wrappedPos [[buffer(0)]],
     device int4* imageFlags [[buffer(1)]],
     device atomic_uint* cellCounts [[buffer(2)]],
-    device uint4* atomCellCoords [[buffer(3)]],
+    device uint* atomFlatCell [[buffer(3)]],
     device uint* atomLocalSlot [[buffer(4)]],
     constant MetalDeformParams& deformParams [[buffer(5)]],
     constant MetalSimParams& simParams [[buffer(6)]],
@@ -843,7 +1127,31 @@ kernel void dpd_deform_positions_count_cells(
 {
     if (i >= deformParams.count) return;
     float3 wNew = deform_position_core(i, wrappedPos, imageFlags, deformParams);
-    count_cell_for_pos(wNew, i, cellCounts, atomCellCoords, atomLocalSlot, simParams);
+    count_cell_for_pos(wNew, i, cellCounts, atomFlatCell, atomLocalSlot, simParams);
+}
+
+kernel void dpd_verlet2_verlet1_deform_count_cells(
+    device float4* wrappedPos [[buffer(0)]],
+    device int4* imageFlags [[buffer(1)]],
+    device float4* vel [[buffer(2)]],
+    device float4* velPlus [[buffer(3)]],
+    device const float4* forces [[buffer(4)]],
+    device atomic_uint* cellCounts [[buffer(5)]],
+    device uint* atomFlatCell [[buffer(6)]],
+    device uint* atomLocalSlot [[buffer(7)]],
+    device const float* sortedForces [[buffer(8)]],
+    device const uint* atomSortedIdx [[buffer(9)]],
+    constant MetalSimParams& prevSimParams [[buffer(10)]],
+    constant MetalDeformParams& deformParams [[buffer(11)]],
+    constant MetalSimParams& nextSimParams [[buffer(12)]],
+    uint i [[thread_position_in_grid]])
+{
+    if (i >= prevSimParams.numAtoms) return;
+    float3 f = forces[i].xyz + load_sorted_force(sortedForces, atomSortedIdx, i);
+    float3 v = velPlus[i].xyz + prevSimParams.halfDt * f;
+    verlet1_step_core(i, v, f, wrappedPos, imageFlags, vel, velPlus, prevSimParams);
+    float3 wNew = deform_position_core(i, wrappedPos, imageFlags, deformParams);
+    count_cell_for_pos(wNew, i, cellCounts, atomFlatCell, atomLocalSlot, nextSimParams);
 }
 )";
 
@@ -897,6 +1205,18 @@ kernel void dpd_deform_positions_count_cells(
     return std::max(required, current + (current / 2));
   }
 
+  /** Number of threadgroups of the kernels running over all atoms */
+  inline uint32_t atomThreadgroupCount(const uint32_t nAtoms)
+  {
+    return (nAtoms + kThreadgroupSize - 1u) / kThreadgroupSize;
+  }
+
+  /** Number of threadgroups of the pair force kernels */
+  inline uint32_t pairThreadgroupCount(const uint32_t nAtoms)
+  {
+    return (nAtoms + kPairThreadgroupSize - 1u) / kPairThreadgroupSize;
+  }
+
   inline void validateForceParams(const MetalDPDForceParams& params)
   {
     INVALIDARG_EXP_IFN(std::isfinite(params.cutoff) && params.cutoff > 0.0,
@@ -914,6 +1234,14 @@ kernel void dpd_deform_positions_count_cells(
   {
     simParams.stepLo = static_cast<uint32_t>(step & 0xFFFFFFFFULL);
     simParams.stepHi = static_cast<uint32_t>((step >> 32) & 0xFFFFFFFFULL);
+  }
+
+  inline bool canUseHalfShell(const MetalSimParams& simParams)
+  {
+    return simParams.fullAxisMask == 0u && simParams.halfSpan.x == 1 &&
+           simParams.halfSpan.y == 1 && simParams.halfSpan.z == 1 &&
+           simParams.nCells.x >= 3u && simParams.nCells.y >= 3u &&
+           simParams.nCells.z >= 3u;
   }
 
   inline MetalSimParams buildSimParams(const pylimer_tools::entities::Box& box,
@@ -975,8 +1303,13 @@ kernel void dpd_deform_positions_count_cells(
     out.totalCells = static_cast<uint32_t>(dims[0] * dims[1] * dims[2]);
     out.A = static_cast<float>(params.A);
     out.gamma = static_cast<float>(params.gamma);
-    out.sigmaOverSqrtDt =
-      static_cast<float>(params.sigma / std::sqrt(params.dt));
+    constexpr double kInv2Pow24 = 1.0 / 16777216.0;
+    constexpr double kSqrt3 = 1.7320508075688772935274463415059;
+    const double sigmaOverSqrtDt = params.sigma / std::sqrt(params.dt);
+    out.randScale =
+      static_cast<float>(sigmaOverSqrtDt * 2.0 * kSqrt3 * kInv2Pow24);
+    out.randBias =
+      static_cast<float>(sigmaOverSqrtDt * kSqrt3 * (kInv2Pow24 - 1.0));
     out.k = static_cast<float>(params.k);
     out.dt = static_cast<float>(params.dt);
     out.halfDt = static_cast<float>(0.5 * params.dt);
@@ -1039,6 +1372,18 @@ kernel void dpd_deform_positions_count_cells(
   // Process-Wide Metal Context Singleton
   // ============================================================================
 
+  /** The function constants of the shaders; unused ones do not matter. */
+  struct PipelineFlags
+  {
+    bool isOrthogonal = false;
+    bool computeStress = false;
+    bool hasNoise = false;
+    bool assumeBoxLargeEnough = false;
+    bool usePairTable = false;
+    bool addSortedForces = false;
+    bool clearInput = false;
+  };
+
   class MetalDPDContext
   {
   public:
@@ -1059,17 +1404,13 @@ kernel void dpd_deform_positions_count_cells(
       return pylimer_tools::utils::MetalContext::instance().getQueue();
     }
 
-    id<MTLComputePipelineState> getClearCellsPipe() const
+    id<MTLComputePipelineState> getCountCellsPipe(const bool isOrthogonal) const
     {
-      return this->pipeClearCells;
+      return this->pipesCountCells[isOrthogonal ? 1u : 0u];
     }
-    id<MTLComputePipelineState> getCountCellsPipe() const
+    id<MTLComputePipelineState> getScanBlocksPipe(const bool clearInput) const
     {
-      return this->pipeCountCells;
-    }
-    id<MTLComputePipelineState> getScanBlocksPipe() const
-    {
-      return this->pipeScanBlocks;
+      return this->pipesScanBlocks[clearInput ? 1u : 0u];
     }
     id<MTLComputePipelineState> getScanAddBlockSumsPipe() const
     {
@@ -1079,9 +1420,14 @@ kernel void dpd_deform_positions_count_cells(
     {
       return this->pipeDeformPositions;
     }
-    id<MTLComputePipelineState> getDeformPositionsCountCellsPipe() const
+    id<MTLComputePipelineState> getDeformPositionsCountCellsPipe(
+      const bool isOrthogonal) const
     {
-      return this->pipeDeformPositionsCountCells;
+      return this->pipesDeformPositionsCountCells[isOrthogonal ? 1u : 0u];
+    }
+    id<MTLComputePipelineState> getApplySortedForcesPipe() const
+    {
+      return this->pipeApplySortedForces;
     }
 
     static size_t pipeVariantIdx(const bool isOrthogonal,
@@ -1090,6 +1436,14 @@ kernel void dpd_deform_positions_count_cells(
     {
       return (isOrthogonal ? 4u : 0u) | (computeStress ? 2u : 0u) |
              (thirdFlag ? 1u : 0u);
+    }
+
+    static size_t pipeVariantIdx4(const bool b3,
+                                  const bool b2,
+                                  const bool b1,
+                                  const bool b0)
+    {
+      return (b3 ? 8u : 0u) | (b2 ? 4u : 0u) | (b1 ? 2u : 0u) | (b0 ? 1u : 0u);
     }
 
     id<MTLComputePipelineState> getBondForcesPipe(
@@ -1105,10 +1459,11 @@ kernel void dpd_deform_positions_count_cells(
     id<MTLComputePipelineState> getBondForcesAndScatterPipe(
       const bool isOrthogonal,
       const bool computeStress,
-      const bool assumeBoxLargeEnough) const
+      const bool assumeBoxLargeEnough,
+      const bool usePairTable) const
     {
-      const size_t idx =
-        pipeVariantIdx(isOrthogonal, computeStress, assumeBoxLargeEnough);
+      const size_t idx = pipeVariantIdx4(
+        isOrthogonal, computeStress, assumeBoxLargeEnough, usePairTable);
       return this->pipesBondForcesAndScatter[idx];
     }
 
@@ -1124,10 +1479,23 @@ kernel void dpd_deform_positions_count_cells(
 
     id<MTLComputePipelineState> getPairForcesPipe(const bool isOrthogonal,
                                                   const bool computeStress,
-                                                  const bool hasNoise) const
+                                                  const bool hasNoise,
+                                                  const bool usePairTable) const
     {
-      const size_t idx = pipeVariantIdx(isOrthogonal, computeStress, hasNoise);
+      const size_t idx =
+        pipeVariantIdx4(isOrthogonal, computeStress, hasNoise, usePairTable);
       return this->pipesPairForces[idx];
+    }
+
+    id<MTLComputePipelineState> getPairForcesHalfShellPipe(
+      const bool isOrthogonal,
+      const bool computeStress,
+      const bool hasNoise,
+      const bool usePairTable) const
+    {
+      const size_t idx =
+        pipeVariantIdx4(isOrthogonal, computeStress, hasNoise, usePairTable);
+      return this->pipesPairForcesHalfShell[idx];
     }
 
     id<MTLComputePipelineState> getVerletStep1Pipe(
@@ -1148,10 +1516,19 @@ kernel void dpd_deform_positions_count_cells(
       return this->pipesVerlet2Verlet1CountCells[isOrthogonal ? 1u : 0u];
     }
 
-    id<MTLComputePipelineState> getVerletStep2Pipe(
-      const bool computeStress) const
+    id<MTLComputePipelineState> getVerlet2Verlet1DeformCountCellsPipe(
+      const bool isOrthogonal) const
     {
-      return this->pipesVerletStep2[computeStress ? 1u : 0u];
+      return this->pipesVerlet2Verlet1DeformCountCells[isOrthogonal ? 1u : 0u];
+    }
+
+    id<MTLComputePipelineState> getVerletStep2Pipe(
+      const bool computeStress,
+      const bool addSortedForces) const
+    {
+      const size_t idx =
+        (computeStress ? 2u : 0u) | (addSortedForces ? 1u : 0u);
+      return this->pipesVerletStep2[idx];
     }
 
   private:
@@ -1168,8 +1545,13 @@ kernel void dpd_deform_positions_count_cells(
 
         NSError* error = nil;
         NSString* source = [NSString stringWithUTF8String:kMetalDPDShaders];
+        MTLCompileOptions* compileOpts = nil;
+        if (@available(macOS 13.0, *)) {
+          compileOpts = [[MTLCompileOptions alloc] init];
+          compileOpts.languageVersion = MTLLanguageVersion3_0;
+        }
         id<MTLLibrary> library = [device newLibraryWithSource:source
-                                                      options:nil
+                                                      options:compileOpts
                                                         error:&error];
         if (!library) {
           const char* desc =
@@ -1193,20 +1575,21 @@ kernel void dpd_deform_positions_count_cells(
 
         auto makeSpecializedPipe =
           [&](NSString* name,
-              const bool isOrtho,
-              const bool computeStress,
-              const bool hasNoise,
-              const bool assumeBoxLargeEnough) -> id<MTLComputePipelineState> {
+              const PipelineFlags& flags) -> id<MTLComputePipelineState> {
+          // in the order of the function_constant indices of the shaders
+          const std::array<bool, 7> values = {
+            flags.isOrthogonal, flags.computeStress,
+            flags.hasNoise,     flags.assumeBoxLargeEnough,
+            flags.usePairTable, flags.addSortedForces,
+            flags.clearInput
+          };
           MTLFunctionConstantValues* constants =
             [[MTLFunctionConstantValues alloc] init];
-          [constants setConstantValue:&isOrtho type:MTLDataTypeBool atIndex:0];
-          [constants setConstantValue:&computeStress
-                                 type:MTLDataTypeBool
-                              atIndex:1];
-          [constants setConstantValue:&hasNoise type:MTLDataTypeBool atIndex:2];
-          [constants setConstantValue:&assumeBoxLargeEnough
-                                 type:MTLDataTypeBool
-                              atIndex:3];
+          for (size_t c = 0; c < values.size(); ++c) {
+            [constants setConstantValue:&values[c]
+                                   type:MTLDataTypeBool
+                                atIndex:c];
+          }
           NSError* fnErr = nil;
           id<MTLFunction> fn = [library newFunctionWithName:name
                                              constantValues:constants
@@ -1232,93 +1615,90 @@ kernel void dpd_deform_positions_count_cells(
           return pipe;
         };
 
-        this->pipeClearCells = makeBasicPipe(@"dpd_clear_cells");
-        this->pipeCountCells = makeBasicPipe(@"dpd_count_cells");
-        this->pipeScanBlocks = makeBasicPipe(@"dpd_scan_blocks");
         this->pipeScanAddBlockSums = makeBasicPipe(@"dpd_scan_add_block_sums");
         this->pipeDeformPositions = makeBasicPipe(@"dpd_deform_positions");
-        this->pipeDeformPositionsCountCells =
-          makeBasicPipe(@"dpd_deform_positions_count_cells");
+        this->pipeApplySortedForces = makeBasicPipe(@"dpd_apply_sorted_forces");
 
-        if (!this->pipeClearCells || !this->pipeCountCells ||
-            !this->pipeScanBlocks || !this->pipeScanAddBlockSums ||
-            !this->pipeDeformPositions ||
-            !this->pipeDeformPositionsCountCells) {
+        if (!this->pipeScanAddBlockSums || !this->pipeDeformPositions ||
+            !this->pipeApplySortedForces) {
           std::cerr << this->initError << std::endl;
           return;
         }
 
-        for (size_t idx = 0; idx < 8; ++idx) {
-          const bool isOrtho = (idx & 4u) != 0;
-          const bool computeStress = (idx & 2u) != 0;
-          const bool assumeLarge = (idx & 1u) != 0;
-          this->pipesBondForces[idx] = makeSpecializedPipe(
-            @"dpd_bond_forces", isOrtho, computeStress, false, assumeLarge);
-          if (!this->pipesBondForces[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-          this->pipesBondForcesAndScatter[idx] =
-            makeSpecializedPipe(@"dpd_bond_forces_and_scatter",
-                                isOrtho,
-                                computeStress,
-                                false,
-                                assumeLarge);
-          if (!this->pipesBondForcesAndScatter[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-          this->pipesSlipSpringForces[idx] =
-            makeSpecializedPipe(@"dpd_slipspring_forces",
-                                isOrtho,
-                                computeStress,
-                                false,
-                                assumeLarge);
-          if (!this->pipesSlipSpringForces[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-        }
-
-        for (size_t idx = 0; idx < 8; ++idx) {
-          const bool isOrtho = (idx & 4u) != 0;
-          const bool computeStress = (idx & 2u) != 0;
-          const bool hasNoise = (idx & 1u) != 0;
-          this->pipesPairForces[idx] = makeSpecializedPipe(
-            @"dpd_pair_forces", isOrtho, computeStress, hasNoise, false);
-          if (!this->pipesPairForces[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-        }
-
         for (size_t idx = 0; idx < 2; ++idx) {
-          const bool isOrtho = (idx != 0);
-          this->pipesVerletStep1[idx] = makeSpecializedPipe(
-            @"dpd_verlet_step1", isOrtho, false, false, false);
-          if (!this->pipesVerletStep1[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-          this->pipesVerlet1CountCells[idx] = makeSpecializedPipe(
-            @"dpd_verlet1_count_cells", isOrtho, false, false, false);
-          if (!this->pipesVerlet1CountCells[idx]) {
-            std::cerr << this->initError << std::endl;
-            return;
-          }
-          this->pipesVerlet2Verlet1CountCells[idx] = makeSpecializedPipe(
-            @"dpd_verlet2_verlet1_count_cells", isOrtho, false, false, false);
-          if (!this->pipesVerlet2Verlet1CountCells[idx]) {
+          const bool flag = (idx != 0);
+          const PipelineFlags orthoFlags = { .isOrthogonal = flag };
+          this->pipesCountCells[idx] =
+            makeSpecializedPipe(@"dpd_count_cells", orthoFlags);
+          this->pipesScanBlocks[idx] =
+            makeSpecializedPipe(@"dpd_scan_blocks", { .clearInput = flag });
+          this->pipesDeformPositionsCountCells[idx] = makeSpecializedPipe(
+            @"dpd_deform_positions_count_cells", orthoFlags);
+          this->pipesVerletStep1[idx] =
+            makeSpecializedPipe(@"dpd_verlet_step1", orthoFlags);
+          this->pipesVerlet1CountCells[idx] =
+            makeSpecializedPipe(@"dpd_verlet1_count_cells", orthoFlags);
+          this->pipesVerlet2Verlet1CountCells[idx] =
+            makeSpecializedPipe(@"dpd_verlet2_verlet1_count_cells", orthoFlags);
+          this->pipesVerlet2Verlet1DeformCountCells[idx] = makeSpecializedPipe(
+            @"dpd_verlet2_verlet1_deform_count_cells", orthoFlags);
+          if (!this->pipesCountCells[idx] || !this->pipesScanBlocks[idx] ||
+              !this->pipesDeformPositionsCountCells[idx] ||
+              !this->pipesVerletStep1[idx] ||
+              !this->pipesVerlet1CountCells[idx] ||
+              !this->pipesVerlet2Verlet1CountCells[idx] ||
+              !this->pipesVerlet2Verlet1DeformCountCells[idx]) {
             std::cerr << this->initError << std::endl;
             return;
           }
         }
 
-        for (size_t idx = 0; idx < 2; ++idx) {
-          const bool computeStress = (idx != 0);
-          this->pipesVerletStep2[idx] = makeSpecializedPipe(
-            @"dpd_verlet_step2", false, computeStress, false, false);
+        for (size_t idx = 0; idx < 4; ++idx) {
+          this->pipesVerletStep2[idx] =
+            makeSpecializedPipe(@"dpd_verlet_step2",
+                                { .computeStress = (idx & 2u) != 0,
+                                  .addSortedForces = (idx & 1u) != 0 });
           if (!this->pipesVerletStep2[idx]) {
+            std::cerr << this->initError << std::endl;
+            return;
+          }
+        }
+
+        for (size_t idx = 0; idx < 8; ++idx) {
+          const PipelineFlags flags = { .isOrthogonal = (idx & 4u) != 0,
+                                        .computeStress = (idx & 2u) != 0,
+                                        .assumeBoxLargeEnough =
+                                          (idx & 1u) != 0 };
+          this->pipesBondForces[idx] =
+            makeSpecializedPipe(@"dpd_bond_forces", flags);
+          this->pipesSlipSpringForces[idx] =
+            makeSpecializedPipe(@"dpd_slipspring_forces", flags);
+          if (!this->pipesBondForces[idx] ||
+              !this->pipesSlipSpringForces[idx]) {
+            std::cerr << this->initError << std::endl;
+            return;
+          }
+        }
+
+        for (size_t idx = 0; idx < 16; ++idx) {
+          const PipelineFlags bondFlags = { .isOrthogonal = (idx & 8u) != 0,
+                                            .computeStress = (idx & 4u) != 0,
+                                            .assumeBoxLargeEnough =
+                                              (idx & 2u) != 0,
+                                            .usePairTable = (idx & 1u) != 0 };
+          const PipelineFlags pairFlags = { .isOrthogonal = (idx & 8u) != 0,
+                                            .computeStress = (idx & 4u) != 0,
+                                            .hasNoise = (idx & 2u) != 0,
+                                            .usePairTable = (idx & 1u) != 0 };
+          this->pipesBondForcesAndScatter[idx] =
+            makeSpecializedPipe(@"dpd_bond_forces_and_scatter", bondFlags);
+          this->pipesPairForces[idx] =
+            makeSpecializedPipe(@"dpd_pair_forces", pairFlags);
+          this->pipesPairForcesHalfShell[idx] =
+            makeSpecializedPipe(@"dpd_pair_forces_halfshell", pairFlags);
+          if (!this->pipesBondForcesAndScatter[idx] ||
+              !this->pipesPairForces[idx] ||
+              !this->pipesPairForcesHalfShell[idx]) {
             std::cerr << this->initError << std::endl;
             return;
           }
@@ -1331,20 +1711,23 @@ kernel void dpd_deform_positions_count_cells(
     bool available = false;
     std::string initError;
 
-    id<MTLComputePipelineState> pipeClearCells = nil;
-    id<MTLComputePipelineState> pipeCountCells = nil;
-    id<MTLComputePipelineState> pipeScanBlocks = nil;
     id<MTLComputePipelineState> pipeScanAddBlockSums = nil;
     id<MTLComputePipelineState> pipeDeformPositions = nil;
-    id<MTLComputePipelineState> pipeDeformPositionsCountCells = nil;
-    std::array<id<MTLComputePipelineState>, 8> pipesBondForces{};
-    std::array<id<MTLComputePipelineState>, 8> pipesBondForcesAndScatter{};
-    std::array<id<MTLComputePipelineState>, 8> pipesSlipSpringForces{};
-    std::array<id<MTLComputePipelineState>, 8> pipesPairForces{};
+    id<MTLComputePipelineState> pipeApplySortedForces = nil;
+    std::array<id<MTLComputePipelineState>, 2> pipesCountCells{};
+    std::array<id<MTLComputePipelineState>, 2> pipesScanBlocks{};
+    std::array<id<MTLComputePipelineState>, 2> pipesDeformPositionsCountCells{};
     std::array<id<MTLComputePipelineState>, 2> pipesVerletStep1{};
     std::array<id<MTLComputePipelineState>, 2> pipesVerlet1CountCells{};
     std::array<id<MTLComputePipelineState>, 2> pipesVerlet2Verlet1CountCells{};
-    std::array<id<MTLComputePipelineState>, 2> pipesVerletStep2{};
+    std::array<id<MTLComputePipelineState>, 2>
+      pipesVerlet2Verlet1DeformCountCells{};
+    std::array<id<MTLComputePipelineState>, 4> pipesVerletStep2{};
+    std::array<id<MTLComputePipelineState>, 8> pipesBondForces{};
+    std::array<id<MTLComputePipelineState>, 8> pipesSlipSpringForces{};
+    std::array<id<MTLComputePipelineState>, 16> pipesBondForcesAndScatter{};
+    std::array<id<MTLComputePipelineState>, 16> pipesPairForces{};
+    std::array<id<MTLComputePipelineState>, 16> pipesPairForcesHalfShell{};
   };
 
 } // namespace
@@ -1382,13 +1765,13 @@ struct MetalDPDBackend::Impl
   id<MTLBuffer> bufAtomBondOffsets = nil;
   size_t capAtoms = 0;
 
-  // Sorted pair-force scratch buffers
-  id<MTLBuffer> bufAtomCellCoords = nil;
+  // Sorted pair-force scratch buffers (GPU-only private storage)
+  id<MTLBuffer> bufAtomFlatCell = nil;
   id<MTLBuffer> bufAtomLocalSlot = nil;
+  id<MTLBuffer> bufAtomSortedIdx = nil;
   id<MTLBuffer> bufSortedPos = nil;
   id<MTLBuffer> bufSortedVel = nil;
-  id<MTLBuffer> bufSortedOrigIdx = nil;
-  id<MTLBuffer> bufSortedCellCoords = nil;
+  id<MTLBuffer> bufSortedForces = nil;
   size_t capSortedAtoms = 0;
 
   // CSR bond adjacency buffers
@@ -1420,10 +1803,11 @@ struct MetalDPDBackend::Impl
     }
   }
 
-  // Cell list + scan buffers
+  // Cell list + scan buffers (GPU-only private storage)
   id<MTLBuffer> bufCellCounts = nil;
   id<MTLBuffer> bufCellOffsets = nil;
   size_t capCells = 0;
+  bool needsCellCountsZero = true;
 
   id<MTLBuffer> bufBlockSums1 = nil;
   id<MTLBuffer> bufBlockSums1Scanned = nil;
@@ -1440,6 +1824,7 @@ struct MetalDPDBackend::Impl
   id<MTLBuffer> bufPartialStressPair = nil;
   id<MTLBuffer> bufPartialStressKin = nil;
   size_t capPartialTgs = 0;
+  size_t capPartialPairTgs = 0;
 
   void ensureAtomBuffers(const size_t nAtoms)
   {
@@ -1481,11 +1866,18 @@ struct MetalDPDBackend::Impl
       const size_t newCap = growCapacity(numTgs, this->capPartialTgs);
       this->bufPartialStressBond =
         utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
-      this->bufPartialStressPair =
-        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->bufPartialStressKin =
         utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
       this->capPartialTgs = newCap;
+    }
+
+    const size_t numPairTgs =
+      pairThreadgroupCount(static_cast<uint32_t>(reqAtoms));
+    if (!this->bufPartialStressPair || this->capPartialPairTgs < numPairTgs) {
+      const size_t newCap = growCapacity(numPairTgs, this->capPartialPairTgs);
+      this->bufPartialStressPair =
+        utils::makeSharedBuffer(device, newCap * 6 * sizeof(float));
+      this->capPartialPairTgs = newCap;
     }
   }
 
@@ -1540,20 +1932,20 @@ struct MetalDPDBackend::Impl
   {
     id<MTLDevice> device = MetalDPDContext::instance().getDevice();
     const size_t reqAtoms = std::max<size_t>(1, nAtoms);
-    if (!this->bufAtomCellCoords || this->capSortedAtoms < reqAtoms) {
+    if (!this->bufAtomFlatCell || this->capSortedAtoms < reqAtoms) {
       const size_t newCap = growCapacity(reqAtoms, this->capSortedAtoms);
-      this->bufAtomCellCoords =
-        utils::makeSharedBuffer(device, newCap * sizeof(simd_uint4));
+      this->bufAtomFlatCell =
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->bufAtomLocalSlot =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
+      this->bufAtomSortedIdx =
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->bufSortedPos =
-        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
+        utils::makePrivateBuffer(device, newCap * sizeof(simd_float4));
       this->bufSortedVel =
-        utils::makeSharedBuffer(device, newCap * sizeof(simd_float4));
-      this->bufSortedOrigIdx =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
-      this->bufSortedCellCoords =
-        utils::makeSharedBuffer(device, newCap * sizeof(simd_uint4));
+        utils::makePrivateBuffer(device, newCap * sizeof(simd_float4));
+      this->bufSortedForces =
+        utils::makePrivateBuffer(device, newCap * 3 * sizeof(float));
       this->capSortedAtoms = newCap;
     }
 
@@ -1561,10 +1953,11 @@ struct MetalDPDBackend::Impl
     if (!this->bufCellCounts || this->capCells < nScan) {
       const size_t newCap = growCapacity(nScan, this->capCells);
       this->bufCellCounts =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->bufCellOffsets =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->capCells = newCap;
+      this->needsCellCountsZero = true;
     }
 
     const size_t reqB1 = std::max<size_t>(
@@ -1572,9 +1965,9 @@ struct MetalDPDBackend::Impl
     if (!this->bufBlockSums1 || this->capBlockSums1 < reqB1) {
       const size_t newCap = growCapacity(reqB1, this->capBlockSums1);
       this->bufBlockSums1 =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->bufBlockSums1Scanned =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->capBlockSums1 = newCap;
     }
 
@@ -1583,38 +1976,41 @@ struct MetalDPDBackend::Impl
     if (!this->bufBlockSums2 || this->capBlockSums2 < reqB2) {
       const size_t newCap = growCapacity(reqB2, this->capBlockSums2);
       this->bufBlockSums2 =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->bufBlockSums2Scanned =
-        utils::makeSharedBuffer(device, newCap * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, newCap * sizeof(uint32_t));
       this->capBlockSums2 = newCap;
     }
 
     if (!this->bufBlockSumsDummy) {
       this->bufBlockSumsDummy =
-        utils::makeSharedBuffer(device, 4 * sizeof(uint32_t));
+        utils::makePrivateBuffer(device, 4 * sizeof(uint32_t));
     }
   }
 
-  void encodeClearCells(id<MTLComputeCommandEncoder> enc, const uint32_t nClear)
+  void encodeZeroCellCountsIfNeeded(id<MTLCommandBuffer> cmd)
   {
-    const MetalDPDContext& ctx = MetalDPDContext::instance();
-    [enc setComputePipelineState:ctx.getClearCellsPipe()];
-    [enc setBuffer:this->bufCellCounts offset:0 atIndex:0];
-    [enc setBytes:&nClear length:sizeof(uint32_t) atIndex:1];
-    [enc dispatchThreads:MTLSizeMake(nClear, 1, 1)
-      threadsPerThreadgroup:MTLSizeMake(
-                              std::min(nClear, kThreadgroupSize), 1, 1)];
+    if (!this->needsCellCountsZero || !this->bufCellCounts) {
+      return;
+    }
+    id<MTLBlitCommandEncoder> blit = [cmd blitCommandEncoder];
+    [blit fillBuffer:this->bufCellCounts
+               range:NSMakeRange(0, this->capCells * sizeof(uint32_t))
+               value:0];
+    [blit endEncoding];
+    this->needsCellCountsZero = false;
   }
 
   void encodeCountCells(id<MTLComputeCommandEncoder> enc,
-                        const MetalSimParams& simParams)
+                        const MetalSimParams& simParams,
+                        const bool isOrthogonal)
   {
     const MetalDPDContext& ctx = MetalDPDContext::instance();
     const uint32_t nAtoms = simParams.numAtoms;
-    [enc setComputePipelineState:ctx.getCountCellsPipe()];
+    [enc setComputePipelineState:ctx.getCountCellsPipe(isOrthogonal)];
     [enc setBuffer:this->bufWrappedPos offset:0 atIndex:0];
     [enc setBuffer:this->bufCellCounts offset:0 atIndex:1];
-    [enc setBuffer:this->bufAtomCellCoords offset:0 atIndex:2];
+    [enc setBuffer:this->bufAtomFlatCell offset:0 atIndex:2];
     [enc setBuffer:this->bufAtomLocalSlot offset:0 atIndex:3];
     [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:4];
     [enc dispatchThreads:MTLSizeMake(nAtoms, 1, 1)
@@ -1625,13 +2021,14 @@ struct MetalDPDBackend::Impl
   void encodePrefixSum(id<MTLComputeCommandEncoder> enc, const uint32_t nScan)
   {
     const MetalDPDContext& ctx = MetalDPDContext::instance();
-    id<MTLComputePipelineState> pipeScan = ctx.getScanBlocksPipe();
+    id<MTLComputePipelineState> pipeScanClear = ctx.getScanBlocksPipe(true);
+    id<MTLComputePipelineState> pipeScanKeep = ctx.getScanBlocksPipe(false);
     id<MTLComputePipelineState> pipeAdd = ctx.getScanAddBlockSumsPipe();
 
     const uint32_t numBlocks1 =
       (nScan + kScanElemsPerBlock - 1u) / kScanElemsPerBlock;
 
-    [enc setComputePipelineState:pipeScan];
+    [enc setComputePipelineState:pipeScanClear];
     [enc setBuffer:this->bufCellCounts offset:0 atIndex:0];
     [enc setBuffer:this->bufCellOffsets offset:0 atIndex:1];
     [enc setBuffer:this->bufBlockSums1 offset:0 atIndex:2];
@@ -1646,7 +2043,7 @@ struct MetalDPDBackend::Impl
     const uint32_t numBlocks2 =
       (numBlocks1 + kScanElemsPerBlock - 1u) / kScanElemsPerBlock;
 
-    [enc setComputePipelineState:pipeScan];
+    [enc setComputePipelineState:pipeScanKeep];
     [enc setBuffer:this->bufBlockSums1 offset:0 atIndex:0];
     [enc setBuffer:this->bufBlockSums1Scanned offset:0 atIndex:1];
     [enc setBuffer:this->bufBlockSums2 offset:0 atIndex:2];
@@ -1657,8 +2054,8 @@ struct MetalDPDBackend::Impl
     if (numBlocks2 > 1u) {
       RUNTIME_EXP_IFN(
         numBlocks2 <= kScanElemsPerBlock,
-        "Cell grid exceeds 3-level prefix sum capacity (2^27 - 1 cells).");
-      [enc setComputePipelineState:pipeScan];
+        "Cell grid exceeds 3-level prefix sum capacity (2^30 - 1 cells).");
+      [enc setComputePipelineState:pipeScanKeep];
       [enc setBuffer:this->bufBlockSums2 offset:0 atIndex:0];
       [enc setBuffer:this->bufBlockSums2Scanned offset:0 atIndex:1];
       [enc setBuffer:this->bufBlockSumsDummy offset:0 atIndex:2];
@@ -1711,6 +2108,8 @@ struct MetalDPDBackend::Impl
         threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
   }
 
+  /** Adds the bonded forces to `bufForces`; the pair forces (of more than one
+   * atom) are left in `bufSortedForces`. */
   void encodeForceEvaluationFromCountedCells(id<MTLComputeCommandEncoder> enc,
                                              const MetalSimParams& simParams,
                                              const bool isOrthogonal,
@@ -1720,7 +2119,8 @@ struct MetalDPDBackend::Impl
   {
     const MetalDPDContext& ctx = MetalDPDContext::instance();
     const uint32_t nAtoms = simParams.numAtoms;
-    const uint32_t numTgs = (nAtoms + kThreadgroupSize - 1u) / kThreadgroupSize;
+    const uint32_t numTgs = atomThreadgroupCount(nAtoms);
+    const bool usePairTable = (simParams.numPairTypes > 0u);
 
     if (nAtoms <= 1u) {
       [enc setComputePipelineState:ctx.getBondForcesPipe(isOrthogonal,
@@ -1742,14 +2142,16 @@ struct MetalDPDBackend::Impl
       return;
     }
 
-    // 1. Prefix sum on pre-counted cellCounts -> cellOffsets
+    // 1. Prefix sum on pre-counted cellCounts -> cellOffsets (also clears
+    // cellCounts in place via kClearInput = true)
     this->encodePrefixSum(enc, simParams.totalCells + 1u);
 
-    // 2. Fused bond forces + spatial scatter (also initializes forces[i])
+    // 2. Fused bond forces + spatial scatter + zero sortedForces
     [enc setComputePipelineState:ctx.getBondForcesAndScatterPipe(
                                    isOrthogonal,
                                    computeStress,
-                                   assumeBoxLargeEnough)];
+                                   assumeBoxLargeEnough,
+                                   usePairTable)];
     [enc setBuffer:this->bufWrappedPos offset:0 atIndex:0];
     [enc setBuffer:this->bufImageFlags offset:0 atIndex:1];
     [enc setBuffer:this->bufAtomBondOffsets offset:0 atIndex:2];
@@ -1758,14 +2160,15 @@ struct MetalDPDBackend::Impl
     [enc setBuffer:this->bufForces offset:0 atIndex:5];
     [enc setBuffer:this->bufPartialStressBond offset:0 atIndex:6];
     [enc setBuffer:this->bufCellOffsets offset:0 atIndex:7];
-    [enc setBuffer:this->bufAtomCellCoords offset:0 atIndex:8];
+    [enc setBuffer:this->bufAtomFlatCell offset:0 atIndex:8];
     [enc setBuffer:this->bufAtomLocalSlot offset:0 atIndex:9];
     [enc setBuffer:this->bufVel offset:0 atIndex:10];
     [enc setBuffer:this->bufSortedPos offset:0 atIndex:11];
     [enc setBuffer:this->bufSortedVel offset:0 atIndex:12];
-    [enc setBuffer:this->bufSortedOrigIdx offset:0 atIndex:13];
-    [enc setBuffer:this->bufSortedCellCoords offset:0 atIndex:14];
-    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:15];
+    [enc setBuffer:this->bufAtomSortedIdx offset:0 atIndex:13];
+    [enc setBuffer:this->bufSortedForces offset:0 atIndex:14];
+    [enc setBuffer:this->bufAtomTypeIdx offset:0 atIndex:15];
+    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:16];
     [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
 
@@ -1773,21 +2176,42 @@ struct MetalDPDBackend::Impl
     this->encodeSlipSpringForces(
       enc, simParams, isOrthogonal, assumeBoxLargeEnough, computeStress);
 
-    // 3. Pair forces
-    [enc setComputePipelineState:ctx.getPairForcesPipe(
-                                   isOrthogonal, computeStress, hasNoise)];
+    // 3. Pair forces (half-shell atomic Newton's 3rd law, or full-neighbor
+    // fallback for tiny / heavily sheared boxes)
+    const bool useHalfShell = canUseHalfShell(simParams);
+    [enc
+      setComputePipelineState:useHalfShell
+                                ? ctx.getPairForcesHalfShellPipe(isOrthogonal,
+                                                                 computeStress,
+                                                                 hasNoise,
+                                                                 usePairTable)
+                                : ctx.getPairForcesPipe(isOrthogonal,
+                                                        computeStress,
+                                                        hasNoise,
+                                                        usePairTable)];
     [enc setBuffer:this->bufSortedPos offset:0 atIndex:0];
     [enc setBuffer:this->bufSortedVel offset:0 atIndex:1];
-    [enc setBuffer:this->bufSortedOrigIdx offset:0 atIndex:2];
-    [enc setBuffer:this->bufSortedCellCoords offset:0 atIndex:3];
-    [enc setBuffer:this->bufCellOffsets offset:0 atIndex:4];
-    [enc setBuffer:this->bufForces offset:0 atIndex:5];
-    [enc setBuffer:this->bufPartialStressPair offset:0 atIndex:6];
-    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:7];
-    [enc setBuffer:this->bufAtomTypeIdx offset:0 atIndex:8];
-    [enc setBuffer:this->bufPairATable offset:0 atIndex:9];
-    [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
+    [enc setBuffer:this->bufCellOffsets offset:0 atIndex:2];
+    [enc setBuffer:this->bufSortedForces offset:0 atIndex:3];
+    [enc setBuffer:this->bufPartialStressPair offset:0 atIndex:4];
+    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:5];
+    [enc setBuffer:this->bufPairATable offset:0 atIndex:6];
+    [enc dispatchThreadgroups:MTLSizeMake(pairThreadgroupCount(nAtoms), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(kPairThreadgroupSize, 1, 1)];
+  }
+
+  void encodeApplySortedForces(id<MTLComputeCommandEncoder> enc,
+                               const uint32_t nAtoms)
+  {
+    const MetalDPDContext& ctx = MetalDPDContext::instance();
+    [enc setComputePipelineState:ctx.getApplySortedForcesPipe()];
+    [enc setBuffer:this->bufForces offset:0 atIndex:0];
+    [enc setBuffer:this->bufSortedForces offset:0 atIndex:1];
+    [enc setBuffer:this->bufAtomSortedIdx offset:0 atIndex:2];
+    [enc setBytes:&nAtoms length:sizeof(uint32_t) atIndex:3];
+    [enc dispatchThreads:MTLSizeMake(nAtoms, 1, 1)
+      threadsPerThreadgroup:MTLSizeMake(
+                              std::min(nAtoms, kThreadgroupSize), 1, 1)];
   }
 
   void encodeVerletStep1(id<MTLComputeCommandEncoder> enc,
@@ -1809,7 +2233,7 @@ struct MetalDPDBackend::Impl
   }
 
   /** Encode verlet step 1 + cell counting, optionally fused with the
-   * previous step's verlet step 2 (both kernels share the same bindings). */
+   * previous step's verlet step 2 including its pair forces. */
   void encodeVerlet1CountCells(id<MTLComputeCommandEncoder> enc,
                                const MetalSimParams& simParams,
                                const bool isOrthogonal,
@@ -1828,9 +2252,15 @@ struct MetalDPDBackend::Impl
     [enc setBuffer:this->bufVelPlus offset:0 atIndex:3];
     [enc setBuffer:this->bufForces offset:0 atIndex:4];
     [enc setBuffer:this->bufCellCounts offset:0 atIndex:5];
-    [enc setBuffer:this->bufAtomCellCoords offset:0 atIndex:6];
+    [enc setBuffer:this->bufAtomFlatCell offset:0 atIndex:6];
     [enc setBuffer:this->bufAtomLocalSlot offset:0 atIndex:7];
-    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:8];
+    if (fusePreviousVerlet2) {
+      [enc setBuffer:this->bufSortedForces offset:0 atIndex:8];
+      [enc setBuffer:this->bufAtomSortedIdx offset:0 atIndex:9];
+      [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:10];
+    } else {
+      [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:8];
+    }
     [enc dispatchThreads:MTLSizeMake(nAtoms, 1, 1)
       threadsPerThreadgroup:MTLSizeMake(
                               std::min(nAtoms, kThreadgroupSize), 1, 1)];
@@ -1838,17 +2268,22 @@ struct MetalDPDBackend::Impl
 
   void encodeVerletStep2(id<MTLComputeCommandEncoder> enc,
                          const MetalSimParams& simParams,
-                         const bool computeStress)
+                         const bool computeStress,
+                         const bool addSortedForces)
   {
     const MetalDPDContext& ctx = MetalDPDContext::instance();
     const uint32_t nAtoms = simParams.numAtoms;
-    const uint32_t numTgs = (nAtoms + kThreadgroupSize - 1u) / kThreadgroupSize;
-    [enc setComputePipelineState:ctx.getVerletStep2Pipe(computeStress)];
+    const uint32_t numTgs = atomThreadgroupCount(nAtoms);
+    [enc setComputePipelineState:ctx.getVerletStep2Pipe(computeStress,
+                                                        addSortedForces)];
     [enc setBuffer:this->bufVel offset:0 atIndex:0];
     [enc setBuffer:this->bufVelPlus offset:0 atIndex:1];
     [enc setBuffer:this->bufForces offset:0 atIndex:2];
     [enc setBuffer:this->bufPartialStressKin offset:0 atIndex:3];
-    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:4];
+    // not allocated, but not used either, without pair forces
+    [enc setBuffer:this->bufSortedForces offset:0 atIndex:4];
+    [enc setBuffer:this->bufAtomSortedIdx offset:0 atIndex:5];
+    [enc setBytes:&simParams length:sizeof(MetalSimParams) atIndex:6];
     [enc dispatchThreadgroups:MTLSizeMake(numTgs, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(kThreadgroupSize, 1, 1)];
   }
@@ -1875,19 +2310,54 @@ struct MetalDPDBackend::Impl
     id<MTLComputeCommandEncoder> enc,
     const pylimer_tools::entities::Box& oldBox,
     const pylimer_tools::entities::Box& newBox,
-    const MetalSimParams& nextSimParams)
+    const MetalSimParams& nextSimParams,
+    const bool newOrtho)
   {
     const MetalDPDContext& ctx = MetalDPDContext::instance();
     const MetalDeformParams posParams =
       buildDeformParams(oldBox, newBox, this->numAtoms);
-    [enc setComputePipelineState:ctx.getDeformPositionsCountCellsPipe()];
+    [enc
+      setComputePipelineState:ctx.getDeformPositionsCountCellsPipe(newOrtho)];
     [enc setBuffer:this->bufWrappedPos offset:0 atIndex:0];
     [enc setBuffer:this->bufImageFlags offset:0 atIndex:1];
     [enc setBuffer:this->bufCellCounts offset:0 atIndex:2];
-    [enc setBuffer:this->bufAtomCellCoords offset:0 atIndex:3];
+    [enc setBuffer:this->bufAtomFlatCell offset:0 atIndex:3];
     [enc setBuffer:this->bufAtomLocalSlot offset:0 atIndex:4];
     [enc setBytes:&posParams length:sizeof(MetalDeformParams) atIndex:5];
     [enc setBytes:&nextSimParams length:sizeof(MetalSimParams) atIndex:6];
+    [enc dispatchThreads:MTLSizeMake(this->numAtoms, 1, 1)
+      threadsPerThreadgroup:MTLSizeMake(
+                              std::min(this->numAtoms, kThreadgroupSize),
+                              1,
+                              1)];
+  }
+
+  void encodeVerlet2Verlet1DeformCountCells(
+    id<MTLComputeCommandEncoder> enc,
+    const MetalSimParams& prevSimParams,
+    const pylimer_tools::entities::Box& oldBox,
+    const pylimer_tools::entities::Box& newBox,
+    const MetalSimParams& nextSimParams,
+    const bool bothOrthogonal)
+  {
+    const MetalDPDContext& ctx = MetalDPDContext::instance();
+    const MetalDeformParams posParams =
+      buildDeformParams(oldBox, newBox, this->numAtoms);
+    [enc setComputePipelineState:ctx.getVerlet2Verlet1DeformCountCellsPipe(
+                                   bothOrthogonal)];
+    [enc setBuffer:this->bufWrappedPos offset:0 atIndex:0];
+    [enc setBuffer:this->bufImageFlags offset:0 atIndex:1];
+    [enc setBuffer:this->bufVel offset:0 atIndex:2];
+    [enc setBuffer:this->bufVelPlus offset:0 atIndex:3];
+    [enc setBuffer:this->bufForces offset:0 atIndex:4];
+    [enc setBuffer:this->bufCellCounts offset:0 atIndex:5];
+    [enc setBuffer:this->bufAtomFlatCell offset:0 atIndex:6];
+    [enc setBuffer:this->bufAtomLocalSlot offset:0 atIndex:7];
+    [enc setBuffer:this->bufSortedForces offset:0 atIndex:8];
+    [enc setBuffer:this->bufAtomSortedIdx offset:0 atIndex:9];
+    [enc setBytes:&prevSimParams length:sizeof(MetalSimParams) atIndex:10];
+    [enc setBytes:&posParams length:sizeof(MetalDeformParams) atIndex:11];
+    [enc setBytes:&nextSimParams length:sizeof(MetalSimParams) atIndex:12];
     [enc dispatchThreads:MTLSizeMake(this->numAtoms, 1, 1)
       threadsPerThreadgroup:MTLSizeMake(
                               std::min(this->numAtoms, kThreadgroupSize),
@@ -1899,6 +2369,7 @@ struct MetalDPDBackend::Impl
   {
     [cmd waitUntilCompleted];
     if ([cmd status] == MTLCommandBufferStatusError) {
+      this->needsCellCountsZero = true;
       NSError* err = [cmd error];
       const char* desc =
         err ? [[err localizedDescription] UTF8String] : "unknown Metal error";
@@ -1912,8 +2383,8 @@ struct MetalDPDBackend::Impl
     }
   }
 
-  /** Return the Philox step index for the next DPD step; the counter only
-   * advances when random forces are actually drawn. */
+  /** Return the random number step index for the next DPD step; the counter
+   * only advances when random forces are actually drawn. */
   uint64_t nextRngStep(const bool hasNoise)
   {
     const uint64_t step = this->stepCounter;
@@ -1992,8 +2463,7 @@ struct MetalDPDBackend::Impl
     if (this->numAtoms == 0u) {
       return res;
     }
-    const uint32_t numTgs =
-      (this->numAtoms + kThreadgroupSize - 1u) / kThreadgroupSize;
+    const uint32_t numTgs = atomThreadgroupCount(this->numAtoms);
     Eigen::Matrix3d virialStress =
       sumPartialStress(this->bufPartialStressBond, numTgs, volume);
     if (this->numSlipAtoms > 0u) {
@@ -2003,8 +2473,9 @@ struct MetalDPDBackend::Impl
         sumPartialStress(this->bufPartialStressSlip, numSlipTgs, volume);
     }
     if (this->numAtoms > 1u) {
-      virialStress +=
-        sumPartialStress(this->bufPartialStressPair, numTgs, volume);
+      virialStress += sumPartialStress(this->bufPartialStressPair,
+                                       pairThreadgroupCount(this->numAtoms),
+                                       volume);
     }
     res.virialPressure = virialStress.trace() / 3.0;
     res.stressTensor = virialStress;
@@ -2413,11 +2884,13 @@ MetalDPDBackend::computeForcesOnly(const MetalDPDForceParams& params,
       std::chrono::steady_clock::now();
     id<MTLCommandBuffer> cmd =
       [MetalDPDContext::instance().getQueue() commandBuffer];
+    if (this->impl->numAtoms > 1u) {
+      this->impl->encodeZeroCellCountsIfNeeded(cmd);
+    }
     id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
     if (this->impl->numAtoms > 1u) {
-      this->impl->encodeClearCells(enc, simParams.totalCells + 1u);
-      this->impl->encodeCountCells(enc, simParams);
+      this->impl->encodeCountCells(enc, simParams, isOrthogonal);
     }
     this->impl->encodeForceEvaluationFromCountedCells(
       enc,
@@ -2426,6 +2899,9 @@ MetalDPDBackend::computeForcesOnly(const MetalDPDForceParams& params,
       params.assumeBoxLargeEnough,
       computeStress,
       hasNoise);
+    if (this->impl->numAtoms > 1u) {
+      this->impl->encodeApplySortedForces(enc, this->impl->numAtoms);
+    }
 
     [enc endEncoding];
     this->impl->commitAndWait(cmd, hostStart);
@@ -2481,6 +2957,9 @@ MetalDPDBackend::runBatchedSteps(const int numSteps,
 
     @autoreleasepool {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
+      if (useCellList) {
+        this->impl->encodeZeroCellCountsIfNeeded(cmd);
+      }
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
       for (int s = 0; s < batchCount; ++s) {
@@ -2491,9 +2970,10 @@ MetalDPDBackend::runBatchedSteps(const int numSteps,
         if (useCellList) {
           // Verlet step 2 of the previous step (within this command buffer)
           // is fused into this step's verlet step 1 + cell counting.
-          this->impl->encodeClearCells(enc, simParams.totalCells + 1u);
-          this->impl->encodeVerlet1CountCells(
-            enc, simParams, isOrthogonal, /*fusePreviousVerlet2=*/s > 0);
+          this->impl->encodeVerlet1CountCells(enc,
+                                              simParams,
+                                              isOrthogonal,
+                                              /*fusePreviousVerlet2=*/s > 0);
         } else {
           this->impl->encodeVerletStep1(enc, simParams, isOrthogonal);
         }
@@ -2505,7 +2985,8 @@ MetalDPDBackend::runBatchedSteps(const int numSteps,
           computeStats,
           hasNoise);
         if (!useCellList || s == batchCount - 1) {
-          this->impl->encodeVerletStep2(enc, simParams, computeStats);
+          this->impl->encodeVerletStep2(
+            enc, simParams, computeStats, /*addSortedForces=*/useCellList);
         }
       }
 
@@ -2626,6 +3107,10 @@ MetalDPDBackend::runDeformingSteps(
 
     @autoreleasepool {
       id<MTLCommandBuffer> cmd = [queue commandBuffer];
+      const bool useCellList = this->impl->numAtoms > 1u;
+      if (useCellList) {
+        this->impl->encodeZeroCellCountsIfNeeded(cmd);
+      }
       id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
 
       pylimer_tools::entities::Box stepOldBox = chunkStartBox;
@@ -2639,14 +3124,23 @@ MetalDPDBackend::runDeformingSteps(
         const bool oldOrtho = stepOldBox.isOrthogonal();
         const bool newOrtho = stepNewBox.isOrthogonal();
 
-        this->impl->encodeVerletStep1(enc, chunkPrevSimParams[sIdx], oldOrtho);
-        if (this->impl->numAtoms > 1u) {
-          this->impl->encodeClearCells(
-            enc, chunkNextSimParams[sIdx].totalCells + 1u);
-          this->impl->encodeDeformPositionsCountCells(
-            enc, stepOldBox, stepNewBox, chunkNextSimParams[sIdx]);
+        if (useCellList && s > 0) {
+          this->impl->encodeVerlet2Verlet1DeformCountCells(
+            enc,
+            chunkPrevSimParams[sIdx],
+            stepOldBox,
+            stepNewBox,
+            chunkNextSimParams[sIdx],
+            oldOrtho && newOrtho);
         } else {
-          this->impl->encodeDeformPositions(enc, stepOldBox, stepNewBox);
+          this->impl->encodeVerletStep1(
+            enc, chunkPrevSimParams[sIdx], oldOrtho);
+          if (useCellList) {
+            this->impl->encodeDeformPositionsCountCells(
+              enc, stepOldBox, stepNewBox, chunkNextSimParams[sIdx], newOrtho);
+          } else {
+            this->impl->encodeDeformPositions(enc, stepOldBox, stepNewBox);
+          }
         }
         this->impl->encodeForceEvaluationFromCountedCells(
           enc,
@@ -2655,8 +3149,12 @@ MetalDPDBackend::runDeformingSteps(
           params.assumeBoxLargeEnough,
           computeStats,
           hasNoise);
-        this->impl->encodeVerletStep2(
-          enc, chunkNextSimParams[sIdx], computeStats);
+        if (!useCellList || s == batchCount - 1) {
+          this->impl->encodeVerletStep2(enc,
+                                        chunkNextSimParams[sIdx],
+                                        computeStats,
+                                        /*addSortedForces=*/useCellList);
+        }
 
         stepOldBox = stepNewBox;
       }
@@ -2704,6 +3202,12 @@ MetalDPDBackend::downloadVelocitiesAndForces(Eigen::VectorXd& velocities,
 {
   const Eigen::Index nAtomsIdx =
     static_cast<Eigen::Index>(this->impl->numAtoms);
+  if (nAtomsIdx == 0) {
+    velocities.resize(0);
+    velocitiesPlus.resize(0);
+    forces.resize(0);
+    return;
+  }
   copyFloat4BufferToVector(this->impl->bufVel, nAtomsIdx, velocities);
   copyFloat4BufferToVector(this->impl->bufVelPlus, nAtomsIdx, velocitiesPlus);
   copyFloat4BufferToVector(this->impl->bufForces, nAtomsIdx, forces);
@@ -2726,6 +3230,28 @@ MetalDPDBackend::addToForces(const Eigen::VectorXd& forceDelta)
 #endif
   for (Eigen::Index i = 0; i < nAtomsIdx; ++i) {
     fPtr[i] += toPaddedSimdFloat4(forceDelta, i);
+  }
+}
+
+void
+MetalDPDBackend::addSparseForceDeltas(
+  const std::vector<uint32_t>& indices,
+  const std::vector<Eigen::Vector3d>& deltas)
+{
+  INVALIDARG_EXP_IFN(
+    indices.size() == deltas.size(),
+    "Sparse force delta indices and deltas must have the same length.");
+  if (indices.empty() || this->impl->numAtoms == 0u) {
+    return;
+  }
+  simd_float4* const fPtr =
+    static_cast<simd_float4*>([this->impl->bufForces contents]);
+  const uint32_t nAtoms = this->impl->numAtoms;
+  for (size_t i = 0; i < indices.size(); ++i) {
+    const uint32_t idx = indices[i];
+    INVALIDARG_EXP_IFN(idx < nAtoms,
+                       "Sparse force delta atom index out of range.");
+    fPtr[idx] += simd_make_float4(toSimdFloat3(deltas[i]), 0.0f);
   }
 }
 

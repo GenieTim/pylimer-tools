@@ -674,9 +674,9 @@ DPDSimulator::computeNextMetalBatchLen(const long int step,
                                        const bool withMC) const
 {
   const long int adaptiveCap = std::clamp<long int>(
-    500000L / std::max<long int>(1L, static_cast<long int>(this->numAtoms)),
-    64L,
-    256L);
+    2000000L / std::max<long int>(1L, static_cast<long int>(this->numAtoms)),
+    128L,
+    512L);
   long int maxBatch = std::min<long int>(adaptiveCap, nSteps - step);
   // stop each batch before the next MC phase or bond formation is due
   const auto stepsToNextMultiple = [this](const long int every) {
@@ -2062,6 +2062,67 @@ DPDSimulator::changeBonds(const BondRange affected,
   this->forcesDirty = true;
   // the current forces may be on the GPU only
   const bool forcesOnGpu = this->metalHasAuthoritativeState;
+  if (forcesOnGpu && affected == BondRange::SLIP_SPRINGS) {
+    const size_t nAtomsU = static_cast<size_t>(this->numAtoms);
+    if (this->slipDeltaStamp.size() < nAtomsU ||
+        this->slipDeltaCurrentStamp == std::numeric_limits<uint32_t>::max()) {
+      this->slipDeltaStamp.assign(nAtomsU, 0u);
+      this->slipDeltaSlot.assign(nAtomsU, 0u);
+      this->slipDeltaCurrentStamp = 1u;
+    } else {
+      this->slipDeltaCurrentStamp += 1u;
+    }
+    const uint32_t stamp = this->slipDeltaCurrentStamp;
+    this->slipDeltaIndices.clear();
+    this->slipDeltaValues.clear();
+
+    const auto addDelta = [&](const uint32_t atomIdx,
+                              const Eigen::Vector3d& vec) {
+      if (this->slipDeltaStamp[atomIdx] != stamp) {
+        this->slipDeltaStamp[atomIdx] = stamp;
+        this->slipDeltaSlot[atomIdx] =
+          static_cast<uint32_t>(this->slipDeltaIndices.size());
+        this->slipDeltaIndices.push_back(atomIdx);
+        this->slipDeltaValues.push_back(vec);
+      } else {
+        this->slipDeltaValues[this->slipDeltaSlot[atomIdx]] += vec;
+      }
+    };
+
+    const auto accumulateSlipSpringDeltas = [&](const double scale) {
+      const Eigen::Index nCov = static_cast<Eigen::Index>(this->numBonds);
+      const Eigen::Index nSlip =
+        static_cast<Eigen::Index>(this->numSlipSprings);
+      const double scaledK = scale * this->k;
+      for (Eigen::Index s = 0; s < nSlip; ++s) {
+        if (this->slipSpringActive[static_cast<size_t>(s)] == 0) {
+          continue;
+        }
+        const Eigen::Index bondIdx = nCov + s;
+        const uint32_t a = static_cast<uint32_t>(this->bondPartnersA[bondIdx]);
+        const uint32_t b = static_cast<uint32_t>(this->bondPartnersB[bondIdx]);
+        if (a == b) {
+          continue;
+        }
+        const Eigen::Vector3d f =
+          scaledK * this->computeBondVector(this->coordinates, bondIdx);
+        addDelta(a, f);
+        addDelta(b, -f);
+      }
+    };
+
+    accumulateSlipSpringDeltas(-1.0);
+    change();
+    accumulateSlipSpringDeltas(1.0);
+
+#ifdef USE_METAL
+    this->metalBackend->addSparseForceDeltas(this->slipDeltaIndices,
+                                             this->slipDeltaValues);
+#endif
+    this->forcesDirty = false;
+    return;
+  }
+
   Eigen::VectorXd delta;
   if (forcesOnGpu) {
     delta = Eigen::VectorXd::Zero(this->coordinates.size());

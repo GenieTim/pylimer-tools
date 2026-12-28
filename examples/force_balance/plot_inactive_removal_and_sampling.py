@@ -11,7 +11,7 @@ so two complementary controls prevent dangling arms from artificially stiffening
    and on-demand sampling, whereas :func:`~pylimer_tools_cpp.randomly_sample_entanglements`
    and :meth:`~pylimer_tools_cpp.MEHPSimulator.construct_with_random_entanglements` default to
    unfiltered) or ``PRUNE_UPFRONT`` avoids placing entanglements on dangling/soluble strands.
-   Passing ``NONE`` places links everywhere, inflating :math:`G` by orders of magnitude near
+   Passing ``NONE`` places links everywhere, inflating :math:`G` by an order of magnitude near
    percolation unless pruned by the solver.
 2. **Solver-level simplification** (:class:`~pylimer_tools_cpp.StructureSimplificationMode`):
    ``INACTIVE_ONLY`` prunes zero-force dangling strands/entanglements; ``INACTIVE_THEN_X2F``

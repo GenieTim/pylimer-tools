@@ -194,6 +194,12 @@ endif ()
 if (OpenMP_CXX_FOUND AND NOT WIN32 AND NOT CODE_COVERAGE)
     target_link_libraries(pylimer_tools PUBLIC OpenMP::OpenMP_CXX)
     target_compile_definitions(pylimer_tools PUBLIC OPENMP_FOUND=1)
+    # OpenMP::OpenMP_CXX only applies to C++ sources. Without the flags, inline
+    # functions with OpenMP pragmas would differ between .cpp and .mm files,
+    # i.e., violate the one-definition rule.
+    target_compile_options(pylimer_tools PRIVATE
+        "$<$<COMPILE_LANGUAGE:OBJCXX>:SHELL:${OpenMP_CXX_FLAGS}>")
+    target_include_directories(pylimer_tools PRIVATE ${OpenMP_CXX_INCLUDE_DIRS})
     message(STATUS "OpenMP enabled for pylimer_tools")
 endif ()
 

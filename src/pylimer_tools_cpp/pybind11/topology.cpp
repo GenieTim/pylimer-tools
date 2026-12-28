@@ -122,6 +122,16 @@ init_pylimer_bound_topo(py::module_& m)
     .def_readwrite("position_2", &StrandPairEntanglements::position2, R"pbdoc(
       Sampled 3D positions of the second entangled beads.
     )pbdoc")
+    .def_readwrite(
+      "contour_vector_1", &StrandPairEntanglements::contourVector1, R"pbdoc(
+      Vectors from the start of the first strand to its entangled bead, following the contour
+      (not reduced to the minimum image). They select the periodic image of the entanglement.
+      If empty, the image closest to the straight line between the strand ends is used.
+    )pbdoc")
+    .def_readwrite(
+      "contour_vector_2", &StrandPairEntanglements::contourVector2, R"pbdoc(
+      Same as ``contour_vector_1``, for the second strand.
+    )pbdoc")
     .def("size", &StrandPairEntanglements::size)
     .def("__len__", &StrandPairEntanglements::size)
     .def("to_atom_pair_entanglements",

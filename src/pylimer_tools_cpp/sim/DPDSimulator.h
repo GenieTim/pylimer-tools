@@ -421,6 +421,12 @@ namespace dpd {
     bool metalPairTableDirty = true;
     bool metalHasAuthoritativeState = false;
     double lastMetalTemperature = 0.0;
+    // Reusable scratch for O(numSlipSprings) sparse GPU force deltas
+    std::vector<uint32_t> slipDeltaStamp;
+    uint32_t slipDeltaCurrentStamp = 0;
+    std::vector<uint32_t> slipDeltaSlot;
+    std::vector<uint32_t> slipDeltaIndices;
+    std::vector<Eigen::Vector3d> slipDeltaValues;
     static constexpr int kMetalAutoMinAtoms = 1000;
 
     void markMetalTopologyDirty()

@@ -1,6 +1,7 @@
 #include "../../src/pylimer_tools_cpp/calc/EigenSparseShiftSolve.h"
 #include "../../src/pylimer_tools_cpp/calc/NormalModeAnalyzer.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
+#include "../../src/pylimer_tools_cpp/utils/GraphLaplacianUtils.h"
 #ifdef __APPLE__
 #include "../../src/pylimer_tools_cpp/calc/AccelerateSparseShiftSolve.h"
 #include <Spectra/SymEigsShiftSolver.h>
@@ -1549,4 +1550,120 @@ TEST_CASE("computeJacksonKernel matches its definition",
       (static_cast<double>(numMoments) + 1.0);
     CHECK_THAT(kernel[i], Catch::Matchers::WithinAbs(expected, 1e-13));
   }
+}
+
+namespace {
+
+/** A star with `nArms` arms of `armLength` beads each. */
+pc::NormalModeAnalyzer
+makeStar(const size_t nArms, const size_t armLength)
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  size_t nNodes = 0;
+  pylimer_tools::utils::buildStarEdges(nArms, armLength, from, to, nNodes);
+  return { from, to };
+}
+
+/** All eigenvalues of `makeStar`, sorted. */
+Eigen::VectorXd
+starEigenvalues(const size_t nArms, const size_t armLength)
+{
+  const Eigen::Index m = static_cast<Eigen::Index>(armLength);
+  std::vector<double> evals;
+  // modes with the center at rest: (nArms - 1)-fold degenerate
+  for (size_t p = 1; p <= armLength; ++p) {
+    const double sine =
+      std::sin(static_cast<double>(2 * p - 1) * std::numbers::pi /
+               (2.0 * static_cast<double>(2 * armLength + 1)));
+    evals.insert(evals.end(), nArms - 1, 4.0 * sine * sine);
+  }
+  // modes in which all arms move alike
+  Eigen::VectorXd diagonal = Eigen::VectorXd::Constant(m + 1, 2.0);
+  diagonal[0] = static_cast<double>(nArms);
+  diagonal[m] = 1.0;
+  Eigen::VectorXd offDiagonal = Eigen::VectorXd::Constant(m, -1.0);
+  offDiagonal[0] = -std::sqrt(static_cast<double>(nArms));
+  Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> symmetric;
+  symmetric.computeFromTridiagonal(
+    diagonal, offDiagonal, Eigen::EigenvaluesOnly);
+  evals.insert(evals.end(),
+               symmetric.eigenvalues().begin(),
+               symmetric.eigenvalues().end());
+  std::sort(evals.begin(), evals.end());
+  return Eigen::Map<const Eigen::VectorXd>(
+    evals.data(), static_cast<Eigen::Index>(evals.size()));
+}
+
+} // namespace
+
+TEST_CASE("Partial spectra contain all copies of degenerate eigenvalues",
+          "[analysis][NormalModeAnalyzer]")
+{
+  SECTION("star polymers")
+  {
+    const size_t nArms = GENERATE(size_t{ 6 }, size_t{ 30 });
+    const size_t numModes = GENERATE(size_t{ 20 }, size_t{ 70 });
+    CAPTURE(nArms, numModes);
+    const pc::NormalModeAnalyzer star = makeStar(nArms, 60);
+    const pc::NormalModeSpectrum spectrum =
+      star.solveExact(pc::NormalModeSolver::AUTO, true, true, numModes);
+    const Eigen::VectorXd expected =
+      starEigenvalues(nArms, 60).head(static_cast<Eigen::Index>(numModes));
+    CHECK((spectrum.getEigenvalues() - expected).cwiseAbs().maxCoeff() < 1e-9);
+    CHECK(spectrum.getNumZeroModes() == 1);
+
+    const Eigen::MatrixXd vectors = *spectrum.getEigenvectors();
+    CHECK((vectors.transpose() * vectors -
+           Eigen::MatrixXd::Identity(vectors.cols(), vectors.cols()))
+            .cwiseAbs()
+            .maxCoeff() < 1e-8);
+    CHECK((star.getMatrix() * vectors -
+           vectors * spectrum.getEigenvalues().asDiagonal())
+            .cwiseAbs()
+            .maxCoeff() < 1e-8);
+  }
+
+  SECTION("identical chains")
+  {
+    constexpr size_t nChains = 10;
+    constexpr size_t nBeads = 30;
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    std::vector<double> expected;
+    for (size_t chain = 0; chain < nChains; ++chain) {
+      appendChain(from, to, chain * nBeads, nBeads);
+      for (size_t bead = 0; bead < nBeads; ++bead) {
+        const double sine =
+          std::sin(static_cast<double>(bead) * std::numbers::pi /
+                   (2.0 * static_cast<double>(nBeads)));
+        expected.push_back(4.0 * sine * sine);
+      }
+    }
+    std::sort(expected.begin(), expected.end());
+    const pc::NormalModeSpectrum spectrum =
+      pc::NormalModeAnalyzer(from, to).solveExact(
+        pc::NormalModeSolver::AUTO, false, true, 25);
+    CHECK(spectrum.getNumZeroModes() == nChains);
+    for (Eigen::Index i = 0; i < 25; ++i) {
+      CHECK_THAT(
+        spectrum.getEigenvalues()[i],
+        Catch::Matchers::WithinAbs(expected[static_cast<size_t>(i)], 1e-9));
+    }
+  }
+}
+
+TEST_CASE("Sparse slicing resolves zero and degenerate modes",
+          "[analysis][NormalModeAnalyzer]")
+{
+  const size_t nArms = 60;
+  const size_t armLength = 10;
+  const pc::NormalModeSpectrum spectrum =
+    makeStar(nArms, armLength).solveExact(pc::NormalModeSolver::SPARSE_SLICING);
+  const Eigen::VectorXd expected = starEigenvalues(nArms, armLength);
+  REQUIRE(spectrum.getNumModes() == static_cast<size_t>(expected.size()));
+  CHECK(spectrum.getNumZeroModes() == 1);
+  CHECK((spectrum.getEigenvalues() - expected).cwiseAbs().maxCoeff() < 1e-8);
+  const Eigen::ArrayXd longTime = Eigen::ArrayXd::Constant(1, 1e5);
+  CHECK(std::abs(spectrum.stressAutocorrelation(longTime)[0]) < 1e-12);
 }

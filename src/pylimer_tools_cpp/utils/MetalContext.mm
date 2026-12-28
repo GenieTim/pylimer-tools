@@ -85,7 +85,7 @@ commitAndWait(id<MTLCommandBuffer> cmd)
 }
 
 id<MTLComputePipelineState>
-makeComputePipeline(id<MTLDevice> device,
+makeComputePipeline(id<MTLDevice> mtlDevice,
                     id<MTLLibrary> library,
                     NSString* functionName)
 {
@@ -97,7 +97,7 @@ makeComputePipeline(id<MTLDevice> device,
   }
   NSError* error = nil;
   id<MTLComputePipelineState> pipeline =
-    [device newComputePipelineStateWithFunction:function error:&error];
+    [mtlDevice newComputePipelineStateWithFunction:function error:&error];
   if (pipeline == nil) {
     std::cerr << "Failed to create the Metal pipeline " <<
       [functionName UTF8String] << ": " << describe(error) << std::endl;
@@ -106,12 +106,23 @@ makeComputePipeline(id<MTLDevice> device,
 }
 
 id<MTLBuffer>
-makeSharedBuffer(id<MTLDevice> device, const size_t bytes)
+makeSharedBuffer(id<MTLDevice> mtlDevice, const size_t bytes)
 {
   id<MTLBuffer> buffer =
-    [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    [mtlDevice newBufferWithLength:bytes options:MTLResourceStorageModeShared];
   RUNTIME_EXP_IFN(buffer != nil,
                   "Failed to allocate a Metal buffer of " +
+                    std::to_string(bytes) + " bytes");
+  return buffer;
+}
+
+id<MTLBuffer>
+makePrivateBuffer(id<MTLDevice> mtlDevice, const size_t bytes)
+{
+  id<MTLBuffer> buffer =
+    [mtlDevice newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
+  RUNTIME_EXP_IFN(buffer != nil,
+                  "Failed to allocate a private Metal buffer of " +
                     std::to_string(bytes) + " bytes");
   return buffer;
 }

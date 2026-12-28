@@ -640,21 +640,13 @@ struct MEHPNetwork
    * @brief Remove specified springs without renumbering link indices and
    * collect `BrokenSpringInfo` records for in-place CSR matrix updates.
    *
-   * If @p constants is non-null (sized `3 * nrOfLinks`), the right-hand side of
-   * the force balance `L * X = constants` (with the positive semi-definite
-   * graph Laplacian `L`), the removed box-offset terms are subtracted, too.
-   *
    * @param springIndicesToRemove Spring indices to remove
    * @param kappa Spring stiffness scale factor
-   * @param constants Optional RHS vector updated in-place
-   * @param is2D Treat system as 2D
    * @return std::vector<BrokenSpringInfo> Rank-1 matrix update descriptors
    */
   std::vector<BrokenSpringInfo> removeSpringsAndCollectMatrixUpdates(
     const std::vector<size_t>& springIndicesToRemove,
-    double kappa = 1.0,
-    Eigen::VectorXd* constants = nullptr,
-    bool is2D = false);
+    double kappa = 1.0);
 
   /**
    * @brief Remove springs (and any empty/deleted strands), optionally pruning

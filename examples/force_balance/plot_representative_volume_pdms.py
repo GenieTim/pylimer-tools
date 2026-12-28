@@ -115,7 +115,7 @@ data = load_or_compute_cache(cache_path, run_representative_volume_pdms_study)
 # significantly larger physical box sizes :math:`L` to converge. Because the
 # unperturbed end-to-end distance scales as :math:`R_0 = \sqrt{N \langle b^2 \rangle}`
 # (reaching :math:`\sim 21\,\text{nm}` at :math:`N = 400`) and the cross-link
-# density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) overestimate
+# density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) underestimate
 # :math:`G` and exhibit large sample-to-sample variance. Normalizing by
 # :math:`L / R_0` shows that a box size of :math:`L \gtrsim 3\text{–}4\,R_0`
 # reduces the coefficient of variation (CV) below 2–5%.

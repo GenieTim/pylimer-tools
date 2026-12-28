@@ -575,6 +575,17 @@ peelTopologicalLeaves(
 
 namespace {
 
+  /** The cross-link from which the beads of an attached strand are sampled. */
+  Eigen::Vector3d strandAnchorPosition(
+    const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
+    const size_t strandIdx)
+  {
+    const size_t anchor = static_cast<size_t>(cu.strandFrom[strandIdx] >= 0
+                                                ? cu.strandFrom[strandIdx]
+                                                : cu.strandTo[strandIdx]);
+    return { cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor] };
+  }
+
   const double* sampleStrandBeadsInto(
     const pylimer_tools::entities::Box& box,
     const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu,
@@ -606,9 +617,7 @@ namespace {
       const bool isBridge = from >= 0 && to >= 0;
       Eigen::Vector3d rStart;
       if (isAnchored) {
-        const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
-        rStart = Eigen::Vector3d(
-          cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+        rStart = strandAnchorPosition(cu, strandIdx);
       } else {
         const double fx = strandRng.uniform01();
         const double fy = strandRng.uniform01();
@@ -685,9 +694,7 @@ namespace {
 
     Eigen::Vector3d rFrom = Eigen::Vector3d::Zero();
     if (from >= 0 || to >= 0) {
-      const size_t anchor = static_cast<size_t>(from >= 0 ? from : to);
-      rFrom = Eigen::Vector3d(
-        cu.xlinkX[anchor], cu.xlinkY[anchor], cu.xlinkZ[anchor]);
+      rFrom = strandAnchorPosition(cu, strandIdx);
     } else {
       const double fx = strandRng.uniform01();
       const double fy = strandRng.uniform01();
@@ -1287,6 +1294,8 @@ randomlyFindEntanglementsOnDemand(
   std::vector<Eigen::Vector3d> sampledPos1;
   std::vector<Eigen::Vector3d> sampledPos2;
   std::vector<Eigen::Vector3d> sampledMidpoints;
+  std::vector<Eigen::Vector3d> sampledContourVectors1;
+  std::vector<Eigen::Vector3d> sampledContourVectors2;
   result.strandIdx1.reserve(nrOfEntanglementsToSample);
   result.strandIdx2.reserve(nrOfEntanglementsToSample);
   result.alpha1.reserve(nrOfEntanglementsToSample);
@@ -1296,6 +1305,17 @@ randomlyFindEntanglementsOnDemand(
   sampledPos1.reserve(nrOfEntanglementsToSample);
   sampledPos2.reserve(nrOfEntanglementsToSample);
   sampledMidpoints.reserve(nrOfEntanglementsToSample);
+  sampledContourVectors1.reserve(nrOfEntanglementsToSample);
+  sampledContourVectors2.reserve(nrOfEntanglementsToSample);
+
+  // free strands start anywhere
+  const auto strandStart =
+    [&crosslinkerUniverse](const size_t s) -> Eigen::Vector3d {
+    const bool isFree = crosslinkerUniverse.strandFrom[s] < 0 &&
+                        crosslinkerUniverse.strandTo[s] < 0;
+    return isFree ? Eigen::Vector3d::Zero()
+                  : strandAnchorPosition(crosslinkerUniverse, s);
+  };
 
   size_t numEntanglementsSampled = 0;
   // pruned upfront, only the recorded ones count, else all sampled ones
@@ -1629,16 +1649,16 @@ randomlyFindEntanglementsOnDemand(
       const auto consider = [&](const uint32_t q,
                                 const uint64_t prio,
                                 const size_t m2,
-                                const double dx,
-                                const double dy,
-                                const double dz) -> void {
+                                const double rx,
+                                const double ry,
+                                const double rz) -> void {
         considerCandidate<UseLocks>(q,
                                     prio,
                                     static_cast<uint32_t>(s2),
                                     static_cast<uint32_t>(m2),
-                                    dx,
-                                    dy,
-                                    dz,
+                                    rx - qx[q],
+                                    ry - qy[q],
+                                    rz - qz[q],
                                     topKPtr,
                                     topKCountPtr,
                                     qHotPtr,
@@ -1726,7 +1746,7 @@ randomlyFindEntanglementsOnDemand(
               continue;
             }
 
-            consider(q, prio, m2, dx, dy, dz);
+            consider(q, prio, m2, rx, ry, rz);
           }
         }
       } else if (boxIsOrthogonal) {
@@ -1770,7 +1790,7 @@ randomlyFindEntanglementsOnDemand(
               continue;
             }
 
-            consider(q, prio, m2, dx, dy, dz);
+            consider(q, prio, m2, rx, ry, rz);
           }
         }
       } else {
@@ -1802,7 +1822,7 @@ randomlyFindEntanglementsOnDemand(
               continue;
             }
 
-            consider(q, prio, m2, delta[0], delta[1], delta[2]);
+            consider(q, prio, m2, rx, ry, rz);
           }
         }
       }
@@ -1889,13 +1909,19 @@ randomlyFindEntanglementsOnDemand(
           result.beadIdx2.push_back(k2);
 
           const Eigen::Vector3d pos1(qx[q], qy[q], qz[q]);
-          const Eigen::Vector3d delta(chosen.dx, chosen.dy, chosen.dz);
+          // the candidates store the distance along the unwrapped contours
+          const Eigen::Vector3d contourDelta(chosen.dx, chosen.dy, chosen.dz);
+          Eigen::Vector3d delta = contourDelta;
+          box.handlePBC(delta);
           const Eigen::Vector3d pos2 = pos1 + delta;
           Eigen::Vector3d mid = pos1 + 0.5 * delta;
           box.handlePBC(mid);
           sampledPos1.push_back(pos1);
           sampledPos2.push_back(pos2);
           sampledMidpoints.push_back(mid);
+          sampledContourVectors1.push_back(pos1 - strandStart(s1));
+          sampledContourVectors2.push_back(pos1 + contourDelta -
+                                           strandStart(s2));
         }
 
         numEntanglementsSampled += 1;
@@ -1926,6 +1952,8 @@ randomlyFindEntanglementsOnDemand(
   result.z.resize(nRecordedIdx);
   result.position1.resize(3 * nRecordedIdx);
   result.position2.resize(3 * nRecordedIdx);
+  result.contourVector1.resize(3 * nRecordedIdx);
+  result.contourVector2.resize(3 * nRecordedIdx);
   for (size_t e = 0; e < nRecorded; ++e) {
     const Eigen::Index eIdx = static_cast<Eigen::Index>(e);
     result.x[eIdx] = sampledMidpoints[e].x();
@@ -1933,6 +1961,8 @@ randomlyFindEntanglementsOnDemand(
     result.z[eIdx] = sampledMidpoints[e].z();
     result.position1.segment<3>(3 * eIdx) = sampledPos1[e];
     result.position2.segment<3>(3 * eIdx) = sampledPos2[e];
+    result.contourVector1.segment<3>(3 * eIdx) = sampledContourVectors1[e];
+    result.contourVector2.segment<3>(3 * eIdx) = sampledContourVectors2[e];
   }
 
   return result;

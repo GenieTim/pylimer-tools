@@ -3840,3 +3840,165 @@ TEST_CASE("The number of beads may exceed the range of int",
   generator.addStrands(9, maxInt);
   CHECK(generator.getCurrentNrOfAtoms() == 9 * static_cast<size_t>(maxInt));
 }
+
+TEST_CASE("Entanglements keep the periodic image of the strand contour",
+          "[generator][MCUniverseGenerator][EntanglementDetector]"
+          "[MEHPSimulator]")
+{
+  namespace mehp = pylimer_tools::sim::mehp;
+  // strands of the size of the box, i.e., contours far off the straight line
+  pu::MCUniverseGenerator generator(10.0, 11.0, 12.0);
+  generator.setSeed(1234);
+  generator.setMeanSquaredBeadDistance(1.0);
+  generator.configNrOfMCSteps(0);
+  generator.addCrosslinkers(
+    24, 4, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
+  generator.addStrands(40, pu::initializeWithValue(40, 99), 1);
+  generator.addMonofunctionalStrands(5, pu::initializeWithValue(5, 60), 4);
+  generator.addStrands(5, pu::initializeWithValue(5, 80), 3);
+  generator.linkStrandsToConversion(0.88);
+
+  const mehp::EntanglementMode mode = GENERATE(
+    mehp::EntanglementMode::MERGED_LINKS, mehp::EntanglementMode::SPRING);
+  // without a seed, the beads are those of the universe
+  const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements
+    entanglements = generator.sampleEntanglements(150, 1.5, 0.0, 100, 3.0);
+
+  mehp::MEHPSimulator direct = generator.getMEHPSimulator(entanglements, mode);
+  mehp::MEHPSimulator viaUniverse(
+    generator.getUniverse(),
+    entanglements.toAtomPairEntanglements(generator.getCrosslinkerUniverse()),
+    2,
+    mode);
+  mehp::MEHPLinearSolverConfig config;
+  config.residualReduction = 1e-12;
+  direct.run(config);
+  viaUniverse.run(config);
+  const double expected = viaUniverse.getGammaFactors(1.0).sum();
+  CHECK(expected > 0.0);
+  CHECK_THAT(direct.getGammaFactors(1.0).sum(),
+             Catch::Matchers::WithinRel(expected, 1e-6));
+
+  // positions only: the image is guessed from the straight line
+  pylimer_tools::topo::entanglement_detection::StrandPairEntanglements
+    withoutContour = entanglements;
+  withoutContour.contourVector1.resize(0);
+  withoutContour.contourVector2.resize(0);
+  CHECK_NOTHROW(
+    generator.getMEHPSimulator(withoutContour, mode).validateNetwork());
+
+  withoutContour.contourVector1.resize(3);
+  CHECK_THROWS_AS(generator.getMEHPSimulator(withoutContour, mode),
+                  std::invalid_argument);
+}
+
+TEST_CASE("Linear solver reaches equilibrium with the minimum-image convention",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  namespace mehp = pylimer_tools::sim::mehp;
+  // many relaxed strands are longer than half the box
+  pu::MCUniverseGenerator generator(8.0, 8.0, 8.0);
+  generator.setSeed(GENERATE(1U, 2U, 3U));
+  generator.setMeanSquaredBeadDistance(1.0);
+  generator.addCrosslinkers(
+    60, 3, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
+  generator.addStrands(90, pu::initializeWithValue(90, 99), 1);
+  generator.linkStrandsToConversion(0.9);
+
+  mehp::MEHPSimulator simulator(
+    generator.getUniverse(), {}, 2, mehp::EntanglementMode::MERGED_LINKS);
+  simulator.configAssumeBoxLargeEnough(true);
+  const double initialEnergy = simulator.getEnergy();
+  const double initialResidual = simulator.getResidualNorm();
+
+  mehp::MEHPLinearSolverConfig config;
+  config.solver = GENERATE(mehp::SLESolver::DEFAULT,
+                           mehp::SLESolver::SIMPLICIAL_LDLT,
+                           mehp::SLESolver::AMG_PCG);
+  config.simplificationMode =
+    GENERATE(mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
+             mehp::StructureSimplificationMode::INACTIVE_THEN_X2F);
+  const mehp::MEHPSolveResult result = simulator.run(config);
+
+  CHECK(result.exitReason == mehp::ExitReason::X_TOLERANCE);
+  CHECK(result.residual < 1e-6 * initialResidual);
+  CHECK(simulator.getEnergy() < initialEnergy);
+}
+
+TEST_CASE("Updating the periodic images respects the iteration limit",
+          "[generator][MCUniverseGenerator][MEHPSimulator]")
+{
+  namespace mehp = pylimer_tools::sim::mehp;
+  pu::MCUniverseGenerator generator(8.0, 8.0, 8.0);
+  generator.setSeed(1U);
+  generator.setMeanSquaredBeadDistance(1.0);
+  generator.addCrosslinkers(
+    60, 3, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
+  generator.addStrands(90, pu::initializeWithValue(90, 99), 1);
+  generator.linkStrandsToConversion(0.9);
+
+  mehp::MEHPSimulator simulator(
+    generator.getUniverse(), {}, 2, mehp::EntanglementMode::MERGED_LINKS);
+  simulator.configAssumeBoxLargeEnough(true);
+  mehp::MEHPLinearSolverConfig config;
+  config.solver = mehp::SLESolver::CONJUGATE_GRADIENT;
+  config.cgFallbackMaxIterations = 0;
+  config.residualReduction = 1e-12;
+  config.maxIterations = 2;
+  config.nonConvergenceBehaviour = mehp::NonConvergenceBehaviour::RETURN;
+  const mehp::MEHPSolveResult result = simulator.run(config);
+  CHECK(result.exitReason == mehp::ExitReason::MAX_STEPS);
+  CHECK(result.nrOfIterations <= 3);
+}
+
+TEST_CASE("Force evaluation does not depend on the available threads",
+          "[MCUniverseGenerator][MEHPForceEvaluator]")
+{
+  namespace mehp = pylimer_tools::sim::mehp;
+  pu::MCUniverseGenerator generator(40.0, 40.0, 40.0);
+  generator.setSeed(1U);
+  generator.setMeanSquaredBeadDistance(1.0);
+  generator.addCrosslinkers(
+    5000, 4, 2, pylimer_tools::utils::PositionDistribution::WHITE_NOISE);
+  generator.addStrands(10000, pu::initializeWithValue(10000, 9), 1);
+  generator.linkStrandsToConversion(0.95);
+  const mehp::MEHPNetwork net = generator.getMEHPNetwork();
+  REQUIRE(net.nrOfSprings > 8192);
+  const Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u);
+  const mehp::HookeanForceEvaluator evaluator(1.0);
+
+  // reference: summed spring by spring
+  Eigen::VectorXd expected = Eigen::VectorXd::Zero(u.size());
+  for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
+       ++s) {
+    const Eigen::Vector3d force =
+      springVectors.segment<3>(3 * s) / net.springContourLength[s];
+    expected.segment<3>(3 * net.springIndexA[s]) -= force;
+    expected.segment<3>(3 * net.springIndexB[s]) += force;
+  }
+
+  Eigen::VectorXd gradient(u.size());
+  // twice, since scratch memory is reused
+  for (int repetition = 0; repetition < 2; ++repetition) {
+    (void)evaluator.evaluateNetworkEnergyAndGradient(
+      net, springVectors, false, gradient.data());
+    CHECK((gradient - expected).cwiseAbs().maxCoeff() < 1e-10);
+  }
+
+  // nested regions only get a single thread each
+  double maxError = 0.0;
+#ifdef OPENMP_FOUND
+#pragma omp parallel num_threads(2) reduction(max : maxError)
+#endif
+  {
+    Eigen::VectorXd nested(u.size());
+    for (int repetition = 0; repetition < 2; ++repetition) {
+      (void)evaluator.evaluateNetworkEnergyAndGradient(
+        net, springVectors, false, nested.data());
+      maxError = std::max(maxError, (nested - expected).cwiseAbs().maxCoeff());
+    }
+  }
+  CHECK(maxError < 1e-10);
+}

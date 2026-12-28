@@ -82,22 +82,75 @@ namespace {
   }
 
   /**
-   * @brief Assemble the force balance `L * X = constants`, where L is the
+   * @brief The periodic offsets which, added to the current differences of the
+   * link positions, give the minimum image of the spring vectors.
+   */
+  [[nodiscard]] Eigen::VectorXd computeMinimumImageOffsets(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u)
+  {
+    const Eigen::VectorXd positions = net.coordinates + u;
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    Eigen::VectorXd offsets = net.springBoxOffset;
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static) if (nSprings > kMinSpringsForOpenMP)
+#endif
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      const Eigen::Index idxA = static_cast<Eigen::Index>(net.springIndexA[s]);
+      const Eigen::Index idxB = static_cast<Eigen::Index>(net.springIndexB[s]);
+      if (idxA >= 0 && idxB >= 0) {
+        const Eigen::Vector3d distance = positions.segment<3>(3 * idxB) -
+                                         positions.segment<3>(3 * idxA) +
+                                         offsets.segment<3>(3 * s);
+        offsets.segment<3>(3 * s) += net.box.getOffset(distance);
+      }
+    }
+    return offsets;
+  }
+
+  /**
+   * @brief Assemble the right-hand side of the force balance, see
+   * `assembleLinearSystem`.
+   */
+  void assembleConstants(const MEHPNetwork& net,
+                         const Eigen::VectorXd& springOffsets,
+                         const double kappa,
+                         const bool is2D,
+                         Eigen::VectorXd& constants)
+  {
+    constants.setZero(3 * static_cast<Eigen::Index>(net.nrOfLinks));
+    for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
+         ++s) {
+      const Eigen::Index idxA = static_cast<Eigen::Index>(net.springIndexA[s]);
+      const Eigen::Index idxB = static_cast<Eigen::Index>(net.springIndexB[s]);
+      if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        continue;
+      }
+      const Eigen::Vector3d force =
+        springOffsets.segment<3>(3 * s) * (kappa / net.springContourLength[s]);
+      constants.segment<3>(3 * idxA) += force;
+      constants.segment<3>(3 * idxB) -= force;
+    }
+    if (is2D && net.nrOfLinks > 0) {
+      constants.reshaped(3, static_cast<Eigen::Index>(net.nrOfLinks))
+        .row(2)
+        .setZero();
+    }
+  }
+
+  /**
+   * @brief Assemble the matrix L of the force balance `L * X = constants`, the
    * (positive semi-definite) graph Laplacian weighted with the spring
    * constants.
    */
   void assembleLinearSystem(const MEHPNetwork& net,
                             const double kappa,
-                            const bool is2D,
                             std::vector<Eigen::Triplet<double>>& triplets,
                             Eigen::VectorXd& diagonal,
-                            Eigen::SparseMatrix<double>& sysMatrix,
-                            Eigen::VectorXd& constants)
+                            Eigen::SparseMatrix<double>& sysMatrix)
   {
     const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
     triplets.clear();
-    constants.resize(3 * nLinks);
-    constants.setZero();
     diagonal.resize(nLinks);
     diagonal.setZero();
 
@@ -116,14 +169,6 @@ namespace {
       triplets.emplace_back(idxBInt, idxAInt, -multiplier);
       diagonal[idxA] += multiplier;
       diagonal[idxB] += multiplier;
-
-      const Eigen::Vector3d offset = net.springBoxOffset.segment<3>(3 * sIdx);
-      constants.segment<3>(3 * idxA) += offset * multiplier;
-      constants.segment<3>(3 * idxB) -= offset * multiplier;
-    }
-
-    if (is2D && nLinks > 0) {
-      constants.reshaped(3, nLinks).row(2).setZero();
     }
 
     for (size_t linkIdx = 0; linkIdx < net.nrOfLinks; ++linkIdx) {
@@ -701,8 +746,11 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
   }
 
 #ifdef USE_METAL
+  const bool isMetalSolver = (effectiveSolverChoice == SLESolver::METAL_CG);
   const double initialResidual =
-    computeResidualNorm(net, u, forceEvaluator, is2D, gradScratch);
+    isMetalSolver
+      ? computeResidualNorm(net, u, forceEvaluator, is2D, gradScratch)
+      : 0.0;
 #endif
 
   Eigen::VectorXd initialSolution(static_cast<Eigen::Index>(3 * net.nrOfLinks));
@@ -724,17 +772,36 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
   bool wasInterrupted = false;
   size_t iterationsDone = 0;
 
-#ifdef USE_METAL
-  const bool isMetalSolver = (effectiveSolverChoice == SLESolver::METAL_CG);
-#endif
+  // With the minimum-image convention, the solution can move springs to another
+  // periodic image, for which the forces do not balance. Solving again with the
+  // new images lowers the energy every time, hence ends in an equilibrium.
+  constexpr size_t maxNrOfImageUpdates = 1000;
+  const double offsetTolerance = 1e-6 * std::cbrt(net.box.getVolume());
+  size_t nrOfImageUpdates = 0;
+  bool imagesChanged = false;
+  Eigen::VectorXd springOffsets;
+
+  // returns whether to stop
+  const auto reportStep = [&]() -> bool {
+    if (callbacks.onStep) {
+      callbacks.onStep(iterationsDone);
+    }
+    wasInterrupted = callbacks.shouldInterrupt && callbacks.shouldInterrupt();
+    return wasInterrupted;
+  };
 
   size_t nRemovedInIteration = 0;
   do {
     nRemovedInIteration = 0;
+    if (!imagesChanged) {
+      springOffsets = net.assumeBoxLargeEnough
+                        ? computeMinimumImageOffsets(net, u)
+                        : net.springBoxOffset;
+    }
+    imagesChanged = false;
 
     if (matrixNeedsRebuild) {
-      assembleLinearSystem(
-        net, kappa, is2D, triplets, diagonal, sysMatrix, constants);
+      assembleLinearSystem(net, kappa, triplets, diagonal, sysMatrix);
       if (triplets.empty()) {
         break;
       }
@@ -746,6 +813,8 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
     if (sysMatrix.nonZeros() == 0) {
       break;
     }
+
+    assembleConstants(net, springOffsets, kappa, is2D, constants);
 
 #ifndef NDEBUG
     const bool isSelfAdjoint = Eigen::isSelfAdjoint(sysMatrix);
@@ -1127,20 +1196,41 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
       break;
     }
 
+    // solving again would exceed the limit of the iterations
+    if (net.assumeBoxLargeEnough &&
+        result.exitReason != ExitReason::MAX_STEPS) {
+      Eigen::VectorXd newOffsets = computeMinimumImageOffsets(net, u);
+      imagesChanged = (newOffsets - springOffsets).lpNorm<Eigen::Infinity>() >
+                      offsetTolerance;
+      springOffsets = std::move(newOffsets);
+    }
+    if (imagesChanged) {
+      if (nrOfImageUpdates >= maxNrOfImageUpdates) {
+        result.exitReason = ExitReason::MAX_STEPS;
+        RUNTIME_EXP_IFN(
+          this->config.nonConvergenceBehaviour !=
+            NonConvergenceBehaviour::THROW,
+          "The periodic images of the springs did not converge. Set "
+          "assumeBoxLargeEnough to false, use another solver, or set "
+          "nonConvergenceBehaviour to RETURN.");
+        break;
+      }
+      ++nrOfImageUpdates;
+      initialSolution = net.coordinates + u;
+      if (reportStep()) {
+        break;
+      }
+      continue;
+    }
+
 #ifdef USE_METAL
-    const double currentResidual =
-      computeResidualNorm(net, u, forceEvaluator, is2D, gradScratch);
-    if (isMetalSolver) {
-      if (hasMetalSpringEval && metalTotalFlagged == 0 &&
-          this->config.simplificationMode ==
-            StructureSimplificationMode::NO_SIMPLIFICATION &&
-          currentResidual <= initialResidual * this->config.residualReduction) {
-        if (callbacks.onStep) {
-          callbacks.onStep(iterationsDone);
-        }
-        if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
-          wasInterrupted = true;
-        }
+    if (isMetalSolver && hasMetalSpringEval && metalTotalFlagged == 0 &&
+        this->config.simplificationMode ==
+          StructureSimplificationMode::NO_SIMPLIFICATION) {
+      const double currentResidual =
+        computeResidualNorm(net, u, forceEvaluator, is2D, gradScratch);
+      if (currentResidual <= initialResidual * this->config.residualReduction) {
+        reportStep();
         break;
       }
     }
@@ -1157,8 +1247,8 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
         if (!brokenSpringIndices.empty()) {
           net.recordStrandBreaking(brokenSpringIndices);
           const std::vector<BrokenSpringInfo> brokenUpdates =
-            net.removeSpringsAndCollectMatrixUpdates(
-              brokenSpringIndices, kappa, &constants, is2D);
+            net.removeSpringsAndCollectMatrixUpdates(brokenSpringIndices,
+                                                     kappa);
           if (!brokenUpdates.empty()) {
             cumulativeBrokenSinceRebuild += brokenUpdates.size();
             // round-off of the in-place updates could hide that the network
@@ -1190,15 +1280,10 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
 
     initialSolution = net.coordinates + u;
 
-    if (callbacks.onStep) {
-      callbacks.onStep(iterationsDone);
-    }
-
-    if (callbacks.shouldInterrupt && callbacks.shouldInterrupt()) {
-      wasInterrupted = true;
+    if (reportStep()) {
       break;
     }
-  } while (net.nrOfStrands > 0 && nRemovedInIteration > 0);
+  } while (net.nrOfStrands > 0 && (nRemovedInIteration > 0 || imagesChanged));
 
   net.validate(u);
 

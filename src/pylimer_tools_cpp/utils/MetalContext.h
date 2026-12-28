@@ -50,7 +50,7 @@ commitAndWait(id<MTLCommandBuffer> cmd);
  * the pipeline cannot be created
  */
 id<MTLComputePipelineState>
-makeComputePipeline(id<MTLDevice> device,
+makeComputePipeline(id<MTLDevice> mtlDevice,
                     id<MTLLibrary> library,
                     NSString* functionName);
 
@@ -60,6 +60,14 @@ makeComputePipeline(id<MTLDevice> device,
  * @throws std::runtime_error if the allocation fails
  */
 id<MTLBuffer>
-makeSharedBuffer(id<MTLDevice> device, size_t bytes);
+makeSharedBuffer(id<MTLDevice> mtlDevice, size_t bytes);
+
+/**
+ * @brief Allocate a GPU-only buffer in private memory.
+ *
+ * @throws std::runtime_error if the allocation fails
+ */
+id<MTLBuffer>
+makePrivateBuffer(id<MTLDevice> mtlDevice, size_t bytes);
 
 } // namespace pylimer_tools::utils

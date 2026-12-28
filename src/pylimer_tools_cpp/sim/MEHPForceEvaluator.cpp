@@ -231,6 +231,72 @@ namespace {
     return vec;
   }
 
+  using ThreadBuffers = std::vector<Eigen::VectorXd>;
+
+  /**
+   * @brief Scratch of `sumOverSprings` for what is evaluated in every solver
+   * iteration; kept, as large allocations are slow.
+   */
+  [[nodiscard]] ThreadBuffers& getReusedThreadBuffers()
+  {
+    thread_local ThreadBuffers buffers;
+    return buffers;
+  }
+
+  /**
+   * @brief Sum the contributions of all springs to `out`.
+   *
+   * @param nEntries Size of `out`, which is overwritten
+   * @param buffers Scratch for one copy of `out` per thread
+   * @param addSprings Adds the contributions of the springs in the range
+   * [begin, end) to the array it gets passed, and returns their contribution to
+   * the returned sum
+   */
+  template<typename AddSpringsFn>
+  double sumOverSprings(const Eigen::Index nSprings,
+                        const Eigen::Index nEntries,
+                        double* const out,
+                        [[maybe_unused]] ThreadBuffers& buffers,
+                        AddSpringsFn&& addSprings)
+  {
+#ifdef OPENMP_FOUND
+    const int nThreads = std::min(omp_get_max_threads(), 8);
+    if (nSprings > kMinSpringsForOpenMP / 2 && nThreads > 1) {
+      double total = 0.0;
+      if (buffers.size() < static_cast<size_t>(nThreads)) {
+        buffers.resize(static_cast<size_t>(nThreads));
+      }
+      for (Eigen::VectorXd& buffer : buffers) {
+        if (buffer.size() < nEntries) {
+          buffer.resize(nEntries);
+        }
+      }
+#pragma omp parallel num_threads(nThreads) reduction(+ : total)
+      {
+        // one chunk per buffer, also if there are fewer threads than requested
+#pragma omp for schedule(static)
+        for (int t = 0; t < nThreads; ++t) {
+          double* const local = buffers[static_cast<size_t>(t)].data();
+          std::fill_n(local, nEntries, 0.0);
+          total += addSprings(
+            nSprings * t / nThreads, nSprings * (t + 1) / nThreads, local);
+        }
+#pragma omp for schedule(static)
+        for (Eigen::Index i = 0; i < nEntries; ++i) {
+          double sum = 0.0;
+          for (int t = 0; t < nThreads; ++t) {
+            sum += buffers[static_cast<size_t>(t)][i];
+          }
+          out[i] = sum;
+        }
+      }
+      return total;
+    }
+#endif
+    std::fill_n(out, nEntries, 0.0);
+    return addSprings(0, nSprings, out);
+  }
+
   template<typename StiffnessFn>
   [[nodiscard]] Eigen::VectorXd evaluateNetworkHessianVectorProductImpl(
     const MEHPNetwork& net,
@@ -245,77 +311,36 @@ namespace {
       return w;
     }
 
-#ifdef OPENMP_FOUND
-    if (nSprings > 4096) {
-      const int nThreads = std::min(omp_get_max_threads(), 8);
-      if (nThreads > 1) {
-        std::vector<Eigen::VectorXd> threadW(static_cast<size_t>(nThreads),
-                                             Eigen::VectorXd::Zero(3 * nLinks));
-#pragma omp parallel num_threads(nThreads)
-        {
-          const int tid = omp_get_thread_num();
-          double* const localW = threadW[static_cast<size_t>(tid)].data();
-#pragma omp for schedule(static)
-          for (Eigen::Index s = 0; s < nSprings; ++s) {
-            const Eigen::Index a =
-              static_cast<Eigen::Index>(net.springIndexA[s]);
-            const Eigen::Index b =
-              static_cast<Eigen::Index>(net.springIndexB[s]);
-            if (a == b) {
-              continue;
-            }
-            const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
-                                     v[3 * b + 1] - v[3 * a + 1],
-                                     is2D ? 0.0
-                                          : (v[3 * b + 2] - v[3 * a + 2]));
-            const Eigen::Matrix3d K = stiffnessFn(s, a, b);
-            const Eigen::Vector3d fPrime = K * dv;
-            localW[3 * a] -= fPrime[0];
-            localW[3 * a + 1] -= fPrime[1];
-            localW[3 * b] += fPrime[0];
-            localW[3 * b + 1] += fPrime[1];
-            if (!is2D) {
-              localW[3 * a + 2] -= fPrime[2];
-              localW[3 * b + 2] += fPrime[2];
-            }
+    sumOverSprings(
+      nSprings,
+      3 * nLinks,
+      w.data(),
+      getReusedThreadBuffers(),
+      [&](const Eigen::Index begin,
+          const Eigen::Index end,
+          double* const target) -> double {
+        for (Eigen::Index s = begin; s < end; ++s) {
+          const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+          const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+          if (a == b) {
+            continue;
+          }
+          const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
+                                   v[3 * b + 1] - v[3 * a + 1],
+                                   is2D ? 0.0 : (v[3 * b + 2] - v[3 * a + 2]));
+          const Eigen::Matrix3d K = stiffnessFn(s, a, b);
+          const Eigen::Vector3d fPrime = K * dv;
+          target[3 * a] -= fPrime[0];
+          target[3 * a + 1] -= fPrime[1];
+          target[3 * b] += fPrime[0];
+          target[3 * b + 1] += fPrime[1];
+          if (!is2D) {
+            target[3 * a + 2] -= fPrime[2];
+            target[3 * b + 2] += fPrime[2];
           }
         }
-        const Eigen::Index nDofs = 3 * nLinks;
-        double* const wPtr = w.data();
-#pragma omp parallel for schedule(static) num_threads(nThreads)
-        for (Eigen::Index i = 0; i < nDofs; ++i) {
-          double sum = 0.0;
-          for (int t = 0; t < nThreads; ++t) {
-            sum += threadW[static_cast<size_t>(t)][i];
-          }
-          wPtr[i] = sum;
-        }
-        return w;
-      }
-    }
-#endif
-
-    double* const wPtr = w.data();
-    for (Eigen::Index s = 0; s < nSprings; ++s) {
-      const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
-      const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
-      if (a == b) {
-        continue;
-      }
-      const Eigen::Vector3d dv(v[3 * b] - v[3 * a],
-                               v[3 * b + 1] - v[3 * a + 1],
-                               is2D ? 0.0 : (v[3 * b + 2] - v[3 * a + 2]));
-      const Eigen::Matrix3d K = stiffnessFn(s, a, b);
-      const Eigen::Vector3d fPrime = K * dv;
-      wPtr[3 * a] -= fPrime[0];
-      wPtr[3 * a + 1] -= fPrime[1];
-      wPtr[3 * b] += fPrime[0];
-      wPtr[3 * b + 1] += fPrime[1];
-      if (!is2D) {
-        wPtr[3 * a + 2] -= fPrime[2];
-        wPtr[3 * b + 2] += fPrime[2];
-      }
-    }
+        return 0.0;
+      });
     return w;
   }
 
@@ -331,63 +356,32 @@ namespace {
       return diag;
     }
 
-#ifdef OPENMP_FOUND
-    if (nSprings > 4096) {
-      const int nThreads = std::min(omp_get_max_threads(), 8);
-      if (nThreads > 1) {
-        std::vector<std::vector<Eigen::Matrix3d>> threadDiag(
-          static_cast<size_t>(nThreads),
-          std::vector<Eigen::Matrix3d>(net.nrOfLinks, Eigen::Matrix3d::Zero()));
-#pragma omp parallel num_threads(nThreads)
-        {
-          const int tid = omp_get_thread_num();
-          std::vector<Eigen::Matrix3d>& localD =
-            threadDiag[static_cast<size_t>(tid)];
-#pragma omp for schedule(static)
-          for (Eigen::Index s = 0; s < nSprings; ++s) {
-            const Eigen::Index a =
-              static_cast<Eigen::Index>(net.springIndexA[s]);
-            const Eigen::Index b =
-              static_cast<Eigen::Index>(net.springIndexB[s]);
-            if (a == b) {
-              continue;
-            }
-            Eigen::Matrix3d K = stiffnessFn(s, a, b);
-            if (is2D) {
-              K.row(2).setZero();
-              K.col(2).setZero();
-            }
-            localD[static_cast<size_t>(a)].noalias() += K;
-            localD[static_cast<size_t>(b)].noalias() += K;
-          }
-        }
-#pragma omp parallel for schedule(static) num_threads(nThreads)
-        for (size_t i = 0; i < net.nrOfLinks; ++i) {
-          Eigen::Matrix3d sum = Eigen::Matrix3d::Zero();
-          for (int t = 0; t < nThreads; ++t) {
-            sum.noalias() += threadDiag[static_cast<size_t>(t)][i];
-          }
-          diag[i] = sum;
-        }
-        return diag;
-      }
-    }
-#endif
-
-    for (Eigen::Index s = 0; s < nSprings; ++s) {
-      const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
-      const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
-      if (a == b) {
-        continue;
-      }
-      Eigen::Matrix3d K = stiffnessFn(s, a, b);
-      if (is2D) {
-        K.row(2).setZero();
-        K.col(2).setZero();
-      }
-      diag[static_cast<size_t>(a)].noalias() += K;
-      diag[static_cast<size_t>(b)].noalias() += K;
-    }
+    ThreadBuffers buffers;
+    sumOverSprings(nSprings,
+                   9 * static_cast<Eigen::Index>(net.nrOfLinks),
+                   diag.front().data(),
+                   buffers,
+                   [&](const Eigen::Index begin,
+                       const Eigen::Index end,
+                       double* const target) -> double {
+                     for (Eigen::Index s = begin; s < end; ++s) {
+                       const Eigen::Index a =
+                         static_cast<Eigen::Index>(net.springIndexA[s]);
+                       const Eigen::Index b =
+                         static_cast<Eigen::Index>(net.springIndexB[s]);
+                       if (a == b) {
+                         continue;
+                       }
+                       Eigen::Matrix3d K = stiffnessFn(s, a, b);
+                       if (is2D) {
+                         K.row(2).setZero();
+                         K.col(2).setZero();
+                       }
+                       Eigen::Map<Eigen::Matrix3d>(target + 9 * a) += K;
+                       Eigen::Map<Eigen::Matrix3d>(target + 9 * b) += K;
+                     }
+                     return 0.0;
+                   });
     return diag;
   }
 
@@ -406,11 +400,14 @@ namespace {
     if (grad != nullptr) {
       assert(net.springIndexA.size() == nSprings);
       assert(net.springIndexB.size() == nSprings);
-      std::fill(grad, grad + (3 * net.nrOfLinks), 0.0);
     }
 
-    double totalEnergy = 0.0;
     if (grad == nullptr) {
+      double totalEnergy = 0.0;
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static)                                      \
+  reduction(+ : totalEnergy) if (nSprings > kMinSpringsForOpenMP)
+#endif
       for (Eigen::Index s = 0; s < nSprings; ++s) {
         const double contourLength = net.springContourLength[s];
         const Eigen::Vector3d springVec(springVectors[3 * s],
@@ -421,28 +418,38 @@ namespace {
       return totalEnergy;
     }
 
-    for (Eigen::Index s = 0; s < nSprings; ++s) {
-      const double contourLength = net.springContourLength[s];
-      const Eigen::Vector3d springVec(springVectors[3 * s],
-                                      springVectors[3 * s + 1],
-                                      is2D ? 0.0 : springVectors[3 * s + 2]);
-      const std::pair<double, Eigen::Vector3d> energyAndForce =
-        springForceFn(springVec, contourLength);
-      totalEnergy += energyAndForce.first;
-      const Eigen::Vector3d& force = energyAndForce.second;
-      const size_t a = static_cast<size_t>(net.springIndexA[s]);
-      const size_t b = static_cast<size_t>(net.springIndexB[s]);
-      assert(a < net.nrOfLinks && b < net.nrOfLinks);
-      grad[3 * a] -= force[0];
-      grad[3 * a + 1] -= force[1];
-      grad[3 * b] += force[0];
-      grad[3 * b + 1] += force[1];
-      if (!is2D) {
-        grad[3 * a + 2] -= force[2];
-        grad[3 * b + 2] += force[2];
-      }
-    }
-    return totalEnergy;
+    return sumOverSprings(
+      nSprings,
+      static_cast<Eigen::Index>(3 * net.nrOfLinks),
+      grad,
+      getReusedThreadBuffers(),
+      [&](const Eigen::Index begin,
+          const Eigen::Index end,
+          double* const target) -> double {
+        double energy = 0.0;
+        for (Eigen::Index s = begin; s < end; ++s) {
+          const Eigen::Vector3d springVec(springVectors[3 * s],
+                                          springVectors[3 * s + 1],
+                                          is2D ? 0.0
+                                               : springVectors[3 * s + 2]);
+          const std::pair<double, Eigen::Vector3d> energyAndForce =
+            springForceFn(springVec, net.springContourLength[s]);
+          const Eigen::Vector3d& force = energyAndForce.second;
+          const size_t a = static_cast<size_t>(net.springIndexA[s]);
+          const size_t b = static_cast<size_t>(net.springIndexB[s]);
+          assert(a < net.nrOfLinks && b < net.nrOfLinks);
+          target[3 * a] -= force[0];
+          target[3 * a + 1] -= force[1];
+          target[3 * b] += force[0];
+          target[3 * b + 1] += force[1];
+          if (!is2D) {
+            target[3 * a + 2] -= force[2];
+            target[3 * b + 2] += force[2];
+          }
+          energy += energyAndForce.first;
+        }
+        return energy;
+      });
   }
 
   template<typename SpringForceFn>
@@ -462,6 +469,10 @@ namespace {
       return stress;
     }
     const auto springMat = springVectors.reshaped(3, nSprings);
+#ifdef OPENMP_FOUND
+#pragma omp parallel for schedule(static)                                      \
+  reduction(+ : stress) if (nSprings > kMinSpringsForOpenMP)
+#endif
     for (Eigen::Index s = 0; s < nSprings; ++s) {
       const Eigen::Vector3d springVec(
         springMat(0, s), springMat(1, s), is2D ? 0.0 : springMat(2, s));
@@ -833,52 +844,26 @@ HookeanForceEvaluator::evaluateNetworkBlockDiagonal(const MEHPNetwork& net,
   }
   const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
   std::vector<double> scalarDiag(net.nrOfLinks, 0.0);
-#ifdef OPENMP_FOUND
-  if (nSprings > 4096) {
-    const int nThreads = std::min(omp_get_max_threads(), 8);
-    if (nThreads > 1) {
-      std::vector<std::vector<double>> threadDiag(
-        static_cast<size_t>(nThreads), std::vector<double>(net.nrOfLinks, 0.0));
-#pragma omp parallel num_threads(nThreads)
-      {
-        const int tid = omp_get_thread_num();
-        std::vector<double>& localD = threadDiag[static_cast<size_t>(tid)];
-#pragma omp for schedule(static)
-        for (Eigen::Index s = 0; s < nSprings; ++s) {
-          const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
-          const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
-          if (a == b) {
-            continue;
-          }
+  ThreadBuffers buffers;
+  sumOverSprings(
+    nSprings,
+    static_cast<Eigen::Index>(net.nrOfLinks),
+    scalarDiag.data(),
+    buffers,
+    [&](const Eigen::Index begin,
+        const Eigen::Index end,
+        double* const target) -> double {
+      for (Eigen::Index s = begin; s < end; ++s) {
+        const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+        const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+        if (a != b) {
           const double kOverN = this->kappa / net.springContourLength[s];
-          localD[static_cast<size_t>(a)] += kOverN;
-          localD[static_cast<size_t>(b)] += kOverN;
+          target[a] += kOverN;
+          target[b] += kOverN;
         }
       }
-#pragma omp parallel for schedule(static) num_threads(nThreads)
-      for (size_t i = 0; i < net.nrOfLinks; ++i) {
-        double sum = 0.0;
-        for (int t = 0; t < nThreads; ++t) {
-          sum += threadDiag[static_cast<size_t>(t)][i];
-        }
-        diag[i](0, 0) = sum;
-        diag[i](1, 1) = sum;
-        diag[i](2, 2) = is2D ? 0.0 : sum;
-      }
-      return diag;
-    }
-  }
-#endif
-  for (Eigen::Index s = 0; s < nSprings; ++s) {
-    const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
-    const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
-    if (a == b) {
-      continue;
-    }
-    const double kOverN = this->kappa / net.springContourLength[s];
-    scalarDiag[static_cast<size_t>(a)] += kOverN;
-    scalarDiag[static_cast<size_t>(b)] += kOverN;
-  }
+      return 0.0;
+    });
   for (size_t i = 0; i < net.nrOfLinks; ++i) {
     const double d = scalarDiag[i];
     diag[i](0, 0) = d;

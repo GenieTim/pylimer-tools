@@ -1585,6 +1585,8 @@ MEHPNetwork::fromCrosslinkerUniverse(
     size_t beadIdx;
     size_t entIdx;
     size_t linkIdx;
+    // from the start of the strand to the bead, if `hasContourVectors`
+    Eigen::Vector3d contourVector;
   };
   std::vector<std::vector<StrandEntanglementPlacement>> entanglementsOnStrand(
     nPolymerStrands);
@@ -1593,6 +1595,16 @@ MEHPNetwork::fromCrosslinkerUniverse(
     (static_cast<size_t>(entanglements.position1.size()) ==
        3 * nEntanglements &&
      static_cast<size_t>(entanglements.position2.size()) == 3 * nEntanglements);
+  const bool hasContourVectors = entanglements.contourVector1.size() > 0 ||
+                                 entanglements.contourVector2.size() > 0;
+  INVALIDARG_EXP_IFN(
+    !hasContourVectors ||
+      (static_cast<size_t>(entanglements.contourVector1.size()) ==
+         3 * nEntanglements &&
+       static_cast<size_t>(entanglements.contourVector2.size()) ==
+         3 * nEntanglements),
+    "The contour vectors of the entanglements must either be empty or have "
+    "three entries per entanglement.");
 
   for (size_t e = 0; e < nEntanglements; ++e) {
     const size_t rawS1 = entanglements.strandIdx1[e];
@@ -1611,6 +1623,12 @@ MEHPNetwork::fromCrosslinkerUniverse(
     const size_t k2 =
       (e < entanglements.beadIdx2.size()) ? entanglements.beadIdx2[e] : 0;
     const Eigen::Index entE = static_cast<Eigen::Index>(e);
+    Eigen::Vector3d contour1 = Eigen::Vector3d::Zero();
+    Eigen::Vector3d contour2 = Eigen::Vector3d::Zero();
+    if (hasContourVectors) {
+      contour1 = entanglements.contourVector1.segment<3>(3 * entE);
+      contour2 = entanglements.contourVector2.segment<3>(3 * entE);
+    }
 
     if (!entanglementsAsSprings) {
       const size_t linkIdx = nNodes + e;
@@ -1623,9 +1641,9 @@ MEHPNetwork::fromCrosslinkerUniverse(
       net.oldAtomIds[linkE] = -1;
       net.oldAtomTypes[linkE] = getStrandBeadType(cu, rawS1);
       entanglementsOnStrand[static_cast<size_t>(s1)].push_back(
-        StrandEntanglementPlacement{ a1, k1, e, linkIdx });
+        StrandEntanglementPlacement{ a1, k1, e, linkIdx, contour1 });
       entanglementsOnStrand[static_cast<size_t>(s2)].push_back(
-        StrandEntanglementPlacement{ a2, k2, e, linkIdx });
+        StrandEntanglementPlacement{ a2, k2, e, linkIdx, contour2 });
     } else {
       const size_t link1 = nNodes + 2 * e;
       const size_t link2 = nNodes + 2 * e + 1;
@@ -1654,9 +1672,9 @@ MEHPNetwork::fromCrosslinkerUniverse(
       net.oldAtomTypes[link1E] = getStrandBeadType(cu, rawS1);
       net.oldAtomTypes[link2E] = getStrandBeadType(cu, rawS2);
       entanglementsOnStrand[static_cast<size_t>(s1)].push_back(
-        StrandEntanglementPlacement{ a1, k1, e, link1 });
+        StrandEntanglementPlacement{ a1, k1, e, link1, contour1 });
       entanglementsOnStrand[static_cast<size_t>(s2)].push_back(
-        StrandEntanglementPlacement{ a2, k2, e, link2 });
+        StrandEntanglementPlacement{ a2, k2, e, link2, contour2 });
     }
   }
 
@@ -1779,15 +1797,27 @@ MEHPNetwork::fromCrosslinkerUniverse(
     std::vector<Eigen::Vector3d> unwrappedPositions(nSubSprings + 1);
     unwrappedPositions[0] = pStart;
     unwrappedPositions[nSubSprings] = pEnd;
+    // Place each entanglement in the periodic image which the contour of the
+    // strand runs through: this need not be the one closest to the chord.
+    Eigen::Vector3d contourStart = pStart;
+    if (hasContourVectors && rawFrom < 0 && rawTo < 0 && kEnt > 0) {
+      // the ends of free chains have no position; only the relative one of the
+      // entanglements matters
+      contourStart = net.coordinates.segment<3>(
+                       static_cast<Eigen::Index>(3 * placements[0].linkIdx)) -
+                     placements[0].contourVector;
+    }
     for (size_t m = 0; m < kEnt; ++m) {
-      const Eigen::Vector3d chordPos =
-        pStart + placements[m].alpha * strandChord;
+      const Eigen::Vector3d fromStart =
+        hasContourVectors ? placements[m].contourVector
+                          : Eigen::Vector3d(placements[m].alpha * strandChord);
+      const Eigen::Vector3d expectedPos = contourStart + fromStart;
       Eigen::Vector3d diff =
         net.coordinates.segment<3>(
           static_cast<Eigen::Index>(3 * placements[m].linkIdx)) -
-        chordPos;
+        expectedPos;
       box.handlePBC(diff);
-      unwrappedPositions[m + 1] = chordPos + diff;
+      unwrappedPositions[m + 1] = expectedPos + diff;
     }
 
     std::vector<double> subContourLengths(nSubSprings, 0.0);
@@ -3704,9 +3734,7 @@ MEHPNetwork::findInactiveSprings(const Eigen::VectorXd& u,
 std::vector<BrokenSpringInfo>
 MEHPNetwork::removeSpringsAndCollectMatrixUpdates(
   const std::vector<size_t>& springIndicesToRemove,
-  const double kappa,
-  Eigen::VectorXd* constants,
-  const bool is2D)
+  const double kappa)
 {
   std::vector<BrokenSpringInfo> updates;
   if (springIndicesToRemove.empty()) {
@@ -3717,12 +3745,6 @@ MEHPNetwork::removeSpringsAndCollectMatrixUpdates(
   std::sort(sortedDesc.begin(), sortedDesc.end(), std::greater<size_t>());
   sortedDesc.erase(std::unique(sortedDesc.begin(), sortedDesc.end()),
                    sortedDesc.end());
-
-  if (constants != nullptr) {
-    INVALIDARG_EXP_IFN(constants->size() ==
-                         static_cast<Eigen::Index>(3 * this->nrOfLinks),
-                       "Constants vector size must match 3 * nrOfLinks.");
-  }
 
   updates.reserve(sortedDesc.size());
   for (const size_t spIdx : sortedDesc) {
@@ -3739,18 +3761,6 @@ MEHPNetwork::removeSpringsAndCollectMatrixUpdates(
     const size_t idxB = static_cast<size_t>(idxBInt);
     const double mult = kappa / this->springContourLength[sE];
     updates.push_back(BrokenSpringInfo{ idxA, idxB, mult });
-
-    if (constants != nullptr) {
-      const Eigen::Vector3d offset = this->springBoxOffset.segment<3>(3 * sE);
-      constants->segment<3>(3 * static_cast<Eigen::Index>(idxA)) -=
-        offset * mult;
-      constants->segment<3>(3 * static_cast<Eigen::Index>(idxB)) +=
-        offset * mult;
-      if (is2D) {
-        (*constants)[3 * static_cast<Eigen::Index>(idxA) + 2] = 0.0;
-        (*constants)[3 * static_cast<Eigen::Index>(idxB) + 2] = 0.0;
-      }
-    }
   }
 
   this->removeSprings(sortedDesc, false, nullptr);

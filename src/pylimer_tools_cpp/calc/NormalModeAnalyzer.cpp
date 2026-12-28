@@ -17,18 +17,19 @@
 #include <Eigen/Eigenvalues>
 #include <Eigen/QR>
 #include <Eigen/Sparse>
-#include <Spectra/MatOp/SparseGenMatProd.h>
 #include <Spectra/SymEigsShiftSolver.h>
-#include <Spectra/SymEigsSolver.h>
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <complex>
 #include <unsupported/Eigen/FFT>
 
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <unordered_map>
@@ -217,11 +218,51 @@ namespace {
     outAPOrth.conservativeResize(nRows, keptCount);
   }
 
+  /**
+   * @brief Shift-invert operator on the orthogonal complement of the (already
+   * known) orthonormal eigenvectors in `locked`.
+   */
+  template<class Op>
+  class DeflatedShiftInvertOp
+  {
+  public:
+    using Scalar = double;
+
+    DeflatedShiftInvertOp(const Eigen::SparseMatrix<double>& mat,
+                          const Eigen::MatrixXd& locked)
+      : op_(mat)
+      , locked_(locked)
+    {
+    }
+
+    [[nodiscard]] Eigen::Index rows() const { return op_.rows(); }
+    [[nodiscard]] Eigen::Index cols() const { return op_.cols(); }
+    void set_shift(const double sigma) { op_.set_shift(sigma); }
+
+    void perform_op(const double* const xIn, double* const yOut) const
+    {
+      if (locked_.cols() == 0) {
+        op_.perform_op(xIn, yOut);
+        return;
+      }
+      Eigen::VectorXd x = Eigen::Map<const Eigen::VectorXd>(xIn, cols());
+      x -= locked_ * (locked_.transpose() * x);
+      Eigen::Map<Eigen::VectorXd> y(yOut, rows());
+      op_.perform_op(x.data(), yOut);
+      y -= locked_ * (locked_.transpose() * y);
+    }
+
+  private:
+    Op op_;
+    const Eigen::MatrixXd& locked_;
+  };
+
   constexpr Eigen::Index kSpectraMaxIterations = 1000;
   constexpr double kSpectraTolerance = 1e-10;
 
   template<class Op>
   bool spectraShiftInvert(const Eigen::SparseMatrix<double>& mat,
+                          const Eigen::MatrixXd& locked,
                           const size_t nev,
                           const size_t ncv,
                           const double sigma,
@@ -230,11 +271,12 @@ namespace {
                           Eigen::MatrixXd& outEvecs)
   {
     try {
-      Op op(mat);
-      Spectra::SymEigsShiftSolver<Op> eigs(op,
-                                           static_cast<Eigen::Index>(nev),
-                                           static_cast<Eigen::Index>(ncv),
-                                           sigma);
+      DeflatedShiftInvertOp<Op> op(mat, locked);
+      Spectra::SymEigsShiftSolver<DeflatedShiftInvertOp<Op>> eigs(
+        op,
+        static_cast<Eigen::Index>(nev),
+        static_cast<Eigen::Index>(ncv),
+        sigma);
       eigs.init();
       // selects by the magnitude of 1 / (lambda - sigma), sorts by lambda
       eigs.compute(Spectra::SortRule::LargestMagn,
@@ -254,24 +296,78 @@ namespace {
     }
   }
 
-  /** The `nev` eigenpairs closest to `sigma`, sorted; false if not possible. */
+  /**
+   * @brief The `nev` eigenpairs closest to `sigma`, sorted; false if not
+   * possible. The orthonormal eigenvectors in `locked` are left out.
+   *
+   * Can miss copies of degenerate eigenvalues.
+   */
   bool shiftInvert(const Eigen::SparseMatrix<double>& mat,
                    const size_t nev,
                    const size_t ncv,
                    const double sigma,
                    const bool includeEigenvectors,
                    Eigen::VectorXd& outEvals,
-                   Eigen::MatrixXd& outEvecs)
+                   Eigen::MatrixXd& outEvecs,
+                   const Eigen::MatrixXd& locked = Eigen::MatrixXd())
   {
 #ifdef __APPLE__
-    if (spectraShiftInvert<AccelerateShiftInvertOp>(
-          mat, nev, ncv, sigma, includeEigenvectors, outEvals, outEvecs)) {
+    if (spectraShiftInvert<AccelerateShiftInvertOp>(mat,
+                                                    locked,
+                                                    nev,
+                                                    ncv,
+                                                    sigma,
+                                                    includeEigenvectors,
+                                                    outEvals,
+                                                    outEvecs)) {
       return true;
     }
 #endif
     return spectraShiftInvert<EigenShiftInvertOp>(
-      mat, nev, ncv, sigma, includeEigenvectors, outEvals, outEvecs);
+      mat, locked, nev, ncv, sigma, includeEigenvectors, outEvals, outEvecs);
   }
+
+  /** Counts eigenvalues by the inertia of the shifted matrix. */
+  class EigenvalueCounter
+  {
+  public:
+    explicit EigenvalueCounter(const Eigen::SparseMatrix<double>& mat)
+      : shifted_(mat)
+    {
+      ldlt_.analyzePattern(shifted_.matrix());
+    }
+
+    /** The number of eigenvalues (with multiplicity) below `sigma`. */
+    [[nodiscard]] size_t countBelow(const double sigma)
+    {
+      const std::optional<size_t> count = tryCountBelow(sigma);
+      RUNTIME_EXP_IFN(count.has_value(),
+                      "Counting the eigenvalues below " +
+                        std::to_string(sigma) +
+                        " failed: the matrix cannot be factorized");
+      return *count;
+    }
+
+    /** As `countBelow`, but empty if the matrix cannot be factorized. */
+    [[nodiscard]] std::optional<size_t> tryCountBelow(const double sigma)
+    {
+      constexpr std::array<double, 4> perturbations = {
+        0.0, 1.234567e-8, -2.345678e-8, 5.678901e-7
+      };
+      for (const double pert : perturbations) {
+        shifted_.setShift(sigma + pert);
+        ldlt_.factorize(shifted_.matrix());
+        if (ldlt_.info() == Eigen::Success) {
+          return static_cast<size_t>((ldlt_.vectorD().array() < 0.0).count());
+        }
+      }
+      return std::nullopt;
+    }
+
+  private:
+    pylimer_tools::utils::ShiftedMatrix shifted_;
+    Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt_;
+  };
 
   /**
    * @brief Random +-1 start vectors: vector `r` holds the draws
@@ -309,6 +405,89 @@ namespace {
   /** Slightly below zero, for shift-invert of positive semi-definite matrices
    */
   constexpr double kLowModeShift = -1e-5;
+
+  /**
+   * @brief The lowest eigenpairs of a positive semi-definite matrix, sorted;
+   * false if they could not be obtained.
+   *
+   * A single Lanczos run can miss copies of degenerate eigenvalues. Therefore,
+   * compare with the number of eigenvalues below the largest one found, and
+   * search the missing ones orthogonal to those already known.
+   */
+  bool computeLowestByShiftInvert(const Eigen::SparseMatrix<double>& mat,
+                                  const size_t nrOfEigenvalues,
+                                  const bool includeEigenvectors,
+                                  Eigen::VectorXd& outEvals,
+                                  Eigen::MatrixXd& outEvecs)
+  {
+    const size_t n = static_cast<size_t>(mat.rows());
+    const Eigen::Index numRequested =
+      static_cast<Eigen::Index>(nrOfEigenvalues);
+    Eigen::VectorXd evals;
+    Eigen::MatrixXd evecs;
+    if (!shiftInvert(mat,
+                     nrOfEigenvalues,
+                     std::min(2 * nrOfEigenvalues + 1, n),
+                     kLowModeShift,
+                     true,
+                     evals,
+                     evecs)) {
+      return false;
+    }
+
+    EigenvalueCounter counter(mat);
+    size_t numMissingBefore = std::numeric_limits<size_t>::max();
+    while (true) {
+      // copies of the largest eigenvalue itself are interchangeable
+      const double largest = evals[numRequested - 1];
+      if (largest < NORMAL_MODE_ZERO_TOLERANCE) {
+        break;
+      }
+      const double limit =
+        largest - std::max(NORMAL_MODE_ZERO_TOLERANCE, 1e-8 * largest);
+      const size_t numFound =
+        static_cast<size_t>((evals.array() < limit).count());
+      const std::optional<size_t> numExisting = counter.tryCountBelow(limit);
+      if (!numExisting.has_value()) {
+        return false;
+      }
+      if (*numExisting <= numFound) {
+        break;
+      }
+      const size_t numMissing = *numExisting - numFound;
+      const size_t numKnown = static_cast<size_t>(evals.size());
+      // every round finds at least one of them, else give up
+      if (numMissing >= numMissingBefore || numKnown + numMissing >= n) {
+        return false;
+      }
+      numMissingBefore = numMissing;
+
+      Eigen::VectorXd newEvals;
+      Eigen::MatrixXd newEvecs;
+      if (!shiftInvert(
+            mat,
+            numMissing,
+            std::min(std::max<size_t>(2 * numMissing + 1, 20), n - numKnown),
+            kLowModeShift,
+            true,
+            newEvals,
+            newEvecs,
+            evecs)) {
+        return false;
+      }
+      Eigen::VectorXd allEvals(evals.size() + newEvals.size());
+      allEvals << evals, newEvals;
+      Eigen::MatrixXd allEvecs(evecs.rows(), allEvals.size());
+      allEvecs << evecs, newEvecs;
+      sortEigenpairs(allEvals, allEvecs, true, evals, evecs);
+    }
+
+    outEvals = evals.head(numRequested);
+    if (includeEigenvectors) {
+      outEvecs = evecs.leftCols(numRequested);
+    }
+    return true;
+  }
 
   /** Sums of the absolute off-diagonal entries of each row */
   Eigen::VectorXd offDiagonalRowSums(const Eigen::SparseMatrix<double>& mat)
@@ -939,12 +1118,28 @@ NormalModeAnalyzer::computeLowestEigenpairs(
   INVALIDARG_EXP_IFN(nrOfEigenvalues < n,
                      "nrOfEigenvalues must be less than matrix size");
 
+  constexpr size_t kMaxDenseSize = 5000;
+  const auto computeLowestDense = [&]() {
+    const Eigen::Index numRequested =
+      static_cast<Eigen::Index>(nrOfEigenvalues);
+    computeAllEigenvaluesDense(
+      mat, includeEigenvectors, false, outEvals, outEvecs);
+    outEvals.conservativeResize(numRequested);
+    if (includeEigenvectors) {
+      outEvecs.conservativeResize(Eigen::NoChange, numRequested);
+    }
+  };
+
   if (solver == NormalModeSolver::AMG_LOBPCG) {
     solveLowModesAMGLOBPCG(
       mat, nrOfEigenvalues, includeEigenvectors, outEvals, outEvecs);
     return;
   }
-  if (n > 5000 && nrOfEigenvalues <= 256 && nrOfEigenvalues < n / 4) {
+  if (n <= kMaxDenseSize && (n <= 256 || nrOfEigenvalues >= n / 4)) {
+    computeLowestDense();
+    return;
+  }
+  if (n > kMaxDenseSize && nrOfEigenvalues <= 256 && nrOfEigenvalues < n / 4) {
     try {
       solveLowModesAMGLOBPCG(
         mat, nrOfEigenvalues, includeEigenvectors, outEvals, outEvecs);
@@ -954,33 +1149,15 @@ NormalModeAnalyzer::computeLowestEigenpairs(
     }
   }
 
-  const size_t ncv = std::min(2 * nrOfEigenvalues + 1, n);
-  if (shiftInvert(mat,
-                  nrOfEigenvalues,
-                  ncv,
-                  kLowModeShift,
-                  includeEigenvectors,
-                  outEvals,
-                  outEvecs)) {
+  if (computeLowestByShiftInvert(
+        mat, nrOfEigenvalues, includeEigenvectors, outEvals, outEvecs)) {
     return;
   }
-
-  Spectra::SparseGenMatProd<double> op(mat);
-  Spectra::SymEigsSolver<Spectra::SparseGenMatProd<double>> eigs(
-    op,
-    static_cast<Eigen::Index>(nrOfEigenvalues),
-    static_cast<Eigen::Index>(ncv));
-  eigs.init();
-  eigs.compute(Spectra::SortRule::SmallestAlge,
-               kSpectraMaxIterations,
-               kSpectraTolerance,
-               Spectra::SortRule::SmallestAlge);
-
-  RUNTIME_EXP_IFN(eigs.info() == Spectra::CompInfo::Successful,
-                  "Spectra failed to compute sparse eigenvalues");
-  outEvals = eigs.eigenvalues();
-  if (includeEigenvectors) {
-    outEvecs = eigs.eigenvectors();
+  if (n <= kMaxDenseSize) {
+    computeLowestDense();
+  } else {
+    solveLowModesAMGLOBPCG(
+      mat, nrOfEigenvalues, includeEigenvectors, outEvals, outEvecs);
   }
 }
 
@@ -1110,27 +1287,13 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
   const double aLower = std::min(0.0, (diagonal - radius).minCoeff()) - 1e-7;
   const double bUpper = std::max(0.0, (diagonal + radius).maxCoeff()) + 0.1;
 
-  pylimer_tools::utils::ShiftedMatrix shifted(mat);
-  Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt;
-  ldlt.analyzePattern(shifted.matrix());
-
-  auto countLessThan = [&](const double sigma) -> size_t {
-    const double perturbations[] = {
-      0.0, 1.234567e-8, -2.345678e-8, 5.678901e-7
-    };
-    for (const double pert : perturbations) {
-      shifted.setShift(sigma + pert);
-      ldlt.factorize(shifted.matrix());
-      if (ldlt.info() == Eigen::Success) {
-        const auto& D = ldlt.vectorD();
-        return static_cast<size_t>((D.array() < 0.0).count());
-      }
-    }
-    RUNTIME_EXP_IFN(
-      false,
-      "SimplicialLDLT factorization failed in countLessThan for shift " +
-        std::to_string(sigma));
-    return 0;
+  EigenvalueCounter counter(mat);
+  // the zero modes are known exactly, and are the lowest ones, as the matrix is
+  // positive semi-definite
+  const size_t numZeroModes = computeNullSpace(mat).numZeroModes;
+  const auto isResolved = [](const double a, const double b) -> bool {
+    const double mid = std::abs(a + b) / 2.0;
+    return (b - a) < std::max(NORMAL_MODE_ZERO_TOLERANCE, 1e-10 * mid);
   };
 
   struct Slice
@@ -1160,7 +1323,12 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
       continue;
     }
 
-    if ((slice.b - slice.a) < 1e-6) {
+    if (slice.countA == 0 && k == numZeroModes) {
+      eigenvaluesList.insert(eigenvaluesList.end(), k, 0.0);
+      continue;
+    }
+
+    if (isResolved(slice.a, slice.b)) {
       const double mid = (slice.a + slice.b) / 2.0;
       for (size_t i = 0; i < k; ++i) {
         eigenvaluesList.push_back(mid);
@@ -1168,30 +1336,8 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
       continue;
     }
 
-    if (k <= 3) {
-      if (k == 1) {
-        double low = slice.a;
-        double high = slice.b;
-        while ((high - low) > 1e-8) {
-          const double mid = (low + high) / 2.0;
-          const size_t c = countLessThan(mid);
-          if (c <= slice.countA) {
-            low = mid;
-          } else {
-            high = mid;
-          }
-        }
-        eigenvaluesList.push_back((low + high) / 2.0);
-      } else {
-        const double mid = (slice.a + slice.b) / 2.0;
-        const size_t countMid = countLessThan(mid);
-        stack.push_back({ mid, slice.b, countMid, slice.countB });
-        stack.push_back({ slice.a, mid, slice.countA, countMid });
-      }
-      continue;
-    }
-
-    if (k <= targetSliceSize) {
+    // Lanczos does not resolve the multiplicity of a degenerate eigenvalue
+    if (k > 3 && k <= targetSliceSize && (slice.b - slice.a) > 1e-6) {
       const double sigma = (slice.a + slice.b) / 2.0;
       const size_t ncv = std::min(2 * k + 2, static_cast<size_t>(n));
 
@@ -1213,12 +1359,16 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
     }
 
     const double mid = (slice.a + slice.b) / 2.0;
-    const size_t countMid = countLessThan(mid);
+    // round-off must not make the counts of nested intervals inconsistent
+    const size_t countMid =
+      std::clamp(counter.countBelow(mid), slice.countA, slice.countB);
     stack.push_back({ mid, slice.b, countMid, slice.countB });
     stack.push_back({ slice.a, mid, slice.countA, countMid });
   }
 
-  std::sort(eigenvaluesList.begin(), eigenvaluesList.end());
+  std::ranges::sort(eigenvaluesList);
+  // in case they were not separated from the slowest other modes
+  std::fill_n(eigenvaluesList.begin(), numZeroModes, 0.0);
   outEvals = Eigen::Map<Eigen::VectorXd>(
     eigenvaluesList.data(), static_cast<Eigen::Index>(eigenvaluesList.size()));
 
