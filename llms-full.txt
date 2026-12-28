@@ -92,7 +92,11 @@ pip install pylimer-tools
 This will install the latest stable version with pre-compiled binaries for most platforms.
 
 #### NOTE
-On macOS, version 13.3 (Ventura) or newer is required.
+On macOS, version 13.3 (Ventura) or newer is required. There are wheels for both
+Apple Silicon and Intel processors.
+
+On Windows, step counts and atom IDs are limited to about 2.1 billion
+(32-bit integers).
 
 On Linux with an x86-64 processor, a CPU supporting x86-64-v2 (roughly any
 since 2009) is required. For older CPUs, install from source with
@@ -1270,7 +1274,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  aps | ipp | app | pdms | aphma | app463 | pom | cispbd | pi34 | app348 | pe413 | pi50 | pbd98 | apva | pib413 | p6n | pi7 | ips | pbd20 | spp | pe | pet | cispi | peo | app413 | apma | pi75 | apams | ptfe | apea | pib | sbr | pi20 | apmma | apoa | pc
+  pi20 | pe | pi34 | peo | pom | apva | ipp | cispbd | pbd98 | pi7 | pdms | aps | pi50 | apmma | app | pbd20 | pib | pi75 | app413 | pet | apoa | sbr | pc | ptfe | p6n | spp | apams | pib413 | apea | pe413 | ips | apma | cispi | aphma | app463 | app348
 
 ### --parameter-type <parameter_type>
 
@@ -1389,7 +1393,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  aps | ipp | app | pdms | aphma | app463 | pom | cispbd | pi34 | app348 | pe413 | pi50 | pbd98 | apva | pib413 | p6n | pi7 | ips | pbd20 | spp | pe | pet | cispi | peo | app413 | apma | pi75 | apams | ptfe | apea | pib | sbr | pi20 | apmma | apoa | pc
+  pi20 | pe | pi34 | peo | pom | apva | ipp | cispbd | pbd98 | pi7 | pdms | aps | pi50 | apmma | app | pbd20 | pib | pi75 | app413 | pet | apoa | sbr | pc | ptfe | p6n | spp | apams | pib413 | apea | pe413 | ips | apma | cispi | aphma | app463 | app348
 
 ### --parameter-type <parameter_type>
 
