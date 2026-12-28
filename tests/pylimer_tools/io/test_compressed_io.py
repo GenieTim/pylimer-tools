@@ -104,6 +104,8 @@ class TestCompressedIO(unittest.TestCase):
             self.assertEqual(
                 reader.get_numeric_values_for_at(1, "ATOMS", "x"), [1.5, 4.5]
             )
+            # the reader keeps the file open, and Windows cannot delete open files
+            del reader
 
     def test_zstd_data_write_and_read_if_supported(self) -> None:
         universe = _make_sample_universe()

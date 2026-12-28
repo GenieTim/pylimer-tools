@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import pickle
 import signal
@@ -337,6 +338,9 @@ class TestDPDSimulatorBindings(unittest.TestCase):
         # the C++ and the Python stream are buffered separately
         self.assertEqual(result.stdout.count("Pair-Forces"), 1)
 
+    @unittest.skipIf(
+        ctypes.sizeof(ctypes.c_long) < 8, "long int has 32 bits, e.g. on Windows"
+    )
     def test_step_counts_beyond_32_bit(self) -> None:
         sim = DPDSimulator(_build_fluid(2, 5.0), seed="py_64_bit")
         sim.config_num_steps_dpd(2**33)
