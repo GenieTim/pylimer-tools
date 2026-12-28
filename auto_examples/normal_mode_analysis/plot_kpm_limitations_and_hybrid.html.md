@@ -255,13 +255,13 @@ _plot_regime_moduli_and_error(
 Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    7.614 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.141 |            97.31 |                   80.01 |             67.82 |           67.82
-KPM (M=1024)         |    0.092 |            95.28 |                   66.27 |             54.68 |           54.68
-KPM (M=4096)         |    0.339 |            88.29 |                   48.03 |             39.62 |           39.62
-SLQ (200 steps)      |    0.118 |            88.60 |                   42.36 |             34.35 |           34.35
-Hybrid (50 modes)    |    0.212 |             0.00 |                    0.09 |              0.21 |            0.85
-Hybrid (100 modes)   |    0.312 |             0.00 |                    0.00 |              0.03 |            0.62
+Exact                |    6.074 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.119 |            97.31 |                   80.01 |             67.82 |           67.82
+KPM (M=1024)         |    0.069 |            95.28 |                   66.27 |             54.68 |           54.68
+KPM (M=4096)         |    0.204 |            88.29 |                   48.03 |             39.62 |           39.62
+SLQ (200 steps)      |    0.091 |            88.60 |                   42.36 |             34.35 |           34.35
+Hybrid (50 modes)    |    0.166 |             0.00 |                    0.09 |              0.23 |            0.88
+Hybrid (100 modes)   |    0.226 |             0.00 |                    0.00 |              0.03 |            0.62
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 233-241 -->
@@ -297,13 +297,13 @@ _plot_regime_moduli_and_error(
 Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   24.329 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.086 |            97.11 |                   86.14 |             74.30 |           74.30
-KPM (M=1024)         |    0.081 |            94.57 |                   74.71 |             61.57 |           61.57
-KPM (M=4096)         |    0.322 |            82.76 |                   51.76 |             41.03 |           41.03
-SLQ (200 steps)      |    0.120 |            77.70 |                   34.60 |             26.04 |           26.04
-Hybrid (50 modes)    |    0.205 |             0.02 |                    0.17 |              0.30 |            1.16
-Hybrid (100 modes)   |    0.385 |             0.00 |                    0.01 |              0.05 |            0.85
+Exact                |   19.590 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.051 |            97.11 |                   86.14 |             74.30 |           74.30
+KPM (M=1024)         |    0.075 |            94.57 |                   74.71 |             61.57 |           61.57
+KPM (M=4096)         |    0.232 |            82.76 |                   51.76 |             41.03 |           41.03
+SLQ (200 steps)      |    0.098 |            77.70 |                   34.60 |             26.04 |           26.04
+Hybrid (50 modes)    |    0.170 |             0.02 |                    0.16 |              0.30 |            1.15
+Hybrid (100 modes)   |    0.313 |             0.00 |                    0.01 |              0.06 |            0.85
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 254-274 -->
@@ -479,7 +479,7 @@ Softest 10 nonzero modes localization (representative Dangling-Brush realization
   mode 10: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 407-433 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 407-436 -->
 
 ## Physics Boundary Between NMA and MEHP
 
@@ -499,16 +499,19 @@ $n = 6$ realizations) highlights three fundamental boundaries between
    permanent covalent bonds—merging disconnected melt chains (reducing
    `num_connected_components`) and suppressing free-chain Rouse relaxation. Worse,
    feeding those permanent entanglement bonds directly into force balance produces an
-   unphysical permanent elastic plateau $G_{\text{eq}} > 0$ even at $p = 0$
-   (whereas `gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)` properly
-   returns $G_{\text{eq}} = 0$ for the uncrosslinked melt).
+   unphysical permanent elastic plateau $G_{\text{eq}} > 0$ even at $p = 0$.
+   The same holds, with a lower plateau, for the entanglement links of
+   `gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)`, as they cannot slip
+   off the chain ends. Here, they are sampled with `EntanglementFilteringMode.NONE`;
+   the default, `OMIT_INACTIVE`, omits entanglements with chains which are not part
+   of the network, and returns $G_{\text{eq}} = 0$ for the uncrosslinked melt.
 3. **Coordinate and PBC-offset invariance**: [`NormalModeAnalyzer`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.html.md#pylimer_tools_cpp.NormalModeAnalyzer)
    depends solely on the unweighted bond graph, ignoring 3D coordinates and periodic
    image offsets. Collapsing a crosslinked network’s coordinates into local,
    non-PBC-spanning loops leaves NMA eigenvalues unchanged to machine precision while
    collapsing $G_{\text{eq}}^{\text{MEHP}} \to 0$.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 433-577 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 436-580 -->
 ```Python
 def _plot_nma_vs_mehp_boundary(data: Any) -> None:
     """Plot NMA dynamic spectra, combined MEHP+NMA plateaus, and PBC-offset test."""
@@ -660,30 +663,30 @@ print(
 === Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
 Sampled entanglements (ensemble mean): 133.0
   melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
-  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.3877 MPa
+  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.1546 MPa, G_MEHP(static_bonds)=0.3877 MPa
   net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
-  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2555 MPa, G_MEHP(static_bonds)=0.5299 MPa
+  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2260 MPa, G_MEHP(static_bonds)=0.5299 MPa
 
 === PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ===
 PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 578-582 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 581-585 -->
 
 ## Benchmark Hardware
 
 #### NOTE
 The cached simulation results above were recorded on the hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 582-583 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 585-586 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 ```
 
-**Total running time of the script:** (0 minutes 3.766 seconds)
+**Total running time of the script:** (0 minutes 3.865 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>

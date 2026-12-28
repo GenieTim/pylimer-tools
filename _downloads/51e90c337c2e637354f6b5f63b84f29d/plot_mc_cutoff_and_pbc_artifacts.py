@@ -40,9 +40,10 @@ exactness for speed or implementation simplicity:
 Using realistic PDMS Gaussian bead-spring parameters
 (:class:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`),
 we quantify both failure modes and establish
-safe operating thresholds (:math:`z \gtrsim 3.0` with
-``in_sqrt_multiplier=<b^2>``, and :math:`L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0`
-or ``assume_box_large_enough=False``).
+safe operating conditions: :math:`z \gtrsim 3.0` with
+``in_sqrt_multiplier=<b^2>``, and ``assume_box_large_enough=False``, since the
+minimum-image convention underestimates the modulus by :math:`\sim 6\%` even at
+:math:`L / \sqrt{(N+1)b^2} = 3.0`.
 """
 
 from pathlib import Path
@@ -243,12 +244,12 @@ lin_z_equiv = values[lin_idx] * (n_beads_mc + 1) / r_rms_mc
 # Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 # -----------------------------------------------------------
 # At :math:`z \le 2.0`, the bucketed neighbour-list cutoff accelerates linking by
-# :math:`50.7\text{–}52.9\times`, but introduces severe structural bias:
+# :math:`59\text{–}72\times`, but introduces severe structural bias:
 # primary and secondary loop fractions jump sharply, and both phantom
 # (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 # drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties
 # are statistically indistinguishable from ``disable_max_distance()`` while still
-# providing a :math:`44.7\text{–}50.6\times` speedup (or :math:`\sim 45\text{–}53\times`
+# providing a :math:`53\text{–}60\times` speedup (or :math:`\sim 53\text{–}72\times`
 # across all tested cutoffs, scaling further with system size :math:`N_{\text{strands}}`).
 
 fig, axes = plt.subplots(2, 2, figsize=(12.2, 9.2))
@@ -587,9 +588,12 @@ plt.show()
 # preserves the true baked periodic offsets :math:`\mathbf{o}_s`. With
 # ``assume_box_large_enough=True``, minimum-image wrapping flips every spring
 # with :math:`|\Delta r_{s,\alpha}| > L/2`, clamps all spring lengths to
-# :math:`r_s / L \le \sqrt{3}/2 \approx 0.866`, collapses box-spanning chains
-# to zero length, and causes up to :math:`\sim 70\%` artificial modulus loss at
-# :math:`L / R_{\text{rms}} = 0.8`.
+# :math:`r_s / L \le \sqrt{3}/2 \approx 0.866`, and collapses box-spanning chains
+# to zero length. Every flipped spring pulls on its neighbours until they flip, too,
+# such that far more springs change than those longer than :math:`L/2`. The
+# artificial modulus loss reaches :math:`\sim 90\%` at
+# :math:`L / R_{\text{rms}} = 0.8`, and is still :math:`\sim 14\%` at 2.5 and
+# :math:`\sim 6\%` at 3.0.
 
 alphas = np.asarray(data["pbc_alphas"], dtype=float)
 rl_edges = np.asarray(data["pbc_rl_edges"], dtype=float)
@@ -610,13 +614,6 @@ _plot_band(
 )
 ax_ratio.axhline(
     1.0, color="black", linestyle="--", linewidth=1.3, label="Exact (ratio = 1)"
-)
-ax_ratio.axvspan(
-    2.5,
-    3.1,
-    color="tab:green",
-    alpha=0.12,
-    label=r"Safe box ($L/R_{\mathrm{rms}} \gtrsim 2.5$)",
 )
 ax_ratio.set_xlabel(r"Box-to-strand ratio $L / \sqrt{(N+1)b^2}$")
 ax_ratio.set_ylabel(r"Shear modulus ratio $G_{\mathrm{True}} / G_{\mathrm{False}}$")
@@ -653,7 +650,6 @@ _plot_band(
     "tab:red",
     r"Flipped / collapsed springs",
 )
-ax_flip.axvspan(2.5, 3.1, color="tab:green", alpha=0.12)
 ax_flip.set_xlabel(r"Box-to-strand ratio $L / \sqrt{(N+1)b^2}$")
 ax_flip.set_ylabel("Fraction of springs (%)")
 ax_flip.set_title("(b) Springs Crossing $L/2$ & Periodic Flipping")

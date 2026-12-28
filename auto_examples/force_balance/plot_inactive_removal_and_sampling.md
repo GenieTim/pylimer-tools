@@ -17,7 +17,7 @@ so two complementary controls prevent dangling arms from artificially stiffening
    and on-demand sampling, whereas [`randomly_sample_entanglements()`](../../api/pylimer_tools_cpp.randomly_sample_entanglements.md#pylimer_tools_cpp.randomly_sample_entanglements)
    and [`construct_with_random_entanglements()`](../../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator.construct_with_random_entanglements) default to
    unfiltered) or `PRUNE_UPFRONT` avoids placing entanglements on dangling/soluble strands.
-   Passing `NONE` places links everywhere, inflating $G$ by orders of magnitude near
+   Passing `NONE` places links everywhere, inflating $G$ by an order of magnitude near
    percolation unless pruned by the solver.
 2. **Solver-level simplification** ([`StructureSimplificationMode`](../../api/pylimer_tools_cpp.StructureSimplificationMode.md#pylimer_tools_cpp.StructureSimplificationMode)):
    `INACTIVE_ONLY` prunes zero-force dangling strands/entanglements; `INACTIVE_THEN_X2F`
@@ -113,7 +113,7 @@ print(
 ```none
 Springs — naive: 700, simplified: 243
 Loading cached example data from inactive_removal_and_sampling_cache.npz...
-Modulus inflation (NONE + NO_SIMPLIFICATION): 19.8% at p=0.95 to 1643% at p=0.70
+Modulus inflation (NONE + NO_SIMPLIFICATION): 17.9% at p=0.95 to 1110% at p=0.70
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 102-107 -->
@@ -157,9 +157,9 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 ```
 
-**Total running time of the script:** (0 minutes 0.640 seconds)
+**Total running time of the script:** (0 minutes 0.628 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>

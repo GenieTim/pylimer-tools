@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=bafda8c6" />
     
@@ -518,9 +518,10 @@ shear modulus <span class="math notranslate nohighlight">\(G\)</span>.</p></li>
 <p>Using realistic PDMS Gaussian bead-spring parameters
 (<a class="reference internal" href="../../pylimer_tools.io.html#pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN" title="pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN"><code class="xref py py-class docutils literal notranslate"><span class="pre">GAUSSIAN</span></code></a>),
 we quantify both failure modes and establish
-safe operating thresholds (<span class="math notranslate nohighlight">\(z \gtrsim 3.0\)</span> with
-<code class="docutils literal notranslate"><span class="pre">in_sqrt_multiplier=&lt;b^2&gt;</span></code>, and <span class="math notranslate nohighlight">\(L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0\)</span>
-or <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>).</p>
+safe operating conditions: <span class="math notranslate nohighlight">\(z \gtrsim 3.0\)</span> with
+<code class="docutils literal notranslate"><span class="pre">in_sqrt_multiplier=&lt;b^2&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>, since the
+minimum-image convention underestimates the modulus by <span class="math notranslate nohighlight">\(\sim 6\%\)</span> even at
+<span class="math notranslate nohighlight">\(L / \sqrt{(N+1)b^2} = 3.0\)</span>.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pathlib sphx-glr-backref-type-py-class reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="pathlib.Path"><span class="n">Path</span></a><span class="w">
 </span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="w">
 </span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-typing sphx-glr-backref-type-py-data reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="typing.Any"><span class="n">Any</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-typing sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="typing.Dict"><span class="n">Dict</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-typing sphx-glr-backref-type-py-data reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="typing.Tuple"><span class="n">Tuple</span></a><span class="w">
@@ -677,7 +678,7 @@ strand RMS end-to-end distance <span class="math notranslate nohighlight">\(R_{\
 </span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>MC demo (z=3.0, in_sqrt_multiplier=b^2=1.107): achieved conversion p = 0.9500
-Small-box PBC demo (L = R_rms = 7.51): G(assume=False) = 0.0904 MPa vs. G(assume=True) = 0.0382 MPa (ratio = 0.42)
+Small-box PBC demo (L = R_rms = 7.51): G(assume=False) = 0.0904 MPa vs. G(assume=True) = 0.0218 MPa (ratio = 0.24)
 </pre></div>
 </div>
 </section>
@@ -720,12 +721,12 @@ cache (pass <code class="docutils literal notranslate"><span class="pre">--recom
 <section id="figure-1-speed-vs-structural-elastic-bias-in-mc-linking">
 <h2>Figure 1: Speed vs. Structural &amp; Elastic Bias in MC Linking<a class="headerlink" href="#figure-1-speed-vs-structural-elastic-bias-in-mc-linking" title="Link to this heading">¶</a></h2>
 <p>At <span class="math notranslate nohighlight">\(z \le 2.0\)</span>, the bucketed neighbour-list cutoff accelerates linking by
-<span class="math notranslate nohighlight">\(50.7\text{–}52.9\times\)</span>, but introduces severe structural bias:
+<span class="math notranslate nohighlight">\(59\text{–}72\times\)</span>, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 (<span class="math notranslate nohighlight">\(G_{\text{ph}}\)</span>) and entangled (<span class="math notranslate nohighlight">\(G_{\text{ent}}\)</span>) shear moduli
 drop dramatically. For <span class="math notranslate nohighlight">\(z \ge 3.0\)</span>, structural and elastic properties
 are statistically indistinguishable from <code class="docutils literal notranslate"><span class="pre">disable_max_distance()</span></code> while still
-providing a <span class="math notranslate nohighlight">\(44.7\text{–}50.6\times\)</span> speedup (or <span class="math notranslate nohighlight">\(\sim 45\text{–}53\times\)</span>
+providing a <span class="math notranslate nohighlight">\(53\text{–}60\times\)</span> speedup (or <span class="math notranslate nohighlight">\(\sim 53\text{–}72\times\)</span>
 across all tested cutoffs, scaling further with system size <span class="math notranslate nohighlight">\(N_{\text{strands}}\)</span>).</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-matplotlib-figure sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.figure.Figure.html#matplotlib.figure.Figure" title="matplotlib.figure.Figure"><span class="n">fig</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">axes</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html#matplotlib.pyplot.subplots" title="matplotlib.pyplot.subplots"><span class="n">plt</span><span class="o">.</span><span class="n">subplots</span></a><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">12.2</span><span class="p">,</span> <span class="mf">9.2</span><span class="p">)</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.html#matplotlib.axes.Axes" title="matplotlib.axes.Axes"><span class="n">ax_t</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.html#matplotlib.axes.Axes" title="matplotlib.axes.Axes"><span class="n">ax_loop</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.html#matplotlib.axes.Axes" title="matplotlib.axes.Axes"><span class="n">ax_g</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.html#matplotlib.axes.Axes" title="matplotlib.axes.Axes"><span class="n">ax_pareto</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">axes</span></a><span class="o">.</span><span class="n">ravel</span><span class="p">(</span><span class="p">)</span><span class="w">
@@ -1060,9 +1061,12 @@ span more than <span class="math notranslate nohighlight">\(L/2\)</span> along o
 preserves the true baked periodic offsets <span class="math notranslate nohighlight">\(\mathbf{o}_s\)</span>. With
 <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=True</span></code>, minimum-image wrapping flips every spring
 with <span class="math notranslate nohighlight">\(|\Delta r_{s,\alpha}| &gt; L/2\)</span>, clamps all spring lengths to
-<span class="math notranslate nohighlight">\(r_s / L \le \sqrt{3}/2 \approx 0.866\)</span>, collapses box-spanning chains
-to zero length, and causes up to <span class="math notranslate nohighlight">\(\sim 70\%\)</span> artificial modulus loss at
-<span class="math notranslate nohighlight">\(L / R_{\text{rms}} = 0.8\)</span>.</p>
+<span class="math notranslate nohighlight">\(r_s / L \le \sqrt{3}/2 \approx 0.866\)</span>, and collapses box-spanning chains
+to zero length. Every flipped spring pulls on its neighbours until they flip, too,
+such that far more springs change than those longer than <span class="math notranslate nohighlight">\(L/2\)</span>. The
+artificial modulus loss reaches <span class="math notranslate nohighlight">\(\sim 90\%\)</span> at
+<span class="math notranslate nohighlight">\(L / R_{\text{rms}} = 0.8\)</span>, and is still <span class="math notranslate nohighlight">\(\sim 14\%\)</span> at 2.5 and
+<span class="math notranslate nohighlight">\(\sim 6\%\)</span> at 3.0.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">alphas</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-function reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.asarray.html#numpy.asarray" title="numpy.asarray"><span class="n">np</span><span class="o">.</span><span class="n">asarray</span></a><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">[</span><span class="s2">&quot;</span><span class="s2">pbc_alphas</span><span class="s2">&quot;</span><span class="p">]</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">rl_edges</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-function reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.asarray.html#numpy.asarray" title="numpy.asarray"><span class="n">np</span><span class="o">.</span><span class="n">asarray</span></a><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">[</span><span class="s2">&quot;</span><span class="s2">pbc_rl_edges</span><span class="s2">&quot;</span><span class="p">]</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">rl_centers</span></a> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">rl_edges</span></a><span class="p">[</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">rl_edges</span></a><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="p">]</span><span class="p">)</span><span class="w">
@@ -1082,13 +1086,6 @@ to zero length, and causes up to <span class="math notranslate nohighlight">\(\s
 </span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axhline.html#matplotlib.axes.Axes.axhline" title="matplotlib.axes.Axes.axhline"><span class="n">ax_ratio</span><span class="o">.</span><span class="n">axhline</span></a><span class="p">(</span><span class="w">
 </span>    <span class="mf">1.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">black</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">--</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">Exact (ratio = 1)</span><span class="s2">&quot;</span><span class="w">
-</span><span class="p">)</span><span class="w">
-</span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axvspan.html#matplotlib.axes.Axes.axvspan" title="matplotlib.axes.Axes.axvspan"><span class="n">ax_ratio</span><span class="o">.</span><span class="n">axvspan</span></a><span class="p">(</span><span class="w">
-</span>    <span class="mf">2.5</span><span class="p">,</span><span class="w">
-</span>    <span class="mf">3.1</span><span class="p">,</span><span class="w">
-</span>    <span class="n">color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">tab:green</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
-</span>    <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-attribute reference external" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.float64" title="numpy.float64"><span class="n">alpha</span></a><span class="o">=</span><span class="mf">0.12</span><span class="p">,</span><span class="w">
-</span>    <span class="n">label</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Safe box ($L/R_</span><span class="s2">{</span><span class="s2">\</span><span class="s2">mathrm</span><span class="si">{rms}</span><span class="s2">} </span><span class="s2">\</span><span class="s2">gtrsim 2.5$)</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
 </span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.set_xlabel.html#matplotlib.axes.Axes.set_xlabel" title="matplotlib.axes.Axes.set_xlabel"><span class="n">ax_ratio</span><span class="o">.</span><span class="n">set_xlabel</span></a><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Box-to-strand ratio $L / </span><span class="s2">\</span><span class="s2">sqrt</span><span class="s2">{</span><span class="s2">(N+1)b^2}$</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.set_ylabel.html#matplotlib.axes.Axes.set_ylabel" title="matplotlib.axes.Axes.set_ylabel"><span class="n">ax_ratio</span><span class="o">.</span><span class="n">set_ylabel</span></a><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Shear modulus ratio $G_</span><span class="s2">{</span><span class="s2">\</span><span class="s2">mathrm</span><span class="si">{True}</span><span class="s2">} / G_</span><span class="s2">{</span><span class="s2">\</span><span class="s2">mathrm</span><span class="si">{False}</span><span class="s2">}$</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
@@ -1125,7 +1122,6 @@ to zero length, and causes up to <span class="math notranslate nohighlight">\(\s
 </span>    <span class="s2">&quot;</span><span class="s2">tab:red</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
 </span>    <span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Flipped / collapsed springs</span><span class="s2">&quot;</span><span class="p">,</span><span class="w">
 </span><span class="p">)</span><span class="w">
-</span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axvspan.html#matplotlib.axes.Axes.axvspan" title="matplotlib.axes.Axes.axvspan"><span class="n">ax_flip</span><span class="o">.</span><span class="n">axvspan</span></a><span class="p">(</span><span class="mf">2.5</span><span class="p">,</span> <span class="mf">3.1</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">tab:green</span><span class="s2">&quot;</span><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-attribute reference external" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.float64" title="numpy.float64"><span class="n">alpha</span></a><span class="o">=</span><span class="mf">0.12</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.set_xlabel.html#matplotlib.axes.Axes.set_xlabel" title="matplotlib.axes.Axes.set_xlabel"><span class="n">ax_flip</span><span class="o">.</span><span class="n">set_xlabel</span></a><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;</span><span class="s2">Box-to-strand ratio $L / </span><span class="s2">\</span><span class="s2">sqrt</span><span class="s2">{</span><span class="s2">(N+1)b^2}$</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.set_ylabel.html#matplotlib.axes.Axes.set_ylabel" title="matplotlib.axes.Axes.set_ylabel"><span class="n">ax_flip</span><span class="o">.</span><span class="n">set_ylabel</span></a><span class="p">(</span><span class="s2">&quot;</span><span class="s2">Fraction of springs (</span><span class="s2">%</span><span class="s2">)</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-axes sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.set_title.html#matplotlib.axes.Axes.set_title" title="matplotlib.axes.Axes.set_title"><span class="n">ax_flip</span><span class="o">.</span><span class="n">set_title</span></a><span class="p">(</span><span class="s2">&quot;</span><span class="s2">(b) Springs Crossing $L/2$ &amp; Periodic Flipping</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
@@ -1332,7 +1328,7 @@ total elastic factor <span class="math notranslate nohighlight">\(\sum_i \Gamma_
 </span><a class="sphx-glr-backref-module-matplotlib-figure sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.figure.Figure.tight_layout.html#matplotlib.figure.Figure.tight_layout" title="matplotlib.figure.Figure.tight_layout"><span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span></a><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.94</span><span class="p">)</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html#matplotlib.pyplot.show" title="matplotlib.pyplot.show"><span class="n">plt</span><span class="o">.</span><span class="n">show</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png" srcset="../../_images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png" alt="2D Periodic Network Comparison ($L = 1.05\,R_{\mathrm{rms}} = 6.15$), (a) assume_box_large_enough=False Baked offsets: $\sum \Gamma_i = 10.31$ (9 PBC-spanning), (b) assume_box_large_enough=True Minimum-image: $\sum \Gamma_i = 1.80$ ($-83\%$ collapse, 9 flipped)" class = "sphx-glr-single-img"/></section>
+<img src="../../_images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png" srcset="../../_images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png" alt="2D Periodic Network Comparison ($L = 1.05\,R_{\mathrm{rms}} = 6.15$), (a) assume_box_large_enough=False Baked offsets: $\sum \Gamma_i = 10.31$ (9 PBC-spanning), (b) assume_box_large_enough=True Minimum-image: $\sum \Gamma_i = 1.10$ ($-89\%$ collapse, 12 flipped)" class = "sphx-glr-single-img"/></section>
 <section id="quantitative-summary">
 <h2>Quantitative Summary<a class="headerlink" href="#quantitative-summary" title="Link to this heading">¶</a></h2>
 <p>Below we print the key ensemble metrics for both studies and the hardware
@@ -1377,33 +1373,33 @@ provenance of the cached timing measurements.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>=== Part 1: MC MaxDistanceProvider Summary ===
 Config     |  Time (s) |  Speedup |  Conv p | &lt;R^2&gt;/R02 |  Prim % |   Sec % | G_ph (MPa) | G_ent (MPa)
 -------------------------------------------------------------------------------------------------
-z=1.0      |     0.048 |   51.93x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
-z=1.5      |     0.050 |   50.72x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
-z=2.0      |     0.048 |   52.86x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
-z=2.5      |     0.048 |   52.26x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
-z=3.0      |     0.050 |   50.59x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
-z=3.5      |     0.051 |   49.36x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
-z=4.0      |     0.056 |   44.69x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
-lin=0.25   |     0.052 |   48.20x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
-lin=0.60   |     0.052 |   48.12x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
-disabled   |     2.513 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
+z=1.0      |     0.040 |   71.87x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
+z=1.5      |     0.049 |   58.99x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
+z=2.0      |     0.047 |   62.09x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
+z=2.5      |     0.045 |   63.86x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
+z=3.0      |     0.049 |   59.53x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
+z=3.5      |     0.050 |   57.63x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
+z=4.0      |     0.054 |   53.09x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
+lin=0.25   |     0.048 |   60.29x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
+lin=0.60   |     0.049 |   59.20x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
+disabled   |     2.888 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
 
 === Part 2: MEHP assume_box_large_enough Summary ===
 L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s&gt;L/2 (%) | Flipped (%)
 --------------------------------------------------------------------------
-   0.80 |        0.1123 |       0.0301 |   0.304 |        77.9 |        64.0
-   1.00 |        0.0889 |       0.0352 |   0.421 |        67.6 |        53.4
-   1.20 |        0.0772 |       0.0452 |   0.599 |        51.4 |        34.0
-   1.40 |        0.0730 |       0.0542 |   0.761 |        36.2 |        21.5
-   1.70 |        0.0694 |       0.0607 |   0.877 |        19.0 |         9.3
-   2.00 |        0.0700 |       0.0663 |   0.949 |         9.9 |         3.6
-   2.50 |        0.0702 |       0.0693 |   0.987 |         2.5 |         1.0
-   3.00 |        0.0682 |       0.0679 |   0.996 |         0.7 |         0.2
+   0.80 |        0.1123 |       0.0081 |   0.087 |        77.9 |        91.3
+   1.00 |        0.0889 |       0.0121 |   0.147 |        67.6 |        89.7
+   1.20 |        0.0772 |       0.0176 |   0.238 |        51.4 |        87.2
+   1.40 |        0.0730 |       0.0296 |   0.420 |        36.2 |        80.9
+   1.70 |        0.0694 |       0.0388 |   0.562 |        19.0 |        67.9
+   2.00 |        0.0700 |       0.0493 |   0.712 |         9.9 |        50.8
+   2.50 |        0.0702 |       0.0602 |   0.857 |         2.5 |        17.0
+   3.00 |        0.0682 |       0.0642 |   0.941 |         0.7 |         4.3
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.588 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.471 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/4f4dc6aaad2f2bfc36b97d6227056980/plot_mc_cutoff_and_pbc_artifacts.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_mc_cutoff_and_pbc_artifacts.ipynb</span></code></a></p>

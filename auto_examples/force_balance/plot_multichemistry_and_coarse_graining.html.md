@@ -674,9 +674,9 @@ a-PS*      | 2.36(  5) | 1.58( 11) | 1.20( 22) | 1.00( 43) | 0.89( 86) | 0.84(17
   PDMS*    Mc = 2 Mk : GAUSSIAN(N= 2)=1.553+/-0.126 | KUHN(N= 2)=1.625+/-0.094 | KG_LJ(N= 4)=1.613+/-0.083
   PDMS*    Mc = 40 Mk: GAUSSIAN(N=47)=0.284+/-0.009 | KUHN(N=40)=0.290+/-0.010 | KG_LJ(N=77)=0.275+/-0.013
 
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 ```
 
-**Total running time of the script:** (0 minutes 2.155 seconds)
+**Total running time of the script:** (0 minutes 2.052 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>

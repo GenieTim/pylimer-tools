@@ -165,7 +165,7 @@ fixed :math:`p = 0.95` and :math:`r = 1.0` shows that longer chains require
 significantly larger physical box sizes :math:`L` to converge. Because the
 unperturbed end-to-end distance scales as :math:`R_0 = \sqrt{N \langle b^2 \rangle}`
 (reaching :math:`\sim 21\,\text{nm}` at :math:`N = 400`) and the cross-link
-density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) overestimate
+density drops as :math:`1/N`, small boxes (:math:`L \lesssim R_0`) underestimate
 :math:`G` and exhibit large sample-to-sample variance. Normalizing by
 :math:`L / R_0` shows that a box size of :math:`L \gtrsim 3\text{–}4\,R_0`
 reduces the coefficient of variation (CV) below 2–5%.
@@ -285,7 +285,7 @@ uncertainty below 1–2%.
 
  .. code-block:: none
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 
 
 
@@ -293,7 +293,7 @@ uncertainty below 1–2%.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.886 seconds)
+   **Total running time of the script:** (0 minutes 1.869 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_representative_volume_pdms.py:

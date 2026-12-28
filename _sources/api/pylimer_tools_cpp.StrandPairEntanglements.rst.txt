@@ -14,6 +14,8 @@ StrandPairEntanglements
       ~StrandPairEntanglements.alpha_2
       ~StrandPairEntanglements.bead_idx_1
       ~StrandPairEntanglements.bead_idx_2
+      ~StrandPairEntanglements.contour_vector_1
+      ~StrandPairEntanglements.contour_vector_2
       ~StrandPairEntanglements.position_1
       ~StrandPairEntanglements.position_2
       ~StrandPairEntanglements.strand_idx_1
@@ -35,6 +37,8 @@ StrandPairEntanglements
    .. autoattribute:: alpha_2
    .. autoattribute:: bead_idx_1
    .. autoattribute:: bead_idx_2
+   .. autoattribute:: contour_vector_1
+   .. autoattribute:: contour_vector_2
    .. autoattribute:: position_1
    .. autoattribute:: position_2
    .. autoattribute:: strand_idx_1

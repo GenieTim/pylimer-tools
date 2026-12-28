@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=bafda8c6" />
     
@@ -709,13 +709,13 @@ Deflating just <span class="math notranslate nohighlight">\(50\text{–}100\)</s
 Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(&lt;=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    7.614 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.141 |            97.31 |                   80.01 |             67.82 |           67.82
-KPM (M=1024)         |    0.092 |            95.28 |                   66.27 |             54.68 |           54.68
-KPM (M=4096)         |    0.339 |            88.29 |                   48.03 |             39.62 |           39.62
-SLQ (200 steps)      |    0.118 |            88.60 |                   42.36 |             34.35 |           34.35
-Hybrid (50 modes)    |    0.212 |             0.00 |                    0.09 |              0.21 |            0.85
-Hybrid (100 modes)   |    0.312 |             0.00 |                    0.00 |              0.03 |            0.62
+Exact                |    6.074 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.119 |            97.31 |                   80.01 |             67.82 |           67.82
+KPM (M=1024)         |    0.069 |            95.28 |                   66.27 |             54.68 |           54.68
+KPM (M=4096)         |    0.204 |            88.29 |                   48.03 |             39.62 |           39.62
+SLQ (200 steps)      |    0.091 |            88.60 |                   42.36 |             34.35 |           34.35
+Hybrid (50 modes)    |    0.166 |             0.00 |                    0.09 |              0.23 |            0.88
+Hybrid (100 modes)   |    0.226 |             0.00 |                    0.00 |              0.03 |            0.62
 </pre></div>
 </div>
 </section>
@@ -742,13 +742,13 @@ Again, KPM fails catastrophically in the terminal/dangling relaxation tail, whil
 Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(&lt;=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   24.329 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.086 |            97.11 |                   86.14 |             74.30 |           74.30
-KPM (M=1024)         |    0.081 |            94.57 |                   74.71 |             61.57 |           61.57
-KPM (M=4096)         |    0.322 |            82.76 |                   51.76 |             41.03 |           41.03
-SLQ (200 steps)      |    0.120 |            77.70 |                   34.60 |             26.04 |           26.04
-Hybrid (50 modes)    |    0.205 |             0.02 |                    0.17 |              0.30 |            1.16
-Hybrid (100 modes)   |    0.385 |             0.00 |                    0.01 |              0.05 |            0.85
+Exact                |   19.590 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.051 |            97.11 |                   86.14 |             74.30 |           74.30
+KPM (M=1024)         |    0.075 |            94.57 |                   74.71 |             61.57 |           61.57
+KPM (M=4096)         |    0.232 |            82.76 |                   51.76 |             41.03 |           41.03
+SLQ (200 steps)      |    0.098 |            77.70 |                   34.60 |             26.04 |           26.04
+Hybrid (50 modes)    |    0.170 |             0.02 |                    0.16 |              0.30 |            1.15
+Hybrid (100 modes)   |    0.313 |             0.00 |                    0.01 |              0.06 |            0.85
 </pre></div>
 </div>
 </section>
@@ -935,9 +935,12 @@ via <code class="docutils literal notranslate"><span class="pre">universe.add_bo
 permanent covalent bonds—merging disconnected melt chains (reducing
 <code class="docutils literal notranslate"><span class="pre">num_connected_components</span></code>) and suppressing free-chain Rouse relaxation. Worse,
 feeding those permanent entanglement bonds directly into force balance produces an
-unphysical permanent elastic plateau <span class="math notranslate nohighlight">\(G_{\text{eq}} &gt; 0\)</span> even at <span class="math notranslate nohighlight">\(p = 0\)</span>
-(whereas <code class="docutils literal notranslate"><span class="pre">gen.get_mehp_simulator(...,</span> <span class="pre">EntanglementMode.MERGED_LINKS)</span></code> properly
-returns <span class="math notranslate nohighlight">\(G_{\text{eq}} = 0\)</span> for the uncrosslinked melt).</p></li>
+unphysical permanent elastic plateau <span class="math notranslate nohighlight">\(G_{\text{eq}} &gt; 0\)</span> even at <span class="math notranslate nohighlight">\(p = 0\)</span>.
+The same holds, with a lower plateau, for the entanglement links of
+<code class="docutils literal notranslate"><span class="pre">gen.get_mehp_simulator(...,</span> <span class="pre">EntanglementMode.MERGED_LINKS)</span></code>, as they cannot slip
+off the chain ends. Here, they are sampled with <code class="docutils literal notranslate"><span class="pre">EntanglementFilteringMode.NONE</span></code>;
+the default, <code class="docutils literal notranslate"><span class="pre">OMIT_INACTIVE</span></code>, omits entanglements with chains which are not part
+of the network, and returns <span class="math notranslate nohighlight">\(G_{\text{eq}} = 0\)</span> for the uncrosslinked melt.</p></li>
 <li><p><strong>Coordinate and PBC-offset invariance</strong>: <a class="reference internal" href="../../api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-class docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a>
 depends solely on the unweighted bond graph, ignoring 3D coordinates and periodic
 image offsets. Collapsing a crosslinked network’s coordinates into local,
@@ -1089,9 +1092,9 @@ collapsing <span class="math notranslate nohighlight">\(G_{\text{eq}}^{\text{MEH
 <img src="../../_images/sphx_glr_plot_kpm_limitations_and_hybrid_004.png" srcset="../../_images/sphx_glr_plot_kpm_limitations_and_hybrid_004.png" alt="NMA Alone: Graph Laplacian (No Static $G_{\mathrm{eq}}$), Static Entanglement Bonds Create Spurious Melt Plateau, MEHP vs. NMA PBC Sensitivity ($\max|\Delta\lambda_{\mathrm{NMA}}| = 0.0e+00$)" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>=== Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
 Sampled entanglements (ensemble mean): 133.0
   melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
-  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.3877 MPa
+  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.1546 MPa, G_MEHP(static_bonds)=0.3877 MPa
   net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
-  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2555 MPa, G_MEHP(static_bonds)=0.5299 MPa
+  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2260 MPa, G_MEHP(static_bonds)=0.5299 MPa
 
 === PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ===
 PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
@@ -1106,10 +1109,10 @@ PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(com
 </div>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="nb">print</span><span class="p">(</span><span class="n">format_benchmark_footnote</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 3.766 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 3.865 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/c2e0f6196d8c6a75dd193a14e91eaac1/plot_kpm_limitations_and_hybrid.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_kpm_limitations_and_hybrid.ipynb</span></code></a></p>

@@ -132,7 +132,7 @@ fixed $p = 0.95$ and $r = 1.0$ shows that longer chains require
 significantly larger physical box sizes $L$ to converge. Because the
 unperturbed end-to-end distance scales as $R_0 = \sqrt{N \langle b^2 \rangle}$
 (reaching $\sim 21\,\text{nm}$ at $N = 400$) and the cross-link
-density drops as $1/N$, small boxes ($L \lesssim R_0$) overestimate
+density drops as $1/N$, small boxes ($L \lesssim R_0$) underestimate
 $G$ and exhibit large sample-to-sample variance. Normalizing by
 $L / R_0$ shows that a box size of $L \gtrsim 3\text{–}4\,R_0$
 reduces the coefficient of variation (CV) below 2–5%.
@@ -209,9 +209,9 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 ```
 
-**Total running time of the script:** (0 minutes 1.886 seconds)
+**Total running time of the script:** (0 minutes 1.869 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>

@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=bafda8c6" />
     
@@ -594,7 +594,7 @@ fixed <span class="math notranslate nohighlight">\(p = 0.95\)</span> and <span c
 significantly larger physical box sizes <span class="math notranslate nohighlight">\(L\)</span> to converge. Because the
 unperturbed end-to-end distance scales as <span class="math notranslate nohighlight">\(R_0 = \sqrt{N \langle b^2 \rangle}\)</span>
 (reaching <span class="math notranslate nohighlight">\(\sim 21\,\text{nm}\)</span> at <span class="math notranslate nohighlight">\(N = 400\)</span>) and the cross-link
-density drops as <span class="math notranslate nohighlight">\(1/N\)</span>, small boxes (<span class="math notranslate nohighlight">\(L \lesssim R_0\)</span>) overestimate
+density drops as <span class="math notranslate nohighlight">\(1/N\)</span>, small boxes (<span class="math notranslate nohighlight">\(L \lesssim R_0\)</span>) underestimate
 <span class="math notranslate nohighlight">\(G\)</span> and exhibit large sample-to-sample variance. Normalizing by
 <span class="math notranslate nohighlight">\(L / R_0\)</span> shows that a box size of <span class="math notranslate nohighlight">\(L \gtrsim 3\text{–}4\,R_0\)</span>
 reduces the coefficient of variation (CV) below 2–5%.</p>
@@ -639,10 +639,10 @@ uncertainty below 1–2%.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">plot_rve_sample_count_study</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="w">
 </span><span class="nb">print</span><span class="p">(</span><span class="n">format_benchmark_footnote</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_representative_volume_pdms_004.png" srcset="../../_images/sphx_glr_plot_representative_volume_pdms_004.png" alt="Statistical Precision vs. Number of Samples ($N=100, p=0.925$), Systematic Finite-Size Bias vs. Statistical Uncertainty" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+<img src="../../_images/sphx_glr_plot_representative_volume_pdms_004.png" srcset="../../_images/sphx_glr_plot_representative_volume_pdms_004.png" alt="Statistical Precision vs. Number of Samples ($N=100, p=0.925$), Systematic Finite-Size Bias vs. Statistical Uncertainty" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.886 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 1.869 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/19b1c52a72f90b0fbeb10cf6933b96e3/plot_representative_volume_pdms.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_representative_volume_pdms.ipynb</span></code></a></p>

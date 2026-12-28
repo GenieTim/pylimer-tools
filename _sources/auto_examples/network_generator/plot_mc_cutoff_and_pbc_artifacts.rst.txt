@@ -58,11 +58,12 @@ exactness for speed or implementation simplicity:
 Using realistic PDMS Gaussian bead-spring parameters
 (:class:`~pylimer_tools.io.bead_spring_parameter_provider.ParameterType.GAUSSIAN`),
 we quantify both failure modes and establish
-safe operating thresholds (:math:`z \gtrsim 3.0` with
-``in_sqrt_multiplier=<b^2>``, and :math:`L / \sqrt{(N+1)b^2} \gtrsim 2.5\text{–}3.0`
-or ``assume_box_large_enough=False``).
+safe operating conditions: :math:`z \gtrsim 3.0` with
+``in_sqrt_multiplier=<b^2>``, and ``assume_box_large_enough=False``, since the
+minimum-image convention underestimates the modulus by :math:`\sim 6\%` even at
+:math:`L / \sqrt{(N+1)b^2} = 3.0`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 47-146
+.. GENERATED FROM PYTHON SOURCE LINES 48-147
 
 .. code-block:: Python
 
@@ -172,7 +173,7 @@ or ``assume_box_large_enough=False``).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 147-155
+.. GENERATED FROM PYTHON SOURCE LINES 148-156
 
 Quick API Demo: Calibrating ``MaxDistanceProvider`` and ``assume_box_large_enough``
 -----------------------------------------------------------------------------------
@@ -183,7 +184,7 @@ compact PDMS systems. Note that
 ``in_sqrt_multiplier=<b^2>`` calibrates :math:`z` directly in units of the
 strand RMS end-to-end distance :math:`R_{\text{rms}} = \sqrt{(N+1)b^2}`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 155-207
+.. GENERATED FROM PYTHON SOURCE LINES 156-208
 
 .. code-block:: Python
 
@@ -248,12 +249,12 @@ strand RMS end-to-end distance :math:`R_{\text{rms}} = \sqrt{(N+1)b^2}`.
  .. code-block:: none
 
     MC demo (z=3.0, in_sqrt_multiplier=b^2=1.107): achieved conversion p = 0.9500
-    Small-box PBC demo (L = R_rms = 7.51): G(assume=False) = 0.0904 MPa vs. G(assume=True) = 0.0382 MPa (ratio = 0.42)
+    Small-box PBC demo (L = R_rms = 7.51): G(assume=False) = 0.0904 MPa vs. G(assume=True) = 0.0218 MPa (ratio = 0.24)
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 208-216
+.. GENERATED FROM PYTHON SOURCE LINES 209-217
 
 Load Precomputed Multi-Seed Ensemble Data
 -----------------------------------------
@@ -264,7 +265,7 @@ networks (:math:`N = 30`, :math:`N_{\text{strands}} = 26{,}000`,
 ``assume_box_large_enough``. Results are loaded from the precomputed compressed
 cache (pass ``--recompute`` to regenerate).
 
-.. GENERATED FROM PYTHON SOURCE LINES 216-242
+.. GENERATED FROM PYTHON SOURCE LINES 217-243
 
 .. code-block:: Python
 
@@ -307,20 +308,20 @@ cache (pass ``--recompute`` to regenerate).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 243-253
+.. GENERATED FROM PYTHON SOURCE LINES 244-254
 
 Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 -----------------------------------------------------------
 At :math:`z \le 2.0`, the bucketed neighbour-list cutoff accelerates linking by
-:math:`50.7\text{–}52.9\times`, but introduces severe structural bias:
+:math:`59\text{–}72\times`, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties
 are statistically indistinguishable from ``disable_max_distance()`` while still
-providing a :math:`44.7\text{–}50.6\times` speedup (or :math:`\sim 45\text{–}53\times`
+providing a :math:`53\text{–}60\times` speedup (or :math:`\sim 53\text{–}72\times`
 across all tested cutoffs, scaling further with system size :math:`N_{\text{strands}}`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 253-474
+.. GENERATED FROM PYTHON SOURCE LINES 254-475
 
 .. code-block:: Python
 
@@ -557,7 +558,7 @@ across all tested cutoffs, scaling further with system size :math:`N_{\text{stra
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 475-485
+.. GENERATED FROM PYTHON SOURCE LINES 476-486
 
 Figure 2: Gaussian End-to-End Tail Truncation & Fallback Behavior
 -----------------------------------------------------------------
@@ -570,7 +571,7 @@ Note that achieved crosslinker conversion still reaches
 global scan whenever a local cutoff sphere contains zero free crosslink sites
 (visible as a small number of fallback links beyond :math:`r_{\max}`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 485-580
+.. GENERATED FROM PYTHON SOURCE LINES 486-581
 
 .. code-block:: Python
 
@@ -681,7 +682,7 @@ global scan whenever a local cutoff sphere contains zero free crosslink sites
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 581-593
+.. GENERATED FROM PYTHON SOURCE LINES 582-597
 
 Figure 3: Minimum-Image Collapse vs. Box Size (``assume_box_large_enough``)
 ---------------------------------------------------------------------------
@@ -692,11 +693,14 @@ span more than :math:`L/2` along one or more Cartesian axes. With
 preserves the true baked periodic offsets :math:`\mathbf{o}_s`. With
 ``assume_box_large_enough=True``, minimum-image wrapping flips every spring
 with :math:`|\Delta r_{s,\alpha}| > L/2`, clamps all spring lengths to
-:math:`r_s / L \le \sqrt{3}/2 \approx 0.866`, collapses box-spanning chains
-to zero length, and causes up to :math:`\sim 70\%` artificial modulus loss at
-:math:`L / R_{\text{rms}} = 0.8`.
+:math:`r_s / L \le \sqrt{3}/2 \approx 0.866`, and collapses box-spanning chains
+to zero length. Every flipped spring pulls on its neighbours until they flip, too,
+such that far more springs change than those longer than :math:`L/2`. The
+artificial modulus loss reaches :math:`\sim 90\%` at
+:math:`L / R_{\text{rms}} = 0.8`, and is still :math:`\sim 14\%` at 2.5 and
+:math:`\sim 6\%` at 3.0.
 
-.. GENERATED FROM PYTHON SOURCE LINES 593-720
+.. GENERATED FROM PYTHON SOURCE LINES 597-716
 
 .. code-block:: Python
 
@@ -720,13 +724,6 @@ to zero length, and causes up to :math:`\sim 70\%` artificial modulus loss at
     )
     ax_ratio.axhline(
         1.0, color="black", linestyle="--", linewidth=1.3, label="Exact (ratio = 1)"
-    )
-    ax_ratio.axvspan(
-        2.5,
-        3.1,
-        color="tab:green",
-        alpha=0.12,
-        label=r"Safe box ($L/R_{\mathrm{rms}} \gtrsim 2.5$)",
     )
     ax_ratio.set_xlabel(r"Box-to-strand ratio $L / \sqrt{(N+1)b^2}$")
     ax_ratio.set_ylabel(r"Shear modulus ratio $G_{\mathrm{True}} / G_{\mathrm{False}}$")
@@ -763,7 +760,6 @@ to zero length, and causes up to :math:`\sim 70\%` artificial modulus loss at
         "tab:red",
         r"Flipped / collapsed springs",
     )
-    ax_flip.axvspan(2.5, 3.1, color="tab:green", alpha=0.12)
     ax_flip.set_xlabel(r"Box-to-strand ratio $L / \sqrt{(N+1)b^2}$")
     ax_flip.set_ylabel("Fraction of springs (%)")
     ax_flip.set_title("(b) Springs Crossing $L/2$ & Periodic Flipping")
@@ -839,7 +835,7 @@ to zero length, and causes up to :math:`\sim 70\%` artificial modulus loss at
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 721-730
+.. GENERATED FROM PYTHON SOURCE LINES 717-726
 
 Figure 4: Visualizing Periodic Bond Flipping in a Small 2D Network
 ------------------------------------------------------------------
@@ -851,7 +847,7 @@ offsets, whereas minimum-image wrapping flips them across the box interior or
 collapses box-spanning loops to zero length (crimson rings), slashing the
 total elastic factor :math:`\sum_i \Gamma_i`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 730-866
+.. GENERATED FROM PYTHON SOURCE LINES 726-862
 
 .. code-block:: Python
 
@@ -995,7 +991,7 @@ total elastic factor :math:`\sum_i \Gamma_i`.
 
 
 .. image-sg:: /auto_examples/network_generator/images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png
-   :alt: 2D Periodic Network Comparison ($L = 1.05\,R_{\mathrm{rms}} = 6.15$), (a) assume_box_large_enough=False Baked offsets: $\sum \Gamma_i = 10.31$ (9 PBC-spanning), (b) assume_box_large_enough=True Minimum-image: $\sum \Gamma_i = 1.80$ ($-83\%$ collapse, 9 flipped)
+   :alt: 2D Periodic Network Comparison ($L = 1.05\,R_{\mathrm{rms}} = 6.15$), (a) assume_box_large_enough=False Baked offsets: $\sum \Gamma_i = 10.31$ (9 PBC-spanning), (b) assume_box_large_enough=True Minimum-image: $\sum \Gamma_i = 1.10$ ($-89\%$ collapse, 12 flipped)
    :srcset: /auto_examples/network_generator/images/sphx_glr_plot_mc_cutoff_and_pbc_artifacts_004.png
    :class: sphx-glr-single-img
 
@@ -1003,14 +999,14 @@ total elastic factor :math:`\sum_i \Gamma_i`.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 867-871
+.. GENERATED FROM PYTHON SOURCE LINES 863-867
 
 Quantitative Summary
 --------------------
 Below we print the key ensemble metrics for both studies and the hardware
 provenance of the cached timing measurements.
 
-.. GENERATED FROM PYTHON SOURCE LINES 871-908
+.. GENERATED FROM PYTHON SOURCE LINES 867-904
 
 .. code-block:: Python
 
@@ -1063,30 +1059,30 @@ provenance of the cached timing measurements.
     === Part 1: MC MaxDistanceProvider Summary ===
     Config     |  Time (s) |  Speedup |  Conv p | <R^2>/R02 |  Prim % |   Sec % | G_ph (MPa) | G_ent (MPa)
     -------------------------------------------------------------------------------------------------
-    z=1.0      |     0.048 |   51.93x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
-    z=1.5      |     0.050 |   50.72x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
-    z=2.0      |     0.048 |   52.86x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
-    z=2.5      |     0.048 |   52.26x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
-    z=3.0      |     0.050 |   50.59x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
-    z=3.5      |     0.051 |   49.36x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
-    z=4.0      |     0.056 |   44.69x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
-    lin=0.25   |     0.052 |   48.20x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
-    lin=0.60   |     0.052 |   48.12x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
-    disabled   |     2.513 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
+    z=1.0      |     0.040 |   71.87x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
+    z=1.5      |     0.049 |   58.99x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
+    z=2.0      |     0.047 |   62.09x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
+    z=2.5      |     0.045 |   63.86x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
+    z=3.0      |     0.049 |   59.53x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
+    z=3.5      |     0.050 |   57.63x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
+    z=4.0      |     0.054 |   53.09x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
+    lin=0.25   |     0.048 |   60.29x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
+    lin=0.60   |     0.049 |   59.20x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
+    disabled   |     2.888 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
 
     === Part 2: MEHP assume_box_large_enough Summary ===
     L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
     --------------------------------------------------------------------------
-       0.80 |        0.1123 |       0.0301 |   0.304 |        77.9 |        64.0
-       1.00 |        0.0889 |       0.0352 |   0.421 |        67.6 |        53.4
-       1.20 |        0.0772 |       0.0452 |   0.599 |        51.4 |        34.0
-       1.40 |        0.0730 |       0.0542 |   0.761 |        36.2 |        21.5
-       1.70 |        0.0694 |       0.0607 |   0.877 |        19.0 |         9.3
-       2.00 |        0.0700 |       0.0663 |   0.949 |         9.9 |         3.6
-       2.50 |        0.0702 |       0.0693 |   0.987 |         2.5 |         1.0
-       3.00 |        0.0682 |       0.0679 |   0.996 |         0.7 |         0.2
+       0.80 |        0.1123 |       0.0081 |   0.087 |        77.9 |        91.3
+       1.00 |        0.0889 |       0.0121 |   0.147 |        67.6 |        89.7
+       1.20 |        0.0772 |       0.0176 |   0.238 |        51.4 |        87.2
+       1.40 |        0.0730 |       0.0296 |   0.420 |        36.2 |        80.9
+       1.70 |        0.0694 |       0.0388 |   0.562 |        19.0 |        67.9
+       2.00 |        0.0700 |       0.0493 |   0.712 |         9.9 |        50.8
+       2.50 |        0.0702 |       0.0602 |   0.857 |         2.5 |        17.0
+       3.00 |        0.0682 |       0.0642 |   0.941 |         0.7 |         4.3
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 
 
 
@@ -1094,7 +1090,7 @@ provenance of the cached timing measurements.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.588 seconds)
+   **Total running time of the script:** (0 minutes 1.471 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py:

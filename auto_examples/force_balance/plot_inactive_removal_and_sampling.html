@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=bafda8c6" />
     
@@ -491,7 +491,7 @@ so two complementary controls prevent dangling arms from artificially stiffening
 and on-demand sampling, whereas <a class="reference internal" href="../../api/pylimer_tools_cpp.randomly_sample_entanglements.html#pylimer_tools_cpp.randomly_sample_entanglements" title="pylimer_tools_cpp.randomly_sample_entanglements"><code class="xref py py-func docutils literal notranslate"><span class="pre">randomly_sample_entanglements()</span></code></a>
 and <a class="reference internal" href="../../api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator.construct_with_random_entanglements" title="pylimer_tools_cpp.MEHPSimulator.construct_with_random_entanglements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">construct_with_random_entanglements()</span></code></a> default to
 unfiltered) or <code class="docutils literal notranslate"><span class="pre">PRUNE_UPFRONT</span></code> avoids placing entanglements on dangling/soluble strands.
-Passing <code class="docutils literal notranslate"><span class="pre">NONE</span></code> places links everywhere, inflating <span class="math notranslate nohighlight">\(G\)</span> by orders of magnitude near
+Passing <code class="docutils literal notranslate"><span class="pre">NONE</span></code> places links everywhere, inflating <span class="math notranslate nohighlight">\(G\)</span> by an order of magnitude near
 percolation unless pruned by the solver.</p></li>
 <li><p><strong>Solver-level simplification</strong> (<a class="reference internal" href="../../api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode" title="pylimer_tools_cpp.StructureSimplificationMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">StructureSimplificationMode</span></code></a>):
 <code class="docutils literal notranslate"><span class="pre">INACTIVE_ONLY</span></code> prunes zero-force dangling strands/entanglements; <code class="docutils literal notranslate"><span class="pre">INACTIVE_THEN_X2F</span></code>
@@ -577,7 +577,7 @@ eliminates unphysical dead-end constraints and shrinks the linear system.</p>
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Springs — naive: 700, simplified: 243
 Loading cached example data from inactive_removal_and_sampling_cache.npz...
-Modulus inflation (NONE + NO_SIMPLIFICATION): 19.8% at p=0.95 to 1643% at p=0.70
+Modulus inflation (NONE + NO_SIMPLIFICATION): 17.9% at p=0.95 to 1110% at p=0.70
 </pre></div>
 </div>
 </section>
@@ -608,10 +608,10 @@ it skips iterative pruning).</p>
 <li><img src="../../_images/sphx_glr_plot_inactive_removal_and_sampling_003.png" srcset="../../_images/sphx_glr_plot_inactive_removal_and_sampling_003.png" alt="Remaining Springs after Topological Pruning, Network Simplification Fraction vs. Conversion" class = "sphx-glr-multi-img"/></li>
 <li><img src="../../_images/sphx_glr_plot_inactive_removal_and_sampling_004.png" srcset="../../_images/sphx_glr_plot_inactive_removal_and_sampling_004.png" alt="Degrees of Freedom in Sparse Force Balance, Solver Convergence & Pruning Iterations" class = "sphx-glr-multi-img"/></li>
 </ul>
-<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-15).
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.640 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.628 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/0029a2e85275b4f296c01701f1120891/plot_inactive_removal_and_sampling.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_inactive_removal_and_sampling.ipynb</span></code></a></p>

@@ -326,6 +326,6 @@ for r, soluble_fraction in ((1.420, 0.1076), (1.226, 0.0431), (1.090, 0.0189)):
 1.090   0.0189   0.8130    0.1970
 ```
 
-**Total running time of the script:** (0 minutes 0.546 seconds)
+**Total running time of the script:** (0 minutes 0.548 seconds)
 
 <a id="sphx-glr-download-auto-examples-structure-analysis-plot-miller-macosko-literature-py"></a>
