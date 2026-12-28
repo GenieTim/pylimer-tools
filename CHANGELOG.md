@@ -58,7 +58,7 @@
 - C++: `segmentwise_norm_max`, `all_components_finite` and `split(string, char)` are removed. `removeRows` requires indices flagged as sorted and unique to be so. `MEHPNetwork::removeSpringsAndCollectMatrixUpdates` does not update a right-hand side anymore.
 
 ### New Features
-- `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. Support depends on zlib and libzstd being available at build time (#15).
+- `DataFileReader`, `DumpFileReader` and `UniverseSequence` read gzip- and zstd-compressed files (text and binary dumps). `DataFileWriter` writes them, see `config_compression()` and `config_compression_level()`. The wheels for Linux, macOS and Windows support both, the WebAssembly wheel neither; when building from source, it depends on zlib and libzstd being available (#15).
 - `DPDSimulator.config_verlet_skin()` sets the skin of the new Verlet neighbour list on the CPU; by default, the skin is chosen from the time step (#9).
 - `compute_bond_displacements()`, `compute_dihedral_angles()`, `get_dihedral_angles()`, `compute_end_to_end_vectors()` and `get_cluster_masses()`.
 - `MCUniverseGenerator` can be constructed from a `Box`, and `config_max_distance_provider()` is available from Python; `pylimer-generate-network` accepts `--seed` and `--relax-crosslinks`.
@@ -88,7 +88,7 @@
 - `RouseUnwrapMode`, `RouseSolverType.AUTO` and `RouseBrownianSimulator.get_effective_solver_type()`; `RouseSimulationResult` can be pickled.
 - `DPDSimulator` and `RouseBrownianSimulator` runs can be interrupted with Ctrl+C.
 - Long-running methods of `MEHPSimulator`, `MEHPSolver`, `NormalModeAnalyzer`, `ResistanceDistanceAnalysis`, `MCUniverseGenerator` and the entanglement detection release the GIL. Do not modify an object in one thread while a method of it runs in another. `MEHPSimulator` runs can be interrupted with Ctrl+C.
-- The package is marked as typed (`py.typed`), and wheels are built for Python 3.13 and 3.14.
+- The package is marked as typed (`py.typed`), and wheels are built for Python 3.13 and 3.14. There are separate wheels for Macs with Apple Silicon and with Intel processors, both with OpenMP and for macOS 13.3 or newer.
 
 ### Bug Fixes
 - `NormalModeAnalyzer.solve_exact(num_modes=...)` skipped copies of degenerate eigenvalues, which are common in polymer networks, and returned higher ones instead. The number of eigenvalues found by shift-invert is verified now.

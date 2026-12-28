@@ -1,3 +1,6 @@
+[tool.cibuildwheel]
+test-command = "python {project}/bin/check_wheel.py"
+
 [tool.cibuildwheel.environment]
 CMAKE_BUILD_PARALLEL_LEVEL = "1"
 CXXFLAGS = "-ftemplate-backtrace-limit=0"
@@ -6,7 +9,7 @@ CMAKE_BUILD_TYPE = "Release"
 
 [tool.cibuildwheel.linux]
 before-all = [
-    "yum install -y cmake libgomp openblas-devel || apt-get install -y ninja-build cmake",
+    "yum install -y cmake libgomp openblas-devel zlib-devel libzstd-devel || apt-get install -y ninja-build cmake",
 ]
 
 # The wheels bundle libomp, i.e., it has to support the deployment target, too,
@@ -14,7 +17,6 @@ before-all = [
 [tool.cibuildwheel.macos]
 inherit.environment = "append"
 environment = { MACOSX_DEPLOYMENT_TARGET = "13.3", CMAKE_BUILD_PARALLEL_LEVEL = "3" }
-test-command = 'python -c "import pylimer_tools_cpp"'
 
 [build-system]
 requires = [

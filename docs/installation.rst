@@ -16,7 +16,8 @@ This will install the latest stable version with pre-compiled binaries for most 
 
 .. note::
 
-   On macOS, version 13.3 (Ventura) or newer is required.
+   On macOS, version 13.3 (Ventura) or newer is required. There are wheels for both
+   Apple Silicon and Intel processors.
 
    On Linux with an x86-64 processor, a CPU supporting x86-64-v2 (roughly any
    since 2009) is required. For older CPUs, install from source with

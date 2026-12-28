@@ -49,6 +49,15 @@ jobs:
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
 
+      # Static libraries, such that the wheel does not depend on any DLL.
+      # setup.py uses the toolchain of VCPKG_ROOT.
+      - name: Install compression libraries
+        shell: bash
+        run: |
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install zlib zstd --triplet x64-windows-static-md
+          echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
+          echo "CMAKE_ARGS=-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" >> "$GITHUB_ENV"
+
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file
 
@@ -58,6 +67,12 @@ jobs:
           CI: true
           CMAKE_BUILD_TYPE: Release
 
+      - name: Test the wheel
+        shell: bash
+        run: |
+          pip install dist/*.whl
+          python bin/check_wheel.py
+
       - name: Store the build
         uses: actions/upload-artifact@v7
         with:
@@ -66,10 +81,13 @@ jobs:
           retention-days: 3
 
   build-osx:
-    runs-on: macos-latest
-    name: Build 📦 for MacOS and 🐍 ${{ matrix.python-tag }}
+    runs-on: ${{ matrix.platform.runner }}
+    name: Build 📦 for MacOS (${{ matrix.platform.arch }}) and 🐍 ${{ matrix.python-tag }}
     strategy:
       matrix:
+        platform:
+          - { runner: macos-latest, arch: arm64 }
+          - { runner: macos-15-intel, arch: x86_64 }
         python-tag:
           # NOTE: https://github.com/MacPython/wiki/wiki/Spinning-wheels
           - cp314
@@ -100,19 +118,22 @@ jobs:
             ./vendor/cereal-skbuild-*
           key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake', 'pyproject.toml') }}
 
-      # The wheels bundle libomp. Homebrew's requires the macOS version of the runner,
-      # the one of conda-forge supports macOS 11 and newer.
-      - name: Install OpenMP runtime
+      # The wheels bundle libomp and contain zstd. Homebrew's require the macOS version
+      # of the runner, the ones of conda-forge support macOS 11 and newer.
+      - name: Install OpenMP runtime and zstd
         uses: mamba-org/setup-micromamba@v3
         with:
-          environment-name: openmp
-          create-args: llvm-openmp=23.1.7
+          environment-name: wheel-libs
+          create-args: llvm-openmp=23.1.7 zstd-static=1.6.0
           init-shell: none
 
-      - name: Select OpenMP runtime
+      - name: Select OpenMP runtime and zstd
         run: |
-          test -f "$MAMBA_ROOT_PREFIX/envs/openmp/include/omp.h"
-          echo "OpenMP_ROOT=$MAMBA_ROOT_PREFIX/envs/openmp" >> "$GITHUB_ENV"
+          libs="$MAMBA_ROOT_PREFIX/envs/wheel-libs"
+          test -f "$libs/include/omp.h"
+          test -f "$libs/lib/libzstd.a"
+          echo "OpenMP_ROOT=$libs" >> "$GITHUB_ENV"
+          echo "zstd_ROOT=$libs" >> "$GITHUB_ENV"
 
       - name: Install cibuildwheel
         run: pip install cibuildwheel
@@ -125,13 +146,13 @@ jobs:
         run: cibuildwheel --output-dir dist --platform macos
         env:
           CIBW_BUILD: ${{ matrix.python-tag }}-*
-          CIBW_ARCHS_MACOS: arm64
+          CIBW_ARCHS_MACOS: ${{ matrix.platform.arch }}
           CIBW_BUILD_VERBOSITY: 1
 
       - name: Store the build
         uses: actions/upload-artifact@v7
         with:
-          name: python-package-distributions-macos-${{ matrix.python-tag }}
+          name: python-package-distributions-macos-${{ matrix.platform.arch }}-${{ matrix.python-tag }}
           path: dist
           retention-days: 3
 
@@ -331,6 +352,7 @@ jobs:
       url: https://test.pypi.org/p/pylimer-tools/
     permissions:
       id-token: write # IMPORTANT: mandatory for trusted publishing
+    if: startsWith(github.ref, 'refs/tags/') # manual runs only build and test the packages
 
     steps:
       - name: Download Windows artifacts
