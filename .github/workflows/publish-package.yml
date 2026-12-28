@@ -49,14 +49,9 @@ jobs:
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
 
-      # Static libraries, such that the wheel does not depend on any DLL.
-      # setup.py uses the toolchain of VCPKG_ROOT.
       - name: Install compression libraries
         shell: bash
-        run: |
-          "$VCPKG_INSTALLATION_ROOT/vcpkg" install zlib zstd --triplet x64-windows-static-md
-          echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
-          echo "CMAKE_ARGS=-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" >> "$GITHUB_ENV"
+        run: ./bin/install-windows-compression-libs.sh
 
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file

@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: "pip"
 
       # No restore-keys: the build reuses whatever is there, also if it is outdated
@@ -37,14 +37,9 @@ jobs:
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
 
-      # Static libraries, such that the wheel does not depend on any DLL.
-      # setup.py uses the toolchain of VCPKG_ROOT.
       - name: Install compression libraries
         shell: bash
-        run: |
-          "$VCPKG_INSTALLATION_ROOT/vcpkg" install zlib zstd --triplet x64-windows-static-md
-          echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
-          echo "CMAKE_ARGS=-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" >> "$GITHUB_ENV"
+        run: ./bin/install-windows-compression-libs.sh
 
       - name: Build
         run: pip install . --verbose
