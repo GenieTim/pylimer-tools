@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
+
+This release adds a Metal GPU backend and many options from the literature to the `DPDSimulator`, reads and writes compressed files, speeds up most analyses, and fixes many bugs in the simulators, readers and statistics. Many entries below change results, also for the same seed; read the breaking changes before upgrading.
 
 ### Breaking Changes
 - Structural statistics:
