@@ -84,8 +84,6 @@ nitpick_ignore_regex = [
     (r"py:.*", r"pybind11_builtins\..*"),
 ]
 
-autodoc_mock_imports = ["termcolor"]
-
 # Configuration for specific extensions
 # napoleon settings
 napoleon_google_docstring = True

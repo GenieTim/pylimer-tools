@@ -11,6 +11,7 @@ Usage:
                                [--rve-pdms-only] [--mmt-gelation-only]
                                [--finite-extensibility-only] [--multichemistry-only]
                                [--general-deformation-only]
+                               [--literature-comparison-only]
 """
 
 from __future__ import annotations
@@ -56,6 +57,7 @@ class CacheTask(Enum):
     FINITE_EXTENSIBILITY = "finite_extensibility"
     MULTICHEMISTRY = "multichemistry"
     GENERAL_DEFORMATION = "general_deformation"
+    LITERATURE_COMPARISON = "literature_comparison"
 
 
 def _recompute_cache(
@@ -229,6 +231,20 @@ def recompute_general_deformation(
     )
 
 
+def recompute_literature_comparison(
+    max_workers: Optional[int] = None,
+) -> None:
+    """Recompute the predictions for plot_literature_comparison."""
+    from _literature_comparison_runner import run_literature_comparison
+
+    _recompute_cache(
+        "literature_comparison_cache.npz",
+        "Literature Comparison",
+        run_literature_comparison,
+        max_workers=max_workers,
+    )
+
+
 _TASK_HANDLERS: Dict[CacheTask, Callable[[Optional[int]], None]] = {
     CacheTask.LINK_VS_SPRING: recompute_entanglement_link_vs_spring,
     CacheTask.SLIPPING_VS_FIXED: recompute_slipping_vs_fixed_links,
@@ -241,6 +257,7 @@ _TASK_HANDLERS: Dict[CacheTask, Callable[[Optional[int]], None]] = {
     CacheTask.FINITE_EXTENSIBILITY: recompute_finite_extensibility,
     CacheTask.MULTICHEMISTRY: recompute_multichemistry,
     CacheTask.GENERAL_DEFORMATION: recompute_general_deformation,
+    CacheTask.LITERATURE_COMPARISON: recompute_literature_comparison,
 }
 
 
@@ -324,6 +341,11 @@ def main() -> None:
         action="store_true",
         help="Recompute only general triclinic deformation modes cache",
     )
+    parser.add_argument(
+        "--literature-comparison-only",
+        action="store_true",
+        help="Recompute only the comparison with literature moduli cache",
+    )
     args = parser.parse_args()
 
     total_workers = resolve_max_workers(args.workers)
@@ -341,6 +363,7 @@ def main() -> None:
         (args.finite_extensibility_only, CacheTask.FINITE_EXTENSIBILITY),
         (args.multichemistry_only, CacheTask.MULTICHEMISTRY),
         (args.general_deformation_only, CacheTask.GENERAL_DEFORMATION),
+        (args.literature_comparison_only, CacheTask.LITERATURE_COMPARISON),
     )
     run_all = not any(flag for flag, _ in flag_to_task)
     tasks_to_run = [task for flag, task in flag_to_task if run_all or flag]
