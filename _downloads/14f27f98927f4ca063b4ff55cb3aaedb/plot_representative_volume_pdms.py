@@ -130,7 +130,7 @@ plot_rve_chain_length_study(data)
 # :math:`p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577` from above. Near
 # :math:`p = 0.75`, the active weight fraction drops sharply and spatial
 # connectivity fluctuations grow, inflating both the finite-size bias in small
-# boxes and the sample-to-sample CV by a factor of ~2.3–5.6x compared
+# boxes and the sample-to-sample CV by a factor of ~3–7x compared
 # to well-cross-linked networks (:math:`p \ge 0.925`).
 
 plot_rve_conversion_study(data)

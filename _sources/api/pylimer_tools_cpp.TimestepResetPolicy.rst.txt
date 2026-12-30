@@ -1,0 +1,19 @@
+TimestepResetPolicy
+===================
+
+.. currentmodule:: pylimer_tools_cpp
+
+.. autoclass:: TimestepResetPolicy
+   :show-inheritance:
+
+   .. rubric:: Attributes Summary
+
+   .. autosummary::
+
+      ~TimestepResetPolicy.THROW
+      ~TimestepResetPolicy.USE_AFTER_LAST_RESET
+
+   .. rubric:: Attributes Documentation
+
+   .. autoattribute:: THROW
+   .. autoattribute:: USE_AFTER_LAST_RESET

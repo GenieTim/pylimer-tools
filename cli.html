@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -508,7 +509,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to generate the network for</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>app413 | pe413 | pet | pc | ipp | pi20 | pe | aphma | peo | apea | cispbd | sbr | pi7 | p6n | app | pi34 | pbd20 | app463 | pi50 | pdms | apmma | pib | apma | apoa | pbd98 | ips | pib413 | pom | aps | apva | ptfe | spp | cispi | apams | pi75 | app348</p>
+<dd class="field-odd"><p>pib413 | app348 | pe | p6n | apams | ipp | app | pi7 | aphma | pbd20 | apmma | pom | pi50 | sbr | pib | apva | apoa | pi20 | peo | pi34 | spp | pe413 | cispbd | pet | app413 | app463 | pc | pdms | ptfe | apea | apma | cispi | ips | pi75 | aps | pbd98</p>
 </dd>
 </dl>
 </dd></dl>
@@ -528,78 +529,143 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-target-p">
 <span class="sig-name descname"><span class="pre">--target-p</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;target_p&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-target-p" title="Link to this definition">¶</a></dt>
 <dd><p>Target crosslinker conversion (p). Mutually exclusive with –target-wsol.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">0.0&lt;=x&lt;=1.0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-target-wsol">
 <span class="sig-name descname"><span class="pre">--target-wsol</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;target_wsol&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-target-wsol" title="Link to this definition">¶</a></dt>
 <dd><p>Target soluble fraction (w_sol). Mutually exclusive with –target-p.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">0.0&lt;=x&lt;=1.0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-chains-crosslinkers">
 <span class="sig-name descname"><span class="pre">--n-chains-crosslinkers</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_chains_crosslinkers&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-chains-crosslinkers" title="Link to this definition">¶</a></dt>
 <dd><p>Number of crosslinkers</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-target-f">
 <span class="sig-name descname"><span class="pre">--target-f</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;target_f&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-target-f" title="Link to this definition">¶</a></dt>
 <dd><p>Crosslinker functionality</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;0.0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-solvent-chains">
 <span class="sig-name descname"><span class="pre">--n-solvent-chains</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_solvent_chains&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-solvent-chains" title="Link to this definition">¶</a></dt>
 <dd><p>Number of solvent chains</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-beads-per-solvent-chain">
 <span class="sig-name descname"><span class="pre">--n-beads-per-solvent-chain</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_beads_per_solvent_chain&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-beads-per-solvent-chain" title="Link to this definition">¶</a></dt>
 <dd><p>Beads per solvent chain</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-chains-1">
 <span class="sig-name descname"><span class="pre">--n-chains-1</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_chains_1&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-chains-1" title="Link to this definition">¶</a></dt>
 <dd><p>Number of chains</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-beads-per-chain-1">
 <span class="sig-name descname"><span class="pre">--n-beads-per-chain-1</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_beads_per_chain_1&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-beads-per-chain-1" title="Link to this definition">¶</a></dt>
 <dd><p>Beads per chain</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-chains-2">
 <span class="sig-name descname"><span class="pre">--n-chains-2</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_chains_2&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-chains-2" title="Link to this definition">¶</a></dt>
 <dd><p>Number of other chains</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-beads-per-chain-2">
 <span class="sig-name descname"><span class="pre">--n-beads-per-chain-2</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_beads_per_chain_2&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-beads-per-chain-2" title="Link to this definition">¶</a></dt>
 <dd><p>Beads per other chain</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-mono-chains">
 <span class="sig-name descname"><span class="pre">--n-mono-chains</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_mono_chains&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-mono-chains" title="Link to this definition">¶</a></dt>
 <dd><p>Number of monofunctional chains</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-mono-beads-per-chain">
 <span class="sig-name descname"><span class="pre">--n-mono-beads-per-chain</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_mono_beads_per_chain&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-mono-beads-per-chain" title="Link to this definition">¶</a></dt>
 <dd><p>Beads per monofunctional chain</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-n-beads-per-xlink">
 <span class="sig-name descname"><span class="pre">--n-beads-per-xlink</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;n_beads_per_xlink&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-n-beads-per-xlink" title="Link to this definition">¶</a></dt>
 <dd><p>Beads per crosslinker (xlink)</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;=1</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
@@ -630,12 +696,22 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-z-score-std-mult">
 <span class="sig-name descname"><span class="pre">--z-score-std-mult</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;z_score_std_mult&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-z-score-std-mult" title="Link to this definition">¶</a></dt>
 <dd><p>Z-score standard deviation multiplier for max distance</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">x&gt;0.0</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-pylimer-generate-network-seed">
 <span class="sig-name descname"><span class="pre">--seed</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;seed&gt;</span></span><a class="headerlink" href="#cmdoption-pylimer-generate-network-seed" title="Link to this definition">¶</a></dt>
 <dd><p>Seed of the random number generator, for reproducible networks</p>
+<dl class="field-list simple">
+<dt class="field-odd">Range<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">0&lt;=x&lt;=4294967295</span></code></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="std option">
@@ -680,7 +756,7 @@ You must specify either –target-p (crosslinker conversion) or –target-wsol
 <dd><p>Name of the polymer to use for parameter retrieval.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>app413 | pe413 | pet | pc | ipp | pi20 | pe | aphma | peo | apea | cispbd | sbr | pi7 | p6n | app | pi34 | pbd20 | app463 | pi50 | pdms | apmma | pib | apma | apoa | pbd98 | ips | pib413 | pom | aps | apva | ptfe | spp | cispi | apams | pi75 | app348</p>
+<dd class="field-odd"><p>pib413 | app348 | pe | p6n | apams | ipp | app | pi7 | aphma | pbd20 | apmma | pom | pi50 | sbr | pib | apva | apoa | pi20 | peo | pi34 | spp | pe413 | cispbd | pet | app413 | app463 | pc | pdms | ptfe | apea | apma | cispi | ips | pi75 | aps | pbd98</p>
 </dd>
 </dl>
 </dd></dl>

@@ -132,6 +132,15 @@ Common Workflows
        # Process each frame
        pass
 
+   # Mean squared displacement: maps the lag time, in timesteps, to the MSD
+   atom_ids = [atom.get_id() for atom in sequence[0].get_atoms()]
+   msd = sequence.compute_msd_for_atoms(atom_ids)
+
+If the timestep was reset during the simulation, pass
+``timestep_reset_policy=TimestepResetPolicy.USE_AFTER_LAST_RESET``
+(:class:`~pylimer_tools_cpp.TimestepResetPolicy`) to use the frames after the last reset only.
+By default, decreasing timesteps raise an error.
+
 4. Writing Modified Systems
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

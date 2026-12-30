@@ -6,13 +6,13 @@ Bases: `pybind11_object`
 
 Configuration for Kernel Polynomial Method (KPM) spectral approximation.
 
-On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
-(especially with `batch_size=4` or `8`). The Metal kernels run in
+On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+12 CPU threads (M3 Pro) for networks with $N \ge 10^5$ nodes, while
+the CPU is faster for small ones. The Metal kernels run in
 `float32` precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
 well below stochastic trace estimation variance). With the default
 `backend=ComputeBackend.AUTO`, CPU is selected automatically for smaller
-networks ($N < 3000$) and Metal for larger networks ($N \ge 3000$).
+networks and Metal for larger ones, see [`ComputeBackend`](pylimer_tools_cpp.ComputeBackend.html.md#pylimer_tools_cpp.ComputeBackend).
 Use `ComputeBackend.METAL` to force Metal for any network size.
 
 ### Attributes Summary

@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -533,6 +534,14 @@ beads are sampled. By default (<code class="docutils literal notranslate"><span 
 but the bond lengths are not distributed as in a Gaussian chain. <code class="docutils literal notranslate"><span class="pre">EXACT_GAUSSIAN</span></code> samples
 Gaussian chains directly, but uses <span class="math notranslate nohighlight">\(\langle b^2 \rangle\)</span> only, so it does not suit bonds of
 (nearly) fixed length. See <a class="reference internal" href="auto_examples/network_generator/plot_chain_equilibration_modes.html"><span class="doc">Bead Sampling</span></a> for a comparison.</p>
+<p><strong>Minimum-image box size during linking</strong>:
+During strand linking, partner distances are evaluated using the minimum-image convention on the
+simulation box. If the box’s minimum perpendicular thickness <span class="math notranslate nohighlight">\(L_{\min}\)</span> is small relative to
+the ideal RMS strand end-to-end size
+<span class="math notranslate nohighlight">\(R_{\mathrm{rms}} = \sqrt{C_{\infty} N_{\mathrm{bonds}} \langle b^2 \rangle}\)</span>
+(specifically <span class="math notranslate nohighlight">\(L_{\min} &lt; 3 R_{\mathrm{rms}}\)</span>), minimum-image linking will compress strand
+conformations and emit a warning to stderr. Choose a box with minimum perpendicular thickness at
+least <span class="math notranslate nohighlight">\(3 R_{\mathrm{rms}}\)</span> to avoid finite-size compression.</p>
 <p><strong>Linking to a soluble fraction</strong>:
 <a class="reference internal" href="api/pylimer_tools_cpp.MCUniverseGenerator.html#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction" title="pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">link_strands_to_soluble_fraction()</span></code></a> narrows down the
 number of links with a fast estimate from the connectivity and the periodic offsets. The decision

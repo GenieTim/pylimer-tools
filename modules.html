@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -645,6 +646,31 @@
 <li class="toctree-l2"><a class="reference internal" href="pylimer_tools.html#module-pylimer_tools.displace_randomly">pylimer_tools.displace_randomly module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pylimer_tools.html#module-pylimer_tools.generate_network">pylimer_tools.generate_network module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.html#generate-mc-network">Generate MC Network</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.disable_primary_loops"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.disable_primary_loops</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.disable_secondary_loops"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.disable_secondary_loops</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.functionalize_discrete"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.functionalize_discrete</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_beads_per_chain_1"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_beads_per_chain_1</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_beads_per_chain_2"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_beads_per_chain_2</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_beads_per_solvent_chain"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_beads_per_solvent_chain</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_beads_per_xlink"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_beads_per_xlink</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_chains_1"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_chains_1</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_chains_2"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_chains_2</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_chains_crosslinkers"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_chains_crosslinkers</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_mono_beads_per_chain"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_mono_beads_per_chain</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_mono_chains"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_mono_chains</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.n_solvent_chains"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.n_solvent_chains</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.relax_crosslinks"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.relax_crosslinks</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.remove_wsol"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.remove_wsol</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.seed"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.seed</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.target_f"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.target_f</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.target_p"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.target_p</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.target_wsol"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.target_wsol</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.total_beads"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.total_beads</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.validate"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.validate()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.NetworkGenerationConfig.z_score_std_mult"><code class="docutils literal notranslate"><span class="pre">NetworkGenerationConfig.z_score_std_mult</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.generate_structure"><code class="docutils literal notranslate"><span class="pre">generate_structure()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.is_active_network"><code class="docutils literal notranslate"><span class="pre">is_active_network()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.html#pylimer_tools.generate_network.prepare_structure_generation"><code class="docutils literal notranslate"><span class="pre">prepare_structure_generation()</span></code></a></li>
@@ -1032,6 +1058,10 @@
 </li>
 <li class="toctree-l4"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a><ul>
 <li class="toctree-l5"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html#pylimer_tools_cpp.StructureSimplificationMode"><code class="docutils literal notranslate"><span class="pre">StructureSimplificationMode</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a><ul>
+<li class="toctree-l5"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html#pylimer_tools_cpp.TimestepResetPolicy"><code class="docutils literal notranslate"><span class="pre">TimestepResetPolicy</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l4"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a><ul>

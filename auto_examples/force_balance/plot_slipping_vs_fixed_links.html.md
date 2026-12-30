@@ -94,7 +94,7 @@ data = load_or_compute_cache(cache_path, run_slipping_vs_fixed_simulation)
 ```
 
 ```none
-Iterations — fixed: 258, slipping: 1333
+Iterations — fixed: 248, slipping: 707
 Loading cached example data from slipping_vs_fixed_cache.npz...
 ```
 
@@ -103,7 +103,7 @@ Loading cached example data from slipping_vs_fixed_cache.npz...
 ## Modulus Reduction & Convergence Cost
 
 Multi-seed ensemble results (95% confidence intervals) confirm that dynamic slipping reduces
-the predicted shear modulus by ~30–40% at high entanglement densities while requiring 2–3x more
+the predicted shear modulus by ~30–40% at high entanglement densities while requiring ~3x more
 relaxation iterations.
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 90-94 -->
@@ -119,9 +119,9 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 0.416 seconds)
+**Total running time of the script:** (0 minutes 0.380 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-slipping-vs-fixed-links-py"></a>

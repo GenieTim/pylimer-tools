@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -594,8 +595,16 @@
 <span class="k">for</span> <span class="n">universe</span> <span class="ow">in</span> <span class="n">sequence</span><span class="p">:</span>
     <span class="c1"># Process each frame</span>
     <span class="k">pass</span>
+
+<span class="c1"># Mean squared displacement: maps the lag time, in timesteps, to the MSD</span>
+<span class="n">atom_ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">atom</span><span class="o">.</span><span class="n">get_id</span><span class="p">()</span> <span class="k">for</span> <span class="n">atom</span> <span class="ow">in</span> <span class="n">sequence</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_atoms</span><span class="p">()]</span>
+<span class="n">msd</span> <span class="o">=</span> <span class="n">sequence</span><span class="o">.</span><span class="n">compute_msd_for_atoms</span><span class="p">(</span><span class="n">atom_ids</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>If the timestep was reset during the simulation, pass
+<code class="docutils literal notranslate"><span class="pre">timestep_reset_policy=TimestepResetPolicy.USE_AFTER_LAST_RESET</span></code>
+(<a class="reference internal" href="api/pylimer_tools_cpp.TimestepResetPolicy.html#pylimer_tools_cpp.TimestepResetPolicy" title="pylimer_tools_cpp.TimestepResetPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">TimestepResetPolicy</span></code></a>) to use the frames after the last reset only.
+By default, decreasing timesteps raise an error.</p>
 </section>
 <section id="writing-modified-systems">
 <h3>4. Writing Modified Systems<a class="headerlink" href="#writing-modified-systems" title="Link to this heading">¶</a></h3>

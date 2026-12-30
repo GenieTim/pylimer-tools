@@ -1,6 +1,6 @@
 # NormalModeSpectrum
 
-### *class* pylimer_tools_cpp.NormalModeSpectrum(self: [pylimer_tools_cpp.NormalModeSpectrum](#pylimer_tools_cpp.NormalModeSpectrum), eigenvalues: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], weights: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'] | [None](https://docs.python.org/3/builtins/constants.html#None) = None, eigenvectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, n]'] | [None](https://docs.python.org/3/builtins/constants.html#None) = None, is_complete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True)
+### *class* pylimer_tools_cpp.NormalModeSpectrum(self: [pylimer_tools_cpp.NormalModeSpectrum](#pylimer_tools_cpp.NormalModeSpectrum), eigenvalues: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'], weights: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, 1]'] | [None](https://docs.python.org/3/builtins/constants.html#None) = None, eigenvectors: [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.ArrayLike, numpy.float64, '[m, n]'] | [None](https://docs.python.org/3/builtins/constants.html#None) = None, is_complete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True, zero_tolerance: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) | [None](https://docs.python.org/3/builtins/constants.html#None) = None)
 
 Bases: `pybind11_object`
 
@@ -41,6 +41,8 @@ Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvector
   * **weights** – Optional 1D array of quadrature weights (defaults to all 1.0)
   * **eigenvectors** – Optional 2D array of eigenvectors (columns correspond to modes)
   * **is_complete** – Whether this spectrum covers all modes of the system
+  * **zero_tolerance** – Optional tolerance below which eigenvalues are clamped to zero
+    (defaults to `1e-12 * max_i(|lambda_i|)`, or `1e-12` if all are zero)
 
 ### Attributes Summary
 

@@ -53,13 +53,13 @@ Dimension of the connectivity matrix.
 
 Compute Jackson-damped Chebyshev moments using KPM.
 
-On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-multi-threaded CPU for networks with $N \gtrsim 3000$ nodes
-(especially with `batch_size=4` or `8`), running in `float32`
+On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+12 CPU threads (M3 Pro) for networks with $N \ge 10^5$ nodes,
+while the CPU is faster for small ones. It runs in `float32`
 precision (relative moment difference $\sim 10^{-6}$–$10^{-5}$,
 well below stochastic trace estimation variance). `ComputeBackend.AUTO`
-automatically selects CPU for $N < 3000$ and Metal for
-$N \ge 3000$.
+automatically selects CPU for small and Metal for large networks, see
+[`ComputeBackend`](pylimer_tools_cpp.ComputeBackend.html.md#pylimer_tools_cpp.ComputeBackend).
 
 * **Parameters:**
   **config** – KPMConfig instance
@@ -102,8 +102,18 @@ Construct a NormalModeAnalyzer from a Universe’s atom-bond graph.
 Overloaded function.
 
 1. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: None = None) -> pylimer_tools_cpp.NormalModeSpectrum
-   > Compute an approximate / stochastic normal mode spectrum, automatically
-   > choosing the method and its configuration.
+   > Compute an approximate normal mode spectrum using `HybridConfig()`.
+
+   > Combines exact dense solves for small components (<= 64 nodes), exact
+   > analytical solves for unit-weight chains and rings, exact `float64`
+   > shift-invert deflation of the lowest modes on larger components, and
+   > deflated SLQ for the remaining bulk spectrum. Above about
+   > $2.7 \cdot 10^6$ nodes, fewer than the default number of low modes
+   > are computed exactly, to limit the memory to a few GB.
+
+   > Pass [`SLQConfig`](pylimer_tools_cpp.SLQConfig.html.md#pylimer_tools_cpp.SLQConfig) or [`KPMConfig`](pylimer_tools_cpp.KPMConfig.html.md#pylimer_tools_cpp.KPMConfig) explicitly when only the
+   > bulk or high-frequency spectrum is needed (with pure SLQ, use
+   > `ComputeBackend.CPU` if very slow modes must be resolved).
    > * **return:**
    >   NormalModeSpectrum instance
 2. solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: pylimer_tools_cpp.SLQConfig) -> pylimer_tools_cpp.NormalModeSpectrum

@@ -47,8 +47,9 @@ and SLQ ([`solve_approx()`](../../api/pylimer_tools_cpp.NormalModeAnalyzer.md#py
   eigensolves), resulting in differences well below stochastic trace estimation variance.
 * **Automatic backend selection:** `ComputeBackend.AUTO` (the default in
   [`KPMConfig`](../../api/pylimer_tools_cpp.KPMConfig.md#pylimer_tools_cpp.KPMConfig) and [`SLQConfig`](../../api/pylimer_tools_cpp.SLQConfig.md#pylimer_tools_cpp.SLQConfig))
-  automatically uses CPU for smaller networks ($N < 3000$) to avoid GPU launch
-  overhead and dispatches to Metal for larger networks ($N \ge 3000$). Pass
+  automatically uses CPU for smaller networks to avoid GPU launch overhead and dispatches
+  to Metal for larger networks: from $N = 10000$ nodes with 12 or more CPU threads,
+  down to $N = 3000$ with up to 3 threads (e.g. in worker processes). Pass
   `backend=ComputeBackend.METAL` to force Metal for any network size.
 
 ## AMG-Preconditioned LOBPCG and Accelerate Sparse Solvers

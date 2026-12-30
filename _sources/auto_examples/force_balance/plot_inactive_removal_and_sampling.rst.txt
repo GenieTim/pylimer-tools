@@ -142,9 +142,9 @@ eliminates unphysical dead-end constraints and shrinks the linear system.
 
  .. code-block:: none
 
-    Springs — naive: 700, simplified: 243
+    Springs — naive: 700, simplified: 235
     Loading cached example data from inactive_removal_and_sampling_cache.npz...
-    Modulus inflation (NONE + NO_SIMPLIFICATION): 17.9% at p=0.95 to 1110% at p=0.70
+    Modulus inflation (NONE + NO_SIMPLIFICATION): 16.8% at p=0.95 to 1107% at p=0.70
 
 
 
@@ -231,7 +231,7 @@ it skips iterative pruning).
 
  .. code-block:: none
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 
 
 
@@ -239,7 +239,7 @@ it skips iterative pruning).
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.837 seconds)
+   **Total running time of the script:** (0 minutes 0.843 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_inactive_removal_and_sampling.py:

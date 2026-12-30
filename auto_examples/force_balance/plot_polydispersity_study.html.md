@@ -92,7 +92,7 @@ data = load_or_compute_cache(cache_path, run_polydispersity_simulation)
 ```
 
 ```none
-Active fraction: 0.864, Dangling fraction: 0.130
+Active fraction: 0.869, Dangling fraction: 0.125
 Loading cached example data from polydispersity_study_cache.npz...
 ```
 
@@ -117,7 +117,7 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
 **Total running time of the script:** (0 minutes 0.349 seconds)

@@ -11,7 +11,7 @@
 - [KPM vs. Exact Eigenvalues](plot_kpm_vs_exact_pdms.html.md): Normal Mode Analysis (NMA) in NormalModeAnalyzer
 - [Limitations of KPM](plot_kpm_limitations_and_hybrid.html.md): While the Kernel Polynomial Method (KPMConfig) reproduces
 - [Topology &amp; Viscoelasticity](plot_topology_eigenvalues_viscoelasticity.html.md): What topological features most strongly govern a polymer network’s equilibrium
-- [Computation times](sg_execution_times.html.md): 00:38.872 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](sg_execution_times.html.md): 00:41.961 total execution time for 4 files from auto_examples/normal_mode_analysis:
 
 ## Optional
 

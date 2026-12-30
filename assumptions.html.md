@@ -58,6 +58,15 @@ but the bond lengths are not distributed as in a Gaussian chain. `EXACT_GAUSSIAN
 Gaussian chains directly, but uses $\langle b^2 \rangle$ only, so it does not suit bonds of
 (nearly) fixed length. See [Bead Sampling](auto_examples/network_generator/plot_chain_equilibration_modes.html.md) for a comparison.
 
+**Minimum-image box size during linking**:
+During strand linking, partner distances are evaluated using the minimum-image convention on the
+simulation box. If the box’s minimum perpendicular thickness $L_{\min}$ is small relative to
+the ideal RMS strand end-to-end size
+$R_{\mathrm{rms}} = \sqrt{C_{\infty} N_{\mathrm{bonds}} \langle b^2 \rangle}$
+(specifically $L_{\min} < 3 R_{\mathrm{rms}}$), minimum-image linking will compress strand
+conformations and emit a warning to stderr. Choose a box with minimum perpendicular thickness at
+least $3 R_{\mathrm{rms}}$ to avoid finite-size compression.
+
 **Linking to a soluble fraction**:
 [`link_strands_to_soluble_fraction()`](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator.link_strands_to_soluble_fraction) narrows down the
 number of links with a fast estimate from the connectivity and the periodic offsets. The decision

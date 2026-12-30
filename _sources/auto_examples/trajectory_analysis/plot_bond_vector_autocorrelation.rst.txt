@@ -136,7 +136,7 @@ Compute Vector Autocorrelation, Vectors, and Pair Distances
 We use ``reduce_memory=True`` to stream through the trajectory without retaining
 every frame in RAM.
 
-.. GENERATED FROM PYTHON SOURCE LINES 89-136
+.. GENERATED FROM PYTHON SOURCE LINES 89-129
 
 .. code-block:: Python
 
@@ -150,14 +150,11 @@ every frame in RAM.
     taus = np.array(sorted(acf_raw.keys()), dtype=float)
     c_tau = np.array([acf_raw[int(t)] for t in taus], dtype=float)
 
-    # Compute unwrapped vectors (frame-major order: n_frames * n_pairs entries)
+    # Compute unwrapped vectors (shape: (n_frames, n_pairs, 3))
     # to obtain the time-averaged equilibrium plateau <|⟨R⟩|^2>.
-    interior_vecs = np.asarray(
-        sequence.compute_vector_from_to_atoms(
-            interior_from, interior_to, reduce_memory=True
-        ),
-        dtype=float,
-    ).reshape(len(sequence), len(interior_from), 3)
+    interior_vecs = sequence.compute_vector_from_to_atoms(
+        interior_from, interior_to, reduce_memory=True
+    )
     mean_vec_per_pair = np.mean(interior_vecs, axis=0)
     plateau_sq = float(np.mean(np.sum(mean_vec_per_pair**2, axis=1)))
 
@@ -165,16 +162,12 @@ every frame in RAM.
     denom = max(c_tau[0] - plateau_sq, 1e-12)
     phi_tau = (c_tau - plateau_sq) / denom
 
-    # Pair distances across the entire trajectory for both subsets
-    interior_dists = np.asarray(
-        sequence.compute_distance_from_to_atoms(
-            interior_from, interior_to, reduce_memory=True
-        ),
-        dtype=float,
+    # Pair distances across the entire trajectory for both subsets (shape: (n_frames, n_pairs))
+    interior_dists = sequence.compute_distance_from_to_atoms(
+        interior_from, interior_to, reduce_memory=True
     )
-    pbc_dists = np.asarray(
-        sequence.compute_distance_from_to_atoms(pbc_from, pbc_to, reduce_memory=True),
-        dtype=float,
+    pbc_dists = sequence.compute_distance_from_to_atoms(
+        pbc_from, pbc_to, reduce_memory=True
     )
 
     print(
@@ -201,7 +194,7 @@ every frame in RAM.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 137-144
+.. GENERATED FROM PYTHON SOURCE LINES 130-137
 
 Visualize Autocorrelation Decay & Bond Length Distribution
 ----------------------------------------------------------
@@ -211,7 +204,7 @@ together with the normalized fluctuation decay :math:`\phi(\tau)` on the seconda
 Panel (b) compares the true interior strand length distribution against the
 artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
 
-.. GENERATED FROM PYTHON SOURCE LINES 144-239
+.. GENERATED FROM PYTHON SOURCE LINES 137-232
 
 .. code-block:: Python
 
@@ -274,7 +267,7 @@ artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
 
     # Panel (b): Bond length distribution across the trajectory
     ax_hist.hist(
-        interior_dists,
+        interior_dists.ravel(),
         bins=45,
         density=True,
         color="#4C72B0",
@@ -283,7 +276,7 @@ artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
         label=f"Interior pairs (n={len(interior_from)}, mean={np.mean(interior_dists):.2f})",
     )
     ax_hist.hist(
-        pbc_dists,
+        pbc_dists.ravel(),
         bins=35,
         density=True,
         color="#C44E52",
@@ -325,7 +318,7 @@ artificially shifted unwrapped lengths of the 8 PBC-wrapping pairs.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 4.690 seconds)
+   **Total running time of the script:** (0 minutes 2.232 seconds)
 
 
 .. _sphx_glr_download_auto_examples_trajectory_analysis_plot_bond_vector_autocorrelation.py:

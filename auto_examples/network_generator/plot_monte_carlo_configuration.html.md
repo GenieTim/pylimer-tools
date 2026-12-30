@@ -219,12 +219,12 @@ plt.show()
 ```
 
 ```none
-No cutoff (loops=1.0) : time =  31.32 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   2.37 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   2.54 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   2.53 ms | primary loops =  0.00% | secondary loops =  0.00%
+No cutoff (loops=1.0) : time =  27.41 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   2.46 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   2.63 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   2.63 ms | primary loops =  0.00% | secondary loops =  0.00%
 ```
 
-**Total running time of the script:** (0 minutes 0.547 seconds)
+**Total running time of the script:** (0 minutes 0.546 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py"></a>

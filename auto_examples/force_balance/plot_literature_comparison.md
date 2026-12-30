@@ -89,7 +89,7 @@ print(f"Predicted: G = {1e3 * prediction.modulus:.2f} kPa")
 
 ```none
 Measured:  G = 6.06 kPa
-Predicted: G = 3.24 kPa
+Predicted: G = 4.16 kPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 80-82 -->
@@ -214,9 +214,9 @@ print(
 ```none
                           networks  median error [%]  mean error [%]  median ratio  within factor 2 [%]
 group
-Experiment, as reported      105.0             20.04           28.78          1.07                92.38
-Experiment, $r$ rescaled      40.0             32.09           42.11          1.30                97.50
-Molecular dynamics            45.0              4.61            6.40          0.97               100.00
+Experiment, as reported      105.0             19.85           28.83          1.07                92.38
+Experiment, $r$ rescaled      40.0             31.94           42.10          1.29                97.50
+Molecular dynamics            45.0              4.73            6.40          0.97               100.00
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 181-184 -->
@@ -384,10 +384,10 @@ print(format_benchmark_footnote(data))
 
 ```none
 Networks have 7.6e+05 to 3.7e+07 beads.
-Generation + force balance: median 5.2 s, 90 % below 11.3 s, maximum 25 s
-One network of each of the 190 systems: 21 min
-6 networks were computed at the same time.
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-29).
+Generation + force balance: median 9.0 s, 90 % below 22.6 s, maximum 54 s
+One network of each of the 190 systems: 36 min
+12 networks were computed at the same time.
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 321-327 -->
@@ -399,6 +399,6 @@ bottlebrush networks.
 
 To recompute the predictions, run `data/_recompute_caches.py --literature-comparison-only`.
 
-**Total running time of the script:** (0 minutes 3.324 seconds)
+**Total running time of the script:** (0 minutes 5.576 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-literature-comparison-py"></a>

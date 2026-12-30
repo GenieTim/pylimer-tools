@@ -89,7 +89,7 @@ data = load_or_compute_cache(cache_path, run_entanglement_link_vs_spring_simulat
 ```
 
 ```none
-Extra atoms — links: 255, springs: 510
+Extra atoms — links: 251, springs: 502
 Loading cached example data from entanglement_link_vs_spring_cache.npz...
 ```
 
@@ -117,9 +117,9 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 0.325 seconds)
+**Total running time of the script:** (0 minutes 0.323 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-entanglement-link-vs-spring-py"></a>

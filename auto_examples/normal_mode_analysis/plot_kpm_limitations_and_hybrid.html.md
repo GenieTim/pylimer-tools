@@ -225,7 +225,7 @@ spanning structures with eigenvalues down to $\lambda \sim 10^{-6}\text{–}10^{
 At $\omega\tau_0 = 10^{-5}$, KPM (even at $M = 4096$)
 misses most of $G'(\omega)$
 ($\sim 88\text{–}97\%$ relative error) and mispredicts $G''(\omega)$
-by $\sim 40\text{–}68\%$ (and $\sim 41\text{–}74\%$ in the
+by $\sim 40\text{–}68\%$ (and $\sim 40\text{–}74\%$ in the
 dangling-brush regime below).
 Pure SLQ ($200$ Lanczos steps) also struggles to resolve clustered modes
 near zero ($\sim 89\%$ error in $G'$ at $\omega\tau_0 = 10^{-5}$).
@@ -252,16 +252,16 @@ _plot_regime_moduli_and_error(
 
 ```none
 === Near-Percolation PDMS (L=14 nm, N=50, p=0.65, r=1.0, n=8) ===
-Mean N_atoms=6110, N_ent=4.9, zero_modes=28.4, w_active=0.046, w_dangling=0.181, w_soluble=0.774
+Mean N_atoms=6110, N_ent=4.0, zero_modes=28.5, w_active=0.046, w_dangling=0.181, w_soluble=0.774
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |    6.074 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.119 |            97.31 |                   80.01 |             67.82 |           67.82
-KPM (M=1024)         |    0.069 |            95.28 |                   66.27 |             54.68 |           54.68
-KPM (M=4096)         |    0.204 |            88.29 |                   48.03 |             39.62 |           39.62
-SLQ (200 steps)      |    0.091 |            88.60 |                   42.36 |             34.35 |           34.35
-Hybrid (50 modes)    |    0.166 |             0.00 |                    0.09 |              0.23 |            0.88
-Hybrid (100 modes)   |    0.226 |             0.00 |                    0.00 |              0.03 |            0.62
+Exact                |    7.483 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.143 |            97.45 |                   80.17 |             68.10 |           68.10
+KPM (M=1024)         |    0.090 |            95.50 |                   66.43 |             54.99 |           54.99
+KPM (M=4096)         |    0.341 |            88.77 |                   48.21 |             39.91 |           39.91
+SLQ (200 steps)      |    0.045 |            88.91 |                   42.28 |             34.44 |           34.44
+Hybrid (50 modes)    |    0.130 |             0.00 |                    0.10 |              0.23 |            0.94
+Hybrid (100 modes)   |    0.204 |             0.00 |                    0.00 |              0.04 |            0.58
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 233-241 -->
@@ -294,16 +294,16 @@ _plot_regime_moduli_and_error(
 
 ```none
 === Dangling-Brush PDMS (L=14 nm, N_bb=35, N_dangle=150, b2=0.7, p=0.92, n=8) ===
-Mean N_atoms=6121, N_ent=4.4, zero_modes=6.4, w_active=0.079, w_dangling=0.590, w_soluble=0.331
+Mean N_atoms=6121, N_ent=6.0, zero_modes=6.5, w_active=0.079, w_dangling=0.590, w_soluble=0.331
 Method               | Time [s] | Err G'(1e-5) [%] | Mean Err G'(<=1e-3) [%] | Err G''(1e-5) [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------------------------
-Exact                |   19.590 |             0.00 |                    0.00 |              0.00 |            0.00
-KPM (M=256)          |    0.051 |            97.11 |                   86.14 |             74.30 |           74.30
-KPM (M=1024)         |    0.075 |            94.57 |                   74.71 |             61.57 |           61.57
-KPM (M=4096)         |    0.232 |            82.76 |                   51.76 |             41.03 |           41.03
-SLQ (200 steps)      |    0.098 |            77.70 |                   34.60 |             26.04 |           26.04
-Hybrid (50 modes)    |    0.170 |             0.02 |                    0.16 |              0.30 |            1.15
-Hybrid (100 modes)   |    0.313 |             0.00 |                    0.01 |              0.06 |            0.85
+Exact                |   25.772 |             0.00 |                    0.00 |              0.00 |            0.00
+KPM (M=256)          |    0.133 |            96.53 |                   86.06 |             73.82 |           73.82
+KPM (M=1024)         |    0.079 |            93.49 |                   74.52 |             60.84 |           60.84
+KPM (M=4096)         |    0.216 |            79.51 |                   51.06 |             40.13 |           40.13
+SLQ (200 steps)      |    0.043 |            74.01 |                   33.96 |             25.23 |           25.23
+Hybrid (50 modes)    |    0.146 |             0.01 |                    0.08 |              0.21 |            1.03
+Hybrid (100 modes)   |    0.410 |             0.00 |                    0.00 |              0.04 |            0.82
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 254-274 -->
@@ -467,16 +467,16 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
 
 ```none
 Softest 10 nonzero modes localization (representative Dangling-Brush realization):
-  mode  1: lambda=1.027e-05, IPR=0.0007 (N_eff=1521.8), w_dangle= 86.1%, w_backbone= 13.6%
-  mode  2: lambda=1.711e-05, IPR=0.0006 (N_eff=1717.6), w_dangle= 83.6%, w_backbone= 16.1%
-  mode  3: lambda=3.193e-05, IPR=0.0006 (N_eff=1599.6), w_dangle= 91.4%, w_backbone=  8.4%
-  mode  4: lambda=5.377e-05, IPR=0.0018 (N_eff= 559.8), w_dangle= 92.6%, w_backbone=  7.2%
-  mode  5: lambda=5.561e-05, IPR=0.0011 (N_eff= 935.3), w_dangle= 91.7%, w_backbone=  8.1%
-  mode  6: lambda=6.505e-05, IPR=0.0016 (N_eff= 632.6), w_dangle= 91.0%, w_backbone=  8.8%
-  mode  7: lambda=7.079e-05, IPR=0.0029 (N_eff= 341.6), w_dangle= 93.7%, w_backbone=  6.2%
-  mode  8: lambda=7.891e-05, IPR=0.0018 (N_eff= 568.8), w_dangle= 98.2%, w_backbone=  1.8%
-  mode  9: lambda=7.926e-05, IPR=0.0017 (N_eff= 600.8), w_dangle= 98.5%, w_backbone=  1.4%
-  mode 10: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
+  mode  1: lambda=1.084e-05, IPR=0.0007 (N_eff=1491.5), w_dangle= 87.5%, w_backbone= 12.2%
+  mode  2: lambda=1.873e-05, IPR=0.0005 (N_eff=1877.8), w_dangle= 86.2%, w_backbone= 13.5%
+  mode  3: lambda=5.010e-05, IPR=0.0011 (N_eff= 895.3), w_dangle= 93.2%, w_backbone=  6.6%
+  mode  4: lambda=5.622e-05, IPR=0.0010 (N_eff=1025.1), w_dangle= 91.8%, w_backbone=  8.1%
+  mode  5: lambda=6.362e-05, IPR=0.0012 (N_eff= 837.3), w_dangle= 96.0%, w_backbone=  3.9%
+  mode  6: lambda=6.518e-05, IPR=0.0017 (N_eff= 593.5), w_dangle= 91.1%, w_backbone=  8.8%
+  mode  7: lambda=7.690e-05, IPR=0.0013 (N_eff= 782.6), w_dangle= 97.7%, w_backbone=  2.2%
+  mode  8: lambda=7.930e-05, IPR=0.0019 (N_eff= 532.4), w_dangle= 98.4%, w_backbone=  1.6%
+  mode  9: lambda=8.112e-05, IPR=0.0042 (N_eff= 235.7), w_dangle= 99.7%, w_backbone=  0.3%
+  mode 10: lambda=8.444e-05, IPR=0.0022 (N_eff= 463.8), w_dangle= 98.1%, w_backbone=  1.8%
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 407-436 -->
@@ -500,7 +500,7 @@ $n = 6$ realizations) highlights three fundamental boundaries between
    `num_connected_components`) and suppressing free-chain Rouse relaxation. Worse,
    feeding those permanent entanglement bonds directly into force balance produces an
    unphysical permanent elastic plateau $G_{\text{eq}} > 0$ even at $p = 0$.
-   The same holds, with a lower plateau, for the entanglement links of
+   The same holds, with a similar plateau, for the entanglement links of
    `gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)`, as they cannot slip
    off the chain ends. Here, they are sampled with `EntanglementFilteringMode.NONE`;
    the default, `OMIT_INACTIVE`, omits entanglements with chains which are not part
@@ -663,9 +663,9 @@ print(
 === Physics Boundary: NMA vs. MEHP (L=13 nm, N=100, n=6) ===
 Sampled entanglements (ensemble mean): 133.0
   melt_no_ent       : N_zero= 73.0, min_nz_lambda=9.869e-04, G_MEHP(gen)=0.0000 MPa, G_MEHP(static_bonds)=0.0000 MPa
-  melt_static_ent   : N_zero= 25.2, min_nz_lambda=1.883e-04, G_MEHP(gen)=0.1546 MPa, G_MEHP(static_bonds)=0.3877 MPa
+  melt_static_ent   : N_zero= 25.3, min_nz_lambda=2.036e-04, G_MEHP(gen)=0.1578 MPa, G_MEHP(static_bonds)=0.1475 MPa
   net_no_ent        : N_zero=  1.5, min_nz_lambda=2.408e-05, G_MEHP(gen)=0.0085 MPa, G_MEHP(static_bonds)=0.0085 MPa
-  net_static_ent    : N_zero=  1.0, min_nz_lambda=4.719e-04, G_MEHP(gen)=0.2260 MPa, G_MEHP(static_bonds)=0.5299 MPa
+  net_static_ent    : N_zero=  1.0, min_nz_lambda=5.632e-04, G_MEHP(gen)=0.2392 MPa, G_MEHP(static_bonds)=0.2243 MPa
 
 === PBC Coordinate-Blindness Check (single realization, L=13 nm, N=60, p=0.95) ===
 PBC vs. compact NMA max |d_lambda| = 0.00e+00 | MEHP G(PBC)=0.0252 MPa vs. G(compact)=0.00e+00 MPa
@@ -684,9 +684,9 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 5.218 seconds)
+**Total running time of the script:** (0 minutes 5.342 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py"></a>

@@ -313,12 +313,12 @@ cache (pass ``--recompute`` to regenerate).
 Figure 1: Speed vs. Structural & Elastic Bias in MC Linking
 -----------------------------------------------------------
 At :math:`z \le 2.0`, the bucketed neighbour-list cutoff accelerates linking by
-:math:`59\text{–}72\times`, but introduces severe structural bias:
+:math:`61\text{–}78\times`, but introduces severe structural bias:
 primary and secondary loop fractions jump sharply, and both phantom
 (:math:`G_{\text{ph}}`) and entangled (:math:`G_{\text{ent}}`) shear moduli
 drop dramatically. For :math:`z \ge 3.0`, structural and elastic properties
 are statistically indistinguishable from ``disable_max_distance()`` while still
-providing a :math:`53\text{–}60\times` speedup (or :math:`\sim 53\text{–}72\times`
+providing a :math:`58\text{–}65\times` speedup (or :math:`\sim 58\text{–}78\times`
 across all tested cutoffs, scaling further with system size :math:`N_{\text{strands}}`).
 
 .. GENERATED FROM PYTHON SOURCE LINES 254-475
@@ -1059,16 +1059,16 @@ provenance of the cached timing measurements.
     === Part 1: MC MaxDistanceProvider Summary ===
     Config     |  Time (s) |  Speedup |  Conv p | <R^2>/R02 |  Prim % |   Sec % | G_ph (MPa) | G_ent (MPa)
     -------------------------------------------------------------------------------------------------
-    z=1.0      |     0.040 |   71.87x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2194
-    z=1.5      |     0.049 |   58.99x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2958
-    z=2.0      |     0.047 |   62.09x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3246
-    z=2.5      |     0.045 |   63.86x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3325
-    z=3.0      |     0.049 |   59.53x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3333
-    z=3.5      |     0.050 |   57.63x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3328
-    z=4.0      |     0.054 |   53.09x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3332
-    lin=0.25   |     0.048 |   60.29x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2744
-    lin=0.60   |     0.049 |   59.20x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3330
-    disabled   |     2.888 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3335
+    z=1.0      |     0.042 |   78.05x |  0.9500 |    0.5047 |    4.80 |    6.44 |     0.0493 |      0.2201
+    z=1.5      |     0.054 |   60.61x |  0.9500 |    0.8409 |    3.09 |    3.19 |     0.0907 |      0.2962
+    z=2.0      |     0.048 |   68.83x |  0.9500 |    0.9843 |    2.94 |    2.81 |     0.1062 |      0.3257
+    z=2.5      |     0.047 |   70.15x |  0.9500 |    1.0159 |    2.97 |    2.68 |     0.1106 |      0.3329
+    z=3.0      |     0.051 |   65.01x |  0.9500 |    1.0194 |    2.91 |    2.68 |     0.1108 |      0.3325
+    z=3.5      |     0.054 |   61.45x |  0.9500 |    1.0209 |    2.92 |    2.75 |     0.1111 |      0.3333
+    z=4.0      |     0.057 |   57.73x |  0.9500 |    1.0207 |    2.91 |    2.66 |     0.1112 |      0.3334
+    lin=0.25   |     0.051 |   65.10x |  0.9500 |    0.7411 |    3.45 |    3.80 |     0.0783 |      0.2751
+    lin=0.60   |     0.054 |   61.55x |  0.9500 |    1.0206 |    2.89 |    2.72 |     0.1113 |      0.3322
+    disabled   |     3.288 |    1.00x |  0.9500 |    1.0209 |    2.90 |    2.72 |     0.1114 |      0.3328
 
     === Part 2: MEHP assume_box_large_enough Summary ===
     L/R_rms | G_False (MPa) | G_True (MPa) |   Ratio | r_s>L/2 (%) | Flipped (%)
@@ -1082,7 +1082,7 @@ provenance of the cached timing measurements.
        2.50 |        0.0702 |       0.0602 |   0.857 |         2.5 |        17.0
        3.00 |        0.0682 |       0.0642 |   0.941 |         0.7 |         4.3
 
-    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
+    Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 
 
 
@@ -1090,7 +1090,7 @@ provenance of the cached timing measurements.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.071 seconds)
+   **Total running time of the script:** (0 minutes 2.094 seconds)
 
 
 .. _sphx_glr_download_auto_examples_network_generator_plot_mc_cutoff_and_pbc_artifacts.py:

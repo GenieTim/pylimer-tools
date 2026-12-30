@@ -32,7 +32,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/css/custom.css?v=bafda8c6" />
     
@@ -424,6 +424,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -482,18 +483,17 @@
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a></p>
 <p>Hardware compute backend for approximate spectral methods.</p>
 <p><code class="docutils literal notranslate"><span class="pre">AUTO</span></code> runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
-<span class="math notranslate nohighlight">\(N \ge 3000\)</span> nodes, if available. <code class="docutils literal notranslate"><span class="pre">METAL</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
+large networks, if available: from <span class="math notranslate nohighlight">\(N = 10000\)</span> nodes with 12 or more
+CPU threads, down to <span class="math notranslate nohighlight">\(N = 3000\)</span> with up to 3. <code class="docutils literal notranslate"><span class="pre">METAL</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
 if Metal is not available. The Metal kernels work in <code class="docutils literal notranslate"><span class="pre">float32</span></code>: SLQ does
 not resolve eigenvalues below about <span class="math notranslate nohighlight">\(10^{-6}\)</span> times the largest
 diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
 use <code class="docutils literal notranslate"><span class="pre">CPU</span></code> for those.</p>
 <p>For KPM on Apple Silicon, <code class="docutils literal notranslate"><span class="pre">ComputeBackend.METAL</span></code> enables GPU acceleration
 in <code class="docutils literal notranslate"><span class="pre">float32</span></code> precision (relative moment difference <span class="math notranslate nohighlight">\(\sim 10^{-6}\)</span>–<span class="math notranslate nohighlight">\(10^{-5}\)</span>,
-well below stochastic trace estimation variance), yielding a ~2x–6x speedup
-over multi-threaded CPU for networks with <span class="math notranslate nohighlight">\(N \gtrsim 3000\)</span> nodes
-(especially with <code class="docutils literal notranslate"><span class="pre">batch_size=4</span></code> or <code class="docutils literal notranslate"><span class="pre">8</span></code>). <code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code>
-automatically selects CPU for smaller networks (<span class="math notranslate nohighlight">\(N &lt; 3000\)</span>) and Metal
-for larger ones (<span class="math notranslate nohighlight">\(N \ge 3000\)</span>).</p>
+well below stochastic trace estimation variance). On an M3 Pro, the speedup
+over 12 CPU threads is ~2.5x for <span class="math notranslate nohighlight">\(N = 3 \cdot 10^4\)</span> and ~4x for
+<span class="math notranslate nohighlight">\(N \ge 10^5\)</span> nodes, while the CPU is faster for small networks.</p>
 <p class="rubric">Attributes Summary</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">

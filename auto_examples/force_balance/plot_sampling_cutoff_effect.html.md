@@ -82,8 +82,8 @@ data = load_or_compute_cache(cache_path, run_sampling_cutoff_simulation)
 ```
 
 ```none
-r_cut=1.2: sampled=244, iterations=101
-r_cut=2.6: sampled=249, iterations=90
+r_cut=1.2: sampled=243, iterations=101
+r_cut=2.6: sampled=249, iterations=91
 Loading cached example data from sampling_cutoff_effect_cache.npz...
 ```
 
@@ -150,9 +150,9 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.2.1 (arm64), Python 3.13.18 (cached 2026-12-13).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 0.854 seconds)
+**Total running time of the script:** (0 minutes 0.851 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-sampling-cutoff-effect-py"></a>

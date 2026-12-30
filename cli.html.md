@@ -37,7 +37,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pib | pi7 | pet | pib413 | sbr | pbd20 | pbd98 | apmma | apma | apoa | pdms | apea | pom | cispbd | pi20 | aphma | pi50 | aps | apams | ipp | ips | cispi | apva | pe | spp | pe413 | pi34 | app463 | app413 | app | peo | p6n | app348 | pc | pi75 | ptfe
+  pib | pi20 | pe | cispi | pe413 | spp | sbr | apva | pi75 | apoa | pi7 | pom | aps | ips | apma | pet | apea | ipp | pbd98 | pi34 | app413 | pib413 | cispbd | pdms | pbd20 | apams | pc | app348 | apmma | aphma | ptfe | peo | pi50 | app | p6n | app463
 
 ### --parameter-type <parameter_type>
 
@@ -50,53 +50,92 @@ Type of parameters to use for the polymer model. The generated bonds always have
 
 Target crosslinker conversion (p). Mutually exclusive with –target-wsol.
 
+* **Range:**
+  `0.0<=x<=1.0`
+
 ### --target-wsol <target_wsol>
 
 Target soluble fraction (w_sol). Mutually exclusive with –target-p.
+
+* **Range:**
+  `0.0<=x<=1.0`
 
 ### --n-chains-crosslinkers <n_chains_crosslinkers>
 
 Number of crosslinkers
 
+* **Range:**
+  `x>=0`
+
 ### --target-f <target_f>
 
 Crosslinker functionality
+
+* **Range:**
+  `x>0.0`
 
 ### --n-solvent-chains <n_solvent_chains>
 
 Number of solvent chains
 
+* **Range:**
+  `x>=0`
+
 ### --n-beads-per-solvent-chain <n_beads_per_solvent_chain>
 
 Beads per solvent chain
+
+* **Range:**
+  `x>=0`
 
 ### --n-chains-1 <n_chains_1>
 
 Number of chains
 
+* **Range:**
+  `x>=0`
+
 ### --n-beads-per-chain-1 <n_beads_per_chain_1>
 
 Beads per chain
+
+* **Range:**
+  `x>=0`
 
 ### --n-chains-2 <n_chains_2>
 
 Number of other chains
 
+* **Range:**
+  `x>=0`
+
 ### --n-beads-per-chain-2 <n_beads_per_chain_2>
 
 Beads per other chain
+
+* **Range:**
+  `x>=0`
 
 ### --n-mono-chains <n_mono_chains>
 
 Number of monofunctional chains
 
+* **Range:**
+  `x>=0`
+
 ### --n-mono-beads-per-chain <n_mono_beads_per_chain>
 
 Beads per monofunctional chain
 
+* **Range:**
+  `x>=0`
+
 ### --n-beads-per-xlink <n_beads_per_xlink>
 
 Beads per crosslinker (xlink)
+
+* **Range:**
+  `x>=1`
 
 ### --remove-wsol
 
@@ -118,9 +157,15 @@ Disable secondary loops in the network
 
 Z-score standard deviation multiplier for max distance
 
+* **Range:**
+  `x>0.0`
+
 ### --seed <seed>
 
 Seed of the random number generator, for reproducible networks
+
+* **Range:**
+  `0<=x<=4294967295`
 
 ### --relax-crosslinks
 
@@ -156,7 +201,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pib | pi7 | pet | pib413 | sbr | pbd20 | pbd98 | apmma | apma | apoa | pdms | apea | pom | cispbd | pi20 | aphma | pi50 | aps | apams | ipp | ips | cispi | apva | pe | spp | pe413 | pi34 | app463 | app413 | app | peo | p6n | app348 | pc | pi75 | ptfe
+  pib | pi20 | pe | cispi | pe413 | spp | sbr | apva | pi75 | apoa | pi7 | pom | aps | ips | apma | pet | apea | ipp | pbd98 | pi34 | app413 | pib413 | cispbd | pdms | pbd20 | apams | pc | app348 | apmma | aphma | ptfe | peo | pi50 | app | p6n | app463
 
 ### --parameter-type <parameter_type>
 

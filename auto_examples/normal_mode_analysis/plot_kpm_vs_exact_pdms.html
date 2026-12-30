@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -645,10 +646,10 @@ vs. KPM, SLQ, and Hybrid moduli.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    9.352 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.065 |   144.9x |                  1.17 |                10.00
-SLQ      |    0.075 |   124.3x |                  0.75 |                 2.17
-Hybrid   |    0.185 |    50.5x |                  0.39 |                 0.87
+Exact    |   10.870 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.065 |   166.2x |                  1.60 |                14.66
+SLQ      |    0.039 |   278.0x |                  0.91 |                 3.38
+Hybrid   |    0.154 |    70.7x |                  0.50 |                 1.28
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 </pre></div>
 </div>
@@ -658,12 +659,17 @@ Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 <p>Varying the precursor strand length <span class="math notranslate nohighlight">\(N \in \{50, 100, 200, 400\}\)</span> at
 fixed <span class="math notranslate nohighlight">\(p = 0.95\)</span> and <span class="math notranslate nohighlight">\(r = 1.0\)</span> (<span class="math notranslate nohighlight">\(L = 14\,\text{nm}\)</span>) shows
 that shorter strands (<span class="math notranslate nohighlight">\(N = 50\)</span>) shift the relaxation transition toward
-higher frequencies and raise the low-frequency storage modulus <span class="math notranslate nohighlight">\(G'(\omega)\)</span>
-due to the higher cross-link density. KPM reproduces both <span class="math notranslate nohighlight">\(G'(\omega)\)</span>
-and <span class="math notranslate nohighlight">\(G''(\omega)\)</span> accurately across the transition and Rouse regimes
-(<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 10^{-2}\)</span>), with minor stochastic/resolution
-deviations only in the lowest-frequency tail where very few eigenvalues
-reside.</p>
+higher frequencies. Because NMA evaluates fluctuation relaxation only
+(omitting the equilibrium modulus <span class="math notranslate nohighlight">\(G_{\text{eq}}\)</span>), <span class="math notranslate nohighlight">\(G'(\omega)\)</span>
+decays toward zero in the low-frequency limit for all <span class="math notranslate nohighlight">\(N\)</span>. KPM agrees
+well in the high-frequency/Rouse transition regime
+(<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 10^{-2}\)</span>), but breaks down in the low-frequency
+tail (<span class="math notranslate nohighlight">\(\omega\tau_0 \lesssim 10^{-3}\)</span>, below the Jackson kernel
+resolution <span class="math notranslate nohighlight">\(\Delta\lambda \sim 2\text{--}3\times 10^{-3}\)</span>), where a
+spurious smeared/folded floor causes <span class="math notranslate nohighlight">\(G'\)</span> errors up to ~508%
+(<span class="math notranslate nohighlight">\(N = 400\)</span>). SLQ substantially reduces this (~39–45% max <span class="math notranslate nohighlight">\(G'\)</span>
+error across sweeps), whereas Hybrid stays below 1% max error across all
+sweeps.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">plot_kpm_vs_exact_chain_length</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_001.png" srcset="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_001.png" alt="Chain Length ($L=14\,\mathrm{nm}, p=0.95, r=1.0, n=8$): Storage Modulus, Chain Length ($L=14\,\mathrm{nm}, p=0.95, r=1.0, n=8$): Loss Modulus" class = "sphx-glr-single-img"/></section>
@@ -675,8 +681,13 @@ reside.</p>
 conversion reduces the elastically active network fraction and increases the
 abundance of dangling and soluble modes, softening <span class="math notranslate nohighlight">\(G'(\omega)\)</span> at low
 frequencies while leaving the high-frequency segmental Rouse response
-(<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 0.1\)</span>) largely unchanged. KPM captures this
-conversion-dependent softening faithfully without computing any eigenvalues.</p>
+(<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 0.1\)</span>) largely unchanged. KPM reproduces the
+transition and high-frequency Rouse regime (<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 10^{-2}\)</span>),
+but breaks down in the low-frequency tail (<span class="math notranslate nohighlight">\(\omega\tau_0 \lesssim 10^{-3}\)</span>,
+below the Jackson kernel resolution
+<span class="math notranslate nohighlight">\(\Delta\lambda \sim 2\text{--}3\times 10^{-3}\)</span>), where the spurious
+smeared/folded floor produces max <span class="math notranslate nohighlight">\(G'\)</span> errors up to ~85% (vs. ~39–45%
+for SLQ and &lt; 1% for Hybrid).</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">plot_kpm_vs_exact_conversion</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_002.png" srcset="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_002.png" alt="Conversion ($L=14\,\mathrm{nm}, N=100, r=1.0, n=8$): Storage Modulus, Conversion ($L=14\,\mathrm{nm}, N=100, r=1.0, n=8$): Loss Modulus" class = "sphx-glr-single-img"/></section>
@@ -690,7 +701,13 @@ the asymmetry between cross-linker deficiency (<span class="math notranslate noh
 junctions connect the strands, lowering <span class="math notranslate nohighlight">\(G'(\omega)\)</span> in the low-frequency
 regime, whereas excess cross-linker (<span class="math notranslate nohighlight">\(r = 1.25\)</span>) maintains a higher
 strand conversion and modulus closer to the stoichiometric reference
-(<span class="math notranslate nohighlight">\(r = 1.00\)</span>). Across all <span class="math notranslate nohighlight">\(r\)</span>, KPM tracks the exact spectra closely.</p>
+(<span class="math notranslate nohighlight">\(r = 1.00\)</span>). As in the other sweeps, KPM agrees well in the
+high-frequency/Rouse transition regime (<span class="math notranslate nohighlight">\(\omega\tau_0 \gtrsim 10^{-2}\)</span>),
+but breaks down in the low-frequency tail (<span class="math notranslate nohighlight">\(\omega\tau_0 \lesssim 10^{-3}\)</span>,
+below the Jackson kernel resolution
+<span class="math notranslate nohighlight">\(\Delta\lambda \sim 2\text{--}3\times 10^{-3}\)</span>), where the spurious
+smeared/folded floor produces max <span class="math notranslate nohighlight">\(G'\)</span> errors up to ~77% (vs. ~39–45%
+for SLQ and &lt; 1% for Hybrid).</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="n">plot_kpm_vs_exact_stoichiometry</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_003.png" srcset="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_003.png" alt="Stoichiometry ($L=14\,\mathrm{nm}, N=100, n=8$): Storage Modulus, Stoichiometry ($L=14\,\mathrm{nm}, N=100, n=8$): Loss Modulus" class = "sphx-glr-single-img"/></section>
@@ -768,26 +785,26 @@ interval.</p>
 <img src="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_004.png" srcset="../../_images/sphx_glr_plot_kpm_vs_exact_pdms_004.png" alt="RVE Convergence (Solid: Exact, Dashed: KPM), Ensemble Precision vs. Sample Count, Computational Scaling: Exact vs. Approx." class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):
 Method   | Study         | Mean Err G' [%] | Max Err G' [%] | Mean Err G'' [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------
-KPM      | Chain Length  |           21.28 |         507.86 |             2.15 |           38.02
-KPM      | Conversion    |            8.36 |          85.16 |             2.12 |           32.01
-KPM      | Stoichiometry |            6.21 |          76.91 |             1.94 |           28.59
-SLQ      | Chain Length  |            1.93 |          45.17 |             0.46 |            4.71
-SLQ      | Conversion    |            2.30 |          44.75 |             0.60 |            5.75
-SLQ      | Stoichiometry |            1.88 |          39.24 |             0.66 |           11.64
-Hybrid   | Chain Length  |            0.18 |           0.66 |             0.22 |            0.67
-Hybrid   | Conversion    |            0.24 |           0.91 |             0.31 |            0.81
-Hybrid   | Stoichiometry |            0.15 |           0.75 |             0.20 |            0.68
+KPM      | Chain Length  |           22.18 |         536.74 |             2.11 |           37.41
+KPM      | Conversion    |            8.20 |          80.71 |             2.04 |           30.00
+KPM      | Stoichiometry |            6.25 |          74.87 |             1.91 |           27.04
+SLQ      | Chain Length  |            2.01 |          46.24 |             0.52 |            5.11
+SLQ      | Conversion    |            2.17 |          43.88 |             0.53 |            5.28
+SLQ      | Stoichiometry |            2.08 |          39.66 |             0.67 |           10.97
+Hybrid   | Chain Length  |            0.15 |           0.71 |             0.19 |            0.72
+Hybrid   | Conversion    |            0.18 |           0.74 |             0.24 |            0.61
+Hybrid   | Stoichiometry |            0.17 |           0.68 |             0.24 |            0.74
 
 Runtime comparison per network (single-threaded worker, mean over repeats):
  L [nm] |  N_atoms |  N_ent |  Exact [s] |   KPM [s] |   SLQ [s] | Hybrid [s]
 -------------------------------------------------------------------------
-     10 |     2211 |     47 |      1.83s |    0.124s |    0.139s |     0.196s
-     12 |     3819 |     85 |     12.48s |    0.113s |    0.129s |     0.252s
-     14 |     6130 |    130 |      9.18s |    0.097s |    0.121s |     0.434s
-     16 |     9146 |    214 |     33.26s |    0.107s |    0.132s |     0.752s
-     20 |    17788 |    386 |    160.17s |    0.120s |    0.155s |     2.197s
-     28 |    48843 |   1097 |    skipped |    0.148s |    0.166s |     5.780s
-     36 |   103816 |   2318 |    skipped |    0.340s |    0.336s |    15.780s
+     10 |     2211 |     50 |      2.30s |    0.126s |    0.074s |     0.136s
+     12 |     3819 |     85 |     13.77s |    0.080s |    0.045s |     0.242s
+     14 |     6130 |    130 |      9.94s |    0.087s |    0.053s |     0.473s
+     16 |     9146 |    215 |     35.37s |    0.113s |    0.062s |     0.751s
+     20 |    17788 |    393 |    171.22s |    0.121s |    0.063s |     2.161s
+     28 |    48843 |   1092 |    skipped |    0.130s |    0.088s |     7.641s
+     36 |   103816 |   2315 |    skipped |    0.272s |    0.269s |    17.687s
 </pre></div>
 </div>
 </section>
@@ -800,10 +817,10 @@ hardware reported below.</p>
 </div>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="nb">print</span><span class="p">(</span><span class="n">format_benchmark_footnote</span><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="dict"><span class="n">data</span></a><span class="p">)</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 13.027 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 14.559 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/348b5a96015b90da5d34f3a76377a721/plot_kpm_vs_exact_pdms.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_kpm_vs_exact_pdms.ipynb</span></code></a></p>

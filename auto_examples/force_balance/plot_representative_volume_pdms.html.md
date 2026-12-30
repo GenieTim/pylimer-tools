@@ -119,7 +119,7 @@ data = load_or_compute_cache(cache_path, run_representative_volume_pdms_study)
 ```
 
 ```none
-Demo PDMS box (L=25 nm, N_strands=346): G = 0.2420 MPa, w_active = 0.902
+Demo PDMS box (L=25 nm, N_strands=346): G = 0.2237 MPa, w_active = 0.902
 Loading cached example data from representative_volume_pdms_cache.npz...
 ```
 
@@ -154,7 +154,7 @@ $N = 100$ and $r = 1.0$ approaches the classical gelation threshold
 $p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577$ from above. Near
 $p = 0.75$, the active weight fraction drops sharply and spatial
 connectivity fluctuations grow, inflating both the finite-size bias in small
-boxes and the sample-to-sample CV by a factor of ~2.3–5.6x compared
+boxes and the sample-to-sample CV by a factor of ~3–7x compared
 to well-cross-linked networks ($p \ge 0.925$).
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 135-138 -->
@@ -209,9 +209,9 @@ print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 2.615 seconds)
+**Total running time of the script:** (0 minutes 2.586 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-representative-volume-pdms-py"></a>

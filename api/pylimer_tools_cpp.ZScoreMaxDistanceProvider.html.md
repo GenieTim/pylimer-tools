@@ -5,7 +5,7 @@
 Bases: [`MaxDistanceProvider`](pylimer_tools_cpp.MaxDistanceProvider.html.md#pylimer_tools_cpp.MaxDistanceProvider)
 
 For MC generation, converts the $N$ to a maximum distance within which to sample.
-The distance will be calculated as $\text{std_multiplier} \times \sqrt{N \times \text{in_sqrt_multiplier}}$.
+The distance will be calculated as $\text{std_multiplier} \times \sqrt{N \times \text{in_sqrt_multiplier} \times C_{\infty}}$.
 Useful only for performance improvements in large systems.
 
 * **Parameters:**
@@ -15,14 +15,15 @@ Useful only for performance improvements in large systems.
 
 ### Methods Summary
 
-| [`get_max_distance`](#pylimer_tools_cpp.ZScoreMaxDistanceProvider.get_max_distance)(self, N)   | Get the maximum distance for a given N.   |
-|------------------------------------------------------------------------------|-------------------------------------------|
+| [`get_max_distance`](#pylimer_tools_cpp.ZScoreMaxDistanceProvider.get_max_distance)(self, N[, c_infinity])   | Get the maximum distance for a given N and characteristic ratio $C_{\infty}$.   |
+|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 
 ### Methods Documentation
 
-#### get_max_distance(self: [pylimer_tools_cpp.ZScoreMaxDistanceProvider](#pylimer_tools_cpp.ZScoreMaxDistanceProvider), N: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+#### get_max_distance(self: [pylimer_tools_cpp.ZScoreMaxDistanceProvider](#pylimer_tools_cpp.ZScoreMaxDistanceProvider), N: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), c_infinity: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.0) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
-Get the maximum distance for a given N.
+Get the maximum distance for a given N and characteristic ratio $C_{\infty}$.
 
 * **Parameters:**
-  **N** – Number of segments.
+  * **N** – Number of segments.
+  * **c_infinity** – Characteristic ratio $C_{\infty}$ (default: 1.0).

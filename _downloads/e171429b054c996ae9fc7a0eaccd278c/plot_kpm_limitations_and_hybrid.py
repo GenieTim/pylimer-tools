@@ -210,7 +210,7 @@ data = load_or_compute_cache(cache_path, run_kpm_limitations_study)
 # At :math:`\omega\tau_0 = 10^{-5}`, KPM (even at :math:`M = 4096`)
 # misses most of :math:`G'(\omega)`
 # (:math:`\sim 88\text{–}97\%` relative error) and mispredicts :math:`G''(\omega)`
-# by :math:`\sim 40\text{–}68\%` (and :math:`\sim 41\text{–}74\%` in the
+# by :math:`\sim 40\text{–}68\%` (and :math:`\sim 40\text{–}74\%` in the
 # dangling-brush regime below).
 # Pure SLQ (:math:`200` Lanczos steps) also struggles to resolve clustered modes
 # near zero (:math:`\sim 89\%` error in :math:`G'` at :math:`\omega\tau_0 = 10^{-5}`).
@@ -423,7 +423,7 @@ for k in range(min(10, len(data["db_dos_evals_nz"]))):
 #    ``num_connected_components``) and suppressing free-chain Rouse relaxation. Worse,
 #    feeding those permanent entanglement bonds directly into force balance produces an
 #    unphysical permanent elastic plateau :math:`G_{\text{eq}} > 0` even at :math:`p = 0`.
-#    The same holds, with a lower plateau, for the entanglement links of
+#    The same holds, with a similar plateau, for the entanglement links of
 #    ``gen.get_mehp_simulator(..., EntanglementMode.MERGED_LINKS)``, as they cannot slip
 #    off the chain ends. Here, they are sampled with ``EntanglementFilteringMode.NONE``;
 #    the default, ``OMIT_INACTIVE``, omits entanglements with chains which are not part

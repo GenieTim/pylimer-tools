@@ -111,9 +111,9 @@ print(
 ```
 
 ```none
-Springs — naive: 700, simplified: 243
+Springs — naive: 700, simplified: 235
 Loading cached example data from inactive_removal_and_sampling_cache.npz...
-Modulus inflation (NONE + NO_SIMPLIFICATION): 17.9% at p=0.95 to 1110% at p=0.70
+Modulus inflation (NONE + NO_SIMPLIFICATION): 16.8% at p=0.95 to 1107% at p=0.70
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 102-107 -->
@@ -157,9 +157,9 @@ print(format_benchmark_footnote(data))
   ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-28).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 0.837 seconds)
+**Total running time of the script:** (0 minutes 0.843 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-inactive-removal-and-sampling-py"></a>

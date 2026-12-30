@@ -205,16 +205,79 @@ end-to-end distances, and stoichiometric imbalances.
 
 Uses an MC procedure to generate a crosslinked polymer network.
 
-### pylimer_tools.generate_network.generate_structure(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), target_p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, target_wsol: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, n_chains_crosslinkers: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, target_f: [int](https://docs.python.org/3/builtins/functions.html#int) = 4, n_solvent_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_solvent_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 1000, n_beads_per_chain_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_chain_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_beads_per_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_xlink: [int](https://docs.python.org/3/builtins/functions.html#int) = 1, remove_wsol: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, functionalize_discrete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_secondary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, z_score_std_mult: [float](https://docs.python.org/3/builtins/functions.html#float) = 3.0, seed: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, relax_crosslinks: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe)
+### *class* pylimer_tools.generate_network.NetworkGenerationConfig(target_p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, target_wsol: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, n_chains_crosslinkers: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, target_f: [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) = 4, n_solvent_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_solvent_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 1000, n_beads_per_chain_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_chain_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_beads_per_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_xlink: [int](https://docs.python.org/3/builtins/functions.html#int) = 1, remove_wsol: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, functionalize_discrete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_secondary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, z_score_std_mult: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = 3.0, seed: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, relax_crosslinks: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Configuration parameters for Monte Carlo polymer network generation.
+
+#### disable_primary_loops *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### disable_secondary_loops *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### functionalize_discrete *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### n_beads_per_chain_1 *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_beads_per_chain_2 *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_beads_per_solvent_chain *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_beads_per_xlink *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+#### n_chains_1 *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1000*
+
+#### n_chains_2 *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_chains_crosslinkers *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_mono_beads_per_chain *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_mono_chains *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### n_solvent_chains *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+#### relax_crosslinks *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### remove_wsol *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### seed *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### target_f *: [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float)* *= 4*
+
+#### target_p *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### target_wsol *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *property* total_beads *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+The number of beads of the system, before any removal.
+
+#### validate() → [None](https://docs.python.org/3/builtins/constants.html#None)
+
+Validate all configuration invariants.
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If any parameter violates physical or algorithmic invariants.
+
+#### z_score_std_mult *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= 3.0*
+
+### pylimer_tools.generate_network.generate_structure(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), config: [NetworkGenerationConfig](#pylimer_tools.generate_network.NetworkGenerationConfig) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [Universe](api/pylimer_tools_cpp.Universe.html.md#pylimer_tools_cpp.Universe)
 
 Generate a universe with the given network generation parameter choices.
 
-### pylimer_tools.generate_network.is_active_network(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), target_p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, target_wsol: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, n_chains_crosslinkers: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, target_f: [int](https://docs.python.org/3/builtins/functions.html#int) = 4, n_solvent_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_solvent_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 1000, n_beads_per_chain_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_chain_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_beads_per_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_xlink: [int](https://docs.python.org/3/builtins/functions.html#int) = 1, remove_wsol: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, functionalize_discrete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_secondary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, z_score_std_mult: [float](https://docs.python.org/3/builtins/functions.html#float) = 3.0, seed: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, relax_crosslinks: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
+Pass either a [`NetworkGenerationConfig`](#pylimer_tools.generate_network.NetworkGenerationConfig) via `config` or individual
+configuration fields as keyword arguments (not both).
+
+### pylimer_tools.generate_network.is_active_network(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), config: [NetworkGenerationConfig](#pylimer_tools.generate_network.NetworkGenerationConfig) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
 Check whether the given network generation parameter choices may result in a network that
 has a modulus > 0.
 
-### pylimer_tools.generate_network.prepare_structure_generation(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), target_p: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, target_wsol: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, n_chains_crosslinkers: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, target_f: [int](https://docs.python.org/3/builtins/functions.html#int) = 4, n_solvent_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_solvent_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 1000, n_beads_per_chain_1: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_chains_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_chain_2: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_chains: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_mono_beads_per_chain: [int](https://docs.python.org/3/builtins/functions.html#int) = 0, n_beads_per_xlink: [int](https://docs.python.org/3/builtins/functions.html#int) = 1, remove_wsol: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, functionalize_discrete: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_primary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, disable_secondary_loops: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, z_score_std_mult: [float](https://docs.python.org/3/builtins/functions.html#float) = 3.0, seed: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, relax_crosslinks: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False) → [MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator)
+Pass either a [`NetworkGenerationConfig`](#pylimer_tools.generate_network.NetworkGenerationConfig) via `config` or individual
+configuration fields as keyword arguments (not both).
+
+### pylimer_tools.generate_network.prepare_structure_generation(params: [Parameters](pylimer_tools.io.html.md#pylimer_tools.io.bead_spring_parameter_provider.Parameters), config: [NetworkGenerationConfig](#pylimer_tools.generate_network.NetworkGenerationConfig) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [MCUniverseGenerator](api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator)
 
 Set up an MC generator and link the network according to the parameters.
 
@@ -223,6 +286,9 @@ from params, the mean bond length follows as
 $\sqrt{8 <b^2> / (3 \pi)}$. A warning is issued if that differs
 by more than 10% from the $<b>$ of params, as is the case for the
 KG_LJ and KUHN parameter types.
+
+Pass either a [`NetworkGenerationConfig`](#pylimer_tools.generate_network.NetworkGenerationConfig) via `config` or individual
+configuration fields as keyword arguments (not both).
 
 ### pylimer_tools.generate_network.print_with_time(message: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [None](https://docs.python.org/3/builtins/constants.html#None)
 

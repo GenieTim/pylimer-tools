@@ -162,7 +162,7 @@ print(
 
 ```none
 Loading cached example data from general_deformation_modes_cache.npz...
-Ensemble (5 seeds) max SO(3) objectivity residual: 5.055e-16 MPa
+Ensemble (5 seeds) max SO(3) objectivity residual: 6.282e-16 MPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 143-145 -->
@@ -387,6 +387,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.020 seconds)
+**Total running time of the script:** (0 minutes 1.014 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>

@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/css/custom.css?v=bafda8c6" />
     
@@ -426,6 +426,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -776,8 +777,9 @@ iterations on the GPU with <code class="docutils literal notranslate"><span clas
 eigensolves), resulting in differences well below stochastic trace estimation variance.</p></li>
 <li><p><strong>Automatic backend selection:</strong> <code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code> (the default in
 <a class="reference internal" href="../api/pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a> and <a class="reference internal" href="../api/pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a>)
-automatically uses CPU for smaller networks (<span class="math notranslate nohighlight">\(N &lt; 3000\)</span>) to avoid GPU launch
-overhead and dispatches to Metal for larger networks (<span class="math notranslate nohighlight">\(N \ge 3000\)</span>). Pass
+automatically uses CPU for smaller networks to avoid GPU launch overhead and dispatches
+to Metal for larger networks: from <span class="math notranslate nohighlight">\(N = 10000\)</span> nodes with 12 or more CPU threads,
+down to <span class="math notranslate nohighlight">\(N = 3000\)</span> with up to 3 threads (e.g. in worker processes). Pass
 <code class="docutils literal notranslate"><span class="pre">backend=ComputeBackend.METAL</span></code> to force Metal for any network size.</p></li>
 </ul>
 </section>

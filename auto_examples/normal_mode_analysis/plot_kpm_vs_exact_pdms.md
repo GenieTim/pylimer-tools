@@ -180,28 +180,33 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 Demo PDMS box (L=12 nm, N_atoms=3819, N_ent=81):
 Method   | Time [s] |  Speedup | Mean Rel. Err. G' [%] | Max Rel. Err. G' [%]
 -----------------------------------------------------------------------------
-Exact    |    9.352 |     1.0x |                  0.00 |                 0.00
-KPM      |    0.065 |   144.9x |                  1.17 |                10.00
-SLQ      |    0.075 |   124.3x |                  0.75 |                 2.17
-Hybrid   |    0.185 |    50.5x |                  0.39 |                 0.87
+Exact    |   10.870 |     1.0x |                  0.00 |                 0.00
+KPM      |    0.065 |   166.2x |                  1.60 |                14.66
+SLQ      |    0.039 |   278.0x |                  0.91 |                 3.38
+Hybrid   |    0.154 |    70.7x |                  0.50 |                 1.28
 Loading cached example data from kpm_vs_exact_pdms_cache.npz...
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 169-180 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 169-185 -->
 
 ## Effect of Chain Length ($N$)
 
 Varying the precursor strand length $N \in \{50, 100, 200, 400\}$ at
 fixed $p = 0.95$ and $r = 1.0$ ($L = 14\,\text{nm}$) shows
 that shorter strands ($N = 50$) shift the relaxation transition toward
-higher frequencies and raise the low-frequency storage modulus $G'(\omega)$
-due to the higher cross-link density. KPM reproduces both $G'(\omega)$
-and $G''(\omega)$ accurately across the transition and Rouse regimes
-($\omega\tau_0 \gtrsim 10^{-2}$), with minor stochastic/resolution
-deviations only in the lowest-frequency tail where very few eigenvalues
-reside.
+higher frequencies. Because NMA evaluates fluctuation relaxation only
+(omitting the equilibrium modulus $G_{\text{eq}}$), $G'(\omega)$
+decays toward zero in the low-frequency limit for all $N$. KPM agrees
+well in the high-frequency/Rouse transition regime
+($\omega\tau_0 \gtrsim 10^{-2}$), but breaks down in the low-frequency
+tail ($\omega\tau_0 \lesssim 10^{-3}$, below the Jackson kernel
+resolution $\Delta\lambda \sim 2\text{--}3\times 10^{-3}$), where a
+spurious smeared/folded floor causes $G'$ errors up to ~508%
+($N = 400$). SLQ substantially reduces this (~39–45% max $G'$
+error across sweeps), whereas Hybrid stays below 1% max error across all
+sweeps.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 180-183 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 185-188 -->
 ```Python
 plot_kpm_vs_exact_chain_length(data)
 ```
@@ -209,7 +214,7 @@ plot_kpm_vs_exact_chain_length(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 184-194 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 189-204 -->
 
 ## Effect of Cross-link Conversion ($p$)
 
@@ -219,10 +224,15 @@ $p_{\text{gel}} = 1 / \sqrt{r(f - 1)} \approx 0.577$ from above. Lower
 conversion reduces the elastically active network fraction and increases the
 abundance of dangling and soluble modes, softening $G'(\omega)$ at low
 frequencies while leaving the high-frequency segmental Rouse response
-($\omega\tau_0 \gtrsim 0.1$) largely unchanged. KPM captures this
-conversion-dependent softening faithfully without computing any eigenvalues.
+($\omega\tau_0 \gtrsim 0.1$) largely unchanged. KPM reproduces the
+transition and high-frequency Rouse regime ($\omega\tau_0 \gtrsim 10^{-2}$),
+but breaks down in the low-frequency tail ($\omega\tau_0 \lesssim 10^{-3}$,
+below the Jackson kernel resolution
+$\Delta\lambda \sim 2\text{--}3\times 10^{-3}$), where the spurious
+smeared/folded floor produces max $G'$ errors up to ~85% (vs. ~39–45%
+for SLQ and < 1% for Hybrid).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 194-197 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 204-207 -->
 ```Python
 plot_kpm_vs_exact_conversion(data)
 ```
@@ -230,7 +240,7 @@ plot_kpm_vs_exact_conversion(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 198-209 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 208-225 -->
 
 ## Effect of Stoichiometric Imbalance ($r$)
 
@@ -242,9 +252,15 @@ the asymmetry between cross-linker deficiency ($r < 1$) and excess
 junctions connect the strands, lowering $G'(\omega)$ in the low-frequency
 regime, whereas excess cross-linker ($r = 1.25$) maintains a higher
 strand conversion and modulus closer to the stoichiometric reference
-($r = 1.00$). Across all $r$, KPM tracks the exact spectra closely.
+($r = 1.00$). As in the other sweeps, KPM agrees well in the
+high-frequency/Rouse transition regime ($\omega\tau_0 \gtrsim 10^{-2}$),
+but breaks down in the low-frequency tail ($\omega\tau_0 \lesssim 10^{-3}$,
+below the Jackson kernel resolution
+$\Delta\lambda \sim 2\text{--}3\times 10^{-3}$), where the spurious
+smeared/folded floor produces max $G'$ errors up to ~77% (vs. ~39–45%
+for SLQ and < 1% for Hybrid).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 209-212 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 225-228 -->
 ```Python
 plot_kpm_vs_exact_stoichiometry(data)
 ```
@@ -252,7 +268,7 @@ plot_kpm_vs_exact_stoichiometry(data)
 ```rst
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 213-231 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 229-247 -->
 
 ## Representative Volume, Sample Count, and Computational Scaling
 
@@ -273,7 +289,7 @@ Larger boxes also suppress finite-size scatter, reducing the number of
 realizations $n_{\text{samples}}$ required for a target 95% confidence
 interval.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 231-285 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 247-301 -->
 ```Python
 mean_err_gp_col = "Mean Err G' [%]"
 max_err_gp_col = "Max Err G' [%]"
@@ -336,29 +352,29 @@ plot_kpm_vs_exact_rve_and_scaling(data)
 Accuracy comparison across parameter sweeps (mean / max rel. error vs. Exact [%]):
 Method   | Study         | Mean Err G' [%] | Max Err G' [%] | Mean Err G'' [%] | Max Err G'' [%]
 ----------------------------------------------------------------------------------------------
-KPM      | Chain Length  |           21.28 |         507.86 |             2.15 |           38.02
-KPM      | Conversion    |            8.36 |          85.16 |             2.12 |           32.01
-KPM      | Stoichiometry |            6.21 |          76.91 |             1.94 |           28.59
-SLQ      | Chain Length  |            1.93 |          45.17 |             0.46 |            4.71
-SLQ      | Conversion    |            2.30 |          44.75 |             0.60 |            5.75
-SLQ      | Stoichiometry |            1.88 |          39.24 |             0.66 |           11.64
-Hybrid   | Chain Length  |            0.18 |           0.66 |             0.22 |            0.67
-Hybrid   | Conversion    |            0.24 |           0.91 |             0.31 |            0.81
-Hybrid   | Stoichiometry |            0.15 |           0.75 |             0.20 |            0.68
+KPM      | Chain Length  |           22.18 |         536.74 |             2.11 |           37.41
+KPM      | Conversion    |            8.20 |          80.71 |             2.04 |           30.00
+KPM      | Stoichiometry |            6.25 |          74.87 |             1.91 |           27.04
+SLQ      | Chain Length  |            2.01 |          46.24 |             0.52 |            5.11
+SLQ      | Conversion    |            2.17 |          43.88 |             0.53 |            5.28
+SLQ      | Stoichiometry |            2.08 |          39.66 |             0.67 |           10.97
+Hybrid   | Chain Length  |            0.15 |           0.71 |             0.19 |            0.72
+Hybrid   | Conversion    |            0.18 |           0.74 |             0.24 |            0.61
+Hybrid   | Stoichiometry |            0.17 |           0.68 |             0.24 |            0.74
 
 Runtime comparison per network (single-threaded worker, mean over repeats):
  L [nm] |  N_atoms |  N_ent |  Exact [s] |   KPM [s] |   SLQ [s] | Hybrid [s]
 -------------------------------------------------------------------------
-     10 |     2211 |     47 |      1.83s |    0.124s |    0.139s |     0.196s
-     12 |     3819 |     85 |     12.48s |    0.113s |    0.129s |     0.252s
-     14 |     6130 |    130 |      9.18s |    0.097s |    0.121s |     0.434s
-     16 |     9146 |    214 |     33.26s |    0.107s |    0.132s |     0.752s
-     20 |    17788 |    386 |    160.17s |    0.120s |    0.155s |     2.197s
-     28 |    48843 |   1097 |    skipped |    0.148s |    0.166s |     5.780s
-     36 |   103816 |   2318 |    skipped |    0.340s |    0.336s |    15.780s
+     10 |     2211 |     50 |      2.30s |    0.126s |    0.074s |     0.136s
+     12 |     3819 |     85 |     13.77s |    0.080s |    0.045s |     0.242s
+     14 |     6130 |    130 |      9.94s |    0.087s |    0.053s |     0.473s
+     16 |     9146 |    215 |     35.37s |    0.113s |    0.062s |     0.751s
+     20 |    17788 |    393 |    171.22s |    0.121s |    0.063s |     2.161s
+     28 |    48843 |   1092 |    skipped |    0.130s |    0.088s |     7.641s
+     36 |   103816 |   2315 |    skipped |    0.272s |    0.269s |    17.687s
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 286-291 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 302-307 -->
 
 ## Benchmark Hardware
 
@@ -366,15 +382,15 @@ Runtime comparison per network (single-threaded worker, mean over repeats):
 The cached runtime scaling benchmarks above were recorded on the
 hardware reported below.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 291-292 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 307-308 -->
 ```Python
 print(format_benchmark_footnote(data))
 ```
 
 ```none
-Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-23).
+Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 13.027 seconds)
+**Total running time of the script:** (0 minutes 14.559 seconds)
 
 <a id="sphx-glr-download-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py"></a>

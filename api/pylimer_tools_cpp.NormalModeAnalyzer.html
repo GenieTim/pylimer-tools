@@ -32,7 +32,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
     <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_paramlinks.css?v=dd72e65a" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/css/custom.css?v=bafda8c6" />
     
@@ -424,6 +424,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandCategory.html">StrandCategory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StrandPairEntanglements.html">StrandPairEntanglements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.StructureSimplificationMode.html">StructureSimplificationMode</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.TimestepResetPolicy.html">TimestepResetPolicy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.Universe.html">Universe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.UniverseSequence.html">UniverseSequence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools_cpp.VerletSkinMode.html">VerletSkinMode</a></li>
@@ -558,13 +559,13 @@
 <dt class="sig sig-object py" id="pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments">
 <span class="sig-name descname"><span class="pre">chebyshev_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><span class="pre">pylimer_tools_cpp.NormalModeAnalyzer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><span class="pre">pylimer_tools_cpp.KPMConfig</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">KPMConfig()</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><span class="pre">Annotated</span></a><span class="p"><span class="pre">[</span></span><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'[m,</span> <span class="pre">1]'</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments" title="Link to this definition">¶</a></dt>
 <dd><p>Compute Jackson-damped Chebyshev moments using KPM.</p>
-<p>On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-multi-threaded CPU for networks with <span class="math notranslate nohighlight">\(N \gtrsim 3000\)</span> nodes
-(especially with <code class="docutils literal notranslate"><span class="pre">batch_size=4</span></code> or <code class="docutils literal notranslate"><span class="pre">8</span></code>), running in <code class="docutils literal notranslate"><span class="pre">float32</span></code>
+<p>On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+12 CPU threads (M3 Pro) for networks with <span class="math notranslate nohighlight">\(N \ge 10^5\)</span> nodes,
+while the CPU is faster for small ones. It runs in <code class="docutils literal notranslate"><span class="pre">float32</span></code>
 precision (relative moment difference <span class="math notranslate nohighlight">\(\sim 10^{-6}\)</span>–<span class="math notranslate nohighlight">\(10^{-5}\)</span>,
 well below stochastic trace estimation variance). <code class="docutils literal notranslate"><span class="pre">ComputeBackend.AUTO</span></code>
-automatically selects CPU for <span class="math notranslate nohighlight">\(N &lt; 3000\)</span> and Metal for
-<span class="math notranslate nohighlight">\(N \ge 3000\)</span>.</p>
+automatically selects CPU for small and Metal for large networks, see
+<a class="reference internal" href="pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend" title="pylimer_tools_cpp.ComputeBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">ComputeBackend</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments.params.config"></span><strong>config</strong><a class="paramlink headerlink reference internal" href="#pylimer_tools_cpp.NormalModeAnalyzer.chebyshev_moments.params.config">¶</a> – KPMConfig instance</p>
@@ -632,8 +633,16 @@ given by atom IDs (not vertex indices), e.g.
 <ol class="arabic">
 <li><p>solve_approx(self: pylimer_tools_cpp.NormalModeAnalyzer, config: None = None) -&gt; pylimer_tools_cpp.NormalModeSpectrum</p>
 <blockquote>
-<div><p>Compute an approximate / stochastic normal mode spectrum, automatically
-choosing the method and its configuration.</p>
+<div><p>Compute an approximate normal mode spectrum using <code class="docutils literal notranslate"><span class="pre">HybridConfig()</span></code>.</p>
+<p>Combines exact dense solves for small components (&lt;= 64 nodes), exact
+analytical solves for unit-weight chains and rings, exact <code class="docutils literal notranslate"><span class="pre">float64</span></code>
+shift-invert deflation of the lowest modes on larger components, and
+deflated SLQ for the remaining bulk spectrum. Above about
+<span class="math notranslate nohighlight">\(2.7 \cdot 10^6\)</span> nodes, fewer than the default number of low modes
+are computed exactly, to limit the memory to a few GB.</p>
+<p>Pass <a class="reference internal" href="pylimer_tools_cpp.SLQConfig.html#pylimer_tools_cpp.SLQConfig" title="pylimer_tools_cpp.SLQConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">SLQConfig</span></code></a> or <a class="reference internal" href="pylimer_tools_cpp.KPMConfig.html#pylimer_tools_cpp.KPMConfig" title="pylimer_tools_cpp.KPMConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">KPMConfig</span></code></a> explicitly when only the
+bulk or high-frequency spectrum is needed (with pure SLQ, use
+<code class="docutils literal notranslate"><span class="pre">ComputeBackend.CPU</span></code> if very slow modes must be resolved).</p>
 <dl class="field-list simple">
 <dt class="field-odd">return<span class="colon">:</span></dt>
 <dd class="field-odd"><p>NormalModeSpectrum instance</p>

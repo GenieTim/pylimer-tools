@@ -37,11 +37,13 @@ quantities, a unit registry for unit conversions, and an optional name.
     Depending on the parametrization, additional parameters such as “R02”, “kb” and
     “C_inf” may also be included. If “R02” is not provided, it is set to the value
     of “<b^2>”; “kb” defaults to the Boltzmann constant, and “C_inf” to 1.0.
+    “distance_units” must have magnitude 1; define a unit for other lengths.
   * **ureg** (*UnitRegistry*) – A Pint UnitRegistry used for unit conversions within the class.
   * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – An optional name for this set of parameters.
 * **Raises:**
-  [**AssertionError**](https://docs.python.org/3/builtins/exceptions.html#AssertionError) – If any value in the data dictionary is not a Quantity object,
-  or if any of the required parameters is missing.
+  * [**AssertionError**](https://docs.python.org/3/builtins/exceptions.html#AssertionError) – If any value in the data dictionary is not a Quantity object,
+    or if any of the required parameters is missing.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the magnitude of “distance_units” is not 1.
 
 #### get(name: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
