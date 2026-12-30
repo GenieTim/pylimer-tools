@@ -113,17 +113,17 @@ for label, mode, n_steps in settings:
 
 ```none
                  mode    <b^2>  <b^4>/<b^2>^2  time [ms]
-  Metropolis, 0 steps   0.9998         1.5615       41.3
-  Metropolis, 1 steps   0.9995         1.5767       35.7
-  Metropolis, 2 steps   0.9993         1.5895       37.1
-  Metropolis, 5 steps   0.9992         1.6178       46.0
- Metropolis, 10 steps   0.9971         1.6445       63.2
- Metropolis, 20 steps   0.9989         1.6608       85.8
- Metropolis, 50 steps   1.0000         1.6657      166.4
-Metropolis, 100 steps   0.9989         1.6675      300.2
-Metropolis, 200 steps   0.9988         1.6689      549.6
-Metropolis, 500 steps   0.9978         1.6653     1303.7
-       Exact Gaussian   0.9991         1.6676       32.9
+  Metropolis, 0 steps   0.9998         1.5615       51.3
+  Metropolis, 1 steps   0.9995         1.5767       44.4
+  Metropolis, 2 steps   0.9993         1.5895       47.5
+  Metropolis, 5 steps   0.9992         1.6178       56.5
+ Metropolis, 10 steps   0.9971         1.6445       76.1
+ Metropolis, 20 steps   0.9989         1.6608      103.9
+ Metropolis, 50 steps   1.0000         1.6657      198.4
+Metropolis, 100 steps   0.9989         1.6675      350.5
+Metropolis, 200 steps   0.9988         1.6689      647.7
+Metropolis, 500 steps   0.9978         1.6653     1542.0
+       Exact Gaussian   0.9991         1.6676       42.0
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 101-103 -->
@@ -206,6 +206,6 @@ plt.show()
 - Quantities that depend on the cross-linkers and the connectivity only,
   such as the phantom modulus, do not depend on this choice.
 
-**Total running time of the script:** (0 minutes 3.019 seconds)
+**Total running time of the script:** (0 minutes 3.667 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-chain-equilibration-modes-py"></a>

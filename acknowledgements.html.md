@@ -51,6 +51,24 @@ Gerhard Besold, Ilpo Vattulainen, Mikko Karttunen, and James M. Polson. Towards
 ```
 
 ```rst
+CKG+15
+
+Li-Heng Cai, Thomas E. Kodger, Rodrigo E. Guerra, Adrian F. Pegoraro, Michael Rubinstein, and David A. Weitz. Soft Poly(dimethylsiloxane) Elastomers from Architecture-Driven Entanglement Free Design. Advanced Materials, 27(35):5132–5140, 2015. doi:10.1002/adma.201502771.
+```
+
+```rst
+CW87
+
+Francois Chambon and H. Henning Winter. Linear Viscoelasticity at the Gel Point of a Crosslinking PDMS with Imbalanced Stoichiometry. Journal of Rheology, 31(8):683–697, 1987. doi:10.1122/1.549955.
+```
+
+```rst
+GMB+81
+
+M. Gottlieb, C. W. Macosko, G. S. Benjamin, K. O. Meyers, and E. W. Merrill. Equilibrium modulus of model poly(dimethylsiloxane) networks. Macromolecules, 14(4):1039–1046, 1981. doi:10.1021/ma50005a028.
+```
+
+```rst
 GW97
 
 Robert D. Groot and Patrick B. Warren. Dissipative particle dynamics: Bridging the gap between atomistic and mesoscopic simulation. The Journal of Chemical Physics, 107(11):4423–4435, 1997. doi:10.1063/1.474784.
@@ -93,6 +111,12 @@ Neal R. Langley. Elastically Effective Strand Density in Polymer Networks. Macr
 ```
 
 ```rst
+LHSL+03
+
+A. L. Larsen, K. Hansen, P. Sommer-Larsen, O. Hassager, A. Bach, S. Ndoni, and M. Jørgensen. Elastic Properties of Nonstoichiometric Reacted PDMS Networks. Macromolecules, 36(26):10063–10070, 2003. doi:10.1021/ma034355p.
+```
+
+```rst
 MM76a
 
 Christopher W. Macosko and Douglas R. Miller. A New Derivation of Average Molecular Weights of Nonlinear Polymers. Macromolecules, 9(2):199–206, March 1976. doi:10.1021/ma60050a003.
@@ -129,6 +153,12 @@ Petri Nikunen, Ilpo Vattulainen, and Mikko Karttunen. Reptational dynamics in di
 ```
 
 ```rst
+OR87
+
+W. Oppermann and N. Rennar. Stress-strain behaviour of model networks in uniaxial tension and compression. In Permanent and Transient Networks, volume 75, pages 49–54. Steinkopff, Darmstadt, 1987. doi:10.1007/BFb0109408.
+```
+
+```rst
 PMC+92
 
 Suman K. Patel, Shawn Malone, Claude Cohen, Jeffrey R. Gillmor, and Ralph H. Colby. Elastic modulus and equilibrium swelling of poly(dimethylsiloxane) networks. Macromolecules, 25(20):5241–5251, September 1992. doi:10.1021/ma00046a021.
@@ -150,6 +180,12 @@ Jurek Schneider, Frank Fleck, Hossein Ali Karimi-Varzaneh, and Florian Müller-
 SDP23
 
 Ludwig Schneider and Juan J. De Pablo. Entanglements via Slip Springs with Soft, Coarse-Grained Models for Systems Having Explicit Liquid–Vapor Interfaces. Macromolecules, 56(18):7445–7453, September 2023. doi:10.1021/acs.macromol.3c00960.
+```
+
+```rst
+SMA96
+
+Mohammed A. Sharaf, James E. Mark, and A S Alshamsi. Moduli of Elastomeric Networks Prepared by Tetrafunctionally Endlinking Vinyl-Terminated Poly(dimethylsiloxane) Chains at Low Temperature. Polymer Journal, 28(5):375–382, 1996. doi:10.1295/polymj.28.375.
 ```
 
 ```rst

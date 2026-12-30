@@ -2,9 +2,9 @@
 
 # Computation times
 
-**00:03.520** total execution time for 2 files **from auto_examples/rouse_simulations**:
+**00:04.531** total execution time for 2 files **from auto_examples/rouse_simulations**:
 
 | Example                                                                                                                                                                                               | Time      |   Mem (MB) |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Architecture & Resistance](plot_rouse_topologies_and_resistance.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:02.265 |          0 |
-| [Introduction to Rouse](plot_rouse_brownian_simulation.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                 | 00:01.255 |          0 |
+| [Architecture & Resistance](plot_rouse_topologies_and_resistance.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-topologies-and-resistance-py) (`plot_rouse_topologies_and_resistance.py`) | 00:02.869 |          0 |
+| [Introduction to Rouse](plot_rouse_brownian_simulation.md#sphx-glr-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py) (`plot_rouse_brownian_simulation.py`)                 | 00:01.663 |          0 |

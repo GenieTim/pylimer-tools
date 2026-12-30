@@ -47,8 +47,9 @@ See:
 - [Representative Volume](plot_representative_volume_pdms.html.md) for a representative volume element (RVE) study of realistic PDMS networks across chain length $N$, conversion $p$, stoichiometric imbalance $r$, and ensemble sample count,
 - [MMT vs. MEHP](plot_mmt_vs_mehp_gelation_and_loops.html.md) for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
 - [Finite Extensibility](plot_finite_extensibility_deformation.html.md) for large-strain stiffening and lock-up regularization using [`NonGaussianSpringForceEvaluator`](../../api/pylimer_tools_cpp.NonGaussianSpringForceEvaluator.html.md#pylimer_tools_cpp.NonGaussianSpringForceEvaluator) and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
-- [Coarse-Graining](plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations, and
-- [Triclinic Deformations](plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity.
+- [Coarse-Graining](plot_multichemistry_and_coarse_graining.html.md) for universal $M_c / M_e$ crossover scaling across five polymer chemistries and coarse-graining invariance across `GAUSSIAN`, `KUHN`, and `KG_LJ` parameterizations,
+- [Triclinic Deformations](plot_general_deformation_modes.html.md) for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and $SO(3)$ material frame objectivity, and
+- [Literature Comparison](plot_literature_comparison.html.md) for the accuracy and run time of the predictions for 190 PDMS networks with a modulus reported in the experimental and molecular dynamics literature.
 
 <!-- thumbnail-parent-div-open -->
 <!-- thumbnail-parent-div-close -->

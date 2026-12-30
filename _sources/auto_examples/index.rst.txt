@@ -269,8 +269,9 @@ See:
 - :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count,
 - :doc:`/auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops` for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
 - :doc:`/auto_examples/force_balance/plot_finite_extensibility_deformation` for large-strain stiffening and lock-up regularization using :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
-- :doc:`/auto_examples/force_balance/plot_multichemistry_and_coarse_graining` for universal :math:`M_c / M_e` crossover scaling across five polymer chemistries and coarse-graining invariance across ``GAUSSIAN``, ``KUHN``, and ``KG_LJ`` parameterizations, and
-- :doc:`/auto_examples/force_balance/plot_general_deformation_modes` for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and :math:`SO(3)` material frame objectivity.
+- :doc:`/auto_examples/force_balance/plot_multichemistry_and_coarse_graining` for universal :math:`M_c / M_e` crossover scaling across five polymer chemistries and coarse-graining invariance across ``GAUSSIAN``, ``KUHN``, and ``KG_LJ`` parameterizations,
+- :doc:`/auto_examples/force_balance/plot_general_deformation_modes` for general 3D triclinic and affine deformations, large-strain simple shear and Poynting normal stresses, sliding vs. fixed entanglement links, and :math:`SO(3)` material frame objectivity, and
+- :doc:`/auto_examples/force_balance/plot_literature_comparison` for the accuracy and run time of the predictions for 190 PDMS networks with a modulus reported in the experimental and molecular dynamics literature.
 
 
 .. raw:: html
@@ -451,6 +452,23 @@ See:
 .. raw:: html
 
       <div class="sphx-glr-thumbnail-title">Force Balance</div>
+    </div>
+
+
+.. raw:: html
+
+    <div class="sphx-glr-thumbcontainer" tooltip="How well does the Force Balance procedure bernhard_phantom_2025 predict the shear modulus G of real networks, and how long does it take? Here, we compare it to 145 end-linked and bottlebrush poly(dimethylsiloxane) (PDMS) networks that were synthesized and measured over four decades (gottlieb_equilibrium_1981, oppermann_stress-strain_1987, chambon_linear_1987, patel_elastic_1992, sharaf_moduli_1996, larsen_elastic_2003, cai_soft_2015, aoyama_nonlinear_2021a), and to 45 molecular dynamics (MD) simulations (gusev_molecular_2022, tsimouri_comparison_2024).">
+
+.. only:: html
+
+  .. image:: /auto_examples/force_balance/images/thumb/sphx_glr_plot_literature_comparison_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/force_balance/plot_literature_comparison`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Literature Comparison</div>
     </div>
 
 

@@ -13,7 +13,7 @@
 - [Shear Deformation](plot_dpd_shear_deformation.html.md): This example demonstrates simple shear and combined triclinic box deformations
 - [Slip-Spring Rheology](plot_dpd_slipspring_rheology.html.md): Dissipative Particle Dynamics (DPD) with slip-springs bridges fast soft-core
 - [DPD Curing vs. MC Linking](plot_dpd_dynamic_curing_vs_mc.html.md): Polymer networks in pylimer-tools can be synthesized through two
-- [Computation times](sg_execution_times.html.md): 00:19.751 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](sg_execution_times.html.md): 00:25.820 total execution time for 6 files from auto_examples/dpd_simulations:
 
 ## Optional
 

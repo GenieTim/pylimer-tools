@@ -603,6 +603,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.418 seconds)
+**Total running time of the script:** (0 minutes 1.883 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-slipspring-rheology-py"></a>
