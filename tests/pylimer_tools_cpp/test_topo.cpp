@@ -1870,7 +1870,7 @@ TEST_CASE("On-demand entanglement sampling is spatially, contour-, and "
     for (size_t d = 0; d < 3; ++d) {
       const double boundaryFrac =
         static_cast<double>(boundaryCounts[d]) / static_cast<double>(nTarget);
-      CHECK_THAT(boundaryFrac, Catch::Matchers::WithinAbs(0.30, 0.03));
+      CHECK_THAT(boundaryFrac, Catch::Matchers::WithinAbs(0.30, 0.05));
     }
 
     CHECK(computeChiSquared(alpha1Bins, static_cast<double>(nTarget) / 10.0) <

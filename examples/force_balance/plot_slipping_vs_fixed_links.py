@@ -85,7 +85,7 @@ data = load_or_compute_cache(cache_path, run_slipping_vs_fixed_simulation)
 # Modulus Reduction & Convergence Cost
 # ------------------------------------
 # Multi-seed ensemble results (95% confidence intervals) confirm that dynamic slipping reduces
-# the predicted shear modulus by ~30–40% at high entanglement densities while requiring 2–3x more
+# the predicted shear modulus by ~30–40% at high entanglement densities while requiring ~3x more
 # relaxation iterations.
 
 plot_slipping_vs_fixed_modulus(data)

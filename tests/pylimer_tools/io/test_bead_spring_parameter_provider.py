@@ -49,15 +49,13 @@ class TestBeadSpringParameterProvider(unittest.TestCase):
 
         # Compare some key values that should differ
         # For example, distance_units should be different
-        gaussian_distance = gaussian_params.get("distance_units")
-        kg_lj_distance = kg_lj_params.get("distance_units")
-        kuhn_distance = kuhn_params.get("distance_units")
+        gaussian_distance = gaussian_params.get("distance_units").to("nm").magnitude
+        kg_lj_distance = kg_lj_params.get("distance_units").to("nm").magnitude
+        kuhn_distance = kuhn_params.get("distance_units").to("nm").magnitude
 
         # At least one pair should be different
         distances = [gaussian_distance, kg_lj_distance, kuhn_distance]
-        self.assertTrue(
-            any(d1 != d2 for d1 in distances for d2 in distances if d1 is not d2)
-        )
+        self.assertGreater(len(set(distances)), 1)
 
         # Check names are different
         names = [
@@ -66,6 +64,52 @@ class TestBeadSpringParameterProvider(unittest.TestCase):
             kuhn_params.get_name(),
         ]
         self.assertEqual(len(set(names)), 3)  # All unique
+
+    def test_lengths_convert_to_distance_units(self) -> None:
+        """Test that `.to(distance_units)` accounts for the size of the unit."""
+        for polymer_name in ("PDMS", "cis-PI"):
+            for parameter_type in ParameterType:
+                with self.subTest(polymer=polymer_name, type=parameter_type):
+                    params = get_parameters_for_polymer(polymer_name, parameter_type)
+                    unit = params.get("distance_units")
+                    unit_in_nm = unit.to("nm").magnitude
+                    self.assertAlmostEqual(
+                        params.get("<b>").to(unit).magnitude,
+                        params.get("<b>").to("nm").magnitude / unit_in_nm,
+                    )
+                    for name in ("<b^2>", "R02"):
+                        self.assertAlmostEqual(
+                            params.get(name).to(unit**2).magnitude,
+                            params.get(name).to("nm^2").magnitude / unit_in_nm**2,
+                        )
+                    density_per_nm3 = (
+                        (params.get("Ge") / (params.get("kb") * params.get("T")))
+                        .to("nm^-3")
+                        .magnitude
+                    )
+                    self.assertAlmostEqual(
+                        params.get_entanglement_density(),
+                        density_per_nm3 * unit_in_nm**3,
+                    )
+
+    def test_kg_lj_parameters_are_in_lj_units(self) -> None:
+        """Test the KG_LJ parameters of PDMS against values in units of sigma."""
+        params = get_parameters_for_polymer("PDMS", ParameterType.KG_LJ)
+        sigma = params.get("distance_units")
+        self.assertAlmostEqual(sigma.to("nm").magnitude, 0.616364, places=5)
+        self.assertAlmostEqual(params.get("<b>").to(sigma).magnitude, 0.975)
+        self.assertAlmostEqual(
+            params.get("R02").to(sigma**2).magnitude, 1.788949, places=5
+        )
+        self.assertAlmostEqual(params.get_bead_density(), 0.849326, places=5)
+        self.assertAlmostEqual(params.get_entanglement_density(), 0.0142283, places=6)
+
+    def test_rejects_distance_units_with_other_magnitude(self) -> None:
+        """Test that a length is rejected as unit, as `.to()` would ignore its size."""
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        ureg = params.get_unit_registry()
+        with self.assertRaisesRegex(ValueError, "distance_units"):
+            Parameters({**params.data, "distance_units": 0.6 * ureg.nanometer}, ureg)
 
     def test_dynamic_methods_work(self):
         """Test that dynamic methods like get_characteristic_ratio() work."""

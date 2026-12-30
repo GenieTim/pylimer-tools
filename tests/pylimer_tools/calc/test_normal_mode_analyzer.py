@@ -288,6 +288,115 @@ class TestNormalModeAnalyzer(unittest.TestCase):
         # one dense length-N vector per mode would need 7 GB
         self.assertLess(after - before, 1e9)
 
+    def test_weight_scaling_zero_modes(self) -> None:
+        from_nodes = [i for i in range(35)] + [i for i in range(0, 35, 5)]
+        to_nodes = [(i + 1) % 35 for i in range(35)] + [
+            (i + 11) % 35 for i in range(0, 35, 5)
+        ]
+        # Add a second chain and two isolated nodes -> 4 zero modes
+        from_nodes.extend(range(35, 44))
+        to_nodes.extend(range(36, 45))
+        n_nodes = 47
+
+        unit_spec = NormalModeAnalyzer(
+            from_nodes, to_nodes, num_nodes=n_nodes
+        ).solve_exact()
+        self.assertEqual(unit_spec.num_zero_modes, 4)
+
+        for scale in (1e-8, 1e4, 1e6):
+            with self.subTest(scale=scale):
+                nma = NormalModeAnalyzer(
+                    from_nodes,
+                    to_nodes,
+                    weights=[scale] * len(from_nodes),
+                    num_nodes=n_nodes,
+                )
+                for solver in (
+                    NormalModeSolver.AUTO,
+                    NormalModeSolver.DENSE_LAPACK,
+                    NormalModeSolver.SPARSE_SLICING,
+                ):
+                    spec = nma.solve_exact(solver=solver, decompose_components=False)
+                    self.assertEqual(spec.num_zero_modes, 4)
+                    np.testing.assert_allclose(
+                        spec.storage_modulus(np.array([1e-6 * scale])),
+                        unit_spec.storage_modulus(np.array([1e-6])),
+                        rtol=1e-4,
+                    )
+                    if scale >= 1e4:
+                        self.assertLess(
+                            float(spec.storage_modulus(np.array([1e-6]))[0]), 1e-10
+                        )
+
+        # Direct NormalModeSpectrum construction supports explicit zero_tolerance
+        evals = np.array([1e-10, 1e6])
+        spec_auto = NormalModeSpectrum(evals)
+        self.assertEqual(spec_auto.num_zero_modes, 1)
+        spec_strict = NormalModeSpectrum(evals, zero_tolerance=1e-12)
+        self.assertEqual(spec_strict.num_zero_modes, 0)
+
+    def test_negative_eigenvalues(self) -> None:
+        n_star_arms, arm_len = 8, 4
+        n_star = 1 + n_star_arms * arm_len
+        from_nodes = []
+        to_nodes = []
+        node = 1
+        for _ in range(n_star_arms):
+            from_nodes.append(0)
+            to_nodes.append(node)
+            for _ in range(arm_len - 1):
+                from_nodes.append(node)
+                to_nodes.append(node + 1)
+                node += 1
+            node += 1
+        # Add an unshifted 10-node chain so an exact 0 mode sits inside the spectrum
+        from_nodes.extend(range(n_star, n_star + 9))
+        to_nodes.extend(range(n_star + 1, n_star + 10))
+        n_total = n_star + 10
+
+        mat = NormalModeAnalyzer(from_nodes, to_nodes, num_nodes=n_total).matrix.tolil()
+        for i in range(n_star):
+            mat[i, i] -= 0.5
+        nma = NormalModeAnalyzer.from_matrix(mat.tocsc())
+
+        ref = nma.solve_exact(
+            solver=NormalModeSolver.DENSE_EIGEN, decompose_components=False
+        ).eigenvalues
+        self.assertGreater(int(np.sum(ref < -1e-6)), 5)
+
+        for solver in (NormalModeSolver.AUTO, NormalModeSolver.SPARSE_SLICING):
+            actual = nma.solve_exact(
+                solver=solver, decompose_components=False
+            ).eigenvalues
+            np.testing.assert_allclose(actual, ref, atol=1e-7)
+
+        partial = nma.solve_exact(
+            solver=NormalModeSolver.AUTO, decompose_components=False, num_modes=12
+        )
+        np.testing.assert_allclose(partial.eigenvalues, ref[:12], atol=1e-7)
+
+    def test_solve_approx_default_uses_hybrid_large_system(self) -> None:
+        doc = type(self.nma_ring).solve_approx.__doc__
+        self.assertIsNotNone(doc)
+        self.assertIn("HybridConfig()", doc)
+
+        n_chains, length = 35, 1000
+        starts = np.arange(n_chains * length).reshape(n_chains, length)
+        nma = NormalModeAnalyzer(starts[:, :-1].ravel(), starts[:, 1:].ravel())
+        spec = nma.solve_approx()
+        self.assertAlmostEqual(float(spec.weights.sum()), n_chains * (length - 1))
+
+        omega = np.array([1e-7])
+        gp, gpp = spec.moduli(omega)
+        modes = np.arange(1, length, dtype=np.float64)
+        lambdas = 4.0 * np.sin(modes * np.pi / (2.0 * length)) ** 2
+        x = omega[0] / (2.0 * lambdas)
+        x2 = x * x
+        expected_gp = float(n_chains * np.sum(x2 / (1.0 + x2)))
+        expected_gpp = float(n_chains * np.sum(x / (1.0 + x2)))
+        np.testing.assert_allclose(gp[0], expected_gp, rtol=1e-6)
+        np.testing.assert_allclose(gpp[0], expected_gpp, rtol=1e-6)
+
     def test_serialization(self):
         spec = self.nma_ring.solve_exact(compute_eigenvectors=True)
         unpickled_nma = pickle.loads(pickle.dumps(self.nma_ring))

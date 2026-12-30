@@ -29,6 +29,7 @@
 #include <map>
 #include <numbers>
 #include <set>
+#include <sstream>
 #include <vector>
 
 namespace pe = pylimer_tools::entities;
@@ -3831,6 +3832,61 @@ TEST_CASE("MCUniverseGenerator supports EXACT_GAUSSIAN equilibration mode",
         pylimer_tools::sim::ChainEquilibrationMode::EXACT_GAUSSIAN);
 }
 
+TEST_CASE("Strands of a generated network have independent conformations",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  // a random number generator that is copied for each strand gives all strands
+  // of equal length the same conformation, apart from their end-to-end vector
+  constexpr int nrOfBeads = 50;
+  using pylimer_tools::sim::ChainEquilibrationMode;
+  const auto [mode, nrOfMCSteps] =
+    GENERATE(table<ChainEquilibrationMode, size_t>(
+      { { ChainEquilibrationMode::METROPOLIS_MC, 0 },
+        { ChainEquilibrationMode::METROPOLIS_MC, 2000 },
+        { ChainEquilibrationMode::EXACT_GAUSSIAN, 0 } }));
+  CAPTURE(static_cast<int>(mode), nrOfMCSteps);
+
+  pu::MCUniverseGenerator generator(30.0, 30.0, 30.0);
+  generator.setSeed(20241014);
+  generator.configChainEquilibrationMode(mode);
+  generator.configNrOfMCSteps(nrOfMCSteps);
+  generator.addCrosslinkers(40, 4, 2);
+  generator.addStrands(80, nrOfBeads, 1);
+  generator.addMonofunctionalStrands(20, nrOfBeads, 1);
+  generator.addSolventChains(20, nrOfBeads, 3);
+  // incomplete, to have bridging, dangling and free strands
+  generator.linkStrandsToConversion(0.8);
+  const pe::Universe universe = generator.getUniverse();
+
+  // bond vectors of each strand, without the contribution of the end-to-end
+  // vector, normalized such that their products are correlation coefficients
+  const std::vector<pe::Molecule> strands = universe.getMolecules(2);
+  REQUIRE(strands.size() == 80 + 20 + 20);
+  std::vector<Eigen::Matrix3Xd> fluctuations;
+  for (const pe::Molecule& strand : strands) {
+    const std::vector<pe::Atom> beads = strand.getAtomsLinedUp(2);
+    REQUIRE(beads.size() == nrOfBeads);
+    Eigen::Matrix3Xd bonds(3, nrOfBeads - 1);
+    for (int i = 0; i < nrOfBeads - 1; ++i) {
+      bonds.col(i) = beads[i].vectorTo(beads[i + 1], universe.getBox());
+    }
+    const Eigen::Vector3d meanBond = bonds.rowwise().mean();
+    bonds.colwise() -= meanBond;
+    fluctuations.push_back(bonds.normalized());
+  }
+
+  double maxCorrelation = 0.;
+  for (size_t i = 0; i < fluctuations.size(); ++i) {
+    for (size_t j = 0; j < i; ++j) {
+      maxCorrelation =
+        std::max(maxCorrelation,
+                 std::abs(fluctuations[i].cwiseProduct(fluctuations[j]).sum()));
+    }
+  }
+  // the standard deviation for independent strands is 1 / sqrt(144) = 0.083
+  CHECK(maxCorrelation < 0.5);
+}
+
 TEST_CASE("The number of beads may exceed the range of int",
           "[MCUniverseGenerator]")
 {
@@ -4001,4 +4057,330 @@ TEST_CASE("Force evaluation does not depend on the available threads",
     }
   }
   CHECK(maxError < 1e-10);
+}
+
+TEST_CASE("setSeed makes entanglement sampling reproducible and keeps strand "
+          "positions matching getUniverse",
+          "[generator][MCUniverseGenerator][EntanglementDetector][regression]")
+{
+  auto buildGenerator = [](const unsigned int seed) {
+    pu::MCUniverseGenerator gen(20.0, 20.0, 20.0);
+    gen.setSeed(seed);
+    gen.setMeanSquaredBeadDistance(1.0);
+    gen.configNrOfMCSteps(0);
+    gen.addCrosslinkers(20, 4, 2);
+    gen.addStrands(40, 20, 1);
+    gen.linkStrandsToConversion(0.9);
+    return gen;
+  };
+
+  const pu::MCUniverseGenerator genA = buildGenerator(4242U);
+  const pu::MCUniverseGenerator genB = buildGenerator(4242U);
+
+  const pt::entanglement_detection::StrandPairEntanglements entsA =
+    genA.sampleEntanglements(30, 3.0, 0.0, 1, 3.0);
+  const pt::entanglement_detection::StrandPairEntanglements entsB =
+    genB.sampleEntanglements(30, 3.0, 0.0, 1, 3.0);
+
+  REQUIRE(entsA.size() >= 1);
+  REQUIRE(entsA.size() == entsB.size());
+  CHECK(entsA.strandIdx1 == entsB.strandIdx1);
+  CHECK(entsA.strandIdx2 == entsB.strandIdx2);
+  CHECK(entsA.beadIdx1 == entsB.beadIdx1);
+  CHECK(entsA.beadIdx2 == entsB.beadIdx2);
+  CHECK(entsA.position1.isApprox(entsB.position1, 1e-12));
+  CHECK(entsA.position2.isApprox(entsB.position2, 1e-12));
+
+  // Verify getMEHPSimulator(nrOfEntanglements, ...) also matches
+  const pylimer_tools::sim::mehp::MEHPSimulator simA =
+    genA.getMEHPSimulator(30, 3.0, 0.0, 1, 3.0);
+  const pylimer_tools::sim::mehp::MEHPSimulator simB =
+    genB.getMEHPSimulator(30, 3.0, 0.0, 1, 3.0);
+  CHECK(simA.getNrOfSprings() == simB.getNrOfSprings());
+  CHECK(simA.getNrOfNodes() == simB.getNrOfNodes());
+
+  // Both empty seed and explicit non-empty seed must keep strandSeeds and
+  // match getUniverse() bead coordinates
+  const pe::Universe univ = genA.getUniverse();
+  const pe::Box box = genA.getBox();
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cu =
+    genA.getCrosslinkerUniverse();
+  std::vector<pe::AtomId> strandStartId(cu.beadsInStrand.size(), 0);
+  pe::AtomId nextId = static_cast<pe::AtomId>(cu.xlinkTypes.size()) + 1;
+  for (size_t s = 0; s < cu.beadsInStrand.size(); ++s) {
+    strandStartId[s] = nextId;
+    nextId += static_cast<pe::AtomId>(cu.beadsInStrand[s]);
+  }
+
+  const pt::entanglement_detection::StrandPairEntanglements entsExplicitSeed =
+    genA.sampleEntanglements(20, 3.0, 0.0, 1, 3.0, "explicit_seed_77");
+  REQUIRE(entsExplicitSeed.size() >= 1);
+  for (const pt::entanglement_detection::StrandPairEntanglements* ents :
+       { &entsA, &entsExplicitSeed }) {
+    for (size_t e = 0; e < ents->size(); ++e) {
+      const Eigen::Index eIdx = static_cast<Eigen::Index>(e);
+      const pe::AtomId id1 = strandStartId[ents->strandIdx1[e]] +
+                             static_cast<pe::AtomId>(ents->beadIdx1[e]);
+      const pe::AtomId id2 = strandStartId[ents->strandIdx2[e]] +
+                             static_cast<pe::AtomId>(ents->beadIdx2[e]);
+      Eigen::Vector3d d1 = univ.getAtom(id1).getUnwrappedCoordinates(box) -
+                           ents->position1.segment<3>(3 * eIdx);
+      box.handlePBC(d1);
+      CHECK(d1.norm() < 1e-10);
+      Eigen::Vector3d d2 = univ.getAtom(id2).getUnwrappedCoordinates(box) -
+                           ents->position2.segment<3>(3 * eIdx);
+      box.handlePBC(d2);
+      CHECK(d2.norm() < 1e-10);
+    }
+  }
+}
+
+TEST_CASE("ZScoreMaxDistanceProvider scales by sqrt(cInfinity) and "
+          "linkStrandsToConversion propagates cInfinity",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  const pu::ZScoreMaxDistanceProvider provider(3.0, 2.0);
+  CHECK_THAT(provider.getMaxDistance(8.0, 1.0),
+             Catch::Matchers::WithinRel(3.0 * std::sqrt(16.0), 1e-12));
+  CHECK_THAT(
+    provider.getMaxDistance(8.0, 9.0),
+    Catch::Matchers::WithinRel(3.0 * provider.getMaxDistance(8.0, 1.0), 1e-12));
+  CHECK_THROWS_AS(provider.getMaxDistance(8.0, 0.0), std::invalid_argument);
+  CHECK_THROWS_AS(provider.getMaxDistance(8.0, -1.0), std::invalid_argument);
+  CHECK_THROWS_AS(
+    provider.getMaxDistance(8.0, std::numeric_limits<double>::quiet_NaN()),
+    std::invalid_argument);
+  CHECK_THROWS_AS(
+    provider.getMaxDistance(8.0, std::numeric_limits<double>::infinity()),
+    std::invalid_argument);
+
+  const double b2 = 1.0;
+  const double cInfinity = 9.0;
+  pu::MCUniverseGenerator genA(40.0, 40.0, 40.0);
+  genA.setSeed(99U);
+  genA.setMeanSquaredBeadDistance(b2);
+  genA.useZScoreMaxDistance(3.0, b2);
+  genA.addCrosslinkers(30, 4, 2);
+  genA.addStrands(60, 10, 1);
+  genA.linkStrandsToConversion(0.85, cInfinity);
+
+  pu::MCUniverseGenerator genB(40.0, 40.0, 40.0);
+  genB.setSeed(99U);
+  genB.setMeanSquaredBeadDistance(b2);
+  // LinearMaxDistanceProvider ignores cInfinity; match
+  // ZScoreMaxDistanceProvider(3.0, b2) evaluated at N = 10 + 1 = 11 bonds and
+  // cInfinity = 9.0.
+  genB.useLinearMaxDistance(3.0 * std::sqrt(cInfinity * b2 / 11.0));
+  genB.addCrosslinkers(30, 4, 2);
+  genB.addStrands(60, 10, 1);
+  genB.linkStrandsToConversion(0.85, cInfinity);
+
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cuA =
+    genA.getCrosslinkerUniverse();
+  const pylimer_tools::sim::mehp::CrosslinkerUniverse& cuB =
+    genB.getCrosslinkerUniverse();
+  CHECK(cuA.strandFrom == cuB.strandFrom);
+  CHECK(cuA.strandTo == cuB.strandTo);
+
+  CHECK_THROWS_AS(genA.linkStrandsToConversion(0.9, 0.0),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(
+    genA.linkStrandsToConversion(0.9, std::numeric_limits<double>::quiet_NaN()),
+    std::invalid_argument);
+  CHECK_THROWS_AS(genA.linkStrandsToSolubleFraction(0.5, -2.0),
+                  std::invalid_argument);
+}
+
+TEST_CASE("linkStrandsToConversion reaches target conversion when r < 1 with "
+          "loops disabled",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  pu::MCUniverseGenerator gen(30.0, 30.0, 30.0);
+  gen.setSeed(7U);
+  gen.configPrimaryLoopProbability(0.0);
+  gen.configSecondaryLoopProbability(0.0);
+  // 10 crosslinkers * 4 = 40 sites, 40 strands * 2 = 80 ends (r = 0.5)
+  gen.addCrosslinkers(10, 4, 2);
+  gen.addStrands(40, 10, 1);
+  gen.linkStrandsToConversion(1.0);
+  CHECK(gen.getCurrentNrOfAvailableCrosslinkSites() == 0);
+  CHECK_THAT(gen.getCurrentCrosslinkerConversion(),
+             Catch::Matchers::WithinAbs(1.0, 1e-12));
+}
+
+TEST_CASE("findAppropriateLink avoids exponential underflow for distant pairs",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  pu::MCUniverseGenerator gen(200.0, 200.0, 200.0);
+  gen.setSeed(1U);
+  gen.setMeanSquaredBeadDistance(1.0);
+  Eigen::VectorXd coords(6);
+  coords << 0.0, 0.0, 0.0, 100.0, 0.0, 0.0;
+  gen.addCrosslinkersAt(coords, 4, 2);
+  gen.addStrands(1, 1, 1);
+  gen.linkStrandTo(0, 0);
+  // distSq = 10000, desiredR02 = 2 -> -3 * 10000 / 4 = -7500 (underflows exp)
+  CHECK_NOTHROW(gen.linkStrand(0, 1.0));
+  CHECK(gen.getCrosslinkerUniverse().strandTo[0] >= 0);
+}
+
+TEST_CASE("add* methods reject invalid chain lengths without mutating state",
+          "[generator][MCUniverseGenerator][validation]")
+{
+  pu::MCUniverseGenerator gen(20.0, 20.0, 20.0);
+  gen.setSeed(1U);
+  gen.addCrosslinkers(4, 4, 2);
+  gen.addStrands(2, 5, 1);
+  const size_t atomsBefore = gen.getCurrentNrOfAtoms();
+  const size_t bondsBefore = gen.getCurrentNrOfBonds();
+  const size_t strandsBefore = gen.getCrosslinkerUniverse().strandFrom.size();
+  const size_t xlinksBefore = gen.getCrosslinkerUniverse().xlinkTypes.size();
+
+  auto checkUnchanged = [&]() {
+    CHECK(gen.getCurrentNrOfAtoms() == atomsBefore);
+    CHECK(gen.getCurrentNrOfBonds() == bondsBefore);
+    CHECK(gen.getCrosslinkerUniverse().strandFrom.size() == strandsBefore);
+    CHECK(gen.getCrosslinkerUniverse().xlinkTypes.size() == xlinksBefore);
+    CHECK_NOTHROW(gen.validateInternalState());
+  };
+
+  CHECK_THROWS_AS(gen.addCrosslinkers(-1), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addSolventChains(-1, 5), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addSolventChains(0, -1), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addSolventChains(2, 0), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addSolventChains(2, -3), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addMonofunctionalStrands(2, 0), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addMonofunctionalStrands(2, -1), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addMonofunctionalStrands(2, std::vector<int>{ 5, 0 }),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addMonofunctionalStrands(2, std::vector<int>{ 5, -2 }),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addStrands(2, -1), std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addStrands(2, std::vector<int>{ 5, -1 }),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addCrosslinkStrands(0, std::vector<int>{}),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addCrosslinkStrands(2, std::vector<int>{ 5, -1 }),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(
+    gen.addRandomlyFunctionalizedStrands(2, std::vector<int>{ 5, 0 }, 0.5),
+    std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(
+    gen.addRandomlyFunctionalizedStrands(2, std::vector<int>{ 5, -3 }, 0.5),
+    std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(
+    gen.addRegularlySpacedFunctionalizedStrands(2, std::vector<int>{ 5, 0 }, 2),
+    std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addRegularlySpacedFunctionalizedStrands(
+                    2, std::vector<int>{ 5, -1 }, 2),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addFunctionalizedStrandsImpl(
+                    2,
+                    std::vector<int>{ 5, 0 },
+                    [](int, int, int) { return std::pair{ false, 0 }; },
+                    4,
+                    2,
+                    1,
+                    pu::PositionDistribution::WHITE_NOISE),
+                  std::invalid_argument);
+  checkUnchanged();
+  CHECK_THROWS_AS(gen.addFunctionalizedStrandsImpl(
+                    2,
+                    std::vector<int>{ 5, -2 },
+                    [](int, int, int) { return std::pair{ false, 0 }; },
+                    4,
+                    2,
+                    1,
+                    pu::PositionDistribution::WHITE_NOISE),
+                  std::invalid_argument);
+  checkUnchanged();
+
+  // Valid zero-count calls with non-negative lengths remain allowed
+  CHECK_NOTHROW(gen.addCrosslinkers(0));
+  CHECK_NOTHROW(gen.addSolventChains(0, 0));
+  CHECK_NOTHROW(gen.addMonofunctionalStrands(0, 0));
+  checkUnchanged();
+}
+
+TEST_CASE("removeSolubleFraction leaves state intact on failure",
+          "[generator][MCUniverseGenerator][regression]")
+{
+  pu::MCUniverseGenerator gen(30.0, 30.0, 30.0);
+  gen.setSeed(123U);
+  gen.addCrosslinkers(4, 4, 2);
+  // Only unconnected strands and solvent chains -> no active nodes
+  gen.addStrands(2, 10, 1);
+  gen.addSolventChains(3, 8, 3);
+  gen.linkStrandTo(0, 0);
+  gen.linkStrandTo(0, 1); // local non-percolating bridge
+
+  const size_t atomsBefore = gen.getCurrentNrOfAtoms();
+  const size_t bondsBefore = gen.getCurrentNrOfBonds();
+  const size_t strandsBefore = gen.getCrosslinkerUniverse().strandFrom.size();
+  const size_t xlinksBefore = gen.getCrosslinkerUniverse().xlinkTypes.size();
+
+  CHECK_THROWS_AS(gen.removeSolubleFraction(true), std::runtime_error);
+  CHECK(gen.getCurrentNrOfAtoms() == atomsBefore);
+  CHECK(gen.getCurrentNrOfBonds() == bondsBefore);
+  CHECK(gen.getCrosslinkerUniverse().strandFrom.size() == strandsBefore);
+  CHECK(gen.getCrosslinkerUniverse().xlinkTypes.size() == xlinksBefore);
+  CHECK_NOTHROW(gen.validateInternalState());
+}
+
+TEST_CASE("Linking warns when simulation box is small relative to R_rms",
+          "[generator][MCUniverseGenerator]")
+{
+  struct CerrCapture
+  {
+    std::ostringstream buffer;
+    std::streambuf* original;
+    CerrCapture()
+      : original(std::cerr.rdbuf(buffer.rdbuf()))
+    {
+    }
+    ~CerrCapture() { std::cerr.rdbuf(original); }
+  };
+
+  {
+    pu::MCUniverseGenerator smallBoxGen(5.0, 5.0, 5.0);
+    smallBoxGen.setSeed(1U);
+    smallBoxGen.setMeanSquaredBeadDistance(1.0);
+    smallBoxGen.addCrosslinkers(4, 4, 2);
+    smallBoxGen.addStrands(4, 99, 1); // R_rms = 10, 3 * R_rms = 30 > 5
+
+    CerrCapture capture;
+    smallBoxGen.linkStrandsToConversion(0.5);
+    CHECK(capture.buffer.str().find(
+            "WARNING: Simulation box minimum thickness") != std::string::npos);
+  }
+
+  {
+    pu::MCUniverseGenerator largeBoxGen(40.0, 40.0, 40.0);
+    largeBoxGen.setSeed(1U);
+    largeBoxGen.setMeanSquaredBeadDistance(1.0);
+    largeBoxGen.addCrosslinkers(4, 4, 2);
+    largeBoxGen.addStrands(4, 99, 1); // R_rms = 10, 3 * R_rms = 30 <= 40
+
+    CerrCapture capture;
+    largeBoxGen.linkStrandsToConversion(0.5);
+    CHECK(capture.buffer.str().find(
+            "WARNING: Simulation box minimum thickness") == std::string::npos);
+  }
 }

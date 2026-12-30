@@ -61,6 +61,13 @@ enum class PositionDistribution
 
 using CrosslinkerUniverse = pylimer_tools::sim::mehp::CrosslinkerUniverse;
 
+inline void
+validateCInfinity(const double cInfinity)
+{
+  INVALIDARG_EXP_IFN(std::isfinite(cInfinity) && cInfinity > 0.0,
+                     "cInfinity must be finite and positive.");
+}
+
 /**
  * @brief Provides the distance beyond which no partner is considered for a
  * strand with N bonds. A negative distance means no limit. Implementations must
@@ -71,7 +78,7 @@ class MaxDistanceProvider
 public:
   virtual ~MaxDistanceProvider() = default;
 
-  virtual double getMaxDistance(double N) const = 0;
+  virtual double getMaxDistance(double N, double cInfinity = 1.) const = 0;
   [[nodiscard]] virtual std::unique_ptr<MaxDistanceProvider> clone() const = 0;
 };
 
@@ -86,7 +93,8 @@ public:
   {
   }
 
-  double getMaxDistance(const double N) const override
+  double getMaxDistance(const double N,
+                        const double /* cInfinity */ = 1.) const override
   {
     return N * this->multiplier;
   }
@@ -119,9 +127,12 @@ public:
   {
   }
 
-  double getMaxDistance(const double N) const override
+  double getMaxDistance(const double N,
+                        const double cInfinity = 1.) const override
   {
-    return this->stdMultiplier * std::sqrt(N * this->innerMultiplier);
+    validateCInfinity(cInfinity);
+    return this->stdMultiplier *
+           std::sqrt(N * this->innerMultiplier * cInfinity);
   }
 
   double getStdMultiplier() const { return this->stdMultiplier; }
@@ -149,7 +160,11 @@ public:
 class NoMaxDistanceProvider : public MaxDistanceProvider
 {
 public:
-  double getMaxDistance(const double N) const override { return -1.; }
+  double getMaxDistance(const double /* N */,
+                        const double /* cInfinity */ = 1.) const override
+  {
+    return -1.;
+  }
 
   [[nodiscard]] std::unique_ptr<MaxDistanceProvider> clone() const override
   {
@@ -230,6 +245,7 @@ public:
     , nrOfAvailableCrosslinkSites(other.nrOfAvailableCrosslinkSites)
     , remainingCrossLinkerFunctionality(other.remainingCrossLinkerFunctionality)
     , xlinkNeighbourList(other.xlinkNeighbourList)
+    , largestRmsWarnedAbout(other.largestRmsWarnedAbout)
     , box(other.box)
   {
     // clone/copy the maxDistanceProvider
@@ -522,6 +538,7 @@ public:
                   const int strandAtomType = 1)
   {
     INVALIDARG_EXP_IFN(nrOfStrands >= 0, "nrOfStrands must be non-negative.");
+    INVALIDARG_EXP_IFN(chainLength >= 0, "chainLength must be non-negative.");
     const std::vector<int> chainLengths(static_cast<size_t>(nrOfStrands),
                                         chainLength);
     return this->addStrands(nrOfStrands, chainLengths, strandAtomType);
@@ -832,12 +849,14 @@ public:
 
   bool linkStrandToStrand(const double cInfinity = 1.)
   {
+    validateCInfinity(cInfinity);
     std::vector<size_t> candidates = this->findFreeStrandEnds();
+    this->warnIfBoxTooSmallForStrandPairs(candidates, cInfinity);
 
     // random order; an end without any partner in reach is skipped
     std::ranges::shuffle(candidates, this->rng);
     for (const size_t strandIdx : candidates) {
-      if (this->linkStrandToStrand(strandIdx, candidates, cInfinity) >= 0) {
+      if (this->linkStrandToStrandImpl(strandIdx, candidates, cInfinity) >= 0) {
         return true;
       }
     }
@@ -952,6 +971,8 @@ private:
   // Empty if outdated, i.e., after any change of the crosslinks other than
   // changeFreeSites().
   std::vector<long int> freeSitesPerBucket;
+  // Strand size of the last warning on the box size, not serialized
+  double largestRmsWarnedAbout = 0.;
   std::vector<std::pair<size_t, double>> nearbyBuckets;
   std::vector<double> cumulativeBucketWeights;
   pylimer_tools::entities::Box box;
@@ -1086,6 +1107,33 @@ private:
     double normalisationFactorInExponential,
     double maxDistance) const;
 
+  [[nodiscard]] double evaluatePartnerLogWeight(
+    size_t from,
+    size_t to,
+    double normalisationFactorInExponential,
+    double maxDistance) const;
+
+  /** The log weight of a link, not considering the free sites */
+  [[nodiscard]] double computeLinkLogWeight(
+    size_t from,
+    size_t to,
+    double normalisationFactorInExponential,
+    double maxDistance) const;
+
+  void warnIfBoxTooSmallForMaxRms(double maxRms);
+
+  void warnIfBoxTooSmallForStrands(const std::vector<size_t>& strandIndices,
+                                   double cInfinity);
+
+  void warnIfBoxTooSmallForStrandPairs(
+    const std::vector<size_t>& strandIndices,
+    double cInfinity,
+    std::optional<size_t> fixedStrandIdx = std::nullopt);
+
+  long int linkStrandToStrandImpl(size_t strandIdx,
+                                  const std::vector<size_t>& candidateStrands,
+                                  double cInfinity);
+
   /**
    * @brief The product of the loop probabilities that apply to a link between
    * the crosslinks `from` and `to`
@@ -1098,19 +1146,26 @@ private:
    */
   [[nodiscard]] long int getAnchorOfFreeStrand(size_t strandIdx) const;
 
-  double getIdealCutoff() const;
+  double getIdealCutoff(double cInfinity = 1.) const;
 
   /**
    * @brief Re-initialize the neighbour list of the crosslinks
    *
    */
-  void resetNeighbourList();
+  void resetNeighbourList(double cInfinity = 1.0);
 
   /**
    * @brief Update the coordinates stored in the neighbour list
    *
    */
   void updateNeighbourListCoordinates();
+
+  /**
+   * @brief Re-initialize the neighbour list only if it does not suit the
+   * current box and cutoff. The methods that add or move crosslinks keep its
+   * coordinates up to date.
+   */
+  void ensureNeighbourList(double cInfinity);
 
   ///// Utility functions
   /**

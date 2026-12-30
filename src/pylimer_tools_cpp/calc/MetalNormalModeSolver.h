@@ -3,6 +3,7 @@
 #include "./SpectralUtils.h"
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <limits>
 #include <vector>
 
 namespace pylimer_tools::calc {
@@ -43,9 +44,15 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
                                 size_t batchSize = 4);
 
 /**
- * @brief Computes Stochastic Lanczos Quadrature (SLQ) spectral nodes and
- * weights on Apple Silicon GPU using batched Metal Lanczos iterations in
- * float32, with tridiagonal eigensolve in float64 on CPU.
+ * @brief Ritz values of `runLanczosMetal` up to this fraction of the largest
+ * diagonal entry are numerical zeros in float32.
+ */
+inline constexpr double METAL_LANCZOS_ZERO_TOLERANCE =
+  4.0 * static_cast<double>(std::numeric_limits<float>::epsilon());
+
+/**
+ * @brief Runs the Lanczos iterations of Stochastic Lanczos Quadrature (SLQ) on
+ * the Apple Silicon GPU, batched and in float32.
  *
  * Zero row sums of the matrix are preserved exactly, but eigenvalues below
  * about 1e-6 times the largest diagonal entry are not resolved in float32.
@@ -54,18 +61,12 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
  * @param numRandomVectors Number of start vectors
  * @param makeStartVector Generator of the (deflated) start vectors
  * @param numSteps Maximum number of Lanczos steps per vector
- * @param totalWeight Number of modes each start vector represents
- * @param outLambdaNodes Output vector receiving positive Ritz eigenvalues
- * @param outDeltaN Output vector receiving quadrature weights
- * @return Number of start vectors that contributed
+ * @return The Lanczos coefficients of each start vector
  */
-size_t
-computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
+std::vector<LanczosCoefficients>
+runLanczosMetal(const Eigen::SparseMatrix<double>& mat,
                 size_t numRandomVectors,
                 const StartVectorGenerator& makeStartVector,
-                size_t numSteps,
-                double totalWeight,
-                std::vector<double>& outLambdaNodes,
-                std::vector<double>& outDeltaN);
+                size_t numSteps);
 
 } // namespace pylimer_tools::calc

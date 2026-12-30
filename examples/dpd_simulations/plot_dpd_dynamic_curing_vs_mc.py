@@ -26,12 +26,24 @@ fundamentally different pathways:
    :math:`\langle b^2 \rangle`.
 
 Here we compare both pathways across 6 independent random seeds at
-stoichiometric balance (:math:`r = 1.0`, :math:`N_{\text{xlinks}} = 100`,
-:math:`N_{\text{strands}} = 200`, :math:`\rho = 3.0`, :math:`L = 11.10`)
+stoichiometric balance (:math:`r = 1.0`, :math:`N_{\text{xlinks}} = 2700`,
+:math:`N_{\text{strands}} = 5400`, :math:`\rho = 3.0`, :math:`L = 33.29`)
 across conversions :math:`p \in [0.55, 0.70, 0.80, 0.88, 0.94]`, spanning the
 mean-field end-linking gel point
 :math:`p_c = 1/\sqrt{r(f - 1)} = 1/\sqrt{3} \approx 0.577`
-(:cite:t:`macosko_new_1976`, :cite:t:`miller_new_1976a`). We evaluate:
+(:cite:t:`macosko_new_1976`, :cite:t:`miller_new_1976a`).
+
+The box has to be this large because ``MCUniverseGenerator`` always connects a
+strand to the nearest periodic image of a crosslinker, so :math:`L/2` must
+clearly exceed the end-to-end distance of the strands
+(:math:`\sqrt{(N+1)\langle b^2 \rangle} = 5.88`; here, :math:`L/2 = 16.65`). In a
+box of only 100 crosslinkers (:math:`L = 11.1`), the MC strands reach a
+root-mean-square end-to-end distance of only 4.6, and the phantom modulus at
+:math:`p = 0.94` is about 40% too low. See
+:doc:`/auto_examples/network_generator/plot_mc_cutoff_and_pbc_artifacts` for
+related artefacts of cutoffs and of the minimum-image convention.
+
+We evaluate:
 
 - **Curing kinetics** :math:`p(t)` and gelation weight fractions
   (:math:`w_{\text{active}}, w_{\text{dangling}}, w_{\text{soluble}}`),
@@ -125,14 +137,16 @@ print(format_benchmark_footnote(data))
 # During DPD dynamic curing, bond formation initially proceeds rapidly as
 # reactive strand ends encounter nearby crosslinkers, then slows markedly
 # above :math:`p \gtrsim 0.85` as unreacted functional groups become dilute
-# and diffusion-limited within the emerging network.
+# and diffusion-limited within the emerging network: :math:`p = 0.88` is reached
+# after :math:`t \approx 45`, :math:`p = 0.94` only after :math:`t \approx 103`.
 #
 # Right below the mean-field end-linking gel point
-# (:math:`p_c = 1/\sqrt{3} \approx 0.577`), the soluble fraction dominates
-# (:math:`w_{\text{sol}} \approx 0.97` for DPD vs. :math:`0.96` for MC at :math:`p = 0.55`).
-# Above :math:`p_c`, both DPD-cured and
-# MC networks exhibit nearly identical active, dangling, and soluble weight
-# fractions, within the 95% confidence intervals.
+# (:math:`p_c = 1/\sqrt{3} \approx 0.577`), practically everything is soluble
+# (:math:`w_{\text{sol}} = 1.000` for DPD and :math:`0.996 \pm 0.010` for MC at
+# :math:`p = 0.55`). Above :math:`p_c`, the active, dangling, and soluble weight
+# fractions of the DPD-cured and MC networks differ by at most 0.02. The
+# confidence intervals mostly overlap; at :math:`p = 0.94`, the active fraction is
+# marginally lower for DPD (:math:`0.862 \pm 0.002` vs. :math:`0.866 \pm 0.002`).
 
 t_cure = np.asarray(data["t_cure_grid"], dtype=float)
 p_kin_mean = np.asarray(data["p_kinetics_mean"], dtype=float)
@@ -225,7 +239,7 @@ ax2.set_title("Network Weight Fractions (MEHP Phantom)")
 ax2.set_xlim(0.52, 0.97)
 ax2.set_ylim(-0.03, 1.03)
 ax2.grid(True, linestyle="--", alpha=0.45)
-ax2.legend(ncol=2, fontsize=8.0, loc="center right")
+ax2.legend(ncol=2, fontsize=8.0, loc="upper center")
 
 plt.tight_layout()
 plt.show()
@@ -238,25 +252,26 @@ plt.show()
 # tertiary, quaternary), where each loop of order :math:`k` contains
 # :math:`k(N + 1)` atoms.
 #
-# Across the conversion sweep, **the primary-loop averages of in-situ DPD curing
-# and matched-box MC synthesis agree within the 95% confidence intervals** across
-# 6 seeds (at :math:`p = 0.94`: :math:`4.00 \pm 3.76` vs. :math:`3.33 \pm 1.43`
-# primary loops per 100 crosslinkers).
-# Two physical effects influence loop statistics in this box, although too weakly
-# to be resolved with 6 seeds:
-# (i) soft repulsive DPD forces (:math:`A = 25`) swell chains slightly
-# (:math:`C_\infty^{\text{eff}} \approx 1.05`) and create a depletion shell
-# around crosslinkers, lowering the probability that a strand returns to the
-# same or an immediately adjacent crosslinker; and
-# (ii) in a periodic box with :math:`L/2 = 5.55 \lesssim \sqrt{(N+1)\langle b^2\rangle} = 5.86`,
-# ``MCUniverseGenerator`` links crosslinkers via minimum-image distances,
-# slightly biasing it toward shorter/self-returning pairs.
+# All counts are given per 100 crosslinkers. **The primary-loop averages of
+# in-situ DPD curing and MC synthesis agree within the 95% confidence intervals**
+# at all conversions (at :math:`p = 0.94`: :math:`2.83 \pm 0.26` vs.
+# :math:`2.74 \pm 0.37`), and so do those of the loops of order 3 and 4.
+# For secondary loops, there is a hint of fewer loops in the DPD networks at the
+# two highest conversions (:math:`0.83 \pm 0.16` vs. :math:`1.12 \pm 0.13` at
+# :math:`p = 0.88`, :math:`1.05 \pm 0.13` vs. :math:`1.32 \pm 0.24` at
+# :math:`p = 0.94`). With 6 seeds and this many comparisons, we would not call it
+# more than that.
+#
+# The slight swelling of the DPD chains by the soft repulsion
+# (:math:`C_\infty^{\text{eff}} \approx 1.05`) lowers the return probability of a
+# Gaussian strand by only about 7%, too little to be resolved here or to explain
+# this difference.
 
 loop_orders = np.asarray(data["loop_orders"], dtype=int)
-dpd_loops_mean = np.asarray(data["dpd_loops_mean"], dtype=float)
-dpd_loops_ci = np.asarray(data["dpd_loops_ci"], dtype=float)
-mc_loops_mean = np.asarray(data["mc_loops_mean"], dtype=float)
-mc_loops_ci = np.asarray(data["mc_loops_ci"], dtype=float)
+dpd_loops_mean = np.asarray(data["dpd_loops_per_100_xlinks_mean"], dtype=float)
+dpd_loops_ci = np.asarray(data["dpd_loops_per_100_xlinks_ci"], dtype=float)
+mc_loops_mean = np.asarray(data["mc_loops_per_100_xlinks_mean"], dtype=float)
+mc_loops_ci = np.asarray(data["mc_loops_per_100_xlinks_ci"], dtype=float)
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.7))
 
@@ -306,7 +321,7 @@ ax1.errorbar(
     label="Secondary loops (MC)",
 )
 ax1.set_xlabel(r"Crosslink conversion $p$")
-ax1.set_ylabel(f"Loop count (per {n_xlinks} crosslinkers)")
+ax1.set_ylabel("Loops per 100 crosslinkers")
 ax1.set_title("Primary & Secondary Loop Accumulation")
 ax1.grid(True, linestyle="--", alpha=0.45)
 ax1.legend(loc="upper left", fontsize=8.5)
@@ -336,7 +351,7 @@ ax2.bar(
 )
 ax2.set_xticks(x_pos)
 ax2.set_xticklabels([f"Order {k}" for k in loop_orders])
-ax2.set_ylabel(f"Loop count at $p = {p_vals[-1]:.2f}$")
+ax2.set_ylabel("Loops per 100 crosslinkers")
 ax2.set_title(rf"Loop-Order Spectrum at $p = {p_vals[-1]:.2f}$")
 ax2.grid(True, axis="y", linestyle="--", alpha=0.45)
 ax2.legend(fontsize=9.0)
@@ -352,20 +367,24 @@ plt.show()
 #
 # - **Crosslink homogeneity**: Soft repulsive DPD forces (:math:`A = 25`)
 #   carve a clear depletion hole in the crosslink--crosslink radial
-#   distribution function :math:`g_{xx}(r)` for :math:`r \lesssim 0.6` and
-#   suppress sub-box count fluctuations to a **sub-Poissonian Fano factor**
-#   (:math:`\sigma_n^2 / \langle n \rangle \approx 0.61 \pm 0.12 < 1`), whereas
-#   white-noise MC crosslinkers exhibit :math:`g_{xx}(r) \approx 1` down to
-#   :math:`r \to 0` and a near-Poissonian Fano factor (:math:`\approx 0.91 \pm 0.42`).
-# - **Strand end-to-end distances** :math:`P(R_{\text{ee}})`: In DPD, strands
-#   equilibrate and wind freely across periodic boundaries, recovering the
-#   untruncated Gaussian distribution with
-#   :math:`R_{\text{ee}}^{\text{rms}} \approx 6.00 \pm 0.08` (close to
-#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} \approx 6.00`).
-#   In ``MCUniverseGenerator``, candidate crosslink pairs are evaluated via
-#   minimum-image distances, which truncates the upper tail of :math:`P(R_{\text{ee}})`
-#   when :math:`L/2 = 5.55 \lesssim R_{\text{ee}}^{\text{rms}}` and compresses
-#   :math:`R_{\text{ee}}^{\text{rms}}` to :math:`\approx 4.61 \pm 0.10`.
+#   distribution function :math:`g_{xx}(r)` for :math:`r \lesssim 0.6`, and
+#   :math:`g_{xx}(r)` stays slightly below 1 up to :math:`r \approx 2.5`. The count
+#   fluctuations in sub-boxes of edge length 3.70 are suppressed to a
+#   **sub-Poissonian Fano factor**
+#   (:math:`\sigma_n^2 / \langle n \rangle = 0.64 \pm 0.04` at :math:`p = 0.94`,
+#   down from :math:`0.88 \pm 0.04` at :math:`p = 0.55`), whereas the white-noise
+#   MC crosslinkers exhibit :math:`g_{xx}(r) \approx 1` down to :math:`r \to 0`,
+#   within the large uncertainty of the smallest distances, and a Fano factor
+#   close to the Poissonian value of 1 (0.98 to 1.04 across the conversions).
+# - **Strand end-to-end distances** :math:`P(R_{\text{ee}})`: Both distributions
+#   are close to the ideal Gaussian. For MC,
+#   :math:`R_{\text{ee}}^{\text{rms}} = 5.88 \pm 0.03` is that of the ideal chain,
+#   :math:`\sqrt{(N+1) \langle b^2 \rangle} = 5.88`. The DPD strands are about 2.5%
+#   longer, :math:`R_{\text{ee}}^{\text{rms}} = 6.02 \pm 0.05`, as expected from
+#   the swelling measured in the melt before curing:
+#   :math:`\sqrt{(N+1) C_\infty^{\text{eff}} \langle b^2 \rangle} = 6.02`.
+#   Practically no strand reaches :math:`L/2 = 16.65`, i.e., the box does not
+#   truncate the distributions.
 
 r_grid = np.asarray(data["rdf_centers"], dtype=float)
 dpd_gxx = np.asarray(data["dpd_g_xx_final_mean"], dtype=float)
@@ -410,28 +429,31 @@ ax1.fill_between(
     alpha=0.20,
 )
 ax1.axhline(1.0, color="#555555", ls=":", lw=1.2, label="Ideal gas ($g = 1$)")
-ax1.set_xlabel(r"Crosslink--crosslink distance $r$ [DPD units]")
+ax1.set_xlabel(r"Crosslink–crosslink distance $r$ [DPD units]")
 ax1.set_ylabel(r"Radial distribution $g_{xx}(r)$")
 ax1.set_title(rf"Spatial Crosslink Homogeneity ($p = {p_vals[-1]:.2f}$)")
 ax1.set_xlim(0.0, float(r_grid[-1]))
-ax1.set_ylim(0.0, 1.45)
+ax1.set_ylim(0.0, 1.85)
 ax1.grid(True, linestyle="--", alpha=0.45)
-ax1.legend(loc="lower right", fontsize=8.5)
+ax1.legend(loc="upper right", fontsize=8.5)
 
+n_grid = int(data["n_subbox_grid"])
 fano_dpd = float(data["dpd_fano_mean"][-1])
 fano_dpd_ci = float(data["dpd_fano_ci"][-1])
 fano_mc = float(data["mc_fano_mean"][-1])
 fano_mc_ci = float(data["mc_fano_ci"][-1])
 ax1.text(
-    0.04,
-    0.94,
+    0.96,
+    0.06,
     (
-        "Sub-box Fano factor ($3^3$ grid):\n"
+        f"Sub-box Fano factor (${n_grid}^3$ grid, edge {box_l / n_grid:.2f}):\n"
         f"  DPD: {fano_dpd:.2f} ± {fano_dpd_ci:.2f} (sub-Poissonian)\n"
-        f"  MC : {fano_mc:.2f} ± {fano_mc_ci:.2f} (Poissonian)"
+        f"  MC : {fano_mc:.2f} ± {fano_mc_ci:.2f} (near-Poissonian)"
     ),
     transform=ax1.transAxes,
-    va="top",
+    ha="right",
+    va="bottom",
+    multialignment="left",
     fontsize=8.5,
     bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "alpha": 0.9},
 )
@@ -480,6 +502,7 @@ ax2.plot(
 )
 ax2.axvline(
     0.5 * box_l,
+    ymax=0.7,
     color="#d62728",
     ls="-.",
     lw=1.2,
@@ -504,9 +527,18 @@ plt.show()
 # :cite:t:`bernhard_phantom_2025`) in both the phantom limit
 # (:attr:`~pylimer_tools_cpp.EntanglementMode.NONE`) and the entangled limit
 # (:attr:`~pylimer_tools_cpp.EntanglementMode.MERGED_LINKS` with 5% randomly
-# sampled entanglements). Because DPD-cured strands are untruncated across
-# periodic boundaries, DPD-cured networks yield consistently higher phantom and entangled
-# shear moduli across the entire post-gel conversion range.
+# sampled entanglements).
+#
+# The moduli of the DPD-cured networks are slightly higher than those of the MC
+# networks. In the phantom limit, the ratio is 1.07 at :math:`p = 0.88` and 1.06 at
+# :math:`p = 0.94`. This is consistent with the slight swelling of the DPD chains
+# (:math:`C_\infty^{\text{eff}} = 1.05 \pm 0.01`), since the phantom modulus scales
+# with the mean squared end-to-end distance of the strands, and the MC networks are
+# generated with :math:`C_\infty = 1`. Closer to the gel point, where the modulus is
+# small and sensitive to the structure, the ratio is larger (1.13 at
+# :math:`p = 0.80`, 1.32 at :math:`p = 0.70`). In the entangled limit, the ratio is
+# 1.07 to 1.09 at all conversions, i.e., somewhat more than the swelling alone
+# suggests. We have not investigated where the rest comes from.
 #
 # **Two important DPD limitations to keep in mind**:
 #
@@ -637,14 +669,15 @@ plt.show()
 # Summary Table
 # -------------
 # Quantitative comparison of DPD dynamic curing vs. ``MCUniverseGenerator``
-# across all five conversion snapshots (mean across 6 seeds).
+# across all five conversion snapshots (mean across 6 seeds; primary loops per
+# 100 crosslinkers).
 
 summary_df = pd.DataFrame(
     {
         "p": np.round(p_vals, 2),
         "t_cure": np.round(snap_t, 1),
-        "Loops(1) DPD": np.round(dpd_loops_mean[:, 0], 2),
-        "Loops(1) MC": np.round(mc_loops_mean[:, 0], 2),
+        "Loops(1)/100 DPD": np.round(dpd_loops_mean[:, 0], 2),
+        "Loops(1)/100 MC": np.round(mc_loops_mean[:, 0], 2),
         "Fano DPD": np.round(data["dpd_fano_mean"], 2),
         "Fano MC": np.round(data["mc_fano_mean"], 2),
         "R_ee DPD": np.round(data["dpd_ree_rms_mean"], 2),

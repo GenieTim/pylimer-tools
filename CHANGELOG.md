@@ -1,5 +1,52 @@
 # Changelog
 
+## main
+
+### Breaking Changes
+- `UniverseSequence`:
+  - `compute_msd_for_atoms`, `compute_msd_for_atom_properties` and `compute_distance_autocorrelation_from_to` average over all time origins by default (`nr_of_origins=-1`) instead of 25, if there are at least 32 uniformly spaced frames and `reduce_memory=False`. This changes their results, and lowers the statistical error. Pass `nr_of_origins=25` for the previous behaviour.
+  - Decreasing timesteps in a dump file raise an error in these methods, instead of silently using the frames after the last reset only. Pass `timestep_reset_policy=TimestepResetPolicy.USE_AFTER_LAST_RESET` for the previous behaviour.
+  - `compute_vector_from_to_atoms` and `compute_distance_from_to_atoms` return NumPy arrays of shape `(n_frames, n_pairs, 3)` and `(n_frames, n_pairs)` instead of lists.
+  - Both of them include the frames before a reset of the timestep, which were skipped before.
+  - Dump files without atom ids raise a `RuntimeError`.
+- `NormalModeAnalyzer.solve_approx()` without a configuration uses `HybridConfig()` for all sizes, instead of SLQ above 30000 nodes, which did not resolve the slowest modes. Above about 2.7 million nodes, it computes fewer low modes exactly, to limit the memory. Pass `SLQConfig()` for the previous behaviour.
+- `MCUniverseGenerator`:
+  - The same seed can give a different network, and different entanglements, than before.
+  - The `add_*` methods reject negative counts and invalid chain lengths, and the `link_*` methods a `c_infinity` that is not finite and positive, with a `ValueError`.
+  - C++: `MaxDistanceProvider::getMaxDistance` takes $C_\infty$ as second argument.
+- `prepare_structure_generation`, `generate_structure` and `is_active_network` validate their arguments, and raise a `ValueError` for invalid ones, e.g., a `target_p` outside [0, 1]. They take keyword arguments only.
+
+### New Features
+- `NetworkGenerationConfig` collects the settings of `pylimer_tools.generate_network`. Its functions accept it as `config`, or its fields as keyword arguments.
+- `UniverseSequence` supports slices and negative indices, and `max_tau` for `compute_distance_autocorrelation_from_to`. `max_tau` is in timesteps, or in frames for a sequence of data files.
+- The computations of `UniverseSequence` release the GIL, and one sequence can be used from several threads.
+- Universes read from dump files keep the angles and dihedral angles of the initial data file.
+- `NormalModeSpectrum` accepts a `zero_tolerance`.
+- `MaxDistanceProvider.get_max_distance()` accepts `c_infinity`.
+- `MCUniverseGenerator` warns if the box is thinner than three times the root-mean-square end-to-end distance of the strands to link, since the minimum-image convention then compresses them.
+
+### Bug Fixes
+- Fix the units of the `ParameterType.KG_LJ` parameters: `.to(params.get("distance_units"))` returned lengths in nm instead of $\sigma$, and `get_entanglement_density()` returned the density per nm³ instead of per $\sigma^3$ (4.3 times too high for PDMS). This affected the networks and moduli of `pylimer-generate-network` and `pylimer-analyse-networks` with `KG_LJ`; the `GAUSSIAN` and `KUHN` parameters are unchanged. `distance_units` is now 1 `lj_sigma`, a unit of its own, instead of a quantity in nm. `Parameters` raises a `ValueError` for `distance_units` with a magnitude other than 1.
+- `UniverseSequence`: the mean square displacement, distance vectors and autocorrelations of wrapped dump files without image flags ignored that atoms cross the periodic boundaries. They are unwrapped along the trajectory now, assuming that no atom moves by more than half the box between two frames.
+- `MCUniverseGenerator`:
+  - The `c_infinity` of the `link_*` methods was not considered in the maximum distance of `use_zscore_max_distance()`, which truncated the strands for $C_\infty > 1$.
+  - `sample_entanglements` with an explicit `seed` sampled the entanglements for other strand conformations than those of `get_universe()`. Adding them to that universe, e.g., as bonds, connected beads far apart, which overestimated its modulus more than two-fold in the example on the limitations of KPM. The moduli from `get_mehp_simulator()` only change within the statistical uncertainty.
+  - Partners very far away compared to the length of the strand had a weight of zero, i.e., could not be linked.
+  - `link_strands_to_conversion` could stop before the target conversion with more strand ends than crosslink sites, if some ends found no partner, e.g., with loops disabled.
+  - `link_strands_to_soluble_fraction` could miss its target if there are more strand ends than crosslink sites.
+  - `remove_soluble_fraction` removed the free strands also if it failed.
+- `NormalModeAnalyzer` handles matrices with negative eigenvalues, and recognises zero modes relative to the largest eigenvalue, i.e., for any magnitude of the spring weights.
+- `pylimer-generate-network`, `pylimer-analyse-networks`, `pylimer-basic-lammps-stats` and `pylimer-displace-randomly` report invalid input as an error message instead of a traceback.
+
+### Documentation
+- The example caches affected by the changes above are recomputed. The results agree with the previous ones within the statistical uncertainty, except for the modulus of networks with entanglements as permanent bonds in the example on the limitations of KPM, which was more than twice too high (see `sample_entanglements` above).
+
+### Performance
+- `UniverseSequence.compute_vector_from_to_atoms` is about 19 times faster for a trajectory of 74000 frames of 32 atoms (35 ms instead of 660 ms).
+- `ComputeBackend.AUTO` uses Metal for the approximate methods of `NormalModeAnalyzer` (`KPMConfig`, `SLQConfig`, `HybridConfig`) from 10000 instead of 3000 nodes with 12 or more CPU threads, where it was up to 4 times slower than the CPU. With fewer threads, where Metal pays off earlier, the limit decreases to 3000 nodes. As Metal computes in single precision, results for networks in between change slightly.
+- `SLQConfig` and `HybridConfig` solve the tridiagonal eigenproblems of the Lanczos runs in parallel with Metal, too, and without computing full eigenvectors: SLQ of 4000 nodes takes 14 ms instead of 71 ms with Metal, and 11 ms instead of 16 ms on the CPU (M3 Pro).
+- Small networks and `ComputeBackend.CPU` do not compile the Metal shaders anymore, which took about 45 ms in the first call.
+
 ## v0.10.0
 
 This release adds a Metal GPU backend and many options from the literature to the `DPDSimulator`, reads and writes compressed files, speeds up most analyses, and fixes many bugs in the simulators, readers and statistics. Many entries below change results, also for the same seed; read the breaking changes before upgrading.
@@ -24,7 +71,7 @@ This release adds a Metal GPU backend and many options from the literature to th
   - Slip-springs no longer shift onto beads of the crosslinker type.
   - Bond formation is attempted when the *global* step is a multiple of `attempt_bond_formation_every`, instead of counting from the start of every `run_simulation` call.
   - Pair forces on the CPU are evaluated in cell order, so the same seed assigns the random numbers to other pairs than before.
-  - The caches of the curing, shear deformation and slip-spring rheology examples are recomputed accordingly. Their averages agree with the previous ones within the statistical uncertainty.
+  - The caches of the curing, shear deformation and slip-spring rheology examples are recomputed accordingly. The averages of the latter two agree with the previous ones within the statistical uncertainty. Those of the curing example do not: it uses 2700 instead of 100 crosslinkers now, since the strands of `MCUniverseGenerator` were truncated in the small box, which lowered their moduli.
 - `DataFileWriter` compresses its output if the file name ends in `.gz`, `.gzip`, `.zst` or `.zstd`; pass `CompressionFormat.NONE` to `config_compression()` for the previous behaviour.
 - `DPDSimulator`:
   - Slip-spring relocation uses the Metropolis–Hastings criterion by default; `config_slip_spring_relocation_acceptance(SlipSpringRelocationAcceptance.METROPOLIS)` selects the published rule, which violates detailed balance.
@@ -488,6 +535,7 @@ This release replaces the `igraph` dependency with a custom `UniverseState` / `B
 - Remove obsolete downstream `pyodide-recipes` sync automation now that PyPI directly hosts WebAssembly wheels.
 
 ### Normal Mode Analysis & Rheology
+- Fix the rounding of near-zero eigenvalues in `NormalModeAnalyzer` (since v0.3.0), which could set the slowest non-zero mode to zero, e.g., return the eigenvalues 0, 0, 3 instead of 0, 3, 3 for a ring of three beads. This affected $G(t)$, $G'$, $G''$ and `get_nr_of_soluble_clusters`. `find_sparse_eigenvalues` could return zero instead of the largest requested eigenvalue.
 - Add `NormalModeSolver` enum (`AUTO`, `DENSE_LAPACK`, `DENSE_EIGEN`, `SPARSE_SLICING`) and solver string selection to `NormalModeAnalyzer.find_all_eigenvalues`.
 - Add connected component decomposition (`decompose_components`) with analytical solutions for simple linear Rouse chains and ring polymers.
 - Implement sparse slicing eigenvalue solver (`SPARSE_SLICING`) based on Sylvester's Law of Inertia with `Eigen::SimplicialLDLT` and `Spectra::SymEigsShiftSolver`.

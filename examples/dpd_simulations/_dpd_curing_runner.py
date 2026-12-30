@@ -31,6 +31,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 # Ensure examples/ is importable for _example_cache
 _EXAMPLES_DIR = str(Path(__file__).resolve().parents[1])
@@ -66,7 +67,8 @@ class MEHPEntanglementRegime(Enum):
 class _CuringStudyConfig:
     """Physical and numerical parameters for the DPD curing vs. MC study."""
 
-    n_xlinks: int = 100
+    # Large enough to pass _check_box_size
+    n_xlinks: int = 2700
     f_xlink: int = 4
     strand_length: int = 20
     rho_bead: float = 3.0
@@ -84,11 +86,13 @@ class _CuringStudyConfig:
     ent_upper_cutoff: float = 2.0
     ent_lower_cutoff: float = 0.5
     ent_same_strand_cutoff: float = 2.0
-    n_subbox_grid: int = 3
+    # Fixed lengths, so that the Fano factor and g_xx(r) do not depend on the box size
+    subbox_size_target: float = 3.7
     max_loop_order: int = 4
+    rdf_max: float = 5.55
     n_rdf_bins: int = 25
-    n_ree_bins: int = 20
-    ree_hist_max: float = 14.0
+    n_ree_bins: int = 24
+    ree_hist_max: float = 18.0
     seeds: Tuple[int, ...] = (101, 102, 103, 104, 105, 106)
 
     @property
@@ -116,8 +120,30 @@ class _CuringStudyConfig:
         """Cubic simulation box edge length L."""
         return self.volume ** (1.0 / 3.0)
 
+    @property
+    def n_subbox_grid(self) -> int:
+        """Sub-boxes per box edge for the Fano factor, at about the target size."""
+        return max(1, round(self.box_l / self.subbox_size_target))
+
 
 _DEFAULT_CONFIG: _CuringStudyConfig = _CuringStudyConfig()
+
+
+def _check_box_size(cfg: _CuringStudyConfig) -> None:
+    """Raise if the box is small enough to distort the MC networks or g_xx(r).
+
+    MCUniverseGenerator links to the nearest periodic image, which truncates the
+    strands unless L/2 is well above their root-mean-square end-to-end distance.
+    """
+    half_box = 0.5 * cfg.box_l
+    r_rms = float(np.sqrt((cfg.strand_length + 1) * 3.0 * cfg.kbt / cfg.spring_k))
+    if half_box < 2.5 * r_rms:
+        raise ValueError(
+            f"L/2 = {half_box:.2f} is below 2.5 times the ideal strand end-to-end "
+            f"distance ({r_rms:.2f}); increase n_xlinks."
+        )
+    if half_box < cfg.rdf_max:
+        raise ValueError(f"rdf_max = {cfg.rdf_max} exceeds L/2 = {half_box:.2f}.")
 
 
 def _build_precursor_universe(seed: int, cfg: _CuringStudyConfig) -> pt.Universe:
@@ -194,23 +220,20 @@ def _compute_crosslink_spatial_metrics(
         counts[a, b, c] += 1.0
     fano = float(np.var(counts, ddof=1) / np.mean(counts))
 
-    # Minimum-image crosslink-crosslink pair distances
-    diff = wrapped[:, None, :] - wrapped[None, :, :]
-    diff[:, :, 0] -= lx * np.round(diff[:, :, 0] / lx)
-    diff[:, :, 1] -= ly * np.round(diff[:, :, 1] / ly)
-    diff[:, :, 2] -= lz * np.round(diff[:, :, 2] / lz)
-    dists = np.linalg.norm(diff, axis=-1)
-
+    # Periodic crosslink-crosslink pair distances (valid up to half the box length).
+    # np.mod can round up to exactly L, which cKDTree does not accept.
+    box_lengths = np.array([lx, ly, lz])
+    tree = cKDTree(np.where(wrapped >= box_lengths, 0.0, wrapped), boxsize=box_lengths)
     n_x = len(wrapped)
-    triu = dists[np.triu_indices(n_x, k=1)]
-    hist, _ = np.histogram(triu, bins=rdf_edges)
+    # Every pair is counted twice; the self-pairs cancel in the difference
+    ordered_pairs = np.diff(tree.count_neighbors(tree, rdf_edges)).astype(float)
     shell_vol = (4.0 / 3.0) * np.pi * (rdf_edges[1:] ** 3 - rdf_edges[:-1] ** 3)
     rho_x = float(n_x) / vol
-    g_xx = (2.0 * hist.astype(float)) / (float(n_x) * rho_x * shell_vol)
+    g_xx = ordered_pairs / (float(n_x) * rho_x * shell_vol)
 
-    # Mean nearest-neighbor crosslink distance
-    np.fill_diagonal(dists, np.inf)
-    mean_nn = float(np.mean(np.min(dists, axis=1)))
+    # Mean nearest-neighbor crosslink distance (k = 1 is the crosslinker itself)
+    nn_dists, _ = tree.query(tree.data, k=2)
+    mean_nn = float(np.mean(nn_dists[:, 1]))
     return fano, g_xx, mean_nn
 
 
@@ -226,13 +249,13 @@ def _analyze_network_snapshot(
     box = universe.get_box()
     vol = float(box.get_lx() * box.get_ly() * box.get_lz())
 
-    # 1. Loop spectrum up to max_loop_order
+    # 1. Loop spectrum up to max_loop_order, normalised to loops per 100 crosslinkers
     stride = cfg.strand_length + 1
     max_atoms = cfg.max_loop_order * stride + 2
     loop_counts_atoms = universe.count_loop_lengths(max_length=max_atoms)
-    loop_counts = np.array(
+    loops_per_100_xlinks = (100.0 / cfg.n_xlinks) * np.array(
         [
-            int(loop_counts_atoms.get(order * stride, 0))
+            loop_counts_atoms.get(order * stride, 0)
             for order in range(1, cfg.max_loop_order + 1)
         ],
         dtype=float,
@@ -289,7 +312,7 @@ def _analyze_network_snapshot(
     w_active_ent = float(mehp_ent.get_active_weight_fraction())
 
     return {
-        "loops": loop_counts,
+        "loops_per_100_xlinks": loops_per_100_xlinks,
         "fano": fano,
         "g_xx": g_xx,
         "mean_nn": mean_nn,
@@ -433,7 +456,7 @@ def _run_single_seed(
                 rdf_edges=rdf_edges,
                 ree_edges=ree_edges,
             )
-            loops_arr[c_idx] = metrics["loops"]
+            loops_arr[c_idx] = metrics["loops_per_100_xlinks"]
             fano_arr[c_idx] = metrics["fano"]
             mean_nn_arr[c_idx] = metrics["mean_nn"]
             ree_rms_arr[c_idx] = metrics["ree_rms"]
@@ -447,7 +470,7 @@ def _run_single_seed(
                 g_xx_final = metrics["g_xx"]
                 ree_hist_final = metrics["ree_hist"]
 
-        result[f"{key}_loops"] = loops_arr
+        result[f"{key}_loops_per_100_xlinks"] = loops_arr
         result[f"{key}_fano"] = fano_arr
         result[f"{key}_mean_nn"] = mean_nn_arr
         result[f"{key}_ree_rms"] = ree_rms_arr
@@ -552,12 +575,13 @@ def run_dpd_curing_study(max_workers: Optional[int] = None) -> Dict[str, Any]:
     """
     t0 = time.perf_counter()
     cfg = _DEFAULT_CONFIG
+    _check_box_size(cfg)
     n_seeds = len(cfg.seeds)
     effective_workers = min(resolve_max_workers(max_workers), n_seeds)
     configure_process_threading(effective_workers, verbose=True)
 
     t_cure_grid = np.linspace(0.0, cfg.t_cure_max, 61)
-    rdf_edges = np.linspace(0.0, 0.5 * cfg.box_l, cfg.n_rdf_bins + 1)
+    rdf_edges = np.linspace(0.0, cfg.rdf_max, cfg.n_rdf_bins + 1)
     rdf_centers = 0.5 * (rdf_edges[:-1] + rdf_edges[1:])
     ree_edges = np.linspace(0.0, cfg.ree_hist_max, cfg.n_ree_bins + 1)
     ree_centers = 0.5 * (ree_edges[:-1] + ree_edges[1:])
@@ -611,6 +635,7 @@ def run_dpd_curing_study(max_workers: Optional[int] = None) -> Dict[str, Any]:
         "rho_bead": np.array(cfg.rho_bead, dtype=float),
         "box_l": np.array(cfg.box_l, dtype=float),
         "volume": np.array(cfg.volume, dtype=float),
+        "n_subbox_grid": np.array(cfg.n_subbox_grid, dtype=int),
         "dpd_a": np.array(cfg.dpd_a, dtype=float),
         "dpd_sigma": np.array(cfg.dpd_sigma, dtype=float),
         "spring_k": np.array(cfg.spring_k, dtype=float),
@@ -645,7 +670,7 @@ def run_dpd_curing_study(max_workers: Optional[int] = None) -> Dict[str, Any]:
     for method in (SynthesisMethod.DPD_CURING, SynthesisMethod.MC_GENERATOR):
         key = method.value
         for field in (
-            "loops",
+            "loops_per_100_xlinks",
             "fano",
             "mean_nn",
             "ree_rms",

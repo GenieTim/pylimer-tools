@@ -16,19 +16,31 @@ namespace pylimer_tools::bindings {
 using IntArray = pybind11::array_t<int64_t>;
 using IntArrayDict = pybind11::typing::Dict<pybind11::str, IntArray>;
 
+/**
+ * Hand a vector's memory over to a NumPy array of the given shape. The elements
+ * can also be fixed-size vectors of the scalar.
+ */
+template<typename Element, typename Scalar = Element>
+[[nodiscard]] inline pybind11::array_t<Scalar>
+toArray(std::vector<Element>&& values, pybind11::array::ShapeContainer shape)
+{
+  static_assert(sizeof(Element) % sizeof(Scalar) == 0);
+  auto owned = std::make_unique<std::vector<Element>>(std::move(values));
+  const Scalar* const data = reinterpret_cast<const Scalar*>(owned->data());
+  const pybind11::capsule owner(owned.get(), [](void* pointer) {
+    delete static_cast<std::vector<Element>*>(pointer);
+  });
+  (void)owned.release();
+  return pybind11::array_t<Scalar>(std::move(shape), data, owner);
+}
+
 /** Hand a vector's memory over to a one-dimensional NumPy array */
 template<typename Scalar>
 [[nodiscard]] inline pybind11::array_t<Scalar>
 toArray(std::vector<Scalar>&& values)
 {
-  auto owned = std::make_unique<std::vector<Scalar>>(std::move(values));
-  const pybind11::ssize_t size = static_cast<pybind11::ssize_t>(owned->size());
-  const Scalar* const data = owned->data();
-  const pybind11::capsule owner(owned.get(), [](void* pointer) {
-    delete static_cast<std::vector<Scalar>*>(pointer);
-  });
-  (void)owned.release();
-  return pybind11::array_t<Scalar>(size, data, owner);
+  const pybind11::ssize_t size = static_cast<pybind11::ssize_t>(values.size());
+  return toArray(std::move(values), { size });
 }
 
 /** Convert integers to int64; without a copy if they already are */

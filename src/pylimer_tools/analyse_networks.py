@@ -35,7 +35,11 @@ from pylimer_tools_cpp import (
 
 
 @click.command()
-@click.argument("files", nargs=-1, type=click.Path(exists=True))
+@click.argument(
+    "files",
+    nargs=-1,
+    type=click.Path(exists=True, dir_okay=False, readable=True),
+)
 @click.option("--crosslinker-type", type=int, default=2)
 @click.option(
     "--polymer-name",
@@ -45,8 +49,8 @@ from pylimer_tools_cpp import (
 )
 @click.option(
     "--parameter-type",
-    type=click.Choice(["GAUSSIAN", "KG_LJ", "KUHN"], case_sensitive=False),
-    default="GAUSSIAN",
+    type=click.Choice([pt.name for pt in ParameterType], case_sensitive=False),
+    default=ParameterType.GAUSSIAN.name,
     help="Type of parameters to use for the polymer model.",
 )
 def cli(
@@ -62,149 +66,148 @@ def cli(
       - files: list of files to read
     """
     click.echo(f"Processing {len(files)} files")
-    params = get_parameters_for_polymer(
-        polymer_name=polymer_name,
-        parameter_type=ParameterType[parameter_type.upper()],
-    )
-    base_distance_quantity = params.get_base_distance_units()
-    base_distance_unit = base_distance_quantity.units
-    sim_length_unit = (
-        str(base_distance_unit)
-        if (
-            not base_distance_quantity.dimensionless
-            and base_distance_quantity.magnitude == 1
+    try:
+        params = get_parameters_for_polymer(
+            polymer_name=polymer_name,
+            parameter_type=ParameterType[parameter_type.upper()],
         )
-        else "u"
-    )
+        distance_unit_in_nm: float = (
+            params.get_base_distance_units().to("nanometer").magnitude
+        )
+        sim_length_unit = "nanometer" if distance_unit_in_nm == 1 else "u"
 
-    for file_path in files:
-        click.echo(
-            "\nAnalysing File with {} units ".format(params.get_name()) + file_path
-        )
-
-        universe = read_data_file(file_path)
-
-        click.echo(
-            "Size: {}. Volume: {} {}^3 (ρ = {} atoms/{}^3)".format(
-                universe.get_nr_of_atoms(),
-                universe.get_volume(),
-                sim_length_unit,
-                universe.get_nr_of_atoms() / universe.get_volume(),
-                sim_length_unit,
-            )
-        )
-        click.echo(
-            "{} atoms and {} bonds, {} angles, {} dihedrals".format(
-                universe.get_nr_of_atoms(),
-                universe.get_nr_of_bonds(),
-                universe.get_nr_of_angles(),
-                universe.get_nr_of_dihedral_angles(),
-            )
-        )
-        bond_lengths = universe.compute_bond_lengths()
-        positive_bond_lengths = bond_lengths[bond_lengths > 0]
-        if len(positive_bond_lengths) > 0:
+        for file_path in files:
             click.echo(
-                "Bond length b: <b> = {} {}, (min: {}, max: {}, median: {}) {}, <b^2> = {} {}^2".format(
-                    positive_bond_lengths.mean(),
+                "\nAnalysing File with {} units ".format(params.get_name()) + file_path
+            )
+
+            universe = read_data_file(file_path)
+            volume: float = universe.get_volume()
+            if volume <= 0.0:
+                raise ValueError(
+                    f"Structure in '{file_path}' has non-positive volume ({volume})."
+                )
+
+            click.echo(
+                "Size: {}. Volume: {} {}^3 (ρ = {} atoms/{}^3)".format(
+                    universe.get_nr_of_atoms(),
+                    volume,
                     sim_length_unit,
-                    positive_bond_lengths.min(),
-                    positive_bond_lengths.max(),
-                    np.median(positive_bond_lengths),
-                    sim_length_unit,
-                    np.square(positive_bond_lengths).mean(),
+                    universe.get_nr_of_atoms() / volume,
                     sim_length_unit,
                 )
             )
-        else:
-            click.echo("Bond length b: n/a (no positive bond lengths)")
-
-        end_to_end_distances = universe.compute_end_to_end_distances(
-            crosslinker_type=crosslinker_type, derive_image_flags=True
-        )
-        if len(end_to_end_distances) > 0:
             click.echo(
-                "End to end distance R_ee: <R_ee> = {} {}, <R_ee^2> = {} {}^2".format(
-                    end_to_end_distances.mean(),
-                    sim_length_unit,
-                    (end_to_end_distances**2).mean(),
-                    sim_length_unit,
+                "{} atoms and {} bonds, {} angles, {} dihedrals".format(
+                    universe.get_nr_of_atoms(),
+                    universe.get_nr_of_bonds(),
+                    universe.get_nr_of_angles(),
+                    universe.get_nr_of_dihedral_angles(),
                 )
             )
-        else:
-            click.echo("End to end distance R_ee: n/a")
+            bond_lengths = universe.compute_bond_lengths()
+            positive_bond_lengths = bond_lengths[bond_lengths > 0]
+            if len(positive_bond_lengths) > 0:
+                click.echo(
+                    "Bond length b: <b> = {} {}, (min: {}, max: {}, median: {}) {}, <b^2> = {} {}^2".format(
+                        positive_bond_lengths.mean(),
+                        sim_length_unit,
+                        positive_bond_lengths.min(),
+                        positive_bond_lengths.max(),
+                        np.median(positive_bond_lengths),
+                        sim_length_unit,
+                        np.square(positive_bond_lengths).mean(),
+                        sim_length_unit,
+                    )
+                )
+            else:
+                click.echo("Bond length b: n/a (no positive bond lengths)")
 
-        click.echo(
-            "For {} molecules of mean length of {} atoms".format(
-                universe.get_nr_of_molecules(crosslinker_type),
-                universe.compute_mean_strand_length(crosslinker_type),
+            end_to_end_distances = universe.compute_end_to_end_distances(
+                crosslinker_type=crosslinker_type, derive_image_flags=True
             )
-        )
-        click.echo(
-            "f = {}, r = {}, crosslinker conversion p_A = {}, "
-            "extent of reaction max(p_A, p_B) = {}, D = {}".format(
-                universe.determine_functionality_per_type().get(crosslinker_type, 0),
-                compute_stoichiometric_imbalance(universe, crosslinker_type),
-                compute_crosslinker_conversion(universe, crosslinker_type),
-                compute_extent_of_reaction(universe, crosslinker_type),
-                universe.compute_polydispersity_index(crosslinker_type),
+            if len(end_to_end_distances) > 0:
+                click.echo(
+                    "End to end distance R_ee: <R_ee> = {} {}, <R_ee^2> = {} {}^2".format(
+                        end_to_end_distances.mean(),
+                        sim_length_unit,
+                        (end_to_end_distances**2).mean(),
+                        sim_length_unit,
+                    )
+                )
+            else:
+                click.echo("End to end distance R_ee: n/a")
+
+            click.echo(
+                "For {} molecules of mean length of {} atoms".format(
+                    universe.get_nr_of_molecules(crosslinker_type),
+                    universe.compute_mean_strand_length(crosslinker_type),
+                )
             )
-        )
-
-        # Conduct force balance analysis
-        mehp: MEHPSimulator = MEHPSimulator.construct_with_random_entanglements(
-            universe,
-            int(params.get_entanglement_density() * universe.get_volume()),
-            params.get_sampling_cutoff(),
-            crosslinker_type=crosslinker_type,
-            entanglement_mode=EntanglementMode.MERGED_LINKS,
-        )
-        mehp.set_force_evaluator(HookeanForceEvaluator(1.0))
-
-        solver_config: MEHPLinearSolverConfig = MEHPLinearSolverConfig()
-        solver_config.solver = SLESolver.DEFAULT
-        solver_config.slip_mode = SlipMode.FIXED
-        solver_config.simplification_mode = (
-            StructureSimplificationMode.NO_SIMPLIFICATION
-        )
-        mehp.run(solver_config)
-
-        click.echo(
-            "Shear Modulus [MPa]: {:.2f}".format(
-                params.get_gamma_conversion_factor().to("MPa").magnitude
-                * mehp.get_gamma_factors(
-                    params.get("R02").to(params.get("distance_units") ** 2).magnitude
-                ).sum()
-                / universe.get_volume()
+            click.echo(
+                "f = {}, r = {}, crosslinker conversion p_A = {}, "
+                "extent of reaction max(p_A, p_B) = {}, D = {}".format(
+                    universe.determine_functionality_per_type().get(
+                        crosslinker_type, 0
+                    ),
+                    compute_stoichiometric_imbalance(universe, crosslinker_type),
+                    compute_crosslinker_conversion(universe, crosslinker_type),
+                    compute_extent_of_reaction(universe, crosslinker_type),
+                    universe.compute_polydispersity_index(crosslinker_type),
+                )
             )
-        )
-        click.echo(
-            "w_sol = {:.3f}, w_dang = {:.3f}, w_active = {:.3f}".format(
-                mehp.get_soluble_weight_fraction(),
-                mehp.get_dangling_weight_fraction(),
-                mehp.get_active_weight_fraction(),
-            )
-        )
 
-        click.echo("")
-    if base_distance_quantity.dimensionless:
+            # Conduct force balance analysis
+            mehp: MEHPSimulator = MEHPSimulator.construct_with_random_entanglements(
+                universe,
+                int(params.get_entanglement_density() * volume),
+                params.get_sampling_cutoff(),
+                crosslinker_type=crosslinker_type,
+                entanglement_mode=EntanglementMode.MERGED_LINKS,
+            )
+            mehp.set_force_evaluator(HookeanForceEvaluator(1.0))
+
+            solver_config: MEHPLinearSolverConfig = MEHPLinearSolverConfig()
+            solver_config.solver = SLESolver.DEFAULT
+            solver_config.slip_mode = SlipMode.FIXED
+            solver_config.simplification_mode = (
+                StructureSimplificationMode.NO_SIMPLIFICATION
+            )
+            mehp.run(solver_config)
+
+            click.echo(
+                "Shear Modulus [MPa]: {:.2f}".format(
+                    params.get_gamma_conversion_factor().to("MPa").magnitude
+                    * mehp.get_gamma_factors(
+                        params.get("R02")
+                        .to(params.get("distance_units") ** 2)
+                        .magnitude
+                    ).sum()
+                    / volume
+                )
+            )
+            click.echo(
+                "w_sol = {:.3f}, w_dang = {:.3f}, w_active = {:.3f}".format(
+                    mehp.get_soluble_weight_fraction(),
+                    mehp.get_dangling_weight_fraction(),
+                    mehp.get_active_weight_fraction(),
+                )
+            )
+
+            click.echo("")
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if distance_unit_in_nm == 1:
         click.echo(
-            "Reduced/arbitrary length units used ({}), Shear Modulus: MPa".format(
+            "Units used ({}): Length: nanometer, Shear Modulus: MPa".format(
                 params.get_name()
-            )
-        )
-    elif base_distance_quantity.magnitude == 1:
-        click.echo(
-            "Units used ({}): Length: {}, Shear Modulus: MPa".format(
-                params.get_name(), base_distance_unit
             )
         )
     else:
         click.echo(
-            "Units used ({}): 1 simulation length unit = {:.4g} {}, Shear Modulus: MPa".format(
-                params.get_name(),
-                base_distance_quantity.magnitude,
-                base_distance_unit,
+            "Units used ({}): 1 simulation length unit = {:.4g} nanometer, Shear Modulus: MPa".format(
+                params.get_name(), distance_unit_in_nm
             )
         )
 

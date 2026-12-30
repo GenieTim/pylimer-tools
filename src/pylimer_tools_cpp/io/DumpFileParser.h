@@ -11,6 +11,7 @@
 #include "MappedFileView.h"
 #include <Eigen/Core>
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -36,7 +37,8 @@ enum class ReadableDumpFileSections : uint32_t
   TIMESTEP = (1u << 0),
   BOX = (1u << 1),
   ATOM = (1u << 2),
-  EXTRA_ATOM = (1u << 3)
+  EXTRA_ATOM = (1u << 3),
+  EXTRA_ATOM_ONLY = (1u << 4)
 };
 
 template<>
@@ -88,6 +90,8 @@ struct DumpFrameSoA
   bool hasAtomIdColumn = false;
   bool hasAtomTypeColumn = false;
   bool hasAtomPositionColumns = false;
+  std::array<bool, 3> hasImageFlagColumns = { false, false, false };
+  std::array<bool, 3> isCoordUnwrapped = { false, false, false };
 };
 
 /**

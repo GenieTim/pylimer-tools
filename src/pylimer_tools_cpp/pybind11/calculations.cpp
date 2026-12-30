@@ -42,7 +42,8 @@ init_pylimer_bound_calc(py::module_& m)
     Hardware compute backend for approximate spectral methods.
 
     ``AUTO`` runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
-    :math:`N \ge 3000` nodes, if available. ``METAL`` raises a ``ValueError``
+    large networks, if available: from :math:`N = 10000` nodes with 12 or more
+    CPU threads, down to :math:`N = 3000` with up to 3. ``METAL`` raises a ``ValueError``
     if Metal is not available. The Metal kernels work in ``float32``: SLQ does
     not resolve eigenvalues below about :math:`10^{-6}` times the largest
     diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
@@ -50,11 +51,9 @@ init_pylimer_bound_calc(py::module_& m)
 
     For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
     in ``float32`` precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
-    well below stochastic trace estimation variance), yielding a ~2x–6x speedup
-    over multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
-    (especially with ``batch_size=4`` or ``8``). ``ComputeBackend.AUTO``
-    automatically selects CPU for smaller networks (:math:`N < 3000`) and Metal
-    for larger ones (:math:`N \ge 3000`).
+    well below stochastic trace estimation variance). On an M3 Pro, the speedup
+    over 12 CPU threads is ~2.5x for :math:`N = 3 \cdot 10^4` and ~4x for
+    :math:`N \ge 10^5` nodes, while the CPU is faster for small networks.
     )pbdoc")
     .value("AUTO", calc::ComputeBackend::AUTO)
     .value("CPU", calc::ComputeBackend::CPU)
@@ -180,13 +179,13 @@ init_pylimer_bound_calc(py::module_& m)
                         R"pbdoc(
     Configuration for Kernel Polynomial Method (KPM) spectral approximation.
 
-    On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-    multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
-    (especially with ``batch_size=4`` or ``8``). The Metal kernels run in
+    On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+    12 CPU threads (M3 Pro) for networks with :math:`N \ge 10^5` nodes, while
+    the CPU is faster for small ones. The Metal kernels run in
     ``float32`` precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
     well below stochastic trace estimation variance). With the default
     ``backend=ComputeBackend.AUTO``, CPU is selected automatically for smaller
-    networks (:math:`N < 3000`) and Metal for larger networks (:math:`N \ge 3000`).
+    networks and Metal for larger ones, see :class:`~pylimer_tools_cpp.ComputeBackend`.
     Use ``ComputeBackend.METAL`` to force Metal for any network size.
     )pbdoc")
     .def(
@@ -280,7 +279,8 @@ init_pylimer_bound_calc(py::module_& m)
     .def(py::init<Eigen::VectorXd,
                   std::optional<Eigen::VectorXd>,
                   std::optional<Eigen::MatrixXd>,
-                  bool>(),
+                  bool,
+                  std::optional<double>>(),
          R"pbdoc(
          Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvectors.
 
@@ -288,11 +288,14 @@ init_pylimer_bound_calc(py::module_& m)
          :param weights: Optional 1D array of quadrature weights (defaults to all 1.0)
          :param eigenvectors: Optional 2D array of eigenvectors (columns correspond to modes)
          :param is_complete: Whether this spectrum covers all modes of the system
+         :param zero_tolerance: Optional tolerance below which eigenvalues are clamped to zero
+             (defaults to ``1e-12 * max_i(|lambda_i|)``, or ``1e-12`` if all are zero)
          )pbdoc",
          py::arg("eigenvalues"),
          py::arg("weights") = std::nullopt,
          py::arg("eigenvectors") = std::nullopt,
-         py::arg("is_complete") = true)
+         py::arg("is_complete") = true,
+         py::arg("zero_tolerance") = std::nullopt)
     .def_property_readonly("eigenvalues",
                            &NormalModeSpectrum::getEigenvalues,
                            "Eigenvalues of the spectrum.")
@@ -450,8 +453,18 @@ init_pylimer_bound_calc(py::module_& m)
       },
       ReleaseGil(),
       R"pbdoc(
-      Compute an approximate / stochastic normal mode spectrum, automatically
-      choosing the method and its configuration.
+      Compute an approximate normal mode spectrum using ``HybridConfig()``.
+
+      Combines exact dense solves for small components (<= 64 nodes), exact
+      analytical solves for unit-weight chains and rings, exact ``float64``
+      shift-invert deflation of the lowest modes on larger components, and
+      deflated SLQ for the remaining bulk spectrum. Above about
+      :math:`2.7 \cdot 10^6` nodes, fewer than the default number of low modes
+      are computed exactly, to limit the memory to a few GB.
+
+      Pass :class:`SLQConfig` or :class:`KPMConfig` explicitly when only the
+      bulk or high-frequency spectrum is needed (with pure SLQ, use
+      ``ComputeBackend.CPU`` if very slow modes must be resolved).
 
       :return: NormalModeSpectrum instance
       )pbdoc",
@@ -498,13 +511,13 @@ init_pylimer_bound_calc(py::module_& m)
          R"pbdoc(
          Compute Jackson-damped Chebyshev moments using KPM.
 
-         On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-         multi-threaded CPU for networks with :math:`N \gtrsim 3000` nodes
-         (especially with ``batch_size=4`` or ``8``), running in ``float32``
+         On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+         12 CPU threads (M3 Pro) for networks with :math:`N \ge 10^5` nodes,
+         while the CPU is faster for small ones. It runs in ``float32``
          precision (relative moment difference :math:`\sim 10^{-6}`–:math:`10^{-5}`,
          well below stochastic trace estimation variance). ``ComputeBackend.AUTO``
-         automatically selects CPU for :math:`N < 3000` and Metal for
-         :math:`N \ge 3000`.
+         automatically selects CPU for small and Metal for large networks, see
+         :class:`~pylimer_tools_cpp.ComputeBackend`.
 
          :param config: KPMConfig instance
          :return: Vector of damped Chebyshev moments

@@ -17,7 +17,7 @@ import numpy
 import numpy.typing
 import scipy.sparse
 import typing
-__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDIntegrator', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'RandomForceDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'RouseUnwrapMode', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'SlipSpringCrosslinkHandling', 'SlipSpringEnsemble', 'SlipSpringRedundancyHandling', 'SlipSpringRelocationAcceptance', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'Universe', 'UniverseSequence', 'VerletSkinMode', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
+__all__: list[str] = ['Atom', 'AtomPairEntanglements', 'AtomStyle', 'AveFileReader', 'Axis', 'BackTrackStatus', 'BatchedCorrelator', 'BondLengthStats', 'Box', 'ChainEquilibrationMode', 'CompressionFormat', 'ComputeBackend', 'ComputedDoubleValues', 'ComputedIntValues', 'Correlator', 'CrosslinkerUniverse', 'DPDBackend', 'DPDIntegrator', 'DPDSimulator', 'DataFileReader', 'DataFileWriter', 'DumpFileReader', 'EndToEndStats', 'EntanglementFilteringMode', 'EntanglementMode', 'ExitReason', 'HookeanForceEvaluator', 'HybridConfig', 'KPMConfig', 'LazyUniverseSequenceIterator', 'LinearMaxDistanceProvider', 'LinearSystemMEHPSolver', 'LinkSwappingMode', 'LoopCycleMode', 'LoopEntanglementResult', 'LoopIntersectionInfo', 'MCUniverseGenerator', 'MEHPForceEvaluator', 'MEHPLinearSolverConfig', 'MEHPNetwork', 'MEHPNonlinearSolverConfig', 'MEHPSimulator', 'MEHPSlipLinkSolverConfig', 'MEHPSolveResult', 'MEHPSolver', 'MaxDistanceProvider', 'Molecule', 'MoleculeIterator', 'MoleculeType', 'NoMaxDistanceProvider', 'NonConvergenceBehaviour', 'NonGaussianSpringForceEvaluator', 'NonlinearOptimizationSolver', 'NonlinearSolverAlgorithm', 'NormalModeAnalyzer', 'NormalModeSolver', 'NormalModeSpectrum', 'OutputConfiguration', 'PairVirialContribution', 'PositionDistribution', 'RandomForceDistribution', 'ResistanceDistanceAnalysis', 'RouseBrownianSimulator', 'RouseSimulationResult', 'RouseSolverType', 'RouseUnwrapMode', 'SLESolver', 'SLQConfig', 'ShearPlane', 'SlipLinkRelaxationMethod', 'SlipLinkRelaxationSolver', 'SlipMode', 'SlipSpringCollapseHandling', 'SlipSpringCrosslinkHandling', 'SlipSpringEnsemble', 'SlipSpringRedundancyHandling', 'SlipSpringRelocationAcceptance', 'StrandCategory', 'StrandPairEntanglements', 'StructureSimplificationMode', 'TimestepResetPolicy', 'Universe', 'UniverseSequence', 'VerletSkinMode', 'ZScoreMaxDistanceProvider', 'detect_loop_entanglements', 'do_linear_walk_chain_from_to', 'do_random_walk', 'do_random_walk_chain_from_to', 'do_random_walk_chain_from_to_mc', 'inverse_langevin', 'peel_topological_leaves', 'randomly_sample_entanglements', 'randomly_sample_entanglements_on_demand', 'randomly_sample_entanglements_v2', 'sample_strand_beads_on_demand', 'split_csv', 'version_information']
 class Atom:
     """
     
@@ -851,7 +851,8 @@ class ComputeBackend(enum.Enum):
         Hardware compute backend for approximate spectral methods.
     
         ``AUTO`` runs KPM, SLQ and the SLQ part of the Hybrid method on Metal for
-        :math:`N \\ge 3000` nodes, if available. ``METAL`` raises a ``ValueError``
+        large networks, if available: from :math:`N = 10000` nodes with 12 or more
+        CPU threads, down to :math:`N = 3000` with up to 3. ``METAL`` raises a ``ValueError``
         if Metal is not available. The Metal kernels work in ``float32``: SLQ does
         not resolve eigenvalues below about :math:`10^{-6}` times the largest
         diagonal entry (e.g. the slowest modes of strands of more than ~1000 beads);
@@ -859,11 +860,9 @@ class ComputeBackend(enum.Enum):
     
         For KPM on Apple Silicon, ``ComputeBackend.METAL`` enables GPU acceleration
         in ``float32`` precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
-        well below stochastic trace estimation variance), yielding a ~2x–6x speedup
-        over multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
-        (especially with ``batch_size=4`` or ``8``). ``ComputeBackend.AUTO``
-        automatically selects CPU for smaller networks (:math:`N < 3000`) and Metal
-        for larger ones (:math:`N \\ge 3000`).
+        well below stochastic trace estimation variance). On an M3 Pro, the speedup
+        over 12 CPU threads is ~2.5x for :math:`N = 3 \\cdot 10^4` and ~4x for
+        :math:`N \\ge 10^5` nodes, while the CPU is faster for small networks.
         
     """
     AUTO: typing.ClassVar[ComputeBackend]  # value = <ComputeBackend.AUTO: 0>
@@ -2606,13 +2605,13 @@ class KPMConfig:
     
         Configuration for Kernel Polynomial Method (KPM) spectral approximation.
     
-        On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-        multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
-        (especially with ``batch_size=4`` or ``8``). The Metal kernels run in
+        On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+        12 CPU threads (M3 Pro) for networks with :math:`N \\ge 10^5` nodes, while
+        the CPU is faster for small ones. The Metal kernels run in
         ``float32`` precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
         well below stochastic trace estimation variance). With the default
         ``backend=ComputeBackend.AUTO``, CPU is selected automatically for smaller
-        networks (:math:`N < 3000`) and Metal for larger networks (:math:`N \\ge 3000`).
+        networks and Metal for larger ones, see :class:`~pylimer_tools_cpp.ComputeBackend`.
         Use ``ComputeBackend.METAL`` to force Metal for any network size.
         
     """
@@ -2661,7 +2660,7 @@ class KPMConfig:
 class LazyUniverseSequenceIterator:
     """
     
-           An iterator to iterate throught the universes in :obj:`~pylimer_tools_cpp.UniverseSequence`.
+           An iterator to iterate through the universes in :obj:`~pylimer_tools_cpp.UniverseSequence`.
       
     """
     def __iter__(self) -> LazyUniverseSequenceIterator:
@@ -2686,11 +2685,12 @@ class LinearMaxDistanceProvider(MaxDistanceProvider):
                  
                  :return: String representation
         """
-    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex) -> float:
+    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> float:
         """
                  Get the maximum distance for a given N.
         
                  :param N: Number of segments.
+                 :param c_infinity: Characteristic ratio :math:`C_{\\infty}` (ignored, default: 1.0).
         """
 class LinearSystemMEHPSolver(MEHPSolver):
     """
@@ -4426,11 +4426,12 @@ class MaxDistanceProvider:
          Pass an instance to :meth:`~pylimer_tools_cpp.MCUniverseGenerator.config_max_distance_provider`.
          
     """
-    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex) -> float:
+    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> float:
         """
-                 Get the maximum distance for a given N.
+                 Get the maximum distance for a given N and characteristic ratio :math:`C_{\\infty}`.
         
                  :param N: Number of segments.
+                 :param c_infinity: Characteristic ratio :math:`C_{\\infty}` (default: 1.0).
                  :return: Maximum distance for sampling.
         """
 class Molecule:
@@ -4785,11 +4786,12 @@ class NoMaxDistanceProvider(MaxDistanceProvider):
                  
                  :return: String representation
         """
-    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex) -> float:
+    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> float:
         """
                  Get the maximum distance for a given N (always returns -1 to disable).
         
                  :param N: Number of segments (ignored).
+                 :param c_infinity: Characteristic ratio :math:`C_{\\infty}` (ignored, default: 1.0).
                  :return: Always returns -1 to disable maximum distance checks.
         """
 class NonConvergenceBehaviour(enum.Enum):
@@ -4901,13 +4903,13 @@ class NormalModeAnalyzer:
         """
                  Compute Jackson-damped Chebyshev moments using KPM.
         
-                 On Apple Silicon, Metal GPU acceleration provides a ~2x–6x speedup over
-                 multi-threaded CPU for networks with :math:`N \\gtrsim 3000` nodes
-                 (especially with ``batch_size=4`` or ``8``), running in ``float32``
+                 On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
+                 12 CPU threads (M3 Pro) for networks with :math:`N \\ge 10^5` nodes,
+                 while the CPU is faster for small ones. It runs in ``float32``
                  precision (relative moment difference :math:`\\sim 10^{-6}`–:math:`10^{-5}`,
                  well below stochastic trace estimation variance). ``ComputeBackend.AUTO``
-                 automatically selects CPU for :math:`N < 3000` and Metal for
-                 :math:`N \\ge 3000`.
+                 automatically selects CPU for small and Metal for large networks, see
+                 :class:`~pylimer_tools_cpp.ComputeBackend`.
         
                  :param config: KPMConfig instance
                  :return: Vector of damped Chebyshev moments
@@ -4923,8 +4925,18 @@ class NormalModeAnalyzer:
     @typing.overload
     def solve_approx(self, config: None = None) -> NormalModeSpectrum:
         """
-              Compute an approximate / stochastic normal mode spectrum, automatically
-              choosing the method and its configuration.
+              Compute an approximate normal mode spectrum using ``HybridConfig()``.
+        
+              Combines exact dense solves for small components (<= 64 nodes), exact
+              analytical solves for unit-weight chains and rings, exact ``float64``
+              shift-invert deflation of the lowest modes on larger components, and
+              deflated SLQ for the remaining bulk spectrum. Above about
+              :math:`2.7 \\cdot 10^6` nodes, fewer than the default number of low modes
+              are computed exactly, to limit the memory to a few GB.
+        
+              Pass :class:`SLQConfig` or :class:`KPMConfig` explicitly when only the
+              bulk or high-frequency spectrum is needed (with pure SLQ, use
+              ``ComputeBackend.CPU`` if very slow modes must be resolved).
         
               :return: NormalModeSpectrum instance
         """
@@ -5029,7 +5041,7 @@ class NormalModeSpectrum:
     """
     def __getstate__(self) -> tuple[bytes]:
         ...
-    def __init__(self, eigenvalues: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], weights: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"] | None = None, eigenvectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, n]"] | None = None, is_complete: bool = True) -> None:
+    def __init__(self, eigenvalues: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], weights: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"] | None = None, eigenvectors: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, n]"] | None = None, is_complete: bool = True, zero_tolerance: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None:
         """
                  Construct a NormalModeSpectrum from eigenvalues and optional weights/eigenvectors.
         
@@ -5037,6 +5049,8 @@ class NormalModeSpectrum:
                  :param weights: Optional 1D array of quadrature weights (defaults to all 1.0)
                  :param eigenvectors: Optional 2D array of eigenvectors (columns correspond to modes)
                  :param is_complete: Whether this spectrum covers all modes of the system
+                 :param zero_tolerance: Optional tolerance below which eigenvalues are clamped to zero
+                     (defaults to ``1e-12 * max_i(|lambda_i|)``, or ``1e-12`` if all are zero)
         """
     def __len__(self) -> int:
         ...
@@ -6006,6 +6020,12 @@ class StructureSimplificationMode(enum.Enum):
     NO_SIMPLIFICATION: typing.ClassVar[StructureSimplificationMode]  # value = <StructureSimplificationMode.NO_SIMPLIFICATION: 0>
     X1F_X2F_THEN_INACTIVE: typing.ClassVar[StructureSimplificationMode]  # value = <StructureSimplificationMode.X1F_X2F_THEN_INACTIVE: 4>
     X2F_ONLY: typing.ClassVar[StructureSimplificationMode]  # value = <StructureSimplificationMode.X2F_ONLY: 1>
+class TimestepResetPolicy(enum.Enum):
+    """
+    Policy for handling non-monotonic (decreasing) timesteps in trajectory lag-time calculations.
+    """
+    THROW: typing.ClassVar[TimestepResetPolicy]  # value = <TimestepResetPolicy.THROW: 0>
+    USE_AFTER_LAST_RESET: typing.ClassVar[TimestepResetPolicy]  # value = <TimestepResetPolicy.USE_AFTER_LAST_RESET: 1>
 class Universe:
     """
     
@@ -7024,18 +7044,27 @@ class UniverseSequence:
          to know how many timesteps/universes are available in total 
          (but the universes' data is not read on first look through the file).
          This, while it can lead to two (or more) reads of the whole file, 
-         is a measure in order to enable low memory useage if needed (i.e. for large dump files).
+         is a measure in order to enable low memory usage if needed (i.e. for large dump files).
          Use Python's iterator to have this UniverseSequence only ever retain one universe in memory.
          Alternatively, use :meth:`~pylimer_tools_cpp.UniverseSequence.forget_at_index`
          to have the UniverseSequence forget about already read universes.
          
     """
-    def __getitem__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> Universe:
+    @typing.overload
+    def __getitem__(self, index: typing.SupportsInt | typing.SupportsIndex) -> Universe:
         """
-              Get a universe by its index.
-              
+              Get a universe by its index (supports negative indexing).
+        
               :param index: The index of the universe to retrieve
               :return: The Universe at the specified index
+        """
+    @typing.overload
+    def __getitem__(self, slice: slice) -> list[Universe]:
+        """
+              Get a list of universes by slice.
+        
+              :param slice: Python slice object selecting frames
+              :return: A list of Universe objects for the selected frames
         """
     def __init__(self) -> None:
         """
@@ -7076,48 +7105,61 @@ class UniverseSequence:
                  :param index: The index of the universe to retrieve
                  :return: The Universe at the specified index
         """
-    def compute_distance_autocorrelation_from_to(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], nr_of_origins: typing.SupportsInt | typing.SupportsIndex = 25, reduce_memory: bool = False) -> dict[int, float]:
+    def compute_distance_autocorrelation_from_to(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], nr_of_origins: typing.SupportsInt | typing.SupportsIndex = -1, reduce_memory: bool = False, max_tau: typing.SupportsInt | typing.SupportsIndex = -1, timestep_reset_policy: TimestepResetPolicy = ...) -> dict[int, float]:
         """
                   Compute the autocorrelation of the dot product of the distance vector from certain to other atoms.
         
                   For example, this can be used to compute Eq. 4.51 from Masao Doi, Introduction to Polymer Physics, p. 74.
+        
+                  :param atom_ids_from: List of starting atom IDs
+                  :param atom_ids_to: List of ending atom IDs
+                  :param nr_of_origins: Number of time origins to use for averaging. A value ``<= 0`` (default: ``-1``) uses all origins via FFT when timesteps are uniformly spaced with ``>= 32`` frames and ``reduce_memory=False``, or defaults to 25 evenly spaced origins when streaming (``reduce_memory=True``) or with non-uniform timesteps.
+                  :param reduce_memory: If True, streams sequentially keeping only active origin frames in memory (default: False)
+                  :param max_tau: Maximum time lag (tau) in **simulation timesteps** (e.g., ``(last_ts - first_ts) // 2``), NOT frame count. If ``-1``, computes for all possible tau values (default: ``-1``).
+                  :param timestep_reset_policy: Policy for handling decreasing timesteps (default: ``TimestepResetPolicy.THROW``).
+                  :return: Dictionary mapping time lag (tau, in simulation timesteps) to autocorrelation values
         """
-    def compute_distance_from_to_atoms(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], reduce_memory: bool = False) -> list[float]:
+    def compute_distance_from_to_atoms(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], reduce_memory: bool = False) -> numpy.typing.NDArray[numpy.float64]:
         """
-                  Compute the root square norm of all the (unwrapped!) distances for the given pair of atoms.
-                  
-                  Can be used to somewhat faster compute e.g. all the end-to-end or bond distances.
-                  Pay attention that the image flags are correct, otherwise, this data may not be useable.
+                  Compute the Euclidean norm of all the (unwrapped!) distances for the given pairs of atoms.
+        
+                  Returns a 2D NumPy array of shape ``(n_frames, n_pairs)`` and dtype ``float64``.
+                  Pay attention that the image flags are correct, otherwise this data may not be usable.
         """
-    def compute_msd_for_atom_properties(self, atom_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x_property: str, y_property: str, z_property: str, nr_of_origins: typing.SupportsInt | typing.SupportsIndex = 25, reduce_memory: bool = False, max_tau: typing.SupportsInt | typing.SupportsIndex = -1) -> dict[int, float]:
+    def compute_msd_for_atom_properties(self, atom_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], x_property: str, y_property: str, z_property: str, nr_of_origins: typing.SupportsInt | typing.SupportsIndex = -1, reduce_memory: bool = False, max_tau: typing.SupportsInt | typing.SupportsIndex = -1, timestep_reset_policy: TimestepResetPolicy = ...) -> dict[int, float]:
         """
                   Compute the mean square displacement for atoms using specified property names.
                   
                   :param atom_ids: List of atom IDs for which to compute the MSD
-                  :param x_property: Name of the x-coordinate property in the dump file (e.g., "x", "xu", "xs")
-                  :param y_property: Name of the y-coordinate property in the dump file (e.g., "y", "yu", "ys")
-                  :param z_property: Name of the z-coordinate property in the dump file (e.g., "z", "zu", "zs")
-                  :param nr_of_origins: Number of time origins to use for averaging. Higher values provide better statistics but increase computation time (default: 25)
-                  :param reduce_memory: If True, reduces memory usage by forgetting universes after processing them (default: False)
-                  :param max_tau: Maximum time lag (tau) to compute. If -1, computes for all possible tau values. For better statistics, consider setting this to approximately half the sequence length (default: -1)
-                  :return: Dictionary mapping time lag (tau) to mean square displacement values
+                  :param x_property: Name of the x-coordinate property in the dump file (e.g., "x", "xu", "xs", "xsu")
+                  :param y_property: Name of the y-coordinate property in the dump file (e.g., "y", "yu", "ys", "ysu")
+                  :param z_property: Name of the z-coordinate property in the dump file (e.g., "z", "zu", "zs", "zsu")
+                  :param nr_of_origins: Number of time origins to use for averaging. A value ``<= 0`` (default: ``-1``) uses all origins via FFT when timesteps are uniformly spaced with ``>= 32`` frames and ``reduce_memory=False``, or defaults to 25 evenly spaced origins when streaming (``reduce_memory=True``) or with non-uniform timesteps.
+                  :param reduce_memory: If True, streams sequentially keeping only active origin frames in memory (default: False)
+                  :param max_tau: Maximum time lag (tau) in **simulation timesteps** (e.g., ``(last_ts - first_ts) // 2``), NOT frame count. If ``-1``, computes for all possible tau values (default: ``-1``).
+                  :param timestep_reset_policy: Policy for handling decreasing timesteps (default: ``TimestepResetPolicy.THROW``).
+                  :return: Dictionary mapping time lag (tau, in simulation timesteps) to mean square displacement values
         """
-    def compute_msd_for_atoms(self, atom_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], nr_of_origins: typing.SupportsInt | typing.SupportsIndex = 25, reduce_memory: bool = False, max_tau: typing.SupportsInt | typing.SupportsIndex = -1) -> dict[int, float]:
+    def compute_msd_for_atoms(self, atom_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], nr_of_origins: typing.SupportsInt | typing.SupportsIndex = -1, reduce_memory: bool = False, max_tau: typing.SupportsInt | typing.SupportsIndex = -1, timestep_reset_policy: TimestepResetPolicy = ...) -> dict[int, float]:
         """
                   Compute the mean square displacement for atoms with the specified IDs.
                   
                   :param atom_ids: List of atom IDs for which to compute the MSD
-                  :param nr_of_origins: Number of time origins to use for averaging. Higher values provide better statistics but increase computation time (default: 25)
-                  :param reduce_memory: If True, reduces memory usage by forgetting universes after processing them (default: False)
-                  :param max_tau: Maximum time lag (tau) to compute. If -1, computes for all possible tau values. For better statistics, consider setting this to approximately half the sequence length (default: -1)
-                  :return: Dictionary mapping time lag (tau) to mean square displacement values
+                  :param nr_of_origins: Number of time origins to use for averaging. A value ``<= 0`` (default: ``-1``) uses all origins via FFT when timesteps are uniformly spaced with ``>= 32`` frames and ``reduce_memory=False``, or defaults to 25 evenly spaced origins when streaming (``reduce_memory=True``) or with non-uniform timesteps.
+                  :param reduce_memory: If True, streams sequentially keeping only active origin frames in memory (default: False)
+                  :param max_tau: Maximum time lag (tau) in **simulation timesteps** (e.g., ``(last_ts - first_ts) // 2``), NOT frame count. If ``-1``, computes for all possible tau values (default: ``-1``).
+                  :param timestep_reset_policy: Policy for handling decreasing timesteps (default: ``TimestepResetPolicy.THROW``).
+                  For a sequence of data files, whose timesteps are not read, the time lags are differences of the
+                  indices in the sequence.
+        
+                  :return: Dictionary mapping time lag (tau, in simulation timesteps) to mean square displacement values
         """
-    def compute_vector_from_to_atoms(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], reduce_memory: bool = False) -> list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]]:
+    def compute_vector_from_to_atoms(self, atom_ids_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], atom_ids_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], reduce_memory: bool = False) -> numpy.typing.NDArray[numpy.float64]:
         """
-                  Compute the (unwrapped!) distances for the given pair of atoms.
-                  
-                  Can be used to somewhat faster compute e.g. all the end-to-end or bond vectors.
-                  Pay attention that the image flags are correct, otherwise, this data may not be useable.
+                  Compute the (unwrapped!) distance vectors for the given pairs of atoms.
+        
+                  Returns a 3D NumPy array of shape ``(n_frames, n_pairs, 3)`` and dtype ``float64``.
+                  Pay attention that the image flags are correct, otherwise this data may not be usable.
         """
     def forget_at_index(self, index: typing.SupportsInt | typing.SupportsIndex) -> None:
         """
@@ -7142,15 +7184,19 @@ class UniverseSequence:
         """
     def initialize_from_data_sequence(self, data_files: collections.abc.Sequence[str]) -> None:
         """
-        Reset and initialize the Universes from an ordered list of Lammps data (:code:`write_data`) files.
+        Reset and initialize the Universes from an ordered list of LAMMPS data (:code:`write_data`) files.
         """
     def initialize_from_dump_file(self, initial_data_file: str, dump_file: str) -> None:
         """
-                  Reset and initialize the Universes from a Lammps :code:`dump` output. 
+                  Reset and initialize the Universes from a LAMMPS :code:`dump` output. 
                 
                   NOTE:
-                       If you have not output the id of the atoms in the dump file, they will be assigned sequentially. 
-                       If you have not output the type of the atoms in the dump file, they will be set to -1 if they cannot be infered from the data file.
+                       Dump files must include both the ``id`` column and positional
+                       columns (``x``/``y``/``z``, ``xu``/``yu``/``zu``,
+                       ``xs``/``ys``/``zs``, or ``xsu``/``ysu``/``zsu``); missing either
+                       raises ``RuntimeError``.
+                       If the ``type`` column is absent, types are looked up from the
+                       initial data file by atom ID.
         """
     def next(self) -> Universe:
         """
@@ -7177,7 +7223,7 @@ class ZScoreMaxDistanceProvider(MaxDistanceProvider):
     """
     
          For MC generation, converts the :math:`N` to a maximum distance within which to sample.
-         The distance will be calculated as :math:`\\text{std_multiplier} \\times \\sqrt{N \\times \\text{in_sqrt_multiplier}}`.
+         The distance will be calculated as :math:`\\text{std_multiplier} \\times \\sqrt{N \\times \\text{in_sqrt_multiplier} \\times C_{\\infty}}`.
          Useful only for performance improvements in large systems.
     
          :param std_multiplier: The Z-Score, the multiplier of the standard deviation of the end-to-end distribution.
@@ -7193,11 +7239,12 @@ class ZScoreMaxDistanceProvider(MaxDistanceProvider):
                  
                  :return: String representation
         """
-    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex) -> float:
+    def get_max_distance(self, N: typing.SupportsFloat | typing.SupportsIndex, c_infinity: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> float:
         """
-                 Get the maximum distance for a given N.
+                 Get the maximum distance for a given N and characteristic ratio :math:`C_{\\infty}`.
         
                  :param N: Number of segments.
+                 :param c_infinity: Characteristic ratio :math:`C_{\\infty}` (default: 1.0).
         """
 def detect_loop_entanglements(universe: Universe, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, max_cycle_order: typing.SupportsInt | typing.SupportsIndex = 8, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex = -1.0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, cycle_mode: LoopCycleMode = ..., filtering_mode: EntanglementFilteringMode = ...) -> LoopEntanglementResult:
     """
@@ -7377,4 +7424,4 @@ def version_information() -> str:
     """
         Returns  a string of the the current version, incl. git hash and date of compilation.
     """
-__version__: str = '0.9.0'
+__version__: str = '0.10.0'

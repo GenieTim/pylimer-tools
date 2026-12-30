@@ -1,6 +1,8 @@
 """Tests of long-running methods letting other Python threads run meanwhile."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os
+from pathlib import Path
 import signal
 import threading
 import time
@@ -23,6 +25,7 @@ from pylimer_tools_cpp import (
     PositionDistribution,
     ResistanceDistanceAnalysis,
     SLQConfig,
+    UniverseSequence,
     detect_loop_entanglements,
 )
 
@@ -161,6 +164,42 @@ class TestGilRelease(unittest.TestCase):
         simulator.set_force_evaluator(HookeanForceEvaluator())
         simulator.run()
         self.assertTrue(simulator.get_simulation_has_run())
+
+    def test_universe_sequence_lets_other_threads_run(self) -> None:
+        fixtures_dir = Path(__file__).resolve().parent / "fixtures"
+        sequence = UniverseSequence()
+        sequence.initialize_from_dump_file(
+            str(fixtures_dir / "big_dump_file_data.out"),
+            str(fixtures_dir / "big_dump_file.lammpstrj"),
+        )
+        atom_ids = list(range(1, 33))
+        self.assert_releases_the_gil(
+            lambda: sequence.compute_msd_for_atoms(atom_ids, nr_of_origins=-1)
+        )
+        self.assert_releases_the_gil(
+            lambda: sequence.compute_distance_from_to_atoms(
+                atom_ids[:16], atom_ids[16:]
+            )
+        )
+
+    def test_universe_sequence_can_be_shared_between_threads(self) -> None:
+        fixtures_dir = Path(__file__).resolve().parent / "fixtures"
+        sequence = UniverseSequence()
+        sequence.initialize_from_dump_file(
+            str(fixtures_dir / "big_dump_file_data.out"),
+            str(fixtures_dir / "big_dump_file.lammpstrj"),
+        )
+        n_frames = min(20, len(sequence))
+        expected = [sequence.at_index(i).get_timestep() for i in range(n_frames)]
+
+        def read(i: int) -> int:
+            timestep = sequence.at_index(i % n_frames).get_timestep()
+            sequence.forget_at_index(i % n_frames)
+            return timestep
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            timesteps = list(pool.map(read, range(5 * n_frames)))
+        self.assertEqual(timesteps, 5 * expected)
 
     @unittest.skipIf(os.name == "nt", "os.kill cannot send SIGINT to itself")
     def test_mehp_run_can_be_interrupted(self) -> None:

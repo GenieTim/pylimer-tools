@@ -1,16 +1,23 @@
 #!/usr/bin/env python
+from dataclasses import FrozenInstanceError
 import os
 import statistics
 import tempfile
 import unittest
 
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from pylimer_tools.analyse_networks import cli as analyse_networks_cli
 from pylimer_tools.basic_lammps_structure_stats import cli as basic_stats_cli
 from pylimer_tools.displace_randomly import cli as displace_randomly_cli
-from pylimer_tools.generate_network import cli as generate_network_cli
-from pylimer_tools.generate_network import crosslink_type, generate_structure
+from pylimer_tools.generate_network import (
+    NetworkGenerationConfig,
+    cli as generate_network_cli,
+    crosslink_type,
+    generate_structure,
+    is_active_network,
+    prepare_structure_generation,
+)
 from pylimer_tools.io.bead_spring_parameter_provider import (
     ParameterType,
     get_parameters_for_polymer,
@@ -356,6 +363,360 @@ class TestCliAndGenerate(unittest.TestCase):
             self.assertTrue(os.path.exists(displaced_file))
             displaced_universe = read_data_file(displaced_file)
             self.assertEqual(displaced_universe.get_nr_of_atoms(), 20 * 5 + 10)
+
+    def _assert_clean_cli_error(self, result: Result) -> None:
+        self.assertNotEqual(result.exit_code, 0, msg=result.output)
+        self.assertIsInstance(result.exception, SystemExit)
+        self.assertNotIn("Traceback", result.output)
+        self.assertTrue(result.output.strip(), msg="Expected helpful error message")
+
+    def test_network_generation_config_defaults_and_immutability(self) -> None:
+        cfg = NetworkGenerationConfig()
+        self.assertIsNone(cfg.target_p)
+        self.assertIsNone(cfg.target_wsol)
+        self.assertEqual(cfg.n_chains_crosslinkers, 0)
+        self.assertEqual(cfg.target_f, 4)
+        self.assertEqual(cfg.n_solvent_chains, 0)
+        self.assertEqual(cfg.n_beads_per_solvent_chain, 0)
+        self.assertEqual(cfg.n_chains_1, 1000)
+        self.assertEqual(cfg.n_beads_per_chain_1, 0)
+        self.assertEqual(cfg.n_chains_2, 0)
+        self.assertEqual(cfg.n_beads_per_chain_2, 0)
+        self.assertEqual(cfg.n_mono_chains, 0)
+        self.assertEqual(cfg.n_mono_beads_per_chain, 0)
+        self.assertEqual(cfg.n_beads_per_xlink, 1)
+        self.assertFalse(cfg.remove_wsol)
+        self.assertFalse(cfg.functionalize_discrete)
+        self.assertFalse(cfg.disable_primary_loops)
+        self.assertFalse(cfg.disable_secondary_loops)
+        self.assertEqual(cfg.z_score_std_mult, 3.0)
+        self.assertIsNone(cfg.seed)
+        self.assertFalse(cfg.relax_crosslinks)
+
+        with self.assertRaises(FrozenInstanceError):
+            cfg.target_f = 3  # type: ignore[misc]
+
+    def test_network_generation_config_validation(self) -> None:
+        base_kwargs = {
+            "target_p": 0.8,
+            "n_chains_crosslinkers": 10,
+            "n_chains_1": 20,
+            "n_beads_per_chain_1": 10,
+        }
+        NetworkGenerationConfig(**base_kwargs).validate()
+
+        invalid_cases: list[dict[str, object]] = [
+            {"target_p": None, "target_wsol": None},
+            {"target_p": 0.8, "target_wsol": 0.2},
+            {"target_p": -0.1},
+            {"target_p": 1.1},
+            {"target_p": float("nan")},
+            {"target_p": None, "target_wsol": -0.01},
+            {"target_p": None, "target_wsol": 1.5},
+            {"target_p": None, "target_wsol": float("inf")},
+            {"n_beads_per_xlink": 0},
+            {"n_beads_per_xlink": -2},
+            {"target_f": 0},
+            {"target_f": -4},
+            {"target_f": float("nan")},
+            {"target_f": 2.5, "n_beads_per_xlink": 1},
+            {"target_f": 0, "n_beads_per_xlink": 5, "functionalize_discrete": True},
+            {"n_chains_crosslinkers": -1},
+            {"n_chains_crosslinkers": 0},
+            {"n_chains_1": -1},
+            {"n_beads_per_chain_1": 0},
+            {"n_chains_2": 5, "n_beads_per_chain_2": 0},
+            {"n_solvent_chains": 5, "n_beads_per_solvent_chain": 0},
+            {"n_mono_chains": 5, "n_mono_beads_per_chain": 0},
+            {"n_beads_per_chain_2": -3},
+            {"z_score_std_mult": 0.0},
+            {"z_score_std_mult": -1.0},
+            {"z_score_std_mult": float("nan")},
+            {"seed": -1},
+            {"seed": 2**32},
+        ]
+        for overrides in invalid_cases:
+            kwargs = dict(base_kwargs)
+            kwargs.update(overrides)
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    NetworkGenerationConfig(**kwargs).validate()  # type: ignore[arg-type]
+
+        # Total beads == 0 (even without linking)
+        with self.assertRaises(ValueError):
+            NetworkGenerationConfig(
+                target_p=0.0, n_chains_crosslinkers=0, n_chains_1=0
+            ).validate()
+
+        # Float target_f with n_beads_per_xlink > 1 and functionalize_discrete=True is valid
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        float_f_cfg = NetworkGenerationConfig(
+            target_p=0.5,
+            n_chains_crosslinkers=5,
+            n_beads_per_xlink=4,
+            target_f=2.5,
+            functionalize_discrete=True,
+            n_chains_1=10,
+            n_beads_per_chain_1=6,
+            seed=1,
+        )
+        float_f_cfg.validate()
+        generator = prepare_structure_generation(params=params, config=float_f_cfg)
+        self.assertGreater(generator.get_nr_of_atoms(), 0)
+
+    def test_generate_without_crosslinkers(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        for target in ({"target_p": 0.0}, {"target_wsol": 1.0}):
+            for n_beads_per_xlink in (1, 4):
+                with self.subTest(target=target, n_beads_per_xlink=n_beads_per_xlink):
+                    universe = generate_structure(
+                        params=params,
+                        n_chains_crosslinkers=0,
+                        n_beads_per_xlink=n_beads_per_xlink,
+                        n_chains_1=10,
+                        n_beads_per_chain_1=5,
+                        seed=1,
+                        **target,
+                    )
+                    self.assertEqual(universe.get_nr_of_atoms(), 50)
+
+    def test_is_active_network_rejects_invalid_config(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        with self.assertRaises(ValueError):
+            is_active_network(
+                params=params,
+                target_p=1.5,
+                n_chains_crosslinkers=10,
+                n_beads_per_chain_1=5,
+            )
+
+    def test_generate_api_config_and_kwargs_handling(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        cfg = NetworkGenerationConfig(
+            target_p=0.8,
+            n_chains_crosslinkers=10,
+            target_f=4,
+            n_chains_1=20,
+            n_beads_per_chain_1=8,
+            seed=1,
+        )
+        universe = generate_structure(params=params, config=cfg)
+        self.assertEqual(universe.get_nr_of_atoms(), 20 * 8 + 10)
+
+        with self.assertRaises(TypeError):
+            prepare_structure_generation(params=params, config=cfg, target_p=0.5)
+        with self.assertRaises(TypeError):
+            generate_structure(params=params, config=cfg, seed=2)
+        with self.assertRaises(TypeError):
+            is_active_network(params=params, config=cfg, seed=2)
+        with self.assertRaises(TypeError):
+            prepare_structure_generation(params=params, unknown_option=123)
+
+    def test_generate_network_cli_bad_inputs(self) -> None:
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = os.path.join(tmpdir, "network.dat")
+            missing_parent_file = os.path.join(tmpdir, "does_not_exist", "network.dat")
+
+            base_args = [
+                "--polymer-name",
+                "PDMS",
+                "--target-p",
+                "0.8",
+                "--n-chains-crosslinkers",
+                "10",
+                "--n-chains-1",
+                "20",
+                "--n-beads-per-chain-1",
+                "10",
+                "--target-file",
+                out_file,
+            ]
+
+            cases: list[list[str]] = [
+                # Both target_p and target_wsol
+                base_args + ["--target-wsol", "0.2"],
+                # Missing/zero bead counts
+                [
+                    "--target-p",
+                    "0.8",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--target-file",
+                    out_file,
+                ],
+                # Negative counts
+                base_args + ["--n-chains-1", "-5"],
+                base_args + ["--n-chains-crosslinkers", "-1"],
+                # Zero crosslinkers with linking requested
+                base_args + ["--n-chains-crosslinkers", "0"],
+                # Out-of-range / NaN target_p and target_wsol
+                [
+                    "--target-p",
+                    "1.5",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    out_file,
+                ],
+                [
+                    "--target-p",
+                    "-0.1",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    out_file,
+                ],
+                [
+                    "--target-p",
+                    "nan",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    out_file,
+                ],
+                [
+                    "--target-wsol",
+                    "1.5",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    out_file,
+                ],
+                # Invalid target_f
+                base_args + ["--target-f", "0"],
+                # Bad seeds
+                base_args + ["--seed", "-1"],
+                base_args + ["--seed", str(2**32)],
+                # Directory passed as --target-file
+                [
+                    "--target-p",
+                    "0.8",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    tmpdir,
+                ],
+                # Nonexistent output parent dir
+                [
+                    "--target-p",
+                    "0.8",
+                    "--n-chains-crosslinkers",
+                    "10",
+                    "--n-chains-1",
+                    "20",
+                    "--n-beads-per-chain-1",
+                    "10",
+                    "--target-file",
+                    missing_parent_file,
+                ],
+            ]
+
+            for args in cases:
+                with self.subTest(args=args):
+                    res = runner.invoke(generate_network_cli, args)
+                    self._assert_clean_cli_error(res)
+
+    def test_analyse_networks_cli_bad_inputs(self) -> None:
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res_dir = runner.invoke(analyse_networks_cli, [tmpdir])
+            self._assert_clean_cli_error(res_dir)
+
+            bad_file = os.path.join(tmpdir, "malformed.dat")
+            with open(bad_file, "w", encoding="utf-8") as handle:
+                handle.write("not a valid LAMMPS data file\n")
+            res_bad = runner.invoke(analyse_networks_cli, [bad_file])
+            self._assert_clean_cli_error(res_bad)
+
+    def test_basic_lammps_structure_stats_cli_edge_cases(self) -> None:
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res_dir = runner.invoke(basic_stats_cli, [tmpdir])
+            self._assert_clean_cli_error(res_dir)
+
+            bad_file = os.path.join(tmpdir, "malformed.dat")
+            with open(bad_file, "w", encoding="utf-8") as handle:
+                handle.write("not a valid LAMMPS data file\n")
+            res_bad = runner.invoke(basic_stats_cli, [bad_file])
+            self._assert_clean_cli_error(res_bad)
+
+            unbonded_file = os.path.join(tmpdir, "unbonded.dat")
+            with open(unbonded_file, "w", encoding="utf-8") as handle:
+                handle.write(
+                    "LAMMPS data file\n\n"
+                    "2 atoms\n"
+                    "2 atom types\n\n"
+                    "0.0 10.0 xlo xhi\n"
+                    "0.0 10.0 ylo yhi\n"
+                    "0.0 10.0 zlo zhi\n\n"
+                    "Masses\n\n"
+                    "1 1.0\n"
+                    "2 1.0\n\n"
+                    "Atoms # angle\n\n"
+                    "1 1 1 0.0 0.0 0.0 0 0 0\n"
+                    "2 2 1 1.0 1.0 1.0 0 0 0\n"
+                )
+            res_unbonded = runner.invoke(basic_stats_cli, [unbonded_file])
+            self.assertEqual(res_unbonded.exit_code, 0, msg=res_unbonded.output)
+            self.assertNotIn("Traceback", res_unbonded.output)
+            self.assertIn("Mean bond length: n/a", res_unbonded.output)
+            self.assertIn("Mean end to end distance: n/a", res_unbonded.output)
+
+    def test_displace_randomly_cli_bad_inputs(self) -> None:
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res_dir = runner.invoke(displace_randomly_cli, [tmpdir])
+            self._assert_clean_cli_error(res_dir)
+
+            bad_file = os.path.join(tmpdir, "malformed.dat")
+            with open(bad_file, "w", encoding="utf-8") as handle:
+                handle.write("not a valid LAMMPS data file\n")
+            res_bad = runner.invoke(displace_randomly_cli, [bad_file])
+            self._assert_clean_cli_error(res_bad)
+
+            valid_file = os.path.join(tmpdir, "valid.dat")
+            with open(valid_file, "w", encoding="utf-8") as handle:
+                handle.write(
+                    "LAMMPS data file\n\n"
+                    "1 atoms\n"
+                    "1 atom types\n\n"
+                    "0.0 10.0 xlo xhi\n"
+                    "0.0 10.0 ylo yhi\n"
+                    "0.0 10.0 zlo zhi\n\n"
+                    "Masses\n\n"
+                    "1 1.0\n\n"
+                    "Atoms # angle\n\n"
+                    "1 1 1 0.0 0.0 0.0 0 0 0\n"
+                )
+            for bad_disp in ("-1.0", "nan", "inf"):
+                with self.subTest(max_displacement=bad_disp):
+                    res_disp = runner.invoke(
+                        displace_randomly_cli, [valid_file, "--", bad_disp]
+                    )
+                    self._assert_clean_cli_error(res_disp)
 
 
 if __name__ == "__main__":

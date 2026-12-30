@@ -33,6 +33,7 @@ class Parameters:
             Depending on the parametrization, additional parameters such as "R02", "kb" and
             "C_inf" may also be included. If "R02" is not provided, it is set to the value
             of "<b^2>"; "kb" defaults to the Boltzmann constant, and "C_inf" to 1.0.
+            "distance_units" must have magnitude 1; define a unit for other lengths.
         :type data: dict
         :param ureg: A Pint UnitRegistry used for unit conversions within the class.
         :type ureg: UnitRegistry
@@ -40,6 +41,7 @@ class Parameters:
         :type name: str
         :raises AssertionError: If any value in the data dictionary is not a Quantity object,
             or if any of the required parameters is missing.
+        :raises ValueError: If the magnitude of "distance_units" is not 1.
         """
         data = dict(data)
         for key, value in data.items():
@@ -58,6 +60,13 @@ class Parameters:
         assert data["rho"].check("[mass]/[volume]") or data["rho"].check(
             "[substance]/[volume]"
         )
+
+        # Pint's `.to(quantity)` ignores the magnitude of the quantity
+        if "distance_units" in data and data["distance_units"].magnitude != 1:
+            raise ValueError(
+                "The magnitude of `distance_units` must be 1, got "
+                f"{data['distance_units']}. Define a unit in the registry instead."
+            )
 
         if "R02" not in data:
             data["R02"] = data["<b^2>"]
@@ -140,16 +149,11 @@ class Parameters:
         Parameters:
         - g_e: the entanglement modulus
         """
-        nm_to_actual_units = (
-            (1 * self.ureg.nanometer).to(self.get("distance_units")).magnitude
-        )
-
         if g_e is None:
             g_e = self.get("Ge")
 
-        return (g_e / (self.get("kb") * self.get("T"))).to("nm^-3").magnitude / (
-            nm_to_actual_units**3
-        )
+        entanglement_density = g_e / (self.get("kb") * self.get("T"))
+        return (entanglement_density * self.get("distance_units") ** 3).to("").magnitude
 
     def get_gamma_conversion_factor(self) -> Quantity:
         """
@@ -266,14 +270,19 @@ def get_kg_lj_parameters_for_polymer(polymer_name: str) -> Parameters:
 
     bead_mass = row["Mb"] * ureg("g/mol")
 
+    # Sigma must be a unit of its own, for `.to(distance_units)` to convert to it
+    sigma_in_nm = unit_style.distance.to("nanometer").magnitude
+    ureg.define(f"lj_sigma = {sigma_in_nm} * nanometer")
+    sigma = 1 * ureg.lj_sigma
+
     return Parameters(
         {
-            "distance_units": 1 * unit_style.distance,
+            "distance_units": sigma,
             "Mw": bead_mass,
-            "<b>": 0.975 * unit_style.distance,
+            "<b>": 0.975 * sigma,
             "<b^2>": (
                 row["R_to_2_over_M_c"] * ureg("angstrom^2 * mol / g") * bead_mass
-            ).to(unit_style.distance**2),
+            ).to(sigma**2),
             "rho": unit_style.density,
             "T": row["T_ref"] * ureg.kelvin,
             "kb": unit_style.kb,

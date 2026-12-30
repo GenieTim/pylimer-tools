@@ -154,10 +154,8 @@ def load_model_constants(
 ) -> ModelConstants:
     """Load bead-spring parameters and extract native-unit simulation constants.
 
-    Note that for ``ParameterType.KG_LJ``, ``distance_units`` is a Pint Quantity
-    with magnitude ``sigma`` (in nm) and unit ``nanometer``. Converting lengths
-    and densities by dividing/multiplying directly with ``distance_units`` guarantees
-    exact dimensional consistency across ``GAUSSIAN``, ``KUHN``, and ``KG_LJ``.
+    Lengths and densities are expressed in the ``distance_units`` of the parameters,
+    i.e., nanometer for ``GAUSSIAN`` and ``KUHN``, and sigma for ``KG_LJ``.
     """
     polymer_name = chemistry.value
     parameter_type = model.value
@@ -175,15 +173,11 @@ def load_model_constants(
     # 1 MPa = 1 J/cm^3, so rho [g/cm^3] * R [J/(mol K)] * T [K] / Ge [MPa] -> g/mol
     me_g_per_mol = rho_g_cm3 * _GAS_CONSTANT_J_PER_MOL_K * temperature_k / ge_mpa
 
-    b_sim = float((params.get("<b>") / du).to_reduced_units().magnitude)
-    b2_sim = float((params.get("<b^2>") / (du**2)).to_reduced_units().magnitude)
-    r02_sim = float((params.get("R02") / (du**2)).to_reduced_units().magnitude)
+    b_sim = float(params.get("<b>").to(du).magnitude)
+    b2_sim = float(params.get("<b^2>").to(du**2).magnitude)
+    r02_sim = float(params.get("R02").to(du**2).magnitude)
     bead_density_sim = float(params.get_bead_density())
-    ent_density_sim = float(
-        ((params.get("Ge") / (params.get("kb") * params.get("T"))) * (du**3))
-        .to_reduced_units()
-        .magnitude
-    )
+    ent_density_sim = float(params.get_entanglement_density())
     cutoff_sim = float(params.get_sampling_cutoff())
     gamma_conv_mpa = float(params.get_gamma_conversion_factor().to("MPa").magnitude)
 

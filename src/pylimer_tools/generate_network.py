@@ -9,7 +9,10 @@ Uses an MC procedure to generate a crosslinked polymer network.
 import math
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import click
 from termcolor import colored
@@ -53,28 +56,179 @@ def print_with_time(message: str) -> None:
     )
 
 
+@dataclass(frozen=True)
+class NetworkGenerationConfig:
+    """
+    Configuration parameters for Monte Carlo polymer network generation.
+    """
+
+    target_p: float | None = None
+    target_wsol: float | None = None
+    n_chains_crosslinkers: int = 0
+    target_f: int | float = 4
+    n_solvent_chains: int = 0
+    n_beads_per_solvent_chain: int = 0
+    n_chains_1: int = 1000
+    n_beads_per_chain_1: int = 0
+    n_chains_2: int = 0
+    n_beads_per_chain_2: int = 0
+    n_mono_chains: int = 0
+    n_mono_beads_per_chain: int = 0
+    n_beads_per_xlink: int = 1
+    remove_wsol: bool = False
+    functionalize_discrete: bool = False
+    disable_primary_loops: bool = False
+    disable_secondary_loops: bool = False
+    z_score_std_mult: float | None = 3.0
+    seed: int | None = None
+    relax_crosslinks: bool = False
+
+    @property
+    def total_beads(self) -> int:
+        """The number of beads of the system, before any removal."""
+        return (
+            self.n_beads_per_chain_1 * self.n_chains_1
+            + self.n_beads_per_chain_2 * self.n_chains_2
+            + self.n_mono_beads_per_chain * self.n_mono_chains
+            + self.n_chains_crosslinkers * self.n_beads_per_xlink
+            + self.n_solvent_chains * self.n_beads_per_solvent_chain
+        )
+
+    def validate(self) -> None:
+        """
+        Validate all configuration invariants.
+
+        Raises:
+            ValueError: If any parameter violates physical or algorithmic invariants.
+        """
+        if self.target_p is None and self.target_wsol is None:
+            raise ValueError("Either target_p or target_wsol must be provided")
+        if self.target_p is not None and self.target_wsol is not None:
+            raise ValueError("Only one of target_p and target_wsol should be provided")
+
+        for name, value in (
+            ("target_p", self.target_p),
+            ("target_wsol", self.target_wsol),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not math.isfinite(value)
+                or not (0.0 <= value <= 1.0)
+            ):
+                raise ValueError(
+                    f"{name} must be finite and in [0.0, 1.0], got {value}"
+                )
+
+        if isinstance(self.n_beads_per_xlink, bool) or self.n_beads_per_xlink < 1:
+            raise ValueError(
+                f"n_beads_per_xlink must be at least 1, got {self.n_beads_per_xlink}"
+            )
+
+        if (
+            isinstance(self.target_f, bool)
+            or not math.isfinite(self.target_f)
+            or self.target_f <= 0
+        ):
+            raise ValueError(
+                f"target_f must be finite and positive, got {self.target_f}"
+            )
+        if (
+            self.n_beads_per_xlink <= 1
+            and isinstance(self.target_f, float)
+            and not self.target_f.is_integer()
+        ):
+            raise ValueError(
+                f"target_f must be an integer when n_beads_per_xlink == 1, got {self.target_f}"
+            )
+
+        if (
+            isinstance(self.n_chains_crosslinkers, bool)
+            or self.n_chains_crosslinkers < 0
+        ):
+            raise ValueError(
+                f"n_chains_crosslinkers must be non-negative, got {self.n_chains_crosslinkers}"
+            )
+        linking_requested: bool = (
+            self.target_p is not None and self.target_p > 0.0
+        ) or (self.target_wsol is not None and self.target_wsol < 1.0)
+        if linking_requested and self.n_chains_crosslinkers <= 0:
+            raise ValueError(
+                "n_chains_crosslinkers must be positive when linking is requested"
+            )
+
+        for n_chains, n_beads, count_name, bead_name in (
+            (
+                self.n_chains_1,
+                self.n_beads_per_chain_1,
+                "n_chains_1",
+                "n_beads_per_chain_1",
+            ),
+            (
+                self.n_chains_2,
+                self.n_beads_per_chain_2,
+                "n_chains_2",
+                "n_beads_per_chain_2",
+            ),
+            (
+                self.n_solvent_chains,
+                self.n_beads_per_solvent_chain,
+                "n_solvent_chains",
+                "n_beads_per_solvent_chain",
+            ),
+            (
+                self.n_mono_chains,
+                self.n_mono_beads_per_chain,
+                "n_mono_chains",
+                "n_mono_beads_per_chain",
+            ),
+        ):
+            if isinstance(n_chains, bool) or n_chains < 0:
+                raise ValueError(f"{count_name} must be non-negative, got {n_chains}")
+            if isinstance(n_beads, bool) or n_beads < 0:
+                raise ValueError(f"{bead_name} must be non-negative, got {n_beads}")
+            if n_chains > 0 and n_beads <= 0:
+                raise ValueError(f"{bead_name} must be positive if {count_name} > 0")
+
+        if self.total_beads <= 0:
+            raise ValueError("Total number of beads must be positive")
+
+        if self.z_score_std_mult is not None and (
+            isinstance(self.z_score_std_mult, bool)
+            or not math.isfinite(self.z_score_std_mult)
+            or self.z_score_std_mult <= 0.0
+        ):
+            raise ValueError(
+                f"z_score_std_mult must be finite and positive, got {self.z_score_std_mult}"
+            )
+
+        max_seed: int = 2**32 - 1
+        if self.seed is not None and (
+            isinstance(self.seed, bool)
+            or not isinstance(self.seed, int)
+            or not (0 <= self.seed <= max_seed)
+        ):
+            raise ValueError(
+                f"seed must be an integer in [0, {max_seed}], got {self.seed}"
+            )
+
+
+def _resolve_generation_config(
+    config: NetworkGenerationConfig | None, kwargs: dict[str, Any]
+) -> NetworkGenerationConfig:
+    if config is not None:
+        if kwargs:
+            raise TypeError(
+                "Cannot pass both 'config' and individual generation keyword arguments: "
+                + ", ".join(sorted(kwargs))
+            )
+        return config
+    return NetworkGenerationConfig(**kwargs)
+
+
 def prepare_structure_generation(
     params: Parameters,
-    target_p: float | None = None,
-    target_wsol: float | None = None,
-    n_chains_crosslinkers: int = 0,
-    target_f: int = 4,
-    n_solvent_chains: int = 0,
-    n_beads_per_solvent_chain: int = 0,
-    n_chains_1: int = 1000,
-    n_beads_per_chain_1: int = 0,
-    n_chains_2: int = 0,
-    n_beads_per_chain_2: int = 0,
-    n_mono_chains: int = 0,
-    n_mono_beads_per_chain: int = 0,
-    n_beads_per_xlink: int = 1,
-    remove_wsol: bool = False,
-    functionalize_discrete: bool = False,
-    disable_primary_loops: bool = False,
-    disable_secondary_loops: bool = False,
-    z_score_std_mult: float = 3.0,
-    seed: int | None = None,
-    relax_crosslinks: bool = False,
+    config: NetworkGenerationConfig | None = None,
+    **kwargs: Any,
 ) -> MCUniverseGenerator:
     """
     Set up an MC generator and link the network according to the parameters.
@@ -84,48 +238,37 @@ def prepare_structure_generation(
     :math:`\\sqrt{8 <b^2> / (3 \\pi)}`. A warning is issued if that differs
     by more than 10% from the :math:`<b>` of `params`, as is the case for the
     KG_LJ and KUHN parameter types.
-    """
-    if n_beads_per_xlink < 1:
-        raise ValueError("n_beads_per_xlink must be at least 1")
-    if target_p is None and target_wsol is None:
-        raise ValueError("target_p or target_wsol must be provided")
-    if target_p is not None and target_wsol is not None:
-        raise ValueError("Only one of target_p and target_wsol should be provided")
-    for n_chains, n_beads, name in (
-        (n_chains_1, n_beads_per_chain_1, "n_beads_per_chain_1"),
-        (n_chains_2, n_beads_per_chain_2, "n_beads_per_chain_2"),
-        (n_solvent_chains, n_beads_per_solvent_chain, "n_beads_per_solvent_chain"),
-        (n_mono_chains, n_mono_beads_per_chain, "n_mono_beads_per_chain"),
-    ):
-        if n_chains > 0 and n_beads <= 0:
-            raise ValueError(f"{name} must be positive if such chains are requested")
 
-    n_crosslinks = n_chains_crosslinkers
+    Pass either a :class:`NetworkGenerationConfig` via ``config`` or individual
+    configuration fields as keyword arguments (not both).
+    """
+    cfg: NetworkGenerationConfig = _resolve_generation_config(config, kwargs)
+    cfg.validate()
+
+    n_crosslinks: int = cfg.n_chains_crosslinkers
 
     # the mass is in the segments / bonds
-    volume = (
-        (n_beads_per_chain_1) * n_chains_1
-        + (n_beads_per_chain_2) * n_chains_2
-        + (n_mono_beads_per_chain) * n_mono_chains
-        + (n_crosslinks * n_beads_per_xlink)
-        + (n_solvent_chains * n_beads_per_solvent_chain)
-    ) / params.get_bead_density()
-    box_l = volume ** (1 / 3)
+    volume: float = cfg.total_beads / params.get_bead_density()
+    if volume <= 0.0:
+        raise ValueError(f"Simulation volume must be positive, got {volume}")
+    box_l: float = volume ** (1 / 3)
 
     # randomly sample chains
-    universe_generator = MCUniverseGenerator(box_l, box_l, box_l)
-    if seed is not None:
-        universe_generator.set_seed(seed)
+    universe_generator: MCUniverseGenerator = MCUniverseGenerator(box_l, box_l, box_l)
+    if cfg.seed is not None:
+        universe_generator.set_seed(cfg.seed)
     universe_generator.set_mean_squared_bead_distance(
         params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude
     )
 
-    if disable_primary_loops:
+    if cfg.disable_primary_loops:
         universe_generator.config_primary_loop_probability(0.0)
-    if disable_secondary_loops:
+    if cfg.disable_secondary_loops:
         universe_generator.config_secondary_loop_probability(0.0)
 
-    mean_bond_length = params.get("<b>").to(params.get("distance_units")).magnitude
+    mean_bond_length: float = (
+        params.get("<b>").to(params.get("distance_units")).magnitude
+    )
     if not math.isclose(
         universe_generator.get_mean_bead_distance(), mean_bond_length, rel_tol=0.1
     ):
@@ -136,76 +279,86 @@ def prepare_structure_generation(
         )
     universe_generator.config_nr_of_mc_steps(0)
 
-    if n_beads_per_xlink <= 1:
+    if n_crosslinks == 0:
+        pass  # validated: no linking is requested
+    elif cfg.n_beads_per_xlink <= 1:
         universe_generator.add_crosslinkers(
             nr_of_crosslinkers=n_crosslinks,
             crosslinker_type=crosslink_type,
-            crosslinker_functionality=target_f,
+            crosslinker_functionality=int(cfg.target_f),
         )
     else:
-        if functionalize_discrete:
-            functionality_per_bead = math.ceil(target_f / n_beads_per_xlink)
-            functionalization_probability = (
-                target_f / functionality_per_bead / (n_beads_per_xlink)
+        if cfg.functionalize_discrete:
+            functionality_per_bead: int = math.ceil(
+                cfg.target_f / cfg.n_beads_per_xlink
+            )
+            functionalization_probability: float = (
+                cfg.target_f / functionality_per_bead / cfg.n_beads_per_xlink
             )
             universe_generator.add_randomly_functionalized_strands(
                 nr_of_strands=n_crosslinks,
-                strand_length=[n_beads_per_xlink for _ in range(n_crosslinks)],
+                strand_length=[cfg.n_beads_per_xlink for _ in range(n_crosslinks)],
                 functionalization_probability=functionalization_probability,
                 crosslinker_functionality=functionality_per_bead,
             )
         else:
             universe_generator.add_randomly_functionalized_strands(
                 nr_of_strands=n_crosslinks,
-                strand_length=[n_beads_per_xlink for _ in range(n_crosslinks)],
-                functionalization_probability=target_f / n_beads_per_xlink,
+                strand_length=[cfg.n_beads_per_xlink for _ in range(n_crosslinks)],
+                functionalization_probability=cfg.target_f / cfg.n_beads_per_xlink,
                 crosslinker_functionality=1,
             )
 
-    if n_mono_chains > 0:
+    if cfg.n_mono_chains > 0:
         universe_generator.add_monofunctional_strands(
-            n_mono_chains,
-            [n_mono_beads_per_chain] * n_mono_chains,
+            cfg.n_mono_chains,
+            [cfg.n_mono_beads_per_chain] * cfg.n_mono_chains,
             monofunctional_chains_type,
         )
-    universe_generator.add_strands(
-        n_chains_1,
-        [n_beads_per_chain_1] * n_chains_1,
-        strand_atom_type=normal_atom_type,
-    )
-    if n_chains_2 > 0:
+    if cfg.n_chains_1 > 0:
         universe_generator.add_strands(
-            n_chains_2,
-            [n_beads_per_chain_2] * n_chains_2,
+            cfg.n_chains_1,
+            [cfg.n_beads_per_chain_1] * cfg.n_chains_1,
             strand_atom_type=normal_atom_type,
         )
-    if n_solvent_chains > 0:
+    if cfg.n_chains_2 > 0:
+        universe_generator.add_strands(
+            cfg.n_chains_2,
+            [cfg.n_beads_per_chain_2] * cfg.n_chains_2,
+            strand_atom_type=normal_atom_type,
+        )
+    if cfg.n_solvent_chains > 0:
         universe_generator.add_solvent_chains(
-            n_solvent_chains,
-            n_beads_per_solvent_chain,
+            cfg.n_solvent_chains,
+            cfg.n_beads_per_solvent_chain,
             solvent_atom_type=solvent_chain_type,
         )
-    universe_generator.use_zscore_max_distance(
-        z_score_std_mult,  # * params.get("C_inf").magnitude,
-        params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude,
-    )
+    if cfg.z_score_std_mult is not None:
+        universe_generator.use_zscore_max_distance(
+            cfg.z_score_std_mult,
+            params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude,
+        )
+
+    if n_crosslinks == 0:
+        return universe_generator
 
     print_with_time(colored("Linking strands", "grey"))
-    if target_p is not None:
+    if cfg.target_p is not None:
         universe_generator.link_strands_to_conversion(
-            crosslinker_conversion=target_p,
-            c_infinity=1.0,  # params.get("C_inf").magnitude,
+            crosslinker_conversion=cfg.target_p,
+            c_infinity=1.0,
         )
     else:
+        assert cfg.target_wsol is not None
         universe_generator.link_strands_to_soluble_fraction(
-            target_wsol,
-            c_infinity=1.0,  # params.get("C_inf").magnitude,
+            soluble_fraction=cfg.target_wsol,
+            c_infinity=1.0,
         )
 
-    if relax_crosslinks:
+    if cfg.relax_crosslinks:
         universe_generator.relax_crosslinks()
 
-    if remove_wsol:
+    if cfg.remove_wsol:
         universe_generator.remove_soluble_fraction(True)
 
     return universe_generator
@@ -241,55 +394,21 @@ def _run_mehp_force_balance(
 
 def is_active_network(
     params: Parameters,
-    target_p: float | None = None,
-    target_wsol: float | None = None,
-    n_chains_crosslinkers: int = 0,
-    target_f: int = 4,
-    n_solvent_chains: int = 0,
-    n_beads_per_solvent_chain: int = 0,
-    n_chains_1: int = 1000,
-    n_beads_per_chain_1: int = 0,
-    n_chains_2: int = 0,
-    n_beads_per_chain_2: int = 0,
-    n_mono_chains: int = 0,
-    n_mono_beads_per_chain: int = 0,
-    n_beads_per_xlink: int = 1,
-    remove_wsol: bool = False,
-    functionalize_discrete: bool = False,
-    disable_primary_loops: bool = False,
-    disable_secondary_loops: bool = False,
-    z_score_std_mult: float = 3.0,
-    seed: int | None = None,
-    relax_crosslinks: bool = False,
+    config: NetworkGenerationConfig | None = None,
+    **kwargs: Any,
 ) -> bool:
     """
     Check whether the given network generation parameter choices may result in a network that
     has a modulus > 0.
+
+    Pass either a :class:`NetworkGenerationConfig` via ``config`` or individual
+    configuration fields as keyword arguments (not both).
     """
+    cfg: NetworkGenerationConfig = _resolve_generation_config(config, kwargs)
+    # an invalid configuration is an error, not an inactive network
+    cfg.validate()
     try:
-        universe_generator = prepare_structure_generation(
-            params=params,
-            target_p=target_p,
-            target_wsol=target_wsol,
-            n_chains_crosslinkers=n_chains_crosslinkers,
-            target_f=target_f,
-            n_solvent_chains=n_solvent_chains,
-            n_beads_per_solvent_chain=n_beads_per_solvent_chain,
-            n_chains_1=n_chains_1,
-            n_beads_per_chain_1=n_beads_per_chain_1,
-            n_chains_2=n_chains_2,
-            n_beads_per_chain_2=n_beads_per_chain_2,
-            n_mono_chains=n_mono_chains,
-            n_mono_beads_per_chain=n_mono_beads_per_chain,
-            n_beads_per_xlink=n_beads_per_xlink,
-            remove_wsol=remove_wsol,
-            functionalize_discrete=functionalize_discrete,
-            disable_primary_loops=disable_primary_loops,
-            disable_secondary_loops=disable_secondary_loops,
-            z_score_std_mult=z_score_std_mult,
-            seed=seed,
-            relax_crosslinks=relax_crosslinks,
-        )
+        universe_generator = prepare_structure_generation(params=params, config=cfg)
     except Exception as e:
         print(f"Error during structure generation for network activity assessment: {e}")
         return False
@@ -305,53 +424,17 @@ def is_active_network(
 
 def generate_structure(
     params: Parameters,
-    target_p: float | None = None,
-    target_wsol: float | None = None,
-    n_chains_crosslinkers: int = 0,
-    target_f: int = 4,
-    n_solvent_chains: int = 0,
-    n_beads_per_solvent_chain: int = 0,
-    n_chains_1: int = 1000,
-    n_beads_per_chain_1: int = 0,
-    n_chains_2: int = 0,
-    n_beads_per_chain_2: int = 0,
-    n_mono_chains: int = 0,
-    n_mono_beads_per_chain: int = 0,
-    n_beads_per_xlink: int = 1,
-    remove_wsol: bool = False,
-    functionalize_discrete: bool = False,
-    disable_primary_loops: bool = False,
-    disable_secondary_loops: bool = False,
-    z_score_std_mult: float = 3.0,
-    seed: int | None = None,
-    relax_crosslinks: bool = False,
+    config: NetworkGenerationConfig | None = None,
+    **kwargs: Any,
 ) -> Universe:
     """
     Generate a universe with the given network generation parameter choices.
+
+    Pass either a :class:`NetworkGenerationConfig` via ``config`` or individual
+    configuration fields as keyword arguments (not both).
     """
-    universe_generator = prepare_structure_generation(
-        params=params,
-        target_p=target_p,
-        target_wsol=target_wsol,
-        n_chains_crosslinkers=n_chains_crosslinkers,
-        target_f=target_f,
-        n_solvent_chains=n_solvent_chains,
-        n_beads_per_solvent_chain=n_beads_per_solvent_chain,
-        n_chains_1=n_chains_1,
-        n_beads_per_chain_1=n_beads_per_chain_1,
-        n_chains_2=n_chains_2,
-        n_beads_per_chain_2=n_beads_per_chain_2,
-        n_mono_chains=n_mono_chains,
-        n_mono_beads_per_chain=n_mono_beads_per_chain,
-        n_beads_per_xlink=n_beads_per_xlink,
-        remove_wsol=remove_wsol,
-        functionalize_discrete=functionalize_discrete,
-        disable_primary_loops=disable_primary_loops,
-        disable_secondary_loops=disable_secondary_loops,
-        z_score_std_mult=z_score_std_mult,
-        seed=seed,
-        relax_crosslinks=relax_crosslinks,
-    )
+    cfg: NetworkGenerationConfig = _resolve_generation_config(config, kwargs)
+    universe_generator = prepare_structure_generation(params=params, config=cfg)
     print_with_time(colored("Sampling beads", "grey"))
     universe = universe_generator.get_universe()
 
@@ -366,16 +449,16 @@ def generate_structure(
     )
 
     # validation
-    if target_p is not None and n_beads_per_xlink <= 1 and not remove_wsol:
+    if cfg.target_p is not None and cfg.n_beads_per_xlink <= 1 and not cfg.remove_wsol:
         comp_p = compute_crosslinker_conversion(
-            universe, crosslinker_type=crosslink_type, f=target_f
+            universe, crosslinker_type=crosslink_type, f=int(cfg.target_f)
         )
-        if not math.isclose(target_p, comp_p, rel_tol=0.05):
+        if not math.isclose(cfg.target_p, comp_p, rel_tol=0.05):
             raise ValueError(
-                f"Wrong crosslinker conversion computed: expected {target_p}, got "
+                f"Wrong crosslinker conversion computed: expected {cfg.target_p}, got "
                 f"{comp_p}"
             )
-    elif target_wsol is not None and not remove_wsol:
+    elif cfg.target_wsol is not None and not cfg.remove_wsol:
         sim: MEHPSimulator = _run_mehp_force_balance(
             lambda: MEHPSimulator(
                 universe,
@@ -385,9 +468,9 @@ def generate_structure(
             context="to validate soluble weight fraction",
         )
         comp_wsol: float = sim.get_soluble_weight_fraction()
-        if not math.isclose(target_wsol, comp_wsol, rel_tol=0.05, abs_tol=0.05):
+        if not math.isclose(cfg.target_wsol, comp_wsol, rel_tol=0.05, abs_tol=0.05):
             raise ValueError(
-                f"Wrong soluble weight fraction computed: expected {target_wsol}, "
+                f"Wrong soluble weight fraction computed: expected {cfg.target_wsol}, "
                 f"got {comp_wsol}"
             )
 
@@ -438,6 +521,185 @@ def generate_structure(
     return universe
 
 
+_DEFAULT_CONFIG: NetworkGenerationConfig = NetworkGenerationConfig()
+
+_GENERATION_CLI_OPTIONS: tuple[tuple[tuple[str, ...], dict[str, Any]], ...] = (
+    (
+        ("--target-p",),
+        {
+            "type": click.FloatRange(0.0, 1.0),
+            "default": _DEFAULT_CONFIG.target_p,
+            "help": "Target crosslinker conversion (p). Mutually exclusive with --target-wsol.",
+        },
+    ),
+    (
+        ("--target-wsol",),
+        {
+            "type": click.FloatRange(0.0, 1.0),
+            "default": _DEFAULT_CONFIG.target_wsol,
+            "help": "Target soluble fraction (w_sol). Mutually exclusive with --target-p.",
+        },
+    ),
+    (
+        ("--n-chains-crosslinkers",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_chains_crosslinkers,
+            "help": "Number of crosslinkers",
+        },
+    ),
+    (
+        ("--target-f",),
+        {
+            "type": click.FloatRange(min=0.0, min_open=True),
+            "default": _DEFAULT_CONFIG.target_f,
+            "help": "Crosslinker functionality",
+        },
+    ),
+    (
+        ("--n-solvent-chains",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_solvent_chains,
+            "help": "Number of solvent chains",
+        },
+    ),
+    (
+        ("--n-beads-per-solvent-chain",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_beads_per_solvent_chain,
+            "help": "Beads per solvent chain",
+        },
+    ),
+    (
+        ("--n-chains-1",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_chains_1,
+            "help": "Number of chains",
+        },
+    ),
+    (
+        ("--n-beads-per-chain-1",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_beads_per_chain_1,
+            "help": "Beads per chain",
+        },
+    ),
+    (
+        ("--n-chains-2",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_chains_2,
+            "help": "Number of other chains",
+        },
+    ),
+    (
+        ("--n-beads-per-chain-2",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_beads_per_chain_2,
+            "help": "Beads per other chain",
+        },
+    ),
+    (
+        ("--n-mono-chains",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_mono_chains,
+            "help": "Number of monofunctional chains",
+        },
+    ),
+    (
+        ("--n-mono-beads-per-chain",),
+        {
+            "type": click.IntRange(min=0),
+            "default": _DEFAULT_CONFIG.n_mono_beads_per_chain,
+            "help": "Beads per monofunctional chain",
+        },
+    ),
+    (
+        ("--n-beads-per-xlink",),
+        {
+            "type": click.IntRange(min=1),
+            "default": _DEFAULT_CONFIG.n_beads_per_xlink,
+            "help": "Beads per crosslinker (xlink)",
+        },
+    ),
+    (
+        ("--remove-wsol",),
+        {
+            "is_flag": True,
+            "default": _DEFAULT_CONFIG.remove_wsol,
+            "help": "Remove soluble fraction after generation",
+        },
+    ),
+    (
+        ("--functionalize-discrete/--no-functionalize-discrete",),
+        {
+            "default": _DEFAULT_CONFIG.functionalize_discrete,
+            "help": "Functionalize crosslinks discrete. "
+            + "Applicable to crosslinkers longer than one bead. "
+            + "If enabled, the crosslinker functionality is distributed in discrete chunks. "
+            + "If disabled, the crosslinker functionality is distributed randomly across the crosslinker beads.",
+        },
+    ),
+    (
+        ("--disable-primary-loops",),
+        {
+            "is_flag": True,
+            "default": _DEFAULT_CONFIG.disable_primary_loops,
+            "help": "Disable primary loops in the network",
+        },
+    ),
+    (
+        ("--disable-secondary-loops",),
+        {
+            "is_flag": True,
+            "default": _DEFAULT_CONFIG.disable_secondary_loops,
+            "help": "Disable secondary loops in the network",
+        },
+    ),
+    (
+        ("--z-score-std-mult",),
+        {
+            "type": click.FloatRange(min=0.0, min_open=True),
+            "default": _DEFAULT_CONFIG.z_score_std_mult,
+            "help": "Z-score standard deviation multiplier for max distance",
+        },
+    ),
+    (
+        ("--seed",),
+        {
+            "type": click.IntRange(min=0, max=2**32 - 1),
+            "default": _DEFAULT_CONFIG.seed,
+            "help": "Seed of the random number generator, for reproducible networks",
+        },
+    ),
+    (
+        ("--relax-crosslinks",),
+        {
+            "is_flag": True,
+            "default": _DEFAULT_CONFIG.relax_crosslinks,
+            "help": "Move the crosslinks to their force equilibrium before placing the beads",
+        },
+    ),
+)
+
+
+def _apply_cli_options(
+    options: Sequence[tuple[tuple[str, ...], dict[str, Any]]],
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        for flags, option_kwargs in reversed(options):
+            func = click.option(*flags, **option_kwargs)(func)
+        return func
+
+    return decorator
+
+
 @click.command()
 @click.option(
     "--polymer-name",
@@ -447,157 +709,23 @@ def generate_structure(
 )
 @click.option(
     "--parameter-type",
-    type=click.Choice(["GAUSSIAN", "KG_LJ", "KUHN"], case_sensitive=False),
-    default="GAUSSIAN",
+    type=click.Choice([pt.name for pt in ParameterType], case_sensitive=False),
+    default=ParameterType.GAUSSIAN.name,
     help="Type of parameters to use for the polymer model. "
     + "The generated bonds always have Gaussian statistics with the <b^2> of the parameters.",
 )
-@click.option(
-    "--target-p",
-    type=float,
-    help="Target crosslinker conversion (p). Mutually exclusive with --target-wsol.",
-)
-@click.option(
-    "--target-wsol",
-    type=float,
-    help="Target soluble fraction (w_sol). Mutually exclusive with --target-p.",
-)
-@click.option(
-    "--n-chains-crosslinkers",
-    type=int,
-    default=0,
-    help="Number of crosslinkers",
-)
-@click.option(
-    "--target-f",
-    type=int,
-    default=4,
-    help="Crosslinker functionality",
-)
-@click.option(
-    "--n-solvent-chains",
-    type=int,
-    default=0,
-    help="Number of solvent chains",
-)
-@click.option(
-    "--n-beads-per-solvent-chain",
-    type=int,
-    default=0,
-    help="Beads per solvent chain",
-)
-@click.option(
-    "--n-chains-1",
-    type=int,
-    default=1000,
-    help="Number of chains",
-)
-@click.option(
-    "--n-beads-per-chain-1",
-    type=int,
-    default=0,
-    help="Beads per chain",
-)
-@click.option(
-    "--n-chains-2",
-    type=int,
-    default=0,
-    help="Number of other chains",
-)
-@click.option(
-    "--n-beads-per-chain-2",
-    type=int,
-    default=0,
-    help="Beads per other chain",
-)
-@click.option(
-    "--n-mono-chains",
-    type=int,
-    default=0,
-    help="Number of monofunctional chains",
-)
-@click.option(
-    "--n-mono-beads-per-chain",
-    type=int,
-    default=0,
-    help="Beads per monofunctional chain",
-)
-@click.option(
-    "--n-beads-per-xlink",
-    type=int,
-    default=1,
-    help="Beads per crosslinker (xlink)",
-)
-@click.option(
-    "--remove-wsol",
-    is_flag=True,
-    help="Remove soluble fraction after generation",
-)
-@click.option(
-    "--functionalize-discrete/--no-functionalize-discrete",
-    default=False,
-    help="Functionalize crosslinks discrete. "
-    + "Applicable to crosslinkers longer than one bead. "
-    + "If enabled, the crosslinker functionality is distributed in discrete chunks. "
-    + "If disabled, the crosslinker functionality is distributed randomly across the crosslinker beads.",
-)
-@click.option(
-    "--disable-primary-loops",
-    is_flag=True,
-    help="Disable primary loops in the network",
-)
-@click.option(
-    "--disable-secondary-loops",
-    is_flag=True,
-    help="Disable secondary loops in the network",
-)
-@click.option(
-    "--z-score-std-mult",
-    type=float,
-    default=3.0,
-    help="Z-score standard deviation multiplier for max distance",
-)
-@click.option(
-    "--seed",
-    type=int,
-    default=None,
-    help="Seed of the random number generator, for reproducible networks",
-)
-@click.option(
-    "--relax-crosslinks",
-    is_flag=True,
-    help="Move the crosslinks to their force equilibrium before placing the beads",
-)
+@_apply_cli_options(_GENERATION_CLI_OPTIONS)
 @click.option(
     "--target-file",
-    type=click.Path(),
+    type=click.Path(dir_okay=False),
     required=True,
     help="Output file for the generated network",
 )
 def cli(
     polymer_name: str,
     parameter_type: str,
-    target_p: float | None,
-    target_wsol: float | None,
-    n_chains_crosslinkers: int,
-    target_f: int,
-    n_solvent_chains: int,
-    n_beads_per_solvent_chain: int,
-    n_chains_1: int,
-    n_beads_per_chain_1: int,
-    n_chains_2: int,
-    n_beads_per_chain_2: int,
-    n_mono_chains: int,
-    n_mono_beads_per_chain: int,
-    n_beads_per_xlink: int,
-    remove_wsol: bool,
-    functionalize_discrete: bool,
-    disable_primary_loops: bool,
-    disable_secondary_loops: bool,
-    z_score_std_mult: float,
-    seed: int | None,
-    relax_crosslinks: bool,
     target_file: str,
+    **generation_kwargs: Any,
 ) -> None:
     """
     Generate a crosslinked polymer network using Monte Carlo procedure.
@@ -613,7 +741,8 @@ def cli(
             --n-chains-crosslinkers 100 --n-chains-1 200 --n-beads-per-chain-1 40 \\
             --seed 1 --target-file network.dat
     """
-    # Validate mutually exclusive options
+    target_p: float | None = generation_kwargs.get("target_p")
+    target_wsol: float | None = generation_kwargs.get("target_wsol")
     if target_p is not None and target_wsol is not None:
         raise click.UsageError(
             "Only one of --target-p and --target-wsol should be provided"
@@ -621,43 +750,36 @@ def cli(
     if target_p is None and target_wsol is None:
         raise click.UsageError("Either --target-p or --target-wsol must be provided")
 
-    params = get_parameters_for_polymer(
-        polymer_name, parameter_type=ParameterType[parameter_type.upper()]
-    )
+    target_path: Path = Path(target_file)
+    parent_dir: Path = target_path.parent
+    if not parent_dir.is_dir():
+        raise click.BadParameter(
+            f"Parent directory '{parent_dir}' does not exist.",
+            param_hint="--target-file",
+        )
 
-    universe = generate_structure(
-        params=params,
-        target_p=target_p,
-        target_wsol=target_wsol,
-        n_chains_crosslinkers=n_chains_crosslinkers,
-        target_f=target_f,
-        n_solvent_chains=n_solvent_chains,
-        n_beads_per_solvent_chain=n_beads_per_solvent_chain,
-        n_chains_1=n_chains_1,
-        n_beads_per_chain_1=n_beads_per_chain_1,
-        n_chains_2=n_chains_2,
-        n_beads_per_chain_2=n_beads_per_chain_2,
-        n_mono_chains=n_mono_chains,
-        n_mono_beads_per_chain=n_mono_beads_per_chain,
-        n_beads_per_xlink=n_beads_per_xlink,
-        remove_wsol=remove_wsol,
-        functionalize_discrete=functionalize_discrete,
-        disable_primary_loops=disable_primary_loops,
-        disable_secondary_loops=disable_secondary_loops,
-        z_score_std_mult=z_score_std_mult,
-        seed=seed,
-        relax_crosslinks=relax_crosslinks,
-    )
+    try:
+        config: NetworkGenerationConfig = NetworkGenerationConfig(**generation_kwargs)
+        config.validate()
 
-    print_with_time(colored("Structure generation completed", "green"))
+        params: Parameters = get_parameters_for_polymer(
+            polymer_name, parameter_type=ParameterType[parameter_type.upper()]
+        )
 
-    writer = DataFileWriter(universe)
-    writer.config_include_angles(True)
-    writer.config_crosslinker_type(crosslink_type)
-    writer.config_molecule_idx_for_swap(False)
-    writer.config_move_into_box(True)
-    writer.config_attempt_image_reset(True)
-    writer.write_to_file(target_file)
+        universe: Universe = generate_structure(params=params, config=config)
+
+        print_with_time(colored("Structure generation completed", "green"))
+
+        writer: DataFileWriter = DataFileWriter(universe)
+        writer.config_include_angles(True)
+        writer.config_crosslinker_type(crosslink_type)
+        writer.config_molecule_idx_for_swap(False)
+        writer.config_move_into_box(True)
+        writer.config_attempt_image_reset(True)
+        writer.write_to_file(target_file)
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
     print_with_time(colored(f"Network written to {target_file}", "green"))
 
 

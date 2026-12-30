@@ -1221,7 +1221,7 @@ randomlyFindEntanglementsOnDemand(
   std::mt19937 masterRng = initializeRng(seed);
 
   std::vector<uint64_t> strandSeeds(nStrands);
-  if (seed.empty() && crosslinkerUniverse.strandSeeds.size() == nStrands) {
+  if (crosslinkerUniverse.strandSeeds.size() == nStrands) {
     strandSeeds = crosslinkerUniverse.strandSeeds;
   } else {
     std::uniform_int_distribution<uint64_t> seedDist(

@@ -14,6 +14,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <tuple>
@@ -529,6 +530,426 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
     REQUIRE(acfFast.size() == acfMem.size());
     for (const std::pair<const long int, double>& kv : acfFast) {
       CHECK(kv.second == Catch::Approx(acfMem.at(kv.first)));
+    }
+  }
+}
+
+namespace {
+struct TempDirGuard
+{
+  std::filesystem::path dir;
+  explicit TempDirGuard(const std::string& name)
+    : dir(std::filesystem::temp_directory_path() / name)
+  {
+    std::error_code ec;
+    std::filesystem::remove_all(this->dir, ec);
+    std::filesystem::create_directories(this->dir);
+  }
+  ~TempDirGuard()
+  {
+    std::error_code ec;
+    std::filesystem::remove_all(this->dir, ec);
+  }
+};
+
+void
+writeMinimalDataFile(const std::filesystem::path& path,
+                     const int nAtoms,
+                     const double boxL,
+                     const bool withAnglesAndDihedrals = false)
+{
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  out << "Minimal test data\n"
+      << nAtoms << " atoms\n"
+      << (nAtoms > 1 ? nAtoms - 1 : 0) << " bonds\n";
+  if (withAnglesAndDihedrals && nAtoms >= 3) {
+    out << (nAtoms - 2) << " angles\n";
+  }
+  if (withAnglesAndDihedrals && nAtoms >= 4) {
+    out << (nAtoms - 3) << " dihedrals\n";
+  }
+  out << "1 atom types\n";
+  if (nAtoms > 1) {
+    out << "1 bond types\n";
+  }
+  if (withAnglesAndDihedrals && nAtoms >= 3) {
+    out << "1 angle types\n";
+  }
+  if (withAnglesAndDihedrals && nAtoms >= 4) {
+    out << "1 dihedral types\n";
+  }
+  out << "0.0 " << boxL << " xlo xhi\n"
+      << "0.0 " << boxL << " ylo yhi\n"
+      << "0.0 " << boxL << " zlo zhi\n\n"
+      << "Masses\n\n1 2.0\n\n"
+      << "Atoms # full\n\n";
+  for (int i = 1; i <= nAtoms; ++i) {
+    out << i << " 1 1 0.0 " << static_cast<double>(i - 1) << " 0.0 0.0 0 0 0\n";
+  }
+  if (nAtoms > 1) {
+    out << "\nBonds\n\n";
+    for (int i = 1; i < nAtoms; ++i) {
+      out << i << " 1 " << i << " " << (i + 1) << "\n";
+    }
+  }
+  if (withAnglesAndDihedrals && nAtoms >= 3) {
+    out << "\nAngles\n\n";
+    for (int i = 1; i <= nAtoms - 2; ++i) {
+      out << i << " 1 " << i << " " << (i + 1) << " " << (i + 2) << "\n";
+    }
+  }
+  if (withAnglesAndDihedrals && nAtoms >= 4) {
+    out << "\nDihedrals\n\n";
+    for (int i = 1; i <= nAtoms - 3; ++i) {
+      out << i << " 1 " << i << " " << (i + 1) << " " << (i + 2) << " "
+          << (i + 3) << "\n";
+    }
+  }
+}
+} // namespace
+
+TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
+          "[entity][UniverseSequence]")
+{
+  SECTION("Wrapped dump without image flags unwraps across PBC for MSD")
+  {
+    const TempDirGuard tmp("pylimer_seq_temporal_unwrap");
+    const std::filesystem::path dataPath = tmp.dir / "init.data";
+    const std::filesystem::path dumpShort = tmp.dir / "short.lammpstrj";
+    const std::filesystem::path dumpLong = tmp.dir / "long.lammpstrj";
+
+    constexpr double boxL = 10.0;
+    writeMinimalDataFile(dataPath, 1, boxL);
+
+    // At 2.5 per step in a box of 10, the wrapped position is 0 again at the
+    // lags 4 and 8, where the true displacements are 10 and 20.
+    auto writeConstantVelocityWrappedDump = [&](const std::filesystem::path& p,
+                                                const size_t nFrames) {
+      std::ofstream out(p, std::ios::binary | std::ios::trunc);
+      for (size_t f = 0; f < nFrames; ++f) {
+        const double xTrue = 2.5 * static_cast<double>(f);
+        const double xWrapped = std::fmod(xTrue, boxL);
+        out << "ITEM: TIMESTEP\n"
+            << (f * 10) << "\nITEM: NUMBER OF ATOMS\n1\n"
+            << "ITEM: BOX BOUNDS pp pp pp\n0.0 " << boxL << "\n0.0 " << boxL
+            << "\n0.0 " << boxL << "\n"
+            << "ITEM: ATOMS id type x y z\n"
+            << "1 1 " << xWrapped << " 0.0 0.0\n";
+      }
+    };
+
+    // Short dump (< kFftThreshold): direct path & streaming path
+    writeConstantVelocityWrappedDump(dumpShort, 9);
+    pe::UniverseSequence shortSeq;
+    shortSeq.initializeFromDumpFile(dataPath.string(), dumpShort.string());
+    const std::unordered_map<long int, double> msdDirect =
+      shortSeq.computeMsdForAtoms({ 1 }, -1, false, -1);
+    const std::unordered_map<long int, double> msdStream =
+      shortSeq.computeMsdForAtoms({ 1 }, -1, true, -1);
+    REQUIRE(msdDirect.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    REQUIRE(msdDirect.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+    REQUIRE(msdStream.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    REQUIRE(msdStream.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+
+    // Also test computeMsdForAtomProperties with wrapped "x", "y", "z"
+    const std::unordered_map<long int, double> msdPropDirect =
+      shortSeq.computeMsdForAtomProperties({ 1 }, "x", "y", "z", -1, false, -1);
+    const std::unordered_map<long int, double> msdPropStream =
+      shortSeq.computeMsdForAtomProperties({ 1 }, "x", "y", "z", -1, true, -1);
+    CHECK(msdPropDirect.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    CHECK(msdPropDirect.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+    CHECK(msdPropStream.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    CHECK(msdPropStream.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+
+    // Long dump (>= kFftThreshold): FFT path & streaming path
+    writeConstantVelocityWrappedDump(dumpLong, 40);
+    pe::UniverseSequence longSeq;
+    longSeq.initializeFromDumpFile(dataPath.string(), dumpLong.string());
+    const std::unordered_map<long int, double> msdFft =
+      longSeq.computeMsdForAtoms({ 1 }, -1, false, -1);
+    const std::unordered_map<long int, double> msdLongStream =
+      longSeq.computeMsdForAtoms({ 1 }, 40, true, -1);
+    CHECK(msdFft.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    CHECK(msdFft.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+    CHECK(msdLongStream.at(40) == Catch::Approx(100.0).epsilon(1e-10));
+    CHECK(msdLongStream.at(80) == Catch::Approx(400.0).epsilon(1e-10));
+  }
+
+  SECTION("Missing id or position columns throw std::runtime_error")
+  {
+    const TempDirGuard tmp("pylimer_seq_missing_cols");
+    const std::filesystem::path dataPath = tmp.dir / "init.data";
+    const std::filesystem::path noIdDump = tmp.dir / "no_id.lammpstrj";
+    const std::filesystem::path noPosDump = tmp.dir / "no_pos.lammpstrj";
+    writeMinimalDataFile(dataPath, 2, 10.0);
+
+    {
+      std::ofstream out(noIdDump, std::ios::binary | std::ios::trunc);
+      out << "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n2\n"
+          << "ITEM: BOX BOUNDS pp pp pp\n0.0 10.0\n0.0 10.0\n0.0 10.0\n"
+          << "ITEM: ATOMS type x y z\n"
+          << "1 1.0 2.0 3.0\n1 4.0 5.0 6.0\n";
+    }
+    {
+      std::ofstream out(noPosDump, std::ios::binary | std::ios::trunc);
+      out << "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n2\n"
+          << "ITEM: BOX BOUNDS pp pp pp\n0.0 10.0\n0.0 10.0\n0.0 10.0\n"
+          << "ITEM: ATOMS id type vx vy vz\n"
+          << "1 1 0.1 0.2 0.3\n2 1 0.4 0.5 0.6\n";
+    }
+
+    pe::UniverseSequence noIdSeq;
+    noIdSeq.initializeFromDumpFile(dataPath.string(), noIdDump.string());
+    REQUIRE_THROWS_AS(noIdSeq.atIndex(0), std::runtime_error);
+    REQUIRE_THROWS_AS(noIdSeq.computeMsdForAtoms({ 1 }), std::runtime_error);
+    REQUIRE_THROWS_AS(noIdSeq.computeMsdForAtomProperties({ 1 }, "x", "y", "z"),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(noIdSeq.computeDistanceFromToAtoms({ 1 }, { 2 }),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(noIdSeq.computeVectorFromToAtoms({ 1 }, { 2 }),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(
+      noIdSeq.computeDistanceAutocorrelationFromToAtoms({ 1 }, { 2 }),
+      std::runtime_error);
+
+    pe::UniverseSequence noPosSeq;
+    noPosSeq.initializeFromDumpFile(dataPath.string(), noPosDump.string());
+    REQUIRE_THROWS_AS(noPosSeq.atIndex(0), std::runtime_error);
+    REQUIRE_THROWS_AS(noPosSeq.computeMsdForAtoms({ 1 }), std::runtime_error);
+    REQUIRE_THROWS_AS(noPosSeq.computeDistanceFromToAtoms({ 1 }, { 2 }),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(noPosSeq.computeVectorFromToAtoms({ 1 }, { 2 }),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(
+      noPosSeq.computeDistanceAutocorrelationFromToAtoms({ 1 }, { 2 }),
+      std::runtime_error);
+    // Missing property name throws std::runtime_error
+    REQUIRE_THROWS_AS(
+      noPosSeq.computeMsdForAtomProperties({ 1 }, "nonexistent", "vy", "vz"),
+      std::runtime_error);
+  }
+
+  SECTION("Timestep resets follow TimestepResetPolicy and keep all frames for "
+          "pair vectors/distances")
+  {
+    const TempDirGuard tmp("pylimer_seq_ts_reset");
+    const std::filesystem::path dataPath = tmp.dir / "init.data";
+    const std::filesystem::path dumpPath = tmp.dir / "reset.lammpstrj";
+    writeMinimalDataFile(dataPath, 2, 20.0);
+
+    const std::vector<long int> ts = { 0, 10, 20, 5, 15, 25 };
+    {
+      std::ofstream out(dumpPath, std::ios::binary | std::ios::trunc);
+      for (size_t f = 0; f < ts.size(); ++f) {
+        out << "ITEM: TIMESTEP\n"
+            << ts[f] << "\nITEM: NUMBER OF ATOMS\n2\n"
+            << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+            << "ITEM: ATOMS id type x y z ix iy iz\n"
+            << "1 1 0.0 0.0 0.0 0 0 0\n"
+            << "2 1 " << (1.0 + static_cast<double>(f)) << " 0.0 0.0 0 0 0\n";
+      }
+    }
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDumpFile(dataPath.string(), dumpPath.string());
+    REQUIRE(seq.getLength() == 6);
+
+    // Pair distances and vectors keep ALL 6 frames
+    const std::vector<double> dists =
+      seq.computeDistanceFromToAtoms({ 1 }, { 2 });
+    const std::vector<Eigen::Vector3d> vecs =
+      seq.computeVectorFromToAtoms({ 1 }, { 2 });
+    REQUIRE(dists.size() == 6);
+    REQUIRE(vecs.size() == 6);
+    CHECK(dists[0] == Catch::Approx(1.0));
+    CHECK(dists[5] == Catch::Approx(6.0));
+
+    // Default THROW raises on MSD and ACF
+    REQUIRE_THROWS_AS(seq.computeMsdForAtoms({ 2 }), std::runtime_error);
+    REQUIRE_THROWS_AS(seq.computeMsdForAtomProperties({ 2 }, "x", "y", "z"),
+                      std::runtime_error);
+    REQUIRE_THROWS_AS(
+      seq.computeDistanceAutocorrelationFromToAtoms({ 1 }, { 2 }),
+      std::runtime_error);
+
+    // USE_AFTER_LAST_RESET uses frames 3, 4, 5 (ts = 5, 15, 25 -> lags 10, 20)
+    const std::unordered_map<long int, double> msdAfterReset =
+      seq.computeMsdForAtoms(
+        { 2 }, -1, false, -1, pe::TimestepResetPolicy::USE_AFTER_LAST_RESET);
+    REQUIRE(msdAfterReset.size() == 2);
+    CHECK(msdAfterReset.at(10) == Catch::Approx(1.0));
+    CHECK(msdAfterReset.at(20) == Catch::Approx(4.0));
+
+    const std::unordered_map<long int, double> acfAfterReset =
+      seq.computeDistanceAutocorrelationFromToAtoms(
+        { 1 },
+        { 2 },
+        -1,
+        false,
+        -1,
+        pe::TimestepResetPolicy::USE_AFTER_LAST_RESET);
+    REQUIRE(acfAfterReset.size() == 3);
+    CHECK(acfAfterReset.at(20) == Catch::Approx(4.0 * 6.0));
+  }
+
+  SECTION("Angles, dihedrals, and dump velocities carry over")
+  {
+    const TempDirGuard tmp("pylimer_seq_carryover");
+    const std::filesystem::path dataPath = tmp.dir / "init.data";
+    const std::filesystem::path dumpPath = tmp.dir / "vel.lammpstrj";
+    writeMinimalDataFile(dataPath, 4, 20.0, true);
+
+    {
+      std::ofstream out(dumpPath, std::ios::binary | std::ios::trunc);
+      // Frame 0: all 4 atoms -> 2 angles, 1 dihedral
+      out << "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n4\n"
+          << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+          << "ITEM: ATOMS id type x y z ix iy iz vx vy vz\n"
+          << "1 1 0.0 0.0 0.0 0 0 0 1.0 0.0 0.0\n"
+          << "2 1 1.0 0.0 0.0 0 0 0 0.0 1.0 0.0\n"
+          << "3 1 2.0 0.0 0.0 0 0 0 0.0 0.0 1.0\n"
+          << "4 1 3.0 0.0 0.0 0 0 0 -1.0 0.0 0.0\n";
+      // Frame 1: subset (atoms 1, 2, 3) -> 1 angle, 0 dihedrals
+      out << "ITEM: TIMESTEP\n10\nITEM: NUMBER OF ATOMS\n3\n"
+          << "ITEM: BOX BOUNDS pp pp pp\n0.0 20.0\n0.0 20.0\n0.0 20.0\n"
+          << "ITEM: ATOMS id type x y z ix iy iz vx vy vz\n"
+          << "1 1 0.0 0.0 0.0 0 0 0 2.0 0.0 0.0\n"
+          << "2 1 1.0 0.0 0.0 0 0 0 0.0 2.0 0.0\n"
+          << "3 1 2.0 0.0 0.0 0 0 0 0.0 0.0 2.0\n";
+    }
+
+    pe::UniverseSequence seq;
+    seq.initializeFromDumpFile(dataPath.string(), dumpPath.string());
+    REQUIRE(seq.getLength() == 2);
+
+    const pe::Universe u0 = seq.atIndex(0);
+    CHECK(u0.getNrOfAngles() == 2);
+    CHECK(u0.getNrOfDihedralAngles() == 1);
+    CHECK(u0.getAtom(1).getProperty("vx") == Catch::Approx(1.0));
+    CHECK(u0.getAtom(2).getProperty("vy") == Catch::Approx(1.0));
+    CHECK(u0.getAtom(3).getProperty("vz") == Catch::Approx(1.0));
+    // Standard columns must NOT be duplicated into extraProps
+    CHECK_FALSE(u0.atoms().extraProps.contains("id"));
+    CHECK_FALSE(u0.atoms().extraProps.contains("x"));
+    CHECK_FALSE(u0.atoms().extraProps.contains("ix"));
+    // mass = 2.0, sum(v^2) = 4.0, KE = 0.5 * 2.0 * 4.0 = 4.0
+    // T = 4.0 / (1.5 * 4 * 1.0) = 2/3
+    CHECK(pylimer_tools::calc::computeTemperature(u0, 3) ==
+          Catch::Approx(2.0 / 3.0));
+
+    const pe::Universe u1 = seq.atIndex(1);
+    CHECK(u1.getNrOfAngles() == 1);
+    CHECK(u1.getNrOfDihedralAngles() == 0);
+    CHECK(u1.getAtom(1).getProperty("vx") == Catch::Approx(2.0));
+  }
+
+  SECTION("FFT MSD and ACF match direct all-origins to 1e-10 and respect "
+          "maxTau")
+  {
+    const TempDirGuard tmp("pylimer_seq_fft_eq");
+    const std::filesystem::path dataPath = tmp.dir / "init.data";
+    const std::filesystem::path dumpUniform = tmp.dir / "uniform.lammpstrj";
+    const std::filesystem::path dumpNonUniform =
+      tmp.dir / "nonuniform.lammpstrj";
+    writeMinimalDataFile(dataPath, 4, 100.0);
+
+    constexpr size_t nFrames = 45;
+    auto writeTrajectoryDump = [&](const std::filesystem::path& path,
+                                   const bool uniform) {
+      std::ofstream out(path, std::ios::binary | std::ios::trunc);
+      long int ts = 0;
+      for (size_t f = 0; f < nFrames; ++f) {
+        if (f > 0) {
+          ts += uniform ? 5 : ((f % 2 == 0) ? 3 : 7);
+        }
+        out << "ITEM: TIMESTEP\n"
+            << ts << "\nITEM: NUMBER OF ATOMS\n4\n"
+            << "ITEM: BOX BOUNDS pp pp pp\n0.0 100.0\n0.0 100.0\n0.0 100.0\n"
+            << "ITEM: ATOMS id type x y z ix iy iz\n";
+        for (int a = 1; a <= 4; ++a) {
+          const double t = static_cast<double>(f);
+          const double idD = static_cast<double>(a);
+          const double x = 10.0 * idD + 0.3 * t + std::sin(0.2 * t + idD);
+          const double y = 5.0 * idD + std::cos(0.15 * t * idD);
+          const double z =
+            0.1 * t * std::sin(0.3 * idD) + 0.2 * std::cos(0.1 * t);
+          out << a << " 1 " << x << " " << y << " " << z << " 0 0 0\n";
+        }
+      }
+    };
+
+    writeTrajectoryDump(dumpUniform, true);
+    pe::UniverseSequence seq;
+    seq.initializeFromDumpFile(dataPath.string(), dumpUniform.string());
+    REQUIRE(seq.getLength() == nFrames);
+
+    // FFT (nrOfOrigins=-1, reduceMemory=false) vs streaming all-origins
+    // (nrOfOrigins=nFrames, reduceMemory=true)
+    const std::unordered_map<long int, double> msdFft =
+      seq.computeMsdForAtoms({ 1, 2, 3, 4 }, -1, false, -1);
+    const std::unordered_map<long int, double> msdDirect =
+      seq.computeMsdForAtoms(
+        { 1, 2, 3, 4 }, static_cast<int>(nFrames), true, -1);
+    REQUIRE(msdFft.size() == nFrames - 1);
+    REQUIRE(msdFft.size() == msdDirect.size());
+    for (const std::pair<const long int, double>& kv : msdFft) {
+      CHECK(kv.second == Catch::Approx(msdDirect.at(kv.first)).margin(1e-10));
+    }
+
+    // With maxTau filtering
+    const std::unordered_map<long int, double> msdFftMaxTau =
+      seq.computeMsdForAtoms({ 1, 2, 3, 4 }, -1, false, 50);
+    const std::unordered_map<long int, double> msdStreamMaxTau =
+      seq.computeMsdForAtoms(
+        { 1, 2, 3, 4 }, static_cast<int>(nFrames), true, 50);
+    REQUIRE(msdFftMaxTau.size() == 10);
+    REQUIRE(msdFftMaxTau.size() == msdStreamMaxTau.size());
+    for (const std::pair<const long int, double>& kv : msdFftMaxTau) {
+      CHECK(kv.first <= 50);
+      CHECK(kv.second ==
+            Catch::Approx(msdStreamMaxTau.at(kv.first)).margin(1e-10));
+    }
+
+    // ACF FFT vs streaming all-origins
+    const std::unordered_map<long int, double> acfFft =
+      seq.computeDistanceAutocorrelationFromToAtoms(
+        { 1, 2 }, { 3, 4 }, -1, false, -1);
+    const std::unordered_map<long int, double> acfDirect =
+      seq.computeDistanceAutocorrelationFromToAtoms(
+        { 1, 2 }, { 3, 4 }, static_cast<int>(nFrames), true, -1);
+    REQUIRE(acfFft.size() == nFrames);
+    REQUIRE(acfFft.size() == acfDirect.size());
+    for (const std::pair<const long int, double>& kv : acfFft) {
+      CHECK(kv.second == Catch::Approx(acfDirect.at(kv.first)).margin(1e-10));
+    }
+
+    // ACF with maxTau filtering
+    const std::unordered_map<long int, double> acfFftMaxTau =
+      seq.computeDistanceAutocorrelationFromToAtoms(
+        { 1, 2 }, { 3, 4 }, -1, false, 25);
+    const std::unordered_map<long int, double> acfStreamMaxTau =
+      seq.computeDistanceAutocorrelationFromToAtoms(
+        { 1, 2 }, { 3, 4 }, static_cast<int>(nFrames), true, 25);
+    REQUIRE(acfFftMaxTau.size() == 6); // lags 0, 5, 10, 15, 20, 25
+    REQUIRE(acfFftMaxTau.size() == acfStreamMaxTau.size());
+    for (const std::pair<const long int, double>& kv : acfFftMaxTau) {
+      CHECK(kv.first <= 25);
+      CHECK(kv.second ==
+            Catch::Approx(acfStreamMaxTau.at(kv.first)).margin(1e-10));
+    }
+
+    // Non-uniform fallback (should not use FFT and still agree with streaming)
+    writeTrajectoryDump(dumpNonUniform, false);
+    pe::UniverseSequence nuSeq;
+    nuSeq.initializeFromDumpFile(dataPath.string(), dumpNonUniform.string());
+    const std::unordered_map<long int, double> msdNuFast =
+      nuSeq.computeMsdForAtoms({ 1, 2 }, 10, false, 30);
+    const std::unordered_map<long int, double> msdNuStream =
+      nuSeq.computeMsdForAtoms({ 1, 2 }, 10, true, 30);
+    REQUIRE(msdNuFast.size() == msdNuStream.size());
+    for (const std::pair<const long int, double>& kv : msdNuFast) {
+      CHECK(kv.first <= 30);
+      CHECK(kv.second == Catch::Approx(msdNuStream.at(kv.first)).margin(1e-10));
     }
   }
 }

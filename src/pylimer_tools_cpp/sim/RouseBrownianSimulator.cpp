@@ -1,17 +1,15 @@
 #include "RouseBrownianSimulator.h"
 
+#include "../calc/FftCorrelation.h"
 #include "../entities/Universe.h"
 #include "../utils/BlockJacobiCg.h"
 #include "../utils/GraphLaplacianUtils.h"
 #include "../utils/utilityMacros.h"
 #include <algorithm>
-#include <bit>
 #include <cmath>
-#include <complex>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
-#include <unsupported/Eigen/FFT>
 #include <utility>
 #ifdef OPENMP_FOUND
 #include <omp.h>
@@ -33,154 +31,6 @@ namespace {
         trajectory[t].rows() == numNodes && trajectory[t].cols() == 3,
         "All trajectory frames must have uniform (numNodes, 3) dimensions");
     }
-  }
-
-  constexpr size_t kFftThreshold = 32;
-
-  Eigen::Index computeValidatedFftLength(const size_t numFrames)
-  {
-    // Largest power of two representable by Eigen::FFT's int sizes is 2^30
-    RUNTIME_EXP_IFN(numFrames <= (size_t{ 1 } << 29),
-                    "Trajectory is too long for the FFT");
-    return static_cast<Eigen::Index>(std::bit_ceil(2 * numFrames));
-  }
-
-  Eigen::VectorXd finalizeMSDFromPower(const Eigen::VectorXd& dTotal,
-                                       const Eigen::VectorXd& powerSum,
-                                       const size_t numFrames,
-                                       const Eigen::Index fftLen,
-                                       const double normDenom)
-  {
-    const Eigen::VectorXcd powerComplex = powerSum.cast<std::complex<double>>();
-    Eigen::VectorXcd corr(fftLen);
-    Eigen::FFT<double> fft;
-    fft.inv(corr, powerComplex);
-
-    std::vector<double> prefix(numFrames + 1, 0.0);
-    std::partial_sum(dTotal.begin(), dTotal.end(), prefix.begin() + 1);
-
-    Eigen::VectorXd msd =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(numFrames));
-    for (size_t tau = 1; tau < numFrames; ++tau) {
-      const Eigen::Index tauIdx = static_cast<Eigen::Index>(tau);
-      const double s1 =
-        prefix[numFrames - tau] + (prefix[numFrames] - prefix[tau]);
-      const double s2 = corr(tauIdx).real();
-      const double denom = static_cast<double>(numFrames - tau) * normDenom;
-      const double diff = s1 - 2.0 * s2;
-      msd(tauIdx) = (diff < 0.0) ? 0.0 : (diff / denom);
-    }
-
-    return msd;
-  }
-
-  Eigen::VectorXd computeTimeAveragedMSDFFT(
-    const std::vector<Eigen::MatrixXd>& trajectory,
-    const Eigen::Index numFrames,
-    const Eigen::Index numNodes)
-  {
-    const size_t M = static_cast<size_t>(numFrames);
-    const Eigen::Index fftLen = computeValidatedFftLength(M);
-
-    Eigen::VectorXd dTotal = Eigen::VectorXd::Zero(numFrames);
-    Eigen::VectorXd powerSum = Eigen::VectorXd::Zero(fftLen);
-
-    // Gather a few nodes per pass over the frames, as each frame is a separate
-    // matrix. The number of series per block (3 per node) is even.
-    constexpr Eigen::Index kNodesPerBlock = 16;
-    const Eigen::Index numBlocks =
-      (numNodes + kNodesPerBlock - 1) / kNodesPerBlock;
-
-#ifdef OPENMP_FOUND
-    const int nThreads =
-      std::min(omp_get_max_threads(),
-               static_cast<int>(std::min<Eigen::Index>(
-                 numBlocks, std::numeric_limits<int>::max())));
-#pragma omp parallel if (numBlocks > 1) num_threads(nThreads)
-#endif
-    {
-      Eigen::FFT<double> fft;
-      Eigen::VectorXcd timeBuf = Eigen::VectorXcd::Zero(fftLen);
-      Eigen::VectorXcd freqBuf(fftLen);
-      Eigen::VectorXd localD = Eigen::VectorXd::Zero(numFrames);
-      Eigen::VectorXd localPower = Eigen::VectorXd::Zero(fftLen);
-      Eigen::MatrixXd series =
-        Eigen::MatrixXd::Zero(numFrames, 3 * kNodesPerBlock);
-
-#ifdef OPENMP_FOUND
-#pragma omp for schedule(static)
-#endif
-      for (Eigen::Index block = 0; block < numBlocks; ++block) {
-        const Eigen::Index firstNode = block * kNodesPerBlock;
-        const Eigen::Index blockSize =
-          std::min(kNodesPerBlock, numNodes - firstNode);
-        series.setZero();
-        for (Eigen::Index t = 0; t < numFrames; ++t) {
-          const Eigen::MatrixXd& frame = trajectory[static_cast<size_t>(t)];
-          for (Eigen::Index c = 0; c < 3; ++c) {
-            for (Eigen::Index i = 0; i < blockSize; ++i) {
-              const double val =
-                frame(firstNode + i, c) - trajectory[0](firstNode + i, c);
-              series(t, 3 * i + c) = val;
-              localD(t) += val * val;
-            }
-          }
-        }
-
-        // Transform two real series a, b at once: the real part of the
-        // autocorrelation of a + ib is the sum of both autocorrelations
-        for (Eigen::Index q = 0; q < 3 * blockSize; q += 2) {
-          timeBuf.head(numFrames).real() = series.col(q);
-          timeBuf.head(numFrames).imag() = series.col(q + 1);
-          fft.fwd(freqBuf, timeBuf);
-          localPower += freqBuf.cwiseAbs2();
-        }
-      }
-
-#ifdef OPENMP_FOUND
-#pragma omp critical(rouse_msd_reduce)
-#endif
-      {
-        dTotal += localD;
-        powerSum += localPower;
-      }
-    }
-
-    return finalizeMSDFromPower(
-      dTotal, powerSum, M, fftLen, static_cast<double>(numNodes));
-  }
-
-  Eigen::VectorXd computeVectorSeriesAutocorrelationFFT(
-    const Eigen::Matrix3Xd& series,
-    const double normFactor)
-  {
-    const Eigen::Index numFrames = series.cols();
-    const size_t M = static_cast<size_t>(numFrames);
-    const Eigen::Index fftLen = computeValidatedFftLength(M);
-
-    Eigen::FFT<double> fft;
-    Eigen::VectorXcd timeBuf = Eigen::VectorXcd::Zero(fftLen);
-    Eigen::VectorXcd freqBuf(fftLen);
-    Eigen::VectorXd powerSum = Eigen::VectorXd::Zero(fftLen);
-
-    for (Eigen::Index c = 0; c < 3; ++c) {
-      timeBuf.head(numFrames).real() = series.row(c);
-      fft.fwd(freqBuf, timeBuf);
-      powerSum += freqBuf.cwiseAbs2();
-    }
-
-    const Eigen::VectorXcd powerComplex = powerSum.cast<std::complex<double>>();
-    Eigen::VectorXcd rawCorr(fftLen);
-    fft.inv(rawCorr, powerComplex);
-
-    Eigen::VectorXd corr(numFrames);
-    for (size_t tau = 0; tau < M; ++tau) {
-      const Eigen::Index tauIdx = static_cast<Eigen::Index>(tau);
-      const double count = static_cast<double>(M - tau);
-      corr(tauIdx) = (rawCorr(tauIdx).real() / count) / normFactor;
-    }
-
-    return corr;
   }
 
   bool hasImageFlags(const pylimer_tools::entities::Universe& universe)
@@ -904,7 +754,7 @@ RouseBrownianSimulator::computeMSD(
       msd(static_cast<Eigen::Index>(t)) =
         (trajectory[t] - r0).squaredNorm() / static_cast<double>(N);
     }
-  } else if (M <= kFftThreshold) {
+  } else if (M <= pylimer_tools::calc::kFftThreshold) {
     for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
       double sumSq = 0.0;
       const size_t tauSz = static_cast<size_t>(tau);
@@ -915,7 +765,8 @@ RouseBrownianSimulator::computeMSD(
       msd(tau) = sumSq / (static_cast<double>(count) * static_cast<double>(N));
     }
   } else {
-    msd = computeTimeAveragedMSDFFT(trajectory, numFrames, N);
+    msd =
+      pylimer_tools::calc::computeTimeAveragedMSDFFT(trajectory, numFrames, N);
   }
 
   return msd;
@@ -973,7 +824,7 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
     const double meanNormSq = r_ee.squaredNorm() / static_cast<double>(M);
     const double normFactor = (meanNormSq > 0.0) ? meanNormSq : 1.0;
 
-    if (M <= kFftThreshold) {
+    if (M <= pylimer_tools::calc::kFftThreshold) {
       for (Eigen::Index tau = 0; tau < numFrames; ++tau) {
         const Eigen::Index count = numFrames - tau;
         const double sumDot =
@@ -981,7 +832,8 @@ RouseBrownianSimulator::computeEndToEndAutocorrelation(
         corr(tau) = (sumDot / static_cast<double>(count)) / normFactor;
       }
     } else {
-      corr = computeVectorSeriesAutocorrelationFFT(r_ee, normFactor);
+      corr = pylimer_tools::calc::computeVectorSeriesAutocorrelationFFT(
+        r_ee, normFactor);
     }
   }
 

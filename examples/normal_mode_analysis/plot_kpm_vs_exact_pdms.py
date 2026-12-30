@@ -171,12 +171,17 @@ data = load_or_compute_cache(cache_path, run_kpm_vs_exact_pdms_study)
 # Varying the precursor strand length :math:`N \in \{50, 100, 200, 400\}` at
 # fixed :math:`p = 0.95` and :math:`r = 1.0` (:math:`L = 14\,\text{nm}`) shows
 # that shorter strands (:math:`N = 50`) shift the relaxation transition toward
-# higher frequencies and raise the low-frequency storage modulus :math:`G'(\omega)`
-# due to the higher cross-link density. KPM reproduces both :math:`G'(\omega)`
-# and :math:`G''(\omega)` accurately across the transition and Rouse regimes
-# (:math:`\omega\tau_0 \gtrsim 10^{-2}`), with minor stochastic/resolution
-# deviations only in the lowest-frequency tail where very few eigenvalues
-# reside.
+# higher frequencies. Because NMA evaluates fluctuation relaxation only
+# (omitting the equilibrium modulus :math:`G_{\text{eq}}`), :math:`G'(\omega)`
+# decays toward zero in the low-frequency limit for all :math:`N`. KPM agrees
+# well in the high-frequency/Rouse transition regime
+# (:math:`\omega\tau_0 \gtrsim 10^{-2}`), but breaks down in the low-frequency
+# tail (:math:`\omega\tau_0 \lesssim 10^{-3}`, below the Jackson kernel
+# resolution :math:`\Delta\lambda \sim 2\text{--}3\times 10^{-3}`), where a
+# spurious smeared/folded floor causes :math:`G'` errors up to ~508%
+# (:math:`N = 400`). SLQ substantially reduces this (~39–45% max :math:`G'`
+# error across sweeps), whereas Hybrid stays below 1% max error across all
+# sweeps.
 
 plot_kpm_vs_exact_chain_length(data)
 
@@ -189,8 +194,13 @@ plot_kpm_vs_exact_chain_length(data)
 # conversion reduces the elastically active network fraction and increases the
 # abundance of dangling and soluble modes, softening :math:`G'(\omega)` at low
 # frequencies while leaving the high-frequency segmental Rouse response
-# (:math:`\omega\tau_0 \gtrsim 0.1`) largely unchanged. KPM captures this
-# conversion-dependent softening faithfully without computing any eigenvalues.
+# (:math:`\omega\tau_0 \gtrsim 0.1`) largely unchanged. KPM reproduces the
+# transition and high-frequency Rouse regime (:math:`\omega\tau_0 \gtrsim 10^{-2}`),
+# but breaks down in the low-frequency tail (:math:`\omega\tau_0 \lesssim 10^{-3}`,
+# below the Jackson kernel resolution
+# :math:`\Delta\lambda \sim 2\text{--}3\times 10^{-3}`), where the spurious
+# smeared/folded floor produces max :math:`G'` errors up to ~85% (vs. ~39–45%
+# for SLQ and < 1% for Hybrid).
 
 plot_kpm_vs_exact_conversion(data)
 
@@ -205,7 +215,13 @@ plot_kpm_vs_exact_conversion(data)
 # junctions connect the strands, lowering :math:`G'(\omega)` in the low-frequency
 # regime, whereas excess cross-linker (:math:`r = 1.25`) maintains a higher
 # strand conversion and modulus closer to the stoichiometric reference
-# (:math:`r = 1.00`). Across all :math:`r`, KPM tracks the exact spectra closely.
+# (:math:`r = 1.00`). As in the other sweeps, KPM agrees well in the
+# high-frequency/Rouse transition regime (:math:`\omega\tau_0 \gtrsim 10^{-2}`),
+# but breaks down in the low-frequency tail (:math:`\omega\tau_0 \lesssim 10^{-3}`,
+# below the Jackson kernel resolution
+# :math:`\Delta\lambda \sim 2\text{--}3\times 10^{-3}`), where the spurious
+# smeared/folded floor produces max :math:`G'` errors up to ~77% (vs. ~39–45%
+# for SLQ and < 1% for Hybrid).
 
 plot_kpm_vs_exact_stoichiometry(data)
 

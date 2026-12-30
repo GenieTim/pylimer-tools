@@ -548,6 +548,7 @@ namespace {
     bool hasXCol = false;
     bool hasYCol = false;
     bool hasZCol = false;
+    std::array<bool, 3> hasImageCol = { false, false, false };
     bool isUnwrappedX = false;
     bool isUnwrappedY = false;
     bool isUnwrappedZ = false;
@@ -565,16 +566,29 @@ namespace {
     const pylimer_tools::entities::Box* activeBox = nullptr;
   };
 
+  bool needsAtomSection(const ReadableDumpFileSections sections)
+  {
+    return hasFlag(sections, ReadableDumpFileSections::ATOM) ||
+           hasFlag(sections, ReadableDumpFileSections::EXTRA_ATOM) ||
+           hasFlag(sections, ReadableDumpFileSections::EXTRA_ATOM_ONLY);
+  }
+
   AtomColumnPlan buildAtomColumnPlan(
     const std::vector<std::string_view>& colViews,
-    const bool readAtom,
-    const bool readExtraAtom,
+    const ReadableDumpFileSections sectionsToRead,
     const bool checkDefaultFastPath,
     const std::string_view trimmedFormat,
     const pylimer_tools::entities::Box* const activeBox,
     const size_t reserveExtraSize,
     std::unordered_map<std::string, std::vector<double>>& extraProps)
   {
+    const bool readAtom =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
+    const bool readExtraAtom =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
+    const bool readExtraAtomOnly =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM_ONLY);
+
     AtomColumnPlan plan;
     plan.activeBox = activeBox;
 
@@ -586,6 +600,9 @@ namespace {
       plan.hasXCol = true;
       plan.hasYCol = true;
       plan.hasZCol = true;
+      plan.hasImageCol[0] = true;
+      plan.hasImageCol[1] = true;
+      plan.hasImageCol[2] = true;
       return plan;
     }
 
@@ -660,12 +677,23 @@ namespace {
           plan.isUnwrappedZ = true;
           plan.isScaledZ = true;
           break;
+        case DumpAtomField::IX:
+          plan.hasImageCol[0] = true;
+          break;
+        case DumpAtomField::IY:
+          plan.hasImageCol[1] = true;
+          break;
+        case DumpAtomField::IZ:
+          plan.hasImageCol[2] = true;
+          break;
         default:
           break;
       }
 
       std::vector<double>* extraVec = nullptr;
-      if (readExtraAtom) {
+      const bool storeAsExtra =
+        readExtraAtom || (readExtraAtomOnly && field == DumpAtomField::EXTRA);
+      if (storeAsExtra) {
         const std::string colName(colView);
         const std::unordered_map<std::string, size_t>::const_iterator prevIt =
           seenExtraColIdx.find(colName);
@@ -847,6 +875,18 @@ namespace {
                          out);
     }
     return true;
+  }
+
+  void copyColumnInfo(const AtomColumnPlan& plan, DumpFrameSoA& result)
+  {
+    result.hasAtomIdColumn = plan.hasIdCol;
+    result.hasAtomTypeColumn = plan.hasTypeCol;
+    result.hasAtomPositionColumns =
+      plan.hasXCol && plan.hasYCol && plan.hasZCol;
+    result.hasImageFlagColumns = plan.hasImageCol;
+    result.isCoordUnwrapped = { plan.isUnwrappedX,
+                                plan.isUnwrappedY,
+                                plan.isUnwrappedZ };
   }
 
   /**
@@ -1654,9 +1694,7 @@ DumpFileParser::readBinaryFrameSoAByByteRange(
     hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
   const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
   const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool readExtraAtom =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
-  const bool needAtomSection = readAtom || readExtraAtom;
+  const bool needAtomSection = needsAtomSection(sectionsToRead);
 
   if (readTimestep) {
     result.timestep = hdr.timestep;
@@ -1687,16 +1725,13 @@ DumpFileParser::readBinaryFrameSoAByByteRange(
 
   const size_t nAtomsSz = static_cast<size_t>(hdr.nAtoms);
   AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                            readAtom,
-                                            readExtraAtom,
+                                            sectionsToRead,
                                             false,
                                             std::string_view(),
                                             &hdr.box,
                                             nAtomsSz,
                                             result.extraProps);
-  result.hasAtomIdColumn = plan.hasIdCol;
-  result.hasAtomTypeColumn = plan.hasTypeCol;
-  result.hasAtomPositionColumns = plan.hasXCol && plan.hasYCol && plan.hasZCol;
+  copyColumnInfo(plan, result);
 
   resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
@@ -1807,9 +1842,7 @@ DumpFileParser::readTextFrameSoAByByteRange(
     hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
   const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
   const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool readExtraAtom =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
-  const bool needAtomSection = readAtom || readExtraAtom;
+  const bool needAtomSection = needsAtomSection(sectionsToRead);
 
   const char* cursor = this->mappedFile->data() + startOffset;
   const char* const end = this->mappedFile->data() + endOffset;
@@ -1923,7 +1956,8 @@ DumpFileParser::readTextFrameSoAByByteRange(
           : (fallbackBox.has_value() ? &(*fallbackBox) : nullptr);
 
       const std::vector<std::string_view> colViews =
-        (trimmedFormat == "id type x y z ix iy iz" && !readExtraAtom)
+        (trimmedFormat == "id type x y z ix iy iz" &&
+         !hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM))
           ? std::vector<std::string_view>{}
           : pylimer_tools::utils::splitWhitespaceView(trimmedFormat);
 
@@ -1931,17 +1965,13 @@ DumpFileParser::readTextFrameSoAByByteRange(
         hasNumAtoms ? static_cast<size_t>(numAtoms) : size_t{ 0 };
 
       AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                                readAtom,
-                                                readExtraAtom,
+                                                sectionsToRead,
                                                 true,
                                                 trimmedFormat,
                                                 activeBox,
                                                 nAtomsSz,
                                                 result.extraProps);
-      result.hasAtomIdColumn = plan.hasIdCol;
-      result.hasAtomTypeColumn = plan.hasTypeCol;
-      result.hasAtomPositionColumns =
-        plan.hasXCol && plan.hasYCol && plan.hasZCol;
+      copyColumnInfo(plan, result);
 
       if (hasNumAtoms) {
         resizeAtomRows(plan, nAtomsSz, readAtom, result);
@@ -2049,9 +2079,7 @@ DumpFileParser::readBinaryFrameSoAFromStream(
     hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
   const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
   const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool readExtraAtom =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
-  const bool needAtomSection = readAtom || readExtraAtom;
+  const bool needAtomSection = needsAtomSection(sectionsToRead);
 
   if (readTimestep) {
     result.timestep = hdr.timestep;
@@ -2085,16 +2113,13 @@ DumpFileParser::readBinaryFrameSoAFromStream(
 
   const size_t nAtomsSz = static_cast<size_t>(hdr.nAtoms);
   AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                            readAtom,
-                                            readExtraAtom,
+                                            sectionsToRead,
                                             false,
                                             std::string_view(),
                                             &hdr.box,
                                             nAtomsSz,
                                             result.extraProps);
-  result.hasAtomIdColumn = plan.hasIdCol;
-  result.hasAtomTypeColumn = plan.hasTypeCol;
-  result.hasAtomPositionColumns = plan.hasXCol && plan.hasYCol && plan.hasZCol;
+  copyColumnInfo(plan, result);
 
   resizeAtomRows(plan, nAtomsSz, readAtom, result);
 
@@ -2214,9 +2239,7 @@ DumpFileParser::readTextFrameSoAFromStream(
     hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
   const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
   const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool readExtraAtom =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
-  const bool needAtomSection = readAtom || readExtraAtom;
+  const bool needAtomSection = needsAtomSection(sectionsToRead);
 
   CompressedStreamState& state = *this->compressedStream;
   std::lock_guard<std::mutex> lock(state.mutex);
@@ -2333,7 +2356,8 @@ DumpFileParser::readTextFrameSoAFromStream(
           : (fallbackBox.has_value() ? &(*fallbackBox) : nullptr);
 
       const std::vector<std::string_view> colViews =
-        (trimmedFormat == "id type x y z ix iy iz" && !readExtraAtom)
+        (trimmedFormat == "id type x y z ix iy iz" &&
+         !hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM))
           ? std::vector<std::string_view>{}
           : pylimer_tools::utils::splitWhitespaceView(trimmedFormat);
 
@@ -2341,17 +2365,13 @@ DumpFileParser::readTextFrameSoAFromStream(
         hasNumAtoms ? static_cast<size_t>(numAtoms) : size_t{ 0 };
 
       AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                                readAtom,
-                                                readExtraAtom,
+                                                sectionsToRead,
                                                 true,
                                                 trimmedFormat,
                                                 activeBox,
                                                 nAtomsSz,
                                                 result.extraProps);
-      result.hasAtomIdColumn = plan.hasIdCol;
-      result.hasAtomTypeColumn = plan.hasTypeCol;
-      result.hasAtomPositionColumns =
-        plan.hasXCol && plan.hasYCol && plan.hasZCol;
+      copyColumnInfo(plan, result);
 
       if (hasNumAtoms) {
         resizeAtomRows(plan, nAtomsSz, readAtom, result);
@@ -2435,7 +2455,8 @@ DumpFileParser::readDumpFileSections(
   const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
   const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
   const bool readExtraAtom =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM);
+    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM) ||
+    hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM_ONLY);
 
   if (readAtom) {
     results.atoms.reserve(numFrames);

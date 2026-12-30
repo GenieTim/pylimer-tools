@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # cli.py
+import math
 import os
 
 import click
@@ -10,7 +11,11 @@ from pylimer_tools_cpp import DataFileWriter
 
 
 @click.command()
-@click.argument("file", type=click.Path(exists=True), required=True)
+@click.argument(
+    "file",
+    type=click.Path(exists=True, dir_okay=False, readable=True),
+    required=True,
+)
 @click.argument("max_displacement", default=0.5, type=click.FLOAT)
 def cli(file: str, max_displacement: float) -> None:
     """
@@ -20,20 +25,29 @@ def cli(file: str, max_displacement: float) -> None:
       - file: The file to read (and write, with prefix "random-displaced-")
       - max_displacement: The maximum displacement
     """
-    universe = read_data_file(file)
+    if not math.isfinite(max_displacement) or max_displacement < 0.0:
+        raise click.BadParameter(
+            f"max_displacement must be finite and non-negative, got {max_displacement}.",
+            param_hint="MAX_DISPLACEMENT",
+        )
 
-    rng = np.random.default_rng()
-    displacements = (
-        rng.random((universe.get_nr_of_atoms(), 3)) - 0.5
-    ) * max_displacement
-    universe.displace_atoms(displacements)
+    try:
+        universe = read_data_file(file)
 
-    writer = DataFileWriter(universe)
+        rng = np.random.default_rng()
+        displacements = (
+            rng.random((universe.get_nr_of_atoms(), 3)) - 0.5
+        ) * max_displacement
+        universe.displace_atoms(displacements)
 
-    target_file = os.path.join(
-        os.path.dirname(file), "random-displaced-" + os.path.basename(file)
-    )
-    writer.write_to_file(target_file)
+        writer = DataFileWriter(universe)
+
+        target_file = os.path.join(
+            os.path.dirname(file), "random-displaced-" + os.path.basename(file)
+        )
+        writer.write_to_file(target_file)
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"Written file '{target_file}'")
 
 

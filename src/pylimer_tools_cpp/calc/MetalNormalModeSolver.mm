@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
-#include <limits>
 #include <string>
 #include <vector>
 
@@ -778,18 +777,16 @@ computeChebyshevMomentsKPMMetal(const Eigen::SparseMatrix<double>& mat,
   }
 }
 
-size_t
-computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
+std::vector<LanczosCoefficients>
+runLanczosMetal(const Eigen::SparseMatrix<double>& mat,
                 const size_t numRandomVectors,
                 const StartVectorGenerator& makeStartVector,
-                const size_t numSteps,
-                const double totalWeight,
-                std::vector<double>& outLambdaNodes,
-                std::vector<double>& outDeltaN)
+                const size_t numSteps)
 {
+  std::vector<LanczosCoefficients> runs(numRandomVectors);
   const Eigen::Index n = mat.rows();
   if (n == 0 || numSteps == 0 || numRandomVectors == 0) {
-    return 0;
+    return runs;
   }
 
   MetalBackend& backend = MetalBackend::instance();
@@ -799,9 +796,6 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
   const size_t maxSteps = std::min(numSteps, static_cast<size_t>(n));
   const double scale = mat.diagonal().cwiseAbs().maxCoeff();
   const float breakdown = static_cast<float>(1e-7 * scale);
-  const double zeroTolerance =
-    4.0 * static_cast<double>(std::numeric_limits<float>::epsilon()) * scale;
-  size_t numUsed = 0;
 
   @autoreleasepool {
     id<MTLDevice> device = backend.getDevice();
@@ -917,9 +911,8 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
         if (isUsed[b] == 0) {
           continue;
         }
-        ++numUsed;
-        std::vector<double> alpha;
-        std::vector<double> beta;
+        std::vector<double>& alpha = runs[firstVector + b].alpha;
+        std::vector<double>& beta = runs[firstVector + b].beta;
         alpha.reserve(maxSteps);
         beta.reserve(maxSteps);
 
@@ -936,9 +929,6 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
             beta.push_back(static_cast<double>(bVal));
           }
         }
-
-        appendRitzQuadrature(
-          alpha, beta, totalWeight, zeroTolerance, outLambdaNodes, outDeltaN);
       }
     };
 
@@ -955,7 +945,7 @@ computeSLQMetal(const Eigen::SparseMatrix<double>& mat,
       }
     }
   }
-  return numUsed;
+  return runs;
 }
 
 } // namespace pylimer_tools::calc

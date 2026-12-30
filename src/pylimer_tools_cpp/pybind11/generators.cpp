@@ -32,12 +32,14 @@ init_pylimer_bound_generators(py::module_& m)
     .def("get_max_distance",
          &MaxDistanceProvider::getMaxDistance,
          R"pbdoc(
-         Get the maximum distance for a given N.
+         Get the maximum distance for a given N and characteristic ratio :math:`C_{\infty}`.
 
          :param N: Number of segments.
+         :param c_infinity: Characteristic ratio :math:`C_{\infty}` (default: 1.0).
          :return: Maximum distance for sampling.
          )pbdoc",
-         py::arg("N"));
+         py::arg("N"),
+         py::arg("c_infinity") = 1.0);
 
   py::class_<LinearMaxDistanceProvider, MaxDistanceProvider, py::smart_holder>(
     m, "LinearMaxDistanceProvider", R"pbdoc(
@@ -54,8 +56,10 @@ init_pylimer_bound_generators(py::module_& m)
          Get the maximum distance for a given N.
 
          :param N: Number of segments.
+         :param c_infinity: Characteristic ratio :math:`C_{\infty}` (ignored, default: 1.0).
          )pbdoc",
-         py::arg("N"))
+         py::arg("N"),
+         py::arg("c_infinity") = 1.0)
     .def(
       "__repr__",
       [](const LinearMaxDistanceProvider& provider) {
@@ -71,7 +75,7 @@ init_pylimer_bound_generators(py::module_& m)
   py::class_<ZScoreMaxDistanceProvider, MaxDistanceProvider, py::smart_holder>(
     m, "ZScoreMaxDistanceProvider", R"pbdoc(
      For MC generation, converts the :math:`N` to a maximum distance within which to sample.
-     The distance will be calculated as :math:`\text{std_multiplier} \times \sqrt{N \times \text{in_sqrt_multiplier}}`.
+     The distance will be calculated as :math:`\text{std_multiplier} \times \sqrt{N \times \text{in_sqrt_multiplier} \times C_{\infty}}`.
      Useful only for performance improvements in large systems.
 
      :param std_multiplier: The Z-Score, the multiplier of the standard deviation of the end-to-end distribution.
@@ -84,11 +88,13 @@ init_pylimer_bound_generators(py::module_& m)
     .def("get_max_distance",
          &ZScoreMaxDistanceProvider::getMaxDistance,
          R"pbdoc(
-         Get the maximum distance for a given N.
+         Get the maximum distance for a given N and characteristic ratio :math:`C_{\infty}`.
 
          :param N: Number of segments.
+         :param c_infinity: Characteristic ratio :math:`C_{\infty}` (default: 1.0).
          )pbdoc",
-         py::arg("N"))
+         py::arg("N"),
+         py::arg("c_infinity") = 1.0)
     .def(
       "__repr__",
       [](const ZScoreMaxDistanceProvider& provider) {
@@ -117,9 +123,11 @@ init_pylimer_bound_generators(py::module_& m)
          Get the maximum distance for a given N (always returns -1 to disable).
 
          :param N: Number of segments (ignored).
+         :param c_infinity: Characteristic ratio :math:`C_{\infty}` (ignored, default: 1.0).
          :return: Always returns -1 to disable maximum distance checks.
          )pbdoc",
-         py::arg("N"))
+         py::arg("N"),
+         py::arg("c_infinity") = 1.0)
     .def(
       "__repr__",
       [](const NoMaxDistanceProvider& provider) {

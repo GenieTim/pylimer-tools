@@ -96,14 +96,11 @@ acf_raw = sequence.compute_distance_autocorrelation_from_to(
 taus = np.array(sorted(acf_raw.keys()), dtype=float)
 c_tau = np.array([acf_raw[int(t)] for t in taus], dtype=float)
 
-# Compute unwrapped vectors (frame-major order: n_frames * n_pairs entries)
+# Compute unwrapped vectors (shape: (n_frames, n_pairs, 3))
 # to obtain the time-averaged equilibrium plateau <|⟨R⟩|^2>.
-interior_vecs = np.asarray(
-    sequence.compute_vector_from_to_atoms(
-        interior_from, interior_to, reduce_memory=True
-    ),
-    dtype=float,
-).reshape(len(sequence), len(interior_from), 3)
+interior_vecs = sequence.compute_vector_from_to_atoms(
+    interior_from, interior_to, reduce_memory=True
+)
 mean_vec_per_pair = np.mean(interior_vecs, axis=0)
 plateau_sq = float(np.mean(np.sum(mean_vec_per_pair**2, axis=1)))
 
@@ -111,16 +108,12 @@ plateau_sq = float(np.mean(np.sum(mean_vec_per_pair**2, axis=1)))
 denom = max(c_tau[0] - plateau_sq, 1e-12)
 phi_tau = (c_tau - plateau_sq) / denom
 
-# Pair distances across the entire trajectory for both subsets
-interior_dists = np.asarray(
-    sequence.compute_distance_from_to_atoms(
-        interior_from, interior_to, reduce_memory=True
-    ),
-    dtype=float,
+# Pair distances across the entire trajectory for both subsets (shape: (n_frames, n_pairs))
+interior_dists = sequence.compute_distance_from_to_atoms(
+    interior_from, interior_to, reduce_memory=True
 )
-pbc_dists = np.asarray(
-    sequence.compute_distance_from_to_atoms(pbc_from, pbc_to, reduce_memory=True),
-    dtype=float,
+pbc_dists = sequence.compute_distance_from_to_atoms(
+    pbc_from, pbc_to, reduce_memory=True
 )
 
 print(
@@ -200,7 +193,7 @@ ax_acf.legend(
 
 # Panel (b): Bond length distribution across the trajectory
 ax_hist.hist(
-    interior_dists,
+    interior_dists.ravel(),
     bins=45,
     density=True,
     color="#4C72B0",
@@ -209,7 +202,7 @@ ax_hist.hist(
     label=f"Interior pairs (n={len(interior_from)}, mean={np.mean(interior_dists):.2f})",
 )
 ax_hist.hist(
-    pbc_dists,
+    pbc_dists.ravel(),
     bins=35,
     density=True,
     color="#C44E52",

@@ -278,7 +278,7 @@ def _simulate_slipping_vs_fixed_single_repeat(
             fb = gen.get_mehp_simulator()
             fb.run(
                 pt.MEHPSlipLinkSolverConfig(
-                    max_nr_of_steps=5000, slip_mode=pt.SlipMode.FIXED
+                    max_nr_of_steps=20000, slip_mode=pt.SlipMode.FIXED
                 )
             )
             g_pa = (gamma_conv * np.sum(fb.get_gamma_factors(r02)) / vol) * 1e6
@@ -303,7 +303,7 @@ def _simulate_slipping_vs_fixed_single_repeat(
             fb_fixed = gen.get_mehp_simulator(es)
             fb_fixed.run(
                 pt.MEHPSlipLinkSolverConfig(
-                    max_nr_of_steps=5000, slip_mode=pt.SlipMode.FIXED
+                    max_nr_of_steps=20000, slip_mode=pt.SlipMode.FIXED
                 )
             )
             g_fixed[i] = (
@@ -315,7 +315,7 @@ def _simulate_slipping_vs_fixed_single_repeat(
             fb_slip = gen.get_mehp_simulator(es)
             fb_slip.run(
                 pt.MEHPSlipLinkSolverConfig(
-                    max_nr_of_steps=5000, slip_mode=pt.SlipMode.SLIDING
+                    max_nr_of_steps=20000, slip_mode=pt.SlipMode.SLIDING
                 )
             )
             g_slip[i] = (

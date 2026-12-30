@@ -1,5 +1,6 @@
 #include "../../src/pylimer_tools_cpp/calc/EigenSparseShiftSolve.h"
 #include "../../src/pylimer_tools_cpp/calc/NormalModeAnalyzer.h"
+#include "../../src/pylimer_tools_cpp/calc/SpectralUtils.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/utils/GraphLaplacianUtils.h"
 #ifdef __APPLE__
@@ -12,6 +13,9 @@
 #include "../../src/pylimer_tools_cpp/calc/MetalNormalModeSolver.h"
 #endif
 
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -913,7 +917,7 @@ TEST_CASE("NormalModeAnalyzer AMG_LOBPCG matches dense low modes including "
   }
 }
 
-TEST_CASE("NormalModeAnalyzer SLQ AUTO dispatch uses Metal for large networks",
+TEST_CASE("NormalModeAnalyzer AUTO backend uses Metal for large networks only",
           "[analysis][NormalModeAnalyzer][Metal][SLQ]")
 {
 #ifdef USE_METAL
@@ -926,7 +930,22 @@ TEST_CASE("NormalModeAnalyzer SLQ AUTO dispatch uses Metal for large networks",
 
   std::vector<size_t> springFrom;
   std::vector<size_t> springTo;
-  const size_t n = 3500;
+  const size_t n = GENERATE(2000, 4000, 12000);
+  // Metal pays off for smaller networks if there are fewer CPU threads
+  const int nrOfThreads = GENERATE(1, 12);
+  CAPTURE(n, nrOfThreads);
+  bool usesMetal = n >= 10000;
+#ifdef OPENMP_FOUND
+  usesMetal = usesMetal || (n >= 3000 && nrOfThreads == 1);
+  struct ThreadCountGuard
+  {
+    int previous = omp_get_max_threads();
+    ~ThreadCountGuard() { omp_set_num_threads(previous); }
+  } threadCountGuard;
+  omp_set_num_threads(nrOfThreads);
+#else
+  usesMetal = n >= 3000;
+#endif
   springFrom.reserve(n * 2);
   springTo.reserve(n * 2);
   for (size_t i = 0; i < n; ++i) {
@@ -944,6 +963,12 @@ TEST_CASE("NormalModeAnalyzer SLQ AUTO dispatch uses Metal for large networks",
   const pc::NormalModeSpectrum cpuSpec = nma.solveApprox(cpuCfg);
   const pc::NormalModeSpectrum autoSpec = nma.solveApprox(autoCfg);
 
+  // float32 (Metal) and float64 (CPU) results differ in the last digits
+  const bool isCpuResult =
+    autoSpec.getEigenvalues().size() == cpuSpec.getEigenvalues().size() &&
+    autoSpec.getEigenvalues() == cpuSpec.getEigenvalues();
+  CHECK(isCpuResult == !usesMetal);
+
   Eigen::ArrayXd omega(4);
   omega << 1e-3, 1e-2, 1e-1, 1.0;
   auto [gpCpu, gppCpu] = cpuSpec.moduli(omega);
@@ -951,6 +976,49 @@ TEST_CASE("NormalModeAnalyzer SLQ AUTO dispatch uses Metal for large networks",
   for (Eigen::Index i = 0; i < omega.size(); ++i) {
     CHECK_THAT(gpAuto[i], Catch::Matchers::WithinRel(gpCpu[i], 0.05));
     CHECK_THAT(gppAuto[i], Catch::Matchers::WithinRel(gppCpu[i], 0.05));
+  }
+}
+
+TEST_CASE("Eigenvalues and first eigenvector row of tridiagonal matrices",
+          "[analysis][NormalModeAnalyzer][SLQ]")
+{
+  const size_t m = GENERATE(1, 2, 3, 50, 200);
+  // a zero in the sub-diagonal splits the matrix into independent blocks
+  const bool isSplit = GENERATE(false, true);
+  CAPTURE(m, isSplit);
+  std::mt19937 rng(7);
+  std::uniform_real_distribution<double> dist(0.1, 4.0);
+  std::vector<double> diag(m);
+  std::vector<double> offDiag(m - 1);
+  std::generate(diag.begin(), diag.end(), [&]() { return dist(rng); });
+  std::generate(offDiag.begin(), offDiag.end(), [&]() { return dist(rng); });
+  if (isSplit && m > 1) {
+    offDiag[(m - 1) / 2] = 0.0;
+  }
+
+  const Eigen::Index size = static_cast<Eigen::Index>(m);
+  Eigen::MatrixXd matrix = Eigen::MatrixXd::Zero(size, size);
+  matrix.diagonal() = Eigen::Map<const Eigen::VectorXd>(diag.data(), size);
+  matrix.diagonal(-1) =
+    Eigen::Map<const Eigen::VectorXd>(offDiag.data(), size - 1);
+  const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> reference(matrix);
+
+  std::vector<double> firstRow;
+  REQUIRE(pc::solveTridiagonalFirstRow(diag, offDiag, firstRow));
+  REQUIRE(firstRow.size() == m);
+
+  std::vector<size_t> order(m);
+  std::iota(order.begin(), order.end(), size_t{ 0 });
+  std::sort(order.begin(), order.end(), [&](const size_t a, const size_t b) {
+    return diag[a] < diag[b];
+  });
+  for (size_t i = 0; i < m; ++i) {
+    const Eigen::Index row = static_cast<Eigen::Index>(i);
+    CHECK_THAT(diag[order[i]],
+               Catch::Matchers::WithinAbs(reference.eigenvalues()[row], 1e-11));
+    CHECK_THAT(std::abs(firstRow[order[i]]),
+               Catch::Matchers::WithinAbs(
+                 std::abs(reference.eigenvectors()(0, row)), 1e-9));
   }
 }
 
@@ -1161,7 +1229,11 @@ TEST_CASE("NormalModeAnalyzer Hybrid deflates the globally lowest modes",
   std::vector<size_t> from;
   std::vector<size_t> to;
   appendChain(from, to, 0, 100);
+  from.push_back(10);
+  to.push_back(20);
   appendChain(from, to, 100, 300);
+  from.push_back(110);
+  to.push_back(120);
   const pc::NormalModeAnalyzer nma(from, to);
 
   pc::HybridConfig config;
@@ -1666,4 +1738,226 @@ TEST_CASE("Sparse slicing resolves zero and degenerate modes",
   CHECK((spectrum.getEigenvalues() - expected).cwiseAbs().maxCoeff() < 1e-8);
   const Eigen::ArrayXd longTime = Eigen::ArrayXd::Constant(1, 1e5);
   CHECK(std::abs(spectrum.stressAutocorrelation(longTime)[0]) < 1e-12);
+}
+
+TEST_CASE("NormalModeAnalyzer solveApprox uses Hybrid above 30000 nodes",
+          "[analysis][NormalModeAnalyzer][Hybrid]")
+{
+  constexpr size_t nChains = 35;
+  constexpr size_t chainLength = 1000;
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  from.reserve(nChains * (chainLength - 1));
+  to.reserve(nChains * (chainLength - 1));
+  for (size_t c = 0; c < nChains; ++c) {
+    appendChain(from, to, c * chainLength, chainLength);
+  }
+  const pc::NormalModeAnalyzer nma(from, to);
+  REQUIRE(nma.getSize() == 35000);
+
+  const pc::NormalModeSpectrum approx = nma.solveApprox();
+  CHECK_THAT(totalWeight(approx),
+             Catch::Matchers::WithinAbs(
+               static_cast<double>(nChains * (chainLength - 1)), 1e-6));
+
+  const double omegaVal = 1e-7;
+  Eigen::ArrayXd omega(1);
+  omega << omegaVal;
+  auto [gpApprox, gppApprox] = approx.moduli(omega);
+
+  double exactGp = 0.0;
+  double exactGpp = 0.0;
+  const double mD = static_cast<double>(chainLength);
+  for (size_t p = 1; p < chainLength; ++p) {
+    const double s =
+      std::sin(static_cast<double>(p) * std::numbers::pi / (2.0 * mD));
+    const double lambda = 4.0 * s * s;
+    const double x = omegaVal / (2.0 * lambda);
+    const double x2 = x * x;
+    exactGp += x2 / (1.0 + x2);
+    exactGpp += x / (1.0 + x2);
+  }
+  exactGp *= static_cast<double>(nChains);
+  exactGpp *= static_cast<double>(nChains);
+
+  CHECK_THAT(gpApprox[0], Catch::Matchers::WithinRel(exactGp, 1e-6));
+  CHECK_THAT(gppApprox[0], Catch::Matchers::WithinRel(exactGpp, 1e-6));
+}
+
+TEST_CASE("NormalModeAnalyzer Hybrid captures degenerate low modes on large "
+          "symmetric star",
+          "[analysis][NormalModeAnalyzer][Hybrid]")
+{
+  constexpr size_t nArms = 20;
+  constexpr size_t armLength = 4;
+  const pc::NormalModeAnalyzer star = makeStar(nArms, armLength);
+  REQUIRE(star.getSize() == 81);
+
+  const pc::NormalModeSpectrum exact = star.solveExact();
+  const Eigen::VectorXd& exactEvals = exact.getEigenvalues();
+  REQUIRE(exact.getNumZeroModes() == 1);
+
+  pc::HybridConfig partialCfg;
+  partialCfg.numExactLowModes = 30;
+  const pc::NormalModeSpectrum partialHybrid = star.solveApprox(partialCfg);
+  std::vector<double> deflated;
+  for (Eigen::Index i = 0; i < partialHybrid.getEigenvalues().size(); ++i) {
+    if (partialHybrid.getWeights()[i] == 1.0) {
+      deflated.push_back(partialHybrid.getEigenvalues()[i]);
+    }
+  }
+  std::sort(deflated.begin(), deflated.end());
+  REQUIRE(deflated.size() == 30);
+  for (size_t i = 0; i < deflated.size(); ++i) {
+    CHECK_THAT(deflated[i],
+               Catch::Matchers::WithinAbs(
+                 exactEvals[static_cast<Eigen::Index>(i + 1)], 1e-8));
+  }
+
+  const pc::NormalModeSpectrum defaultHybrid = star.solveApprox();
+  CHECK_THAT(totalWeight(defaultHybrid),
+             Catch::Matchers::WithinAbs(80.0, 1e-6));
+  Eigen::ArrayXd omega(5);
+  omega << 1e-4, 1e-2, 1e-1, 1.0, 10.0;
+  auto [gpExact, gppExact] = exact.moduli(omega);
+  auto [gpHybrid, gppHybrid] = defaultHybrid.moduli(omega);
+  for (Eigen::Index i = 0; i < omega.size(); ++i) {
+    CHECK_THAT(gpHybrid[i], Catch::Matchers::WithinRel(gpExact[i], 1e-2));
+    CHECK_THAT(gppHybrid[i], Catch::Matchers::WithinRel(gppExact[i], 1e-2));
+  }
+}
+
+TEST_CASE("NormalModeAnalyzer scales zero-mode tolerance with spring weights",
+          "[analysis][NormalModeAnalyzer]")
+{
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  // Component 1: crosslinked 35-node cluster (non-analytical, > 30 for slicing)
+  for (size_t i = 0; i < 35; ++i) {
+    from.push_back(i);
+    to.push_back((i + 1) % 35);
+    if (i % 5 == 0) {
+      from.push_back(i);
+      to.push_back((i + 11) % 35);
+    }
+  }
+  // Component 2: 10-node chain; plus 2 isolated nodes -> 4 zero modes
+  appendChain(from, to, 35, 10);
+  const size_t totalNodes = 47;
+
+  const pc::NormalModeAnalyzer unitNma(from, to, {}, totalNodes);
+  const pc::NormalModeSpectrum unitExact = unitNma.solveExact();
+  REQUIRE(unitExact.getNumZeroModes() == 4);
+
+  const double scaleFactor = GENERATE(1e-8, 1e4, 1e6);
+  CAPTURE(scaleFactor);
+  const pc::NormalModeAnalyzer nma(
+    from, to, std::vector<double>(from.size(), scaleFactor), totalNodes);
+
+  for (const pc::NormalModeSolver solver :
+       { pc::NormalModeSolver::AUTO,
+         pc::NormalModeSolver::DENSE_LAPACK,
+         pc::NormalModeSolver::DENSE_EIGEN,
+         pc::NormalModeSolver::SPARSE_SLICING }) {
+    CAPTURE(pc::NormalModeSolverNames[static_cast<size_t>(solver)]);
+    const pc::NormalModeSpectrum spec = nma.solveExact(solver, false, false);
+    CHECK(spec.getNumZeroModes() == 4);
+    CHECK((spec.getEigenvalues() - scaleFactor * unitExact.getEigenvalues())
+            .cwiseAbs()
+            .maxCoeff() < 1e-6 * scaleFactor);
+    Eigen::ArrayXd scaledOmega(1);
+    scaledOmega << 1e-6 * scaleFactor;
+    Eigen::ArrayXd unitOmega(1);
+    unitOmega << 1e-6;
+    CHECK_THAT(
+      spec.storageModulus(scaledOmega)[0],
+      Catch::Matchers::WithinRel(unitExact.storageModulus(unitOmega)[0], 1e-4));
+    if (scaleFactor >= 1e4) {
+      Eigen::ArrayXd omegaLow(1);
+      omegaLow << 1e-6;
+      CHECK(spec.storageModulus(omegaLow)[0] < 1e-10);
+    }
+  }
+
+  const pc::NormalModeSpectrum partialSpec =
+    nma.solveExact(pc::NormalModeSolver::AUTO, false, false, 10);
+  CHECK(partialSpec.getNumZeroModes() == 4);
+}
+
+TEST_CASE("NormalModeAnalyzer handles negative eigenvalues accurately",
+          "[analysis][NormalModeAnalyzer]")
+{
+  SECTION("indefinite matrix with degeneracies and interior zero mode")
+  {
+    // Block 1: 10-arm star of length 4 (41 nodes), shifted by -0.5 * I
+    // Block 2: unshifted 10-node chain (adds an exact zero mode)
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    size_t starNodes = 0;
+    pylimer_tools::utils::buildStarEdges(10, 4, from, to, starNodes);
+    REQUIRE(starNodes == 41);
+    appendChain(from, to, starNodes, 10);
+    Eigen::SparseMatrix<double> mat =
+      pc::NormalModeAnalyzer(from, to, {}, 51).getMatrix();
+    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(starNodes); ++i) {
+      mat.coeffRef(i, i) -= 0.5;
+    }
+    const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(mat);
+    const Eigen::VectorXd refEvals =
+      nma.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false)
+        .getEigenvalues();
+    REQUIRE((refEvals.array() < -1e-6).count() > 5);
+
+    const pc::NormalModeSpectrum autoSpec =
+      nma.solveExact(pc::NormalModeSolver::AUTO, false, false);
+    const pc::NormalModeSpectrum slicingSpec =
+      nma.solveExact(pc::NormalModeSolver::SPARSE_SLICING, false, false);
+    CHECK((autoSpec.getEigenvalues() - refEvals).cwiseAbs().maxCoeff() < 1e-8);
+    CHECK((slicingSpec.getEigenvalues() - refEvals).cwiseAbs().maxCoeff() <
+          1e-7);
+
+    for (const size_t kReq : { size_t{ 1 }, size_t{ 5 }, size_t{ 15 } }) {
+      CAPTURE(kReq);
+      const pc::NormalModeSpectrum partial =
+        nma.solveExact(pc::NormalModeSolver::AUTO, true, false, kReq);
+      REQUIRE(partial.getNumModes() == kReq);
+      CHECK((partial.getEigenvalues() -
+             refEvals.head(static_cast<Eigen::Index>(kReq)))
+              .cwiseAbs()
+              .maxCoeff() < 1e-7);
+      const Eigen::MatrixXd evecs = *partial.getEigenvectors();
+      CHECK((mat * evecs - evecs * partial.getEigenvalues().asDiagonal())
+              .cwiseAbs()
+              .maxCoeff() < 1e-7);
+    }
+
+    // AMG_LOBPCG must not take the nullspace shortcut when negative modes exist
+    REQUIRE_THROWS_AS(
+      nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, false, false, 1),
+      std::runtime_error);
+  }
+
+  SECTION("large indefinite matrix above kMaxDenseSize")
+  {
+    constexpr size_t n = 5100;
+    std::vector<size_t> from;
+    std::vector<size_t> to;
+    appendChain(from, to, 0, n);
+    Eigen::SparseMatrix<double> mat =
+      pc::NormalModeAnalyzer(from, to, {}, n).getMatrix();
+    for (Eigen::Index i = 0; i < static_cast<Eigen::Index>(n); ++i) {
+      mat.coeffRef(i, i) -= 0.5;
+    }
+    const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(mat);
+    const pc::NormalModeSpectrum partial =
+      nma.solveExact(pc::NormalModeSolver::AUTO, false, false, 10);
+    REQUIRE(partial.getNumModes() == 10);
+    for (size_t p = 0; p < 10; ++p) {
+      const double s = std::sin(static_cast<double>(p) * std::numbers::pi /
+                                (2.0 * static_cast<double>(n)));
+      const double expected = 4.0 * s * s - 0.5;
+      CHECK_THAT(partial.getEigenvalues()[static_cast<Eigen::Index>(p)],
+                 Catch::Matchers::WithinAbs(expected, 1e-8));
+    }
+  }
 }

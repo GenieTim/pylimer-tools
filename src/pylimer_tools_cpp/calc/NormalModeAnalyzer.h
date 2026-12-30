@@ -158,12 +158,17 @@ public:
    * @param eigenvectors Optional eigenvector matrix (columns correspond to
    * modes)
    * @param isComplete Whether this represents the full spectrum of the system
+   * @param zeroTolerance Optional absolute tolerance below which eigenvalues
+   *                      are clamped to zero. When omitted, defaults to
+   *                      ``1e-12 * max_i(|lambda_i|)`` (or ``1e-12`` if all
+   *                      eigenvalues are zero).
    */
   explicit NormalModeSpectrum(
     Eigen::VectorXd eigenvalues,
     std::optional<Eigen::VectorXd> weights = std::nullopt,
     std::optional<Eigen::MatrixXd> eigenvectors = std::nullopt,
-    bool isComplete = true);
+    bool isComplete = true,
+    std::optional<double> zeroTolerance = std::nullopt);
 
   const Eigen::VectorXd& getEigenvalues() const;
   const Eigen::VectorXd& getWeights() const;
@@ -319,8 +324,17 @@ public:
     std::optional<size_t> numModes = std::nullopt) const;
 
   /**
-   * @brief Compute an approximate spectrum using automatic method selection
-   *        (Hybrid for n <= 30000, SLQ otherwise).
+   * @brief Compute an approximate spectrum using HybridConfig().
+   *
+   *        Combines exact dense solves for small components (<= 64 nodes),
+   *        exact analytical solves for unit-weight chains and rings, exact
+   *        float64 shift-invert deflation of the lowest modes on larger
+   *        components, and deflated SLQ for the remaining bulk spectrum.
+   *        Above about 2.7e6 nodes, fewer than the default number of low modes
+   *        are computed exactly, to limit the memory to a few GB.
+   *        Pass SLQConfig or KPMConfig explicitly when only the bulk /
+   *        high-frequency spectrum is needed (for pure SLQ, use
+   *        ComputeBackend::CPU to resolve very slow modes).
    */
   NormalModeSpectrum solveApprox() const;
 
