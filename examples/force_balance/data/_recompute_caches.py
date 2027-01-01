@@ -12,6 +12,7 @@ Usage:
                                [--finite-extensibility-only] [--multichemistry-only]
                                [--general-deformation-only]
                                [--literature-comparison-only]
+                               [--same-strand-cutoff-only]
 """
 
 from __future__ import annotations
@@ -133,6 +134,15 @@ TASKS = (
         runner_name="run_literature_comparison",
         flag="--literature-comparison-only",
         help_text="Recompute only the comparison with literature moduli cache",
+    ),
+    CacheTaskSpec(
+        key="same_strand_cutoff",
+        title="Same-Strand Cutoff",
+        cache_filename="same_strand_cutoff_cache.npz",
+        runner_module="_same_strand_cutoff_runner",
+        runner_name="run_same_strand_cutoff_study",
+        flag="--same-strand-cutoff-only",
+        help_text="Recompute only the same-strand cutoff cache",
     ),
 )
 

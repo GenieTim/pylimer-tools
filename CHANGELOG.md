@@ -87,6 +87,7 @@
 - `ctest` finds the C++ tests from the root of the build directory.
 
 ### Documentation
+- New example on the role of the `same_strand_cutoff` for the sampled entanglements, and for $G_\mathrm{eq}$, $G'$ and $G''$.
 - The example caches affected by the changes above are recomputed. The results agree with the previous ones within the statistical uncertainty, except for the modulus of networks with entanglements as permanent bonds in the example on the limitations of KPM, which was more than twice too high (see `sample_entanglements` above).
 
 ### Performance
