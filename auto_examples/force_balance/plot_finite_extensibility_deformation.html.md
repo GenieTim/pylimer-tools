@@ -737,6 +737,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.119 seconds)
+**Total running time of the script:** (0 minutes 1.412 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-finite-extensibility-deformation-py"></a>

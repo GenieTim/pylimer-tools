@@ -34,6 +34,7 @@
 - [MEHP Force Relaxation](auto_examples/force_balance/plot_force_relaxation.html.md): This example demonstrates how to use the unified
 - [Force Balance](auto_examples/force_balance/plot_force_balance.html.md): MEHPSimulator paired with LinearSystemMEHPSolver
 - [Literature Comparison](auto_examples/force_balance/plot_literature_comparison.html.md): How well does the Force Balance procedure &#91;BG25&#93; predict the
+- [Same-Strand Cut-Off](auto_examples/force_balance/plot_same_strand_cutoff.html.md): Entanglements are sampled as pairs of beads that are close in space. The beads closest
 - [Triclinic Deformations](auto_examples/force_balance/plot_general_deformation_modes.html.md): This example demonstrates general 3D affine and triclinic box deformations in
 - [MMT vs. MEHP](auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops.html.md): Miller–Macosko recursive probability theory (MMT, Macosko and Miller &#91;MM76a&#93;,
 - [Coarse-Graining](auto_examples/force_balance/plot_multichemistry_and_coarse_graining.html.md): Real polymer elastomers span more than an order of magnitude in entanglement
@@ -191,7 +192,7 @@
 - [VerletSkinMode](api/pylimer_tools_cpp.VerletSkinMode.html.md): Bases: Enum
 - [ZScoreMaxDistanceProvider](api/pylimer_tools_cpp.ZScoreMaxDistanceProvider.html.md): Bases: MaxDistanceProvider
 - [Computation times](auto_examples/dpd_simulations/sg_execution_times.html.md): 00:15.065 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:12.119 total execution time for 15 files from auto_examples/force_balance:
+- [Computation times](auto_examples/force_balance/sg_execution_times.html.md): 00:16.476 total execution time for 16 files from auto_examples/force_balance:
 - [Computation times](auto_examples/network_generator/sg_execution_times.html.md): 00:04.907 total execution time for 10 files from auto_examples/network_generator:
 - [Computation times](auto_examples/normal_mode_analysis/sg_execution_times.html.md): 00:44.019 total execution time for 4 files from auto_examples/normal_mode_analysis:
 - [Computation times](auto_examples/readers_writers/sg_execution_times.html.md): 00:01.343 total execution time for 13 files from auto_examples/readers_writers:

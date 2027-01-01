@@ -49,6 +49,7 @@ See:
 - :doc:`/auto_examples/force_balance/plot_inactive_removal_and_sampling` for the removal of inactive strands/entanglements via :class:`~pylimer_tools_cpp.StructureSimplificationMode` and the impact of pre-filtering dangling chains during entanglement sampling,
 - :doc:`/auto_examples/force_balance/plot_polydispersity_study` for the effect of precursor strand length polydispersity on equilibrium shear modulus and defect fractions,
 - :doc:`/auto_examples/force_balance/plot_sampling_cutoff_effect` for the effect of the entanglement link sampling cut-off distance on the equilibrium shear modulus, investigating pre-strain distortions, link vs. spring representations, and interactions with strand length :math:`N`, conversion :math:`p`, and stoichiometric imbalance :math:`r`,
+- :doc:`/auto_examples/force_balance/plot_same_strand_cutoff` for the effect of entanglements between beads of the same strand, and of the ``same_strand_cutoff`` that excludes them, on :math:`G_{\mathrm{eq}}`, :math:`G'` and :math:`G''`,
 - :doc:`/auto_examples/force_balance/plot_representative_volume_pdms` for a representative volume element (RVE) study of realistic PDMS networks across chain length :math:`N`, conversion :math:`p`, stoichiometric imbalance :math:`r`, and ensemble sample count,
 - :doc:`/auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops` for comparing Miller–Macosko theory (MMT) with 3D spatial MC + MEHP across the gelation threshold, stoichiometric imbalance, and dilution-induced intramolecular loop regimes,
 - :doc:`/auto_examples/force_balance/plot_finite_extensibility_deformation` for large-strain stiffening and lock-up regularization using :class:`~pylimer_tools_cpp.NonGaussianSpringForceEvaluator` and custom regularized evaluators on unimodal vs. bimodal PDMS networks,
@@ -257,6 +258,23 @@ See:
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="Entanglements are sampled as pairs of beads that are close in space. The beads closest to any given bead, however, are its own neighbours along the strand. The parameter same_strand_cutoff, e.g., of sample_entanglements, excludes them: two beads of the same strand can only be entangled if at least this many bonds lie between them (default: 3). Pairs on two different strands are not affected.">
+
+.. only:: html
+
+  .. image:: /auto_examples/force_balance/images/thumb/sphx_glr_plot_same_strand_cutoff_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/force_balance/plot_same_strand_cutoff`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Same-Strand Cut-Off</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="This example demonstrates general 3D affine and triclinic box deformations in Box and MEHPSimulator with exact Voronoi minimum-image periodic boundary conditions:">
 
 .. only:: html
@@ -344,6 +362,7 @@ See:
    /auto_examples/force_balance/plot_force_relaxation
    /auto_examples/force_balance/plot_force_balance
    /auto_examples/force_balance/plot_literature_comparison
+   /auto_examples/force_balance/plot_same_strand_cutoff
    /auto_examples/force_balance/plot_general_deformation_modes
    /auto_examples/force_balance/plot_mmt_vs_mehp_gelation_and_loops
    /auto_examples/force_balance/plot_multichemistry_and_coarse_graining
