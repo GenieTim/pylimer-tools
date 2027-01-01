@@ -70,170 +70,170 @@ Get additional per-atom properties parsed from the data file (e.g., charge, diam
 * **Returns:**
   Dictionary mapping property names to lists of values
 
-#### get_angle_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_angle_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get starting atom IDs for all angles.
 
 * **Returns:**
-  Vector of starting atom IDs for angles
+  NumPy array of starting atom IDs for angles
 
-#### get_angle_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_angle_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get all angle IDs from the data file.
 
 * **Returns:**
-  Vector of angle IDs
+  NumPy array of angle IDs
 
-#### get_angle_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_angle_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get ending atom IDs for all angles.
 
 * **Returns:**
-  Vector of ending atom IDs for angles
+  NumPy array of ending atom IDs for angles
 
-#### get_angle_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_angle_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get all angle types from the data file.
 
 * **Returns:**
-  Vector of angle types
+  NumPy array of angle types
 
-#### get_angle_via(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_angle_via(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get central atom IDs for all angles.
 
 * **Returns:**
-  Vector of central atom IDs for angles
+  NumPy array of central atom IDs for angles
 
-#### get_atom_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get all atom IDs from the data file.
 
 * **Returns:**
-  Vector of atom IDs
+  NumPy array of atom IDs
 
-#### get_atom_nx(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_nx(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get periodic image flags in x direction for all atoms.
 
 * **Returns:**
-  Vector of nx values (image flags)
+  NumPy array of nx values (image flags)
 
-#### get_atom_ny(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_ny(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get periodic image flags in y direction for all atoms.
 
 * **Returns:**
-  Vector of ny values (image flags)
+  NumPy array of ny values (image flags)
 
-#### get_atom_nz(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_nz(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get periodic image flags in z direction for all atoms.
 
 * **Returns:**
-  Vector of nz values (image flags)
+  NumPy array of nz values (image flags)
 
-#### get_atom_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get all atom types from the data file.
 
 * **Returns:**
-  Vector of atom types
+  NumPy array of atom types
 
-#### get_atom_x(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### get_atom_x(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.float64]
 
 Get x coordinates of all atoms.
 
 * **Returns:**
-  Vector of x coordinates
+  NumPy array of x coordinates
 
-#### get_atom_y(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### get_atom_y(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.float64]
 
 Get y coordinates of all atoms.
 
 * **Returns:**
-  Vector of y coordinates
+  NumPy array of y coordinates
 
-#### get_atom_z(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[float](https://docs.python.org/3/builtins/functions.html#float)]
+#### get_atom_z(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.float64]
 
 Get z coordinates of all atoms.
 
 * **Returns:**
-  Vector of z coordinates
+  NumPy array of z coordinates
 
-#### get_bond_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_bond_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get starting atom IDs for all bonds.
 
 * **Returns:**
-  Vector of starting atom IDs for bonds
+  NumPy array of starting atom IDs for bonds
 
-#### get_bond_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_bond_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get all bond IDs from the data file.
 
 * **Returns:**
-  Vector of bond IDs
+  NumPy array of bond IDs
 
-#### get_bond_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_bond_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get ending atom IDs for all bonds.
 
 * **Returns:**
-  Vector of ending atom IDs for bonds
+  NumPy array of ending atom IDs for bonds
 
-#### get_bond_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_bond_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get all bond types from the data file.
 
 * **Returns:**
-  Vector of bond types
+  NumPy array of bond types
 
 #### get_box(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)
 
 Construct a Box matching the parsed orthogonal or triclinic bounds.
 
-#### get_dihedral_angle_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_from(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get first atom IDs for all dihedral angles.
 
 * **Returns:**
-  Vector of first atom IDs for dihedral angles
+  NumPy array of first atom IDs for dihedral angles
 
-#### get_dihedral_angle_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get all dihedral angle IDs from the data file.
 
 * **Returns:**
-  Vector of dihedral angle IDs
+  NumPy array of dihedral angle IDs
 
-#### get_dihedral_angle_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_to(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get fourth atom IDs for all dihedral angles.
 
 * **Returns:**
-  Vector of fourth atom IDs for dihedral angles
+  NumPy array of fourth atom IDs for dihedral angles
 
-#### get_dihedral_angle_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get all dihedral angle types from the data file.
 
 * **Returns:**
-  Vector of dihedral angle types
+  NumPy array of dihedral angle types
 
-#### get_dihedral_angle_via1(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_via1(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get second atom IDs for all dihedral angles.
 
 * **Returns:**
-  Vector of second atom IDs for dihedral angles
+  NumPy array of second atom IDs for dihedral angles
 
-#### get_dihedral_angle_via2(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_dihedral_angle_via2(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int64]
 
 Get third atom IDs for all dihedral angles.
 
 * **Returns:**
-  Vector of third atom IDs for dihedral angles
+  NumPy array of third atom IDs for dihedral angles
 
 #### get_high_x(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
@@ -305,12 +305,12 @@ Get the mass values for each atom type.
 * **Returns:**
   Map of atom types to their masses
 
-#### get_molecule_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_molecule_ids(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → numpy.typing.NDArray[numpy.int32]
 
 Get all molecule IDs from the data file.
 
 * **Returns:**
-  Vector of molecule IDs
+  NumPy array of molecule IDs
 
 #### get_nr_of_angle_types(self: [pylimer_tools_cpp.DataFileReader](#pylimer_tools_cpp.DataFileReader)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 

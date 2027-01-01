@@ -2,9 +2,12 @@
 <html class="no-js" lang="en" data-content_root="../../../">
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+    <meta name="color-scheme" content="light dark"><link rel="icon" type="image/png" href="../../../_static/favicon/favicon-96x96.png" sizes="96x96" />
+<link rel="shortcut icon" href="../../../_static/favicon/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="../../../_static/favicon/apple-touch-icon.png" />
+<link rel="manifest" href="../../../_static/favicon/site.webmanifest" /><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../../_static/favicon.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>pylimer_tools.io.read_lammps_output_file - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
@@ -261,7 +264,6 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../auto_examples/readers_writers/index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_histogram_reader.html">Histogram Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
@@ -269,6 +271,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_data_file_reader.html">Data File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_data_file_writer.html">Data File Writer</a></li>
@@ -305,7 +308,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../../modules.html">src</a><input aria-label="Toggle navigation of src" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../../modules.html">Python API Reference</a><input aria-label="Toggle navigation of Python API Reference" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../pylimer_tools.html">pylimer_tools package</a><input aria-label="Toggle navigation of pylimer_tools package" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../pylimer_tools.calc.html">pylimer_tools.calc package</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../pylimer_tools.io.html">pylimer_tools.io package</a></li>
@@ -463,7 +466,6 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -498,12 +500,19 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_atom_styles</span><span class="p">(</span>
+    <span class="n">atom_style</span><span class="p">:</span> <span class="n">AtomStyle</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Wrap a single atom style into a list."""</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">atom_style</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">atom_style</span><span class="p">,</span> <span class="n">AtomStyle</span><span class="p">)</span> <span class="k">else</span> <span class="n">atom_style</span>
+
+
 <div class="viewcode-block" id="read_dump_file">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.read_lammps_output_file.read_dump_file">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">read_dump_file</span><span class="p">(</span>
     <span class="n">data_file</span><span class="p">:</span> <span class="n">PathLike</span><span class="p">,</span>
     <span class="n">dump_file</span><span class="p">:</span> <span class="n">PathLike</span><span class="p">,</span>
-    <span class="n">atom_style</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">atom_style</span><span class="p">:</span> <span class="n">AtomStyle</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UniverseSequence</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Read a file with LAMMPS' dump of snapshots of structures into a Universe.</span>
@@ -513,13 +522,13 @@
 <span class="sd">    :param dump_file: Path to the LAMMPS dump file containing trajectory information</span>
 <span class="sd">    :type dump_file: PathLike</span>
 <span class="sd">    :param atom_style: The atom style(s) used in the data file</span>
-<span class="sd">    :type atom_style: Optional[Sequence[AtomStyle]]</span>
+<span class="sd">    :type atom_style: Optional[AtomStyle | Sequence[AtomStyle]]</span>
 <span class="sd">    :return: Sequence of Universe objects representing the trajectory</span>
 <span class="sd">    :rtype: UniverseSequence</span>
 <span class="sd">    """</span>
     <span class="n">u_s</span> <span class="o">=</span> <span class="n">UniverseSequence</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">atom_style</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">u_s</span><span class="o">.</span><span class="n">set_data_file_atom_style</span><span class="p">(</span><span class="n">atom_style</span><span class="p">)</span>
+        <span class="n">u_s</span><span class="o">.</span><span class="n">set_data_file_atom_style</span><span class="p">(</span><span class="n">_as_atom_styles</span><span class="p">(</span><span class="n">atom_style</span><span class="p">))</span>
     <span class="n">u_s</span><span class="o">.</span><span class="n">initialize_from_dump_file</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">data_file</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">dump_file</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">u_s</span></div>
 
@@ -528,7 +537,8 @@
 <div class="viewcode-block" id="read_data_file">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.read_lammps_output_file.read_data_file">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">read_data_file</span><span class="p">(</span>
-    <span class="n">structure_file</span><span class="p">:</span> <span class="n">PathLike</span><span class="p">,</span> <span class="n">atom_style</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">structure_file</span><span class="p">:</span> <span class="n">PathLike</span><span class="p">,</span>
+    <span class="n">atom_style</span><span class="p">:</span> <span class="n">AtomStyle</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AtomStyle</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Universe</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Read a file with LAMMPS' data type of structure into a Universe.</span>
@@ -536,7 +546,7 @@
 <span class="sd">    :param structure_file: Path to the structure file</span>
 <span class="sd">    :type structure_file: PathLike</span>
 <span class="sd">    :param atom_style: The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)</span>
-<span class="sd">    :type atom_style: Optional[Sequence[AtomStyle]]</span>
+<span class="sd">    :type atom_style: Optional[AtomStyle | Sequence[AtomStyle]]</span>
 <span class="sd">    :return: Universe object representing the molecular structure</span>
 <span class="sd">    :rtype: Universe</span>
 <span class="sd">    :raises FileNotFoundError: If the structure file does not exist</span>
@@ -546,7 +556,7 @@
         <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Structure-file '</span><span class="si">{</span><span class="n">structure_file_str</span><span class="si">}</span><span class="s2">' not found."</span><span class="p">)</span>
     <span class="n">u_s</span> <span class="o">=</span> <span class="n">UniverseSequence</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">atom_style</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">u_s</span><span class="o">.</span><span class="n">set_data_file_atom_style</span><span class="p">(</span><span class="n">atom_style</span><span class="p">)</span>
+        <span class="n">u_s</span><span class="o">.</span><span class="n">set_data_file_atom_style</span><span class="p">(</span><span class="n">_as_atom_styles</span><span class="p">(</span><span class="n">atom_style</span><span class="p">))</span>
     <span class="n">u_s</span><span class="o">.</span><span class="n">initialize_from_data_sequence</span><span class="p">([</span><span class="n">structure_file_str</span><span class="p">])</span>
     <span class="n">universe</span> <span class="o">=</span> <span class="n">u_s</span><span class="o">.</span><span class="n">at_index</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">del</span> <span class="n">u_s</span>
@@ -680,7 +690,11 @@
         <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
             <span class="n">split_line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">current_key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_line1_split</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_line1_split</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Expected </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">header_line1_split</span><span class="p">)</span><span class="si">}</span><span class="s2"> values in section header line "</span>
+                        <span class="sa">f</span><span class="s2">"of '</span><span class="si">{</span><span class="n">filepath_str</span><span class="si">}</span><span class="s2">', got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">"</span>
+                    <span class="p">)</span>
                 <span class="n">current_key</span> <span class="o">=</span> <span class="n">line</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_line1_split</span><span class="p">):</span>
@@ -688,7 +702,11 @@
                 <span class="n">current_data</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="n">current_key</span> <span class="o">=</span> <span class="n">line</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_line2_split</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">header_line2_split</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Expected </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">header_line2_split</span><span class="p">)</span><span class="si">}</span><span class="s2"> values in data line "</span>
+                        <span class="sa">f</span><span class="s2">"of '</span><span class="si">{</span><span class="n">filepath_str</span><span class="si">}</span><span class="s2">', got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">"</span>
+                    <span class="p">)</span>
                 <span class="n">current_data</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">split_line</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">current_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">data</span><span class="p">[</span><span class="n">current_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">current_data</span>
@@ -813,18 +831,25 @@
     <span class="n">correlated_data_assembled</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">timestep_regex</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">group_key</span><span class="p">)</span><span class="si">}</span><span class="s2">:? (\d+)"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
-        <span class="k">assert</span> <span class="n">group_key</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">group_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Expected group key </span><span class="si">{</span><span class="n">group_key</span><span class="si">!r}</span><span class="s2"> in section header </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"when reading </span><span class="si">{</span><span class="n">filepath_str</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="n">results</span> <span class="o">=</span> <span class="n">timestep_regex</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Did not find </span><span class="si">{</span><span class="n">group_key</span><span class="si">}</span><span class="s2"> with number in </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> when reading "</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Did not find </span><span class="si">{</span><span class="n">group_key</span><span class="si">!r}</span><span class="s2"> with number in </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> when reading "</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filepath_str</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">assert</span> <span class="n">results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">timestep</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">timestep</span><span class="p">)</span>
-            <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cols</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Expected </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span><span class="si">}</span><span class="s2"> values in correlation row when reading "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filepath_str</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
             <span class="n">correlated_data_assembled</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
 
     <span class="n">correlated_data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">correlated_data_assembled</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">cols</span><span class="p">)</span>
@@ -846,7 +871,7 @@
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2021-2026, Tim Bernhard
+                Copyright &#169; 2021-2027, Tim Bernhard
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

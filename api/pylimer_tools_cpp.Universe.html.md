@@ -100,8 +100,8 @@ Overloaded function.
 | [`get_nr_of_angles`](#pylimer_tools_cpp.Universe.get_nr_of_angles)(self)                             | Query the number of angles that have been added to this universe.                                                                                                                                                |
 | [`get_nr_of_atoms`](#pylimer_tools_cpp.Universe.get_nr_of_atoms)(self)                              | Query the number of atoms in this universe.                                                                                                                                                                      |
 | [`get_nr_of_bonds`](#pylimer_tools_cpp.Universe.get_nr_of_bonds)(self)                              | Query the number of bonds associated with this universe.                                                                                                                                                         |
-| [`get_nr_of_bonds_of_atom`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_atom)(self, arg0)                | Count the number of immediate neighbors of an atom, specified by its ID.                                                                                                                                         |
-| [`get_nr_of_bonds_of_vertex`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_vertex)(self, arg0)              | Count the number of immediate neighbors of an atom, specified by its vertex ID.                                                                                                                                  |
+| [`get_nr_of_bonds_of_atom`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_atom)(self, atom_id)             | Count the number of immediate neighbors of an atom, specified by its ID.                                                                                                                                         |
+| [`get_nr_of_bonds_of_vertex`](#pylimer_tools_cpp.Universe.get_nr_of_bonds_of_vertex)(self, vertex_id)         | Count the number of immediate neighbors of an atom, specified by its vertex ID.                                                                                                                                  |
 | [`get_nr_of_clusters`](#pylimer_tools_cpp.Universe.get_nr_of_clusters)(self)                           | Count the number of disconnected components (clusters) in the universe without constructing sub-Universe objects.                                                                                                |
 | [`get_nr_of_dihedral_angles`](#pylimer_tools_cpp.Universe.get_nr_of_dihedral_angles)(self)                    | Query the number of dihedral angles that have been added to this universe.                                                                                                                                       |
 | [`get_nr_of_edges_from_to`](#pylimer_tools_cpp.Universe.get_nr_of_edges_from_to)(self, ...[, max_length])   | Get the number of edges in the shortest path between two specific vertices.                                                                                                                                      |
@@ -111,7 +111,7 @@ Overloaded function.
 | [`get_vertex_idx_by_atom_id`](#pylimer_tools_cpp.Universe.get_vertex_idx_by_atom_id)(self, atom_id)           | Get the vertex ID of the underlying graph for an atom with a specified ID.                                                                                                                                       |
 | [`get_volume`](#pylimer_tools_cpp.Universe.get_volume)(self)                                   | Query the volume of the underlying bounding box.                                                                                                                                                                 |
 | [`has_atom_with_id`](#pylimer_tools_cpp.Universe.has_atom_with_id)(self, atom_id)                    | Check whether this universe contains an atom with the specified ID.                                                                                                                                              |
-| [`has_infinite_strand`](#pylimer_tools_cpp.Universe.has_infinite_strand)(self, arg0, arg1)              | Check whether there is a strand (with crosslinker) in the universe that loops through periodic images without coming back.                                                                                       |
+| [`has_infinite_strand`](#pylimer_tools_cpp.Universe.has_infinite_strand)(self, crosslinker_type)        | Check whether there is a strand (with crosslinker) in the universe that loops through periodic images without coming back.                                                                                       |
 | [`hash_angle_type`](#pylimer_tools_cpp.Universe.hash_angle_type)(self, angle_from, angle_via, ...)  | Convert the three integers to one long number/hash.                                                                                                                                                              |
 | [`hash_dihedral_angle_type`](#pylimer_tools_cpp.Universe.hash_dihedral_angle_type)(self, angle_from, ...)    | Convert the four integers to one long number/hash.                                                                                                                                                               |
 | [`identify_active_atoms`](#pylimer_tools_cpp.Universe.identify_active_atoms)(self[, crosslinker_type])    | Identify which atoms belong to the topologically active 2-core of the network.                                                                                                                                   |
@@ -572,7 +572,7 @@ The functionality of a strand is the minimum over its atom types,
 * **Returns:**
   Dictionary mapping the functionality to the number of strands
 
-#### detect_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### detect_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Detect angles in the network based on the current bonds.
 Return the result in the same format as [`get_angles()`](#pylimer_tools_cpp.Universe.get_angles),
@@ -587,7 +587,7 @@ The type is -1 for angles involving an atom type outside [0, 1000].
 * **Returns:**
   Dictionary with detected angle information
 
-#### detect_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### detect_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Detect dihedral angles in the network based on the current bonds.
 Returns all dihedral angles that are detected in the network, rather than the ones already set,
@@ -682,7 +682,7 @@ Use a negative value to find all loops and paths.
 * **Returns:**
   List of loops found
 
-#### get_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all angles added to this network.
 
@@ -723,12 +723,12 @@ Get the ID of the atom by the vertex ID of the underlying graph.
 * **Returns:**
   The atom ID corresponding to the vertex
 
-#### get_atom_types(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_types(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → numpy.typing.NDArray[numpy.int32]
 
 Get all types (each one for each atom) ordered by atom vertex ID.
 
 * **Returns:**
-  Vector of atom types in vertex order
+  NumPy array of atom types in vertex order
 
 #### get_atoms(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.Atom](pylimer_tools_cpp.Atom.html.md#pylimer_tools_cpp.Atom)]
 
@@ -765,7 +765,7 @@ Get the atoms connected to a specified vertex ID.
 * **Returns:**
   List of connected atoms
 
-#### get_bonds(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_bonds(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all bonds. Returns a dict of integer arrays: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
 The order is not necessarily related to any structural characteristic.
@@ -819,7 +819,7 @@ Unconnected, free atoms/beads become their own [`Universe`](#pylimer_tools_cpp.U
 * **Returns:**
   List of disconnected Universe components
 
-#### get_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_dihedral_angles(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all dihedral angles added to this network.
 
@@ -849,7 +849,7 @@ Get the edge IDs of all edges between two specific vertices.
 * **Returns:**
   List of edge IDs connecting the two vertices
 
-#### get_edges(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_edges(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all edges. Returns a dict of integer arrays: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
 The order is not necessarily related to any structural characteristic.
@@ -859,10 +859,14 @@ The integer values returned refer to the vertex IDs, not the atom IDs.
 Use [`get_atom_id_by_vertex_idx()`](#pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx) to translate them to atom IDs, or
 [`get_bonds()`](#pylimer_tools_cpp.Universe.get_bonds) to have that done for you.
 
+#### NOTE
+‘edge_from’ and ‘edge_to’ are unsigned 32-bit integers. Convert them, e.g., with
+`.astype(np.int64)`, before computing differences or products, which wrap around otherwise.
+
 * **Returns:**
   Dictionary with edge information
 
-#### get_functionalities_of_type(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → numpy.typing.NDArray[numpy.int64]
+#### get_functionalities_of_type(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → numpy.typing.NDArray[numpy.int32]
 
 Get the functionality of each atom of one type, in the order of
 [`get_atoms_by_type()`](#pylimer_tools_cpp.Universe.get_atoms_by_type).
@@ -930,7 +934,7 @@ Query the number of atoms in this universe.
 
 Query the number of bonds associated with this universe.
 
-#### get_nr_of_bonds_of_atom(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), arg0: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+#### get_nr_of_bonds_of_atom(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_id: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Count the number of immediate neighbors of an atom, specified by its ID.
 
@@ -939,7 +943,7 @@ Count the number of immediate neighbors of an atom, specified by its ID.
 * **Returns:**
   Number of bonds connected to the atom
 
-#### get_nr_of_bonds_of_vertex(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), arg0: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+#### get_nr_of_bonds_of_vertex(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), vertex_id: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
 Count the number of immediate neighbors of an atom, specified by its vertex ID.
 
@@ -987,9 +991,12 @@ without materializing Molecule objects unless already cached.
 
 Query the timestep when this universe was captured.
 
-#### get_vertex_degrees(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_vertex_degrees(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe)) → numpy.typing.NDArray[numpy.int32]
 
 Get the degree (functionality) of each vertex.
+
+* **Returns:**
+  NumPy array of vertex degrees
 
 #### get_vertex_idx_by_atom_id(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), atom_id: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [int](https://docs.python.org/3/builtins/functions.html#int)
 
@@ -1016,13 +1023,16 @@ Check whether this universe contains an atom with the specified ID.
 * **Returns:**
   True if the atom exists in this universe, False otherwise
 
-#### has_infinite_strand(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), arg0: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), arg1: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
+#### has_infinite_strand(self: [pylimer_tools_cpp.Universe](#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_length: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = -1) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
 Check whether there is a strand (with crosslinker) in the universe that loops through periodic images without coming back.
 
 > #### WARNING
 > There are exponentially many paths between two crosslinkers of a network,
 > and you may run out of memory when using this function, if your Universe/Network is lattice-like.
+* **Parameters:**
+  * **crosslinker_type** – Atom type considered a crosslinker (kept for API compatibility)
+  * **max_length** – Maximum cycle length to consider (-1 for no limit)
 * **Returns:**
   True if infinite strands are detected, False otherwise
 

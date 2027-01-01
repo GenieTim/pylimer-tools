@@ -2,7 +2,7 @@
 
 > pylimer-tools is a Python and C++ toolkit for simulating, analyzing, and handling bead-spring polymer networks and LAMMPS molecular dynamics output (Monte Carlo network generation, DPD simulations with slip-springs, implicit Rouse and Brownian dynamics, Maximum Entropy Homogenization / Force Balance, normal mode analysis, and topological resistance distance & network structure analysis).
 
-2021-2026, Tim Bernhard
+2021-2027, Tim Bernhard
 
 ## Pages in this subsection
 
@@ -49,7 +49,6 @@
 - [Readers &amp; Writers](readers_writers/index.html.md): pylimer-tools provides comprehensive support for reading and writing LAMMPS and simulator file forma...
 - [Simulator Output Reader](readers_writers/plot_pylimer_tools_output_reader.html.md): Read output from pylimer-tools’ own simulators.
 - [Histogram Reader](readers_writers/plot_histogram_reader.html.md): Process histogram data from fix ave/hist commands.
-- [Performance and Caching](readers_writers/plot_performance_caching.html.md): All readers support automatic caching for improved performance.
 - [Correlated Averages Reader](readers_writers/plot_correlated_averages_reader.html.md): Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.
 - [Log &amp; Thermo File Reader](readers_writers/plot_log_thermo_file_reader.html.md): Read LAMMPS log files containing thermodynamic output from the thermo command.
 - [Time-Averaged Data Reader](readers_writers/plot_time_averaged_data_reader.html.md): Read output from LAMMPS fix ave/time commands.
@@ -57,6 +56,7 @@
 - [Dump File Reader](readers_writers/plot_dump_file_reader.html.md): The DumpFileReader processes LAMMPS trajectory files.
 - [Extract Trajectory Frame](readers_writers/plot_convert_trajectory_to_frame.html.md): Take a later entry from a LAMMPS trajectory and save it as a data file.
 - [Convert for Bond Swapping](readers_writers/plot_convert_for_bond_swapping.html.md): LAMMPS bond swapping can significantly speed up equilibration for polymer networks.
+- [Performance and Caching](readers_writers/plot_performance_caching.html.md): The Python log/table readers (such as
 - [Streaming Dump File Reader](readers_writers/plot_memory_efficient_dump_file_reading.html.md): The UniverseSequence class provides automatic memory management.
 - [Data File Reader](readers_writers/plot_data_file_reader.html.md): The DataFileReader handles LAMMPS data files containing complete system definitions.
 - [Data File Writer](readers_writers/plot_data_file_writer.html.md): The DataFileWriter generates LAMMPS-compatible data files.
@@ -77,15 +77,15 @@
 - [Multi-Tau Autocorrelation](trajectory_analysis/plot_multi_tau_correlator.html.md): Correlator computes the autocorrelation function
 - [Trajectory Analysis](trajectory_analysis/plot_trajectory_analysis.html.md): This example demonstrates how to analyze a polymer trajectory using pylimer-tools,
 - [Strand Autocorrelation](trajectory_analysis/plot_bond_vector_autocorrelation.html.md): This example demonstrates the pair-vector trajectory methods of
-- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:24.262 total execution time for 6 files from auto_examples/dpd_simulations:
-- [Computation times](force_balance/sg_execution_times.html.md): 00:21.326 total execution time for 15 files from auto_examples/force_balance:
-- [Computation times](network_generator/sg_execution_times.html.md): 00:08.046 total execution time for 10 files from auto_examples/network_generator:
-- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:41.961 total execution time for 4 files from auto_examples/normal_mode_analysis:
-- [Computation times](readers_writers/sg_execution_times.html.md): 00:02.400 total execution time for 13 files from auto_examples/readers_writers:
-- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:04.600 total execution time for 2 files from auto_examples/rouse_simulations:
+- [Computation times](dpd_simulations/sg_execution_times.html.md): 00:15.065 total execution time for 6 files from auto_examples/dpd_simulations:
+- [Computation times](force_balance/sg_execution_times.html.md): 00:12.119 total execution time for 15 files from auto_examples/force_balance:
+- [Computation times](network_generator/sg_execution_times.html.md): 00:04.907 total execution time for 10 files from auto_examples/network_generator:
+- [Computation times](normal_mode_analysis/sg_execution_times.html.md): 00:44.019 total execution time for 4 files from auto_examples/normal_mode_analysis:
+- [Computation times](readers_writers/sg_execution_times.html.md): 00:01.343 total execution time for 13 files from auto_examples/readers_writers:
+- [Computation times](rouse_simulations/sg_execution_times.html.md): 00:02.887 total execution time for 2 files from auto_examples/rouse_simulations:
 - [Computation times](sg_execution_times.html.md): 00:00.000 total execution time for 0 files from auto_examples:
-- [Computation times](structure_analysis/sg_execution_times.html.md): 00:06.011 total execution time for 9 files from auto_examples/structure_analysis:
-- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:05.868 total execution time for 3 files from auto_examples/trajectory_analysis:
+- [Computation times](structure_analysis/sg_execution_times.html.md): 00:03.435 total execution time for 9 files from auto_examples/structure_analysis:
+- [Computation times](trajectory_analysis/sg_execution_times.html.md): 00:03.491 total execution time for 3 files from auto_examples/trajectory_analysis:
 
 ## Optional
 

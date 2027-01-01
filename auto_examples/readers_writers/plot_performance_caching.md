@@ -8,12 +8,32 @@
 
 # Performance and Caching
 
-All readers support automatic caching for improved performance.
+The Python log/table readers (such as
+[`extract_thermo_params()`](../../pylimer_tools.io.md#pylimer_tools.io.extract_thermo_data.extract_thermo_params),
+[`read_averages_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_averages_file),
+[`read_sectioned_averages_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_sectioned_averages_file),
+[`read_correlation_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_correlation_file), and
+[`read_avg_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_pylimer_tools_output_file.read_avg_file)) support
+automatic pickle caching via [`pylimer_tools.utils.cache_utility`](../../pylimer_tools.utils.md#module-pylimer_tools.utils.cache_utility).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 8-26 -->
+Cache files are written to a user-private directory under the system temp
+directory (never next to the input data files). The C++-backed readers
+([`read_data_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_data_file),
+[`read_dump_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_dump_file),
+[`DataFileReader`](../../api/pylimer_tools_cpp.DataFileReader.md#pylimer_tools_cpp.DataFileReader),
+[`DumpFileReader`](../../api/pylimer_tools_cpp.DumpFileReader.md#pylimer_tools_cpp.DumpFileReader), and
+[`AveFileReader`](../../api/pylimer_tools_cpp.AveFileReader.md#pylimer_tools_cpp.AveFileReader)) stream directly without automatic
+pickle caching.
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 23-72 -->
+```rst
+```
+
 ```Python
 from pathlib import Path
+import shutil
 import sys
+import tempfile
 import time
 
 import matplotlib.pyplot as plt
@@ -24,40 +44,42 @@ if "__file__" in globals():
         sys.path.insert(0, _examples_dir)
 from _example_cache import find_fixtures_dir  # noqa: E402
 from pylimer_tools.io.extract_thermo_data import extract_thermo_params  # noqa: E402
+from pylimer_tools.utils.cache_utility import do_cache, load_cache  # noqa: E402
 
-# Read complete log file
-log_file = str(find_fixtures_dir() / "log.lammps")
+# Work on a temporary copy and store explicit cache examples inside a temporary
+# directory so tracked fixtures under tests/pylimer_tools/fixtures/ are never modified.
+fixture_log = find_fixtures_dir() / "log.lammps"
 
-time_start = time.time()
-```
+with tempfile.TemporaryDirectory() as tmpdir:
+    tmp_path = Path(tmpdir)
+    log_copy = tmp_path / "log.lammps"
+    shutil.copy2(fixture_log, log_copy)
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 27-29 -->
+    # %%
+    # :func:`~pylimer_tools.io.extract_thermo_data.extract_thermo_params` is a more
+    # elaborate version of :func:`~pylimer_tools.io.read_lammps_output_file.read_log_file`.
+    time_start = time.perf_counter()
+    thermo_data = extract_thermo_params(str(log_copy), use_cache=False)
+    time_no_cache = time.perf_counter() - time_start
 
-[`extract_thermo_params()`](../../pylimer_tools.io.md#pylimer_tools.io.extract_thermo_data.extract_thermo_params) is a more elaborate version of
-[`read_log_file()`](../../pylimer_tools.io.md#pylimer_tools.io.read_lammps_output_file.read_log_file)
+    # Demonstrate explicit temp-directory caching with cache_utility
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    do_cache(thermo_data, log_copy, "demo-thermo-cache", tmp_dir=cache_dir)
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 29-44 -->
-```Python
-thermo_data = extract_thermo_params(log_file, use_cache=False)
-time_end = time.time()
-
-time_no_cache = time_end - time_start
-
-time_start = time.time()
-thermo_data = extract_thermo_params(log_file, use_cache=True)
-time_end = time.time()
-
-time_cache = time_end - time_start
+    time_start = time.perf_counter()
+    cached_thermo_data = load_cache(log_copy, "demo-thermo-cache", tmp_dir=cache_dir)
+    time_cache = time.perf_counter() - time_start
+    assert cached_thermo_data is not None
+    assert len(cached_thermo_data) == len(thermo_data)
 
 plt.figure()
 plt.bar(["Without Cache", "With Cache"], [time_no_cache, time_cache])
 plt.ylabel("Time [s]")
+plt.title("Thermo Log Parsing vs. Cached Read")
 plt.show()
 ```
 
-```rst
-```
-
-**Total running time of the script:** (0 minutes 0.044 seconds)
+**Total running time of the script:** (0 minutes 0.039 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>

@@ -42,6 +42,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
     Axis,
+    EntanglementFilteringMode,
     EntanglementMode,
     MEHPLinearSolverConfig,
     MEHPSimulator,
@@ -85,8 +86,8 @@ vol = universe.get_volume()
 # We configure two simulations:
 #
 # 1. **Entangled Network**: Stochastically sampled static entanglement links
-#    matching the melt entanglement density, filtering out dangling and soluble
-#    strands (``filter_dangling_and_soluble=True``).
+#    matching the melt entanglement density, omitting dangling and soluble
+#    strands (``filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE``).
 # 2. **Phantom Network**: Zero entanglements (``MEHPSimulator(universe)``),
 #    providing the baseline elasticity governed solely by permanent chemical
 #    crosslinks.
@@ -105,7 +106,7 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     same_strand_cutoff=3.0,
     entanglement_mode=EntanglementMode.MERGED_LINKS,
     seed="42",
-    filter_dangling_and_soluble=True,
+    filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
 )
 mehp_fb.run(linear_cfg)
 

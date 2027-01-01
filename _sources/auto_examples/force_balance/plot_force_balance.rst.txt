@@ -39,7 +39,7 @@ This example demonstrates how to:
 4. Evaluate the macroscopic elastic shear modulus :math:`G` from strand-level :math:`\Gamma` factors.
 5. Compare the entangled network modulus against the bare phantom network baseline.
 
-.. GENERATED FROM PYTHON SOURCE LINES 24-53
+.. GENERATED FROM PYTHON SOURCE LINES 24-54
 
 .. code-block:: Python
 
@@ -64,6 +64,7 @@ This example demonstrates how to:
     from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
     from pylimer_tools_cpp import (  # noqa: E402
         Axis,
+        EntanglementFilteringMode,
         EntanglementMode,
         MEHPLinearSolverConfig,
         MEHPSimulator,
@@ -79,7 +80,7 @@ This example demonstrates how to:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 54-59
+.. GENERATED FROM PYTHON SOURCE LINES 55-60
 
 Polymer Parameters & Conversion Factors
 ----------------------------------------
@@ -87,7 +88,7 @@ We load Gaussian bead-spring parameters for PDMS (polydimethylsiloxane),
 providing the mean-squared bond distance :math:`\langle R_0^2 \rangle`,
 melt entanglement density, and unit conversions.
 
-.. GENERATED FROM PYTHON SOURCE LINES 59-70
+.. GENERATED FROM PYTHON SOURCE LINES 60-71
 
 .. code-block:: Python
 
@@ -109,13 +110,13 @@ melt entanglement density, and unit conversions.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 71-74
+.. GENERATED FROM PYTHON SOURCE LINES 72-75
 
 Network Structure Loading
 -------------------------
 Load a pre-equilibrated test network structure:
 
-.. GENERATED FROM PYTHON SOURCE LINES 74-82
+.. GENERATED FROM PYTHON SOURCE LINES 75-83
 
 .. code-block:: Python
 
@@ -134,20 +135,20 @@ Load a pre-equilibrated test network structure:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 83-93
+.. GENERATED FROM PYTHON SOURCE LINES 84-94
 
 Force Balance Relaxation (Entangled vs. Phantom)
 ------------------------------------------------
 We configure two simulations:
 
 1. **Entangled Network**: Stochastically sampled static entanglement links
-   matching the melt entanglement density, filtering out dangling and soluble
-   strands (``filter_dangling_and_soluble=True``).
+   matching the melt entanglement density, omitting dangling and soluble
+   strands (``filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE``).
 2. **Phantom Network**: Zero entanglements (``MEHPSimulator(universe)``),
    providing the baseline elasticity governed solely by permanent chemical
    crosslinks.
 
-.. GENERATED FROM PYTHON SOURCE LINES 93-121
+.. GENERATED FROM PYTHON SOURCE LINES 94-122
 
 .. code-block:: Python
 
@@ -166,7 +167,7 @@ We configure two simulations:
         same_strand_cutoff=3.0,
         entanglement_mode=EntanglementMode.MERGED_LINKS,
         seed="42",
-        filter_dangling_and_soluble=True,
+        filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
     )
     mehp_fb.run(linear_cfg)
 
@@ -187,13 +188,13 @@ We configure two simulations:
 
  .. code-block:: none
 
-    Entangled final residual norm: 8.619e-08 (iterations: 178)
+    Entangled final residual norm: 8.619e-08 (iterations: 180)
 
-    <pylimer_tools_cpp.MEHPSolveResult object at 0x7f7821b234b0>
+    MEHPSolveResult(exit_reason=ExitReason.X_TOLERANCE, nr_of_iterations=56, residual=5.79099e-10, energy=4.42673, effective_sle_solver=SLESolver.CONJUGATE_GRADIENT)
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 122-130
+.. GENERATED FROM PYTHON SOURCE LINES 123-131
 
 Elastic Modulus & Directional Decomposition
 -------------------------------------------
@@ -204,7 +205,7 @@ The macroscopic shear modulus :math:`G` is computed by summing the strand-level
 
    G = \frac{k_B T}{V} \sum_{i} \Gamma_i
 
-.. GENERATED FROM PYTHON SOURCE LINES 130-163
+.. GENERATED FROM PYTHON SOURCE LINES 131-164
 
 .. code-block:: Python
 
@@ -257,7 +258,7 @@ The macroscopic shear modulus :math:`G` is computed by summing the strand-level
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 164-173
+.. GENERATED FROM PYTHON SOURCE LINES 165-174
 
 Visualization of Elastic Contributions & Isotropy
 -------------------------------------------------
@@ -269,7 +270,7 @@ We visualize:
 - **Second figure**: Modulus comparison between phantom and entangled states, alongside
   Cartesian components :math:`G_x, G_y, G_z`, showing mechanical isotropy.
 
-.. GENERATED FROM PYTHON SOURCE LINES 173-242
+.. GENERATED FROM PYTHON SOURCE LINES 174-243
 
 .. code-block:: Python
 
@@ -369,7 +370,7 @@ We visualize:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.473 seconds)
+   **Total running time of the script:** (0 minutes 0.266 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_force_balance.py:

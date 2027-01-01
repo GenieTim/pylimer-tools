@@ -142,7 +142,7 @@ or for doing fast predictions of the viscoelasticity using the [`NormalModeAnaly
 [`MEHPSimulator`](../api/pylimer_tools_cpp.MEHPSimulator.html.md#pylimer_tools_cpp.MEHPSimulator) and its solver strategies.
 
 For more options, examples and advanced usage, see the [test suite](https://github.com/GenieTim/pylimer-tools/tree/main/tests)
-and the [src](../modules.html.md) API reference, particularly of the [`MCUniverseGenerator`](../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator) class.
+and the [Python API Reference](../modules.html.md) API reference, particularly of the [`MCUniverseGenerator`](../api/pylimer_tools_cpp.MCUniverseGenerator.html.md#pylimer_tools_cpp.MCUniverseGenerator) class.
 
 The network generation system allows you to:
 

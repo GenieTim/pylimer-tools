@@ -90,23 +90,6 @@ Examples in This Section
 
 .. raw:: html
 
-    <div class="sphx-glr-thumbcontainer" tooltip="All readers support automatic caching for improved performance.">
-
-.. only:: html
-
-  .. image:: /auto_examples/readers_writers/images/thumb/sphx_glr_plot_performance_caching_thumb.png
-    :alt:
-
-  :doc:`/auto_examples/readers_writers/plot_performance_caching`
-
-.. raw:: html
-
-      <div class="sphx-glr-thumbnail-title">Performance and Caching</div>
-    </div>
-
-
-.. raw:: html
-
     <div class="sphx-glr-thumbcontainer" tooltip="Read correlation functions from fix ave/correlate and fix ave/correlate/long commands.">
 
 .. only:: html
@@ -226,6 +209,23 @@ Examples in This Section
 
 .. raw:: html
 
+    <div class="sphx-glr-thumbcontainer" tooltip="The Python log/table readers (such as extract_thermo_params, read_averages_file, read_sectioned_averages_file, read_correlation_file, and read_avg_file) support automatic pickle caching via pylimer_tools.utils.cache_utility.">
+
+.. only:: html
+
+  .. image:: /auto_examples/readers_writers/images/thumb/sphx_glr_plot_performance_caching_thumb.png
+    :alt:
+
+  :doc:`/auto_examples/readers_writers/plot_performance_caching`
+
+.. raw:: html
+
+      <div class="sphx-glr-thumbnail-title">Performance and Caching</div>
+    </div>
+
+
+.. raw:: html
+
     <div class="sphx-glr-thumbcontainer" tooltip="The UniverseSequence class provides automatic memory management.">
 
 .. only:: html
@@ -287,7 +287,6 @@ Examples in This Section
 
    /auto_examples/readers_writers/plot_pylimer_tools_output_reader
    /auto_examples/readers_writers/plot_histogram_reader
-   /auto_examples/readers_writers/plot_performance_caching
    /auto_examples/readers_writers/plot_correlated_averages_reader
    /auto_examples/readers_writers/plot_log_thermo_file_reader
    /auto_examples/readers_writers/plot_time_averaged_data_reader
@@ -295,6 +294,7 @@ Examples in This Section
    /auto_examples/readers_writers/plot_dump_file_reader
    /auto_examples/readers_writers/plot_convert_trajectory_to_frame
    /auto_examples/readers_writers/plot_convert_for_bond_swapping
+   /auto_examples/readers_writers/plot_performance_caching
    /auto_examples/readers_writers/plot_memory_efficient_dump_file_reading
    /auto_examples/readers_writers/plot_data_file_reader
    /auto_examples/readers_writers/plot_data_file_writer

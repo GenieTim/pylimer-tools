@@ -2,9 +2,12 @@
 <html class="no-js" lang="en" data-content_root="../../../">
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+    <meta name="color-scheme" content="light dark"><link rel="icon" type="image/png" href="../../../_static/favicon/favicon-96x96.png" sizes="96x96" />
+<link rel="shortcut icon" href="../../../_static/favicon/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="../../../_static/favicon/apple-touch-icon.png" />
+<link rel="manifest" href="../../../_static/favicon/site.webmanifest" /><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../../_static/favicon.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>pylimer_tools.io.unit_styles - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
@@ -261,7 +264,6 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../auto_examples/readers_writers/index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_histogram_reader.html">Histogram Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
@@ -269,6 +271,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_data_file_reader.html">Data File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../auto_examples/readers_writers/plot_data_file_writer.html">Data File Writer</a></li>
@@ -305,7 +308,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../../modules.html">src</a><input aria-label="Toggle navigation of src" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../../modules.html">Python API Reference</a><input aria-label="Toggle navigation of Python API Reference" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../pylimer_tools.html">pylimer_tools package</a><input aria-label="Toggle navigation of pylimer_tools package" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../pylimer_tools.calc.html">pylimer_tools.calc package</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../pylimer_tools.io.html">pylimer_tools.io package</a></li>
@@ -449,9 +452,10 @@
         <article role="main" id="furo-main-content">
           <h1>Source code for pylimer_tools.io.unit_styles</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pint</span><span class="w"> </span><span class="kn">import</span> <span class="n">Quantity</span><span class="p">,</span> <span class="n">UnitRegistry</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pint</span><span class="w"> </span><span class="kn">import</span> <span class="n">Quantity</span><span class="p">,</span> <span class="n">Unit</span><span class="p">,</span> <span class="n">UnitRegistry</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.polymer_data</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">PolymerData</span><span class="p">,</span>
     <span class="n">PolymerDataFrame</span><span class="p">,</span>
@@ -459,6 +463,49 @@
     <span class="n">get_polymer_by_name</span><span class="p">,</span>
     <span class="n">load_everaers_et_al_data</span><span class="p">,</span>
 <span class="p">)</span>
+
+
+<div class="viewcode-block" id="UnitStyleType">
+<a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyleType">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UnitStyleType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Supported LAMMPS unit styles.</span>
+<span class="sd">    """</span>
+
+    <span class="n">LJ</span> <span class="o">=</span> <span class="s2">"lj"</span>
+    <span class="n">REAL</span> <span class="o">=</span> <span class="s2">"real"</span>
+    <span class="n">METAL</span> <span class="o">=</span> <span class="s2">"metal"</span>
+    <span class="n">SI</span> <span class="o">=</span> <span class="s2">"si"</span>
+    <span class="n">NANO</span> <span class="o">=</span> <span class="s2">"nano"</span></div>
+
+
+
+<div class="viewcode-block" id="parse_unit_style_type">
+<a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.parse_unit_style_type">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_unit_style_type</span><span class="p">(</span><span class="n">unit_type</span><span class="p">:</span> <span class="n">UnitStyleType</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UnitStyleType</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Parse a unit style identifier into a :class:`UnitStyleType` enum value.</span>
+
+<span class="sd">    :param unit_type: Unit style enum member or name (e.g., ``"lj"``, ``"nano"``, ``"real"``, ``"metal"``, ``"si"``).</span>
+<span class="sd">    :type unit_type: UnitStyleType | str</span>
+<span class="sd">    :return: Parsed unit style enum value.</span>
+<span class="sd">    :rtype: UnitStyleType</span>
+<span class="sd">    :raises TypeError: If ``unit_type`` is not a :class:`UnitStyleType` or ``str``.</span>
+<span class="sd">    :raises NotImplementedError: If the requested unit style is not implemented.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit_type</span><span class="p">,</span> <span class="n">UnitStyleType</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">unit_type</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit_type</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Expected UnitStyleType or str for unit_type, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">unit_type</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">UnitStyleType</span><span class="p">(</span><span class="n">unit_type</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Unit type '</span><span class="si">{</span><span class="n">unit_type</span><span class="si">}</span><span class="s2">' is not implemented"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
+
 
 
 <div class="viewcode-block" id="UnitStyle">
@@ -514,14 +561,14 @@
 
 <div class="viewcode-block" id="UnitStyle.get_base_unit_of">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyle.get_base_unit_of">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_base_unit_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">property</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Quantity</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_base_unit_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">property</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Quantity</span> <span class="o">|</span> <span class="n">Unit</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the conversion factor from the unit style to SI units.</span>
 
 <span class="sd">        :param property: The property name to get the unit for (e.g., "mass", "distance")</span>
 <span class="sd">        :type property: str</span>
 <span class="sd">        :return: The unit object for the requested property</span>
-<span class="sd">        :rtype: pint.Quantity</span>
+<span class="sd">        :rtype: pint.Quantity | pint.Unit</span>
 
 <span class="sd">        Example usage:</span>
 
@@ -542,14 +589,14 @@
 
 <div class="viewcode-block" id="UnitStyle.__getattr__">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyle.__getattr__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">property</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Quantity</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">property</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Quantity</span> <span class="o">|</span> <span class="n">Unit</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Shorthand access for :func:`~pylimer_tools.io.unit_styles.UnitStyle.get_base_unit_of`.</span>
 
 <span class="sd">        :param property: The property name to get the unit for</span>
 <span class="sd">        :type property: str</span>
 <span class="sd">        :return: The unit object for the requested property</span>
-<span class="sd">        :rtype: pint.Quantity</span>
+<span class="sd">        :rtype: pint.Quantity | pint.Unit</span>
 
 <span class="sd">        Example usage:</span>
 
@@ -594,9 +641,9 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ureg</span></div>
 
 
-<div class="viewcode-block" id="UnitStyleFactory.get_everares_et_al_data">
-<a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyleFactory.get_everares_et_al_data">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_everares_et_al_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PolymerDataFrame</span><span class="p">:</span>
+<div class="viewcode-block" id="UnitStyleFactory.get_everaers_et_al_data">
+<a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyleFactory.get_everaers_et_al_data">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_everaers_et_al_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PolymerDataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Load the Everaers et al. (2020) unit properties data.</span>
 
@@ -621,13 +668,13 @@
 <div class="viewcode-block" id="UnitStyleFactory.get_unit_style">
 <a class="viewcode-back" href="../../../pylimer_tools.io.html#pylimer_tools.io.unit_styles.UnitStyleFactory.get_unit_style">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_unit_style</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">unit_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dimension</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">unit_type</span><span class="p">:</span> <span class="n">UnitStyleType</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dimension</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UnitStyle</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Get a UnitStyle instance corresponding to the unit system requested.</span>
 
-<span class="sd">        :param unit_type: The unit type, e.g. "lj", "nano", "real", "si", etc.</span>
-<span class="sd">        :type unit_type: str</span>
+<span class="sd">        :param unit_type: The unit type, e.g. :attr:`UnitStyleType.LJ` / "lj", "nano", "real", "si", etc.</span>
+<span class="sd">        :type unit_type: UnitStyleType | str</span>
 <span class="sd">        :param dimension: The dimension of the box</span>
 <span class="sd">        :type dimension: int</span>
 <span class="sd">        :param kwargs: Additional arguments required for certain unit styles</span>
@@ -646,6 +693,7 @@
 <span class="sd">            Please check the source code of this function to see</span>
 <span class="sd">            whether the units you need are correctly implemented</span>
 <span class="sd">        """</span>
+        <span class="n">style_type</span><span class="p">:</span> <span class="n">UnitStyleType</span> <span class="o">=</span> <span class="n">parse_unit_style_type</span><span class="p">(</span><span class="n">unit_type</span><span class="p">)</span>
         <span class="n">ureg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ureg</span>
         <span class="n">elementary_charge</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Quantity</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">elementary_charge</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"coulomb"</span><span class="p">)</span>
         <span class="n">avogadro_constant</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
@@ -654,7 +702,7 @@
 
         <span class="n">accept_mol</span> <span class="o">=</span> <span class="s2">"accept_mol"</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="ow">and</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"accept_mol"</span><span class="p">]</span>
 
-        <span class="k">if</span> <span class="n">unit_type</span> <span class="o">==</span> <span class="s2">"lj"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">style_type</span> <span class="ow">is</span> <span class="n">UnitStyleType</span><span class="o">.</span><span class="n">LJ</span><span class="p">:</span>
             <span class="k">if</span> <span class="p">(</span><span class="s2">"warning"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="ow">or</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"warning"</span><span class="p">])</span> <span class="ow">and</span> <span class="p">(</span>
                 <span class="s2">"polymer"</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s2">"polymer"</span><span class="p">],</span> <span class="nb">dict</span><span class="p">)</span>
             <span class="p">):</span>
@@ -720,7 +768,7 @@
                 <span class="p">},</span>
                 <span class="n">ureg</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">elif</span> <span class="n">unit_type</span> <span class="o">==</span> <span class="s2">"real"</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">style_type</span> <span class="ow">is</span> <span class="n">UnitStyleType</span><span class="o">.</span><span class="n">REAL</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">UnitStyle</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"mass"</span><span class="p">:</span> <span class="p">(</span>
@@ -756,7 +804,7 @@
                 <span class="p">},</span>
                 <span class="n">ureg</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">elif</span> <span class="n">unit_type</span> <span class="o">==</span> <span class="s2">"metal"</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">style_type</span> <span class="ow">is</span> <span class="n">UnitStyleType</span><span class="o">.</span><span class="n">METAL</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">UnitStyle</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"mass"</span><span class="p">:</span> <span class="p">(</span>
@@ -780,7 +828,7 @@
                 <span class="p">},</span>
                 <span class="n">ureg</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">elif</span> <span class="n">unit_type</span> <span class="o">==</span> <span class="s2">"si"</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">style_type</span> <span class="ow">is</span> <span class="n">UnitStyleType</span><span class="o">.</span><span class="n">SI</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">UnitStyle</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"mass"</span><span class="p">:</span> <span class="n">ureg</span><span class="o">.</span><span class="n">kilogram</span><span class="p">,</span>
@@ -802,7 +850,7 @@
                 <span class="p">},</span>
                 <span class="n">ureg</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">elif</span> <span class="n">unit_type</span> <span class="o">==</span> <span class="s2">"nano"</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">style_type</span> <span class="ow">is</span> <span class="n">UnitStyleType</span><span class="o">.</span><span class="n">NANO</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">UnitStyle</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"mass"</span><span class="p">:</span> <span class="n">ureg</span><span class="o">.</span><span class="n">attogram</span><span class="p">,</span>
@@ -823,8 +871,8 @@
                     <span class="s2">"dipole"</span><span class="p">:</span> <span class="n">elementary_charge</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">nanometer</span><span class="p">,</span>
                     <span class="s2">"electric_field"</span><span class="p">:</span> <span class="n">ureg</span><span class="o">.</span><span class="n">volt</span> <span class="o">/</span> <span class="n">ureg</span><span class="o">.</span><span class="n">nanometer</span><span class="p">,</span>
                     <span class="s2">"density"</span><span class="p">:</span> <span class="n">ureg</span><span class="o">.</span><span class="n">attogram</span> <span class="o">/</span> <span class="p">(</span><span class="n">ureg</span><span class="o">.</span><span class="n">nanometer</span> <span class="o">**</span> <span class="p">(</span><span class="n">dimension</span><span class="p">)),</span>
-                    <span class="s2">"dt"</span><span class="p">:</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">second</span><span class="p">,</span>
-                    <span class="s2">"skin"</span><span class="p">:</span> <span class="mf">0.001</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">meter</span><span class="p">,</span>
+                    <span class="s2">"dt"</span><span class="p">:</span> <span class="mf">0.00045</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">nanosecond</span><span class="p">,</span>
+                    <span class="s2">"skin"</span><span class="p">:</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">nanometer</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="n">ureg</span><span class="p">,</span>
             <span class="p">)</span>
@@ -844,7 +892,7 @@
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2021-2026, Tim Bernhard
+                Copyright &#169; 2021-2027, Tim Bernhard
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

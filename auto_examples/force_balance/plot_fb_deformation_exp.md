@@ -12,7 +12,7 @@ This example shows how to use the MEHPSimulator class in a deformation experimen
 
 It also shows, that deformation is an equivalent method to the $\Gamma$ factor to obtain the modulus.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 9-136 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 9-137 -->
 ```Python
 import copy
 import math
@@ -36,6 +36,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
     Box,
+    EntanglementFilteringMode,
     EntanglementMode,
     MEHPLinearSolverConfig,
     MEHPSimulator,
@@ -62,7 +63,7 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     same_strand_cutoff=3.0,
     seed="42",
     entanglement_mode=EntanglementMode.MERGED_LINKS,
-    filter_dangling_and_soluble=True,
+    filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
 )
 mehp_fb.run(MEHPLinearSolverConfig())
 
@@ -149,12 +150,12 @@ Final residual (should be close to 0): 9.563970226622046e-08
 Shear Modulus from Equilibrium [MPa]:  0.04171925200021646
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 137-140 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 138-141 -->
 
 Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
 manually, you can also use the stress tensor directly to compute the shear modulus.
 Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
-**Total running time of the script:** (0 minutes 0.254 seconds)
+**Total running time of the script:** (0 minutes 0.137 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-fb-deformation-exp-py"></a>

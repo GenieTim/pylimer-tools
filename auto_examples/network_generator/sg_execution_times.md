@@ -2,17 +2,17 @@
 
 # Computation times
 
-**00:08.046** total execution time for 10 files **from auto_examples/network_generator**:
+**00:04.907** total execution time for 10 files **from auto_examples/network_generator**:
 
 | Example                                                                                                                                                                                      | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Bead Sampling](plot_chain_equilibration_modes.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                | 00:03.660 |          0 |
-| [Cutoff & PBC Artifacts](plot_mc_cutoff_and_pbc_artifacts.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`)   | 00:02.094 |          0 |
-| [Monte Carlo Configuration](plot_monte_carlo_configuration.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)    | 00:00.546 |          0 |
-| [Vulcanized Network](plot_vulcanized_network.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                         | 00:00.540 |          0 |
-| [Crosslinking Callbacks](plot_custom_crosslinking_callback.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`) | 00:00.479 |          0 |
-| [Polydisperse Network](plot_polydisperse_system.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                     | 00:00.299 |          0 |
-| [Multi-Component System](plot_multi_component_system.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)             | 00:00.120 |          0 |
-| [Simple Crosslinked Network](plot_simple_crosslinked_network.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`) | 00:00.110 |          0 |
-| [Tetra-PEG Network](plot_tetra_peg_network.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                            | 00:00.100 |          0 |
-| [Topology Information](plot_add_angles.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                       | 00:00.097 |          0 |
+| [Bead Sampling](plot_chain_equilibration_modes.md#sphx-glr-auto-examples-network-generator-plot-chain-equilibration-modes-py) (`plot_chain_equilibration_modes.py`)                | 00:02.413 |          0 |
+| [Cutoff & PBC Artifacts](plot_mc_cutoff_and_pbc_artifacts.md#sphx-glr-auto-examples-network-generator-plot-mc-cutoff-and-pbc-artifacts-py) (`plot_mc_cutoff_and_pbc_artifacts.py`)   | 00:01.180 |          0 |
+| [Monte Carlo Configuration](plot_monte_carlo_configuration.md#sphx-glr-auto-examples-network-generator-plot-monte-carlo-configuration-py) (`plot_monte_carlo_configuration.py`)    | 00:00.304 |          0 |
+| [Crosslinking Callbacks](plot_custom_crosslinking_callback.md#sphx-glr-auto-examples-network-generator-plot-custom-crosslinking-callback-py) (`plot_custom_crosslinking_callback.py`) | 00:00.289 |          0 |
+| [Vulcanized Network](plot_vulcanized_network.md#sphx-glr-auto-examples-network-generator-plot-vulcanized-network-py) (`plot_vulcanized_network.py`)                         | 00:00.287 |          0 |
+| [Polydisperse Network](plot_polydisperse_system.md#sphx-glr-auto-examples-network-generator-plot-polydisperse-system-py) (`plot_polydisperse_system.py`)                     | 00:00.163 |          0 |
+| [Tetra-PEG Network](plot_tetra_peg_network.md#sphx-glr-auto-examples-network-generator-plot-tetra-peg-network-py) (`plot_tetra_peg_network.py`)                            | 00:00.073 |          0 |
+| [Multi-Component System](plot_multi_component_system.md#sphx-glr-auto-examples-network-generator-plot-multi-component-system-py) (`plot_multi_component_system.py`)             | 00:00.072 |          0 |
+| [Simple Crosslinked Network](plot_simple_crosslinked_network.md#sphx-glr-auto-examples-network-generator-plot-simple-crosslinked-network-py) (`plot_simple_crosslinked_network.py`) | 00:00.066 |          0 |
+| [Topology Information](plot_add_angles.md#sphx-glr-auto-examples-network-generator-plot-add-angles-py) (`plot_add_angles.py`)                                       | 00:00.058 |          0 |

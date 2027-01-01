@@ -17,14 +17,20 @@ Tetra-PEG networks are model systems commonly used in soft matter research where
 
 The thumbnail was created using the [polymer-graph-sketcher](https://genietim.github.io/polymer-graph-sketcher/) tool.
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 15-156 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 15-174 -->
 ```Python
 # sphinx_gallery_thumbnail_path = '_static/thumbnails/network_generator/tetra-link.png'
 import datetime
 from pathlib import Path
 import tempfile
 
-from pylimer_tools_cpp import DataFileWriter, MCUniverseGenerator, MoleculeType
+from pylimer_tools_cpp import (
+    AtomStyle,
+    ChainEquilibrationMode,
+    DataFileWriter,
+    MCUniverseGenerator,
+    MoleculeType,
+)
 
 # System parameters
 box_size = 80.0
@@ -57,8 +63,10 @@ generator = MCUniverseGenerator(box_size, box_size, box_size)
 generator.set_seed(seed)
 generator.set_bead_distance(bead_distance)
 
-# Let's trust the Brownian Bridge and not run additional MC steps
-generator.config_nr_of_mc_steps(0)
+# Use exact Gaussian chain sampling (no Metropolis MC steps needed).
+# By contrast, the default ChainEquilibrationMode.METROPOLIS_MC equilibrates
+# bead positions with config_nr_of_mc_steps(...) MC steps.
+generator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)
 
 # Add star crosslinkers - these create pre-formed 4-functional stars
 print("Adding star crosslinkers with pre-attached arms...")
@@ -141,6 +149,15 @@ print(
     )
 )
 print(
+    "  Primary loops (after linking): {}".format(
+        sum(
+            1
+            for c in universe.get_chains_with_crosslinker(2)
+            if c.get_strand_type() == MoleculeType.PRIMARY_LOOP
+        )
+    )
+)
+print(
     "  Fully free chains (after linking): {}".format(
         sum(
             1
@@ -151,17 +168,18 @@ print(
 )
 
 
-# Save the universe to a temporary LAMMPS data file
+# Save the universe to a temporary LAMMPS data file (bond-only topology -> AtomStyle.BOND)
 print("Saving network structure...")
 with tempfile.TemporaryDirectory() as tmpdir:
     output_path = Path(tmpdir) / "tetra_peg_network.data"
     writer = DataFileWriter(universe)
+    writer.config_atom_style(AtomStyle.BOND)
     writer.write_to_file(str(output_path))
     print(f"Network saved to temporary file: {output_path.name}")
 ```
 
 ```none
-Starting tetra-PEG network generation at 2026-12-30 18:29:54.205060
+Starting tetra-PEG network generation at 2027-01-01 21:27:22.896439
 System parameters:
   Box size: 80.0³
   Star crosslinkers: 150
@@ -181,7 +199,7 @@ System after strand-strand linking:
   Final strand conversion: 0.822
 Relaxing crosslink positions...
 Generating final universe with bead coordinates...
-Network generation completed at 2026-12-30 18:29:54.212955
+Network generation completed at 2027-01-01 21:27:22.902163
 Final network statistics:
   Total atoms: 12900
   Total bonds: 12985
@@ -191,28 +209,32 @@ Network analysis:
   Total star arms: 600
   Free chain ends (before linking): 700
   Free chain ends (after linking): 130
+  Primary loops (after linking): 176
   Fully free chains (after linking): 0
 Saving network structure...
 Network saved to temporary file: tetra_peg_network.data
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 157-160 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 175-181 -->
 
 ## Visualizing Strand Topology Breakdown
 
-We analyze and plot the distribution of strand types after crosslinking:
+We analyze and plot the distribution of strand types after crosslinking,
+separating `PRIMARY_LOOP` strands from `NETWORK_STRAND` bridges (local
+unentangled primary loops relax to zero tension, whereas entangled or
+PBC-spanning primary loops remain elastically active):
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 160-204 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 181-225 -->
 ```Python
 import matplotlib.pyplot as plt
 
 chains = universe.get_chains_with_crosslinker(2)
 strand_type_counts = {
     "Network Strands": sum(
-        1
-        for c in chains
-        if c.get_strand_type()
-        not in (MoleculeType.DANGLING_CHAIN, MoleculeType.FREE_CHAIN)
+        1 for c in chains if c.get_strand_type() == MoleculeType.NETWORK_STRAND
+    ),
+    "Primary Loops": sum(
+        1 for c in chains if c.get_strand_type() == MoleculeType.PRIMARY_LOOP
     ),
     "Dangling Chains": sum(
         1 for c in chains if c.get_strand_type() == MoleculeType.DANGLING_CHAIN
@@ -222,14 +244,14 @@ strand_type_counts = {
     ),
 }
 
-plt.figure(figsize=(6.5, 4))
+plt.figure(figsize=(7.2, 4))
 bars = plt.bar(
     strand_type_counts.keys(),
     strand_type_counts.values(),
-    color=["#4C72B0", "#DD8452", "#C44E52"],
+    color=["#4C72B0", "#55A868", "#DD8452", "#C44E52"],
     edgecolor="black",
     linewidth=0.8,
-    width=0.5,
+    width=0.55,
 )
 for bar in bars:
     yval = bar.get_height()
@@ -252,6 +274,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.100 seconds)
+**Total running time of the script:** (0 minutes 0.073 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-tetra-peg-network-py"></a>

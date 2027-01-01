@@ -14,17 +14,15 @@
 <meta property="og:image:alt" content="Fine-tune the Monte Carlo network generation process in MCUniverseGenerator: Loop suppression: config_primary_loop_probability() and config_secondary_loop_probability() weight or forbid primary (se..." />
 <meta name="description" content="Fine-tune the Monte Carlo network generation process in MCUniverseGenerator: Loop suppression: config_primary_loop_probability() and config_secondary_loop_probability() weight or forbid primary (se..." />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
-<link rel="shortcut icon" href="/_static/favicon/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/_static/favicon/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="pylimer-tools" />
-<link rel="manifest" href="/_static/favicon/site.webmanifest" />
-
+<link rel="icon" type="image/png" href="../../_static/favicon/favicon-96x96.png" sizes="96x96" />
+<link rel="shortcut icon" href="../../_static/favicon/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="../../_static/favicon/apple-touch-icon.png" />
+<link rel="manifest" href="../../_static/favicon/site.webmanifest" />
 <link rel="alternate" type="text/markdown" href="plot_monte_carlo_configuration.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Tetra-PEG Network" href="plot_tetra_peg_network.html"><link rel="prev" title="Bead Sampling" href="plot_chain_equilibration_modes.html">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../_static/favicon.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Monte Carlo Configuration - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
@@ -281,7 +279,6 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../readers_writers/index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_histogram_reader.html">Histogram Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
@@ -289,6 +286,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_data_file_reader.html">Data File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../readers_writers/plot_data_file_writer.html">Data File Writer</a></li>
@@ -325,7 +323,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../modules.html">src</a><input aria-label="Toggle navigation of src" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../modules.html">Python API Reference</a><input aria-label="Toggle navigation of Python API Reference" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../pylimer_tools.html">pylimer_tools package</a><input aria-label="Toggle navigation of pylimer_tools package" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../pylimer_tools.calc.html">pylimer_tools.calc package</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../pylimer_tools.io.html">pylimer_tools.io package</a></li>
@@ -682,13 +680,13 @@ For a full multi-seed study on large networks, see
 </span><a class="sphx-glr-backref-module-matplotlib-figure sphx-glr-backref-type-py-method reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.figure.Figure.tight_layout.html#matplotlib.figure.Figure.tight_layout" title="matplotlib.figure.Figure.tight_layout"><span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span></a><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.94</span><span class="p">)</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-matplotlib-pyplot sphx-glr-backref-type-py-function reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html#matplotlib.pyplot.show" title="matplotlib.pyplot.show"><span class="n">plt</span><span class="o">.</span><span class="n">show</span></a><span class="p">(</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
-<img src="../../_images/sphx_glr_plot_monte_carlo_configuration_001.png" srcset="../../_images/sphx_glr_plot_monte_carlo_configuration_001.png" alt="MC Configuration Trade-offs (PDMS Melt, 1,500 strands, N=15), (a) Cutoff Acceleration, (b) Loop Suppression via Probability Weighting" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>No cutoff (loops=1.0) : time =  27.41 ms | primary loops =  3.80% | secondary loops =  4.40%
-z=3.0 (loops=1.0)     : time =   2.46 ms | primary loops =  3.53% | secondary loops =  3.60%
-z=3.0 (loops=0.2)     : time =   2.63 ms | primary loops =  0.53% | secondary loops =  1.00%
-z=3.0 (loops=0.0)     : time =   2.63 ms | primary loops =  0.00% | secondary loops =  0.00%
+<img src="../../_images/sphx_glr_plot_monte_carlo_configuration_001.png" srcset="../../_images/sphx_glr_plot_monte_carlo_configuration_001.png" alt="MC Configuration Trade-offs (PDMS Melt, 1,500 strands, N=15), (a) Cutoff Acceleration, (b) Loop Suppression via Probability Weighting" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>No cutoff (loops=1.0) : time =  20.21 ms | primary loops =  3.80% | secondary loops =  4.40%
+z=3.0 (loops=1.0)     : time =   1.61 ms | primary loops =  3.53% | secondary loops =  3.60%
+z=3.0 (loops=0.2)     : time =   1.77 ms | primary loops =  0.53% | secondary loops =  1.00%
+z=3.0 (loops=0.0)     : time =   1.78 ms | primary loops =  0.00% | secondary loops =  0.00%
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.546 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.304 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-network-generator-plot-monte-carlo-configuration-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/07be3595548b35b48888cc23a59fc693/plot_monte_carlo_configuration.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_monte_carlo_configuration.ipynb</span></code></a></p>
@@ -733,7 +731,7 @@ z=3.0 (loops=0.0)     : time =   2.63 ms | primary loops =  0.00% | secondary lo
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2021-2026, Tim Bernhard
+                Copyright &#169; 2021-2027, Tim Bernhard
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

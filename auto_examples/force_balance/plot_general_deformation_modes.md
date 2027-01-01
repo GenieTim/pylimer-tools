@@ -96,7 +96,7 @@ gen.link_strands_to_conversion(0.96)
 demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
 
 sim_demo = pt.MEHPSimulator(
-    demo_net, pt.HookeanForceEvaluator(3.0 / (l_kuhn**2)), False
+    demo_net, pt.HookeanForceEvaluator(3.0 / (l_kuhn**2)), is_2d=False
 )
 sim_demo.run(pt.MEHPLinearSolverConfig())
 g_demo = gamma_conv * float(np.sum(sim_demo.get_gamma_factors(r02))) / demo_net.vol
@@ -139,7 +139,7 @@ print(f"SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = {obj_err:.3e
 ```none
 Equilibrium phantom modulus G = 0.0733 MPa
 F_shear(1.25, XY) determinant = 1.000000
-SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 3.152e-17 MPa
+SO(3) frame objectivity ||sigma(Q*F) - Q*sigma(F)*Q^T||_F = 7.240e-17 MPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 129-131 -->
@@ -387,6 +387,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 1.014 seconds)
+**Total running time of the script:** (0 minutes 0.613 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-general-deformation-modes-py"></a>

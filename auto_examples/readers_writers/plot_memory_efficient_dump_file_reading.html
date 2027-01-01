@@ -14,17 +14,15 @@
 <meta property="og:image:alt" content="The UniverseSequence class provides automatic memory management. import os from pathlib import Path import sys import psutil if&quot;__file__&quot; in globals():_examples_dir= str( Path(__file__). ..." />
 <meta name="description" content="The UniverseSequence class provides automatic memory management. import os from pathlib import Path import sys import psutil if&quot;__file__&quot; in globals():_examples_dir= str( Path(__file__). ..." />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
-<link rel="shortcut icon" href="/_static/favicon/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/_static/favicon/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="pylimer-tools" />
-<link rel="manifest" href="/_static/favicon/site.webmanifest" />
-
+<link rel="icon" type="image/png" href="../../_static/favicon/favicon-96x96.png" sizes="96x96" />
+<link rel="shortcut icon" href="../../_static/favicon/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="../../_static/favicon/apple-touch-icon.png" />
+<link rel="manifest" href="../../_static/favicon/site.webmanifest" />
 <link rel="alternate" type="text/markdown" href="plot_memory_efficient_dump_file_reading.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Data File Reader" href="plot_data_file_reader.html"><link rel="prev" title="Convert for Bond Swapping" href="plot_convert_for_bond_swapping.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Data File Reader" href="plot_data_file_reader.html"><link rel="prev" title="Performance and Caching" href="plot_performance_caching.html">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../_static/favicon.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Streaming Dump File Reader - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
@@ -281,7 +279,6 @@
 <li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" checked="" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_histogram_reader.html">Histogram Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
@@ -289,6 +286,7 @@
 <li class="toctree-l3"><a class="reference internal" href="plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
+<li class="toctree-l3"><a class="reference internal" href="plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Streaming Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_data_file_reader.html">Data File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="plot_data_file_writer.html">Data File Writer</a></li>
@@ -325,7 +323,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../modules.html">src</a><input aria-label="Toggle navigation of src" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../modules.html">Python API Reference</a><input aria-label="Toggle navigation of Python API Reference" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../pylimer_tools.html">pylimer_tools package</a><input aria-label="Toggle navigation of pylimer_tools package" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../pylimer_tools.calc.html">pylimer_tools.calc package</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../pylimer_tools.io.html">pylimer_tools.io package</a></li>
@@ -7967,8 +7965,8 @@ Processing frame 74310 with 32 atoms
 Processing frame 74320 with 32 atoms
 
 --- Memory Usage Report ---
-Memory before processing: 406.38 MB
-Memory after processing:  406.38 MB
+Memory before processing: 449.12 MB
+Memory after processing:  449.12 MB
 Memory used by script:    0.00 MB
 </pre></div>
 </div>
@@ -7991,7 +7989,7 @@ a flat memory profile:</p>
 <img src="../../_images/sphx_glr_plot_memory_efficient_dump_file_reading_001.png" srcset="../../_images/sphx_glr_plot_memory_efficient_dump_file_reading_001.png" alt="Memory Footprint with On-Demand Frame Loading" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Dump file size:           83.32 MB
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.703 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.316 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-auto-examples-readers-writers-plot-memory-efficient-dump-file-reading-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/e8e7cde83a45dee65a92c740f5821d24/plot_memory_efficient_dump_file_reading.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">plot_memory_efficient_dump_file_reading.ipynb</span></code></a></p>
@@ -8021,14 +8019,14 @@ a flat memory profile:</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="plot_convert_for_bond_swapping.html">
+          <a class="prev-page" href="plot_performance_caching.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Convert for Bond Swapping</div>
+                <div class="title">Performance and Caching</div>
                 
               </div>
             </a>
@@ -8036,7 +8034,7 @@ a flat memory profile:</p>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2021-2026, Tim Bernhard
+                Copyright &#169; 2021-2027, Tim Bernhard
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             

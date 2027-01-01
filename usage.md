@@ -52,18 +52,34 @@ first_frame = sequence.at_index(0)
 last_frame = sequence.at_index(sequence.get_length() - 1)
 ```
 
+## Choosing a Simulator or Analyzer
+
+The table below summarizes the main simulation and spectral/topological analysis classes in `pylimer_tools_cpp`:
+
+| Class / Solver                                                                                                                                                                                                              | Physics                                                            | PBC Mode                                                                                                                            | Speed / GPU                                                                                                                         | Primary Use Case                        |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
+| [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) ([`LinearSystemMEHPSolver`](api/pylimer_tools_cpp.LinearSystemMEHPSolver.md#pylimer_tools_cpp.LinearSystemMEHPSolver))           | Gaussian / Hookean force balance (fixed contours)                  | Tracked offsets by default (`assume_box_large_enough=False`); optional MIC                                                          | Fast CPU (LDLT / CG / AMG)                                                                                                          | Equilibrium modulus, active fractions   |
+| [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) ([`NonlinearOptimizationSolver`](api/pylimer_tools_cpp.NonlinearOptimizationSolver.md#pylimer_tools_cpp.NonlinearOptimizationSolver)) | Non-Gaussian / finite-extensibility force balance (fixed contours) | Tracked offsets by default (`assume_box_large_enough=False`); optional MIC                                                          | CPU (NLopt)                                                                                                                         | Large-strain, nonlinear elasticity      |
+| [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) ([`SlipLinkRelaxationSolver`](api/pylimer_tools_cpp.SlipLinkRelaxationSolver.md#pylimer_tools_cpp.SlipLinkRelaxationSolver))       | Force balance with sliding slip-links                              | Tracked offsets by default (`assume_box_large_enough=False`); optional MIC                                                          | CPU (iterative relaxation)                                                                                                          | Mobile entanglement relaxation          |
+| [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) ([`SLESolver.METAL_CG`](api/pylimer_tools_cpp.SLESolver.md#pylimer_tools_cpp.SLESolver.METAL_CG))                   | Gaussian / Hookean force balance (float32 PCG + float64 polish)    | Tracked offsets by default (`assume_box_large_enough=False`); optional MIC                                                          | Metal GPU (Apple Silicon)                                                                                                           | Large 3D networks (`N_links >= 15,000`) |
+| [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator)                                                                                                                                | Explicit DPD with optional slip-springs                            | Tracked offsets by default (`assume_box_large_enough=False`); optional MIC                                                          | CPU (OpenMP) or Metal GPU ([`DPDBackend`](api/pylimer_tools_cpp.DPDBackend.md#pylimer_tools_cpp.DPDBackend))                | Mesoscopic dynamics, equilibration      |
+| [`RouseBrownianSimulator`](api/pylimer_tools_cpp.RouseBrownianSimulator.md#pylimer_tools_cpp.RouseBrownianSimulator)                                                                                                            | Implicit Backward-Euler Rouse / Brownian dynamics                  | Free space (no PBC; unwraps via [`RouseUnwrapMode`](api/pylimer_tools_cpp.RouseUnwrapMode.md#pylimer_tools_cpp.RouseUnwrapMode)) | Fast CPU (LDLT / LLT / CG)                                                                                                          | Chain & network dynamics, MSD, ACF      |
+| [`NormalModeAnalyzer`](api/pylimer_tools_cpp.NormalModeAnalyzer.md#pylimer_tools_cpp.NormalModeAnalyzer)                                                                                                                    | Linearized Langevin / Laplacian normal modes (exact, KPM, SLQ)     | Graph topology (no PBC)                                                                                                             | CPU, optional CUDA, or Metal GPU ([`ComputeBackend`](api/pylimer_tools_cpp.ComputeBackend.md#pylimer_tools_cpp.ComputeBackend)) | `G(t)`, `G'(ω)`, `G''(ω)` spectra       |
+| [`ResistanceDistanceAnalysis`](api/pylimer_tools_cpp.ResistanceDistanceAnalysis.md#pylimer_tools_cpp.ResistanceDistanceAnalysis)                                                                                                    | Effective resistance, Kirchhoff index, commute times               | Graph topology (no PBC)                                                                                                             | Fast CPU (sparse LDLT)                                                                                                              | Connectivity & topological distance     |
+
+#### NOTE
+Constructors of [`MEHPSimulator`](api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator) and [`DPDSimulator`](api/pylimer_tools_cpp.DPDSimulator.md#pylimer_tools_cpp.DPDSimulator) default to `assume_box_large_enough=False` (tracked periodic offsets, safe for strands exceeding half the box length). Calling `config_assume_box_large_enough()` without arguments defaults its parameter to `True` (minimum-image convention). See [Assumptions](assumptions.md) for details.
+
 ## Common Workflows
 
 ### 1. Loading and Analyzing LAMMPS Data
 
 ```python
 import numpy as np
-from pylimer_tools_cpp import UniverseSequence
+from pylimer_tools.io.read_lammps_output_file import read_data_file
 
-# Load LAMMPS data file
-sequence = UniverseSequence()
-sequence.initialize_from_data_sequence(["your_system.data"])
-universe = sequence.at_index(0)
+# Load LAMMPS data file (also supports compressed .gz and .zst files)
+universe = read_data_file("your_system.data")
 
 # Basic system information
 print(f"System contains {universe.get_nr_of_atoms()} atoms")
@@ -86,21 +102,19 @@ for i, molecule in enumerate(molecules[:5]):  # First 5 molecules
 
 ```python
 # Calculate polymer-specific properties of the chains between crosslinkers
-radii_of_gyration = []
-end_to_end_distances = []
-
-for molecule in universe.get_molecules(atom_type_to_omit=2):
-    if molecule.get_nr_of_atoms() > 2:  # Skip single atoms/dimers
-        # note: the squared radius of gyration is returned
-        rg = np.sqrt(molecule.compute_squared_radius_of_gyration())
-        ree = molecule.compute_end_to_end_distance()
-
-        radii_of_gyration.append(rg)
-        end_to_end_distances.append(ree)
+radii_of_gyration = [
+    np.sqrt(molecule.compute_squared_radius_of_gyration())
+    for molecule in universe.get_molecules(atom_type_to_omit=2)
+    if molecule.get_nr_of_atoms() > 2  # Skip single atoms/dimers
+]
+e2e_stats = universe.compute_end_to_end_stats(crosslinker_type=2)
 
 # Statistics
 print(f"Mean radius of gyration: {np.mean(radii_of_gyration):.3f}")
-print(f"Mean end-to-end distance: {np.mean(end_to_end_distances):.3f}")
+print(
+    f"Mean end-to-end distance: {e2e_stats.mean_end_to_end_distance:.3f} "
+    f"(n={e2e_stats.nr_of_strands}, zero-length={e2e_stats.nr_of_zero_length})"
+)
 ```
 
 ### 3. Loading Trajectory Data
@@ -164,7 +178,7 @@ writer.write_to_file("modified_system.data")
 - Explore the [Readers & Writers](auto_examples/readers_writers/index.md) guide for detailed file I/O operations
 - Check out [Network Generation](auto_examples/network_generator/index.md) for creating custom polymer networks
 - See [Examples](auto_examples/index.md) for running simulations and computations with pylimer-tools
-- Review the [src](modules.md) for complete API reference
+- Review the [Python API Reference](modules.md) for complete API reference
 - Look at the [test suite](https://github.com/GenieTim/pylimer-tools/tree/main/tests) for more examples
 
 For help and support, visit the [GitHub repository](https://github.com/GenieTim/pylimer-tools) or check the [Assumptions](assumptions.md) and [Nomenclature](nomenclature.md) pages for important implementation details.

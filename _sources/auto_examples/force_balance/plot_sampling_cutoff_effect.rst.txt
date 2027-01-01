@@ -114,7 +114,7 @@ compares rigid links (``EntanglementMode.MERGED_LINKS``) vs. compliant springs
  .. code-block:: none
 
     r_cut=1.2: sampled=243, iterations=101
-    r_cut=2.6: sampled=249, iterations=91
+    r_cut=2.6: sampled=249, iterations=90
     Loading cached example data from sampling_cutoff_effect_cache.npz...
 
 
@@ -253,7 +253,7 @@ as denser cross-links/springs improve graph conditioning.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.851 seconds)
+   **Total running time of the script:** (0 minutes 0.489 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_sampling_cutoff_effect.py:

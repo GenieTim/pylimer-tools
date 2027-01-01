@@ -213,7 +213,8 @@ Pandas’ nullable extension types are not changed.
 * **Return type:**
   pd.DataFrame
 * **Raises:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the column names are not unique
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the column names are not unique
+  * [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If any column in `subset` is not present in `df`
 
 ## pylimer_tools.utils.unit_utility module
 

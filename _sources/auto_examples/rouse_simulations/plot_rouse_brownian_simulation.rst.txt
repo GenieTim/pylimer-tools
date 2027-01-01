@@ -109,8 +109,8 @@ acts diagonally in the normal-mode basis, an initial perturbation along mode
     sim.set_positions_flattened(flat_inter, interleaved=True)
     L_mat = sim.get_laplacian().toarray()
     A_mat = sim.get_shifted_matrix().toarray()
-    expected_A = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
-    assert np.allclose(A_mat, expected_A, atol=1e-12)
+    expected_a_mat = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
+    assert np.allclose(A_mat, expected_a_mat, atol=1e-12)
 
     print(
         f"Linear chain (N={n_beads}): initial R_ee = {sim.get_end_to_end_distance():.2f}, "
@@ -689,7 +689,7 @@ exact analytical Rouse mode theory:
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.690 seconds)
+   **Total running time of the script:** (0 minutes 1.020 seconds)
 
 
 .. _sphx_glr_download_auto_examples_rouse_simulations_plot_rouse_brownian_simulation.py:

@@ -13,11 +13,11 @@ pip install pylimer-tools
 This will install the latest stable version with pre-compiled binaries for most platforms.
 
 #### NOTE
-On macOS, version 13.3 (Ventura) or newer is required. There are wheels for both
+On macOS, version 14 (Sonoma) or newer is required. There are wheels for both
 Apple Silicon and Intel processors.
 
-On Windows, step counts and atom IDs are limited to about 2.1 billion
-(32-bit integers).
+On Windows, the step counts of the simulators, and the atom IDs of the
+networks they use, are limited to about 2.1 billion (32-bit integers).
 
 On Linux with an x86-64 processor, a CPU supporting x86-64-v2 (roughly any
 since 2009) is required. For older CPUs, install from source with
@@ -49,7 +49,7 @@ sudo dnf install git gcc-c++ cmake python3-devel
 ```
 
 CMake 3.30 or newer is needed; `pip` provides it during the installation if
-the one of your system is older.
+the one of your system is older. The compiler has to support C++23.
 
 Optionally, install zlib and libzstd to read and write compressed files
 (`.gz` and `.zst`):
@@ -85,7 +85,8 @@ The remaining C++ dependencies are downloaded during the build.
    pip install -e .
    ```
 
-   This installs the package in “editable” mode, so changes to the source code are immediately reflected.
+   This installs the package in “editable” mode, so changes to the Python code are immediately reflected.
+   Run the command again after changes to the C++ code.
 3. **Verify the installation:**
    ```python
    import pylimer_tools_cpp
@@ -105,6 +106,7 @@ pip install --upgrade pylimer-tools
 ```bash
 cd /path/to/pylimer-tools
 git pull origin main
+git submodule update --init --recursive
 pip install -e .
 ```
 

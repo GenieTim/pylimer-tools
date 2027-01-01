@@ -84,8 +84,8 @@ flat_inter = sim.get_positions_flattened(interleaved=True)
 sim.set_positions_flattened(flat_inter, interleaved=True)
 L_mat = sim.get_laplacian().toarray()
 A_mat = sim.get_shifted_matrix().toarray()
-expected_A = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
-assert np.allclose(A_mat, expected_A, atol=1e-12)
+expected_a_mat = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
+assert np.allclose(A_mat, expected_a_mat, atol=1e-12)
 
 print(
     f"Linear chain (N={n_beads}): initial R_ee = {sim.get_end_to_end_distance():.2f}, "
@@ -627,6 +627,6 @@ Stochastic Rouse chain (N=16, tau_1=26.02):
   CM MSD at t=tau_1: 9.028 (exact 6*D_CM*tau_1 = 9.758)
 ```
 
-**Total running time of the script:** (0 minutes 1.690 seconds)
+**Total running time of the script:** (0 minutes 1.020 seconds)
 
 <a id="sphx-glr-download-auto-examples-rouse-simulations-plot-rouse-brownian-simulation-py"></a>

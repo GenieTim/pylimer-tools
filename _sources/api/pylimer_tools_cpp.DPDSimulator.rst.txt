@@ -10,7 +10,6 @@ DPDSimulator
 
    .. autosummary::
 
-      ~DPDSimulator.assume_box_large_enough
       ~DPDSimulator.assumes_box_large_enough
       ~DPDSimulator.clear_pair_a
       ~DPDSimulator.config_a
@@ -118,7 +117,6 @@ DPDSimulator
 
    .. rubric:: Methods Documentation
 
-   .. automethod:: assume_box_large_enough
    .. automethod:: assumes_box_large_enough
    .. automethod:: clear_pair_a
    .. automethod:: config_a

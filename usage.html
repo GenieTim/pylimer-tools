@@ -14,17 +14,15 @@
 <meta property="og:image:alt" content="This guide will help you get started with pylimer-tools, covering basic usage patterns and common workflows. Basic Usage: After installing pylimer-tools, you can import the modules in Python: The m..." />
 <meta name="description" content="This guide will help you get started with pylimer-tools, covering basic usage patterns and common workflows. Basic Usage: After installing pylimer-tools, you can import the modules in Python: The m..." />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />
-<link rel="shortcut icon" href="/_static/favicon/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/_static/favicon/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="pylimer-tools" />
-<link rel="manifest" href="/_static/favicon/site.webmanifest" />
-
+<link rel="icon" type="image/png" href="_static/favicon/favicon-96x96.png" sizes="96x96" />
+<link rel="shortcut icon" href="_static/favicon/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="_static/favicon/apple-touch-icon.png" />
+<link rel="manifest" href="_static/favicon/site.webmanifest" />
 <link rel="alternate" type="text/markdown" href="usage.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Nomenclature" href="nomenclature.html"><link rel="prev" title="Installation Guide" href="installation.html">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="_static/favicon.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Getting Started Guide - pylimer-tools</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=30c0293a" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
@@ -281,7 +279,6 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="auto_examples/readers_writers/index.html">Readers &amp; Writers</a><input aria-label="Toggle navigation of Readers &amp; Writers" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_pylimer_tools_output_reader.html">Simulator Output Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_histogram_reader.html">Histogram Reader</a></li>
-<li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_correlated_averages_reader.html">Correlated Averages Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_log_thermo_file_reader.html">Log &amp; Thermo File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_time_averaged_data_reader.html">Time-Averaged Data Reader</a></li>
@@ -289,6 +286,7 @@
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_dump_file_reader.html">Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_convert_trajectory_to_frame.html">Extract Trajectory Frame</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_convert_for_bond_swapping.html">Convert for Bond Swapping</a></li>
+<li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_performance_caching.html">Performance and Caching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_memory_efficient_dump_file_reading.html">Streaming Dump File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_data_file_reader.html">Data File Reader</a></li>
 <li class="toctree-l3"><a class="reference internal" href="auto_examples/readers_writers/plot_data_file_writer.html">Data File Writer</a></li>
@@ -325,7 +323,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="modules.html">src</a><input aria-label="Toggle navigation of src" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="modules.html">Python API Reference</a><input aria-label="Toggle navigation of Python API Reference" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pylimer_tools.html">pylimer_tools package</a><input aria-label="Toggle navigation of pylimer_tools package" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.calc.html">pylimer_tools.calc package</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pylimer_tools.io.html">pylimer_tools.io package</a></li>
@@ -527,17 +525,92 @@
 </div>
 </section>
 </section>
+<section id="choosing-a-simulator-or-analyzer">
+<h2>Choosing a Simulator or Analyzer<a class="headerlink" href="#choosing-a-simulator-or-analyzer" title="Link to this heading">¶</a></h2>
+<p>The table below summarizes the main simulation and spectral/topological analysis classes in <code class="docutils literal notranslate"><span class="pre">pylimer_tools_cpp</span></code>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 24.0%" />
+<col style="width: 20.0%" />
+<col style="width: 14.0%" />
+<col style="width: 18.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Class / Solver</p></th>
+<th class="head"><p>Physics</p></th>
+<th class="head"><p>PBC Mode</p></th>
+<th class="head"><p>Speed / GPU</p></th>
+<th class="head"><p>Primary Use Case</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> (<a class="reference internal" href="api/pylimer_tools_cpp.LinearSystemMEHPSolver.html#pylimer_tools_cpp.LinearSystemMEHPSolver" title="pylimer_tools_cpp.LinearSystemMEHPSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">LinearSystemMEHPSolver</span></code></a>)</p></td>
+<td><p>Gaussian / Hookean force balance (fixed contours)</p></td>
+<td><p>Tracked offsets by default (<code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>); optional MIC</p></td>
+<td><p>Fast CPU (LDLT / CG / AMG)</p></td>
+<td><p>Equilibrium modulus, active fractions</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> (<a class="reference internal" href="api/pylimer_tools_cpp.NonlinearOptimizationSolver.html#pylimer_tools_cpp.NonlinearOptimizationSolver" title="pylimer_tools_cpp.NonlinearOptimizationSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">NonlinearOptimizationSolver</span></code></a>)</p></td>
+<td><p>Non-Gaussian / finite-extensibility force balance (fixed contours)</p></td>
+<td><p>Tracked offsets by default (<code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>); optional MIC</p></td>
+<td><p>CPU (NLopt)</p></td>
+<td><p>Large-strain, nonlinear elasticity</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> (<a class="reference internal" href="api/pylimer_tools_cpp.SlipLinkRelaxationSolver.html#pylimer_tools_cpp.SlipLinkRelaxationSolver" title="pylimer_tools_cpp.SlipLinkRelaxationSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlipLinkRelaxationSolver</span></code></a>)</p></td>
+<td><p>Force balance with sliding slip-links</p></td>
+<td><p>Tracked offsets by default (<code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>); optional MIC</p></td>
+<td><p>CPU (iterative relaxation)</p></td>
+<td><p>Mobile entanglement relaxation</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> (<a class="reference internal" href="api/pylimer_tools_cpp.SLESolver.html#pylimer_tools_cpp.SLESolver.METAL_CG" title="pylimer_tools_cpp.SLESolver.METAL_CG"><code class="xref py py-attr docutils literal notranslate"><span class="pre">SLESolver.METAL_CG</span></code></a>)</p></td>
+<td><p>Gaussian / Hookean force balance (float32 PCG + float64 polish)</p></td>
+<td><p>Tracked offsets by default (<code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>); optional MIC</p></td>
+<td><p>Metal GPU (Apple Silicon)</p></td>
+<td><p>Large 3D networks (<code class="docutils literal notranslate"><span class="pre">N_links</span> <span class="pre">&gt;=</span> <span class="pre">15,000</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDSimulator</span></code></a></p></td>
+<td><p>Explicit DPD with optional slip-springs</p></td>
+<td><p>Tracked offsets by default (<code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code>); optional MIC</p></td>
+<td><p>CPU (OpenMP) or Metal GPU (<a class="reference internal" href="api/pylimer_tools_cpp.DPDBackend.html#pylimer_tools_cpp.DPDBackend" title="pylimer_tools_cpp.DPDBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDBackend</span></code></a>)</p></td>
+<td><p>Mesoscopic dynamics, equilibration</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.RouseBrownianSimulator.html#pylimer_tools_cpp.RouseBrownianSimulator" title="pylimer_tools_cpp.RouseBrownianSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">RouseBrownianSimulator</span></code></a></p></td>
+<td><p>Implicit Backward-Euler Rouse / Brownian dynamics</p></td>
+<td><p>Free space (no PBC; unwraps via <a class="reference internal" href="api/pylimer_tools_cpp.RouseUnwrapMode.html#pylimer_tools_cpp.RouseUnwrapMode" title="pylimer_tools_cpp.RouseUnwrapMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">RouseUnwrapMode</span></code></a>)</p></td>
+<td><p>Fast CPU (LDLT / LLT / CG)</p></td>
+<td><p>Chain &amp; network dynamics, MSD, ACF</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.NormalModeAnalyzer.html#pylimer_tools_cpp.NormalModeAnalyzer" title="pylimer_tools_cpp.NormalModeAnalyzer"><code class="xref py py-class docutils literal notranslate"><span class="pre">NormalModeAnalyzer</span></code></a></p></td>
+<td><p>Linearized Langevin / Laplacian normal modes (exact, KPM, SLQ)</p></td>
+<td><p>Graph topology (no PBC)</p></td>
+<td><p>CPU, optional CUDA, or Metal GPU (<a class="reference internal" href="api/pylimer_tools_cpp.ComputeBackend.html#pylimer_tools_cpp.ComputeBackend" title="pylimer_tools_cpp.ComputeBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">ComputeBackend</span></code></a>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">G(t)</span></code>, <code class="docutils literal notranslate"><span class="pre">G'(ω)</span></code>, <code class="docutils literal notranslate"><span class="pre">G''(ω)</span></code> spectra</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="api/pylimer_tools_cpp.ResistanceDistanceAnalysis.html#pylimer_tools_cpp.ResistanceDistanceAnalysis" title="pylimer_tools_cpp.ResistanceDistanceAnalysis"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResistanceDistanceAnalysis</span></code></a></p></td>
+<td><p>Effective resistance, Kirchhoff index, commute times</p></td>
+<td><p>Graph topology (no PBC)</p></td>
+<td><p>Fast CPU (sparse LDLT)</p></td>
+<td><p>Connectivity &amp; topological distance</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Constructors of <a class="reference internal" href="api/pylimer_tools_cpp.MEHPSimulator.html#pylimer_tools_cpp.MEHPSimulator" title="pylimer_tools_cpp.MEHPSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">MEHPSimulator</span></code></a> and <a class="reference internal" href="api/pylimer_tools_cpp.DPDSimulator.html#pylimer_tools_cpp.DPDSimulator" title="pylimer_tools_cpp.DPDSimulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">DPDSimulator</span></code></a> default to <code class="docutils literal notranslate"><span class="pre">assume_box_large_enough=False</span></code> (tracked periodic offsets, safe for strands exceeding half the box length). Calling <code class="docutils literal notranslate"><span class="pre">config_assume_box_large_enough()</span></code> without arguments defaults its parameter to <code class="docutils literal notranslate"><span class="pre">True</span></code> (minimum-image convention). See <a class="reference internal" href="assumptions.html"><span class="doc">Assumptions</span></a> for details.</p>
+</div>
+</section>
 <section id="common-workflows">
 <h2>Common Workflows<a class="headerlink" href="#common-workflows" title="Link to this heading">¶</a></h2>
 <section id="loading-and-analyzing-lammps-data">
 <h3>1. Loading and Analyzing LAMMPS Data<a class="headerlink" href="#loading-and-analyzing-lammps-data" title="Link to this heading">¶</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools_cpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">UniverseSequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pylimer_tools.io.read_lammps_output_file</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_data_file</span>
 
-<span class="c1"># Load LAMMPS data file</span>
-<span class="n">sequence</span> <span class="o">=</span> <span class="n">UniverseSequence</span><span class="p">()</span>
-<span class="n">sequence</span><span class="o">.</span><span class="n">initialize_from_data_sequence</span><span class="p">([</span><span class="s2">"your_system.data"</span><span class="p">])</span>
-<span class="n">universe</span> <span class="o">=</span> <span class="n">sequence</span><span class="o">.</span><span class="n">at_index</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="c1"># Load LAMMPS data file (also supports compressed .gz and .zst files)</span>
+<span class="n">universe</span> <span class="o">=</span> <span class="n">read_data_file</span><span class="p">(</span><span class="s2">"your_system.data"</span><span class="p">)</span>
 
 <span class="c1"># Basic system information</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"System contains </span><span class="si">{</span><span class="n">universe</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span><span class="si">}</span><span class="s2"> atoms"</span><span class="p">)</span>
@@ -560,21 +633,19 @@
 <section id="polymer-analysis">
 <h3>2. Polymer Analysis<a class="headerlink" href="#polymer-analysis" title="Link to this heading">¶</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Calculate polymer-specific properties of the chains between crosslinkers</span>
-<span class="n">radii_of_gyration</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="n">end_to_end_distances</span> <span class="o">=</span> <span class="p">[]</span>
-
-<span class="k">for</span> <span class="n">molecule</span> <span class="ow">in</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_molecules</span><span class="p">(</span><span class="n">atom_type_to_omit</span><span class="o">=</span><span class="mi">2</span><span class="p">):</span>
-    <span class="k">if</span> <span class="n">molecule</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># Skip single atoms/dimers</span>
-        <span class="c1"># note: the squared radius of gyration is returned</span>
-        <span class="n">rg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">molecule</span><span class="o">.</span><span class="n">compute_squared_radius_of_gyration</span><span class="p">())</span>
-        <span class="n">ree</span> <span class="o">=</span> <span class="n">molecule</span><span class="o">.</span><span class="n">compute_end_to_end_distance</span><span class="p">()</span>
-
-        <span class="n">radii_of_gyration</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rg</span><span class="p">)</span>
-        <span class="n">end_to_end_distances</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ree</span><span class="p">)</span>
+<span class="n">radii_of_gyration</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">molecule</span><span class="o">.</span><span class="n">compute_squared_radius_of_gyration</span><span class="p">())</span>
+    <span class="k">for</span> <span class="n">molecule</span> <span class="ow">in</span> <span class="n">universe</span><span class="o">.</span><span class="n">get_molecules</span><span class="p">(</span><span class="n">atom_type_to_omit</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">molecule</span><span class="o">.</span><span class="n">get_nr_of_atoms</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">2</span>  <span class="c1"># Skip single atoms/dimers</span>
+<span class="p">]</span>
+<span class="n">e2e_stats</span> <span class="o">=</span> <span class="n">universe</span><span class="o">.</span><span class="n">compute_end_to_end_stats</span><span class="p">(</span><span class="n">crosslinker_type</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 <span class="c1"># Statistics</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean radius of gyration: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">radii_of_gyration</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean end-to-end distance: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">end_to_end_distances</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"Mean end-to-end distance: </span><span class="si">{</span><span class="n">e2e_stats</span><span class="o">.</span><span class="n">mean_end_to_end_distance</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+    <span class="sa">f</span><span class="s2">"(n=</span><span class="si">{</span><span class="n">e2e_stats</span><span class="o">.</span><span class="n">nr_of_strands</span><span class="si">}</span><span class="s2">, zero-length=</span><span class="si">{</span><span class="n">e2e_stats</span><span class="o">.</span><span class="n">nr_of_zero_length</span><span class="si">}</span><span class="s2">)"</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -642,7 +713,7 @@ By default, decreasing timesteps raise an error.</p>
 <li><p>Explore the <a class="reference internal" href="auto_examples/readers_writers/index.html"><span class="doc">Readers &amp; Writers</span></a> guide for detailed file I/O operations</p></li>
 <li><p>Check out <a class="reference internal" href="auto_examples/network_generator/index.html"><span class="doc">Network Generation</span></a> for creating custom polymer networks</p></li>
 <li><p>See <a class="reference internal" href="auto_examples/index.html"><span class="doc">Examples</span></a> for running simulations and computations with pylimer-tools</p></li>
-<li><p>Review the <a class="reference internal" href="modules.html"><span class="doc">src</span></a> for complete API reference</p></li>
+<li><p>Review the <a class="reference internal" href="modules.html"><span class="doc">Python API Reference</span></a> for complete API reference</p></li>
 <li><p>Look at the <a class="reference external" href="https://github.com/GenieTim/pylimer-tools/tree/main/tests">test suite</a> for more examples</p></li>
 </ul>
 <p>For help and support, visit the <a class="reference external" href="https://github.com/GenieTim/pylimer-tools">GitHub repository</a> or check the <a class="reference internal" href="assumptions.html"><span class="doc">Assumptions</span></a> and <a class="reference internal" href="nomenclature.html"><span class="doc">Nomenclature</span></a> pages for important implementation details.</p>
@@ -678,7 +749,7 @@ By default, decreasing timesteps raise an error.</p>
         <div class="bottom-of-page">
           <div class="left-details">
             <div class="copyright">
-                Copyright &#169; 2021-2026, Tim Bernhard
+                Copyright &#169; 2021-2027, Tim Bernhard
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
             
@@ -711,6 +782,7 @@ By default, decreasing timesteps raise an error.</p>
 <li><a class="reference internal" href="#universesequence">UniverseSequence</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#choosing-a-simulator-or-analyzer">Choosing a Simulator or Analyzer</a></li>
 <li><a class="reference internal" href="#common-workflows">Common Workflows</a><ul>
 <li><a class="reference internal" href="#loading-and-analyzing-lammps-data">1. Loading and Analyzing LAMMPS Data</a></li>
 <li><a class="reference internal" href="#polymer-analysis">2. Polymer Analysis</a></li>

@@ -57,6 +57,65 @@ The :class:`~pylimer_tools_cpp.UniverseSequence` class manages multiple universe
    first_frame = sequence.at_index(0)
    last_frame = sequence.at_index(sequence.get_length() - 1)
 
+Choosing a Simulator or Analyzer
+--------------------------------
+
+The table below summarizes the main simulation and spectral/topological analysis classes in ``pylimer_tools_cpp``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 24 20 14 18
+
+   * - Class / Solver
+     - Physics
+     - PBC Mode
+     - Speed / GPU
+     - Primary Use Case
+   * - :class:`~pylimer_tools_cpp.MEHPSimulator` (:class:`~pylimer_tools_cpp.LinearSystemMEHPSolver`)
+     - Gaussian / Hookean force balance (fixed contours)
+     - Tracked offsets by default (``assume_box_large_enough=False``); optional MIC
+     - Fast CPU (LDLT / CG / AMG)
+     - Equilibrium modulus, active fractions
+   * - :class:`~pylimer_tools_cpp.MEHPSimulator` (:class:`~pylimer_tools_cpp.NonlinearOptimizationSolver`)
+     - Non-Gaussian / finite-extensibility force balance (fixed contours)
+     - Tracked offsets by default (``assume_box_large_enough=False``); optional MIC
+     - CPU (NLopt)
+     - Large-strain, nonlinear elasticity
+   * - :class:`~pylimer_tools_cpp.MEHPSimulator` (:class:`~pylimer_tools_cpp.SlipLinkRelaxationSolver`)
+     - Force balance with sliding slip-links
+     - Tracked offsets by default (``assume_box_large_enough=False``); optional MIC
+     - CPU (iterative relaxation)
+     - Mobile entanglement relaxation
+   * - :class:`~pylimer_tools_cpp.MEHPSimulator` (:attr:`SLESolver.METAL_CG <pylimer_tools_cpp.SLESolver.METAL_CG>`)
+     - Gaussian / Hookean force balance (float32 PCG + float64 polish)
+     - Tracked offsets by default (``assume_box_large_enough=False``); optional MIC
+     - Metal GPU (Apple Silicon)
+     - Large 3D networks (``N_links >= 15,000``)
+   * - :class:`~pylimer_tools_cpp.DPDSimulator`
+     - Explicit DPD with optional slip-springs
+     - Tracked offsets by default (``assume_box_large_enough=False``); optional MIC
+     - CPU (OpenMP) or Metal GPU (:class:`~pylimer_tools_cpp.DPDBackend`)
+     - Mesoscopic dynamics, equilibration
+   * - :class:`~pylimer_tools_cpp.RouseBrownianSimulator`
+     - Implicit Backward-Euler Rouse / Brownian dynamics
+     - Free space (no PBC; unwraps via :class:`~pylimer_tools_cpp.RouseUnwrapMode`)
+     - Fast CPU (LDLT / LLT / CG)
+     - Chain & network dynamics, MSD, ACF
+   * - :class:`~pylimer_tools_cpp.NormalModeAnalyzer`
+     - Linearized Langevin / Laplacian normal modes (exact, KPM, SLQ)
+     - Graph topology (no PBC)
+     - CPU, optional CUDA, or Metal GPU (:class:`~pylimer_tools_cpp.ComputeBackend`)
+     - ``G(t)``, ``G'(ω)``, ``G''(ω)`` spectra
+   * - :class:`~pylimer_tools_cpp.ResistanceDistanceAnalysis`
+     - Effective resistance, Kirchhoff index, commute times
+     - Graph topology (no PBC)
+     - Fast CPU (sparse LDLT)
+     - Connectivity & topological distance
+
+.. note::
+
+   Constructors of :class:`~pylimer_tools_cpp.MEHPSimulator` and :class:`~pylimer_tools_cpp.DPDSimulator` default to ``assume_box_large_enough=False`` (tracked periodic offsets, safe for strands exceeding half the box length). Calling ``config_assume_box_large_enough()`` without arguments defaults its parameter to ``True`` (minimum-image convention). See :doc:`assumptions` for details.
+
 Common Workflows
 ----------------
 
@@ -66,12 +125,10 @@ Common Workflows
 .. code-block:: python
 
    import numpy as np
-   from pylimer_tools_cpp import UniverseSequence
+   from pylimer_tools.io.read_lammps_output_file import read_data_file
    
-   # Load LAMMPS data file
-   sequence = UniverseSequence()
-   sequence.initialize_from_data_sequence(["your_system.data"])
-   universe = sequence.at_index(0)
+   # Load LAMMPS data file (also supports compressed .gz and .zst files)
+   universe = read_data_file("your_system.data")
    
    # Basic system information
    print(f"System contains {universe.get_nr_of_atoms()} atoms")
@@ -95,21 +152,19 @@ Common Workflows
 .. code-block:: python
 
    # Calculate polymer-specific properties of the chains between crosslinkers
-   radii_of_gyration = []
-   end_to_end_distances = []
-   
-   for molecule in universe.get_molecules(atom_type_to_omit=2):
-       if molecule.get_nr_of_atoms() > 2:  # Skip single atoms/dimers
-           # note: the squared radius of gyration is returned
-           rg = np.sqrt(molecule.compute_squared_radius_of_gyration())
-           ree = molecule.compute_end_to_end_distance()
-           
-           radii_of_gyration.append(rg)
-           end_to_end_distances.append(ree)
+   radii_of_gyration = [
+       np.sqrt(molecule.compute_squared_radius_of_gyration())
+       for molecule in universe.get_molecules(atom_type_to_omit=2)
+       if molecule.get_nr_of_atoms() > 2  # Skip single atoms/dimers
+   ]
+   e2e_stats = universe.compute_end_to_end_stats(crosslinker_type=2)
    
    # Statistics
    print(f"Mean radius of gyration: {np.mean(radii_of_gyration):.3f}")
-   print(f"Mean end-to-end distance: {np.mean(end_to_end_distances):.3f}")
+   print(
+       f"Mean end-to-end distance: {e2e_stats.mean_end_to_end_distance:.3f} "
+       f"(n={e2e_stats.nr_of_strands}, zero-length={e2e_stats.nr_of_zero_length})"
+   )
 
 3. Loading Trajectory Data
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

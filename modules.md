@@ -1,4 +1,4 @@
-# src
+# Python API Reference
 
 * [pylimer_tools package](pylimer_tools.md)
   * [Subpackages](pylimer_tools.md#subpackages)
@@ -100,6 +100,8 @@
       * [pylimer_tools.io.unit_styles module](pylimer_tools.io.md#module-pylimer_tools.io.unit_styles)
         * [`UnitStyle`](pylimer_tools.io.md#pylimer_tools.io.unit_styles.UnitStyle)
         * [`UnitStyleFactory`](pylimer_tools.io.md#pylimer_tools.io.unit_styles.UnitStyleFactory)
+        * [`UnitStyleType`](pylimer_tools.io.md#pylimer_tools.io.unit_styles.UnitStyleType)
+        * [`parse_unit_style_type()`](pylimer_tools.io.md#pylimer_tools.io.unit_styles.parse_unit_style_type)
       * [Module contents](pylimer_tools.io.md#module-pylimer_tools.io)
     * [pylimer_tools.utils package](pylimer_tools.utils.md)
       * [Submodules](pylimer_tools.utils.md#submodules)

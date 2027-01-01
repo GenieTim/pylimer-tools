@@ -41,9 +41,9 @@ quantities, a unit registry for unit conversions, and an optional name.
   * **ureg** (*UnitRegistry*) – A Pint UnitRegistry used for unit conversions within the class.
   * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – An optional name for this set of parameters.
 * **Raises:**
-  * [**AssertionError**](https://docs.python.org/3/builtins/exceptions.html#AssertionError) – If any value in the data dictionary is not a Quantity object,
-    or if any of the required parameters is missing.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the magnitude of “distance_units” is not 1.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If any value in the data dictionary is not a Quantity object.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If any required parameter is missing, has invalid dimensions,
+    or if the magnitude of “distance_units” is not 1.
 
 #### get(name: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
 
@@ -106,6 +106,9 @@ Parameters:
 
 Returns:
 - Parameters: A Parameters object containing the calculated parameters.
+
+Raises:
+- ValueError: If any input quantity has incompatible physical dimensions.
 
 ### pylimer_tools.io.bead_spring_parameter_provider.get_gaussian_parameters_for_polymer(polymer_name: [str](https://docs.python.org/3/builtins/stdtypes.html#str), ureg: [UnitRegistry](https://pint.readthedocs.io/en/stable/api/base.html#pint.UnitRegistry) | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Parameters](#pylimer_tools.io.bead_spring_parameter_provider.Parameters)
 
@@ -318,8 +321,13 @@ This mimics pandas.DataFrame.itertuples() behavior.
 
 #### query(expr: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
 
-Simple query functionality. Only supports basic column comparisons.
+Simple query functionality. Only supports single equality comparisons.
+Quoted values are compared as strings, unquoted ones as numbers if possible.
 Example: df.query(“name == ‘PS’”)
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the query expression uses unsupported operators or syntax,
+  or refers to an unknown column.
 
 #### *property* shape *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
 
@@ -331,7 +339,7 @@ Get last n rows.
 
 #### unique(column: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Any](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-Get unique values from a column.
+Get sorted unique non-null values from a column.
 
 ### pylimer_tools.io.polymer_data.get_available_polymers() → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
@@ -382,15 +390,17 @@ The function also caches results to improve performance on subsequent reads.
 * **Parameters:**
   **filename** (*PathLike*) – Path to the averages file to read
 * **Returns:**
-  DataFrame containing the parsed averages data, grouped by OutputStep
+  DataFrame containing the parsed averages data, grouped by OutputStep if present
 * **Return type:**
   pd.DataFrame
 * **Note:**
-  The function automatically filters out lines containing “-nan” values,
-  null characters, or fewer than 3 columns (2, if the file has only 2).
+  The function automatically filters out lines containing non-finite tokens
+  (`nan`, `-nan`, `+nan`, `inf`, `-inf`, `+inf`),
+  null characters, fewer than 3 columns (2, if the file has only 2),
+  or mismatched column counts.
 * **Note:**
-  The returned DataFrame is grouped by OutputStep, keeping only the last
-  entry for each step.
+  If an `OutputStep` column is present, the returned DataFrame is grouped
+  by `OutputStep`, keeping only the last entry for each step.
 
 ## pylimer_tools.io.read_lammps_output_file module
 
@@ -440,13 +450,13 @@ Read a file written by a fix ave/correlate{/long} command.
 * **Raises:**
   [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – If the correlation file does not exist
 
-### pylimer_tools.io.read_lammps_output_file.read_data_file(structure_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Universe](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe)
+### pylimer_tools.io.read_lammps_output_file.read_data_file(structure_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) | [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [Universe](api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe)
 
 Read a file with LAMMPS’ data type of structure into a Universe.
 
 * **Parameters:**
   * **structure_file** (*PathLike*) – Path to the structure file
-  * **atom_style** (*Optional* *[**Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)
+  * **atom_style** (*Optional* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *|* *Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)
 * **Returns:**
   Universe object representing the molecular structure
 * **Return type:**
@@ -454,14 +464,14 @@ Read a file with LAMMPS’ data type of structure into a Universe.
 * **Raises:**
   [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – If the structure file does not exist
 
-### pylimer_tools.io.read_lammps_output_file.read_dump_file(data_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], dump_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence)
+### pylimer_tools.io.read_lammps_output_file.read_dump_file(data_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], dump_file: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [PathLike](https://docs.python.org/3/library/os.html#os.PathLike)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], atom_style: [AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) | [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[AtomStyle](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle)] | [None](https://docs.python.org/3/builtins/constants.html#None) = None) → [UniverseSequence](api/pylimer_tools_cpp.UniverseSequence.md#pylimer_tools_cpp.UniverseSequence)
 
 Read a file with LAMMPS’ dump of snapshots of structures into a Universe.
 
 * **Parameters:**
   * **data_file** (*PathLike*) – Path to the LAMMPS data file containing structure information
   * **dump_file** (*PathLike*) – Path to the LAMMPS dump file containing trajectory information
-  * **atom_style** (*Optional* *[**Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) used in the data file
+  * **atom_style** (*Optional* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *|* *Sequence* *[*[*AtomStyle*](api/pylimer_tools_cpp.AtomStyle.md#pylimer_tools_cpp.AtomStyle) *]* *]*) – The atom style(s) used in the data file
 * **Returns:**
   Sequence of Universe objects representing the trajectory
 * **Return type:**
@@ -541,7 +551,7 @@ Initialize a UnitStyle object.
   * **unit_configuration** (*Dict* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*) – Dictionary containing unit definitions
   * **ureg** (*UnitRegistry*) – Pint unit registry to use for unit conversions
 
-#### \_\_getattr_\_(property: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+#### \_\_getattr_\_(property: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [Unit](https://pint.readthedocs.io/en/stable/api/base.html#pint.Unit)
 
 Shorthand access for [`get_base_unit_of()`](#pylimer_tools.io.unit_styles.UnitStyle.get_base_unit_of).
 
@@ -550,7 +560,7 @@ Shorthand access for [`get_base_unit_of()`](#pylimer_tools.io.unit_styles.UnitSt
 * **Returns:**
   The unit object for the requested property
 * **Return type:**
-  [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+  [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [pint.Unit](https://pint.readthedocs.io/en/stable/api/base.html#pint.Unit)
 
 Example usage:
 
@@ -559,7 +569,7 @@ units = get_unit_style("lj")
 mass_with_units = mass_in_lj * units.mass
 ```
 
-#### get_base_unit_of(property: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+#### get_base_unit_of(property: [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [Unit](https://pint.readthedocs.io/en/stable/api/base.html#pint.Unit)
 
 Returns the conversion factor from the unit style to SI units.
 
@@ -568,7 +578,7 @@ Returns the conversion factor from the unit style to SI units.
 * **Returns:**
   The unit object for the requested property
 * **Return type:**
-  [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity)
+  [pint.Quantity](https://pint.readthedocs.io/en/stable/api/base.html#pint.Quantity) | [pint.Unit](https://pint.readthedocs.io/en/stable/api/base.html#pint.Unit)
 
 Example usage:
 
@@ -605,7 +615,7 @@ List all available polymers for which we have lj unit conversions.
 * **Return type:**
   List[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### get_everares_et_al_data() → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
+#### get_everaers_et_al_data() → [PolymerDataFrame](#pylimer_tools.io.polymer_data.PolymerDataFrame)
 
 Load the Everaers et al. (2020) unit properties data.
 
@@ -623,12 +633,12 @@ Get the underlying unit registry.
 * **Return type:**
   UnitRegistry
 
-#### get_unit_style(unit_type: [str](https://docs.python.org/3/builtins/stdtypes.html#str), dimension: [int](https://docs.python.org/3/builtins/functions.html#int) = 3, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [UnitStyle](#pylimer_tools.io.unit_styles.UnitStyle)
+#### get_unit_style(unit_type: [UnitStyleType](#pylimer_tools.io.unit_styles.UnitStyleType) | [str](https://docs.python.org/3/builtins/stdtypes.html#str), dimension: [int](https://docs.python.org/3/builtins/functions.html#int) = 3, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [UnitStyle](#pylimer_tools.io.unit_styles.UnitStyle)
 
 Get a UnitStyle instance corresponding to the unit system requested.
 
 * **Parameters:**
-  * **unit_type** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – The unit type, e.g. “lj”, “nano”, “real”, “si”, etc.
+  * **unit_type** ([*UnitStyleType*](#pylimer_tools.io.unit_styles.UnitStyleType) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – The unit type, e.g. [`UnitStyleType.LJ`](#pylimer_tools.io.unit_styles.UnitStyleType.LJ) / “lj”, “nano”, “real”, “si”, etc.
   * **dimension** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – The dimension of the box
   * **kwargs** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Additional arguments required for certain unit styles
 * **Returns:**
@@ -647,6 +657,36 @@ For LJ units, you must specify the polymer using the polymer parameter.
 #### WARNING
 Please check the source code of this function to see
 whether the units you need are correctly implemented
+
+### *class* pylimer_tools.io.unit_styles.UnitStyleType(\*values)
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+
+Supported LAMMPS unit styles.
+
+#### LJ *= 'lj'*
+
+#### METAL *= 'metal'*
+
+#### NANO *= 'nano'*
+
+#### REAL *= 'real'*
+
+#### SI *= 'si'*
+
+### pylimer_tools.io.unit_styles.parse_unit_style_type(unit_type: [UnitStyleType](#pylimer_tools.io.unit_styles.UnitStyleType) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)) → [UnitStyleType](#pylimer_tools.io.unit_styles.UnitStyleType)
+
+Parse a unit style identifier into a [`UnitStyleType`](#pylimer_tools.io.unit_styles.UnitStyleType) enum value.
+
+* **Parameters:**
+  **unit_type** ([*UnitStyleType*](#pylimer_tools.io.unit_styles.UnitStyleType) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Unit style enum member or name (e.g., `"lj"`, `"nano"`, `"real"`, `"metal"`, `"si"`).
+* **Returns:**
+  Parsed unit style enum value.
+* **Return type:**
+  [UnitStyleType](#pylimer_tools.io.unit_styles.UnitStyleType)
+* **Raises:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If `unit_type` is not a [`UnitStyleType`](#pylimer_tools.io.unit_styles.UnitStyleType) or `str`.
+  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If the requested unit style is not implemented.
 
 ## Module contents
 

@@ -46,8 +46,8 @@ from pylimer_tools_cpp import (  # noqa: E402
 
 # Load a LAMMPS data file (replace with your file)
 _fixtures_dir = find_fixtures_dir()
-filePath = str(_fixtures_dir / "structure/network_100_a_46.structure.out")
-universe = read_data_file(filePath)
+file_path = str(_fixtures_dir / "structure/network_100_a_46.structure.out")
+universe = read_data_file(file_path)
 
 # Create the normal mode analyzer
 nma = NormalModeAnalyzer.from_universe(universe)

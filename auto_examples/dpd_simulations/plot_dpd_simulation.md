@@ -42,9 +42,9 @@ from pylimer_tools_cpp import (  # noqa: E402
 
 # Load a LAMMPS data file (replace with your file)
 _fixtures_dir = find_fixtures_dir()
-filePath = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
+file_path = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
 universe = read_data_file(
-    filePath, atom_style=[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD]
+    file_path, atom_style=[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD]
 )
 
 # Create the DPD simulator
@@ -183,6 +183,6 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 2.646 seconds)
+**Total running time of the script:** (0 minutes 1.715 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>

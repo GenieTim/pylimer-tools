@@ -89,7 +89,7 @@ print(f"Predicted: G = {1e3 * prediction.modulus:.2f} kPa")
 
 ```none
 Measured:  G = 6.06 kPa
-Predicted: G = 4.16 kPa
+Predicted: G = 4.01 kPa
 ```
 
 <!-- GENERATED FROM PYTHON SOURCE LINES 80-82 -->
@@ -399,6 +399,6 @@ bottlebrush networks.
 
 To recompute the predictions, run `data/_recompute_caches.py --literature-comparison-only`.
 
-**Total running time of the script:** (0 minutes 5.576 seconds)
+**Total running time of the script:** (0 minutes 3.267 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-literature-comparison-py"></a>

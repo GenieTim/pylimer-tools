@@ -78,7 +78,7 @@ _gen.link_strands_to_conversion(0.95)
 _u_demo = _gen.get_universe()
 
 _dpd_demo = pt.DPDSimulator(_u_demo, crosslinker_type=2, seed="shear_demo")
-_dpd_demo.assume_box_large_enough()
+_dpd_demo.config_assume_box_large_enough()
 _dpd_demo.config_spring_constant(2.0)
 _dpd_demo.run_simulation(n_steps=100, dt=0.05, with_MC=False)
 
@@ -243,6 +243,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.736 seconds)
+**Total running time of the script:** (0 minutes 0.398 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-shear-deformation-py"></a>

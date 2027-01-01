@@ -198,12 +198,12 @@ Get the ID of the atom by the vertex ID of the underlying graph.
 * **Returns:**
   The atom ID corresponding to the vertex
 
-#### get_atom_types(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)]
+#### get_atom_types(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → numpy.typing.NDArray[numpy.int32]
 
 Query all types (each one for each atom) ordered by atom vertex id.
 
 * **Returns:**
-  A vector of atom types in vertex order
+  A NumPy array of atom types in vertex order
 
 #### get_atoms(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[pylimer_tools_cpp.Atom](pylimer_tools_cpp.Atom.md#pylimer_tools_cpp.Atom)]
 
@@ -268,7 +268,7 @@ to start with the crosslink.
 * **Returns:**
   List of atoms in connected order
 
-#### get_bonds(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_bonds(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all bonds. Returns a dict of integer arrays: ‘bond_from’, ‘bond_to’ and ‘bond_type’.
 
@@ -294,7 +294,7 @@ Get the edge IDs of the edges between two specific vertices.
 * **Returns:**
   Vector of edge IDs between the specified vertices
 
-#### get_edges(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), numpy.typing.NDArray[numpy.int64]]
+#### get_edges(self: [pylimer_tools_cpp.Molecule](#pylimer_tools_cpp.Molecule)) → [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [numpy.ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray)]
 
 Get all edges. Returns a dict of integer arrays: ‘edge_from’, ‘edge_to’ and ‘edge_type’.
 The order is not necessarily related to any structural property.
@@ -303,6 +303,10 @@ The order is not necessarily related to any structural property.
 The integer values returned refer to the vertex ids, not the atom ids.
 Use [`get_atom_id_by_vertex_idx()`](#pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx) to translate them to atom ids, or
 [`get_bonds()`](#pylimer_tools_cpp.Molecule.get_bonds) to have that done for you.
+
+#### NOTE
+‘edge_from’ and ‘edge_to’ are unsigned 32-bit integers. Convert them, e.g., with
+`.astype(np.int64)`, before computing differences or products, which wrap around otherwise.
 
 * **Returns:**
   Dictionary with edge information

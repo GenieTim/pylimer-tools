@@ -7,6 +7,8 @@ Bases: `pybind11_object`
 A struct representing the topological and spatial state of crosslinkers and strands
 without explicitly instantiating all individual strand beads.
 
+The array properties are read-only copies; assign a whole array to change them.
+
 Get an instance of this struct
 
 ### Attributes Summary

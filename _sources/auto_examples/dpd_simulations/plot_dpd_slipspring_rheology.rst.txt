@@ -136,7 +136,7 @@ via :class:`~pylimer_tools_cpp.BatchedCorrelator`.
     _dpd_demo = pt.DPDSimulator(
         _u_demo, crosslinker_type=2, slipspring_bond_type=9, seed="7"
     )
-    _dpd_demo.assume_box_large_enough()
+    _dpd_demo.config_assume_box_large_enough()
     _dpd_demo.config_spring_constant(_k_demo)
     _dpd_demo.create_slip_springs(int(0.20 * _u_demo.get_nr_of_atoms()), 9)
     _dpd_demo.config_num_steps_dpd(25)
@@ -708,7 +708,7 @@ modulus :math:`G_{\text{MEHP}}` across all conditions.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.887 seconds)
+   **Total running time of the script:** (0 minutes 1.125 seconds)
 
 
 .. _sphx_glr_download_auto_examples_dpd_simulations_plot_dpd_slipspring_rheology.py:

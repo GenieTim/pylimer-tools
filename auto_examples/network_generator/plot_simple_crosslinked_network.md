@@ -10,12 +10,17 @@
 
 Here’s a minimal example of creating a crosslinked polymer network:
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 8-57 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 8-69 -->
 ```Python
 from pathlib import Path
 import tempfile
 
-from pylimer_tools_cpp import AtomStyle, DataFileWriter, MCUniverseGenerator
+from pylimer_tools_cpp import (
+    AtomStyle,
+    ChainEquilibrationMode,
+    DataFileWriter,
+    MCUniverseGenerator,
+)
 
 # Create generator for a 50x50x50 simulation box
 generator = MCUniverseGenerator(50.0, 50.0, 50.0)
@@ -25,6 +30,13 @@ generator.set_seed(12345)
 
 # Set mean bead-to-bead distance
 generator.set_bead_distance(1.0)
+
+# Chain bead equilibration mode:
+# - ChainEquilibrationMode.METROPOLIS_MC (default) uses Metropolis MC steps
+#   controlled by config_nr_of_mc_steps(...).
+# - ChainEquilibrationMode.EXACT_GAUSSIAN draws exact Gaussian bridge
+#   conformations directly (ignoring config_nr_of_mc_steps).
+generator.config_chain_equilibration_mode(ChainEquilibrationMode.EXACT_GAUSSIAN)
 
 # Add crosslinking sites
 generator.add_crosslinkers(100, 4)  # 100 crosslinkers of functionality 4
@@ -66,23 +78,30 @@ Generated network with 4100 atoms and 4170 bonds
 Network saved to temporary file: simple_crosslinked_network.data
 ```
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 58-62 -->
+<!-- GENERATED FROM PYTHON SOURCE LINES 70-81 -->
 
-## Crosslinker Functionality Distribution
+## Crosslinker Raw Bond Degree Distribution
 
-We analyze and visualize the effective functionality of the crosslinker
-nodes after linking:
+[`get_functionalities_of_type()`](../../api/pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe.get_functionalities_of_type) returns each
+crosslinker’s **raw bond degree** (number of incident bonds; self-bonds are
+excluded and parallel bonds are counted individually).
 
-<!-- GENERATED FROM PYTHON SOURCE LINES 62-92 -->
+Note that raw bond degree is distinct from **elastically effective
+functionality**: dangling chains and local unentangled loops still contribute
+to a crosslinker’s raw degree, whereas determining elastically effective
+functionality requires topological pruning (e.g., `peel_topological_leaves`)
+or PBC-aware force relaxation ([`MEHPSimulator`](../../api/pylimer_tools_cpp.MEHPSimulator.md#pylimer_tools_cpp.MEHPSimulator)).
+
+<!-- GENERATED FROM PYTHON SOURCE LINES 81-111 -->
 ```Python
 from collections import Counter
 import matplotlib.pyplot as plt
 
-func_counts = Counter(universe.get_functionalities_of_type(2).tolist())
+degree_counts = Counter(universe.get_functionalities_of_type(2).tolist())
 
 plt.figure(figsize=(6, 4))
-labels = [f"{k}-functional" for k in sorted(func_counts.keys())]
-values = [func_counts[k] for k in sorted(func_counts.keys())]
+labels = [f"deg {k}" for k in sorted(degree_counts.keys())]
+values = [degree_counts[k] for k in sorted(degree_counts.keys())]
 bars = plt.bar(
     labels, values, color="#4C72B0", edgecolor="black", linewidth=0.8, width=0.5
 )
@@ -98,9 +117,9 @@ for bar in bars:
         fontsize=10,
     )
 
-plt.xlabel("Effective Crosslinker Functionality", fontsize=11)
+plt.xlabel("Raw Crosslinker Bond Degree (not elastically effective)", fontsize=11)
 plt.ylabel("Number of Crosslinkers", fontsize=11)
-plt.title("Crosslinker Functionality Distribution", fontsize=12)
+plt.title("Crosslinker Raw Bond Degree Distribution", fontsize=12)
 plt.grid(True, axis="y", linestyle=":", alpha=0.6)
 plt.tight_layout()
 plt.show()
@@ -109,6 +128,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.110 seconds)
+**Total running time of the script:** (0 minutes 0.066 seconds)
 
 <a id="sphx-glr-download-auto-examples-network-generator-plot-simple-crosslinked-network-py"></a>

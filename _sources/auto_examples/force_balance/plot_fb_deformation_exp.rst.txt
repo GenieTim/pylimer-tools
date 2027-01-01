@@ -25,7 +25,7 @@ This example shows how to use the `MEHPSimulator` class in a deformation experim
 
 It also shows, that deformation is an equivalent method to the :math:`\Gamma` factor to obtain the modulus.
 
-.. GENERATED FROM PYTHON SOURCE LINES 9-136
+.. GENERATED FROM PYTHON SOURCE LINES 9-137
 
 .. code-block:: Python
 
@@ -52,6 +52,7 @@ It also shows, that deformation is an equivalent method to the :math:`\Gamma` fa
     from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
     from pylimer_tools_cpp import (  # noqa: E402
         Box,
+        EntanglementFilteringMode,
         EntanglementMode,
         MEHPLinearSolverConfig,
         MEHPSimulator,
@@ -78,7 +79,7 @@ It also shows, that deformation is an equivalent method to the :math:`\Gamma` fa
         same_strand_cutoff=3.0,
         seed="42",
         entanglement_mode=EntanglementMode.MERGED_LINKS,
-        filter_dangling_and_soluble=True,
+        filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
     )
     mehp_fb.run(MEHPLinearSolverConfig())
 
@@ -175,7 +176,7 @@ It also shows, that deformation is an equivalent method to the :math:`\Gamma` fa
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 137-140
+.. GENERATED FROM PYTHON SOURCE LINES 138-141
 
 Rather than evaluating the uniaxial true (Cauchy) deviatoric stress difference
 manually, you can also use the stress tensor directly to compute the shear modulus.
@@ -184,7 +185,7 @@ Therewith, you could try to investigate e.g. the Mooney-Rivlin behaviour.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.254 seconds)
+   **Total running time of the script:** (0 minutes 0.137 seconds)
 
 
 .. _sphx_glr_download_auto_examples_force_balance_plot_fb_deformation_exp.py:

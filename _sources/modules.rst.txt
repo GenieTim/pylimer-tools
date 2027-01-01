@@ -1,5 +1,5 @@
-src
-===
+Python API Reference
+====================
 
 .. toctree::
    :maxdepth: 5

@@ -44,7 +44,7 @@ Overloaded function.
 | [`compute_vector_to`](#pylimer_tools_cpp.Atom.compute_vector_to)(self, to_atom, pbc_box)     | Compute the vector to another atom.                                                            |
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 | [`distance_to`](#pylimer_tools_cpp.Atom.distance_to)(self, to_atom, pbc_box)           | Compute the distance to another atom.                                                          |
-| [`distance_to_unwrapped`](#pylimer_tools_cpp.Atom.distance_to_unwrapped)(self, arg0, arg1)       | Compute the distance to another atom respecting the periodic image flags.                      |
+| [`distance_to_unwrapped`](#pylimer_tools_cpp.Atom.distance_to_unwrapped)(self, to_atom, pbc_box) | Compute the distance to another atom respecting the periodic image flags.                      |
 | [`get_coordinates`](#pylimer_tools_cpp.Atom.get_coordinates)(self)                         | Get the coordinates of this atom as a vector.                                                  |
 | [`get_extra_data`](#pylimer_tools_cpp.Atom.get_extra_data)(self)                          | Get all extra data properties stored with this atom (e.g., charge, dipole, etc.).              |
 | [`get_id`](#pylimer_tools_cpp.Atom.get_id)(self)                                  | Get the ID of the atom.                                                                        |
@@ -53,7 +53,7 @@ Overloaded function.
 | [`get_nz`](#pylimer_tools_cpp.Atom.get_nz)(self)                                  | Get the box image that the atom is in in z direction (also known as iz or nz).                 |
 | [`get_property`](#pylimer_tools_cpp.Atom.get_property)(self, property)                  | Get a specific property value from the extra data.                                             |
 | [`get_type`](#pylimer_tools_cpp.Atom.get_type)(self)                                | Get the type of the atom.                                                                      |
-| [`get_unwrapped_coordinates`](#pylimer_tools_cpp.Atom.get_unwrapped_coordinates)(self, arg0)         | Get the unwrapped coordinates of this atom.                                                    |
+| [`get_unwrapped_coordinates`](#pylimer_tools_cpp.Atom.get_unwrapped_coordinates)(self, box)          | Get the unwrapped coordinates of this atom.                                                    |
 | [`get_unwrapped_x`](#pylimer_tools_cpp.Atom.get_unwrapped_x)(self, box)                    | Get the unwrapped x coordinate of the atom.                                                    |
 | [`get_unwrapped_y`](#pylimer_tools_cpp.Atom.get_unwrapped_y)(self, box)                    | Get the unwrapped y coordinate of the atom.                                                    |
 | [`get_unwrapped_z`](#pylimer_tools_cpp.Atom.get_unwrapped_z)(self, box)                    | Get the unwrapped z coordinate of the atom.                                                    |
@@ -62,7 +62,7 @@ Overloaded function.
 | [`get_z`](#pylimer_tools_cpp.Atom.get_z)(self)                                   | Get the z coordinate of the atom.                                                              |
 | [`mean_position_with`](#pylimer_tools_cpp.Atom.mean_position_with)(self, other_atom, pbc_box) | Compute the mean position between this atom and another atom, considering periodic boundaries. |
 | [`mean_position_with_unwrapped`](#pylimer_tools_cpp.Atom.mean_position_with_unwrapped)(self, ...)       | Compute the mean position between this atom and another atom using unwrapped coordinates.      |
-| [`vector_to_unwrapped`](#pylimer_tools_cpp.Atom.vector_to_unwrapped)(self, arg0, arg1)         | Compute the vector to another atom respecting the periodic image flags.                        |
+| [`vector_to_unwrapped`](#pylimer_tools_cpp.Atom.vector_to_unwrapped)(self, to_atom, pbc_box)   | Compute the vector to another atom respecting the periodic image flags.                        |
 
 ### Methods Documentation
 
@@ -86,12 +86,13 @@ Compute the distance to another atom.
 * **Returns:**
   Euclidean distance between the atoms
 
-#### distance_to_unwrapped(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), arg0: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), arg1: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [float](https://docs.python.org/3/builtins/functions.html#float)
+#### distance_to_unwrapped(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), to_atom: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), pbc_box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [float](https://docs.python.org/3/builtins/functions.html#float)
 
 Compute the distance to another atom respecting the periodic image flags.
 
 * **Parameters:**
-  **to_atom** – The target atom
+  * **to_atom** – The target atom
+  * **pbc_box** – The periodic boundary conditions box
 * **Returns:**
   Unwrapped distance to the target atom
 
@@ -155,7 +156,7 @@ Get the type of the atom.
 * **Returns:**
   The atom’s type classification
 
-#### get_unwrapped_coordinates(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), arg0: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']
+#### get_unwrapped_coordinates(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']
 
 Get the unwrapped coordinates of this atom.
 
@@ -232,11 +233,12 @@ Compute the mean position between this atom and another atom using unwrapped coo
 * **Returns:**
   Vector representing the mean position (unwrapped)
 
-#### vector_to_unwrapped(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), arg0: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), arg1: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']
+#### vector_to_unwrapped(self: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), to_atom: [pylimer_tools_cpp.Atom](#pylimer_tools_cpp.Atom), pbc_box: [pylimer_tools_cpp.Box](pylimer_tools_cpp.Box.md#pylimer_tools_cpp.Box)) → [Annotated](https://docs.python.org/3/library/typing.html#typing.Annotated)[numpy.typing.NDArray[numpy.float64], '[3, 1]']
 
 Compute the vector to another atom respecting the periodic image flags.
 
 * **Parameters:**
-  **to_atom** – The target atom
+  * **to_atom** – The target atom
+  * **pbc_box** – The periodic boundary conditions box
 * **Returns:**
   Unwrapped vector to the target atom

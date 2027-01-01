@@ -68,7 +68,7 @@ _gen.link_strands_to_conversion(0.95)
 _u_demo = _gen.get_universe()
 
 _dpd_demo = pt.DPDSimulator(_u_demo, crosslinker_type=2, seed="shear_demo")
-_dpd_demo.assume_box_large_enough()
+_dpd_demo.config_assume_box_large_enough()
 _dpd_demo.config_spring_constant(2.0)
 _dpd_demo.run_simulation(n_steps=100, dt=0.05, with_MC=False)
 

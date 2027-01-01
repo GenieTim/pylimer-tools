@@ -1,6 +1,6 @@
 # DPDSimulator
 
-### *class* pylimer_tools_cpp.DPDSimulator(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, slipspring_bond_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 9, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, seed: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False)
+### *class* pylimer_tools_cpp.DPDSimulator(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), universe: [pylimer_tools_cpp.Universe](pylimer_tools_cpp.Universe.md#pylimer_tools_cpp.Universe), crosslinker_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, slipspring_bond_type: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 9, `*`, is_2d: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, seed: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', assume_box_large_enough: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False)
 
 Bases: `pybind11_object`
 
@@ -15,9 +15,8 @@ Get an instance of this class
 
 ### Methods Summary
 
-| [`assume_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.assume_box_large_enough)(self[, assume])           | Configure whether to assume minimum-image PBC is sufficient for all bonds.                                                                                                                                                   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`assumes_box_large_enough`](#pylimer_tools_cpp.DPDSimulator.assumes_box_large_enough)(self)                    | Return `True` if minimum-image PBC is assumed sufficient for bonds, `False` if per-bond periodic box offsets are tracked.                                                                                                    |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`clear_pair_a`](#pylimer_tools_cpp.DPDSimulator.clear_pair_a)(self)                                | Remove all per-type repulsion overrides, so that A applies to all pairs again.                                                                                                                                               |
 | [`config_a`](#pylimer_tools_cpp.DPDSimulator.config_a)(self[, A])                               | Configure the force-field (pair-style) parameter A.                                                                                                                                                                          |
 | [`config_allow_relocation_in_network`](#pylimer_tools_cpp.DPDSimulator.config_allow_relocation_in_network)(self[, ...])   | Configure whether a relocation step may happen when a slip-spring has ended at a crosslink.                                                                                                                                  |
@@ -124,13 +123,6 @@ Get an instance of this class
 
 ### Methods Documentation
 
-#### assume_box_large_enough(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), assume: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
-
-Configure whether to assume minimum-image PBC is sufficient for all bonds.
-
-If your bonds could exceed half the box length, keep this `False` (default) so per-bond periodic box offsets are tracked.
-Set to `True` to apply minimum-image PBC on every bond evaluation.
-
 #### assumes_box_large_enough(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator)) → [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
 Return `True` if minimum-image PBC is assumed sufficient for bonds, `False` if per-bond periodic box offsets are tracked.
@@ -161,8 +153,16 @@ cannot move to, see [`config_slip_spring_crosslink_handling()`](#pylimer_tools_c
 
 Configure whether to assume minimum-image PBC is sufficient for all bonds.
 
-If your bonds could exceed half the box length, keep this `False` (default) so per-bond periodic box offsets are tracked.
-Set to `True` to apply minimum-image PBC on every bond evaluation.
+#### WARNING
+Calling this method with no arguments defaults `assume=True`
+(the opposite of the constructor, which defaults to
+`assume_box_large_enough=False`). When `assume=True`,
+minimum-image PBC is applied directly on every bond evaluation;
+any bond or strand exceeding half the box length ($L / 2$)
+flips direction across the boundary, causing box-spanning strands
+and PBC-wrapping self-loops to silently collapse. Keep `False`
+so per-bond periodic box offsets are tracked unless all bonds are
+guaranteed shorter than $L / 2$.
 
 #### config_auto_correlator_output(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), values: [collections.abc.Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[pylimer_tools_cpp.OutputConfiguration](pylimer_tools_cpp.OutputConfiguration.md#pylimer_tools_cpp.OutputConfiguration)], num_corr_in: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 32, p: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 16, m: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -189,7 +189,7 @@ Configure the compute backend for DPD force evaluation and integration.
 * **Parameters:**
   **backend** – Compute backend (`DPDBackend.CPU`, `DPDBackend.METAL`, or `DPDBackend.AUTO`)
 
-#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1, allow_intramolecular: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
+#### config_bond_formation(self: [pylimer_tools_cpp.DPDSimulator](#pylimer_tools_cpp.DPDSimulator), num_bonds_to_form: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), max_bonds_per_atom_type: [collections.abc.Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex), [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex)], `*`, bond_formation_dist: [SupportsFloat](https://docs.python.org/3/library/typing.html#typing.SupportsFloat) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1.1, attempt_bond_formation_every: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 10, atom_type_form_from: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 2, atom_type_form_to: [SupportsInt](https://docs.python.org/3/library/typing.html#typing.SupportsInt) | [SupportsIndex](https://docs.python.org/3/library/typing.html#typing.SupportsIndex) = 1, allow_intramolecular: [bool](https://docs.python.org/3/builtins/functions.html#bool) = True) → [None](https://docs.python.org/3/builtins/constants.html#None)
 
 Configure how to do bond formation during the run.
 

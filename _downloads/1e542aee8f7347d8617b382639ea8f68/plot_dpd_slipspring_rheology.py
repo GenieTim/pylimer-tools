@@ -101,7 +101,7 @@ _u_demo = _gen.get_universe()
 _dpd_demo = pt.DPDSimulator(
     _u_demo, crosslinker_type=2, slipspring_bond_type=9, seed="7"
 )
-_dpd_demo.assume_box_large_enough()
+_dpd_demo.config_assume_box_large_enough()
 _dpd_demo.config_spring_constant(_k_demo)
 _dpd_demo.create_slip_springs(int(0.20 * _u_demo.get_nr_of_atoms()), 9)
 _dpd_demo.config_num_steps_dpd(25)

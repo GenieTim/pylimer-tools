@@ -51,9 +51,7 @@ Bead index along the second strand in [0, beads_in_strand - 1].
 
 #### contour_vector_1
 
-Vectors from the start of the first strand to its entangled bead, following the contour
-(not reduced to the minimum image). They select the periodic image of the entanglement.
-If empty, the image closest to the straight line between the strand ends is used.
+Vectors from the start of the first strand to its entangled bead, following the contour (not reduced to the minimum image). They select the periodic image of the entanglement. If empty, the image closest to the straight line between the strand ends is used.
 
 #### contour_vector_2
 

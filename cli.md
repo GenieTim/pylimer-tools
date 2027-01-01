@@ -37,7 +37,7 @@ pylimer-generate-network [OPTIONS]
 Name of the polymer to generate the network for
 
 * **Options:**
-  pib | pi20 | pe | cispi | pe413 | spp | sbr | apva | pi75 | apoa | pi7 | pom | aps | ips | apma | pet | apea | ipp | pbd98 | pi34 | app413 | pib413 | cispbd | pdms | pbd20 | apams | pc | app348 | apmma | aphma | ptfe | peo | pi50 | app | p6n | app463
+  p6n | pbd20 | pbd98 | pc | pdms | pe | pe413 | peo | pet | pi20 | pi34 | pi50 | pi7 | pi75 | pib | pib413 | pom | ptfe | sbr | apea | aphma | apma | apmma | apoa | app | app348 | app413 | app463 | aps | apva | apams | cispbd | cispi | ipp | ips | spp
 
 ### --parameter-type <parameter_type>
 
@@ -201,7 +201,7 @@ pylimer-analyse-networks [OPTIONS] [FILES]...
 Name of the polymer to use for parameter retrieval.
 
 * **Options:**
-  pib | pi20 | pe | cispi | pe413 | spp | sbr | apva | pi75 | apoa | pi7 | pom | aps | ips | apma | pet | apea | ipp | pbd98 | pi34 | app413 | pib413 | cispbd | pdms | pbd20 | apams | pc | app348 | apmma | aphma | ptfe | peo | pi50 | app | p6n | app463
+  p6n | pbd20 | pbd98 | pc | pdms | pe | pe413 | peo | pet | pi20 | pi34 | pi50 | pi7 | pi75 | pib | pib413 | pom | ptfe | sbr | apea | aphma | apma | apmma | apoa | app | app348 | app413 | app463 | aps | apva | apams | cispbd | cispi | ipp | ips | spp
 
 ### --parameter-type <parameter_type>
 
@@ -249,7 +249,7 @@ Basic CLI application iterating all atoms in a file, displacing them by a bit.
 
 Arguments:
 : - file: The file to read (and write, with prefix “random-displaced-“)
-  - max_displacement: The maximum displacement
+  - max_displacement: The maximum displacement along each axis, in either direction
 
 ### Usage
 

@@ -4,7 +4,13 @@
 
 Overloaded function.
 
-1. randomly_sample_entanglements_on_demand(box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -> pylimer_tools_cpp.StrandPairEntanglements
+1. randomly_sample_entanglements_on_demand(box: pylimer_tools_cpp.Box, crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, 
+
+   ```
+   *
+   ```
+
+   , lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -> pylimer_tools_cpp.StrandPairEntanglements
    > Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
    > using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
    > Only strand seeds and bounding boxes are stored, achieving O(N_strands) memory scaling
@@ -31,4 +37,10 @@ Overloaded function.
    >   Number of MC equilibration steps per chain (default: 0).
    > * **param equilibration_mode:**
    >   Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use n_mc_steps.
-2. randomly_sample_entanglements_on_demand(crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, box: pylimer_tools_cpp.Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -> pylimer_tools_cpp.StrandPairEntanglements
+2. randomly_sample_entanglements_on_demand(crosslinker_universe: pylimer_tools_cpp.CrosslinkerUniverse, box: pylimer_tools_cpp.Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, 
+
+   ```
+   *
+   ```
+
+   , lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = ‘’, filtering_mode: pylimer_tools_cpp.EntanglementFilteringMode = EntanglementFilteringMode.OMIT_INACTIVE, n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: pylimer_tools_cpp.ChainEquilibrationMode = ChainEquilibrationMode.METROPOLIS_MC) -> pylimer_tools_cpp.StrandPairEntanglements

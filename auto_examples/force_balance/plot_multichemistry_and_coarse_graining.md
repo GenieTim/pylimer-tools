@@ -677,6 +677,6 @@ a-PS*      | 2.39(  5) | 1.60( 11) | 1.24( 22) | 1.01( 43) | 0.89( 86) | 0.84(17
 Measured on: Apple M3 Pro (12 cores), 36 GB RAM, Mac15,7, macOS 27.3 (arm64), Python 3.13.18 (cached 2026-12-30).
 ```
 
-**Total running time of the script:** (0 minutes 3.108 seconds)
+**Total running time of the script:** (0 minutes 1.700 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-multichemistry-and-coarse-graining-py"></a>
